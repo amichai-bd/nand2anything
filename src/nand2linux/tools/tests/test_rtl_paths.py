@@ -104,9 +104,18 @@ class LinuxPathsTests(unittest.TestCase):
                 with self.subTest(registry=registry, target=name):
                     if name != 'n2l_perf_mem_dump':
                         self.assertNotIn(PERF_MEM_DUMP_LINT, target.sources)
+                    for owner_control in set(MC50_UNIT_PREFIXES.values()):
+                        if MC50_UNIT_PREFIXES.get(name) != owner_control:
+                            self.assertNotIn(owner_control, target.sources)
                     if (registry, name) in CACHED_UNIT_LINT_TARGETS:
-                        self.assertEqual(target.sources[0], CACHED_UNIT_LINT)
-                        first = 1
+                        if name in MC50_UNIT_PREFIXES:
+                            self.assertEqual(target.sources[:2],
+                                             (MC50_UNIT_PREFIXES[name], CACHED_UNIT_LINT))
+                            self.assertEqual(target.sources.count(MC50_UNIT_PREFIXES[name]), 1)
+                            first = 2
+                        else:
+                            self.assertEqual(target.sources[0], CACHED_UNIT_LINT)
+                            first = 1
                         if name in PMON_CACHED_UNIT_TARGETS:
                             self.assertEqual(target.sources[1], PMON_CACHE_LINT)
                             first = 2
@@ -636,6 +645,26 @@ G5_TARGET_NAMES = (
 # (strict inventory at 1ce8014, 0 uncovered).
 PMON_CACHE_LINT = 'src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v'
 PERF_MEM_DUMP_LINT = 'src/nand2linux/dv/performance/n2l_perf_mem_dump_lint.v'
+# Exact #362 compositions: the three fixture controls precede the unchanged
+# package control; crossing-only compositions use the package control first.
+MC50_UNIT_PREFIXES = {
+    'n2l_mc50_feasibility': 'src/nand2linux/dv/memory/n2l_mc50_lint.v',
+    'n2l_mc50_phase_negative': 'src/nand2linux/dv/memory/n2l_mc50_lint.v',
+    'n2l_mc50_pulse_negative': 'src/nand2linux/dv/memory/n2l_mc50_lint.v',
+    'n2l_mc50_owner': 'src/nand2linux/dv/memory/n2l_mc50_owner_lint.v',
+    'n2l_mc50_owner_stale_idle_negative': 'src/nand2linux/dv/memory/n2l_mc50_owner_lint.v',
+    'n2l_mc50_warm': 'src/nand2linux/dv/reset/n2l_mc50_warm_lint.v',
+    'n2l_mc50_warm_delayed_negative': 'src/nand2linux/dv/reset/n2l_mc50_warm_lint.v',
+}
+MC_CROSS_UNIT_TARGETS = (
+    'n2l_mc_cross_device_forward', 'n2l_mc_cross_enable_negative',
+    'n2l_mc_cross_fill_capacity', 'n2l_mc_cross_forward_capacity',
+    'n2l_mc_cross_forward_channels', 'n2l_mc_cross_merge_hold',
+    'n2l_mc_cross_physical_negative', 'n2l_mc_cross_preinit',
+    'n2l_mc_cross_preinit_lost_negative', 'n2l_mc_cross_ungated_negative',
+    'n2l_mc_cross_word_credits', 'n2l_mc_cross_word_raw_negative',
+    'n2l_mc_cross_word_uncredited_negative',
+)
 PMON_CACHED_UNIT_TARGETS = {
     # all three compose n2l_dcache_mc_fixture: the D-cache (cache-monitor waivers) over the
     # queued MC and its n2l_sdram_pkg (unit-control waivers)
@@ -665,6 +694,7 @@ CACHED_UNIT_LINT_TARGETS = tuple(('targets.json', t) for t in
                                   'n2l_mc_bounded_read_classes', 'n2l_mc_full_writeback_forward',
                                   'n2l_mc_mixed_classes', 'n2l_mc_partial_write_order',
                                   'n2l_mc_queued_owners', 'n2l_perf_mem_dump') + G5_TARGET_NAMES
+                                  + MC_CROSS_UNIT_TARGETS + tuple(MC50_UNIT_PREFIXES)
                                   + tuple(PMON_CACHED_UNIT_TARGETS))
 CACHED_UNIT_LINT_TARGET_NAMES = tuple(t for _, t in CACHED_UNIT_LINT_TARGETS)
 # Two exact -file patterns per exemption: the repository-relative path the native
