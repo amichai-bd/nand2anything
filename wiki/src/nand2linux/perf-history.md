@@ -1,0 +1,61 @@
+# n2l simulated performance history (retroactive)
+
+Simulated IPC of the n2l core and cached SoC at the merge commit of every
+merged PR that changed what the SoC executes, from the first DE2-115 Linux
+boot (#33) onward. Backfilled by [#401](https://github.com/amichai-bd/nand2anything/issues/401).
+Machine-readable rows: [`perf-history.json`](perf-history.json).
+
+This page complements the per-PR Fast-tier records in
+[`wiki/perf-history/n2l/records/`](../../perf-history/README.md), which exist
+from #224 onward and measure Linux boot-phase snapshots. The two workloads here
+are small, run on every revision back to #33, and take under a minute per
+commit, so they give one continuous series. They are microbenchmarks, not boot
+or board numbers; board donut FPS lives in the Fast records' `board` sections.
+
+## History
+
+Delta columns compare against the previous row.
+
+| Date | Merge | PR | Change | Donut cycles | Donut IPC | Slice ms @25 MHz | Donut IPC (tree renderer) | VIPT cycles | VIPT IPC | Δ donut IPC | Δ VIPT IPC |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-10-02 | [`6967763`](https://github.com/amichai-bd/nand2anything/commit/69677639e642ed9057f63f6b751208f147c87777) | [#33](https://github.com/amichai-bd/nand2anything/pull/33) | First DE2-115 Linux boot (baseline) | 522896 | 0.4616 | 20.92 | 0.4837 | n/a | n/a |  |  |
+| 2026-10-03 | [`c21dcf7`](https://github.com/amichai-bd/nand2anything/commit/c21dcf7b133fa59d35c9c4e8d22561cf0b2f6864) | [#60](https://github.com/amichai-bd/nand2anything/pull/60) | Interrupt acceptance from registered state | 522896 | 0.4616 | 20.92 | 0.4837 | n/a | n/a | +0.0% |  |
+| 2026-10-03 | [`388b84f`](https://github.com/amichai-bd/nand2anything/commit/388b84f7e55ffc1a897f47578fdd2cd2847673bf) | [#61](https://github.com/amichai-bd/nand2anything/pull/61) | I/D caches grow to 16 KB, 4-way VIPT-ready | 522896 | 0.4616 | 20.92 | 0.4837 | n/a | n/a | +0.0% |  |
+| 2026-10-03 | [`d4c93be`](https://github.com/amichai-bd/nand2anything/commit/d4c93bec0985859b79a48820339881ca5c13a920) | [#62](https://github.com/amichai-bd/nand2anything/pull/62) | I-cache redirected line out of LRU/owner arbitration | 522896 | 0.4616 | 20.92 | 0.4837 | n/a | n/a | +0.0% |  |
+| 2026-10-03 | [`cdd79c9`](https://github.com/amichai-bd/nand2anything/commit/cdd79c998323785f0645e777ac5e080e73c60be9) | [#63](https://github.com/amichai-bd/nand2anything/pull/63) | Data-side VIPT, Q103 late verdict and replay | 522896 | 0.4616 | 20.92 | 0.4837 | 13191 | 0.2189 | +0.0% |  |
+
+## Method
+
+- **Donut** (`n2l_donut_cpu`): the real n2l core on ideal (deterministic,
+  uncached) memory runs a 768-point slice of the donut renderer. "Donut" columns
+  use the frozen `baseline` program, identical in every revision, so they compare
+  revisions directly; IPC = retired / cycles from the fixture counters. The
+  "tree renderer" column is the `current` program of that revision, whose
+  source changed over time. Slice ms is cycles at the 25 MHz product clock
+  (one 768-point slice, not a full frame, so it is not a board FPS).
+- **VIPT** (`n2l_vipt_ipc`): one fixed program on the cached SoC over the
+  pin-level SDRAM model (cache hits, CSR/mul behind memory ops, AMOs, lr/sc,
+  MMIO stores, Sv32 hits, a D-TLB-thrashing loop, trapped misaligned loads).
+  Cycles run from load to the stop instruction and include cold misses. The test
+  already collects every retirement; #401 adds `total_retired` and per-section
+  retired counts to `vipt-ipc.json`. Older revisions get the same change as a
+  DV-only overlay applied by the driver; no historical RTL is changed. The
+  program is byte-identical in every measured revision and retires the same
+  instruction count each time. The target first exists at #63; earlier rows are
+  donut-only.
+- **Selection**: merged PRs touching `src/nand2linux/rtl/` with a behavior
+  change. Excluded as non-performance: init, #4, #22, #31, #47, #113, #146,
+  #244, #255 (no behavior change by its own claim), #293 (package moves).
+- Host: shared 8 vCPU box, Verilator 5.052, cocotb 2.1, riscv64-unknown-elf-gcc
+  13.2.0. Simulation is cycle-deterministic, so the host does not affect the numbers.
+
+## Reproduce
+
+```text
+python3 src/nand2linux/tools/n2l_perf_backfill.py measure --sha <merge sha> --pr <N> --out workdir/perf-history
+python3 src/nand2linux/tools/n2l_perf_backfill.py summarize workdir/perf-history/results.json
+```
+
+`measure` checks the commit out in `worktrees/perf-<sha7>`, applies the overlay
+when needed, runs both targets, appends the row to `results.json` and removes
+the worktree.

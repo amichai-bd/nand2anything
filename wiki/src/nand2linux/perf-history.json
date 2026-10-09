@@ -1,0 +1,117 @@
+{
+ "schema": 1,
+ "issue": 401,
+ "rows": [
+  {
+   "date": "2026-10-02",
+   "sha": "69677639e642ed9057f63f6b751208f147c87777",
+   "pr": 33,
+   "change": "First DE2-115 Linux boot (baseline)",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": null,
+   "vipt_reason": "n2l_vipt_ipc not in registry at this commit"
+  },
+  {
+   "date": "2026-10-03",
+   "sha": "c21dcf7b133fa59d35c9c4e8d22561cf0b2f6864",
+   "pr": 60,
+   "change": "Interrupt acceptance from registered state",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": null,
+   "vipt_reason": "n2l_vipt_ipc not in registry at this commit"
+  },
+  {
+   "date": "2026-10-03",
+   "sha": "388b84f7e55ffc1a897f47578fdd2cd2847673bf",
+   "pr": 61,
+   "change": "I/D caches grow to 16 KB, 4-way VIPT-ready",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": null,
+   "vipt_reason": "n2l_vipt_ipc not in registry at this commit"
+  },
+  {
+   "date": "2026-10-03",
+   "sha": "d4c93bec0985859b79a48820339881ca5c13a920",
+   "pr": 62,
+   "change": "I-cache redirected line out of LRU/owner arbitration",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": null,
+   "vipt_reason": "n2l_vipt_ipc not in registry at this commit"
+  },
+  {
+   "date": "2026-10-03",
+   "sha": "cdd79c998323785f0645e777ac5e080e73c60be9",
+   "pr": 63,
+   "change": "Data-side VIPT, Q103 late verdict and replay",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 13191,
+    "retired": 2887,
+    "ipc": 0.2189,
+    "sections": {
+     "hit": 878,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 742,
+     "s_miss": 2391,
+     "misaligned": 476
+    }
+   },
+   "vipt_reason": null
+  }
+ ]
+}
