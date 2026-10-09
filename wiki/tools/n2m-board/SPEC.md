@@ -206,3 +206,32 @@ three-state GIF and PNG labels (omitted manifest, manifest without the
 closing status, closing status false or true, an impossible manifest), and the path
 confinement. The RTL path is the
 [system snapshot test](../../src/nand2mario/system/DV.md#n2m_system-frame-snapshot).
+
+## Board selection and image identity
+
+Every `n2m_board.py` subcommand accepts `--board de10_lite|de2_115`; the
+default stays DE10-Lite. `n2m_quartus.py` accepts the same selector and
+rejects a `--config` whose device/project differs from it. The DE2
+[electrical profile](../../src/nand2mario/fpga/DE2-115.md) owns wiring and
+SDRAM/DAC timing. Both UART profiles retain 115200 baud.
+
+`program` defaults to the selected board's `workdir/quartus/n2m_<board>/
+output_files/n2m_<board>.sof`. A qualified compile requires committed source
+and emits a same-stem `.json` receipt beside the SOF, binding SHA256,
+device/project, source SHA, staged input manifest hash, evidence hash and
+Quartus version. Programming requires that receipt and refuses a board or
+SOF hash mismatch before invoking the programmer. An inert plan can name a
+not-yet-built default image. This receipt is source identity, not an
+independent review verdict or physical wiring authorization.
+
+`joypad` checks an explicitly supplied device name's trailing IDCODE against
+the selected profile (DE2 `020F70DD`, DE10 `031050DD`), allowing the documented
+Quartus aliases. Exact cable/device selection remains explicit.
+
+Examples (inert):
+
+```sh
+python3 src/nand2mario/tools/n2m_board.py compile --board de2_115 --plan
+python3 src/nand2mario/tools/n2m_board.py program --board de2_115
+python3 src/nand2mario/tools/n2m_board.py joypad --board de2_115 start
+```

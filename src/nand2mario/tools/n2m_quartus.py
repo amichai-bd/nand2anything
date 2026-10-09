@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the nand2mario DE10-Lite image in workdir with the native Linux Quartus tools.
+"""Build the nand2mario board image in workdir with the native Linux Quartus tools.
 
     python3 src/nand2mario/tools/n2m_quartus.py --plan
     python3 src/nand2mario/tools/n2m_quartus.py [--quartus /path/to/quartus_sh]
@@ -27,6 +27,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = "src/nand2mario/cfg/n2m_quartus.json"
+BOARD_CONFIGS = {"de10_lite": DEFAULT_CONFIG, "de2_115": "src/nand2mario/cfg/n2m_de2_115_quartus.json"}
+BOARD_DEVICES = {"de10_lite": "10M50DAF484C7G", "de2_115": "EP4CE115F29C7"}
+
 REQUIRED_KEYS = {"project", "top", "family", "device", "clock_hz", "timeout_seconds", "timing_corners",
                  "parameters", "reference_port", "clock_module", "jtag_hierarchy", "jtag_unused_outputs",
                  "ram_requirements", "reviewed_warnings", "headers", "sources", "settings", "constraints",
@@ -158,6 +161,9 @@ def stage(root: Path, output: Path, config: dict) -> None:
     (output / f"{project}.qsf").write_text("\n".join(qsf) + "\n")
     (output / f"{project}.qpf").write_text(f'PROJECT_REVISION = "{project}"\n')
     (output / "inputs.json").write_text(json.dumps({"config": config, "sha256": hashes}, indent=2) + "\n")
+    dac_audit = ""
+    if config["project"] == "n2m_de2_115":
+        dac_audit = "report_timing -$check -to_clock [get_clocks vga_dac_clock] -npaths 1 -detail full_path -file output_files/dac_${label}_${check}.rpt"
     (output / "audit.tcl").write_text(f"""project_open {project}
 create_timing_netlist
 read_sdc
@@ -180,6 +186,7 @@ foreach_in_collection corner [get_available_operating_conditions] {{
     foreach check {{setup hold}} {{
         report_timing -$check -from [get_ports {{DRAM_DQ[*]}}] -npaths 1 -detail full_path -file output_files/sdram_read_${{label}}_${{check}}.rpt
         report_timing -$check -to_clock [get_clocks {SDRAM_CLOCK}] -npaths 1 -detail full_path -file output_files/sdram_write_${{label}}_${{check}}.rpt
+        {dac_audit}
     }}
 }}
 project_close
@@ -245,7 +252,8 @@ def fitted_clocks(report: str, system_clock: str, config: dict) -> dict:
             if row["Clock Name"] in clocks:
                 raise RuntimeError("duplicate fitted clock")
             clocks[row["Clock Name"]] = row
-    if set(clocks) != {"reference", system_clock, "jtag_tck", SDRAM_CLOCK}:
+    extra = {"vga_dac_clock"} if config["project"] == "n2m_de2_115" else set()
+    if set(clocks) != {"reference", system_clock, "jtag_tck", SDRAM_CLOCK} | extra:
         raise RuntimeError(f"missing or unexpected fitted clocks: {sorted(clocks)}")
     expected = {
         "reference": {"Type": "Base", "Period": 20, "Rise": 0, "Fall": 10,
@@ -260,6 +268,8 @@ def fitted_clocks(report: str, system_clock: str, config: dict) -> dict:
                       "Divide by": 1, "Multiply by": 1, "Inverted": "true", "Master": system_clock,
                       "Source": system_clock, "Targets": SDRAM_CLOCK_PORT},
     }
+    if extra:
+        expected["vga_dac_clock"] = dict(expected[SDRAM_CLOCK], Targets="VGA_CLK")
     for name, fields in expected.items():
         for key, value in fields.items():
             actual = clocks[name].get(key, "")
@@ -373,6 +383,35 @@ def sdram_timing(reports: Path, config: dict, system_clock: str) -> dict:
     return {"paths": paths, "worst_margin_ns": worst}
 
 
+def dac_timing(reports: Path, config: dict, system_clock: str) -> list[dict]:
+    """Require real constrained DAC paths, independently of a clock summary."""
+    if config["project"] != "n2m_de2_115":
+        return []
+    paths = []
+    for corner in config["timing_corners"]:
+        label = corner.split()[0].lower() + "_" + corner.split()[-1].removesuffix("C")
+        for kind in ("setup", "hold"):
+            name = f"dac_{label}_{kind}.rpt"
+            report = (reports / name).read_text(encoding="latin-1")
+            summary = re.search(r"Report Timing: Found 1 " + kind +
+                                r" paths \(0 violated\)\.\s+Worst case slack is (-?\d+(?:\.\d+)?)", report)
+            detail = re.findall(r"^Path #1: " + kind.title() +
+                                r" slack is (-?\d+(?:\.\d+)?)\s*$", report, re.M)
+            rows = re.findall(r"^;\s*(From Node|To Node|Launch Clock|Latch Clock|Slack)\s*;"
+                              r"\s*([^;\n]+?)\s*;\s*$", report, re.M)
+            values = dict(rows)
+            if (not summary or len(detail) != 1 or len(rows) != 5 or len(values) != 5 or
+                    not re.search(r"Delay Model:\s*" + re.escape(corner) + r" Model", report)):
+                raise RuntimeError(f"missing or malformed DAC timing path: {name}")
+            slack = float(values["Slack"])
+            if (slack < 0 or slack != float(summary[1]) or slack != float(detail[0]) or
+                    values["Launch Clock"] != system_clock or values["Latch Clock"] != "vga_dac_clock" or
+                    not re.fullmatch(r"VGA_(?:[RGB]\[[0-7]\]|[HV]S)", values["To Node"])):
+                raise RuntimeError(f"failing DAC timing margin/endpoints: {name}")
+            paths.append({"report": name, "corner": corner, "check": kind, "slack_ns": slack, **values})
+    return paths
+
+
 def fmax_summary(reports: Path, config: dict, system_clock: str) -> dict:
     """The system clock's restricted Fmax at every configured corner."""
     fmax = {}
@@ -394,6 +433,12 @@ def fmax_summary(reports: Path, config: dict, system_clock: str) -> dict:
 
 
 def verify_reports(output: Path, config: dict) -> dict:
+    staged = json.loads((output / "inputs.json").read_text())
+    if staged["config"] != config:
+        raise RuntimeError("report configuration differs from staged inputs; fresh compile required")
+    for name, digest in staged["sha256"].items():
+        if hashlib.sha256((output / name).read_bytes()).hexdigest() != digest:
+            raise RuntimeError(f"staged input changed after compilation: {name}")
     reports = output / "output_files"
     project = config["project"]
     for name in ("map.rpt", "fit.rpt", "sta.rpt", "sta.summary", "asm.rpt", "sof"):
@@ -426,16 +471,26 @@ def verify_reports(output: Path, config: dict) -> dict:
     required |= {(corner, kind, SDRAM_CLOCK) for corner in config["timing_corners"] for kind in ("Setup", "Hold")}
     if not required <= keys:
         raise RuntimeError(f"incomplete timing summary: {sorted(required - keys)}")
+    de2 = config["project"] == "n2m_de2_115"
+    if de2:
+        required |= {(corner, kind, "vga_dac_clock") for corner in config["timing_corners"] for kind in ("Setup", "Hold")}
+        if not required <= keys:
+            raise RuntimeError("incomplete DAC timing summary")
+    allowed_check = dict(ALLOWED_CHECK_TIMING)
+    if de2:
+        allowed_check["no_output_delay"] = 2  # Both generated forwarded-clock ports.
     check = (reports / "check_timing.rpt").read_text(encoding="latin-1")
     counts = dict(re.findall(r";\s*([a-z_]+)\s*;\s*(\d+)\s*;", check))
     if (set(counts) != CHECK_TIMING_CATEGORIES or
-            any(int(count) != ALLOWED_CHECK_TIMING.get(name, 0) for name, count in counts.items()) or
+            any(int(count) != allowed_check.get(name, 0) for name, count in counts.items()) or
             not re.search(r";\s*" + SDRAM_CLOCK_PORT + r"\s*;\s*No output delay was set on output port\. "
                           r"This port has clock assignments\.\s*;", check) or
             not re.search(r";\s*" + re.escape(config["clock_module"]) + r":u_clock\|altpll:u_pll\|altpll_[A-Za-z0-9]+:"
                           r"auto_generated\|pll_lock_sync\s*;\s*No clock feeds this register's clock port\.\s*;", check) or
             not re.search(r";\s*;\s*No virtual clock was found\.\s*;", check)):
         raise RuntimeError("unreviewed check_timing findings")
+    if de2 and not re.search(r";\s*VGA_CLK\s*;\s*No output delay was set on output port\. This port has clock assignments\.\s*;", check):
+        raise RuntimeError("missing forwarded DAC clock diagnostic")
     ignored = (reports / "ignored.rpt").read_text(encoding="latin-1")
     if not re.fullmatch(r"\s*-+\s*;\s*SDC Assignments\s*;\s*-+\s*"
                         r"No constraints were ignored\.\s*", ignored):
@@ -478,12 +533,27 @@ def verify_reports(output: Path, config: dict) -> dict:
                          for corner, kind, clock, slack, _ in entries],
               "fmax": fmax,
               "sdram_timing": sdram,
+              "dac_timing": dac_timing(reports, config, system_clock),
               "check_timing": counts,
               "clock_relationships": clock_relationships,
               "resources": resources,
               "reviewed_warnings": sorted(set(warnings))}
     (output / "evidence.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
+
+
+def image_identity(output: Path, config: dict, *, source_sha: str, quartus_version: str) -> dict:
+    """Bind the programming image to source and qualified staged inputs/reports."""
+    sof = output / "output_files" / f'{config["project"]}.sof'
+    inputs = output / "inputs.json"
+    evidence = output / "evidence.json"
+    record = {"schema": "n2m-sof/1", "project": config["project"], "device": config["device"],
+              "source_sha": source_sha, "quartus_version": quartus_version,
+              "sha256": hashlib.sha256(sof.read_bytes()).hexdigest(),
+              "inputs_sha256": hashlib.sha256(inputs.read_bytes()).hexdigest(),
+              "evidence_sha256": hashlib.sha256(evidence.read_bytes()).hexdigest()}
+    sof.with_suffix(".json").write_text(json.dumps(record, indent=2) + "\n")
+    return record
 
 
 def record_launcher_child(sidecar: Path, process, timeout: int) -> None:
@@ -523,14 +593,17 @@ def run(command: list[str], output: Path, log: str, timeout: int) -> None:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
-    parser.add_argument("--config", default=DEFAULT_CONFIG)
+    parser.add_argument("--board", choices=BOARD_CONFIGS, default="de10_lite")
+    parser.add_argument("--config", help="optional manifest; must match --board")
     parser.add_argument("--quartus", help="quartus_sh executable (or QUARTUS_SH/PATH)")
     parser.add_argument("--plan", action="store_true", help="validate and show inputs without writing")
     parser.add_argument("--verify-only", action="store_true",
                         help="rerun the report gate on an existing build without compiling")
     args = parser.parse_args(argv)
     try:
-        config = load_config(ROOT, args.config)
+        config = load_config(ROOT, args.config or BOARD_CONFIGS[args.board])
+        if config["device"] != BOARD_DEVICES[args.board] or config["project"] != f"n2m_{args.board}":
+            raise ValueError("manifest does not match selected board")
         output = ROOT / "workdir" / "quartus" / config["project"]
         parameters = " ".join(f"{k}={v}" for k, v in config["parameters"].items()) or "default parameters"
         print(f'{config["top"]}: {config["device"]}, {config["clock_hz"]} Hz, {parameters}, '
@@ -546,14 +619,22 @@ def main(argv=None) -> int:
                 raise ValueError("Quartus not found; pass --quartus or set QUARTUS_SH")
             with build_lock(ROOT, output):
                 confined(ROOT, output)
+                dirty = subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=normal"], cwd=ROOT, text=True)
+                if dirty:
+                    raise ValueError("commit the source before a qualified full compile")
+                source_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+                tool_version = subprocess.check_output([executable, "--version"], text=True).strip()
                 if output.exists():
                     shutil.rmtree(output)
                 stage(ROOT, output, config)
+                (output / "source.json").write_text(json.dumps({"source_sha": source_sha, "quartus_version": tool_version}, indent=2) + "\n")
                 run([executable, "--flow", "compile", config["project"]], output,
                     "compile.log", config["timeout_seconds"])
                 sta = str(Path(executable).with_name("quartus_sta"))
                 run([sta, "-t", "audit.tcl"], output, "audit.log", config["timeout_seconds"])
                 result = verify_reports(output, config)
+        source = json.loads((output / "source.json").read_text())
+        image_identity(output, config, **source)
         logic = result["resources"]["Total logic elements"]
         m9k = result["resources"]["M9Ks"]
         print(f'Hardware gate passed; LEs {logic["used"]}/{logic["available"]}, M9Ks {m9k["used"]}/{m9k["available"]}, '

@@ -1,5 +1,6 @@
 """DE10-Lite manifest, source selection and host-tool behavior, without Quartus or a board."""
 import contextlib
+import hashlib
 import copy
 import io
 import json
@@ -183,6 +184,9 @@ class BoardToolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT / "workdir") as temporary:
             sof = Path(temporary) / "image.sof"
             sof.write_bytes(b"sof")
+            sof.with_suffix(".json").write_text(json.dumps({
+                "device": "10M50DAF484C7G", "project": "n2m_de10_lite",
+                "sha256": hashlib.sha256(b"sof").hexdigest()}))
             calls = []
 
             class Done:

@@ -183,3 +183,8 @@ a host-controlled blank, scaling other than 3x, reading a frame other than
 the displayed one (the ready or writing bank) and the CGB are not part of
 this tier. Board pins and Quartus are the [board tier](../fpga/HAS.md);
 physical snapshot acquisition is a separately authorized board action.
+
+The [DE2-115 adapter](../fpga/DE2-115.md#adv7123-and-memory-family) expands
+the existing 4-bit palette channels for its 8-bit ADV7123 inputs and owns
+the DAC capture-clock relationship. The display and snapshot contracts do
+not change.

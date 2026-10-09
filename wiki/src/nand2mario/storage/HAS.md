@@ -154,3 +154,10 @@ lineage, the MIT notice and its hash are in the
 Board pins, pin clock phase and Quartus ([board top](../fpga/HAS.md)), save persistence,
 physical runs, a second SDRAM requester (frame store, audio) and common
 promotion of the controller.
+
+## DE2-115 consumer
+
+The [DE2-115 adapter](../fpga/DE2-115.md#sdram-adaptation) uses the lower x16
+part of its two-part array with the same geometry, controller and byte
+address contract. The adapter masks the upper lanes; usable capacity is
+64 MiB and the cartridge footprint remains 2 MiB plus 32 KiB.

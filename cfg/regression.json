@@ -5605,6 +5605,31 @@
         "profile": "n2l-python313-grokbox-v1",
         "cache": "clean"
       }
+    },
+    "registry:n2m_de2_115:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.system_regression",
+        "--program",
+        "de2_115",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 900,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/sw/system/background.asm",
+        "src/nand2mario/sw/system/background_layout.json",
+        "src/nand2mario/sw/cpu/interfaces.inc"
+      ],
+      "artifacts": [
+        "software/program.gb"
+      ],
+      "level": null
+    },
+    "python:src/nand2mario/tools/tests/test_n2m_de2_115.py": {
+      "level": null
     }
   }
 }

@@ -1,5 +1,8 @@
 # nand2mario DE10-Lite board verification
 
+The additional 25 MHz [DE2-115 profile](DE2-115.md) preserves this DE10-Lite
+contract and owns its electrical adapter and verification.
+
 ## Board smoke: `n2m_de10_lite`
 
 Target `n2m_de10_lite` (seed 97, directed; 8,000,000-edge simulated bound;
