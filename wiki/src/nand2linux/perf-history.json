@@ -462,6 +462,181 @@
     }
    },
    "vipt_reason": null
+  },
+  {
+   "date": "2026-10-07",
+   "sha": "45dc5d83387c649985bba9ca8a82457005cddb9c",
+   "pr": 267,
+   "change": "Speculative I-cache owner credit returned at delivery",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 12795,
+    "retired": 2887,
+    "ipc": 0.2256,
+    "sections": {
+     "hit": 868,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 712,
+     "s_miss": 2153,
+     "misaligned": 474
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-07",
+   "sha": "a0379b1d91bce42540a5f8aa8054a9b2d7df16a7",
+   "pr": 280,
+   "change": "fence.i cleans D-cache back to back",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 12795,
+    "retired": 2887,
+    "ipc": 0.2256,
+    "sections": {
+     "hit": 868,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 712,
+     "s_miss": 2153,
+     "misaligned": 474
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-07",
+   "sha": "1ce80142bc2f3a85d35d5842f264137bf1e04fed",
+   "pr": 297,
+   "change": "I-miss D-cache probe removed",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 12692,
+    "retired": 2887,
+    "ipc": 0.2275,
+    "sections": {
+     "hit": 856,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 701,
+     "s_miss": 2150,
+     "misaligned": 467
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-07",
+   "sha": "87aeda233869cb7b05dfc507f9d7c3c57eca0dfe",
+   "pr": 307,
+   "change": "Back-to-back (II1) D-cache admission",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 12561,
+    "retired": 2887,
+    "ipc": 0.2298,
+    "sections": {
+     "hit": 793,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 637,
+     "s_miss": 2150,
+     "misaligned": 467
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-07",
+   "sha": "458c388667b09cbaf26d88f3976f159a3fb498f3",
+   "pr": 328,
+   "change": "Selective TLB invalidation",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 12561,
+    "retired": 2887,
+    "ipc": 0.2298,
+    "sections": {
+     "hit": 793,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 637,
+     "s_miss": 2150,
+     "misaligned": 467
+    }
+   },
+   "vipt_reason": null
   }
  ]
 }
