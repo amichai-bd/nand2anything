@@ -36,6 +36,11 @@ Deltas compare each row with the previous row that has a value.
 | 2026-10-07 | [`a48c7ea`](https://github.com/amichai-bd/nand2anything/commit/a48c7ea4a82c68dc72de54a1f74fb6a2da1eefcb) | [#261](https://github.com/amichai-bd/nand2anything/pull/261) | CL2 beat 0 at part edge; one CL-1 capture | 0.4674 | +0.0% | 0.4616 | 0.4465 | +0.0% | 46.03 | 23.01 | 0.5448 | 0.2257 | - |
 | 2026-10-07 | [`0b80f3f`](https://github.com/amichai-bd/nand2anything/commit/0b80f3fdc5bb59d817e75eb81ac310137f9a62d5) | [#262](https://github.com/amichai-bd/nand2anything/pull/262) | I-cache tree-PLRU, 1-cycle fence.i invalidate | 0.4674 | +0.0% | 0.4616 | 0.4465 | +0.0% | 46.03 | 23.01 | 0.5448 | 0.2257 | - |
 | 2026-10-07 | [`e80b362`](https://github.com/amichai-bd/nand2anything/commit/e80b362206fb4bd35920f8c0cbe6efb32722b91d) | [#266](https://github.com/amichai-bd/nand2anything/pull/266) | Product I-cache 64 KiB 8-way PIPT | 0.4674 | +0.0% | 0.4616 | 0.4465 | +0.0% | 46.03 | 23.01 | 0.5448 | 0.2257 | [0.3885](../../perf-history/n2l/records/2026-10-07-pr0266.json) |
+| 2026-10-07 | [`45dc5d8`](https://github.com/amichai-bd/nand2anything/commit/45dc5d83387c649985bba9ca8a82457005cddb9c) | [#267](https://github.com/amichai-bd/nand2anything/pull/267) | Speculative I-cache owner credit returned at delivery | 0.4674 | +0.0% | 0.4616 | 0.4465 | +0.0% | 46.03 | 23.01 | 0.5436 | 0.2256 | [0.3885](../../perf-history/n2l/records/2026-10-07-pr0267.json) |
+| 2026-10-07 | [`a0379b1`](https://github.com/amichai-bd/nand2anything/commit/a0379b1d91bce42540a5f8aa8054a9b2d7df16a7) | [#280](https://github.com/amichai-bd/nand2anything/pull/280) | fence.i cleans D-cache back to back | 0.4674 | +0.0% | 0.4616 | 0.4465 | +0.0% | 46.03 | 23.01 | 0.5436 | 0.2256 | [0.3877](../../perf-history/n2l/records/2026-10-07-pr0280.json) |
+| 2026-10-07 | [`1ce8014`](https://github.com/amichai-bd/nand2anything/commit/1ce80142bc2f3a85d35d5842f264137bf1e04fed) | [#297](https://github.com/amichai-bd/nand2anything/pull/297) | I-miss D-cache probe removed | 0.4674 | +0.0% | 0.4616 | 0.4465 | +0.0% | 46.03 | 23.01 | 0.5897 | 0.2275 | [0.409](../../perf-history/n2l/records/2026-10-07-pr0297.json) |
+| 2026-10-07 | [`87aeda2`](https://github.com/amichai-bd/nand2anything/commit/87aeda233869cb7b05dfc507f9d7c3c57eca0dfe) | [#307](https://github.com/amichai-bd/nand2anything/pull/307) | Back-to-back (II1) D-cache admission | 0.4674 | +0.0% | 0.4616 | 0.4485 | +0.4% | 46.23 | 23.12 | 0.5959 | 0.2298 | [0.4312](../../perf-history/n2l/records/2026-10-07-pr0307.json) |
+| 2026-10-07 | [`458c388`](https://github.com/amichai-bd/nand2anything/commit/458c388667b09cbaf26d88f3976f159a3fb498f3) | [#328](https://github.com/amichai-bd/nand2anything/pull/328) | Selective TLB invalidation | 0.4674 | +0.0% | 0.4616 | 0.4485 | +0.0% | 46.23 | 23.12 | 0.5959 | 0.2298 | [0.4338](../../perf-history/n2l/records/2026-10-07-pr0328.json) |
 
 ## Core kernels (`n2l_cpu_profile`, ideal memory)
 
@@ -60,6 +65,11 @@ This removes the fixed measurement overhead. The geomean is over these 13 kernel
 | [#261](https://github.com/amichai-bd/nand2anything/pull/261) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
 | [#262](https://github.com/amichai-bd/nand2anything/pull/262) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
 | [#266](https://github.com/amichai-bd/nand2anything/pull/266) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
+| [#280](https://github.com/amichai-bd/nand2anything/pull/280) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
+| [#297](https://github.com/amichai-bd/nand2anything/pull/297) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
+| [#307](https://github.com/amichai-bd/nand2anything/pull/307) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
+| [#328](https://github.com/amichai-bd/nand2anything/pull/328) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
 
 ## Donut
 
@@ -80,6 +90,11 @@ This removes the fixed measurement overhead. The geomean is over these 13 kernel
 | [#261](https://github.com/amichai-bd/nand2anything/pull/261) | 522896 | 0.4616 | 545032 | 543171 | 0.4465 | 21.73 | 46.03 | 23.01 |
 | [#262](https://github.com/amichai-bd/nand2anything/pull/262) | 522896 | 0.4616 | 545032 | 543171 | 0.4465 | 21.73 | 46.03 | 23.01 |
 | [#266](https://github.com/amichai-bd/nand2anything/pull/266) | 522896 | 0.4616 | 545032 | 543171 | 0.4465 | 21.73 | 46.03 | 23.01 |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | 522896 | 0.4616 | 544981 | 543171 | 0.4465 | 21.73 | 46.03 | 23.01 |
+| [#280](https://github.com/amichai-bd/nand2anything/pull/280) | 522896 | 0.4616 | 544981 | 543171 | 0.4465 | 21.73 | 46.03 | 23.01 |
+| [#297](https://github.com/amichai-bd/nand2anything/pull/297) | 522896 | 0.4616 | 544666 | 543171 | 0.4465 | 21.73 | 46.03 | 23.01 |
+| [#307](https://github.com/amichai-bd/nand2anything/pull/307) | 522896 | 0.4616 | 542264 | 540761 | 0.4485 | 21.63 | 46.23 | 23.12 |
+| [#328](https://github.com/amichai-bd/nand2anything/pull/328) | 522896 | 0.4616 | 542264 | 540761 | 0.4485 | 21.63 | 46.23 | 23.12 |
 
 A "slice" is the frozen 768-point donut workload used by `n2l_donut_cpu`. It is
 not a full 80x30 frame, so slice FPS = clock / slice cycles is not the board's
@@ -104,6 +119,11 @@ frame rate. The board's donut FPS is listed under the Fast records below.
 | [#261](https://github.com/amichai-bd/nand2anything/pull/261) | 0.6352 | 0.5948 | 0.3687 | 0.5478 | 0.4651 | 0.5448 |
 | [#262](https://github.com/amichai-bd/nand2anything/pull/262) | 0.6352 | 0.5948 | 0.3687 | 0.5478 | 0.4651 | 0.5448 |
 | [#266](https://github.com/amichai-bd/nand2anything/pull/266) | 0.6352 | 0.5948 | 0.3687 | 0.5478 | 0.4651 | 0.5448 |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | 0.6384 | 0.6038 | 0.3524 | 0.5478 | 0.4651 | 0.5436 |
+| [#280](https://github.com/amichai-bd/nand2anything/pull/280) | 0.6384 | 0.6038 | 0.3524 | 0.5478 | 0.4651 | 0.5436 |
+| [#297](https://github.com/amichai-bd/nand2anything/pull/297) | 0.6432 | 0.64 | 0.3774 | 0.6 | 0.625 | 0.5897 |
+| [#307](https://github.com/amichai-bd/nand2anything/pull/307) | 0.6432 | 0.64 | 0.3791 | 0.6 | 0.7143 | 0.5959 |
+| [#328](https://github.com/amichai-bd/nand2anything/pull/328) | 0.6432 | 0.64 | 0.3791 | 0.6 | 0.7143 | 0.5959 |
 
 ## VIPT sections (`n2l_vipt_ipc`)
 
@@ -124,6 +144,11 @@ frame rate. The board's donut FPS is listed under the Fast records below.
 | [#261](https://github.com/amichai-bd/nand2anything/pull/261) | 12793 | 2887 | 0.2257 |
 | [#262](https://github.com/amichai-bd/nand2anything/pull/262) | 12793 | 2887 | 0.2257 |
 | [#266](https://github.com/amichai-bd/nand2anything/pull/266) | 12793 | 2887 | 0.2257 |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | 12795 | 2887 | 0.2256 |
+| [#280](https://github.com/amichai-bd/nand2anything/pull/280) | 12795 | 2887 | 0.2256 |
+| [#297](https://github.com/amichai-bd/nand2anything/pull/297) | 12692 | 2887 | 0.2275 |
+| [#307](https://github.com/amichai-bd/nand2anything/pull/307) | 12561 | 2887 | 0.2298 |
+| [#328](https://github.com/amichai-bd/nand2anything/pull/328) | 12561 | 2887 | 0.2298 |
 
 ## Linux boot-phase and board numbers (existing records, linked)
 
@@ -132,6 +157,11 @@ frame rate. The board's donut FPS is listed under the Fast records below.
 | [#224](https://github.com/amichai-bd/nand2anything/pull/224) | [2026-10-06-pr0224.json](../../perf-history/n2l/records/2026-10-06-pr0224.json) | - | 1.74 |
 | [#253](https://github.com/amichai-bd/nand2anything/pull/253) | [2026-10-06-pr0253.json](../../perf-history/n2l/records/2026-10-06-pr0253.json) | 0.2649 | 1.86 |
 | [#266](https://github.com/amichai-bd/nand2anything/pull/266) | [2026-10-07-pr0266.json](../../perf-history/n2l/records/2026-10-07-pr0266.json) | 0.3885 | 2.24 |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | [2026-10-07-pr0267.json](../../perf-history/n2l/records/2026-10-07-pr0267.json) | 0.3885 | - |
+| [#280](https://github.com/amichai-bd/nand2anything/pull/280) | [2026-10-07-pr0280.json](../../perf-history/n2l/records/2026-10-07-pr0280.json) | 0.3877 | 2.23 |
+| [#297](https://github.com/amichai-bd/nand2anything/pull/297) | [2026-10-07-pr0297.json](../../perf-history/n2l/records/2026-10-07-pr0297.json) | 0.409 | 2.25 |
+| [#307](https://github.com/amichai-bd/nand2anything/pull/307) | [2026-10-07-pr0307.json](../../perf-history/n2l/records/2026-10-07-pr0307.json) | 0.4312 | 2.325 |
+| [#328](https://github.com/amichai-bd/nand2anything/pull/328) | [2026-10-07-pr0328.json](../../perf-history/n2l/records/2026-10-07-pr0328.json) | 0.4338 | 2.33 |
 
 Records made with different calibration snapshots (for example #253 against
 #266) differ in the work they measure. Compare them only through each record's
