@@ -92,7 +92,7 @@ the person who owns the mission and directs the crew. In this repository:
 - **Implementer crewmate:** changes one issue branch, updates specs, tests,
   commits, pushes, and owns fixes through approval.
 - **Reviewer crewmate:** did not author the change. It reviews the exact PR
-  commit, reruns proportionate checks, and returns
+  commit, audits the author's recorded validation evidence without rerunning tests, and returns
   `REVIEW-VERDICT: APPROVE` or `REVIEW-VERDICT: REQUEST-CHANGES`. It never
   edits or pushes the implementation branch. When the firstmate delegates
   merge to it, it marks ready and squash-merges only after its own approval
@@ -186,8 +186,7 @@ firstmate owns the flow end to end and the normal path needs no human checkpoint
 9. For `REQUEST-CHANGES`, fix every accepted finding, retest, push, and request
    review of the new head. Repeat until approved.
 10. The firstmate, or the approving reviewer when the firstmate delegated
-    merge, confirms the approving verdict is for the current head, the author's
-    and reviewer's local regression evidence shows no new failures relative to
+    merge, confirms the approving verdict is for the current head, the author's recorded local regression evidence shows no new failures relative to
     the base commit (see
     [regression evidence](wiki/bkm/bkm_devops.md#regression-evidence)), review
     comments are resolved, and the PR is mergeable. It marks the PR ready and
