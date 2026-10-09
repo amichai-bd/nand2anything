@@ -542,8 +542,39 @@ def verify_reports(output: Path, config: dict) -> dict:
     return result
 
 
+IDENTITY_FIELDS = {"schema", "project", "device", "source_sha", "quartus_version",
+                   "sha256", "inputs_sha256", "evidence_sha256"}
+
+
+def validate_image_identity(sof: Path, *, project: str, device: str) -> dict:
+    """Validate the existing SOF receipt and its two transferred evidence files."""
+    receipt = sof.with_suffix(".json")
+    if not receipt.is_file() or receipt.is_symlink():
+        raise ValueError("SOF needs its source-bound .json identity receipt before programming")
+    identity = json.loads(receipt.read_text())
+    if (not isinstance(identity, dict) or set(identity) != IDENTITY_FIELDS or
+            any(not isinstance(value, str) or not value.strip() for value in identity.values()) or
+            identity["schema"] != "n2m-sof/1" or
+            not re.fullmatch(r"[0-9a-f]{40}", identity["source_sha"]) or
+            any(not re.fullmatch(r"[0-9a-f]{64}", identity[key])
+                for key in ("sha256", "inputs_sha256", "evidence_sha256"))):
+        raise ValueError("incomplete or malformed source-bound SOF identity receipt")
+    if identity["project"] != project or identity["device"] != device:
+        raise ValueError("SOF identity/hash does not match selected board")
+    for path, key in ((sof, "sha256"), (sof.with_suffix(".inputs.json"), "inputs_sha256"),
+                      (sof.with_suffix(".evidence.json"), "evidence_sha256")):
+        if (not path.is_file() or path.is_symlink() or
+                hashlib.sha256(path.read_bytes()).hexdigest() != identity[key]):
+            raise ValueError(f"SOF identity/hash mismatch or missing transferred file: {path.name}")
+    return identity
+
+
 def image_identity(output: Path, config: dict, *, source_sha: str, quartus_version: str) -> dict:
-    """Bind the programming image to source and qualified staged inputs/reports."""
+    """Bind the image to source and copy the hashed inputs/evidence beside it.
+
+    Transfer these four same-stem files together; verification uses only this
+    bounded package, so it does not depend on the build host's directory tree.
+    """
     sof = output / "output_files" / f'{config["project"]}.sof'
     inputs = output / "inputs.json"
     evidence = output / "evidence.json"
@@ -552,8 +583,10 @@ def image_identity(output: Path, config: dict, *, source_sha: str, quartus_versi
               "sha256": hashlib.sha256(sof.read_bytes()).hexdigest(),
               "inputs_sha256": hashlib.sha256(inputs.read_bytes()).hexdigest(),
               "evidence_sha256": hashlib.sha256(evidence.read_bytes()).hexdigest()}
+    sof.with_suffix(".inputs.json").write_bytes(inputs.read_bytes())
+    sof.with_suffix(".evidence.json").write_bytes(evidence.read_bytes())
     sof.with_suffix(".json").write_text(json.dumps(record, indent=2) + "\n")
-    return record
+    return validate_image_identity(sof, project=config["project"], device=config["device"])
 
 
 def record_launcher_child(sidecar: Path, process, timeout: int) -> None:

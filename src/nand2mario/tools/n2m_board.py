@@ -24,7 +24,6 @@ opens nothing. Contract: wiki/tools/n2m-board/SPEC.md.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import re
 import json
 from pathlib import Path
@@ -130,15 +129,9 @@ def run_program(args, *, runner=subprocess.run, which=shutil.which):
     if not sof.is_relative_to(ROOT / "workdir"):
         raise ValueError("the SOF must live below workdir (a built image, never a committed one)")
     receipt = sof.with_suffix(".json")
-    if receipt.is_file():
-        from src.nand2mario.tools.n2m_quartus import BOARD_DEVICES
-        identity = json.loads(receipt.read_text())
-        if (identity.get("device") != BOARD_DEVICES[board] or identity.get("project") != f"n2m_{board}" or
-                not sof.is_file() or identity.get("sha256") != hashlib.sha256(sof.read_bytes()).hexdigest()):
-            raise ValueError("SOF identity/hash does not match selected board")
-        result["identity"] = identity
-    elif args.yes:
-        raise ValueError("SOF needs its source-bound .json identity receipt before programming")
+    if receipt.exists() or args.yes:
+        from src.nand2mario.tools.n2m_quartus import BOARD_DEVICES, validate_image_identity
+        result["identity"] = validate_image_identity(sof, project=f"n2m_{board}", device=BOARD_DEVICES[board])
     elif any(name in sof.name and name != f"n2m_{board}" for name in ("n2m_de10_lite", "n2m_de2_115")):
         raise ValueError("SOF name does not match selected board")
     result["command"] = shlex.join(program_command(sof, args.cable or "<cable>", args.quartus_bin))

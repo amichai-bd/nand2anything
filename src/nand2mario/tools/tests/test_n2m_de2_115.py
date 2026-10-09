@@ -110,21 +110,58 @@ class De2Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT / 'workdir') as directory:
             sof = Path(directory) / 'image.sof'
             sof.write_bytes(b'image')
+            inputs, evidence = b'{"inputs": "test only"}', b'{"evidence": "test only"}'
+            sof.with_suffix('.inputs.json').write_bytes(inputs)
+            sof.with_suffix('.evidence.json').write_bytes(evidence)
+            identity = {'schema': 'n2m-sof/1', 'source_sha': 'a' * 40,
+                        'quartus_version': 'Quartus test version',
+                        'device': 'EP4CE115F29C7', 'project': 'n2m_de2_115',
+                        'sha256': hashlib.sha256(b'image').hexdigest(),
+                        'inputs_sha256': hashlib.sha256(inputs).hexdigest(),
+                        'evidence_sha256': hashlib.sha256(evidence).hexdigest()}
+            receipt = sof.with_suffix('.json')
             args = Args(board='de2_115', sof=str(sof), yes=True, cable='mock')
-            with self.assertRaisesRegex(ValueError, 'identity receipt'):
-                board.run_program(args)
-            identity = {'device': 'EP4CE115F29C7', 'project': 'n2m_de2_115',
-                        'sha256': hashlib.sha256(b'image').hexdigest()}
-            sof.with_suffix('.json').write_text(json.dumps(identity))
-            args.yes = False
-            self.assertEqual(0, board.run_program(args)[0])
-            sof.write_bytes(b'changed')
-            with self.assertRaisesRegex(ValueError, 'identity/hash'):
-                board.run_program(args)
-            sof.write_bytes(b'image')
+            calls = []
+
+            def runner(command, **kwargs):
+                calls.append(command)
+                return type('Completed', (), {'returncode': 0})()
+
+            def refuse():
+                before = len(calls)
+                with self.assertRaises(ValueError):
+                    board.run_program(args, runner=runner, which=lambda name: name)
+                self.assertEqual(before, len(calls), 'refusal must precede programmer invocation')
+
+            refuse()  # Missing receipt.
+            for field in identity:
+                incomplete = dict(identity)
+                incomplete.pop(field)
+                receipt.write_text(json.dumps(incomplete))
+                refuse()
+                wrong_type = dict(identity, **{field: 1})
+                receipt.write_text(json.dumps(wrong_type))
+                refuse()
+            for field, value in (('schema', 'n2m-sof/2'), ('source_sha', 'a' * 39),
+                                 ('source_sha', 'x' * 40), ('quartus_version', '  '),
+                                 ('sha256', '1' * 63), ('inputs_sha256', 'z' * 64),
+                                 ('evidence_sha256', 'f' * 64), ('device', '10M50DAF484C7G')):
+                receipt.write_text(json.dumps(dict(identity, **{field: value})))
+                refuse()
+            receipt.write_text(json.dumps(identity))
+            for path in (sof, sof.with_suffix('.inputs.json'), sof.with_suffix('.evidence.json')):
+                original = path.read_bytes()
+                path.unlink()
+                refuse()
+                path.write_bytes(original + b'corrupted')
+                refuse()
+                path.write_bytes(original)
             args.board = 'de10_lite'
-            with self.assertRaisesRegex(ValueError, 'identity/hash'):
-                board.run_program(args)
+            refuse()
+            args.board = 'de2_115'
+            self.assertEqual(0, board.run_program(args, runner=runner, which=lambda name: name)[0])
+            self.assertEqual(1, len(calls))
+            self.assertIn(f'p;{sof}@1', calls[0])
 
 
 if __name__ == '__main__':

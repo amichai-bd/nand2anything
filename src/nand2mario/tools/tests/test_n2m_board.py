@@ -184,9 +184,15 @@ class BoardToolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT / "workdir") as temporary:
             sof = Path(temporary) / "image.sof"
             sof.write_bytes(b"sof")
+            inputs, evidence = b'{"inputs": "example"}', b'{"result": "example"}'
+            sof.with_suffix(".inputs.json").write_bytes(inputs)
+            sof.with_suffix(".evidence.json").write_bytes(evidence)
             sof.with_suffix(".json").write_text(json.dumps({
+                "schema": "n2m-sof/1", "source_sha": "a" * 40, "quartus_version": "Quartus test version",
                 "device": "10M50DAF484C7G", "project": "n2m_de10_lite",
-                "sha256": hashlib.sha256(b"sof").hexdigest()}))
+                "sha256": hashlib.sha256(b"sof").hexdigest(),
+                "inputs_sha256": hashlib.sha256(inputs).hexdigest(),
+                "evidence_sha256": hashlib.sha256(evidence).hexdigest()}))
             calls = []
 
             class Done:

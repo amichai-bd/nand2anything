@@ -219,8 +219,19 @@ SDRAM/DAC timing. Both UART profiles retain 115200 baud.
 output_files/n2m_<board>.sof`. A qualified compile requires committed source
 and emits a same-stem `.json` receipt beside the SOF, binding SHA256,
 device/project, source SHA, staged input manifest hash, evidence hash and
-Quartus version. Programming requires that receipt and refuses a board or
-SOF hash mismatch before invoking the programmer. An inert plan can name a
+Quartus version. The four-file transfer package is `name.sof`, `name.json`,
+`name.inputs.json`, and `name.evidence.json`; the latter two are exact copies
+of the staged input manifest and accepted report evidence. Keep all four
+files together in the retained handoff directory.
+
+The receipt must contain exactly the eight named string fields (`schema`,
+`project`, `device`, `source_sha`, `quartus_version`, `sha256`, `inputs_sha256`,
+`evidence_sha256`), schema `n2m-sof/1`, a 40-digit lowercase hex source SHA,
+three 64-digit lowercase hex SHA256 values and nonblank tool version.
+Programming validates the selected board and all three file hashes before
+invoking the programmer. A missing, malformed, symlinked, incomplete or
+mismatched receipt/companion file is refused; the same receipt validation
+also runs on a dry run whenever a receipt exists. An inert plan can name a
 not-yet-built default image. This receipt is source identity, not an
 independent review verdict or physical wiring authorization.
 
