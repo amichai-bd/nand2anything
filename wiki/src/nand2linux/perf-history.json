@@ -1165,6 +1165,311 @@
     "fast_ipc": 0.4338,
     "board_fps": 2.33
    }
+  },
+  {
+   "date": "2026-10-07",
+   "sha": "35ac0ef6a7202daa0503000169ab8d1c7aa9606d",
+   "pr": 311,
+   "change": "F+D branch predictor (BTB64 + RAS8)",
+   "overlay": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+   "kernels": {
+    "ipc": {
+     "alu_ind": 1.0093,
+     "alu_dep": 0.973,
+     "load0": 0.7368,
+     "load1": 0.8077,
+     "load3": 0.913,
+     "taken": 0.9677,
+     "untaken": 0.9091,
+     "direct": 0.9231,
+     "indirect": 0.8889,
+     "multiply": 0.6154,
+     "divide": 0.1067,
+     "remain_op": 0.1067,
+     "alternating": 0.8182
+    },
+    "geomean": 0.6247
+   },
+   "donut_ideal": {
+    "cycles": 457567,
+    "retired": 241345,
+    "ipc": 0.5275
+   },
+   "donut_soc": {
+    "cold_cycles": 475385,
+    "warm_cycles": 473850,
+    "retired": 242505,
+    "warm_ipc": 0.5118,
+    "warm_ms_25": 18.95,
+    "fps_25": 52.76,
+    "fps_12m5": 26.38
+   },
+   "store_miss": {
+    "ipc": {
+     "cold_zero": 0.9343,
+     "mixed_store": 0.6838,
+     "forward_load": 0.3791,
+     "cold_copy": 0.7442,
+     "hot_control": 0.9524
+    },
+    "cycles": 1319,
+    "retired": 960,
+    "ipc_total": 0.7278
+   },
+   "vipt": {
+    "cycles": 11587,
+    "retired": 2887,
+    "ipc": 0.2492
+   },
+   "fast_record": {
+    "file": "2026-10-07-pr0311.json",
+    "fast_ipc": 0.4562,
+    "board_fps": 2.481
+   }
+  },
+  {
+   "date": "2026-10-07",
+   "sha": "7b636f1f01a9509e10964341e4c5cc8f3f68ab54",
+   "pr": 340,
+   "change": "I/D TLBs 8 -> 16 entries",
+   "overlay": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+   "kernels": {
+    "ipc": {
+     "alu_ind": 1.0093,
+     "alu_dep": 0.973,
+     "load0": 0.7368,
+     "load1": 0.8077,
+     "load3": 0.913,
+     "taken": 0.9677,
+     "untaken": 0.9091,
+     "direct": 0.9231,
+     "indirect": 0.8889,
+     "multiply": 0.6154,
+     "divide": 0.1067,
+     "remain_op": 0.1067,
+     "alternating": 0.8182
+    },
+    "geomean": 0.6247
+   },
+   "donut_ideal": {
+    "cycles": 457567,
+    "retired": 241345,
+    "ipc": 0.5275
+   },
+   "donut_soc": {
+    "cold_cycles": 475385,
+    "warm_cycles": 473850,
+    "retired": 242505,
+    "warm_ipc": 0.5118,
+    "warm_ms_25": 18.95,
+    "fps_25": 52.76,
+    "fps_12m5": 26.38
+   },
+   "store_miss": {
+    "ipc": {
+     "cold_zero": 0.9343,
+     "mixed_store": 0.6838,
+     "forward_load": 0.3791,
+     "cold_copy": 0.7442,
+     "hot_control": 0.9524
+    },
+    "cycles": 1319,
+    "retired": 960,
+    "ipc_total": 0.7278
+   },
+   "vipt": {
+    "cycles": 11061,
+    "retired": 2887,
+    "ipc": 0.261
+   },
+   "fast_record": {
+    "file": "2026-10-07-pr0340.json",
+    "fast_ipc": 0.4819,
+    "board_fps": 2.506
+   }
+  },
+  {
+   "date": "2026-10-08",
+   "sha": "549e48a76b68ab4e793ee8a7e84ea80d79500228",
+   "pr": 360,
+   "change": "x32 SDRAM, four-beat lines",
+   "overlay": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+   "kernels": {
+    "ipc": {
+     "alu_ind": 1.0093,
+     "alu_dep": 0.973,
+     "load0": 0.7368,
+     "load1": 0.8077,
+     "load3": 0.913,
+     "taken": 0.9677,
+     "untaken": 0.9091,
+     "direct": 0.9231,
+     "indirect": 0.8889,
+     "multiply": 0.6154,
+     "divide": 0.1067,
+     "remain_op": 0.1067,
+     "alternating": 0.8182
+    },
+    "geomean": 0.6247
+   },
+   "donut_ideal": {
+    "cycles": 457567,
+    "retired": 241345,
+    "ipc": 0.5275
+   },
+   "donut_soc": {
+    "cold_cycles": 474944,
+    "warm_cycles": 473850,
+    "retired": 242505,
+    "warm_ipc": 0.5118,
+    "warm_ms_25": 18.95,
+    "fps_25": 52.76,
+    "fps_12m5": 26.38
+   },
+   "store_miss": {
+    "ipc": {
+     "cold_zero": 0.9481,
+     "mixed_store": 0.7767,
+     "forward_load": 0.5298,
+     "cold_copy": 0.7442,
+     "hot_control": 0.9524
+    },
+    "cycles": 1227,
+    "retired": 960,
+    "ipc_total": 0.7824
+   },
+   "vipt": {
+    "cycles": 10682,
+    "retired": 2887,
+    "ipc": 0.2703
+   },
+   "fast_record": {
+    "file": "2026-10-07-pr0360.json",
+    "fast_ipc": 0.5253,
+    "board_fps": 2.539
+   }
+  },
+  {
+   "date": "2026-10-08",
+   "sha": "2c4606dc2d3ccc39e4ea9bb130193d1dbd09783d",
+   "pr": 367,
+   "change": "SDRAM ctrl and IO at 100 MHz, MC at 25 MHz",
+   "overlay": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+   "kernels": {
+    "ipc": {
+     "alu_ind": 1.0093,
+     "alu_dep": 0.973,
+     "load0": 0.7368,
+     "load1": 0.8077,
+     "load3": 0.913,
+     "taken": 0.9677,
+     "untaken": 0.9091,
+     "direct": 0.9231,
+     "indirect": 0.8889,
+     "multiply": 0.6154,
+     "divide": 0.1067,
+     "remain_op": 0.1067,
+     "alternating": 0.8182
+    },
+    "geomean": 0.6247
+   },
+   "donut_ideal": {
+    "cycles": 457567,
+    "retired": 241345,
+    "ipc": 0.5275
+   },
+   "donut_soc": {
+    "cold_cycles": 474944,
+    "warm_cycles": 473850,
+    "retired": 242505,
+    "warm_ipc": 0.5118,
+    "warm_ms_25": 18.95,
+    "fps_25": 52.76,
+    "fps_12m5": 26.38
+   },
+   "store_miss": {
+    "ipc": {
+     "cold_zero": 0.9481,
+     "mixed_store": 0.7767,
+     "forward_load": 0.5298,
+     "cold_copy": 0.7442,
+     "hot_control": 0.9524
+    },
+    "cycles": 1227,
+    "retired": 960,
+    "ipc_total": 0.7824
+   },
+   "vipt": {
+    "cycles": 10682,
+    "retired": 2887,
+    "ipc": 0.2703
+   },
+   "fast_record": {
+    "file": "2026-10-08-pr0367.json",
+    "fast_ipc": 0.5596,
+    "board_fps": 2.551
+   }
+  },
+  {
+   "date": "2026-10-09",
+   "sha": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+   "pr": 384,
+   "change": "Eight fetch lines, two sequential ahead slots",
+   "overlay": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+   "kernels": {
+    "ipc": {
+     "alu_ind": 1.0093,
+     "alu_dep": 0.973,
+     "load0": 0.7368,
+     "load1": 0.8077,
+     "load3": 0.913,
+     "taken": 0.9677,
+     "untaken": 0.9091,
+     "direct": 0.9231,
+     "indirect": 0.8889,
+     "multiply": 0.6154,
+     "divide": 0.1067,
+     "remain_op": 0.1067,
+     "alternating": 0.8182
+    },
+    "geomean": 0.6247
+   },
+   "donut_ideal": {
+    "cycles": 457567,
+    "retired": 241345,
+    "ipc": 0.5275
+   },
+   "donut_soc": {
+    "cold_cycles": 469897,
+    "warm_cycles": 468784,
+    "retired": 242505,
+    "warm_ipc": 0.5173,
+    "warm_ms_25": 18.75,
+    "fps_25": 53.33,
+    "fps_12m5": 26.66
+   },
+   "store_miss": {
+    "ipc": {
+     "cold_zero": 0.9481,
+     "mixed_store": 0.7767,
+     "forward_load": 0.5298,
+     "cold_copy": 0.7442,
+     "hot_control": 0.9524
+    },
+    "cycles": 1227,
+    "retired": 960,
+    "ipc_total": 0.7824
+   },
+   "vipt": {
+    "cycles": 10601,
+    "retired": 2887,
+    "ipc": 0.2723
+   },
+   "fast_record": {
+    "file": "2026-10-08-pr0384.json",
+    "fast_ipc": 0.5694,
+    "board_fps": 2.624
+   }
   }
  ]
 }
