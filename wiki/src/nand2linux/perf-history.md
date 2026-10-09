@@ -1,98 +1,139 @@
-# n2l simulated performance history (retroactive)
+# n2l performance history (retroactive, frozen suite)
 
-Simulated IPC of the n2l core and cached SoC at the merge commit of every
-merged PR that changed what the SoC executes, from the first DE2-115 Linux
-boot (#33) onward. Backfilled by [#401](https://github.com/amichai-bd/nand2anything/issues/401).
-Machine-readable rows: [`perf-history.json`](perf-history.json).
+One frozen workload suite was measured at the merge commit of every merged PR
+that changed what the n2l SoC executes, from the first DE2-115 Linux boot (#33)
+to current `main`. Tracked by
+[#407](https://github.com/amichai-bd/nand2anything/issues/407), which supersedes
+the first pass of [#401](https://github.com/amichai-bd/nand2anything/issues/401).
+Machine-readable rows are in [`perf-history.json`](perf-history.json).
 
-This page complements the per-PR Fast-tier records in
-[`wiki/perf-history/n2l/records/`](../../perf-history/README.md), which exist
-from #224 onward and measure Linux boot-phase snapshots. The two workloads here
-are small, run on every revision back to #33, and take under a minute per
-commit, so they give one continuous series. They are microbenchmarks, not boot
-or board numbers; board donut FPS lives in the Fast records' `board` sections.
+Every row runs the **same** workload binaries and the **same** test harness.
+Only the RTL under test differs, so rows compare directly. The per-PR Fast-tier
+Linux boot-phase records in [`wiki/perf-history/`](../../perf-history/README.md)
+are linked here, not re-run (column "Boot IPC").
 
-## History
+This page is generated from `workdir/perf-history/results2.json` and is written
+in five-row batches; rows not yet landed are added by later batch PRs.
 
-Delta columns compare against the previous row.
+## Summary
 
-| Date | Merge | PR | Change | Donut cycles | Donut IPC | Slice ms @12.5 MHz | Slice FPS @12.5 MHz | Slice FPS @25 MHz | Donut IPC (tree renderer) | VIPT cycles | VIPT IPC | Δ donut IPC | Δ VIPT IPC |
+Deltas compare each row with the previous row that has a value.
+
+| Date | Merge | PR | Change | Core IPC (geomean) | Δ | Donut IPC, ideal mem | Donut IPC, cached SoC (warm) | Δ | Donut slice FPS @25 MHz | @12.5 MHz | Store-miss SoC IPC | VIPT IPC | Boot IPC (Fast) |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2026-10-02 | [`6967763`](https://github.com/amichai-bd/nand2anything/commit/69677639e642ed9057f63f6b751208f147c87777) | [#33](https://github.com/amichai-bd/nand2anything/pull/33) | First DE2-115 Linux boot (baseline) | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | n/a | n/a |  |  |
-| 2026-10-03 | [`c21dcf7`](https://github.com/amichai-bd/nand2anything/commit/c21dcf7b133fa59d35c9c4e8d22561cf0b2f6864) | [#60](https://github.com/amichai-bd/nand2anything/pull/60) | Interrupt acceptance from registered state | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | n/a | n/a | +0.0% |  |
-| 2026-10-03 | [`388b84f`](https://github.com/amichai-bd/nand2anything/commit/388b84f7e55ffc1a897f47578fdd2cd2847673bf) | [#61](https://github.com/amichai-bd/nand2anything/pull/61) | I/D caches grow to 16 KB, 4-way VIPT-ready | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | n/a | n/a | +0.0% |  |
-| 2026-10-03 | [`d4c93be`](https://github.com/amichai-bd/nand2anything/commit/d4c93bec0985859b79a48820339881ca5c13a920) | [#62](https://github.com/amichai-bd/nand2anything/pull/62) | I-cache redirected line out of LRU/owner arbitration | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | n/a | n/a | +0.0% |  |
-| 2026-10-03 | [`cdd79c9`](https://github.com/amichai-bd/nand2anything/commit/cdd79c998323785f0645e777ac5e080e73c60be9) | [#63](https://github.com/amichai-bd/nand2anything/pull/63) | Data-side VIPT, Q103 late verdict and replay | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 13191 | 0.2189 | +0.0% |  |
-| 2026-10-04 | [`14b4684`](https://github.com/amichai-bd/nand2anything/commit/14b4684628cfbbb3e46ea3170545297d8a5457fb) | [#127](https://github.com/amichai-bd/nand2anything/pull/127) | D-cache TQ admits from registered Q2 lookup | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 13191 | 0.2189 | +0.0% | +0.0% |
-| 2026-10-05 | [`2bad742`](https://github.com/amichai-bd/nand2anything/commit/2bad7420df9cb8c41376f7d3f55bae9ad451a22b) | [#133](https://github.com/amichai-bd/nand2anything/pull/133) | Sv32 walker registers each PTE, own port | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 13312 | 0.2169 | +0.0% | -0.9% |
-| 2026-10-05 | [`fdb0e3a`](https://github.com/amichai-bd/nand2anything/commit/fdb0e3a2ae31ce7a541f47ca07fcb01e5a084655) | [#176](https://github.com/amichai-bd/nand2anything/pull/176) | Four pending store misses, early load forwarding | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 13272 | 0.2175 | +0.0% | +0.3% |
-| 2026-10-06 | [`e99a6c0`](https://github.com/amichai-bd/nand2anything/commit/e99a6c0482ab9366f0637ea9442d6eca0aaf9a20) | [#161](https://github.com/amichai-bd/nand2anything/pull/161) | SoC at 25 MHz on DE2-115 | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 13272 | 0.2175 | +0.0% | +0.0% |
-| 2026-10-06 | [`1294fe8`](https://github.com/amichai-bd/nand2anything/commit/1294fe8be79329482a0d13992c1ea315097ff44e) | [#224](https://github.com/amichai-bd/nand2anything/pull/224) | 180-degree SDRAM clock, physical CL2 capture window | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 13272 | 0.2175 | +0.0% | +0.0% |
-| 2026-10-06 | [`003fbf4`](https://github.com/amichai-bd/nand2anything/commit/003fbf4a876e25201860338995451136d43d07db) | [#237](https://github.com/amichai-bd/nand2anything/pull/237) | DE2-115 only (DE10-Lite retired) | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 13272 | 0.2175 | +0.0% | +0.0% |
-| 2026-10-07 | [`9b72f02`](https://github.com/amichai-bd/nand2anything/commit/9b72f028a71027135c04b8a8576e4374867bbf71) | [#253](https://github.com/amichai-bd/nand2anything/pull/253) | SDRAM controller cleanup: exact tRCD, in-burst precharge | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 12883 | 0.2241 | +0.0% | +3.0% |
-| 2026-10-07 | [`a48c7ea`](https://github.com/amichai-bd/nand2anything/commit/a48c7ea4a82c68dc72de54a1f74fb6a2da1eefcb) | [#261](https://github.com/amichai-bd/nand2anything/pull/261) | CL2 beat 0 at part edge; one CL-1 capture | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 12793 | 0.2257 | +0.0% | +0.7% |
-| 2026-10-07 | [`0b80f3f`](https://github.com/amichai-bd/nand2anything/commit/0b80f3fdc5bb59d817e75eb81ac310137f9a62d5) | [#262](https://github.com/amichai-bd/nand2anything/pull/262) | I-cache tree-PLRU, 1-cycle fence.i invalidate | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 12793 | 0.2257 | +0.0% | +0.0% |
-| 2026-10-07 | [`e80b362`](https://github.com/amichai-bd/nand2anything/commit/e80b362206fb4bd35920f8c0cbe6efb32722b91d) | [#266](https://github.com/amichai-bd/nand2anything/pull/266) | Product I-cache 64 KiB 8-way PIPT | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 12793 | 0.2257 | +0.0% | +0.0% |
-| 2026-10-07 | [`45dc5d8`](https://github.com/amichai-bd/nand2anything/commit/45dc5d83387c649985bba9ca8a82457005cddb9c) | [#267](https://github.com/amichai-bd/nand2anything/pull/267) | Speculative I-cache owner credit returned at delivery | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 12795 | 0.2256 | +0.0% | -0.0% |
-| 2026-10-07 | [`a0379b1`](https://github.com/amichai-bd/nand2anything/commit/a0379b1d91bce42540a5f8aa8054a9b2d7df16a7) | [#280](https://github.com/amichai-bd/nand2anything/pull/280) | fence.i cleans D-cache back to back | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 12795 | 0.2256 | +0.0% | +0.0% |
-| 2026-10-07 | [`1ce8014`](https://github.com/amichai-bd/nand2anything/commit/1ce80142bc2f3a85d35d5842f264137bf1e04fed) | [#297](https://github.com/amichai-bd/nand2anything/pull/297) | I-miss D-cache probe removed | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 12692 | 0.2275 | +0.0% | +0.8% |
-| 2026-10-07 | [`87aeda2`](https://github.com/amichai-bd/nand2anything/commit/87aeda233869cb7b05dfc507f9d7c3c57eca0dfe) | [#307](https://github.com/amichai-bd/nand2anything/pull/307) | Back-to-back (II1) D-cache admission | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 12561 | 0.2298 | +0.0% | +1.0% |
-| 2026-10-07 | [`458c388`](https://github.com/amichai-bd/nand2anything/commit/458c388667b09cbaf26d88f3976f159a3fb498f3) | [#328](https://github.com/amichai-bd/nand2anything/pull/328) | Selective TLB invalidation | 522896 | 0.4616 | 41.83 | 23.91 | 47.81 | 0.4837 | 12561 | 0.2298 | +0.0% | +0.0% |
-| 2026-10-07 | [`35ac0ef`](https://github.com/amichai-bd/nand2anything/commit/35ac0ef6a7202daa0503000169ab8d1c7aa9606d) | [#311](https://github.com/amichai-bd/nand2anything/pull/311) | F+D branch predictor (BTB64 + RAS8) | 457567 | 0.5275 | 36.61 | 27.32 | 54.64 | 0.6094 | 11587 | 0.2492 | +14.3% | +8.4% |
-| 2026-10-07 | [`7b636f1`](https://github.com/amichai-bd/nand2anything/commit/7b636f1f01a9509e10964341e4c5cc8f3f68ab54) | [#340](https://github.com/amichai-bd/nand2anything/pull/340) | I/D TLBs 8 -> 16 entries | 457567 | 0.5275 | 36.61 | 27.32 | 54.64 | 0.6094 | 11061 | 0.2610 | +0.0% | +4.7% |
-| 2026-10-08 | [`549e48a`](https://github.com/amichai-bd/nand2anything/commit/549e48a76b68ab4e793ee8a7e84ea80d79500228) | [#360](https://github.com/amichai-bd/nand2anything/pull/360) | x32 SDRAM, four-beat lines | 457567 | 0.5275 | 36.61 | 27.32 | 54.64 | 0.6094 | 10682 | 0.2703 | +0.0% | +3.6% |
-| 2026-10-08 | [`2c4606d`](https://github.com/amichai-bd/nand2anything/commit/2c4606dc2d3ccc39e4ea9bb130193d1dbd09783d) | [#367](https://github.com/amichai-bd/nand2anything/pull/367) | SDRAM ctrl and IO at 100 MHz, MC at 25 MHz | 457567 | 0.5275 | 36.61 | 27.32 | 54.64 | 0.6094 | 10682 | 0.2703 | +0.0% | +0.0% |
-| 2026-10-09 | [`d7bdc37`](https://github.com/amichai-bd/nand2anything/commit/d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6) | [#384](https://github.com/amichai-bd/nand2anything/pull/384) | Eight fetch lines, two sequential ahead slots | 457567 | 0.5275 | 36.61 | 27.32 | 54.64 | 0.6094 | 10601 | 0.2723 | +0.0% | +0.7% |
+| 2026-10-02 | [`6967763`](https://github.com/amichai-bd/nand2anything/commit/69677639e642ed9057f63f6b751208f147c87777) | [#33](https://github.com/amichai-bd/nand2anything/pull/33) | First DE2-115 Linux boot (baseline) | 0.4674 |  | 0.4616 | 0.4374 |  | 45.09 | 22.54 | 0.3397 | n/a | - |
+| 2026-10-03 | [`c21dcf7`](https://github.com/amichai-bd/nand2anything/commit/c21dcf7b133fa59d35c9c4e8d22561cf0b2f6864) | [#60](https://github.com/amichai-bd/nand2anything/pull/60) | Interrupt acceptance from registered state | 0.4674 | +0.0% | 0.4616 | 0.4374 | +0.0% | 45.09 | 22.54 | 0.3397 | n/a | - |
+| 2026-10-03 | [`388b84f`](https://github.com/amichai-bd/nand2anything/commit/388b84f7e55ffc1a897f47578fdd2cd2847673bf) | [#61](https://github.com/amichai-bd/nand2anything/pull/61) | I/D caches grow to 16 KB, 4-way VIPT-ready | 0.4674 | +0.0% | 0.4616 | 0.4461 | +2.0% | 45.99 | 22.99 | 0.3397 | n/a | - |
+| 2026-10-03 | [`d4c93be`](https://github.com/amichai-bd/nand2anything/commit/d4c93bec0985859b79a48820339881ca5c13a920) | [#62](https://github.com/amichai-bd/nand2anything/pull/62) | I-cache redirected line out of LRU/owner arbitration | 0.4674 | +0.0% | 0.4616 | 0.4461 | +0.0% | 45.99 | 22.99 | 0.3397 | n/a | - |
+| 2026-10-03 | [`cdd79c9`](https://github.com/amichai-bd/nand2anything/commit/cdd79c998323785f0645e777ac5e080e73c60be9) | [#63](https://github.com/amichai-bd/nand2anything/pull/63) | Data-side VIPT, Q103 late verdict and replay | 0.4674 | +0.0% | 0.4616 | 0.4461 | +0.0% | 45.99 | 22.99 | 0.3397 | 0.2189 | - |
+
+## Core kernels (`n2l_cpu_profile`, ideal memory)
+
+Steady-state IPC per kernel = (instret(n=7) - instret(n=1)) / (cycles(n=7) - cycles(n=1)).
+This removes the fixed measurement overhead. The geomean is over these 13 kernels
+(the `empty` kernel has no loop body and is left out).
+
+| PR | alu_ind | alu_dep | load0 | load1 | load3 | taken | untaken | direct | indirect | multiply | divide | remain_op | alternating | geomean |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
+
+## Donut
+
+| PR | Ideal cycles | Ideal IPC | Cached SoC cold cycles | Warm cycles | Warm IPC | Warm ms @25 MHz | Slice FPS @25 MHz | Slice FPS @12.5 MHz |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | 522896 | 0.4616 | 556622 | 554480 | 0.4374 | 22.18 | 45.09 | 22.54 |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | 522896 | 0.4616 | 556622 | 554480 | 0.4374 | 22.18 | 45.09 | 22.54 |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | 522896 | 0.4616 | 546097 | 543608 | 0.4461 | 21.74 | 45.99 | 22.99 |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | 522896 | 0.4616 | 546067 | 543608 | 0.4461 | 21.74 | 45.99 | 22.99 |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | 522896 | 0.4616 | 546067 | 543608 | 0.4461 | 21.74 | 45.99 | 22.99 |
+
+A "slice" is the frozen 768-point donut workload used by `n2l_donut_cpu`. It is
+not a full 80x30 frame, so slice FPS = clock / slice cycles is not the board's
+frame rate. The board's donut FPS is listed under the Fast records below.
+
+## Cached-SoC memory kernels (`n2l_store_miss_soc`)
+
+| PR | cold_zero | mixed_store | forward_load | cold_copy | hot_control | total IPC |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | 0.3689 | 0.3448 | 0.1509 | 0.4017 | 0.4396 | 0.3397 |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | 0.3689 | 0.3448 | 0.1509 | 0.4017 | 0.4396 | 0.3397 |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | 0.3689 | 0.3448 | 0.1509 | 0.4017 | 0.4396 | 0.3397 |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | 0.3689 | 0.3448 | 0.1509 | 0.4017 | 0.4396 | 0.3397 |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | 0.3689 | 0.3448 | 0.1509 | 0.4017 | 0.4396 | 0.3397 |
+
+## VIPT sections (`n2l_vipt_ipc`)
+
+| PR | Cycles | Retired | IPC |
+| --- | ---: | ---: | ---: |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | n/a | n/a | n/a |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | n/a | n/a | n/a |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | n/a | n/a | n/a |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | n/a | n/a | n/a |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | 13191 | 2887 | 0.2189 |
+
+## Linux boot-phase and board numbers (existing records, linked)
+
+| PR | Record | Fast weighted IPC | Board donut FPS |
+| --- | --- | ---: | ---: |
+
+
+Records made with different calibration snapshots (for example #253 against
+#266) differ in the work they measure. Compare them only through each record's
+own delta.
+
+## Not measured
+
+- [#33](https://github.com/amichai-bd/nand2anything/pull/33) vipt: no such target/fixture at this commit
+- [#60](https://github.com/amichai-bd/nand2anything/pull/60) vipt: no such target/fixture at this commit
+- [#61](https://github.com/amichai-bd/nand2anything/pull/61) vipt: no such target/fixture at this commit
+- [#62](https://github.com/amichai-bd/nand2anything/pull/62) vipt: no such target/fixture at this commit
 
 ## Method
 
-- **Donut** (`n2l_donut_cpu`): the real n2l core on ideal (deterministic,
-  uncached) memory runs a 768-point slice of the donut renderer. "Donut" columns
-  use the frozen `baseline` program, identical in every revision, so they compare
-  revisions directly; IPC = retired / cycles from the fixture counters. The
-  "tree renderer" column is the `current` program of that revision, whose
-  source changed over time. "Slice" is one 768-point donut workload, the unit
-  the donut docs time: slice ms = cycles / clock, slice FPS = clock / cycles,
-  given at the 12.5 MHz clock the donut docs use and at the 25 MHz DE2-115 SoC
-  clock (since #161). It is a simulated, ideal-memory figure, not the board's
-  full-frame donut FPS (board FPS is in the Fast records' `board` sections).
-  Donut cycles are flat from #33 to #328 and drop at #311 (branch predictor):
-  the ideal-memory fixture has no caches, TLB walks or SDRAM, so only core
-  pipeline changes move it. Each row's log confirms the worktree was checked out
-  at that row's SHA.
-- **VIPT** (`n2l_vipt_ipc`): one fixed program on the cached SoC over the
-  pin-level SDRAM model (cache hits, CSR/mul behind memory ops, AMOs, lr/sc,
-  MMIO stores, Sv32 hits, a D-TLB-thrashing loop, trapped misaligned loads).
-  Cycles run from load to the stop instruction and include cold misses. The test
-  already collects every retirement; #401 adds `total_retired` and per-section
-  retired counts to `vipt-ipc.json`. Older revisions get the same change as a
-  DV-only overlay applied by the driver; no historical RTL is changed. The
-  program is byte-identical in every measured revision and retires the same
-  instruction count each time (2,887, verified in all 21 VIPT rows). The target first exists at #63; earlier rows are
-  donut-only.
-- **Selection**: merged PRs touching `src/nand2linux/rtl/` with a behavior
-  change. Excluded as non-performance: init, #4, #22, #31, #47, #113, #146,
-  #244, #255 (no behavior change by its own claim), #293 (package moves).
-- Host: shared 8 vCPU box, Verilator 5.052, cocotb 2.1, riscv64-unknown-elf-gcc
-  13.2.0. Simulation is cycle-deterministic, so the host does not affect the numbers.
-
-## Assumptions
-
-- Each row is measured at the squash-merge commit on `main`, not the PR head.
-- Cross-revision comparison uses the frozen donut baseline program and the
-  unchanged VIPT program; the tree-renderer column is informational.
-- Rows were measured in one pass on 2026-10-09/10 and merged in five batches
-  (#402 to #406) without an independent reviewer, as authorized by the owner.
-- Earlier batches labelled the slice time at 25 MHz only; batch 5 adds the
-  12.5 MHz figures and slice FPS to every row.
+- **Frozen suite, historical core.** For each row, the merge commit is checked
+  out as a detached worktree (`worktrees/perf-<sha7>`), and the row records the
+  worktree HEAD. A DV-only overlay then copies every DV Python, C, assembly and
+  linker file (`src/nand2linux/dv/**`, `src/nand2doom/dv/**`) plus
+  `src/nand2linux/sw/demos/cpu_benchmark.c` from the pinned overlay commit
+  (`84eed81`, current `main` at the time) over the tree. RTL and the `.sv`/`.v`
+  fixtures stay those of the row, so the harness drives each revision's own
+  fixture through its public ports. A temporary registry reuses the row's own
+  RTL source lists: the `n2l_vipt_ipc` (or another `n2l_halt_fixture`) list for
+  the SoC workloads, and the tree's own list for `n2l_cpu_profile` and
+  `n2l_donut_cpu`.
+- **Workloads.** (a) `n2l_cpu_profile` / `cpu_benchmark.c` kernels on ideal
+  memory. (b) The frozen donut baseline renderer on ideal memory
+  (`n2l_donut_cpu`). (c) `n2l_donut_soc` (new, overlay-only): the same frozen
+  renderer compiled for SDRAM at `0x80000000` and rendered three times on the
+  cached SoC over the pin-level SDRAM model, with the frozen digest checked on
+  every pass. Pass 0 is cold and pass 2 is reported as warm. (d)
+  `n2l_store_miss_soc`: five fixed memory kernels on the cached SoC, using the
+  current main harness and its 16 KiB 4-way geometry parameters when the row's
+  SoC accepts them. Otherwise the row's default geometry is used, which was the
+  same 16 KiB 4-way before #266. (e) `n2l_vipt_ipc`, with retired counts added
+  by #401.
+- **Clocks.** Simulation is cycle-based. Times and FPS are given at the 25 MHz
+  DE2-115 SoC clock (#161 on) and at the 12.5 MHz clock the donut docs use.
+- **Toolchains.** riscv64-unknown-elf-gcc 13.2.0 (pinned) builds donut, VIPT
+  and store-miss. `cpu_benchmark.c` needs libc headers, so it is built with the
+  Buildroot riscv32 musl gcc 13.4.0 (`CPU_BENCH_TOOL_PREFIX`). Every row uses the
+  same binary from that compiler. Verilator 5.052, cocotb 2.1.0.
+- **Assumptions.** The merge commit, not the PR head, represents each PR.
+  Trees are excluded when they only add docs, tests or refactors (init, #4, #22,
+  #31, #47, #113, #146, #244, #255, #293). A cell is `n/a` when the row's
+  fixture or registry cannot run the current harness; the reason is listed
+  above. These rows replace the first-pass rows from #402 to #406. The batches
+  are merged by the author under owner authorization, without an independent
+  reviewer.
 
 ## Reproduce
 
 ```text
-python3 src/nand2linux/tools/n2l_perf_backfill.py measure --sha <merge sha> --pr <N> --out workdir/perf-history
-python3 src/nand2linux/tools/n2l_perf_backfill.py summarize workdir/perf-history/results.json
+git worktree add --detach worktrees/overlay-main 84eed81   # pinned harness
+# PATH: Verilator 5.052 and riscv64-unknown-elf 13.2.0; CPU_BENCH_TOOL_PREFIX=<riscv32 musl prefix>
+python3 src/nand2linux/tools/n2l_perf_suite.py --sha <merge sha> --pr <N>
 ```
-
-`measure` checks the commit out in `worktrees/perf-<sha7>`, applies the overlay
-when needed, runs both targets, appends the row to `results.json` and removes
-the worktree.
