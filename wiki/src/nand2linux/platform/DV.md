@@ -3861,6 +3861,14 @@ and protected-base evidence retain their original identity. Matched performance
 comparisons must bind the same qualified stimulus and initial state/phase, with
 any baseline refresh recorded explicitly rather than relabelling old results.
 
+The four `n2l_mc_virtual_*` targets use the performance SoC composition with
+the halt, performance and fast-memory controls in that order. Their admission
+binds the exact virtual-source Python module, individual oracle, parameters,
+seed and cycle bound; they are not aliases of the legacy halt peer. The shared
+fast-memory admission manifest covers their ordered source/header closure and
+the three related-clock fixture targets, preserving each control's exact
+file, reset subject, assertion sampling and severity.
+
 The FAST_MEMORY boot-DMA fixture uses the same phase-qualified Python source
 model for its warm-command port, observing the exported common-schedule CPU
 clock. It has no extra HDL warm-command transport register. Its DMA load,

@@ -192,7 +192,7 @@ module n2l_halt_fixture #(
     if (SDRAM_FAST) begin : g_fast_clocks
         // CPU rises at 20+40k ns; memory rises at 10k ns.
         initial clk_mc = 1;
-        always #10ns clk_mc = ~clk_mc;
+        always #(1s/(2*n2l_sdram_pkg::MC_CLOCK_HZ)) clk_mc = ~clk_mc;
         initial clk_mem = 1;
         always #5ns clk_mem = ~clk_mem;
         initial begin

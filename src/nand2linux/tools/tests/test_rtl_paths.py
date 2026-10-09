@@ -153,6 +153,8 @@ class LinuxPathsTests(unittest.TestCase):
                         check_performance(targets, lambda p: (ROOT/p).read_bytes())
                     elif name in PERF_SOC_TARGET_NAMES:
                         check_perf_soc_admission(name, target, targets['n2l_halt_regression'])
+                    elif name in MC_VIRTUAL_SOURCE_CASES:
+                        check_mc_virtual_source_admission(name, target, targets)
                     else:
                         self.assertNotIn(HALT_LINT, target.sources)
         self.assertTrue(set(HALT_LINT_TARGET_NAMES) <= set(cached))
@@ -483,6 +485,12 @@ FAST_HALT_TARGET_NAMES = ('n2l_linux_extensions_fast', 'n2l_linux_shell_fast',
                           'n2l_warm_reset_soc_fast', 'n2l_warm_reset_soc_stalls_fast')
 FAST_MEMORY_CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_fast_lint.v'
 PERF_SOC_TARGET_NAMES = ('n2l_perf_linux', 'n2l_perf_linux_4k', 'n2l_perf_linux_off', 'n2l_perf_directed')
+MC_VIRTUAL_SOURCE_CASES = {
+    'n2l_mc_virtual_source': 'virtual_source_operations',
+    'n2l_mc_virtual_source_negative': 'virtual_source_offphase_negative',
+    'n2l_mc_virtual_source_short_negative': 'virtual_source_short_hold_negative',
+    'n2l_mc_virtual_held_fill': 'virtual_source_held_fill',
+}
 PERF_SOC_SOURCES = tuple('src/nand2linux/dv/performance/' + name + '.sv' for name in (
     'n2l_perf_pkg', 'n2l_perf_count', 'n2l_perf_hist', 'n2l_perf_burst', 'n2l_perf_handshake',
     'n2l_perf_occupancy', 'n2l_perf_bank', 'n2l_perf_recent', 'n2l_perf_cpi', 'n2l_perf_ifetch',
@@ -539,9 +547,30 @@ def check_perf_soc_admission(name, target, halt):
     assert name in PERF_SOC_TARGET_NAMES, name
     controls = [HALT_LINT, PERF_SOC_LINT, FAST_MEMORY_CONTROL] + ([PERF_SOC_4K_LINT] if name == 'n2l_perf_linux_4k' else [])
     hdl = list(halt.sources[1:])
+    hdl.remove('src/nand2linux/rtl/ls/n2l_mc_crossing.sv')
     hdl.insert(hdl.index('src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv'),
                'src/nand2linux/rtl/ls/n2l_sdram_crossing.sv')
+    hdl.insert(hdl.index('src/nand2linux/rtl/ls/n2l_sdram_crossing.sv'),
+               'src/nand2linux/rtl/ls/n2l_mc_crossing.sv')
     assert list(target.sources) == controls + hdl + list(PERF_SOC_SOURCES), name
+    check_fast_target_admission(name, target)
+
+
+def check_mc_virtual_source_admission(name, target, targets):
+    """Four exact simulation producer oracles over the performance SoC."""
+    assert name in MC_VIRTUAL_SOURCE_CASES, name
+    assert list(target.sources[:3]) == [HALT_LINT, PERF_SOC_LINT, FAST_MEMORY_CONTROL]
+    assert target.sources == targets['n2l_perf_linux'].sources, name
+    assert (target.top, target.clock_hz, target.default_seed, target.max_cycles,
+            target.public_depth, target.timeout_seconds, target.timescale) == (
+        'n2l_perf_fixture', 25000000, 221, 12000, 1, 600, '1ns/1ps'), name
+    assert (target.test_module, target.testcase) == (
+        'src.nand2linux.dv.platform.test_virtual_cpu_source', MC_VIRTUAL_SOURCE_CASES[name])
+    expected_parameters = {'SDRAM_FAST': 1}
+    if name == 'n2l_mc_virtual_held_fill':
+        expected_parameters['MC_BACKPRESSURE_STUDY'] = 1
+    assert dict(target.parameters) == expected_parameters, name
+    assert not target.defines and not target.runtime_inputs, name
     check_fast_target_admission(name, target)
 
 
