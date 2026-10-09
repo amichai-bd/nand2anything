@@ -16,7 +16,6 @@ set_global_assignment -name OPTIMIZATION_MODE "AGGRESSIVE PERFORMANCE"
 set_global_assignment -name NUM_PARALLEL_PROCESSORS 2
 set_global_assignment -name SEED 2
 # Primary reference drives the dedicated MC50 global clock as well as PLL input.
-set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to CLOCK_50
 # Imported HDL includes are repository-root relative; preserve one source tree.
 set_global_assignment -name SEARCH_PATH ../../..
 # The N2A_ASSERT_ERROR properties are simulation-only; Quartus compiles the RTL without them
