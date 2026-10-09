@@ -287,6 +287,181 @@
     }
    },
    "vipt_reason": null
+  },
+  {
+   "date": "2026-10-06",
+   "sha": "003fbf4a876e25201860338995451136d43d07db",
+   "pr": 237,
+   "change": "DE2-115 only (DE10-Lite retired)",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 13272,
+    "retired": 2887,
+    "ipc": 0.2175,
+    "sections": {
+     "hit": 878,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 740,
+     "s_miss": 2508,
+     "misaligned": 476
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-07",
+   "sha": "9b72f028a71027135c04b8a8576e4374867bbf71",
+   "pr": 253,
+   "change": "SDRAM controller cleanup: exact tRCD, in-burst precharge",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 12883,
+    "retired": 2887,
+    "ipc": 0.2241,
+    "sections": {
+     "hit": 870,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 718,
+     "s_miss": 2219,
+     "misaligned": 477
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-07",
+   "sha": "a48c7ea4a82c68dc72de54a1f74fb6a2da1eefcb",
+   "pr": 261,
+   "change": "CL2 beat 0 at part edge; one CL-1 capture",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 12793,
+    "retired": 2887,
+    "ipc": 0.2257,
+    "sections": {
+     "hit": 868,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 713,
+     "s_miss": 2153,
+     "misaligned": 476
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-07",
+   "sha": "0b80f3fdc5bb59d817e75eb81ac310137f9a62d5",
+   "pr": 262,
+   "change": "I-cache tree-PLRU, 1-cycle fence.i invalidate",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 12793,
+    "retired": 2887,
+    "ipc": 0.2257,
+    "sections": {
+     "hit": 868,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 713,
+     "s_miss": 2153,
+     "misaligned": 476
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-07",
+   "sha": "e80b362206fb4bd35920f8c0cbe6efb32722b91d",
+   "pr": 266,
+   "change": "Product I-cache 64 KiB 8-way PIPT",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 12793,
+    "retired": 2887,
+    "ipc": 0.2257,
+    "sections": {
+     "hit": 868,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 713,
+     "s_miss": 2153,
+     "misaligned": 476
+    }
+   },
+   "vipt_reason": null
   }
  ]
 }
