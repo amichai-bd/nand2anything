@@ -215,3 +215,12 @@ Quartus evidence does not replace Verilator behavior, and physical behavior
 is not claimed without separate authorization.
 
 Reference file lineage is in the [source lineage](../source-lineage.md).
+
+## Licensed game acceptance
+
+The [game qualification contract](../game-qualification.md) defines bounded
+real-program compatibility evidence on this composition. It keeps the
+specified direct-entry reset state and ordinary public ROM-load, button,
+retirement and pixel interfaces. Game qualification never permits special
+cases in product RTL or substitution of software-emulator pixels for RTL
+pixels. Physical acceptance remains a separate tier.

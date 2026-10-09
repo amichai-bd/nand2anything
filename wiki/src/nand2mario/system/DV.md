@@ -610,3 +610,14 @@ entry and wake in the composition (the core test owns the STOP policy and
 wake contract), the loader at 115200 baud, Quartus synthesis or the board;
 those are later tiers of the
 [system HAS](HAS.md#acceptance-tiers).
+
+## Licensed game compatibility
+
+The `n2m_system_games` target and
+[`test_system_games.py`](../../../../src/nand2mario/dv/system/test_system_games.py)
+exercise unmodified pinned games on this same system. The
+[game qualification contract](../game-qualification.md) owns the finite
+scenarios, acquisition/license checks, independently generated DMG title
+oracles, input observations, evidence and hardware handoff. These compatibility
+runs complement the precise instruction and peripheral oracles above; they do
+not establish full game correctness or physical acceptance.
