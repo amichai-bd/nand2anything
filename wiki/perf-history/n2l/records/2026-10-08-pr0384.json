@@ -13,7 +13,7 @@
 "merge":null
 },
 "date":"2026-10-08",
-"perf_tldr":"Fixed8+2 yields +1.759922% Fast/+1.474040% Standard; owner accepts the below-target gain. Fresh clean ce492 runs use the complete-guarded actual ea76 build. Hardware actual973eeac0a913b5def452e93c16e81c6c18c0ff28+SEED2, SOF6290d6f36160946e1a878d973bd7128172a206d7bb2c38573e00a6e77fd2cfec;93-stage/QSF provenance proves ce492 adoption. Exact10037/39099 qualified, clocks/190/400 unchanged; new-warning delta vsactual206 unknown without paired base inventory. Board pending.",
+"perf_tldr":"Fixed8+2 +1.759922% Fast/+1.474040% Standard; owner accepts lower gain. ce492 runs strictly reuse ea76. Hardware973+SEED2/SOF629;93-stage proof binds ce492.10037/39099 qualified; clocks/DQ190/400 unchanged; new-warning delta vs206 unknown(no paired inventory). Actual04 absolute board: boot HOSTcommit->RXprompt(USB); stock finalHUD300/completed299,0.1ms truncation,FPS=1000/381.1ms; IPC render counters,no matched physical-base gain. Fit index4dc9+QSF89a8; reviewer board-actual-success-04/qualification.md.",
 "tiers":[
 {
 "tier":"fast",
@@ -497,5 +497,13 @@
 },
 "fmax_mhz":27.43,
 "new_warnings":null
+},
+"board":{
+"measured":"973eeac0a913b5def452e93c16e81c6c18c0ff28",
+"sof_sha256":"6290d6f36160946e1a878d973bd7128172a206d7bb2c38573e00a6e77fd2cfec",
+"load_s":112.6,
+"boot_s":4.024,
+"donut_fps":2.624,
+"donut_ipc_milli":532
 }
 }
