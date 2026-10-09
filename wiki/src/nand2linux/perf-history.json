@@ -112,6 +112,181 @@
     }
    },
    "vipt_reason": null
+  },
+  {
+   "date": "2026-10-04",
+   "sha": "14b4684628cfbbb3e46ea3170545297d8a5457fb",
+   "pr": 127,
+   "change": "D-cache TQ admits from registered Q2 lookup",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 13191,
+    "retired": 2887,
+    "ipc": 0.2189,
+    "sections": {
+     "hit": 878,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 742,
+     "s_miss": 2391,
+     "misaligned": 476
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-05",
+   "sha": "2bad7420df9cb8c41376f7d3f55bae9ad451a22b",
+   "pr": 133,
+   "change": "Sv32 walker registers each PTE, own port",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 13312,
+    "retired": 2887,
+    "ipc": 0.2169,
+    "sections": {
+     "hit": 878,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 740,
+     "s_miss": 2513,
+     "misaligned": 476
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-05",
+   "sha": "fdb0e3a2ae31ce7a541f47ca07fcb01e5a084655",
+   "pr": 176,
+   "change": "Four pending store misses, early load forwarding",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 13272,
+    "retired": 2887,
+    "ipc": 0.2175,
+    "sections": {
+     "hit": 878,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 740,
+     "s_miss": 2508,
+     "misaligned": 476
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-06",
+   "sha": "e99a6c0482ab9366f0637ea9442d6eca0aaf9a20",
+   "pr": 161,
+   "change": "SoC at 25 MHz on DE2-115",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 13272,
+    "retired": 2887,
+    "ipc": 0.2175,
+    "sections": {
+     "hit": 878,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 740,
+     "s_miss": 2508,
+     "misaligned": 476
+    }
+   },
+   "vipt_reason": null
+  },
+  {
+   "date": "2026-10-06",
+   "sha": "1294fe8be79329482a0d13992c1ea315097ff44e",
+   "pr": 224,
+   "change": "180-degree SDRAM clock, physical CL2 capture window",
+   "donut_baseline": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616,
+    "slice_ms_25mhz": 20.92
+   },
+   "donut_current": {
+    "cycles": 291133,
+    "retired": 140819,
+    "ipc": 0.4837
+   },
+   "vipt": {
+    "total_cycles": 13272,
+    "retired": 2887,
+    "ipc": 0.2175,
+    "sections": {
+     "hit": 878,
+     "load_csr": 447,
+     "store_csr": 447,
+     "load_mul": 511,
+     "amo": 448,
+     "lrsc": 767,
+     "mmio": 384,
+     "s_hit": 740,
+     "s_miss": 2508,
+     "misaligned": 476
+    }
+   },
+   "vipt_reason": null
   }
  ]
 }
