@@ -3990,3 +3990,17 @@ at this next-CPU-PRE deadline; an early release mutant must fail immediately.
 Keep initial accepted-DMA exact-once read/write scoreboards, the40000 functional
 budget and every canonical assertion. Settled reads explain publications but
 never replace the CPU PRE acceptance/status oracle.
+
+### Response-bank clock ownership verification
+
+The [CPU response-bank contract](memory-clock-domain.md#cpu-response-bank-ownership)
+requires the same pre-edge response bytes/ID/address and CPU-cycle delivery
+before and after response-only ownership changes. Focused crossing checks cover
+pending/live return phases, channel reservations retained through actual CPU
+delivery, old credit, held occupancy and phase negatives. Composed warm/data,
+latest legal offer and occupied-return cases retain canonical assertions and
+functional bounds. Functional reset producers are registered CPU levels held
+through a CPU edge (SoC functional_control_q; direct fixture constant0), while
+cold assertion may abort off-edge. Native proof separately covers MC-to-CPU
+response capture and CPU-to-MC old-valid hold with actual skew; simulation
+common edges cannot prove physical hold or reset recovery/removal.

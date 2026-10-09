@@ -122,15 +122,44 @@ unrelated pixel release stays separately synchronized. Off-edge assertion,
 PLL-lock-loss abort and release around coincident edges are independent DV
 requirements, not substitutes for STA.
 
+### CPU response-bank ownership
+
+The cache crossing's existing 421 response bits (three valid bits, three
+128-bit lines, two three-bit IDs and a 28-bit fill address) are registered on
+CPU25. The existing 44 credit/status/PMON bits remain MC50. Pending responses
+and events still accumulate on MC50. Both banks retain `mem_last ||
+functional_reset` enable, asynchronous cold-zero reset and their original
+pre-edge D selection. There is no second response bank or transport stage.
+At a common edge CPU consumers sample the old response while the response
+bank publishes the next pending/live record; the MC clears pending and samples
+old delivery. Publication and consumption keep their existing CPU-cycle latency.
+
+`functional_reset` is a CPU-registered level held through an observed CPU edge:
+the SoC supplies `functional_control_q`, and the direct crossing fixture ties
+it low. During functional reset public response/request/delivery are masked;
+the response bank clears before registered reset deassertion becomes visible.
+A short off-CPU pulse is not a valid functional-reset producer. Cold assertion
+still aborts immediately, independently of clock edges.
+
+MC50 pending/live payload -> CPU25 response capture, its enable/reset paths,
+and CPU25 response-valid -> MC50 return-reservation feedback require default
+related-clock setup and hold. Physical skew must not let newly published valid
+clear a reservation at the same common edge: delivery uses the old response,
+and arbitration cannot reuse that channel on the delivery edge. Returned data
+may also affect request selectors; their MC destinations retain default related
+timing. CPU25 response -> CPU25 cache/branch/TQ paths use the real CPU period.
+Status/control and controller100-origin mixed selectors keep their own strict
+next-edge budgets; no multicycle/false-path exception is added for either bank.
+
 ### Exact timing classes and go/no-go
 
 | Source -> destination | Enabled sampling contract | Candidate setup/hold class |
 | --- | --- | --- |
-| CPU25 registered producer -> aligned MC50 enqueue | Same edge as TQ takes OLD advertised ready |40ns, exact-pair setup/end2 hold/end1 |
-| MC50 CPU-aligned held-view request selector -> CPU-aligned MC50 enqueue | Both update/sample only common CPU edges |40ns, exact bits/enables proved before end2/end1 |
-| MC50 CPU-aligned response/credit view -> CPU25 consumer | Consume old publication one CPU edge later |40ns, exact-pair setup/start2 hold/start1 |
+| CPU25 registered producer -> aligned MC50 enqueue | Same edge as TQ takes OLD advertised ready |Default related-edge setup/hold; no request multicycle |
+| MC50 CPU-aligned held-view request selector -> CPU-aligned MC50 enqueue | Both update/sample only common CPU edges |Default related-edge setup/hold; no view multicycle |
+| CPU25 response bank -> CPU25 consumer; MC50 credit/status -> CPU25 | Consume old publication at the common edge |40ns for CPU-to-CPU response; default related-edge timing for MC status, no multicycle |
 | Registered MC50/owner request cone -> aligned controller100 operation capture | Shared MC/physical take; no early snapshot |20ns only for proved MC50 source pairs; intervening controller100 ready/phase/age/initialized selector leaves retain10ns |
-| Controller100 MC-aligned response/status bits -> MC50 consumer | Consume old aligned publication |20ns, exact-pair setup/start2 hold/start1 only for qualified response/credit bits |
+| Controller100 MC-aligned response/status bits -> MC50 consumer | Consume old aligned publication |Default related-edge setup/hold; no response/status multicycle |
 | Registered memory_safe, phase, reset, ownership, quiesce, pending, epoch and functional controls | Actual next destination edge |10ns at controller100;20ns at MC50; no request/view exception |
 | Controller/IO register -> controller/IO register | Every100MHz edge |10ns, existing profile |
 | SDRAM DQ/device paths | Existing100MHz next-beat relationship |Unchanged PAD[1.4,4.0] decomposition, no DQ hold relaxation |
@@ -266,18 +295,14 @@ rules:
    CPU period. These external AST leaves remain labelled virtual; they are not
    physical register endpoints for SDC. Asynchronous cold-abort seeding is a
    separate exception. Raw fast state is forbidden in these cones.
-3. **Fast to slow, responses.** A `clk_mem` one-cycle pulse is captured,
-   together with its payload, into a `clk_mem` hold register:
-   - `fetch/data/fill_late` with line, ID and fill address;
-   - the boot-DMA response;
-   - `reinit_done`.
-
-   The hold register is updated only at the aligned edge (enable `mem_last`),
-   so `clk_cpu` sees it one slow cycle after it was loaded, with a full 40 ns
-   path. This costs one `clk_cpu` cycle per response against an unregistered
-   hold, whose 10 ns path into the cache logic would not close. The measured
-   cost is 1.5 points of Fast IPC (`D100_io_x4`); `D100_io_real` is the
-   target with this hold and one MC pipeline stage.
+3. **Fast to slow, responses.** Pending/live `fetch/data/fill_late` with
+   line, ID and fill address publish into the CPU-clocked response bank at the
+   same aligned edge (PRE `mem_last`). CPU consumers see the old record at
+   publication and consume the new record one CPU edge later. Boot-DMA and
+   reinit responses retain their separately owned aligned fast hold registers;
+   their clock ownership does not change with the cache response bank.
+   [CPU response-bank ownership](#cpu-response-bank-ownership) defines actual
+   register clocks and default timing; aligned enables alone grant no exception.
 
    A second pulse on one channel before delivery is an error, checked by an
    assertion. One-operation SDRAM sequencing does not bound full-line

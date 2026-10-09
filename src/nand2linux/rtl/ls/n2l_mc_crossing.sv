@@ -22,6 +22,8 @@ module n2l_mc_crossing (
     import n2l_sdram_pkg::*;
     t_mc_cross_response pending_q, pending_d;
     t_mc_cross_view xdom_hold_view, view_d;
+    t_mc_cross_response cpu_response_q;
+    t_mc_cross_status status_q, status_d;
     n2l_pkg::t_pmon_events events_q, events_d;
     logic abort;
     assign abort = rst;
@@ -93,7 +95,15 @@ module n2l_mc_crossing (
     end
     logic view_enable;
     assign view_enable = mem_last || functional_reset;
-    `N2A_DFF_ARST_EN(xdom_hold_view, view_d, clk_mem, view_enable, abort, '0)
+    // Replace, rather than duplicate, the response members of the view bank.
+    // PRE mem_last selects the same common edge on both clocks. Consumers and
+    // return_delivered use the old response; CPU->MC hold remains timed.
+    // functional_reset is a CPU-registered level held through a CPU edge.
+    assign status_d = {view_d.fetch_ready, view_d.data_ready, view_d.fill_ready,
+        view_d.wr_ready, view_d.wr_free, view_d.writes_pending, view_d.drained, view_d.events};
+    `N2A_DFF_ARST_EN(cpu_response_q, view_d.response, clk_cpu, view_enable, abort, '0)
+    `N2A_DFF_ARST_EN(status_q, status_d, clk_mem, view_enable, abort, '0)
+    assign xdom_hold_view = {cpu_response_q, status_q};
     always_comb begin
         cpu_view = xdom_hold_view;
         cpu_view.drained = xdom_hold_view.drained && !cpu_request.fetch_req.valid &&

@@ -242,6 +242,13 @@ package n2l_sdram_pkg;
         logic [2:0] fetch_id, fill_id;
         logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_addr;
     } t_mc_cross_response;
+    // Existing nonresponse view bits retain MC-clock ownership.
+    typedef struct packed {
+        logic fetch_ready, data_ready, fill_ready, wr_ready;
+        logic [MC_WB_CNT_W-1:0] wr_free;
+        logic writes_pending, drained;
+        n2l_pkg::t_pmon_events events;
+    } t_mc_cross_status;
     typedef struct packed {
         t_mc_cross_response response;
         logic fetch_ready, data_ready, fill_ready, wr_ready;

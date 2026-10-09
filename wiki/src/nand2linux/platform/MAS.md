@@ -1802,6 +1802,14 @@ by the SDRAM engine is no longer searchable in the queued buffer: a matching
 read waits for its completion in this implementation. This avoids an extra
 in-flight forwarding data record.
 
+The cache crossing publishes its existing response record on CPU25 at the
+same prequalified common edge; the nonresponse credit/status/PMON bank remains
+MC50. This replaces response register ownership without adding a stage or
+changing CPU response latency. The [clock owner](memory-clock-domain.md#cpu-response-bank-ownership)
+defines registered functional reset, pending/live selection and mandatory
+CPU-to-MC old-valid hold and MC-to-CPU capture timing. Default constraints and
+controller100 mixed-source control budgets remain unchanged.
+
 At the related-clock cache-to-MC boundary, every read producer obeys the
 [per-channel return-capacity contract](memory-clock-domain.md#crossing-rules).
 Reserve before presenting a physical read or removing a forwarded queue owner;
