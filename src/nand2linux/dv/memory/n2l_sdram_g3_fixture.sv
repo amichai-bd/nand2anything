@@ -34,6 +34,7 @@ module n2l_sdram_g3_fixture (
     logic unused_write;
     logic unused_memory_safe, unused_reinit_done, unused_engine_ready;
     assign dram_data = dram_dq;
+    logic unused_parked_empty;
     n2l_sdram_ctrl #(
         .REFRESH_INTERVAL(160), .REFRESH_DEADLINE(195), .READ_CAPTURE(n2l_sdram_pkg::SDRAM_READ_CAPTURE)
     ) u_controller (
@@ -44,7 +45,8 @@ module n2l_sdram_g3_fixture (
         .request_write(request_write), .request_address(request_address),
         .request_data(request_data), .request_mask(request_mask),
         .request_ready(request_ready), .response_valid(response_valid),
-        .response_data(response_data), .idle(idle), .initialized(initialized),
+        .response_data(response_data), .parked_empty(unused_parked_empty),
+        .idle(idle), .initialized(initialized),
         .refresh_count(refresh_count), .DRAM_ADDR(dram_addr), .DRAM_BA(dram_bank),
         .DRAM_RAS_N(dram_ras_n), .DRAM_CAS_N(dram_cas_n), .DRAM_WE_N(dram_we_n),
         .DRAM_CKE(dram_cke), .DRAM_CS_N(dram_cs_n), .DRAM_CLK(dram_clk),

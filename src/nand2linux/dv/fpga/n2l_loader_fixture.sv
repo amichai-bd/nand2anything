@@ -63,7 +63,7 @@ module n2l_loader_fixture #(
         .SOC_CLK_HZ                 (SOC_CLK_HZ)
     ) u_n2l_soc (
         .clk                (clk),
-        .clk_mem(clk), .clk_sdram(1'b0),
+        .clk_mem(clk), .clk_mc(clk), .clk_sdram(1'b0),
         .rst                (rst),
         .vga_pix_clk        (pixel_clk),
         .vga_hsync          (unused_hsync),

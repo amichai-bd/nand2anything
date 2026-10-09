@@ -1,5 +1,9 @@
 # nand2linux platform high-level architecture (DE2-115)
 
+The controlling #362 target is CPU/cache/TQ25, MC/owner50 and controller/IO100.
+The [MC50 feasibility contract](../platform/memory-clock-domain.md#mc50-feasibility)
+separately qualifies the primary-reference MC clock/reset and both boundaries;
+MC100 development evidence does not establish this target.
 This page owns the architecture of the one canonical `n2l_` implementation.
 Its source reference is owner-authored Linux baseline commit
 `45c50549943d6bebe51b252e7c2bd29fd5ade04c`, which supplies the CPU, MMU/TLB,
@@ -22,11 +26,12 @@ its capacity and utilization are already exhausted, and the planned
 nand2linux logic will not fit it
 ([project architecture](../../../project/architecture.md#nand2linux-board)).
 
-The source composition keeps the CPU, memory controller, caches/TQs,
-MMU/TLB and peripherals at 25 MHz. The x32 SDRAM controller and I/O run at
-100 MHz through the synchronous controller-side crossing; the approved
-[memory-clock target](memory-clock-domain.md) moves the MC only in successor
-[#362](https://github.com/amichai-bd/nand2anything/issues/362). Pixel/DAC
+The source composition keeps the CPU, caches/TQs, MMU/TLB and peripherals
+at 25 MHz. The MC (queues, write buffer, arbitration and late records), boot
+owner mux, x32 SDRAM controller and IO run at 100 MHz. The synchronous 4:1
+boundary is at cache/TQ-to-MC, as specified by the
+[memory-clock contract](memory-clock-domain.md#crossing-rules).
+Pixel/DAC
 remain 25 MHz. Exact-source synthesis/timing and board qualification remain
 separate from this source contract and are recorded in
 [performance history](../../../perf-history/README.md).
@@ -35,7 +40,7 @@ The software-visible timebase remains 12.5 MHz: board `CLK_SCALE=2`
 retains UART baud, CLINT time and boot-DMA limits. The PLL controller clock
 is exactly four times the CPU clock with aligned rising edges; its device
 clock has the same frequency at nominal -3000 ps. The
-[MAS](MAS.md#100-mhz-controller-side-crossing) owns the registered mailbox,
+[MAS](MAS.md#100-mhz-controller-side-crossing) owns the cache crossing, boot-DMA registered mailbox,
 I/O capture and reset timing. The board enables caches, SDRAM and the boot
 ROM and ties off external DV host inputs. The SoC has no selectable flat-RAM
 or packet-host implementation; see [composition](MAS.md#canonical-composition).
@@ -422,3 +427,22 @@ access fault or misaligned address makes the instruction replay and then
 walk or trap precisely, with no memory or device side effect before the
 verdict. The [MAS](MAS.md#data-side-vipt-and-late-faults) owns the verdict,
 the replay record and the guard on younger irrevocable effects.
+
+Logical cache/TQ-to-MC queue acceptance is distinct from physical SDRAM
+acceptance. After reset release, valid aligned phase and the existing
+ownership/quiesce/epoch admission controls, preinitialization logical reads
+and serial auxiliary requests retain their owners/payloads under queue capacity
+and wait for the engine. No no-ready auxiliary or posted pulse is discarded
+by an engine-ready gate. Only physical SDRAM take requires legal engine
+readiness. Credits describe queue capacity, not a new initialization policy.
+MC stall/init cycle counters and the pending-read watchdog remain in CPU-cycle
+units via the aligned CPU tick; transaction events remain exact fast counts.
+The inherited8192CPU-cycle watchdog is not shortened to8192fast cycles.
+
+Simulation-only halt/host input ports use an explicitly labelled virtual CPU
+registered-producer contract. Complete control/request fields launch just after
+a measured CPU rising edge and hold through the next pre-edge sampling. Cold
+abort may seed fields asynchronously. This model qualifies functional stimulus;
+it creates no physical register or SDC endpoint and adds no product transport
+stage. Actual board constants and internal registered hostbridge sources retain
+their independently inventoried physical contracts.

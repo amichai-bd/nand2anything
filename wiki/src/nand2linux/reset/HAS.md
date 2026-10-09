@@ -1,5 +1,9 @@
 # Whole-SoC warm reset requirements
 
+The controlling #362 target is CPU/cache/TQ25, MC/owner50 and controller/IO100.
+The [MC50 feasibility contract](../platform/memory-clock-domain.md#mc50-feasibility)
+separately qualifies the primary-reference MC clock/reset and both boundaries;
+MC100 development evidence does not establish this target.
 The canonical platform implements the supervisor; scoped composed execution is
 recorded in the [DV evidence](DV.md#executed-evidence-and-qualification-boundary).
 Its exact qualified deployment has completed one physical Linux-to-ROM request
@@ -49,7 +53,16 @@ integration owner must specify the finite bound and fail-closed behavior if
 quiescence cannot be established. Do not silently release a partial reset.
 
 Assertion must cover every functional domain; release must synchronize separately
-to each running clock. Do not gate or reset PLL as a shortcut. Boot ROM must remain
+to each unrelated running clock. The PLL-related CPU25 and controller100 clocks
+share the CPU-synchronized cold reset under the explicit
+[memory-domain reset contract](../platform/memory-clock-domain.md#reset-sequencing)
+and [board clock table](../fpga/DE2-115.md#board-facts). There is no second
+CPU-to-memory synchronizer. Cold release retains the next 10 ns recovery/removal
+check; registered CPU warm, epoch and functional-reset controls retain next-edge
+setup/hold checks. The raw primary-reference MC50 release is a separate feasibility qualification;
+the PLL-output exception does not automatically cover it. Pixel release still
+uses its separate synchronizer.
+Do not gate or reset PLL as a shortcut. Boot ROM must remain
 available while external memory initializes. Exact domain state/reset values are
 owned by the canonical modules; integration must enumerate and prove them.
 

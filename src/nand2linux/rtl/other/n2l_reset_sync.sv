@@ -3,8 +3,10 @@
 //----------------------------------------------------------
 // Assertion is asynchronous so the KEY0 button (or a lost PLL lock) takes
 // effect at once; deassertion passes through two flops in the destination
-// clock domain. Adapted from the donor rv_button_reset_sync; one instance
-// per clock domain.
+// clock domain. Adapted from the donor rv_button_reset_sync. Unrelated
+// domains use separate instances. The explicitly phase-related CPU/memory
+// PLL group shares the CPU-synchronized release (reset HAS/MAS); every fast
+// destination retains next-edge recovery/removal timing.
 //----------------------------------------------------------
 
 module n2l_reset_sync (

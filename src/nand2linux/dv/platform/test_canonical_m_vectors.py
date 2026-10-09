@@ -5,6 +5,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.triggers import FallingEdge, RisingEdge, ReadOnly, Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 
 from .linux_driver import initialize, load_words, retire
 from .canonical_m_vectors import (SEED, MAX_CYCLES, STARTUP, HALT, batches,
@@ -12,9 +13,8 @@ from .canonical_m_vectors import (SEED, MAX_CYCLES, STARTUP, HALT, batches,
 
 
 async def edge(dut, halt=None):
+    if halt is not None:await launch_cpu_source(dut,halt=halt)
     await FallingEdge(dut.clk)
-    if halt is not None:
-        dut.halt.value = halt
     await Timer(1, unit='ns')
     await ReadOnly()
     before, old_tail = int(dut.retire_count.value), int(dut.retire_tail.value)

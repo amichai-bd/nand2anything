@@ -4,7 +4,8 @@ from collections import defaultdict
 from pathlib import Path
 import unittest
 
-from src.nand2linux.tools.n2l_memory_crossing import Netlist, check_sdc
+from src.nand2linux.tools.n2l_memory_crossing import (
+    Netlist, BitCones, check_sdc, dq_input_boundary, bit_pair_inventory)
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -114,3 +115,159 @@ class CrossingAdmission(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+
+
+class RegisterDiscovery(unittest.TestCase):
+    def test_clocked_array_index_is_not_a_register(self):
+        tree=[{'type':'VAR','addr':'clock','name':'clk'},
+              {'type':'VAR','addr':'array','name':'top.u_n2l_soc.entries'},
+              {'type':'VAR','addr':'index','name':'top.u_n2l_soc.loop_index'},
+              {'type':'VAR','addr':'value','name':'data'},
+              {'type':'ALWAYS','sentreep':[{'type':'SENITEM','edgeType':'POS','sensp':[ref('clock')]}],
+               'stmtsp':[{'type':'ASSIGNDLY','lhsp':[{'type':'ARRAYSEL',
+                   'fromp':[dict(ref('array'),access='WR')],
+                   'bitp':[dict(ref('index'),access='RD')]}],
+                   'rhsp':[dict(ref('value'),access='RD')]}]}]
+        net=Netlist(tree)
+        self.assertEqual(net.regs,{'array':'cpu'})
+
+
+class AssignmentDependencies(unittest.TestCase):
+    def test_branch_decode_and_dynamic_index_are_launch_controls(self):
+        write=lambda key: dict(ref(key),access='WR')
+        tree=[{'type':'IF','condp':[ref('selector')],
+               'thensp':[{'type':'ASSIGN','lhsp':[write('a')],'rhsp':[ref('payload_a')]}],
+               'elsesp':[{'type':'CASE','exprp':[ref('decode')],'itemsp':[
+                   {'type':'CASEITEM','stmtsp':[{'type':'ASSIGN',
+                    'lhsp':[{'type':'ARRAYSEL','fromp':[write('b')],'bitp':[ref('index')]}],
+                    'rhsp':[ref('payload_b')]}]}]}]}]
+        deps=dict(Netlist.assignment_dependencies(tree))
+        self.assertEqual(deps['a'],{'selector','payload_a'})
+        self.assertEqual(deps['b'],{'selector','decode','index','payload_b'})
+        self.assertNotIn('payload_b',deps['a'])
+
+
+def bit_fixture():
+    types=[{'type':'BASICDTYPE','addr':'w1','keyword':'logic'},
+           {'type':'BASICDTYPE','addr':'w8','keyword':'logic','range':'7:0'},
+           {'type':'BASICDTYPE','addr':'w64','keyword':'logic','range':'63:0'},
+           {'type':'BASICDTYPE','addr':'w32','keyword':'logic','range':'31:0'}]
+    variables=[{'type':'VAR','addr':key,'name':key,'dtypep':dtype}
+               for key,dtype in [('hold','w64'),('prod','w8'),('selector','w1'),
+                                 ('raw','w8'),('wire','w8'),('index','w8')]]
+    net=Netlist(types+variables)
+    net.regs.update(hold='mem',prod='cpu',selector='cpu',index='cpu')
+    return net
+
+
+class PackedBitLaunchCones(unittest.TestCase):
+    @staticmethod
+    def read(key,dtype='w8'):
+        return dict(ref(key),dtypep=dtype)
+
+    @staticmethod
+    def select(key,lsb,width=1):
+        return {'type':'SEL','dtypep':'w1','widthConst':width,
+                'fromp':[PackedBitLaunchCones.read(key,'w64')],
+                'lsbp':[{'type':'CONST','dtypep':'w32','name':f"32'h{lsb:x}"}]}
+
+    @staticmethod
+    def assign(rhs,lhs=None):
+        return {'type':'ASSIGN','dtypep':'w8','lhsp':[lhs or
+                dict(PackedBitLaunchCones.read('wire'),access='WR')],'rhsp':[rhs]}
+
+    def test_exact_held_credit_bit_and_payload_bit(self):
+        net=bit_fixture();b=BitCones(net)
+        b.collect(self.assign({'type':'COND','dtypep':'w8',
+            'condp':[self.select('hold',43)],'thenp':[self.read('prod')],
+            'elsep':[{'type':'CONST','dtypep':'w8','name':"8'h0"}]}))
+        regs,ext=b.leaves('wire',[2])
+        self.assertEqual(regs,{('hold',43),('prod',2)})
+        self.assertFalse(ext)
+
+        self.assertNotIn(('hold',35),regs)  # drain shares the register, not this path
+
+    def test_case_selector_and_external_input_cannot_disappear(self):
+        b=BitCones(bit_fixture())
+        b.collect({'type':'CASE','exprp':[self.read('selector','w1')],
+            'itemsp':[{'type':'CASEITEM','stmtsp':[self.assign(self.read('raw'))]}]})
+        regs,ext=b.leaves('wire',[3])
+        self.assertEqual(regs,{('selector',0)})
+        self.assertEqual(ext,{('raw',3)})
+
+    def test_concat_select_does_not_copy_other_fields(self):
+        b=BitCones(bit_fixture())
+        b.collect(self.assign({'type':'CONCAT','dtypep':'w8',
+            'lhsp':[self.select('hold',40,4)],'rhsp':[self.select('hold',8,4)]}))
+        self.assertEqual(b.leaves('wire',[0,7]),({('hold',8),('hold',43)},set()))
+
+    def test_dynamic_destination_joins_data_and_index_explicitly(self):
+        b=BitCones(bit_fixture())
+        lhs={'type':'SEL','dtypep':'w1','widthConst':1,
+             'fromp':[dict(self.read('wire'),access='WR')],
+             'lsbp':[self.read('index')]}
+        b.collect(self.assign(self.select('hold',41),lhs))
+        regs,ext=b.leaves('wire',[6])
+        self.assertIn(('hold',41),regs)
+        self.assertEqual({bit for var,bit in regs if var=='index'},set(range(8)))
+        self.assertEqual(b.joined_dynamic_destinations,{'wire'})
+        self.assertFalse(ext)
+
+    def test_embedded_function_assignment_keeps_formal_launch(self):
+        net=bit_fixture()
+        net.nodes.append({'type':'VAR','addr':'formal','name':'formal','dtypep':'w8'})
+        net.names['formal']='formal'
+        b=BitCones(net)
+        arg={'type':'ASSIGN','dtypep':'w8','lhsp':[dict(self.read('formal'),access='WR')],
+             'rhsp':[self.read('prod')]}
+        expr={'type':'STMTEXPR','dtypep':'w8','stmtsp':[arg],
+              'exprp':[self.read('formal')]}
+        b.collect(self.assign(expr))
+        regs,ext=b.leaves('wire',[4])
+        self.assertEqual(regs,{('prod',bit) for bit in range(8)})
+        self.assertFalse(ext)
+
+    def test_function_argument_inside_branch_selector_is_resolved(self):
+        net=bit_fixture()
+        net.nodes.append({'type':'VAR','addr':'formal','name':'formal','dtypep':'w8'})
+        net.names['formal']='formal'
+        b=BitCones(net)
+        expression={'type':'EXPRSTMT','dtypep':'w8','stmtsp':[
+            {'type':'ASSIGN','dtypep':'w8',
+             'lhsp':[dict(self.read('formal'),access='WR')],'rhsp':[self.read('prod')]},
+            self.read('formal')]}
+        b.collect({'type':'IF','condp':[expression],
+                   'thensp':[self.assign(self.read('raw'))],'elsesp':[]})
+        regs,external=b.leaves('wire',[3])
+        self.assertEqual(regs,{('prod',bit) for bit in range(8)})
+        self.assertEqual(external,{('raw',3)})
+
+
+class PhysicalInputInventory(unittest.TestCase):
+    @staticmethod
+    def fixture(expression=None):
+        read=lambda key: dict(ref(key),dtypep='w32')
+        nodes=[{'type':'BASICDTYPE','addr':'w32','keyword':'logic','range':'31:0'},
+               {'type':'VAR','addr':'pin','name':'fixture.dram_dq','dtypep':'w32'},
+               {'type':'VAR','addr':'capture',
+                'name':'fixture.u_soc.u_n2l_sdram_ctrl.g_fast_io.dq_input_q','dtypep':'w32'},
+               {'type':'ALWAYS','stmtsp':[{'type':'ASSIGNDLY','dtypep':'w32',
+                'lhsp':[dict(read('capture'),access='WR')],
+                'rhsp':[expression or read('pin')]}]}]
+        net=Netlist(nodes)
+        net.regs['capture']='mem'
+        return net
+
+    def test_flattened_pin_alias_is_retained_as_external_pairs(self):
+        report=bit_pair_inventory(self.fixture())
+        self.assertEqual(report['register_pair_count'],0)
+        self.assertEqual(len(report['external_pairs']),1)
+        pair=report['external_pairs'][0]
+        self.assertEqual(pair['source_kind'],'physical_dq_input')
+        self.assertEqual(pair['destination_bits'],{str(bit):[bit] for bit in range(32)})
+
+    def test_pin_boundary_cannot_hide_a_combinational_model_cone(self):
+        net=self.fixture({'type':'NOT','dtypep':'w32',
+                          'lhsp':[dict(ref('pin'),dtypep='w32')]})
+        with self.assertRaisesRegex(AssertionError,'not a direct 32-bit pin net'):
+            dq_input_boundary(net,BitCones(net))

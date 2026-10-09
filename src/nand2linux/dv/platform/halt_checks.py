@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from cocotb.triggers import FallingEdge, RisingEdge, ReadOnly, Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 from .linux_driver import load_words, retire, until_pc
 from .test_linux_extensions import compile_program
 from .halt_placement import PlacementSpec, classify, line_offset
@@ -30,12 +31,12 @@ async def run_case(dut, words, stop, delay, bound=500):
     held = 0
     frozen_retired = None
     for cycle in range(bound):
-        await FallingEdge(dut.clk)
         if delay is not None and trigger is not None and cycle == trigger + delay + 1:
-            dut.halt.value = 1
+            await launch_cpu_source(dut,halt=1)
             requested = True
         if held == 7:
-            dut.halt.value = 0
+            await launch_cpu_source(dut,halt=0)
+        await FallingEdge(dut.clk)
         # Retire is a combinational Q104 payload consumed on the rising edge.
         # Sample after stimulus settles, before that edge: post-edge sampling
         # would miss the frozen Q104 slot that commits on the resume edge.
@@ -72,8 +73,8 @@ async def run_case(dut, words, stop, delay, bound=500):
 # Placements the cached system adds (wiki/src/nand2linux/platform/DV.md "Halt/resume
 # redirect regression"). Each is (name, setup, body, witness). The body carries a
 # `place:` label on the access whose service the halt request must overlap; the
-# request is issued at the falling edge after the instruction before `place`
-# retires (the reviewer's post-edge timing), so the labelled access is in the
+# request launches just after the CPU edge committing the instruction before
+# `place`, using the qualified virtual source, so the labelled access is in the
 # pipeline when the request arrives and the acknowledgement must wait for it.
 # `witness` builds the address-qualified halt_placement.PlacementSpec from the
 # program's symbols: the SDRAM model's public command record must show the
@@ -157,18 +158,18 @@ async def run_placement(dut, words, stop, request_pc, spec, bound, ack_bound, ho
     held = 0
     frozen_retired = None
     for cycle in range(bound):
-        await FallingEdge(dut.clk)
         if request_next:
-            # Post-edge request, at the falling edge after the commit edge of the
+            # Registered-source launch just after the commit edge of the
             # instruction before `place`: the labelled access is in Q103H/Q104H
-            dut.halt.value = 1
+            await launch_cpu_source(dut,halt=1)
             request_next = False
             requested_at = cycle
         if acknowledged_at is not None and released_at is None:
             status = classify(events, count0, requested_at, acknowledged_at, None, spec)
             if held >= PLACEMENT_HOLD and (status.satisfied or held >= hold_bound):
-                dut.halt.value = 0
+                await launch_cpu_source(dut,halt=0)
                 released_at = cycle
+        await FallingEdge(dut.clk)
         # Sample after the device edge (DRAM_CLK = ~clk) of this cycle settled
         await Timer(1, unit='ns')
         await ReadOnly()
@@ -235,8 +236,7 @@ async def halt_regression(dut, *, startup=0, ack_allowance=0, cache_cases=False)
         else:
             raise AssertionError('reviewer trigger store never appeared')
         if do_halt:
-            await FallingEdge(dut.clk)
-            dut.halt.value = 1
+            await launch_cpu_source(dut,halt=1)
             for _ in range(20 + ack_allowance):
                 await RisingEdge(dut.clk)
                 await ReadOnly()
@@ -246,8 +246,7 @@ async def halt_regression(dut, *, startup=0, ack_allowance=0, cache_cases=False)
                 raise AssertionError(f'reviewer halt not acknowledged within {20 + ack_allowance} cycles')
             for _ in range(5):
                 await RisingEdge(dut.clk)
-            await FallingEdge(dut.clk)
-            dut.halt.value = 0
+            await launch_cpu_source(dut,halt=0)
         records = await until_pc(dut, stop, 200 + startup)
         signatures = [r['mem_wdata'] for r in records if r['mem_valid']
                       and r['mem_write'] and r['mem_addr'] == 0x80003000]

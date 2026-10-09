@@ -3784,3 +3784,209 @@ sticky-store/terminal path, no queued G execution and no framing error remain
 strict. The original five-clock stimulus can fail to cause OE when fetch service
 is faster; absence of OE establishes no after-OE behavior. Original five-clock
 and corrected four-clock receipts are distinct inputs, never equivalence evidence.
+
+## MC100 cache boundary verification
+
+The source contract is [memory-clock crossing rules](../platform/memory-clock-domain.md#crossing-rules).
+`n2l_mc_read_queue_2_registered` and `n2l_mc_read_queue_5_registered` reuse the
+independent queue oracle for registered next-state candidates, promotion,
+non-front removal, simultaneous enqueue/take, bounded demand bypass and reset.
+`n2l_mc_cross_forward_capacity` and `n2l_mc_cross_fill_capacity` drive the public
+CPU ports of the real MC/crossing composition. A held WRITE under backend
+refresh-like backpressure, two full buffered lines and two queued same-channel
+reads must deliver both exact IDs/payloads in order at distinct CPU edges,
+retain both writes, and then drain. The checker compares CPU valid/published
+ready to the actual qualified MC accept on every phase; inactive phases must
+have no take, promotion or posted-write pulse. The ungated forwarding mutant
+must fail the exact overrun assertion, never an unrelated error or timeout.
+
+`n2l_mc_related_clock_contract` independently measures CPU/memory edge times,
+reset release and the final-fast-phase indication in the FAST_MEMORY boot
+fixture. Both clocks use one HDL schedule. Python observes exported CPU clocks
+in a defined settled phase, drives before sampling and never adds a clock
+driver in the fast profile. `n2l_mc_related_clock_negative` requires the oracle
+to reject a wrong-phase clock mutant. Legacy profiles retain their external
+CPU clock and original periods. Composed boot DMA, warm rearm/reset and stall
+fault tests remain mandatory, as do pin-envelope and full stock-shell oracles.
+
+MC transaction telemetry is exact on fast edges; cycle/occupancy banks and
+latency timestamps remain in CPU units. End-to-end latency observes held CPU
+responses. `n2l_perf_directed` independently compares pin commands, physical
+MC grants and executed cache/translation programs. Final scoped regression,
+seed221 Fast/Standard A/B and stock shell use a frozen measured source after
+consolidated source review. Fit and board proof retain actual source/SOF
+identity and the unrelaxed next-beat hold budget; simulation is separate.
+
+The step(c) `n2l_mc_cross_preinit` public-port test admits fetch/fill IDs and a
+serial auxiliary pulse before engine initialization, checks common-edge logical
+takes, retains their addresses, and checks exactly one CPU-sampled payload per
+owner after readiness. A separate preinit auxiliary is cold-aborted off the common
+edge and must produce no later physical take or completion. Drain stays false
+while logical or crossing work remains. `n2l_mc_cross_preinit_lost_negative` gates
+away that serial pulse in the fixture and requires the independent shared-edge
+checker to reject the missing take. `n2l_mc_cross_physical_negative` deliberately
+asserts backend ready before initialization and must trip the concurrent ERROR
+`mem_ctrl_physical_take_initialized`; raw failure is qualified only by the exact
+assertion identity and matching stop, never by a generic nonzero exit.
+
+The word-credit test records Q102's pre-edge advertised credit, the corresponding
+Q103 post, and physical write address/mask/selected bytes in order. Unselected
+bytes of a partial write are outside the payload contract. It requires all four
+posted writes to reach SDRAM once and the complete composition to drain.
+
+`n2l_mc_related_reset_boundaries` checks asynchronous cold abort at an off-edge
+time, then shared CPU/memory reset release 1 ps before, after, and at a settled
+coincident CPU edge. It checks the two actual CPU synchronizer edges, immediate
+abort, no early release, and continued CPU functional hold before verified boot
+ownership. The fixture's asynchronous reset models the button/PLL-lock-loss
+abort class; it does not claim measured analog PLL recovery or physical
+recovery/removal timing. Those remain all-corner timing gates.
+
+`n2l_mc_cross_forward_channels` enqueues fetch/fill/serial auxiliary together at
+the same common edge against two distinct full live WB lines and a refresh-held
+WRITE. It checks immutable stalled device payload, independent return channels,
+exact CPU-sampled IDs/data once per channel, subsequent WB write order/data/mask
+and complete drain. It complements the two same-channel F0/F1 capacity witness;
+it cannot substitute for forwarding/device overlap or phase-boundary tests.
+
+Virtual simulation producers are qualified with actual-port halt/ack/resume,
+MMIO read/write/error and asynchronous cold-abort checks. The off-phase negative
+changes a real raw halt input at a falling edge; the short-held negative clears
+a valid registered halt launch after only 5 ns. Only the exact source checker
+exception qualifies these negatives, not a generic nonzero simulation exit.
+Independent pre-edge retirement/response and commit scoreboards retain their
+sampling points. All direct and dynamic driver/clear/reset paths are audited;
+one adapter owns ordinary halt/host updates. Original falling-phase stimulus
+and protected-base evidence retain their original identity. Matched performance
+comparisons must bind the same qualified stimulus and initial state/phase, with
+any baseline refresh recorded explicitly rather than relabelling old results.
+
+The FAST_MEMORY boot-DMA fixture uses the same phase-qualified Python source
+model for its warm-command port, observing the exported common-schedule CPU
+clock. It has no extra HDL warm-command transport register. Its DMA load,
+verification, first retirement, committed warm ownership return, reload and
+warm-failure recurrences retain their existing oracles. The ratio1 fixture
+retains its external clock and original warm-command stimulus timing. The
+virtual-source trace labels the warm launch/clear edges explicitly; AST reports
+must retain this port as an external virtual source, rather than inventing a
+physical CPU register for timing exceptions.
+
+
+## MC50 bounded feasibility
+
+The [controlling target](memory-clock-domain.md#mc50-feasibility) is
+CPU/cache/TQ25, MC/owner50, controller/IO/device100. The first public-port
+composition uses existing MC/crossing RTL, one MC arbitration register stage,
+a related2:1 phase predictor, and the new controller-return accumulator/held
+view. It has no request snapshot. The HDL common schedule drives all clocks;
+Python launches complete virtual CPU fields at rising+1ps, holds a full CPU
+period, and samples one ps before each controller edge. The backend launches
+abstract registered controller outputs at its prior edge+1ps. Neither model
+qualifies primary-input/PLL skew or real SDRAM-pin timings.
+
+`n2l_mc50_feasibility` checks measured40/20/10ns periods, actual CPU take versus
+MC enqueue, actual MC take versus physical capture, queue admission before
+engine readiness, all three response-channel IDs/payloads, off/on-alignment
+10ns returns with an independently predicted held-view delivery edge, selected
+WB bytes after a legal preaccept posted merge, exactly-once completion and drain.
+`n2l_mc50_phase_negative` introduces an actual off-phase physical valid;
+`n2l_mc50_pulse_negative` drops an actual controller return. Each must be
+rejected by its specific independent protocol oracle; timeout or a generic
+failure does not qualify a negative. Further reset-release/PLL-lock-loss,
+warm-safe ageing, forwarding-capacity, physical pin-model and boot-DMA checks
+remain separate mandatory gates before MC50 acceptance.
+
+The focused closure adds only these exact SYNCASYNCNET subjects in
+`n2l_mc50_lint.v`, each confined to its owning source and this fixture hierarchy:
+
+| Owning RTL | Exact subject | Diagnostic disposition |
+| --- | --- | --- |
+| `n2l_mc_sdram_crossing.sv` | `n2l_mc50_feasibility_fixture.u_engine_crossing.rst` | Async reset of read-active/pending/held macros; the reported sync use is concurrent ERROR `disable iff(rst)` |
+| `n2l_memory_phase.sv` | `n2l_mc50_feasibility_fixture.u_engine_crossing.u_phase.rst` | Async reset of phase macros; sync use is concurrent ERROR `memory_phase_prediction` reset disable |
+| `n2l_memory_phase.sv` | `n2l_mc50_feasibility_fixture.u_cpu_mc_phase.rst` | Same phase reset semantics in the CPU-to-MC instance |
+
+Each exact subject was warning-fatal in the initial receipt. These assertions
+retain canonical inclusion, pre-edge sampling, ERROR severity and cold reset;
+no assertion/reset behavior was rewritten to avoid the warning. The diagnostic
+identifies intentional assertion reset sampling, not a new synchronous reset
+register. No other warning or hierarchy is waived. Synthesis/native warnings
+and actual reset setup/hold/recovery/removal are independently inventoried;
+this DV control grants no timing exception. The protected base inherited
+#365/#381/#203/#383 failures remain explicit and unmodified.
+
+
+The real warm recurrence composition has four separately inventoried
+SYNCASYNCNET reset subjects in `n2l_mc50_warm_lint.v`:
+`n2l_mc50_warm_fixture.u_boundary.rst` (`n2l_mc_sdram_crossing.sv`),
+`n2l_mc50_warm_fixture.u_boundary.u_phase.rst` (`n2l_memory_phase.sv`),
+`n2l_mc50_warm_fixture.u_ctrl.rst` (`n2l_sdram_ctrl.sv`), and
+`n2l_mc50_warm_fixture.u_mailbox.rst` (`n2l_sdram_crossing.sv`). Each warning's
+reported synchronous use is the unchanged canonical concurrent ERROR reset
+disable; asynchronous use is its canonical cold-reset macro. Controls name
+only those actual source/hierarchy subjects. Empty-pin warnings in the initial
+fixture were fixed by explicit observed/unused projections, not waived. Final
+composed source identities must be reconstructed; these controls do not exempt
+other callers, weaken assertions, prove reset recovery or qualify SDC.
+
+
+The owner fixture independently binds actual `n2l_boot_sdram_mux.dma_write_complete`
+and pending/owner/drain flags to physically accepted writes and the abstract
+backend's completion, including two serialized writes, one held read, aligned
+verified release, committed warm rearm and off-MC-edge cold abort. It adds four
+exact SYNCASYNCNET subjects in `n2l_mc50_owner_lint.v`:
+`n2l_mc50_owner_fixture.u_boundary.rst` (`n2l_mc_sdram_crossing.sv`),
+`n2l_mc50_owner_fixture.u_boundary.u_phase.rst` (`n2l_memory_phase.sv`),
+`n2l_mc50_owner_fixture.u_mailbox.rst` (`n2l_sdram_crossing.sv`) and
+`n2l_mc50_owner_fixture.u_cpu_phase.rst` (`n2l_memory_phase.sv`). Every initial
+warning reported async canonical reset and concurrent ERROR assertion reset
+sampling; controls preserve inclusion, severity and sampling and name only
+these actual source/hierarchy subjects. Physical reset/STA remains separate.
+
+MC and boot WRITE completion must not consume a stale preaccept idle
+publication. Aligned idle publishes `ctrl_idle && !physical_take`; combined
+cache/owner drain includes controller-boundary held/read/pulse/engine occupancy.
+The data fixture observes actual MC `write_done`, inflight-WRITE ownership and
+combined drain versus accepted backend writes, and checks a simultaneous
+posted word/new-WB-head removal produces the old accepted full mask followed
+by the retained partial mask, with exact selected bytes and eventual progress.
+No extra state/arbitration stage or request snapshot implements this fix.
+
+### MC50 parked-empty drain qualification
+
+The [owning drain/status contract](MAS.md#mc50-target-boundary-and-safety-control)
+distinguishes operational IDLE, transient registered controller100 safe
+permission and application-empty status decoded from actual registered SAFE_HOLD. The composed CPU25/MC50/controller100 proof must retain the canonical
+warm-commit ERROR and complete boot handoff, readback, warm REINIT and aligned
+owner rearm. Check pre-edge old values separately from settled publications;
+accepting SAFE_HOLD drain must not turn a newly published credit into same-edge
+CPU consumption. Near mandatory refresh, exercise the latest legal sampled
+offer and its next alignment opportunity, retaining margin10 and checking
+actual controller phase/age/pin commands at physical commit.
+
+An independent occupancy oracle tracks presented requests, accepted reads,
+undelivered controller responses and held CPU/MC responses. Deliberately stale
+parked credit must not claim drained for each occupied class; a false busy/owed
+drain claim must be rejected by this oracle even if an implementation predicate
+would assert it. Reuse physical accepted-WRITE/backend-completion checking to
+prove that operational idle and write_done/boot DMA completion remain unchanged.
+The latest-offer fixture must include the REAL n2l_mc_crossing CPU drain-view
+register, check pre-edge reset_commit against that OLD published drain, and
+observe offer withdrawal while parked_empty stays valid. It must reject stale
+or occupied commit using independent controller phase/age/ownership checks.
+Cold abort and WAIT/REFRESH/REINIT phases exclude parked_empty; mandatory
+refresh leaves SAFE_HOLD for WAIT after its command edge. A bare parked
+flag or transient offer cannot serve as persistent idle. Native rawCLOCK50 phase, reset and
+allcorner endpoint timing remain separate obligations.
+
+MC50 warm-rearm status sampling retains CPU PRE-edge checks. Start the deadline
+at the first CPU PRE observation of supervisor READY; permit at most ONE CPU
+period for aligned boot-status visibility, derived from the registered warm
+control and old-value aligned boot view. Require CPU-run low, functional reset
+held, DMA-drained high, no fault, idle/ready coherence, DMA owner with no pending
+operation and no residual epoch/release control by that deadline. Throughout
+the visibility interval require no early CPU release, unsolicited response or
+physical operation. A delayed or missing publication mutant must fail exactly
+at this next-CPU-PRE deadline; an early release mutant must fail immediately.
+Keep initial accepted-DMA exact-once read/write scoreboards, the40000 functional
+budget and every canonical assertion. Settled reads explain publications but
+never replace the CPU PRE acceptance/status oracle.

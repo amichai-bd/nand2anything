@@ -25,7 +25,12 @@
 
 `include "src/common/rtl/macros.vh"
 
-module n2l_mem_ctrl (
+module n2l_mem_ctrl #(parameter bit FAST_PIPE = 1'b0) (
+    input logic [2:0] return_delivered,
+    input logic posted_write_permission,
+    input logic cpu_tick,
+    output logic [1:0] fetch_queue_count,
+    output logic [2:0] fill_queue_count,
     output n2l_pkg::t_pmon_events pmon_events,
     input  logic                            clk,
     input  logic                            rst,
@@ -150,26 +155,60 @@ module n2l_mem_ctrl (
     logic [2:0] forward_id, complete_id;
     logic [LINE_ADDR_W-1:0] held_addr_Q1H, active_addr_Q1H, late_addr_Q1H, complete_addr;
     logic take_fetch, take_fill;
+    logic remove_fetch, remove_fill;
+    logic [2:0] remove_fetch_id, remove_fill_id;
+    logic [2:0] take_id;
+    logic raw_fetch_valid, raw_fill_valid;
+    logic [2:0] return_reserved;
+
+    assign fetch_queue_count = unused_fetch_count;
+    assign fill_queue_count = unused_fill_count;
+    assign take_id = forward_valid ? forward_id : pick_id;
+    generate
+        if (FAST_PIPE) begin : g_fast_removal
+            logic [2:0] reserve_return, next_return_reserved;
+    assign reserve_return = {
+        (sdram_req_valid && pick_fill) || (forward_valid && forward_owner == n2l_sdram_pkg::MC_OWNER_FILL),
+        (sdram_req_valid && pick_data) || (forward_valid && forward_owner == n2l_sdram_pkg::MC_OWNER_DATA),
+        (sdram_req_valid && pick_fetch) || (forward_valid && forward_owner == n2l_sdram_pkg::MC_OWNER_FETCH)};
+            assign next_return_reserved = (return_reserved & ~return_delivered) | reserve_return;
+            `N2A_DFF_RST(return_reserved, next_return_reserved, clk, rst)
+            `N2A_DFF_RST(remove_fetch, take_fetch, clk, rst)
+            `N2A_DFF_RST(remove_fill, take_fill, clk, rst)
+            `N2A_DFF_RST(remove_fetch_id, take_id, clk, rst)
+            `N2A_DFF_RST(remove_fill_id, take_id, clk, rst)
+        end else begin : g_legacy_removal
+            logic unused_return_delivered;
+            assign unused_return_delivered = ^{return_delivered, posted_write_permission};
+            assign return_reserved = '0;
+            assign remove_fetch = take_fetch;
+            assign remove_fill = take_fill;
+            assign remove_fetch_id = take_id;
+            assign remove_fill_id = take_id;
+        end
+    endgenerate
+    assign fetch_slot_valid_Q1H = raw_fetch_valid && !(FAST_PIPE && remove_fetch);
+    assign fill_slot_valid_Q1H = raw_fill_valid && !(FAST_PIPE && remove_fill);
     logic unused_fetch_demand, unused_fill_demand;
     logic [1:0] unused_fetch_count;
     logic [2:0] unused_fill_count;
     assign take_fetch = (accept && pick_fetch) || (forward_valid && (forward_owner == n2l_sdram_pkg::MC_OWNER_FETCH));
     assign take_fill = (accept && pick_fill) || (forward_valid && (forward_owner == n2l_sdram_pkg::MC_OWNER_FILL));
-    n2l_mc_read_queue #(.DEPTH(2)) u_fetch_queue (
+    n2l_mc_read_queue #(.REGISTERED_CANDIDATE(FAST_PIPE), .DEPTH(2)) u_fetch_queue (
         .clk(clk), .rst(rst), .enqueue_valid(fetch_line_req.valid), .enqueue_ready(fetch_req_ready),
         .enqueue_line(fetch_line_req.line_addr), .enqueue_owner(fetch_req_id), .enqueue_demand(1'b0),
         .promote_valid(1'b0), .promote_line('0),
-        .candidate_valid(fetch_slot_valid_Q1H), .candidate_line(fetch_slot_addr_Q1H),
+        .candidate_valid(raw_fetch_valid), .candidate_line(fetch_slot_addr_Q1H),
         .candidate_owner(fetch_candidate_id), .candidate_demand(unused_fetch_demand),
-        .take_valid(take_fetch), .take_owner(forward_valid ? forward_id : pick_id), .count(unused_fetch_count)
+        .take_valid(remove_fetch), .take_owner(remove_fetch_id), .count(unused_fetch_count)
     );
-    n2l_mc_read_queue #(.DEPTH(5)) u_fill_queue (
+    n2l_mc_read_queue #(.REGISTERED_CANDIDATE(FAST_PIPE), .DEPTH(5)) u_fill_queue (
         .clk(clk), .rst(rst), .enqueue_valid(fill_line_req.valid), .enqueue_ready(fill_req_ready),
         .enqueue_line(fill_line_req.line_addr), .enqueue_owner(fill_req_id), .enqueue_demand(fill_req_demand),
         .promote_valid(fill_promote_valid), .promote_line(fill_promote_line),
-        .candidate_valid(fill_slot_valid_Q1H), .candidate_line(fill_slot_addr_Q1H),
+        .candidate_valid(raw_fill_valid), .candidate_line(fill_slot_addr_Q1H),
         .candidate_owner(fill_candidate_id), .candidate_demand(unused_fill_demand),
-        .take_valid(take_fill), .take_owner(forward_valid ? forward_id : pick_id), .count(unused_fill_count)
+        .take_valid(remove_fill), .take_owner(remove_fill_id), .count(unused_fill_count)
     );
     assign data_req_ready = !data_slot_valid_Q1H;
     logic next_data_slot_valid_Q1H;
@@ -183,9 +222,9 @@ module n2l_mem_ctrl (
     assign data_slot_capture = data_line_req.valid && data_req_ready;
     `N2A_DFF_RST_EN(data_slot_addr_Q1H, next_data_slot_addr_Q1H, clk, data_slot_capture, rst, '0)
     // A slot is a candidate while it waits and is not the read in flight
-    assign fetch_cand    = fetch_slot_valid_Q1H;
-    assign data_cand     = data_slot_valid_Q1H  && !(inflight_Q1H && (owner_Q1H == n2l_sdram_pkg::MC_OWNER_DATA));
-    assign fill_cand     = fill_slot_valid_Q1H;
+    assign fetch_cand    = fetch_slot_valid_Q1H && !return_reserved[0];
+    assign data_cand     = data_slot_valid_Q1H && !return_reserved[1] && !(inflight_Q1H && (owner_Q1H == n2l_sdram_pkg::MC_OWNER_DATA));
+    assign fill_cand     = fill_slot_valid_Q1H && !return_reserved[2];
     assign any_read_cand = fetch_cand || data_cand || fill_cand;
 
     //----------------------------------------------------------
@@ -278,18 +317,38 @@ module n2l_mem_ctrl (
         ((read_kind == 2'd2) ? n2l_sdram_pkg::MC_OWNER_DATA : n2l_sdram_pkg::MC_OWNER_FETCH);
     assign forward_addr = (read_kind == 2'd1) ? fill_slot_addr_Q1H :
         ((read_kind == 2'd2) ? data_slot_addr_Q1H : fetch_slot_addr_Q1H);
+    logic [n2l_sdram_pkg::MC_WB_DEPTH-1:0] forward_hits, forward_hits_q;
+    logic [LINE_ADDR_W-1:0] forward_match_addr_q;
+    always_comb begin
+        for (int i = 0; i < n2l_sdram_pkg::MC_WB_DEPTH; i++)
+            forward_hits[i] = wb_Q1H[i].valid && (&wb_Q1H[i].mask) &&
+                (wb_Q1H[i].line_addr == forward_addr);
+    end
+    generate
+        if (FAST_PIPE) begin : g_forward_match
+            `N2A_DFF_RST(forward_hits_q, forward_hits, clk, rst)
+            `N2A_DFF_RST(forward_match_addr_q, forward_addr, clk, rst)
+        end else begin : g_forward_direct
+            assign forward_hits_q = forward_hits;
+            assign forward_match_addr_q = forward_addr;
+        end
+    endgenerate
+    // A stale match cannot forward a popped/reallocated entry or a different
+    // queue candidate. The response merge still handles first-cycle misses.
     always_comb begin
         forward_full = 1'b0;
         forward_line = '0;
         for (int i = 0; i < n2l_sdram_pkg::MC_WB_DEPTH; i++) begin
-            if (wb_Q1H[i].valid && (wb_Q1H[i].line_addr == forward_addr) && (&wb_Q1H[i].mask)) begin
+            if (forward_hits_q[i] && wb_Q1H[i].valid && (&wb_Q1H[i].mask) &&
+                (wb_Q1H[i].line_addr == forward_match_addr_q) &&
+                (forward_addr == forward_match_addr_q)) begin
                 forward_full = 1'b1;
                 forward_line = wb_Q1H[i].line;
             end
         end
     end
     assign forward_id = (read_kind == 2'd1) ? fill_candidate_id : ((read_kind == 2'd2) ? 3'd0 : fetch_candidate_id);
-    assign forward_candidate = !inflight_Q1H && !quiesce && any_read_cand && forward_full &&
+    assign forward_candidate = !inflight_Q1H && !quiesce && any_read_cand && read_found && forward_full &&
         (!held_Q1H || (held_kind_Q1H == 2'd0));
     // A write accepted this cycle leaves the searchable buffer and completes
     // physically first. Otherwise snapshot only registered older WB bytes.
@@ -311,29 +370,50 @@ module n2l_mem_ctrl (
     logic last_service_write_Q1H;
     logic service_valid;
     logic [1:0] service_kind, read_kind, scan_kind;
+    logic [1:0] scanned_arb_kind, scanned_read_kind;
+    logic scanned_arb_found, scanned_read_found;
     logic arb_found, read_found;
     logic [3:0] class_pending;
     assign class_pending = {fetch_cand, data_cand, fill_cand, wb_nonempty};
     always_comb begin
-        arb_kind = '0;
-        read_kind = '0;
-        arb_found = 1'b0;
-        read_found = 1'b0;
+        scanned_arb_kind = '0;
+        scanned_read_kind = '0;
+        scanned_arb_found = 1'b0;
+        scanned_read_found = 1'b0;
         scan_kind = '0;
         for (int offset = 0; offset < 4; offset++) begin
             scan_kind = service_cursor_Q1H + 2'(offset);
             if (class_pending[scan_kind]) begin
-                if (!arb_found) begin
-                    arb_found = 1'b1;
-                    arb_kind = scan_kind;
+                if (!scanned_arb_found) begin
+                    scanned_arb_found = 1'b1;
+                    scanned_arb_kind = scan_kind;
                 end
-                if ((scan_kind != 2'd0) && !read_found) begin
-                    read_found = 1'b1;
-                    read_kind = scan_kind;
+                if ((scan_kind != 2'd0) && !scanned_read_found) begin
+                    scanned_read_found = 1'b1;
+                    scanned_read_kind = scan_kind;
                 end
             end
         end
     end
+    generate
+        if (FAST_PIPE) begin : g_registered_arbitration
+            logic [1:0] kind_q, read_q;
+            logic found_q, read_found_q;
+            `N2A_DFF_RST(kind_q, scanned_arb_kind, clk, rst)
+            `N2A_DFF_RST(read_q, scanned_read_kind, clk, rst)
+            `N2A_DFF_RST(found_q, scanned_arb_found, clk, rst)
+            `N2A_DFF_RST(read_found_q, scanned_read_found, clk, rst)
+            assign arb_kind = kind_q;
+            assign read_kind = read_q;
+            assign arb_found = found_q && class_pending[kind_q];
+            assign read_found = read_found_q && class_pending[read_q];
+        end else begin : g_direct_arbitration
+            assign arb_kind = scanned_arb_kind;
+            assign read_kind = scanned_read_kind;
+            assign arb_found = scanned_arb_found;
+            assign read_found = scanned_read_found;
+        end
+    endgenerate
     assign arb_write = op_free && !quiesce && arb_found && (arb_kind == 2'd0);
     assign arb_fill  = op_free && !quiesce && arb_found && (arb_kind == 2'd1);
     assign arb_data  = op_free && !quiesce && arb_found && (arb_kind == 2'd2);
@@ -429,7 +509,7 @@ module n2l_mem_ctrl (
     assign resp_same_cycle = 1'b0;
     assign writes_pending  = wb_nonempty || (inflight_Q1H && inflight_write_Q1H);
     assign drained         = !wb_nonempty && !inflight_Q1H && !held_Q1H && !late_valid_Q1H &&
-                             !fetch_slot_valid_Q1H && !data_slot_valid_Q1H && !fill_slot_valid_Q1H;
+                             !raw_fetch_valid && !data_slot_valid_Q1H && !raw_fill_valid && !(|return_reserved);
 
     //----------------------------------------------------------
     // Counters (DV-visible)
@@ -446,6 +526,8 @@ module n2l_mem_ctrl (
     logic [31:0] stall_cycle_count;
     logic [31:0] init_cycle_count;
     logic        stall_now;
+    logic count_cpu_cycle;
+    assign count_cpu_cycle = !FAST_PIPE || cpu_tick;
 
     assign stall_now = (fetch_slot_valid_Q1H || data_slot_valid_Q1H || fill_slot_valid_Q1H || (inflight_Q1H && !inflight_write_Q1H)) && !read_complete;
     logic [31:0] next_fetch_read_count;
@@ -470,10 +552,10 @@ module n2l_mem_ctrl (
     assign next_write_merge_count = write_merge_count + 32'(wb_merge);
     `N2A_DFF_RST(write_merge_count, next_write_merge_count, clk, rst)
     logic [31:0] next_stall_cycle_count;
-    assign next_stall_cycle_count = stall_cycle_count + 32'(stall_now);
+    assign next_stall_cycle_count = stall_cycle_count + 32'((stall_now) && count_cpu_cycle);
     `N2A_DFF_RST(stall_cycle_count, next_stall_cycle_count, clk, rst)
     logic [31:0] next_init_cycle_count;
-    assign next_init_cycle_count = init_cycle_count  + 32'(!sdram_initialized);
+    assign next_init_cycle_count = init_cycle_count + 32'(!sdram_initialized && count_cpu_cycle);
     `N2A_DFF_RST(init_cycle_count,  next_init_cycle_count, clk, rst)
     assign refresh_count = sdram_refresh_count;
     // Telemetry mirrored for a DV backdoor and the word request's read bit have
@@ -483,7 +565,7 @@ module n2l_mem_ctrl (
 
     // Oldest waiting slot age: a request is never dropped
     logic [31:0] next_slot_age_Q1H;
-    assign next_slot_age_Q1H = stall_now ? slot_age_Q1H + 1'b1 : '0;
+    assign next_slot_age_Q1H = !stall_now ? '0 : (count_cpu_cycle ? slot_age_Q1H + 1'b1 : slot_age_Q1H);
     `N2A_DFF_RST(slot_age_Q1H, next_slot_age_Q1H, clk, rst)
 
     //----------------------------------------------------------
@@ -509,7 +591,7 @@ module n2l_mem_ctrl (
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_write_buffer_overflow, clk, rst,
                        wb_alloc && (wb_count_Q1H == n2l_sdram_pkg::MC_WB_CNT_W'(n2l_sdram_pkg::MC_WB_DEPTH)) && !wb_pop)
     `N2A_ASSERT_ERROR(mem_ctrl_wr_ready_honoured, clk, rst,
-                 wr_req_Q103H.wr_en |-> $past(wr_ready))
+                 wr_req_Q103H.wr_en |-> (FAST_PIPE ? $past(posted_write_permission) : $past(wr_ready)))
     // Every request is inside the RAM window (the 64 MiB of the part);
     // checked on the captured slots and buffer entries as sampled one cycle
     // earlier ($past pairs a valid with the address it was captured with:
@@ -554,6 +636,8 @@ module n2l_mem_ctrl (
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_forward_response_collision, clk, rst, forward_valid && read_done)
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_forward_popped_write, clk, rst, forward_valid && wb_pop)
     `N2A_ASSERT_ERROR(mem_ctrl_one_owner, clk, rst, $onehot0({fetch_late, data_late, fill_late}))
+    `N2A_ASSERT_ERROR(mem_ctrl_physical_take_initialized, clk, rst,
+        accept |-> sdram_initialized)
     `N2A_ASSERT_ERROR_NEVER(mem_ctrl_unsolicited_response, clk, rst,
                        sdram_resp_valid && !(inflight_Q1H && !inflight_write_Q1H))
     `N2A_ASSERT_ERROR(mem_ctrl_request_dropped, clk, rst, slot_age_Q1H < 32'(n2l_sdram_pkg::MC_SLOT_TIMEOUT))

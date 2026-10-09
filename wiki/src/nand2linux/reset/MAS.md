@@ -1,5 +1,9 @@
 # Reset decomposition requirements
 
+The controlling #362 target is CPU/cache/TQ25, MC/owner50 and controller/IO100.
+The [MC50 feasibility contract](../platform/memory-clock-domain.md#mc50-feasibility)
+separately qualifies the primary-reference MC clock/reset and both boundaries;
+MC100 development evidence does not establish this target.
 An always-running supervisor, outside its own functional reset, accepts one
 validated register transaction, blocks new requests, waits for the agreed memory
 safe boundary, asserts functional reset, then synchronously releases each domain
@@ -62,7 +66,18 @@ refines the sequencer above into six registered phases. Every output is a
 pure function of the registered phase; the sequence is in the SoC clock
 domain and the cold-reset domain only. `rst_warm` is a synchronous level; the
 integration owner passes it through one `n2l_reset_sync`/`n2a_reset_sync`
-per consumer clock (SoC, pixel) and never into the PLL or reference reset.
+per unrelated consumer clock (SoC, pixel) and never into the PLL or reference
+reset. CPU25 and memory100 are the specific related-clock exception owned by
+the [memory-domain reset contract](../platform/memory-clock-domain.md#reset-sequencing)
+and [board clock table](../fpga/DE2-115.md#board-facts): they share the
+CPU-synchronized cold reset, with no second CPU-to-memory synchronizer.
+Every memory cold-release recovery/removal path and registered CPU warm,
+quiesce, pending, epoch and functional-reset setup/hold path retains its next
+10 ns edge check. MC/queue/owner-mux registers retain synchronous reset;
+crossing/phase/controller/IO registers retain asynchronous cold abort.
+The controller and IO receive cold reset only and warm REINIT. Boot ownership
+returns through an aligned stable view before CPU reset release; the DMA
+crossing and owner mux cannot be held in reset by CPU boot hold.
 
 | Phase | STATUS[3:0] | Entered by | Exits | Outputs high |
 | --- | --- | --- | --- | --- |
@@ -106,8 +121,8 @@ third SAFE_WAIT cycle, so bound 1 can never commit and bound 2 always faults
 Every bound is a parameter; the module defaults (2048 / 256 / 16 / 8192 / 8192)
 only let the block elaborate standalone and the DV fixture uses 8 / 8 / 4 /
 16 / 16. `n2l_soc` derives the composed values as `localparam`s from the
-pinned constants and its refresh/capture parameters. The MC and supervisor
-remain in CPU cycles. The controller's fast work is rounded up to CPU cycles,
+pinned constants and its refresh/capture parameters. The supervisor remains in CPU cycles. MC and controller fast work is rounded
+up to CPU cycles,
 with registered crossing and handoff allowance; the offer itself uses the
 fast age and `age+2+2*4<R` margin. `derive_bounds(FAST_PROFILE)` independently
 checks the 4:1 composition. Legacy DV watchdog profiles retain the historical
@@ -131,8 +146,11 @@ they do not describe the current geometry or engine service time.
 | `REINIT_BOUND = 2*(T_reinit+16)` | 108 | 108 | 72 |
 | `READY_BOUND = 2*(D-cache sets+8)` | 528 | 528 | 528 |
 
-The fast operation allowance includes one slow request-registration period,
-aligned held delivery, MC completion and a conservative handoff reserve.
+The fast operation allowance is recomputed as the rounded engine bound plus
+five conservative CPU handoff cycles covering the one-fast-stage arbitration,
+registered late completion, aligned held delivery and drain/status publication.
+There is no added cache request-registration period. Keeping this conservative
+reserve preserves the existing finite drain/watchdog envelope.
 Quiesce/pending and commit intent have explicit registered CPU sources and
 retain 10 ns paths. Commit consumption is aligned; dropping pending at the
 slow decision edge does not cancel the commit's effective pending intent.
@@ -172,6 +190,16 @@ canonical modules; the map constants come from the shared memory map).
 | `epoch_blocked` | gates `sdram_req_valid` into the engine and `sdram_resp_valid` into the controller from the commit through readiness. Composed proof: at the commit the controller is empty and the engine parked (`n2l_soc_warm_commit_when_empty`), so no old operation or response exists; the controller is then reset and the core stays halted (`quiesce_req`) through RELEASE_WAIT. The non-DMA caches sweep tags then; DMA-enabled caches remain held until the next verified CPU release. Neither permits a new-epoch CPU transaction (`n2l_soc_warm_epoch_quiet`); the drain before the commit is never masked |
 | `cold_ready` | In the non-DMA profile, `platform_ready = icache.init_done && dcache.init_done && engine_ready`. After a DMA-enabled warm reset returns SDRAM to the boot owner, held CPU caches cannot complete their sweeps until the next verified release, so the supervisor waits for `engine_ready` alone while CPU ownership is low. Once the CPU is released, both cache sweeps remain required. `engine_ready` is the engine's first IDLE after a cold or warm initialisation (never `initialized` alone) |
 | bounds | the `WARM_*` `localparam`s of `n2l_soc` (table above) |
+
+For the [MC50 boundary](../platform/MAS.md#mc50-target-boundary-and-safety-control),
+`mc.drained` also includes engine request/read/pending/held occupancy. Backend
+empty admits operational held IDLE or `parked_empty`, decoded ONLY from the
+existing registered controller phase being SAFE_HOLD with cold reset released.
+The separate memory_safe offer may withdraw while still parked. This changes only drain; operational idle/write completion
+remain unchanged. The parked-empty output is false in WAIT/REFRESH/REINIT; it never uses a bare
+parked flag or changes transient offer permission/margin. All controller100-origin
+phase/decode/selector/control paths retain strict10ns without exceptions.
+The canonical pre-commit drain assertion remains enabled and unmodified.
 
 The cache completion boundary includes pipeline residue, not only queue
 occupancy. A D-cache TQ entry becomes free when its fill is selected in Q1;

@@ -51,6 +51,7 @@ module n2l_sdram_warm_fixture (
     assign powerup_o          = 32'(n2l_sdram_pkg::SDRAM_POWERUP_CYCLES);
     assign mode_value_o       = 32'(n2l_sdram_pkg::SDRAM_MODE_VALUE);
 
+    logic unused_parked_empty;
     n2l_sdram_ctrl #(
         .REFRESH_INTERVAL (REFRESH_INTERVAL),
         .REFRESH_DEADLINE (REFRESH_DEADLINE),
@@ -66,6 +67,7 @@ module n2l_sdram_warm_fixture (
         .request_ready   (request_ready),
         .response_valid  (response_valid),
         .response_data   (response_data_unused),
+        .parked_empty(unused_parked_empty),
         .idle            (idle),
         .initialized     (initialized),
         .refresh_count   (refresh_count),

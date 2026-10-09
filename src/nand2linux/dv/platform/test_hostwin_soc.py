@@ -10,6 +10,7 @@ window is unmapped (ERROR).
 import os
 import cocotb
 from cocotb.triggers import FallingEdge, RisingEdge, ReadOnly, Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 from .linux_driver import initialize, load_words
 from ..reset import rv32_words as rv
 
@@ -37,9 +38,16 @@ class Host:
         return int(self.dut.host_status.value), int(self.dut.host_read_data.value)
 
     async def drive(self, **values):
-        await Timer(1, unit='ns')
-        for key, value in values.items():
-            getattr(self.dut, key).value = value
+        if values.get('rst')==1:
+            await Timer(1,unit='ps')
+            self.dut.rst.value=1
+        source={key:value for key,value in values.items() if key in
+                ('halt','host_cmd','host_address','host_data','host_mask')}
+        if source:await launch_cpu_source(self.dut,**source)
+        other={key:value for key,value in values.items() if key not in source}
+        if other:
+            await Timer(1,unit='ns')
+            for key,value in other.items():getattr(self.dut,key).value=value
 
     async def op(self, cmd, address, data=0, mask=15):
         """One host command held until its DONE/ERROR, then withdrawn; returns (status, word)."""
@@ -74,8 +82,7 @@ async def hostwin_soc_contract(dut):
                rv.sw(10, 6, 0xC),                                 # ACK the consumed SEQ
                rv.jal(0, 0)]
     await load_words(dut, program)
-    await FallingEdge(dut.clk)
-    dut.halt.value = 1                            # hold the hart while the host prepares the drop
+    await launch_cpu_source(dut,halt=1)
     host = Host(dut)
     for _ in range(20):
         await host.edge()

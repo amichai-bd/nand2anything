@@ -73,6 +73,7 @@ module n2l_mem_ctrl_witness_fixture;
     logic [27:0] unused_mc_fill_addr;
     logic [n2l_sdram_pkg::MC_WB_CNT_W-1:0] unused_wr_free;
     n2l_mem_ctrl dut (
+        .return_delivered(3'b000), .posted_write_permission(1'b0), .cpu_tick(1'b1), .fetch_queue_count(), .fill_queue_count(),
         .fetch_req_ready(unused_mc_fetch_ready), .data_req_ready(unused_mc_data_ready), .fill_req_ready(unused_mc_fill_ready),
         .fetch_req_id(3'd0), .fill_req_id(3'd0), .fill_req_demand(1'b0),
         .fill_promote_valid(1'b0), .fill_promote_line(28'd0),

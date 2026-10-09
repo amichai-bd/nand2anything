@@ -4,16 +4,18 @@ import os
 from pathlib import Path
 import cocotb
 from cocotb.triggers import FallingEdge,RisingEdge,ReadOnly,Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 from .linux_driver import initialize,load_words,retire
 from .canonical_baremetal import (program,expected,check,check_record,check_commit,
     check_guard,SIGNATURE_ADDRESS,STARTUP,EXECUTION,HALT,READ,MAX_CYCLES)
 
 async def edge(dut,*,halt=None,command=None):
-    await FallingEdge(dut.clk)
-    if halt is not None:dut.halt.value=halt
+    updates={}
+    if halt is not None:updates['halt']=halt
     if command is not None:
-        dut.host_cmd.value=command;dut.host_address.value=SIGNATURE_ADDRESS
-        dut.host_mask.value=15;dut.host_data.value=0
+        updates.update(host_cmd=command,host_address=SIGNATURE_ADDRESS,host_mask=15,host_data=0)
+    if updates:await launch_cpu_source(dut,**updates)
+    await FallingEdge(dut.clk)
     await Timer(1,unit='ns');await ReadOnly()
     before=int(dut.retire_count.value);old_tail=int(dut.retire_tail.value)
     raw=retire(dut) if int(dut.retire_valid.value) else None
@@ -50,7 +52,8 @@ async def canonical_baremetal_soc(dut):
         else:raise AssertionError('halt drain bound')
         # Cache-coherent host READ is held, not the old two-edge raw-RAM helper.
         # Capture DONE and data together BEFORE their consuming edge. Clear
-        # the held request on the next falling edge, before another admission.
+        # the held request at the next registered-source launch after the
+        # response sample, before another admission.
         signature=None
         for _ in range(READ):
             raw,response,halted,_=await edge(dut,command=1);cycles+=1

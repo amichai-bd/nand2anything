@@ -4,6 +4,7 @@
 `include "src/common/rtl/macros.vh"
 
 module n2l_mc_read_queue #(
+    parameter bit REGISTERED_CANDIDATE = 1'b0,
     parameter int DEPTH = 5,
     parameter int OWNER_W = 3,
     parameter int LINE_ADDR_W = 28
@@ -33,30 +34,11 @@ module n2l_mc_read_queue #(
     t_entry entries [0:DEPTH-1];
     t_entry next_entries [0:DEPTH-1];
     logic [$clog2(DEPTH+1)-1:0] next_count;
-    logic [INDEX_W-1:0] selected_index, take_index, append_index;
-    logic demand_found, store_found, take_found, duplicate_owner;
-    logic [INDEX_W-1:0] demand_index, store_index;
+    logic [INDEX_W-1:0] take_index, append_index;
+    logic take_found, duplicate_owner;
     logic [1:0] demand_run, next_demand_run;
     logic push, change;
 
-    always_comb begin
-        demand_found = 1'b0;
-        store_found = 1'b0;
-        demand_index = '0;
-        store_index = '0;
-        for (int i = 0; i < DEPTH; i++) begin
-            if (i < int'(count)) begin
-                if (entries[i].demand && !demand_found) begin
-                    demand_found = 1'b1;
-                    demand_index = INDEX_W'(i);
-                end
-                if (!entries[i].demand && !store_found) begin
-                    store_found = 1'b1;
-                    store_index = INDEX_W'(i);
-                end
-            end
-        end
-    end
     // Removal/duplicate checks may depend on a selected candidate. Keep
     // them outside the selection cone, which uses registered state only.
     always_comb begin
@@ -75,12 +57,74 @@ module n2l_mc_read_queue #(
             end
         end
     end
-    assign candidate_valid = count != '0;
+    // Fast MC timing: selection is computed from the queue's next state,
+    // so registration adds no enqueue-to-candidate cycle. The legacy neutral
+    // composition retains its original selection and take semantics.
+    generate
+        if (REGISTERED_CANDIDATE) begin : g_registered_candidate
+            logic next_candidate_valid, next_candidate_demand;
+            logic [LINE_ADDR_W-1:0] next_candidate_line;
+            logic [OWNER_W-1:0] next_candidate_owner;
+            logic found_demand, found_store;
+            logic [INDEX_W-1:0] next_demand_index, next_store_index, next_selected;
+            always_comb begin
+                found_demand = 1'b0;
+                found_store = 1'b0;
+                next_demand_index = '0;
+                next_store_index = '0;
+                for (int i = 0; i < DEPTH; i++) begin
+                    if (i < int'(next_count)) begin
+                        if (next_entries[i].demand && !found_demand) begin
+                            found_demand = 1'b1;
+                            next_demand_index = INDEX_W'(i);
+                        end
+                        if (!next_entries[i].demand && !found_store) begin
+                            found_store = 1'b1;
+                            next_store_index = INDEX_W'(i);
+                        end
+                    end
+                end
+                next_selected = (found_demand && ((next_demand_run < 2) || !found_store)) ?
+                    next_demand_index : next_store_index;
+                next_candidate_valid = next_count != '0;
+                next_candidate_line = next_entries[next_selected].line;
+                next_candidate_owner = next_entries[next_selected].owner;
+                next_candidate_demand = next_entries[next_selected].demand;
+            end
+            `N2A_DFF_RST(candidate_valid, next_candidate_valid, clk, rst)
+            `N2A_DFF_RST(candidate_line, next_candidate_line, clk, rst)
+            `N2A_DFF_RST(candidate_owner, next_candidate_owner, clk, rst)
+            `N2A_DFF_RST(candidate_demand, next_candidate_demand, clk, rst)
+        end else begin : g_legacy_candidate
+            logic [INDEX_W-1:0] selected_index, demand_index, store_index;
+            logic demand_found, store_found;
+    always_comb begin
+        demand_found = 1'b0;
+        store_found = 1'b0;
+        demand_index = '0;
+        store_index = '0;
+        for (int i = 0; i < DEPTH; i++) begin
+            if (i < int'(count)) begin
+                if (entries[i].demand && !demand_found) begin
+                    demand_found = 1'b1;
+                    demand_index = INDEX_W'(i);
+                end
+                if (!entries[i].demand && !store_found) begin
+                    store_found = 1'b1;
+                    store_index = INDEX_W'(i);
+                end
+            end
+        end
+    end
     assign selected_index = (demand_found && ((demand_run < 2) || !store_found)) ?
         demand_index : store_index;
-    assign candidate_line = entries[selected_index].line;
-    assign candidate_owner = entries[selected_index].owner;
-    assign candidate_demand = entries[selected_index].demand;
+
+            assign candidate_valid = count != '0;
+            assign candidate_line = entries[selected_index].line;
+            assign candidate_owner = entries[selected_index].owner;
+            assign candidate_demand = entries[selected_index].demand;
+        end
+    endgenerate
     assign enqueue_ready = (count < ($bits(count))'(DEPTH)) || take_valid;
     assign push = enqueue_valid && enqueue_ready;
     assign append_index = INDEX_W'(count - ($bits(count))'(take_valid));

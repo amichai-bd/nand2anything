@@ -1,4 +1,5 @@
-# nand2linux DE2-115 timing: CPU/MC c0 25 MHz, controller c1 100 MHz,
+# nand2linux DE2-115 timing: CPU c0 25 MHz, candidate MC primary clk_50,
+# controller c1 100 MHz,
 # device c2 100 MHz/-3ns; pixel/DAC c3/c4 25 MHz/0,180 degrees.
 
 create_clock -name clk_50 -period 20.000 [get_ports {CLOCK_50}]
@@ -18,7 +19,7 @@ create_generated_clock -name sdram_clk \
 # The SoC clock (c0) and the VGA pixel clock (c3) are separate domains joined
 # by two-flop synchronisers and dual-clock RAMs (n2l_vga): no timed paths
 set_clock_groups -asynchronous \
-    -group [get_clocks {u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0] u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1] u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2] sdram_clk}] \
+    -group [get_clocks {clk_50 u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0] u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1] u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2] sdram_clk}] \
     -group [get_clocks {u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3] u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[4] vga_dac_clk}]
 
 # IS42S16320D -7 and conservative board margin, against device c2 (-3 ns).
@@ -45,10 +46,6 @@ proc n2l_memory_required {collection description} {
 set qualified [n2l_memory_required [get_registers {*u_crossing*request_q*}] registered_request]
 set views [n2l_memory_required [get_registers {*u_crossing*xdom_hold_view*}] aligned_hold_view]
 set captures [n2l_memory_required [get_registers {*u_n2l_sdram_ctrl*g_fast_io*dq_input_q*}] dq_input_capture]
-set_multicycle_path -setup -end 4 -from $qualified -to [get_clocks $clk_mem]
-set_multicycle_path -hold -end 3 -from $qualified -to [get_clocks $clk_mem]
-set_multicycle_path -setup -start 4 -from $views -to [get_clocks $clk_cpu]
-set_multicycle_path -hold -start 3 -from $views -to [get_clocks $clk_cpu]
 set_multicycle_path -setup -end 2 -from [get_clocks sdram_clk] -to $captures
 # No DQ hold multicycle. The NEXT beat launch/capture relationship is +3 ns.
 
@@ -82,7 +79,7 @@ proc n2l_jtag_required {collection description} {
 }
 remove_clock_groups -all
 set_clock_groups -asynchronous \
-    -group [get_clocks {u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0] u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1] u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2] sdram_clk}] \
+    -group [get_clocks {clk_50 u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0] u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1] u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2] sdram_clk}] \
     -group [get_clocks {u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3] u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[4] vga_dac_clk}]
 remove_clock [n2l_jtag_required [get_clocks {altera_reserved_tck}] vendor_tck]
 create_clock -name jtag_tck -period 100.000 [n2l_jtag_required [get_ports {altera_reserved_tck}] tck]

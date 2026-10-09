@@ -1,9 +1,12 @@
 // Full SoC boundary: synthetic boot DMA writes SDRAM before first CPU retire.
 module n2l_boot_dma_soc_fixture #(
     parameter bit ROM_BOOT = 1'b0,
-    parameter bit FAST_MEMORY = 1'b0
+    parameter bit FAST_MEMORY = 1'b0,
+    parameter bit WRONG_PHASE = 1'b0
 ) (
     input  logic         clk,
+    output logic fixture_cpu_clk, fast_memory_enabled,
+    output logic fixture_mem_clk, fixture_mem_last, fixture_cold_reset, phase_mutant,
     input  logic         rst,
     input  logic         dma_req_valid,
     input  logic         dma_req_write,
@@ -50,10 +53,22 @@ module n2l_boot_dma_soc_fixture #(
     timeprecision 1ps;
     localparam int CLK_SCALE = FAST_MEMORY ? 2 : 1;
     logic soc_rst;
-    bit mem_clk, device_clk;
+    bit mem_clk, device_clk, cpu_clock, mc_clock;
+    assign fixture_cpu_clk = cpu_clock;
+    assign fast_memory_enabled = FAST_MEMORY;
+    assign fixture_mem_clk = mem_clk;
+    assign fixture_mem_last = u_soc.memory_last;
+    assign fixture_cold_reset = soc_rst;
+    assign phase_mutant = WRONG_PHASE;
     if (FAST_MEMORY) begin : g_fast_memory_clock
-        n2l_reset_sync u_release (.clk(clk), .async_reset(rst), .rst(soc_rst));
+        logic unused_external_cpu_clock;
+        assign unused_external_cpu_clock = clk;
+        initial cpu_clock = 0;
+        always #20ns cpu_clock = ~cpu_clock;
+        n2l_reset_sync u_release (.clk(cpu_clock), .async_reset(rst), .rst(soc_rst));
         // CPU cocotb Clock starts low: rising edges20+40k ns.
+        initial mc_clock = !WRONG_PHASE;
+        always #10ns mc_clock = ~mc_clock;
         initial mem_clk = 1;
         always #5ns mem_clk = ~mem_clk;
         initial begin
@@ -65,7 +80,9 @@ module n2l_boot_dma_soc_fixture #(
             end
         end
     end else begin : g_legacy_memory_clock
+        assign cpu_clock = clk;
         assign soc_rst = rst;
+        assign mc_clock = clk;
         assign mem_clk = clk;
         assign device_clk = ~clk;
     end
@@ -93,6 +110,8 @@ module n2l_boot_dma_soc_fixture #(
     int unused_model_unwritten, unused_event_count, unused_event_offset;
     logic unused_event_write;
 
+    // FAST_MEMORY stimulus supplies an explicitly qualified virtual CPU
+    // registered producer; this port is not a physical register/SDC endpoint.
     assign host_request = warm_request ?
         '{cmd:n2l_pkg::MEM_CMD_WRITE,
           address:n2l_pkg::N2L_N2L_WARM_RESET_BASE_ADDR + n2l_pkg::N2L_WARM_RESET_REQUEST_OFFSET,
@@ -107,7 +126,7 @@ module n2l_boot_dma_soc_fixture #(
     // Board-equivalent boot UART boundary: the CPU owner holds this PHY and
     // handoff in reset; the supervisor's warm reset must release it at 2M.
     n2l_boot_uart_handoff #(.EXACT_2M_QUARTERS(25*CLK_SCALE)) u_boot_handoff (
-        .clk(clk), .rst(rst || cpu_run),
+        .clk(cpu_clock), .rst(rst || cpu_run),
         .rx_valid(boot_rx_valid), .rx_byte(boot_rx_byte),
         .rx_errors(boot_rx_errors), .rx_idle(!boot_rx_busy),
         .tx_ready(boot_tx_ready), .tx_drained(boot_tx_drained),
@@ -119,7 +138,7 @@ module n2l_boot_dma_soc_fixture #(
         .high_rate(boot_link_high_rate), .fault(boot_link_fault)
     );
     n2l_uart_phy #(.EXACT_2M_DIVISOR6(1'b1), .EXACT_2M_QUARTERS(25*CLK_SCALE)) u_boot_phy (
-        .clk(clk), .rst(rst || cpu_run), .bit_clks(boot_bit_clks),
+        .clk(cpu_clock), .rst(rst || cpu_run), .bit_clks(boot_bit_clks),
         .tx_valid(boot_tx_valid), .tx_byte(boot_tx_byte),
         .tx_ready(boot_tx_ready), .tx_drained(boot_tx_drained),
         .rx_valid(boot_rx_valid), .rx_byte(boot_rx_byte),
@@ -148,8 +167,8 @@ module n2l_boot_dma_soc_fixture #(
         .SDRAM_REFRESH_DEADLINE_CYCLES(FAST_MEMORY ? n2l_sdram_pkg::SDRAM_FAST_REFRESH_DEADLINE : 97),
         .SDRAM_READ_CAPTURE_CYCLES    (FAST_MEMORY ? n2l_sdram_pkg::SDRAM_FAST_READ_CAPTURE : n2l_sdram_pkg::SDRAM_READ_CAPTURE)
     ) u_soc (
-        .clk_mem(mem_clk), .clk_sdram(device_clk),
-        .clk                (clk),
+        .clk_mem(mem_clk), .clk_mc(mc_clock), .clk_sdram(device_clk),
+        .clk                (cpu_clock),
         .rst                (soc_rst),
         .debug_halt_req     (1'b0),
         .debug_pc_rst       (1'b0),

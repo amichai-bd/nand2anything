@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import cocotb
 from cocotb.triggers import FallingEdge, RisingEdge, ReadOnly, Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 from .linux_driver import initialize, load_hex, retire
 from .host_write_rejection import program, check, WORD, POISON, UNMAPPED
 
@@ -48,10 +49,16 @@ class Driver:
         return row
 
     async def drive(self, **values):
-        # Every caller follows edge()/load_hex; settle before next device edge.
-        await Timer(1, unit='ns')
-        for key, value in values.items():
-            getattr(self.dut, key).value = value
+        if values.get('rst')==1:
+            await Timer(1,unit='ps')
+            self.dut.rst.value=1
+        source={key:value for key,value in values.items() if key in
+                ('halt','host_cmd','host_address','host_data','host_mask')}
+        if source:await launch_cpu_source(self.dut,**source)
+        other={key:value for key,value in values.items() if key not in source}
+        if other:
+            await Timer(1,unit='ns')
+            for key,value in other.items():getattr(self.dut,key).value=value
 
     def reservation(self):
         return int(self.dut.warm_live.value) & 1

@@ -15,6 +15,8 @@ set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
 set_global_assignment -name OPTIMIZATION_MODE "AGGRESSIVE PERFORMANCE"
 set_global_assignment -name NUM_PARALLEL_PROCESSORS 2
 set_global_assignment -name SEED 2
+# Primary reference drives the dedicated MC50 global clock as well as PLL input.
+set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to CLOCK_50
 # Imported HDL includes are repository-root relative; preserve one source tree.
 set_global_assignment -name SEARCH_PATH ../../..
 # The N2A_ASSERT_ERROR properties are simulation-only; Quartus compiles the RTL without them
@@ -75,6 +77,9 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_dcache.sv
 
 # Memory controller, SDRAM controller, boot ROM (the flat RAM and the SDRAM
 # device model are simulation-only and not listed)
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_memory_phase.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mc_crossing.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mc_sdram_crossing.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_crossing.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_ctrl.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mc_read_queue.sv

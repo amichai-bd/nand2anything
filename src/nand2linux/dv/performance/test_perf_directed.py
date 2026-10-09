@@ -20,6 +20,7 @@ ends in a 4 KiB leaf, re-walking once per PTE read that misses the D-cache,
 then a D-TLB hit.
 """
 import os
+import json
 from collections import Counter
 from pathlib import Path
 
@@ -29,6 +30,8 @@ from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 from src.nand2linux.dv.platform.g2_programs import (ALLOCATE, ATOMIC, DATA, DIRTY, LEAF_PTE, ROOT_PTE,
                                                      TRANSLATED, program_a, program_b)
 from src.nand2linux.dv.platform.linux_driver import initialize, load_words, retire
+from src.nand2linux.dv.platform.cpu_source import install
+from src.nand2linux.dv.platform.mc_edge import observe as observe_mc_edges
 from src.nand2linux.dv.platform.test_linux_extensions import compile_program
 from src.nand2linux.tools.n2l_perf_report import consistency, parse_counters
 
@@ -122,6 +125,8 @@ def check_pins(raw, pins, phase):
 async def perf_directed(dut):
     assert int(os.environ['DV_CLOCK_HZ']) == 25_000_000
     await initialize(dut)
+    source_model=install(dut)
+    source_model.mc_observer=cocotb.start_soon(observe_mc_edges(dut,source_model))
     configure(dut)
     original = Path.cwd()
     try:
@@ -176,5 +181,11 @@ async def perf_directed(dut):
                 assert total(raw, 'xlate.flush.satp_read', phase) == 0
                 assert total(raw, 'cpi.CPI_ATOMIC', phase) > 0 and total(raw, 'pmon.ATOMIC_HOLD', phase) > 0
             cocotb.log.info('%s: counters exact; SDRAM pins %s', label, dict(pins))
+        assert source_model.mc_edges.read_counts[2]>0, 'no actual fill/TQ enqueue coverage'
+        assert source_model.mc_edges.write_counts[1]>0, 'no actual eviction-line post coverage'
+        (original/'mc-preedge-directed.json').write_text(json.dumps(dict(
+            reads=source_model.mc_edges.read_counts,writes=source_model.mc_edges.write_counts,
+            held=source_model.mc_edges.held_counts,
+            preedge_rows=source_model.mc_edges.rows),indent=2)+'\n')
     finally:
         os.chdir(original)

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.triggers import FallingEdge, RisingEdge, ReadOnly, Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 from src.nand2linux.dv.platform.linux_driver import initialize, load_hex, retire
 from src.nand2linux.dv.platform.machine_model import Machine
 from src.nand2linux.dv.platform.canonical_baremetal import check_commit
@@ -29,9 +30,8 @@ async def pending_stores_fault(d):
     done = False
     try:
         for cycle in range(24000):
+            if done:await launch_cpu_source(d,halt=1)
             await FallingEdge(d.clk)
-            if done:
-                d.halt.value = 1
             await Timer(1,unit='ns')
             await ReadOnly()
             # Old response leaves before a legal new acceptance at this edge.
@@ -99,11 +99,10 @@ async def pending_stores_fault(d):
         # only after fills have installed, including untouched words/sentinel.
         async def host_edge(address=None):
             nonlocal cycle
+            updates={'host_cmd':int(address is not None)}
+            if address is not None:updates.update(host_address=address,host_mask=15)
+            await launch_cpu_source(d,**updates)
             await FallingEdge(d.clk)
-            d.host_cmd.value = int(address is not None)
-            if address is not None:
-                d.host_address.value = address
-                d.host_mask.value = 15
             await Timer(1,unit='ns')
             await ReadOnly()
             assert int(d.halted.value) and not int(d.retire_valid.value), 'CPU resumed during readback'

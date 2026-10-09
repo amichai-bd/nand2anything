@@ -4,6 +4,7 @@ import random
 
 import cocotb
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 
 from .compiled_checkpoint import compile_checkpoint
 from .machine_model import Machine
@@ -72,8 +73,7 @@ class Runner:
                 machine.cycles = (machine.cycles + 1) & ((1 << 64)-1)
         else:
             raise AssertionError(f'timeout {bound} cycles pc={machine.pc:#x} tail={tail(dut)}')
-        await FallingEdge(dut.clk)
-        dut.halt.value = 1
+        await launch_cpu_source(dut,halt=1)
         for _ in range(20):
             await RisingEdge(dut.clk)
             await ReadOnly()

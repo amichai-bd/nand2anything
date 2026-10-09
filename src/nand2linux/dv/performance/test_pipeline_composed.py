@@ -5,6 +5,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 
 from src.nand2linux.dv.platform.linux_driver import host, initialize, load_words, retire
 from .pipeline_composed_program import BASE, HOT, COLD, UART, program, trap_program
@@ -107,8 +108,7 @@ def check(samples, records, words, names, effects):
 
 async def check_uart_plic_irq(dut):
     """Exercise the real SoC UART input and PLIC source after the CPU halts."""
-    await FallingEdge(dut.clk)
-    dut.halt.value = 1
+    await launch_cpu_source(dut,halt=1)
     for _ in range(1000):
         await RisingEdge(dut.clk)
         await ReadOnly()

@@ -50,6 +50,11 @@ package n2l_sdram_pkg;
     localparam int SDRAM_FAST_TRC = 7;
     localparam int SDRAM_FAST_READ_CAPTURE = SDRAM_CAS_LATENCY + 1;
 
+    // Owner-selected step(c) target; controller/device retain the profile above.
+    localparam int MC_CLOCK_HZ = 50000000;
+    localparam int MC_CPU_CLOCK_RATIO = 2;
+    localparam int MC_CONTROLLER_CLOCK_RATIO = 2;
+
     // Geometry: 4 banks x 4096 mapped rows x 1024 columns x 32 bits = 64 MiB;
     // the devices have 8192 rows, but their row pin A12 stays zero
     localparam int SDRAM_ADDR_W = 26;
@@ -114,6 +119,18 @@ package n2l_sdram_pkg;
         logic [127:0] line;
         logic [31:0] refresh_count;
     } t_sdram_cross_view;
+
+    // Controller100 pulse accumulator and MC50 aligned publication. Ownership
+    // remains in the MC/boot mux; this boundary adds no request snapshot.
+    typedef struct packed {
+        logic response, reinit_done;
+        logic [SDRAM_LINE_W-1:0] line;
+    } t_mc_engine_pending;
+    typedef struct packed {
+        logic response, reinit_done, idle, initialized, ready;
+        logic [SDRAM_LINE_W-1:0] line;
+        logic [31:0] refresh_count;
+    } t_mc_engine_view;
 
     // Physical outputs decoded from the state installed at this edge. The
     // 100 MHz profile flops this record into the output I/O elements.
@@ -209,6 +226,29 @@ package n2l_sdram_pkg;
         logic [SDRAM_LINE_W-1:0]  line;
         logic [SDRAM_MASK_W-1:0]  mask;
     } t_mc_wb_entry;
+
+    // CPU-registered step(c) cache-to-MC request and aligned return records.
+    typedef struct packed {
+        n2l_pkg::t_mem_line_req fetch_req, data_req, fill_req;
+        logic [2:0] fetch_id, fill_id;
+        logic fill_demand, promote;
+        logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] promote_line;
+        n2l_pkg::t_mem_word_req word_write;
+        n2l_pkg::t_mem_line_wr line_write;
+    } t_mc_cross_request;
+    typedef struct packed {
+        logic fetch, data, fill;
+        logic [SDRAM_LINE_W-1:0] fetch_line, data_line, fill_line;
+        logic [2:0] fetch_id, fill_id;
+        logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] fill_addr;
+    } t_mc_cross_response;
+    typedef struct packed {
+        t_mc_cross_response response;
+        logic fetch_ready, data_ready, fill_ready, wr_ready;
+        logic [MC_WB_CNT_W-1:0] wr_free;
+        logic writes_pending, drained;
+        n2l_pkg::t_pmon_events events;
+    } t_mc_cross_view;
 
     //----------------------------------------------------------
     // Memory-controller helpers of n2l_mem_ctrl,

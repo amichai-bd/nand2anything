@@ -25,7 +25,8 @@ module n2l_perf_fixture #(
     parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH,
     // 0 builds the identical closure without any telemetry monitor
     parameter bit TELEMETRY = 1'b1,
-    parameter bit SDRAM_FAST = 1'b1
+    parameter bit SDRAM_FAST = 1'b1,
+    parameter bit MC_BACKPRESSURE_STUDY = 1'b0
 ) (
     output bit          clk,
     output logic        clk_mem,
@@ -90,7 +91,19 @@ module n2l_perf_fixture #(
     input  logic        trace_retire,
     input  int          trace_limit,
     // Read-only copy of the SDRAM command pins for the directed pin oracle
-    output logic [18:0] sdram_pins
+    output logic [18:0] sdram_pins,
+    // Passive pre-edge protocol observations, never functional feedback.
+    output n2l_sdram_pkg::t_mc_cross_request cross_cpu_offer,
+    output n2l_sdram_pkg::t_mc_cross_request cross_fast_offer,
+    output logic [2:0] cross_cpu_read_take,
+    output logic [2:0] cross_fast_read_take,
+    output logic [2:0] cross_cpu_read_ready,
+    output logic [2:0] cross_fast_read_ready,
+    output logic [1:0] cross_cpu_write_post,
+    output logic [1:0] cross_fast_write_post,
+    output logic cross_cpu_promote, cross_fast_promote,
+    output logic cross_aligned, cross_abort, cross_drained,
+    input logic cross_hold_backend
 );
     timeunit 1ns;
     timeprecision 1ps;
@@ -125,6 +138,53 @@ module n2l_perf_fixture #(
     logic unused_sdram_pin_clock, unused_sdram_pin_cke, sdram_pin_cs_n;
 
     assign clk_mem = u_fixture.clk_mem;
+    assign cross_cpu_offer = u_fixture.u_n2l_soc.cpu_mc_request;
+    assign cross_fast_offer = u_fixture.u_n2l_soc.fast_mc_request;
+    // Observe the actual TQ-side outcomes, not crossing-derived aliases.
+    assign cross_cpu_read_take = {
+        u_fixture.u_n2l_soc.fill_line_req.valid && u_fixture.u_n2l_soc.d_fill_ready &&
+            !u_fixture.u_n2l_soc.fill_select_rom,
+        u_fixture.u_n2l_soc.sdram_data_line_req.valid,
+        u_fixture.u_n2l_soc.fetch_line_req.valid && u_fixture.u_n2l_soc.i_fetch_ready &&
+            !u_fixture.u_n2l_soc.fetch_select_rom};
+    assign cross_fast_read_take = {
+        u_fixture.u_n2l_soc.u_n2l_mem_ctrl.u_fill_queue.enqueue_valid &&
+            u_fixture.u_n2l_soc.u_n2l_mem_ctrl.u_fill_queue.enqueue_ready,
+        u_fixture.u_n2l_soc.u_n2l_mem_ctrl.data_slot_capture,
+        u_fixture.u_n2l_soc.u_n2l_mem_ctrl.u_fetch_queue.enqueue_valid &&
+            u_fixture.u_n2l_soc.u_n2l_mem_ctrl.u_fetch_queue.enqueue_ready};
+    assign cross_cpu_read_ready = {u_fixture.u_n2l_soc.d_fill_ready,
+        u_fixture.u_n2l_soc.cpu_mc_view.data_ready, u_fixture.u_n2l_soc.i_fetch_ready};
+    assign cross_fast_read_ready = {u_fixture.u_n2l_soc.u_n2l_mem_ctrl.u_fill_queue.enqueue_ready,
+        u_fixture.u_n2l_soc.u_n2l_mem_ctrl.data_req_ready,
+        u_fixture.u_n2l_soc.u_n2l_mem_ctrl.u_fetch_queue.enqueue_ready};
+    assign cross_cpu_write_post = {cross_cpu_offer.line_write.valid, cross_cpu_offer.word_write.wr_en};
+    assign cross_fast_write_post = {cross_fast_offer.line_write.valid, u_fixture.u_n2l_soc.u_n2l_mem_ctrl.post_word};
+    assign cross_cpu_promote = u_fixture.u_n2l_soc.d_fill_promote;
+    assign cross_fast_promote = u_fixture.u_n2l_soc.u_n2l_mem_ctrl.fill_promote_valid;
+    assign cross_aligned = u_fixture.u_n2l_soc.memory_last;
+    assign cross_abort = u_fixture.soc_rst || u_fixture.u_n2l_soc.mc_reset;
+    assign cross_drained = u_fixture.u_n2l_soc.cpu_mc_view.drained;
+    if (MC_BACKPRESSURE_STUDY) begin : g_backend_backpressure
+        // DV-only legal backend backpressure: both the sequencer's internal
+        // take and its MC consumer see the same held-low ready. An operation
+        // already captured continues; new operations cannot be accepted.
+        always @(posedge cross_hold_backend)
+        begin
+            force u_fixture.u_n2l_soc.u_n2l_sdram_ctrl.request_ready = 1'b0;
+            // Conservative stale publication, seen identically by the TQ
+            // and qualified crossing. Keep real queue depth/capacity intact.
+            force u_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.xdom_hold_view.fill_ready = 1'b0;
+        end
+        always @(negedge cross_hold_backend)
+        begin
+            release u_fixture.u_n2l_soc.u_n2l_sdram_ctrl.request_ready;
+            release u_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.xdom_hold_view.fill_ready;
+        end
+    end else begin : g_no_backend_backpressure
+        logic unused_hold_backend;
+        assign unused_hold_backend = cross_hold_backend;
+    end
     assign sdram_pins = {sdram_pin_cs_n, sdram_pin_command, sdram_pin_bank, sdram_pin_address};
     n2l_halt_fixture #(.BOOT_ROM_ENABLE(1'b0), .SDRAM_FAST(SDRAM_FAST),
         .ICACHE_SET_ADRS_WIDTH(ICACHE_SET_ADRS_WIDTH), .ICACHE_WAY_WIDTH(ICACHE_WAY_WIDTH),
@@ -583,7 +643,7 @@ module n2l_perf_fixture #(
         end
         n2l_perf_mem #(.MEMORY_RATIO(SDRAM_FAST ? 4 : 1),
                        .READ_CAPTURE(SDRAM_FAST ? 3 : n2l_sdram_pkg::SDRAM_READ_CAPTURE)) u_mem (
-            .clk_mem(clk_mem), .mem_last(memory_last), .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
+            .clk_mem(clk_mem), .clk_mc(`N2L_PERF_MC.clk), .mem_last(memory_last), .clk, .rst, .en, .phase(perf_phase), .dump(dump_write), .fd,
             .fetch_req_valid(`N2L_PERF_MC.fetch_line_req.valid),
             .fetch_req_ready(`N2L_PERF_MC.fetch_req_ready),
             .fetch_req_id(`N2L_PERF_MC.fetch_req_id),
@@ -617,11 +677,11 @@ module n2l_perf_fixture #(
             .inflight_write(`N2L_PERF_MC.inflight_write_Q1H),
             .read_done(`N2L_PERF_MC.read_done),
             .write_done(`N2L_PERF_MC.write_done),
-            .fetch_late(`N2L_PERF_MC.fetch_late),
-            .fetch_late_id(`N2L_PERF_MC.fetch_late_id),
-            .data_late(`N2L_PERF_MC.data_late),
-            .fill_late(`N2L_PERF_MC.fill_late),
-            .fill_late_id(`N2L_PERF_MC.fill_late_id),
+            .fetch_late(u_fixture.u_n2l_soc.sdram_fetch_late),
+            .fetch_late_id(u_fixture.u_n2l_soc.mc_fetch_return_id),
+            .data_late(u_fixture.u_n2l_soc.sdram_data_late),
+            .fill_late(u_fixture.u_n2l_soc.sdram_fill_late),
+            .fill_late_id(u_fixture.u_n2l_soc.mc_fill_return_id),
             .sdram_req_valid(`N2L_PERF_MC.sdram_req_valid),
             .sdram_req_ready(`N2L_PERF_MC.sdram_req_ready),
             .sdram_phase(`N2L_PERF_SD.state_Q1H.phase),

@@ -1,9 +1,10 @@
-// Synchronous 25:100 MHz controller-side line mailbox (platform/MAS.md).
+// Related-clock registered line mailbox: legacy25:100 controller-side,
+// step(c)25:50 boot-owner/status composition (platform/MAS.md).
 // All slow requests are first registered; the fast take is aligned and
 // sequence-qualified. Only aligned-edge hold views return to the slow side.
 `include "src/common/rtl/macros.vh"
 
-module n2l_sdram_crossing (
+module n2l_sdram_crossing #(parameter int CLOCK_RATIO = 4) (
     input logic clk_cpu, clk_mem, rst,
     input logic request_valid, request_write,
     input logic [25:0] request_address,
@@ -29,14 +30,17 @@ module n2l_sdram_crossing (
 );
     import n2l_sdram_pkg::*;
     logic phase_toggle_q, phase_toggle_d, phase_copy_q;
-    logic [1:0] phase_q, phase_d;
+    localparam int PHASE_W = $clog2(CLOCK_RATIO);
+    `N2A_ASSERT_PARAM(g_cross_clock_ratio, CLOCK_RATIO == 2 || CLOCK_RATIO == 4,
+        "controller mailbox supports related clock ratios2/4")
+    logic [PHASE_W-1:0] phase_q, phase_d;
     logic last_d;
     assign phase_toggle_d = !phase_toggle_q;
     `N2A_DFF_ARST_VAL(phase_toggle_q, phase_toggle_d, clk_cpu, rst, 1'b0)
     `N2A_DFF_ARST_VAL(phase_copy_q, phase_toggle_q, clk_mem, rst, 1'b0)
-    assign phase_d = (phase_toggle_q != phase_copy_q) ? 2'd1 : phase_q + 2'd1;
-    assign last_d = (phase_d == 2'd3);
-    `N2A_DFF_ARST_VAL(phase_q, phase_d, clk_mem, rst, 2'd0)
+    assign phase_d = (phase_toggle_q != phase_copy_q) ? PHASE_W'(1) : phase_q + PHASE_W'(1);
+    assign last_d = (phase_d == PHASE_W'(CLOCK_RATIO-1));
+    `N2A_DFF_ARST_VAL(phase_q, phase_d, clk_mem, rst, '0)
     `N2A_DFF_ARST_VAL(mem_last, last_d, clk_mem, rst, 1'b0)
 
     t_sdram_cross_request request_q, request_d;
@@ -131,5 +135,5 @@ module n2l_sdram_crossing (
     `N2A_DFF_ARST_VAL(commit_permission_q, commit_permission_d, clk_cpu, rst, 1'b0)
     `N2A_ASSERT_ERROR(cross_commit_safe, clk_mem, rst, ctrl_commit |-> commit_permission_q)
 `endif
-    `N2A_ASSERT_ERROR(cross_phase_spacing, clk_mem, rst, mem_last == (phase_q == 2'd3))
+    `N2A_ASSERT_ERROR(cross_phase_spacing, clk_mem, rst, mem_last == (phase_q == PHASE_W'(CLOCK_RATIO-1)))
 endmodule

@@ -19,13 +19,17 @@ device-tree-reserved boot window.
 
 `n2l_perf_fixture` ([source](../../../../src/nand2linux/dv/performance/n2l_perf_fixture.sv))
 wraps the unchanged `n2l_halt_fixture` closure: `n2l_soc` with caches over the
-pin-level SDRAM model, boot ROM overlay disabled, image preloaded. CPU/MC,
-caches and peripherals run at 25 MHz; SDRAM controller/IO run at 100 MHz and
+pin-level SDRAM model, boot ROM overlay disabled, image preloaded. CPU,
+caches and peripherals run at 25 MHz; MC/owner and SDRAM controller/IO run at 100 MHz and
 the device clock runs at 100 MHz nominally -3 ns relative to the controller.
 The [platform HAS](../platform/HAS.md) and
 [DE2-115 clock table](../fpga/DE2-115.md#board-facts) own the clock contract.
 It adds passive monitors, a phase register, signatures, the snapshot capture
-and restore loader, and the optional streams. `TELEMETRY = 0` builds the same
+and restore loader, and the optional streams. Passive `cross_*` outputs expose
+pre-edge CPU offers/TQ outcomes and actual MC enqueue/write/promotion inputs
+for the related-clock protocol observer. They have no functional feedback and
+are simulation observations, not physical register/SDC endpoints.
+`TELEMETRY = 0` builds the same
 closure without any monitor (registry target `n2l_perf_linux_off`); the
 smallest (4 KiB) cache geometry is the explicit 64-set 4-way override of both
 sides (`ICACHE_/DCACHE_SET_ADRS_WIDTH = 6`, `ICACHE_/DCACHE_WAY_WIDTH = 2`,
@@ -463,14 +467,23 @@ A performance issue cites this regression as follows:
 
 ## Controller100 telemetry units
 
-For #361 the performance SoC selects the 100 MHz controller/IO profile and
-25 MHz MC. SDRAM pin commands, controller phases, bus beats, busy cycles,
-row relations and turnaround are observed on `clk_mem`; CPU/MC admissions,
-queues, late responses, CPI, PMON and latency histograms remain in CPU
-cycles. Bus utilization, controller busy and refresh share divide by the
-sum of SDRAM phase cycles. `line_bytes_per_cycle` retains its CPU-cycle unit.
-The run identity records controller100, CL+1 capture3, tRC7, interval640,
-deadline781 and BL4; it separately retains CPU25 and software12.5 units.
+The performance SoC selects the 100 MHz MC/owner/controller/IO profile and
+25 MHz CPU. MC transaction events are counted on the MC clock, so subcycle
+grants, forwards and merges are counted exactly. MC duration and occupancy
+banks sample CPU edges and keep CPU-cycle units; latency timestamps likewise
+use the CPU counter even when service/grant events arrive on fast edges.
+End-to-end latency ends at the held response's CPU delivery, not the raw fast
+late staging pulse. Hardware PMON OR-accumulates events per CPU period.
+The physical MC-to-SDRAM handshake accumulates valid/accept incidence over
+that period before reporting CPU-cycle backpressure, preserving accepts
+between CPU samples. The one-operation device bounds its accepts to one per
+CPU period; forwarding is counted independently and obeys return capacity.
+SDRAM pin commands, controller phases and bus beats remain exact fast-edge
+observations. Bus utilization, controller busy and refresh share divide by
+SDRAM phase cycles. `line_bytes_per_cycle` retains its CPU-cycle unit.
+The run identity records MC100, one arbitration stage and per-channel return
+reservation, controller100, CL+1 capture3, tRC7, interval640, deadline781 and
+BL4; CPU25 and software12.5 units remain separate.
 The independent directed pin oracle observes every fast device command and
 uses the actual #239 bank25:24/row23:12/column11:2 mapping.
 

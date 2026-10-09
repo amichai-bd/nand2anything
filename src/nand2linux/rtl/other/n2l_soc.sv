@@ -77,7 +77,7 @@ module n2l_soc #(
 (
     input  logic                     clk,
     input  logic                     rst,
-    input  logic                     clk_mem, clk_sdram,
+    input  logic                     clk_mem, clk_sdram, clk_mc,
 
     input  logic                     debug_halt_req,
     input  logic                     debug_pc_rst,
@@ -825,36 +825,146 @@ module n2l_soc #(
     assign ram_resp_same_cycle = sdram_resp_same_cycle;
     assign ram_wr_ready        = sdram_wr_ready;
 
+    // Step(c): the CPU/cache/TQ side is registered before qualified fast
+    // admission. Warm/epoch/boot-hold controls are separate next-edge sources.
+    n2l_sdram_pkg::t_mc_cross_request cpu_mc_request, fast_mc_request;
+    n2l_sdram_pkg::t_mc_cross_response fast_mc_response;
+    n2l_sdram_pkg::t_mc_cross_view cpu_mc_view;
+    n2l_pkg::t_pmon_events fast_memory_events;
+    logic mc_clk, mc_reset, memory_last;
+    logic [2:0] mc_return_delivered;
+    logic mc_posted_write_permission;
+    logic [1:0] mc_fetch_count;
+    logic [2:0] mc_fill_count;
+    logic fast_fetch_ready, fast_fill_ready, fast_data_ready;
+    logic fast_wr_ready, fast_writes_pending, fast_mc_drained;
+    logic [n2l_sdram_pkg::MC_WB_CNT_W-1:0] fast_wr_free;
+    n2l_pkg::t_mem_line_resp fast_fetch_resp, fast_data_resp, fast_fill_resp;
+    logic unused_mc_outputs;
+    assign unused_mc_outputs = ^{mc_fetch_count, mc_fill_count, xdom_boot_view, boot_view_d, boot_mailbox_idle, boot_mailbox_ready, functional_control_q, epoch_control_q, warm_control_q, verified_release_q, dma_attempt_q, owner_reset, owner_release, dma_fast_write, dma_fast_address, dma_fast_data, dma_fast_mask, owner_dma_valid, fast_fetch_resp, fast_data_resp, fast_fill_resp,
+        fast_fetch_ready, fast_fill_ready, fast_wr_ready, cpu_mc_view.data_ready, sdram_refresh_count, candidate_phase_valid, candidate_ctrl_last, candidate_boundary_drained, unused_candidate_safe, candidate_cpu_phase_valid, mailbox_cpu_last};
+    logic functional_control_q, epoch_control_q, warm_control_q;
+    logic verified_release_q;
+    logic verified_release_allowed;
+    assign verified_release_allowed = boot_dma_verified_release && !warm_busy && !warm_failed;
+    generate
+        if (SDRAM_FAST) begin : g_memory_controls
+            `N2A_DFF_ARST_VAL(functional_control_q, sdram_rst_func, clk, rst, 1'b1)
+            `N2A_DFF_ARST_VAL(epoch_control_q, warm_epoch_blocked, clk, rst, 1'b0)
+            `N2A_DFF_ARST_VAL(warm_control_q, warm_rst, clk, rst, 1'b0)
+            `N2A_DFF_ARST_VAL(verified_release_q, verified_release_allowed, clk, rst, 1'b0)
+            `N2A_DFF_ARST_VAL(dma_attempt_q, boot_dma_req_valid, clk, rst, 1'b0)
+        end else begin : g_neutral_controls
+            assign functional_control_q = sdram_rst_func;
+            assign epoch_control_q = warm_epoch_blocked;
+            assign warm_control_q = warm_rst;
+            assign verified_release_q = verified_release_allowed;
+            assign dma_attempt_q = boot_dma_req_valid;
+        end
+    endgenerate
+    always_comb begin
+        cpu_mc_request = '0;
+        cpu_mc_request.fetch_req = sdram_fetch_line_req;
+        cpu_mc_request.data_req = sdram_data_line_req;
+        cpu_mc_request.fill_req = sdram_fill_line_req;
+        cpu_mc_request.fetch_id = i_fetch_id;
+        cpu_mc_request.fill_id = d_fill_id;
+        cpu_mc_request.fill_demand = d_fill_demand;
+        cpu_mc_request.promote = d_fill_promote;
+        cpu_mc_request.promote_line = d_fill_promote_line;
+        cpu_mc_request.word_write = sdram_wr_req_Q103H;
+        cpu_mc_request.line_write = sdram_wr_line_req;
+    end
+    generate
+        if (SDRAM_FAST) begin : g_mc_crossing
+            assign mc_clk = clk_mc;
+            n2l_memory_phase u_cpu_mc_phase (
+                .clk_slow(clk), .clk_fast(clk_mc), .rst(sdram_rst),
+                .phase_valid(candidate_cpu_phase_valid), .fast_last(memory_last)
+            );
+            assign mc_reset = sdram_rst || functional_control_q;
+            n2l_mc_crossing u_mc_crossing (
+                .clk_cpu(clk), .clk_mem(clk_mc), .rst(sdram_rst),
+                .functional_reset(functional_control_q), .mem_last(memory_last),
+                .cpu_request(cpu_mc_request), .cpu_view(cpu_mc_view),
+                .mc_request(fast_mc_request), .mc_response(fast_mc_response),
+                .fetch_count(mc_fetch_count), .fill_count(mc_fill_count),
+                .data_ready(fast_data_ready), .write_free(fast_wr_free),
+                .writes_pending(fast_writes_pending), .drained(fast_mc_drained && candidate_boundary_drained),
+                .mc_events(fast_memory_events), .posted_write_permission(mc_posted_write_permission), .return_delivered(mc_return_delivered)
+            );
+        end else begin : g_mc_one_clock
+            assign mc_clk = clk;
+            assign mc_reset = sdram_rst_func;
+            assign fast_mc_request = cpu_mc_request;
+            assign mc_return_delivered = '0;
+            assign mc_posted_write_permission = 1'b0;
+            always_comb begin
+                cpu_mc_view = '0;
+                cpu_mc_view.response = fast_mc_response;
+                cpu_mc_view.fetch_ready = fast_fetch_ready;
+                cpu_mc_view.data_ready = fast_data_ready;
+                cpu_mc_view.fill_ready = fast_fill_ready;
+                cpu_mc_view.wr_ready = fast_wr_ready;
+                cpu_mc_view.wr_free = fast_wr_free;
+                cpu_mc_view.writes_pending = fast_writes_pending;
+                cpu_mc_view.drained = fast_mc_drained;
+                cpu_mc_view.events = fast_memory_events;
+            end
+        end
+    endgenerate
+    assign mc_fetch_ready = cpu_mc_view.fetch_ready;
+    assign mc_fill_ready = cpu_mc_view.fill_ready;
+    assign mc_fetch_return_id = cpu_mc_view.response.fetch_id;
+    assign mc_fill_return_id = cpu_mc_view.response.fill_id;
+    assign mc_fill_return_addr = cpu_mc_view.response.fill_addr;
+    assign sdram_fetch_late = cpu_mc_view.response.fetch;
+    assign sdram_data_late = cpu_mc_view.response.data;
+    assign sdram_fill_late = cpu_mc_view.response.fill;
+    assign sdram_fetch_late_line = cpu_mc_view.response.fetch_line;
+    assign sdram_data_late_line = cpu_mc_view.response.data_line;
+    assign sdram_fill_late_line = cpu_mc_view.response.fill_line;
+    assign sdram_fetch_line_resp = {sdram_fetch_late, sdram_fetch_late_line};
+    assign sdram_data_line_resp = {sdram_data_late, sdram_data_late_line};
+    assign sdram_fill_line_resp = {sdram_fill_late, sdram_fill_late_line};
+    assign sdram_wr_ready = cpu_mc_view.wr_ready;
+    assign ram_wr_free = cpu_mc_view.wr_free;
+    assign sdram_writes_pending = cpu_mc_view.writes_pending;
+    assign mc_drained = cpu_mc_view.drained;
+    assign memory_pmon_events = cpu_mc_view.events;
+
     // Memory controller: the same channels onto one SDRAM operation at a time
-    logic unused_mc_data_ready;
-    n2l_mem_ctrl u_n2l_mem_ctrl (
-        .fetch_req_ready(mc_fetch_ready), .data_req_ready(unused_mc_data_ready), .fill_req_ready(mc_fill_ready),
-        .fetch_req_id(i_fetch_id), .fill_req_id(d_fill_id), .fill_req_demand(d_fill_demand),
-        .fill_promote_valid(d_fill_promote), .fill_promote_line(d_fill_promote_line),
-        .fetch_late_id(mc_fetch_return_id), .fill_late_id(mc_fill_return_id), .fill_late_addr(mc_fill_return_addr),
-        .pmon_events (memory_pmon_events),
-        .clk                   (clk),
-        .rst                   (sdram_rst_func),
-        .fetch_line_req        (sdram_fetch_line_req),
-        .fetch_line_resp       (sdram_fetch_line_resp),
-        .fetch_late            (sdram_fetch_late),
-        .fetch_late_line       (sdram_fetch_late_line),
-        .data_line_req         (sdram_data_line_req),
-        .data_line_resp        (sdram_data_line_resp),
-        .data_late             (sdram_data_late),
-        .data_late_line        (sdram_data_late_line),
-        .fill_line_req         (sdram_fill_line_req),
-        .fill_line_resp        (sdram_fill_line_resp),
-        .fill_late             (sdram_fill_late),
-        .fill_late_line        (sdram_fill_late_line),
-        .wr_req_Q103H          (sdram_wr_req_Q103H),
-        .wr_line_req           (sdram_wr_line_req),
-        .wr_ready              (sdram_wr_ready),
-        .wr_free               (ram_wr_free),
+
+    n2l_mem_ctrl #(.FAST_PIPE(SDRAM_FAST)) u_n2l_mem_ctrl (
+        .return_delivered(mc_return_delivered), .posted_write_permission(mc_posted_write_permission), .cpu_tick(memory_last),
+        .fetch_queue_count(mc_fetch_count), .fill_queue_count(mc_fill_count),
+        .fetch_req_ready(fast_fetch_ready), .data_req_ready(fast_data_ready), .fill_req_ready(fast_fill_ready),
+        .fetch_req_id(fast_mc_request.fetch_id), .fill_req_id(fast_mc_request.fill_id), .fill_req_demand(fast_mc_request.fill_demand),
+        .fill_promote_valid(fast_mc_request.promote), .fill_promote_line(fast_mc_request.promote_line),
+        .fetch_late_id(fast_mc_response.fetch_id), .fill_late_id(fast_mc_response.fill_id), .fill_late_addr(fast_mc_response.fill_addr),
+        .pmon_events (fast_memory_events),
+        .clk                   (mc_clk),
+        .rst                   (mc_reset),
+        .fetch_line_req        (fast_mc_request.fetch_req),
+        .fetch_line_resp       (fast_fetch_resp),
+        .fetch_late            (fast_mc_response.fetch),
+        .fetch_late_line       (fast_mc_response.fetch_line),
+        .data_line_req         (fast_mc_request.data_req),
+        .data_line_resp        (fast_data_resp),
+        .data_late             (fast_mc_response.data),
+        .data_late_line        (fast_mc_response.data_line),
+        .fill_line_req         (fast_mc_request.fill_req),
+        .fill_line_resp        (fast_fill_resp),
+        .fill_late             (fast_mc_response.fill),
+        .fill_late_line        (fast_mc_response.fill_line),
+        .wr_req_Q103H          (fast_mc_request.word_write),
+        .wr_line_req           (fast_mc_request.line_write),
+        .wr_ready              (fast_wr_ready),
+        .wr_free               (fast_wr_free),
         .resp_same_cycle       (sdram_resp_same_cycle),
-        .writes_pending        (sdram_writes_pending),
+        .writes_pending        (fast_writes_pending),
         .quiesce               (warm_mem_quiesce),
-        .drained               (mc_drained),
+        .drained               (fast_mc_drained),
         .sdram_req_valid       (sdram_req_valid),
         .sdram_req_write       (sdram_req_write),
         .sdram_req_address     (sdram_req_address),
@@ -863,38 +973,62 @@ module n2l_soc #(
         .sdram_req_ready       (sdram_req_ready),
         .sdram_resp_valid      (sdram_resp_valid_gated),
         .sdram_resp_data       (cpu_sdram_resp_data),
-        .sdram_idle            (sdram_idle),
-        .sdram_initialized     (sdram_initialized),
-        .sdram_refresh_count   (sdram_refresh_count)
+        .sdram_idle            (mc_engine_idle),
+        .sdram_initialized     (mc_engine_initialized),
+        .sdram_refresh_count   (mc_engine_refresh)
     );
 
     // Epoch quarantine still gates the CPU memory-controller leg.
-    assign sdram_req_valid_gated  = sdram_req_valid && !warm_epoch_blocked;
-    assign sdram_resp_valid_gated = cpu_sdram_resp_valid && !warm_epoch_blocked;
+    assign sdram_req_valid_gated  = sdram_req_valid && !(SDRAM_FAST ? epoch_control_q : warm_epoch_blocked);
+    assign sdram_resp_valid_gated = cpu_sdram_resp_valid && !(SDRAM_FAST ? epoch_control_q : warm_epoch_blocked);
 
+    logic mux_cpu_run, mux_dma_drained, mux_dma_fault;
+    logic [2:0] xdom_boot_view, boot_view_d;
+    logic owner_reset, owner_release;
+    logic dma_fast_valid, dma_fast_write, dma_fast_ready, dma_fast_response;
+    logic [25:0] dma_fast_address;
+    logic [127:0] dma_fast_data, dma_fast_line;
+    logic [15:0] dma_fast_mask;
+    logic boot_mailbox_idle, boot_mailbox_ready, dma_attempt_q, owner_dma_valid;
+    assign owner_dma_valid = dma_fast_valid ||
+        (SDRAM_FAST && memory_last && dma_attempt_q && mux_cpu_run);
+    assign owner_reset = rst || (SDRAM_FAST ? warm_control_q : warm_rst);
+    assign owner_release = SDRAM_FAST ? (verified_release_q && memory_last) : verified_release_allowed;
+    assign boot_view_d = {mux_dma_fault, mux_dma_drained && candidate_boundary_drained, mux_cpu_run};
     generate
+        if (SDRAM_FAST) begin : g_boot_view
+            `N2A_DFF_ARST_EN(xdom_boot_view, boot_view_d, clk_mc, memory_last, rst, '0)
+            assign boot_cpu_run = xdom_boot_view[0] && !warm_rst;
+            assign boot_dma_drained = xdom_boot_view[1] && boot_mailbox_idle;
+            assign boot_dma_fault = xdom_boot_view[2];
+        end else begin : g_boot_view_neutral
+            assign xdom_boot_view = '0;
+            assign boot_cpu_run = mux_cpu_run;
+            assign boot_dma_drained = mux_dma_drained;
+            assign boot_dma_fault = mux_dma_fault;
+        end
         if (BOOT_DMA_ENABLE) begin : gen_boot_dma_owner
             n2l_boot_sdram_mux u_n2l_boot_sdram_mux (
-                .clk               (clk),
+                .clk               (mc_clk),
                 // The warm-reset supervisor reaches rst_warm only after the
                 // CPU/cache traffic has drained and the SDRAM engine accepted
                 // its safe commit. Re-arm boot DMA for a new verified image.
-                .rst               (rst || warm_rst),
+                .rst               (owner_reset),
                 // A post-commit reset fault is sticky. An image may still be
                 // received after the SDRAM engine recovers, but only a cold
                 // reset can clear the fault and permit CPU release.
-                .verified_release  (boot_dma_verified_release && !warm_busy && !warm_failed),
-                .cpu_run           (boot_cpu_run),
-                .dma_drained       (boot_dma_drained),
-                .protocol_fault    (boot_dma_fault),
-                .dma_req_valid     (boot_dma_req_valid),
-                .dma_req_write     (boot_dma_req_write),
-                .dma_req_address   (boot_dma_req_address),
-                .dma_req_data      (boot_dma_req_data),
-                .dma_req_mask      (boot_dma_req_mask),
-                .dma_req_ready     (boot_dma_req_ready),
-                .dma_resp_valid    (boot_dma_resp_valid),
-                .dma_resp_data     (boot_dma_resp_data),
+                .verified_release  (owner_release),
+                .cpu_run           (mux_cpu_run),
+                .dma_drained       (mux_dma_drained),
+                .protocol_fault    (mux_dma_fault),
+                .dma_req_valid     (owner_dma_valid),
+                .dma_req_write     (dma_fast_write),
+                .dma_req_address   (dma_fast_address),
+                .dma_req_data      (dma_fast_data),
+                .dma_req_mask      (dma_fast_mask),
+                .dma_req_ready     (dma_fast_ready),
+                .dma_resp_valid    (dma_fast_response),
+                .dma_resp_data     (dma_fast_line),
                 .cpu_req_valid     (sdram_req_valid_gated),
                 .cpu_req_write     (sdram_req_write),
                 .cpu_req_address   (sdram_req_address),
@@ -911,20 +1045,20 @@ module n2l_soc #(
                 .ctrl_req_ready    (engine_req_ready),
                 .ctrl_resp_valid   (sdram_resp_valid),
                 .ctrl_resp_data    (sdram_resp_data),
-                .ctrl_idle         (sdram_idle),
-                .ctrl_initialized  (sdram_initialized)
+                .ctrl_idle         (mc_engine_idle),
+                .ctrl_initialized  (mc_engine_initialized)
             );
         end else begin : gen_cpu_owner
             logic unused_boot_dma_inputs;
             assign unused_boot_dma_inputs = ^{boot_dma_req_valid, boot_dma_req_write,
                 boot_dma_req_address, boot_dma_req_data, boot_dma_req_mask,
                 boot_dma_verified_release};
-            assign boot_cpu_run       = 1'b1;
-            assign boot_dma_req_ready = 1'b0;
-            assign boot_dma_resp_valid = 1'b0;
-            assign boot_dma_resp_data = '0;
-            assign boot_dma_drained   = 1'b0;
-            assign boot_dma_fault     = 1'b0;
+            assign mux_cpu_run       = 1'b1;
+            assign dma_fast_ready = 1'b0;
+            assign dma_fast_response = 1'b0;
+            assign dma_fast_line = '0;
+            assign mux_dma_drained   = 1'b0;
+            assign mux_dma_fault     = 1'b0;
             assign engine_req_valid   = sdram_req_valid_gated;
             assign engine_req_write   = sdram_req_write;
             assign engine_req_address = sdram_req_address;
@@ -946,31 +1080,79 @@ module n2l_soc #(
     logic [127:0] ctrl_data, ctrl_line;
     logic [15:0] ctrl_mask;
     logic [31:0] ctrl_refresh_count;
-    logic ctrl_commit, ctrl_pending, ctrl_safe, ctrl_done, ctrl_engine_ready;
+    logic ctrl_commit, ctrl_pending, ctrl_safe, ctrl_done, ctrl_engine_ready, ctrl_parked_empty;
+    logic mc_engine_idle, mc_engine_initialized, mc_engine_done, mc_engine_ready;
+    logic [31:0] mc_engine_refresh;
+    logic mailbox_commit, mailbox_pending, candidate_phase_valid, candidate_ctrl_last, candidate_boundary_drained;
+    logic candidate_cpu_phase_valid, mailbox_cpu_last;
+    logic unused_candidate_safe;
     generate
     if (SDRAM_FAST) begin : g_controller_crossing
-        logic unused_mem_last;
+
         assign controller_clk = clk_mem;
         assign DRAM_CLK = clk_sdram;
-        n2l_sdram_crossing u_crossing (
-            .clk_cpu(clk), .clk_mem(clk_mem), .rst(sdram_rst),
+        n2l_mc_sdram_crossing u_mc_engine_crossing (
+            .clk_mc(clk_mc), .clk_ctrl(clk_mem), .rst(sdram_rst),
             .request_valid(engine_req_valid), .request_write(engine_req_write),
-            .request_address(engine_req_address), .request_data(engine_req_data),
-            .request_mask(engine_req_mask), .request_ready(engine_req_ready),
-            .response_valid(sdram_resp_valid), .response_data(sdram_resp_data),
+            .request_address(engine_req_address), .request_data(engine_req_data), .request_mask(engine_req_mask),
+            .request_ready(engine_req_ready), .response_valid(sdram_resp_valid), .response_data(sdram_resp_data),
+            .idle(mc_engine_idle), .initialized(mc_engine_initialized), .memory_safe(unused_candidate_safe),
+            .reinit_done(mc_engine_done), .engine_ready(mc_engine_ready), .refresh_count(mc_engine_refresh),
+            .quiesce(warm_mem_quiesce), .commit_pending(mailbox_pending), .reset_commit(mailbox_commit),
+            .ctrl_valid(ctrl_valid), .ctrl_write(ctrl_write), .ctrl_address(ctrl_address), .ctrl_data(ctrl_data), .ctrl_mask(ctrl_mask),
+            .ctrl_ready(ctrl_ready), .ctrl_response(ctrl_response), .ctrl_line(ctrl_line), .ctrl_idle(ctrl_idle),
+            .ctrl_initialized(ctrl_initialized), .ctrl_safe(ctrl_safe), .ctrl_parked_empty(ctrl_parked_empty), .ctrl_done(ctrl_done),
+            .ctrl_engine_ready(ctrl_engine_ready), .ctrl_refresh_count(ctrl_refresh_count),
+            .ctrl_commit(ctrl_commit), .ctrl_pending(ctrl_pending), .phase_valid(candidate_phase_valid),
+            .ctrl_mc_last(candidate_ctrl_last), .drained(candidate_boundary_drained)
+        );
+        // MC/owner see conservative held status; safety is a separate registered100 control.
+        assign boot_mailbox_idle = sdram_idle;
+        assign boot_dma_req_ready = BOOT_DMA_ENABLE && candidate_cpu_phase_valid && !boot_cpu_run && !boot_dma_fault && boot_mailbox_ready;
+
+        n2l_sdram_crossing #(.CLOCK_RATIO(2)) u_crossing (
+            .clk_cpu(clk), .clk_mem(clk_mc), .rst(sdram_rst),
+            .request_valid(BOOT_DMA_ENABLE && candidate_cpu_phase_valid && boot_dma_req_valid && !boot_cpu_run && !boot_dma_fault), .request_write(boot_dma_req_write),
+            .request_address(boot_dma_req_address), .request_data(boot_dma_req_data),
+            .request_mask(boot_dma_req_mask), .request_ready(boot_mailbox_ready),
+            .response_valid(boot_dma_resp_valid), .response_data(boot_dma_resp_data),
             .idle(sdram_idle), .initialized(sdram_initialized), .refresh_count(sdram_refresh_count),
             .quiesce(warm_mem_quiesce), .commit_pending(warm_commit_pending), .reset_commit(warm_reset_commit),
             .memory_safe(warm_memory_safe), .reinit_done(warm_reinit_done), .engine_ready(sdram_engine_ready),
-            .ctrl_valid(ctrl_valid), .ctrl_write(ctrl_write), .ctrl_address(ctrl_address),
-            .ctrl_data(ctrl_data), .ctrl_mask(ctrl_mask), .ctrl_ready(ctrl_ready),
-            .ctrl_response(ctrl_response), .ctrl_line(ctrl_line), .ctrl_idle(ctrl_idle),
-            .ctrl_initialized(ctrl_initialized), .ctrl_refresh_count(ctrl_refresh_count),
-            .ctrl_safe(ctrl_safe), .ctrl_done(ctrl_done), .ctrl_engine_ready(ctrl_engine_ready),
-            .ctrl_commit(ctrl_commit), .ctrl_pending(ctrl_pending), .mem_last(unused_mem_last)
+            .ctrl_valid(dma_fast_valid), .ctrl_write(dma_fast_write), .ctrl_address(dma_fast_address),
+            .ctrl_data(dma_fast_data), .ctrl_mask(dma_fast_mask), .ctrl_ready(dma_fast_ready),
+            .ctrl_response(dma_fast_response), .ctrl_line(dma_fast_line), .ctrl_idle(mc_engine_idle),
+            .ctrl_initialized(mc_engine_initialized), .ctrl_refresh_count(mc_engine_refresh),
+            .ctrl_safe(ctrl_safe), .ctrl_done(mc_engine_done), .ctrl_engine_ready(mc_engine_ready),
+            .ctrl_commit(mailbox_commit), .ctrl_pending(mailbox_pending), .mem_last(mailbox_cpu_last)
         );
     end else begin : g_controller_one_clock
+        assign candidate_cpu_phase_valid = 1'b0;
+        assign mailbox_cpu_last = 1'b0;
+        assign mc_engine_idle = ctrl_idle;
+        assign mc_engine_initialized = ctrl_initialized;
+        assign mc_engine_refresh = ctrl_refresh_count;
+        assign mc_engine_done = ctrl_done;
+        assign mc_engine_ready = ctrl_engine_ready;
+        assign mailbox_commit = 1'b0;
+        assign mailbox_pending = 1'b0;
+        assign candidate_phase_valid = 1'b0;
+        assign candidate_ctrl_last = 1'b0;
+        assign candidate_boundary_drained = 1'b0;
+        assign unused_candidate_safe = 1'b0;
         logic unused_fast_clocks;
         assign unused_fast_clocks = clk_mem ^ clk_sdram;
+        assign memory_last = 1'b1;
+        assign boot_mailbox_ready = 1'b0;
+        assign boot_mailbox_idle = ctrl_idle;
+        assign dma_fast_valid = boot_dma_req_valid;
+        assign dma_fast_write = boot_dma_req_write;
+        assign dma_fast_address = boot_dma_req_address;
+        assign dma_fast_data = boot_dma_req_data;
+        assign dma_fast_mask = boot_dma_req_mask;
+        assign boot_dma_req_ready = dma_fast_ready;
+        assign boot_dma_resp_valid = dma_fast_response;
+        assign boot_dma_resp_data = dma_fast_line;
         assign controller_clk = clk;
         assign DRAM_CLK = controller_clk_unused;
         assign ctrl_valid = engine_req_valid;
@@ -1009,6 +1191,7 @@ module n2l_soc #(
         .response_valid        (ctrl_response),
         .response_data         (ctrl_line),
         .idle                  (ctrl_idle),
+        .parked_empty          (ctrl_parked_empty),
         .initialized           (ctrl_initialized),
         .refresh_count         (ctrl_refresh_count),
         .mem_quiesce           (warm_mem_quiesce),

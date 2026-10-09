@@ -50,10 +50,12 @@ module n2l_sdram_fast_fixture #(
         .ctrl_refresh_count(ctrl_refresh), .ctrl_safe(ctrl_safe), .ctrl_done(ctrl_done || ((FAULT_KIND == 2) && quiesce)),
         .ctrl_engine_ready(ctrl_engine_ready), .ctrl_commit(ctrl_commit), .ctrl_pending(ctrl_pending), .mem_last
     );
+    logic unused_parked_empty;
     n2l_sdram_ctrl #(.FAST_IO(1'b1)) u_controller (
         .clk(clk), .rst(qualified_rst), .request_valid(valid && !fault_block), .request_write(write),
         .request_address(address), .request_data(data), .request_mask(mask),
         .request_ready(ready), .response_valid(response), .response_data(line),
+        .parked_empty(unused_parked_empty),
         .idle(ctrl_idle), .initialized(ctrl_initialized), .refresh_count(ctrl_refresh),
         .mem_quiesce(quiesce), .commit_pending(ctrl_pending), .reset_commit(ctrl_commit),
         .memory_safe(ctrl_safe), .reinit_done(ctrl_done), .engine_ready(ctrl_engine_ready),

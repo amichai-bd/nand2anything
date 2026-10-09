@@ -201,3 +201,49 @@ capacity with the retained probe is rejected. A maximum observed bin never
 selects capacity; input without the probe may only report unknown capacity.
 Reparsing retained native evidence writes a separately pinned derived summary,
 leaving original run/build identity and raw artifact hashes untouched.
+
+## MC100 cache boundary verification
+
+The source contract is [memory-clock crossing rules](../platform/memory-clock-domain.md#crossing-rules).
+`n2l_mc_read_queue_2_registered` and `n2l_mc_read_queue_5_registered` reuse the
+independent queue oracle for registered next-state candidates, promotion,
+non-front removal, simultaneous enqueue/take, bounded demand bypass and reset.
+`n2l_mc_cross_forward_capacity` and `n2l_mc_cross_fill_capacity` drive the public
+CPU ports of the real MC/crossing composition. A held WRITE under backend
+refresh-like backpressure, two full buffered lines and two queued same-channel
+reads must deliver both exact IDs/payloads in order at distinct CPU edges,
+retain both writes, and then drain. The checker compares CPU valid/published
+ready to the actual qualified MC accept on every phase; inactive phases must
+have no take, promotion or posted-write pulse. The ungated forwarding mutant
+must fail the exact overrun assertion, never an unrelated error or timeout.
+
+`n2l_mc_related_clock_contract` independently measures CPU/memory edge times,
+reset release and the final-fast-phase indication in the FAST_MEMORY boot
+fixture. Both clocks use one HDL schedule. Python observes exported CPU clocks
+in a defined settled phase, drives before sampling and never adds a clock
+driver in the fast profile. `n2l_mc_related_clock_negative` requires the oracle
+to reject a wrong-phase clock mutant. Legacy profiles retain their external
+CPU clock and original periods. Composed boot DMA, warm rearm/reset and stall
+fault tests remain mandatory, as do pin-envelope and full stock-shell oracles.
+
+MC transaction telemetry is exact on fast edges; cycle/occupancy banks and
+latency timestamps remain in CPU units. End-to-end latency observes held CPU
+responses. `n2l_perf_directed` independently compares pin commands, physical
+MC grants and executed cache/translation programs. Final scoped regression,
+seed221 Fast/Standard A/B and stock shell use a frozen measured source after
+consolidated source review. Fit and board proof retain actual source/SOF
+identity and the unrelaxed next-beat hold budget; simulation is separate.
+
+The performance fixture also exports passive `cross_*` observations of the
+CPU-side offers/TQ outcomes and the actual MC queue enqueue, auxiliary capture,
+write post and promotion inputs. No observation feeds functional logic.
+`dv/platform/mc_edge.py` samples these 1 ps before each memory edge. Its clock
+oracle uses the independently measured CPU period, checks identical old-edge
+take/outcome and accepted owner/payload, and checks full-period offer stability.
+Public request-record bit positions describe the package interface; they are
+not flattened register offsets or SDC identities. Independent negative vectors
+reject missing/extra takes, wrong phase, changed owner/data and shortened hold.
+The virtual-source test exercises real instruction fetch and serial host RAM
+read traffic with these observations, in addition to host MMIO and halt/reset
+checks. This focused test does not substitute for fill/promotion/posted-write,
+held-offer and reset/ownership boundary coverage.

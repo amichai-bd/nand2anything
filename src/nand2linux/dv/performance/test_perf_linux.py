@@ -26,6 +26,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer, ValueChange
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 
 from src.nand2linux.dv.platform.linux_driver import initialize, load_hex, tail
 from src.nand2linux.dv.platform.shell_oracle import COMMANDS, PROMPT, verify_reply, verify_transcript
@@ -81,6 +82,10 @@ class Run:
         self.limit = int(spec['max_cycles'])
 
     async def pulse(self, name, value=1):
+        if name in ('halt','host_cmd','host_address','host_data','host_mask'):
+            await launch_cpu_source(self.dut,**{name:value})
+            await launch_cpu_source(self.dut,**{name:0})
+            return
         await FallingEdge(self.dut.clk)
         getattr(self.dut, name).value = value
         await FallingEdge(self.dut.clk)
@@ -232,11 +237,12 @@ async def restore(dut, spec):
         dut.snap_load.value = 1
         await FallingEdge(dut.clk)
         dut.snap_load.value = 0
+    await RisingEdge(dut.clk)
+    await launch_cpu_source(dut,halt=0)
     await FallingEdge(dut.clk)
     dut.restore_priv.value = int(spec['priv'])
     dut.restore_arm.value = 1
     dut.rst.value = 0
-    dut.halt.value = 0
 
 
 async def dump(dut):

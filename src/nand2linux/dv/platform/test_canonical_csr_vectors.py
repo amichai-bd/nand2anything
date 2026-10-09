@@ -5,6 +5,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.triggers import FallingEdge, RisingEdge, ReadOnly, Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 
 from .linux_driver import initialize, load_words, retire
 from .canonical_baremetal import check_commit
@@ -14,10 +15,8 @@ from .canonical_csr_vectors import CODE, SEED, MAX_CYCLES, STARTUP, HALT, cases,
 async def edge(dut, *, first=False, halt=None):
     # load_words returns on the reset-deasserting falling edge. Do not skip the
     # first live rising edge: it is the explicit zero origin of mcycle.
-    if not first:
-        await FallingEdge(dut.clk)
-    if halt is not None:
-        dut.halt.value = halt
+    if halt is not None:await launch_cpu_source(dut,halt=halt)
+    if not first:await FallingEdge(dut.clk)
     await Timer(1, unit='ns')
     await ReadOnly()
     assert not int(dut.rst.value) and not int(dut.rst_func.value)

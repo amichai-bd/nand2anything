@@ -31,6 +31,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge
+from .cpu_source import launch as launch_cpu_source
 
 from .interrupt_take_oracle import (EDGE_LABELS, MSI, SSI, UART_BYTES, check_trace,
                                     edge_expectation, program_edges, program_m_storm,
@@ -89,7 +90,7 @@ async def run_program(dut, name, body, symbols=(), *, msip_gaps=None, uart_gaps=
         task.cancel()
     await FallingEdge(dut.clk)
     dut.rx_valid.value = 0
-    dut.host_cmd.value = 0
+    await launch_cpu_source(dut,host_cmd=0)
     stores = [r for r in records if r['mem_valid'] and r['mem_write'] and
               r['mem_addr'] == SIGNATURE_ADDRESS]
     assert len(stores) == 1 and stores[0]['mem_wdata'] == PASS_SIGNATURE, \

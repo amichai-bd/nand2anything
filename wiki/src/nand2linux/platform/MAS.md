@@ -36,7 +36,20 @@ release. The supervisor's release wait requires SDRAM readiness while caches
 remain held; a verified release is admitted only when the supervisor is idle
 and has no sticky fault. Cache tag sweeps occur after the next CPU release. Failed
 quiescence or reinitialization cannot silently change ownership. The non-DMA
-profile retains its CPU-restart behavior. There is no runtime DMA or cache
+profile retains its CPU-restart behavior.
+In the MC50 composition supervisor READY is not an instantaneous public
+DMA-drained publication. After warm reset falls, the CPU-registered
+`warm_control_q` clears at the next CPU edge; the aligned MC boot view consumes
+old owner/reset status at that same edge and publishes the rearmed DMA status
+at the following common edge. CPU samples that OLD publication at its next
+edge. For a drained/no-offered-DMA warm recurrence, all public rearm predicates
+must therefore hold no later than the next CPU PRE-edge after the first CPU
+PRE-edge observing supervisor READY (earlier visibility is permitted). This is
+existing register/enable visibility, not a new architectural request period.
+CPU boot hold remains asserted, verified release remains separately registered
+and qualified, and pending/mailbox ownership survives until actual mux
+acceptance. No CPU release or invented completion is permitted during the gap.
+There is no runtime DMA or cache
 coherence protocol. The optional `R` path reads one stored
 16-byte line at a time after previous writes drain, then emits a bounded
 CRC-protected response. It has no separate SDRAM owner or runtime access.
@@ -601,7 +614,7 @@ its delivered CL-1 capture and half-period device edge. It is not the
 production board PHY. The common halfword model backdoor/image identity,
 x32 geometry and all software-visible rates remain unchanged.
 
-The PLL generates CPU/MC c0 at 25 MHz, controller c1 at 100 MHz/0, device
+The PLL generates CPU c0 at 25 MHz, MC/owner/controller c1 at 100 MHz/0, device
 c2 at 100 MHz/-3000 ps, pixel c3 at 25 MHz/0 and DAC c4 at 25 MHz/20000 ps.
 `n2l_pll_facts.py` derives these source facts. CPU and memory clocks form
 one synchronous group; the pixel/DAC group remains separate.
@@ -651,19 +664,80 @@ period later. It is an invalid production phase. The board forwards c2 to
 `DRAM_CLK`; the controller's legacy `~clk` output is unused there. Simulation
 fixtures generate related clocks themselves and never load vendor PLL models.
 
+### MC50 target boundary and safety control
+
+The controlling [#362 target](memory-clock-domain.md#mc50-feasibility) has
+CPU/cache/TQ25, MC/owner50 and controller/IO100. Archived MC100 development
+source/evidence is a comparison, not MC50 deployment. The smallest candidate
+[`n2l_mc_sdram_crossing`](../../../../src/nand2linux/rtl/ls/n2l_mc_sdram_crossing.sv)
+adds an aligned physical take and301 register bits:130 pulse/payload accumulator,
+165 aligned response/status view, one read-owner check and five phase bits.
+It adds no request snapshot or arbitration stage. The existing one MC arbitration
+stage costs20ns. Aligned engine IDLE publication is
+`ctrl_idle && !physical_take`; cache/owner drain includes boundary read/pulse/held
+engine occupancy, so a just accepted write cannot complete on stale idle.
+Backend drain and operational IDLE are distinct. Only the backend-empty term
+of `drained` admits `held.idle || ctrl_parked_empty`. The controller's
+`parked_empty` output is exactly `!rst && state_Q1H.phase == SDRAM_SAFE_HOLD`;
+its actual source is the existing controller100 phase FF bits, not a port FF
+or a new state register. Reset must be released, request valid, read ownership,
+pending response and held response must all be absent. Parked-empty never
+overrides these occupancy terms and does not change operational idle, ready,
+write completion, DMA completion or memory_safe. The transient registered
+safe offer may withdraw while still parked without clearing application-empty
+drain; CPU consumes the old aligned drain view when that legal offer commits.
+WAIT, REFRESH and every REINIT phase are excluded, even if a separate parked
+flag remains set. New phase/decode/drain selector paths remain controller100-origin
+strict10ns, including mixed100/50 cones, with no request/view multicycle, false
+path or asynchronous exception. Capture/reset/enable identities are separately
+inventoried; no new FF, transport or arbitration stage is added. Controller response/reinit publication adds20ns plus at most
+10ns alignment wait; upstream return reservations persist until CPU delivery.
+
+Safety control is a separate path: the actual registered100MHz
+`u_n2l_sdram_ctrl.memory_safe` source drives the boot mailbox's MC50
+`xdom_hold_view.safe` bit (bit161 of `t_sdram_cross_view`), whose enable is the
+CPU-aligned MC phase. This is a next receiving-edge control, with actual
+native setup>=10ns and minimum hold required. It is not delayed through the
+MC50 data return view, and receives no data/request multicycle, false path or
+asynchronous cut. Reset/quiesce/pending/epoch/commit paths retain their own
+next-edge contracts. `SAFE_OFFER_MARGIN=10` is inherited, still unqualified
+for this target until independent exact warm recurrence/cold-abort tests and
+STA close. Do not infer safe ageing from nominal ratios alone.
+
+The boot mailbox supports `CLOCK_RATIO=2`; default4 preserves the predecessor
+controller-side composition and canonical assertion inclusion, reset and severity.
+The primary CLOCK_50 board/global clock and shared-reset extension are a
+candidate requiring actual PLL-derived phase, latency, uncertainty, global
+routing and allcorner setup/hold/recovery/removal proof; neither ideal HDL
+clocking nor the prior PLL-output reset exception supplies that proof.
+
 ### 100 MHz controller-side crossing
 
-`n2l_sdram_crossing` sits after the boot-DMA owner mux and before the command
-engine. The MC, its queues/write buffer/arbitration/late registers and the
-boot owner all stay in `clk_cpu`; there is no cache-to-MC crossing in this
-step. The boundary handles one registered line operation at a time.
+`n2l_mc_crossing` sits between CPU/cache/TQ producers and the fast MC.
+Request payload, valid and selector launch cones come from CPU registers,
+constants or explicitly inventoried aligned fast hold-view bits. TQ acceptance
+and MC enqueue consume the same pre-edge request and published credit at the
+aligned edge; there is no extra request-transport period. Credits account for
+the current aligned take before publishing the next slow view. Queue frees
+between aligned edges may make the view pessimistic but cannot overcommit it.
+Auxiliary serial producers retain their one-owed obligation. Return capacity
+is reserved before physical read presentation or forwarded queue removal and
+released only after CPU delivery. Writes continue while read capacity is busy.
+
+`n2l_sdram_crossing` remains the boot-DMA CPU-to-fast-owner mailbox and
+warm-reset/status boundary. The boot owner and MC connect directly to the
+controller in the memory domain. The mailbox handles one registered boot line
+operation at a time; its reset and phase state do not depend on CPU boot hold.
+Aligned ownership/status is published before CPU reset release. Verified
+release and illegal post-release attempts have registered CPU sources and
+qualified consumption, preserving the owner's fault and isolation behavior.
 
 - CPU acceptance captures valid, sequence bit, write, 26-bit address,
   128-bit data and 16-bit mask in `request_q`. They remain stable until
   completion. A sequence bit prevents a held valid from being taken twice.
 - The fast take uses only registered `mem_last` and occurs at an aligned
   edge when the controller is ready. Refresh can delay it without losing the
-  mailbox request. Request multicycles name only `request_q` sources.
+  mailbox request. Boot request multicycles name only actual `request_q` launch/destination pairs. Cache requests use their separately inventoried producer pairs.
 - A read completes on the engine response; a write on its ready/idle
   completion boundary. Fast events and read data accumulate until an aligned
   edge loads `xdom_hold_view`. The CPU consumes that view at the next CPU
@@ -672,7 +746,7 @@ step. The boundary handles one registered line operation at a time.
   suppresses stale free credit until the completion view arrives; a new
   request may replace the completed request at that CPU edge. `idle` includes
   this mailbox state, so boot-DMA cannot release before its operation drains.
-- Only hold-view registers have the fast-to-slow multicycle exception.
+- Only exact aligned hold/credit response pairs have fast-to-slow multicycle exceptions; packed ownership/reset control fields are not broadly included.
   Every other memory-to-CPU path retains actual single-cycle timing.
 
 The phase toggle/copy and two-bit counter predict `mem_last` one fast cycle
@@ -1728,6 +1802,17 @@ by the SDRAM engine is no longer searchable in the queued buffer: a matching
 read waits for its completion in this implementation. This avoids an extra
 in-flight forwarding data record.
 
+At the related-clock cache-to-MC boundary, every read producer obeys the
+[per-channel return-capacity contract](memory-clock-domain.md#crossing-rules).
+Reserve before presenting a physical read or removing a forwarded queue owner;
+device reads and forwards share the reservation. Retain it through late staging,
+accumulation and the undelivered aligned hold until CPU sampling. Old-value
+semantics forbid reuse on that delivery edge; the next fast edge may reuse it.
+An occupied read return slot leaves writes and other eligible channels able to
+progress. The MC has exactly one added fast arbitration stage; return reservation
+is flow control rather than another arbitration stage. The registered forwarding
+match is revalidated against the live full entry and candidate address.
+
 A simultaneous write-buffer merge and read snapshot must follow their accepted
 ordering. A pop cannot erase the only copy before either forwarding captures
 it or the read is ordered after physical completion. New writes to the same
@@ -1741,8 +1826,13 @@ read snapshot is captured. Write-buffer urgency permits a selected write to
 retain the cursor for one additional consecutive write, then an eligible
 read gets a turn. Urgency does not restart rotation ahead of waiting reads. Within D reads, waiting demand may bypass unrelated queued
 stores, but after two demand grants an eligible older store fill receives a
-grant. A previously presented request is immutable until accepted; arbitration
-never replaces it while SDRAM is not ready. A grant may coincide with the
+grant. A presented operation retains kind, address and ID until accepted;
+arbitration never replaces it while SDRAM is not ready. Before WRITE acceptance,
+legal same-line posted merges may update selected WB-head bytes and grow its
+mask. The controller captures the exact pre-edge payload at the handshake;
+in-flight and response snapshots then remain immutable. A same-edge post/pop
+excludes the popped entry from merge search and queues the new update separately,
+so neither update is lost. Held READ identity remains stable. A grant may coincide with the
 completion of the operation in flight (a read's response cycle or a write's
 precharge cycle, the controller's capture points); a buffered-line forward
 still requires no operation in flight, so at most one completion enters the
@@ -1805,3 +1895,39 @@ admit `n2l_halt_fixture.soc_rst` (crossing async state versus SoC assertion
 disable) and `n2l_halt_fixture.rst` (release synchronizer async assertion
 versus the fixture's synchronous drain witness). Their uncontrolled
 inventories contain exactly those two new subjects and no other new warning.
+
+### Related-clock word-write reservation assertion
+
+The advertised word credit is `cpu_mc_view.wr_ready` sampled at the CPU Q102
+admission edge. The reserved word posts at the next common Q103 edge even
+when current published credit has dropped. An assertion-only CPU history
+register captures that exact advertised credit with old-value semantics;
+the fast MC's canonical concurrent ERROR property samples the history from
+its preceding fast edge, which still carries the preceding CPU admission
+period. It does not sample fresh raw fast `wr_ready` or an arbitrary older
+credit. Cold reset clears history, functional reset masks published credit,
+and the MC's existing reset disables the check. Ratio1 keeps the original
+`wr_en |-> $past(wr_ready)` condition exactly. Live buffer overflow, crossing
+capacity, byte-mask and ordering checks remain separate.
+
+Logical cache/TQ-to-MC queue acceptance is distinct from physical SDRAM
+acceptance. After reset release, valid aligned phase and the existing
+ownership/quiesce/epoch admission controls, preinitialization logical reads
+and serial auxiliary requests retain their owners/payloads under queue capacity
+and wait for the engine. No no-ready auxiliary or posted pulse is discarded
+by an engine-ready gate. Only physical SDRAM take requires legal engine
+readiness. Credits describe queue capacity, not a new initialization policy.
+MC stall/init cycle counters and the pending-read watchdog remain in CPU-cycle
+units via the aligned CPU tick; transaction events remain exact fast counts.
+The inherited8192CPU-cycle watchdog is not shortened to8192fast cycles.
+
+The Python `dv/platform/cpu_source.py` adapter measures two actual CPU rising
+edges (40 ns period), launches the complete halt/host field bundle at the defined
+1 ps settled phase after a CPU edge, and holds it until a later permitted launch.
+The 1 ps delay is simulator scheduling. A value-change observer independently
+checks the measured phase and full-period hold, including clear/deassert paths;
+ordinary warm commands do not use its cold-abort exception. Existing physical
+CPU registers and aligned held views remain the source classes for board SDC.
+Raw fixture ports stay explicitly virtual in AST reports rather than being
+reported as CPU flops. The shared loader seeds resume under cold reset at a CPU
+edge and preserves the reset-deasserting falling edge and zero mcycle origin.

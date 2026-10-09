@@ -6,7 +6,7 @@ module n2l_perf_mem #(
     parameter int MEMORY_RATIO = 1,
     parameter int READ_CAPTURE = n2l_sdram_pkg::SDRAM_READ_CAPTURE
 ) (
-    input  logic clk, clk_mem, mem_last,
+    input  logic clk, clk_mem, clk_mc, mem_last,
     input  logic rst,
     input  logic en,
     input  logic [n2l_perf_pkg::PHASE_W-1:0] phase,
@@ -162,8 +162,12 @@ module n2l_perf_mem #(
     end
     logic dump_mem;
     assign dump_mem = dump && mem_last;
-    n2l_perf_bank #(.N(24), .NAMES(NAMES[0:23])) u_mc_bank (
-        .clk, .en, .phase, .inc(inc[23:0]), .dump, .fd);
+    // Transaction events are exact fast-edge counts. Duration/occupancy banks
+    // sample CPU edges, so fast MC residency never multiplies CPU cycle units.
+    n2l_perf_bank #(.N(14), .NAMES(NAMES[0:13])) u_mc_events (
+        .clk(clk_mc), .en, .phase, .inc(inc[13:0]), .dump(dump_mem), .fd);
+    n2l_perf_bank #(.N(10), .NAMES(NAMES[14:23])) u_mc_cycles (
+        .clk, .en, .phase, .inc(inc[23:14]), .dump, .fd);
     n2l_perf_bank #(.N(NB-24), .NAMES(NAMES[24:43])) u_pin_bank (
         .clk(clk_mem), .en, .phase, .inc(inc[43:24]), .dump(dump_mem), .fd);
 
@@ -172,10 +176,15 @@ module n2l_perf_mem #(
     always @(posedge clk) begin
         if (rst) now <= 0;
         else now <= now + 1;
-        if (accept) accept_at <= now;
         if (fetch_req_valid && fetch_req_ready) fetch_enq[fetch_req_id] <= now;
         if (fill_req_valid && fill_req_ready) fill_enq[fill_req_id] <= now;
         if (data_req_valid && data_req_ready) data_enq <= now;
+    end
+    // Accept/service may happen between CPU edges; their timestamp is the
+    // current CPU counter, never a fast-cycle counter.
+    always @(posedge clk_mc) begin
+        if (rst) accept_at <= 0;
+        else if (accept) accept_at <= now;
     end
     always @(posedge clk_mem) begin
         if (rst) begin
@@ -214,8 +223,24 @@ module n2l_perf_mem #(
         .clk, .en, .phase,
         .occupancy(32'(fetch_q_count) + 32'(fill_q_count) + 32'(data_slot_valid) + 32'(inflight && !inflight_write)),
         .dump, .fd);
+    logic hs_valid_q, hs_accept_q, hs_ready_q;
+    logic hs_valid, hs_accept, hs_ready;
+    always @(posedge clk_mc) begin
+        if (rst || mem_last) begin
+            hs_valid_q <= 1'b0;
+            hs_accept_q <= 1'b0;
+            hs_ready_q <= 1'b0;
+        end else begin
+            hs_valid_q <= hs_valid_q || sdram_req_valid;
+            hs_accept_q <= hs_accept_q || (sdram_req_valid && sdram_req_ready);
+            hs_ready_q <= hs_ready_q || sdram_req_ready;
+        end
+    end
+    assign hs_valid = hs_valid_q || sdram_req_valid;
+    assign hs_accept = hs_accept_q || (sdram_req_valid && sdram_req_ready);
+    assign hs_ready = hs_accept || (!hs_valid && (hs_ready_q || sdram_req_ready));
     n2l_perf_handshake #(.NAME("mc.sdram_req")) u_hs (
-        .clk, .en, .phase, .valid(sdram_req_valid), .ready(sdram_req_ready), .dump, .fd,
+        .clk, .en, .phase, .valid(hs_valid), .ready(hs_ready), .dump, .fd,
         .blocked_run(unused_run_a));
     n2l_perf_burst #(.NAME("mc.busy")) u_busy (
         .clk, .en, .phase, .cond(inflight), .dump, .fd, .run_length(unused_run_b));
@@ -234,21 +259,21 @@ module n2l_perf_mem #(
     n2l_perf_hist #(.NAME("sdram.read_first_data"), .BINS(66), .LOG2(1'b0)) u_first (
         .clk(clk_mem), .en, .phase, .valid(rd_cmd), .value(now - accept_at + 32'((READ_CAPTURE + MEMORY_RATIO - 1) / MEMORY_RATIO)), .dump(dump_mem), .fd);
     n2l_perf_hist #(.NAME("mc.read_service"), .BINS(66), .LOG2(1'b0)) u_rsvc (
-        .clk, .en, .phase, .valid(read_done), .value(now - accept_at), .dump, .fd);
+        .clk(clk_mc), .en, .phase, .valid(read_done), .value(now - accept_at), .dump, .fd);
     n2l_perf_hist #(.NAME("mc.write_service"), .BINS(66), .LOG2(1'b0)) u_wsvc (
-        .clk, .en, .phase, .valid(write_done), .value(now - accept_at), .dump, .fd);
+        .clk(clk_mc), .en, .phase, .valid(write_done), .value(now - accept_at), .dump, .fd);
     // Queue wait (enqueue to grant or forward) and end-to-end latency (enqueue
     // to the registered late response) per traffic class.
     n2l_perf_hist #(.NAME("mc.queue_wait.fetch"), .BINS(130), .LOG2(1'b0)) u_qw_f (
-        .clk, .en, .phase,
+        .clk(clk_mc), .en, .phase,
         .valid((accept && pick_fetch) || (forward_valid && forward_owner == OWN_FETCH)),
         .value(now - fetch_enq[forward_valid ? forward_id : pick_id]), .dump, .fd);
     n2l_perf_hist #(.NAME("mc.queue_wait.fill"), .BINS(130), .LOG2(1'b0)) u_qw_d (
-        .clk, .en, .phase,
+        .clk(clk_mc), .en, .phase,
         .valid((accept && pick_fill) || (forward_valid && forward_owner == OWN_FILL)),
         .value(now - fill_enq[forward_valid ? forward_id : pick_id]), .dump, .fd);
     n2l_perf_hist #(.NAME("mc.queue_wait.data"), .BINS(130), .LOG2(1'b0)) u_qw_a (
-        .clk, .en, .phase,
+        .clk(clk_mc), .en, .phase,
         .valid((accept && pick_data) || (forward_valid && forward_owner == OWN_DATA)),
         .value(now - data_enq), .dump, .fd);
     n2l_perf_hist #(.NAME("mc.latency.fetch"), .BINS(130), .LOG2(1'b0)) u_lat_f (

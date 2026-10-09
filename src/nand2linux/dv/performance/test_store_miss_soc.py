@@ -7,6 +7,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.triggers import FallingEdge, RisingEdge, ReadOnly, Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 
 from src.nand2linux.dv.platform.linux_driver import initialize, load_hex, retire
 from src.nand2linux.dv.platform.machine_model import Machine
@@ -29,13 +30,11 @@ class Run:
 
     async def edge(self, halt=None, address=None):
         d = self.d
+        updates={'host_cmd':int(address is not None)}
+        if halt is not None:updates['halt']=halt
+        if address is not None:updates.update(host_address=address,host_mask=15)
+        await launch_cpu_source(d,**updates)
         await FallingEdge(d.clk)
-        if halt is not None:
-            d.halt.value = halt
-        d.host_cmd.value = int(address is not None)
-        if address is not None:
-            d.host_address.value = address
-            d.host_mask.value = 15
         await Timer(1, unit='ns')
         await ReadOnly()
         before,tail = int(d.retire_count.value),int(d.retire_tail.value)

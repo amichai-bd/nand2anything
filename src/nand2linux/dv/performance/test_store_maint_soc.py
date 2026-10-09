@@ -13,6 +13,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.triggers import FallingEdge, RisingEdge, ReadOnly, Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 from src.nand2linux.dv.platform.linux_driver import initialize, load_hex, retire
 from src.nand2linux.dv.platform.canonical_baremetal import check_commit
 from .store_maint_program import Oracle, build
@@ -56,13 +57,11 @@ async def pending_stores_maintenance(d):
 
     async def edge(host_address=None):
         """One clock: fills, retirement oracle and commit check."""
+        updates={'host_cmd':int(host_address is not None)}
+        if state['done']:updates['halt']=1
+        if host_address is not None:updates.update(host_address=host_address,host_mask=15)
+        await launch_cpu_source(d,**updates)
         await FallingEdge(d.clk)
-        if state['done']:
-            d.halt.value = 1
-        d.host_cmd.value = int(host_address is not None)
-        if host_address is not None:
-            d.host_address.value = host_address
-            d.host_mask.value = 15
         await Timer(1, unit='ns')
         await ReadOnly()
         observe_fills()

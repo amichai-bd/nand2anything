@@ -7,6 +7,7 @@ on the first fetch bound only.
 """
 import cocotb
 from cocotb.triggers import FallingEdge, Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 from .linux_driver import initialize, load_words, until_pc, host
 from .halt_checks import halt_regression
 
@@ -25,7 +26,7 @@ async def platform_register_checks(dut,*,startup=0):
     assert [(r['pc'],r['rf_rd'],r['rf_data']) for r in records[:3]]==[
         (0x80000000,1,7),(0x80000004,2,16),(0x80000008,3,23)]
     assert not any(r['trap'] for r in records)
-    await FallingEdge(dut.clk);dut.halt.value=1
+    await launch_cpu_source(dut,halt=1)
     await Timer(HALT_ACK_NS,unit='ns');assert int(dut.halted.value)
     # Device windows and unmapped errors, observed through the public bus.
     assert (await host(dut,0x40000000))[0]==2

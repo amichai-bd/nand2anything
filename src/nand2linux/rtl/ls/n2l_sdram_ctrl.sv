@@ -61,6 +61,7 @@ module n2l_sdram_ctrl #(
     output logic                                      response_valid,
     output logic [n2l_sdram_pkg::SDRAM_LINE_W-1:0]    response_data,
     output logic                                      idle,
+    output logic                                      parked_empty,
     output logic                                      initialized,
     // REFRESH commands issued after initialisation (DV counter; a port
     // because Quartus does not resolve hierarchical references)
@@ -138,6 +139,9 @@ module n2l_sdram_ctrl #(
     endgenerate
 
     assign idle          = !rst && (state_Q1H.phase == n2l_sdram_pkg::SDRAM_IDLE);
+    // Application work is empty only in the actual registered SAFE_HOLD phase.
+    // This status is independent of the transient safe-offer age permission.
+    assign parked_empty = !rst && (state_Q1H.phase == n2l_sdram_pkg::SDRAM_SAFE_HOLD);
     assign initialized   = !rst && state_Q1H.initialized;
     // Capture points (platform/MAS.md "SDRAM command sequencer"): IDLE, a
     // read's response cycle (COMPLETE) and a write's PRECHARGE cycle; the

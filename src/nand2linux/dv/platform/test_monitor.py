@@ -19,6 +19,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge, ReadOnly, Timer
+from src.nand2linux.dv.platform.cpu_source import launch as launch_cpu_source
 
 from src.nand2linux.tools import n2l_monitor_build as monitor_build
 from src.nand2linux.tools import n2l_monitor_report as report_lib
@@ -70,15 +71,13 @@ class Host:
 
     async def op(self, cmd, address, data=0, mask=15):
         d = self.dut
-        await FallingEdge(d.clk)
-        d.host_cmd.value, d.host_address.value, d.host_data.value, d.host_mask.value = cmd, address, data, mask
+        await launch_cpu_source(d,host_cmd=cmd,host_address=address,host_data=data,host_mask=mask)
         for _ in range(400):
             await RisingEdge(d.clk)
             await ReadOnly()
             status, value = int(d.host_status.value), int(d.host_read_data.value)
             if status:
-                await FallingEdge(d.clk)
-                d.host_cmd.value = 0
+                await launch_cpu_source(d,host_cmd=0)
                 await RisingEdge(d.clk)
                 assert status == DONE, f'host cmd {cmd} at {address:#x}: status {status}'
                 return value
@@ -144,14 +143,12 @@ async def monitor_smoke(dut):
     try:
         await initialize(dut)
         await load_hex(dut, fixture_hex)
-        await FallingEdge(dut.clk)
-        dut.halt.value = 1                       # hold the hart while the first drop is prepared
+        await launch_cpu_source(dut,halt=1)
         cocotb.start_soon(console.run())
         for _ in range(20):
             await RisingEdge(dut.clk)
         await host.drop(DROPS[0])
-        await FallingEdge(dut.clk)
-        dut.halt.value = 0
+        await launch_cpu_source(dut,halt=0)
         released = int(dut.cycles.value)
 
         # Banner, then the one UART byte the `uart` check echoes (CR LF terminated)

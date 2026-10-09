@@ -4,12 +4,14 @@
 // The only nand2linux board top (wiki/project/architecture.md): the SoC,
 // console PHY, boot-DMA path, JTAG keyboard endpoint and status logic.
 // 1. Clock: the 50 MHz CLOCK_50 into a Cyclone IV E PLL (n2l_de2_115_pll)
-//    supplies CPU/MC25, controller100, device100/-3ns, pixel25 and
-//    pixel DAC25/180deg clocks. KEY[0] is reset; software time units
+//    supplies CPU25, controller100, device100/-3ns, pixel25 and
+//    pixel DAC25/180deg clocks; primary CLOCK_50 clocks MC/owner50.
+//    KEY[0] is reset; software time units
 //    remain12.5MHz through CLK_SCALE below.
 // 2. SDRAM: both IS42S16320D parts form the x32 bus, all four byte lanes,
 //    CL2/BL4, unchanged64MiB map: bank25:24/row23:12/A12=0/column11:2.
-//    The controller-side4:1 crossing keeps MC and boot ownership at25MHz.
+//    Related2:1 CPU/cache-to-MC50 and MC50-to-controller100 boundaries
+//    preserve same-edge acceptance and conservative held status/returns.
 // 3. Console UART on JP5 GPIO[0] (RX, from the host cable's TXD) and
 //    GPIO[1] (TX, to the cable's RXD), 3.3 V.
 // 4. PS/2: the on-board PS/2 connector feeds n2l_soc's receive-only window.
@@ -222,7 +224,7 @@ module n2l_de2_115 #(
         .SOC_CLK_HZ                 (SOC_CLK_HZ)
     ) u_n2l_soc (
         .clk                (clk),
-        .clk_mem(clk_mem), .clk_sdram(clk_sdram),
+        .clk_mem(clk_mem), .clk_sdram(clk_sdram), .clk_mc(CLOCK_50),
         .rst                (rst),
         .debug_halt_req     (1'b0),
         .debug_pc_rst       (1'b0),

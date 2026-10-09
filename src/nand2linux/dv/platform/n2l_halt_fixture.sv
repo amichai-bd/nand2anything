@@ -188,9 +188,11 @@ module n2l_halt_fixture #(
         assign soc_rst = rst;
     end
 
-    bit clk_mem, clk_device;
+    bit clk_mem, clk_device, clk_mc;
     if (SDRAM_FAST) begin : g_fast_clocks
         // CPU rises at 20+40k ns; memory rises at 10k ns.
+        initial clk_mc = 1;
+        always #10ns clk_mc = ~clk_mc;
         initial clk_mem = 1;
         always #5ns clk_mem = ~clk_mem;
         initial begin
@@ -204,6 +206,7 @@ module n2l_halt_fixture #(
             end
         end
     end else begin : g_legacy_clocks
+        assign clk_mc = clk;
         assign clk_mem = clk;
         assign clk_device = ~clk;
     end
@@ -294,7 +297,7 @@ module n2l_halt_fixture #(
         .VGA_ENABLE        (1'b0)
     ) u_n2l_soc (
         .clk                (clk),
-        .clk_mem(clk_mem), .clk_sdram(clk_device),
+        .clk_mem(clk_mem), .clk_mc(clk_mc), .clk_sdram(clk_device),
         .rst                (soc_rst),
         .debug_halt_req     (halt),
         .debug_pc_rst       (1'b0),

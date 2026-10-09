@@ -70,6 +70,9 @@ class CanonicalBaremetal(unittest.TestCase):
             dict(halt=0,host_cmd=0,host_address=0,host_mask=0,host_data=0,retire_count=0,
                  retire_tail=0,retire_valid=1,host_status=1,host_read_data=0x24,halted=0).items()})
         events=[]
+        async def launch(_,**updates):
+            events.append('launch')
+            for key,value in updates.items():getattr(d,key).value=value
         async def falling(_):events.append('fall')
         async def timer(n,unit):events.append(n)
         async def readonly():pass
@@ -79,10 +82,10 @@ class CanonicalBaremetal(unittest.TestCase):
             d.retire_valid.value=0;d.host_status.value=0;d.host_read_data.value=0
         with patch.object(t,'FallingEdge',falling),patch.object(t,'Timer',timer), \
              patch.object(t,'ReadOnly',readonly),patch.object(t,'RisingEdge',rising), \
-             patch.object(t,'retire',lambda _:r):
+             patch.object(t,'retire',lambda _:r),patch.object(t,'launch_cpu_source',launch):
             result=asyncio.run(t.edge(d,halt=1,command=1))
         self.assertEqual(result,(r,(1,0x24),0,[0,1]))
-        self.assertEqual(events,['fall',1,'rise'])
+        self.assertEqual(events,['launch','fall',1,'rise'])
         self.assertEqual((d.host_cmd.value,d.host_address.value),(1,m.SIGNATURE_ADDRESS))
 
     def test_target_unchanged_product_closure_and_bound(self):
