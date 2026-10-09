@@ -124,11 +124,10 @@ diagnosed and retried only after its cause is known.
 
 The firstmate assigns a reviewer crewmate that did not author the change. Give
 it the [pr-reviewer procedure](../pr-reviewer/SKILL.md), issue, PR, exact head
-SHA, acceptance checklist, and validation commands. Under Herdr, launch it as
+SHA, acceptance checklist, and the author's validation commands and recorded results for evidence review (not execution). Under Herdr, launch it as
 a Codex session in a review tab and babysit it until the verdict lands, as
 that skill's firstmate part describes.
-The reviewer uses a detached review worktree when commands may write files,
-does not edit the author branch, and posts findings plus exactly one verdict
+The reviewer audits code, coverage rationale and author evidence without executing or rerunning tests. It does not edit the author branch, and posts findings plus exactly one verdict
 as a PR comment (`gh pr comment <number> --repo amichai-bd/nand2anything
 --body-file <file>`) that names the reviewed head SHA:
 
@@ -163,7 +162,7 @@ gh pr view <number> --repo amichai-bd/nand2anything \
 - the latest reviewer comment is `REVIEW-VERDICT: APPROVE` for the current
   `headRefOid`;
 - the PR records the author's local regression commands and results at the
-  current head, the reviewer reran proportionate checks at that head, and
+  current head, the reviewer audited that evidence without rerunning tests, and
   there are no new failures relative to the base commit, per
   [regression evidence](../../../wiki/bkm/bkm_devops.md#regression-evidence)
   (there is no hosted CI, so `gh pr checks` normally reports no checks);
