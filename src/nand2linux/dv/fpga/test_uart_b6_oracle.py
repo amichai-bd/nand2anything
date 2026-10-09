@@ -89,13 +89,43 @@ class Framing(unittest.TestCase):
                          {k:v for k,v in target.items() if k not in ('description','testcase')})
         self.assertEqual(other['testcase'], 'uart_b5_framing')
 
-    def test_composed_stress_uses_qualified_divisor_only(self):
-        source = Path(__file__).with_name('test_loader_observed_oe.py').read_text()
-        self.assertIn("await send(b'B\\x05\\x00');await expect(b'\\x06')", source)
-        self.assertIn('console_bit_clks.value)==5;period[0]=5', source)
-        self.assertIn("(5 if scenario=='w_receive' else 25)", source)
+    def check_composed_stress_source(self, source):
+        # Composition policy supplements public test_uart_2m's independent
+        # 12.5 MHz qualification. The separate 25 MHz B5/B6 oracle stays 5/6.
+        self.assertIn("Clock(dut.clk,80,unit='ns')", source)
+        required = (
+            "await send(b'B\\x04\\x00');await expect(b'\\x06')",
+            'console_bit_clks.value)==4;period[0]=4',
+            "(4 if scenario=='w_receive' else 25)",
+        )
+        for contract in required:
+            self.assertIn(contract, source, 'unqualified composed W stress divisor')
         self.assertIn("assert not ENTRY <= event['pc'] < ENTRY+32,'queued G executed'", source)
         self.assertIn("assert witness.oe_cycle is None,'OE during spaced W header'", source)
+
+    def test_composed_stress_uses_qualified_divisor_only(self):
+        source = Path(__file__).with_name('test_loader_observed_oe.py').read_text()
+        self.check_composed_stress_source(source)
+
+    def test_coherent_unsupported_composed_stress_is_rejected(self):
+        source = Path(__file__).with_name('test_loader_observed_oe.py').read_text()
+        # Change selection, public divisor/host period and final observation
+        # together: reject unsupported timing, not an inconsistent stimulus.
+        replacements = (
+            ("await send(b'B\\x04\\x00');await expect(b'\\x06')",
+             "await send(b'B\\x03\\x00');await expect(b'\\x06')"),
+            ('console_bit_clks.value)==4;period[0]=4',
+             'console_bit_clks.value)==3;period[0]=3'),
+            ("(4 if scenario=='w_receive' else 25)",
+             "(3 if scenario=='w_receive' else 25)"),
+        )
+        for qualified, unsupported in replacements:
+            self.assertEqual(source.count(qualified), 1)
+            source = source.replace(qualified, unsupported)
+        for _, unsupported in replacements:
+            self.assertIn(unsupported, source)
+        with self.assertRaisesRegex(AssertionError, 'unqualified composed W stress divisor'):
+            self.check_composed_stress_source(source)
 
 
 if __name__ == '__main__': unittest.main()

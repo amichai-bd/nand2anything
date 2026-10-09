@@ -47,6 +47,7 @@ module n2l_pipeline_tq_fixture #(
     end
     logic unused_fill_waiting;
     n2l_cache_top #(.DATA_SIDE(1'b1), .SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .WAY_WIDTH(DCACHE_WAY_WIDTH)) dut (
+        .i_lookup_cancel_Q3H (1'b0),
         .clk(clk), .rst(rst), .clear(1'b0), .lu_kill_Q2H(1'b0),
         .core2cache_req(request), .ready(ready), .write_complete(write_complete),
         .cache2core_rsp(response), .tq_idle(idle), .fill_waiting(unused_fill_waiting), .tags_ready(tags_ready),

@@ -94,11 +94,11 @@ async def run_observed_oe(dut,scenario='r'):
         await send(b'Z'+u32(scratch)+u32(1024));await expect(b'\x06')
         queued=b'G'+u32(ENTRY)+u32(DTB)+b'P'*23
         if scenario=='w_receive':
-            # Public-PHY-qualified simulation stress: five clocks/bit; header is
+            # Public-PHY-qualified simulation stress: four clocks/bit; header is
             # deliberately spaced so only payload service can overflow.
-            await send(b'B\x05\x00');await expect(b'\x06')
+            await send(b'B\x04\x00');await expect(b'\x06')
             await ClockCycles(dut.clk,216)
-            assert int(dut.console_bit_clks.value)==5;period[0]=5
+            assert int(dut.console_bit_clks.value)==4;period[0]=4
             header=b'W'+u32(scratch)+u32(1024)
             for byte in header:
                 await send(bytes([byte]));await ClockCycles(dut.clk,2000)
@@ -131,7 +131,7 @@ async def run_observed_oe(dut,scenario='r'):
             assert response and len(response)<len(expected) and expected.startswith(response)
             if scenario=='late_r':assert len(response)>=1001
         assert int(dut.phy_frame_errors.value)==0
-        assert int(dut.console_bit_clks.value)==(5 if scenario=='w_receive' else 25)
+        assert int(dut.console_bit_clks.value)==(4 if scenario=='w_receive' else 25)
         dut._log.info('LOADER_OE_PASS seed=85 oe=%d sticky=%d park=%d commits=%d cycles=%d',
                       summary['oe'],summary['sticky'],summary['park'],summary['park_commits'],now())
     finally:

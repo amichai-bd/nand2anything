@@ -212,7 +212,7 @@ PMON walker-active is a cycle count: the root-retry, leaf-retry and successful
 walk schedule requires 3 + 5 + 5 active cycles, including response waits.
 
 
-## Directed four-line policy checks
+## Directed eight-line policy checks
 
 `n2l_pipeline_fetch_policy` uses the same real I-cache/array fixture and addressed
 bytes as the comparison target, with separate directed workloads and artifacts.
@@ -223,11 +223,11 @@ The deterministic seed is 101, cycle ceiling 10000 and adapter timeout 90 second
 - `sequential` fetches eight consecutive lines, draining between demands. It
   requires seven one-cycle prefetched deliveries, seven used prefetch residencies
   and exactly nine unique line reads, rejecting a completion-driven fetch chain.
-- `capacity` reuses four retained lines across redirects, then inserts a fifth.
-  Explicit access order makes FD0 the expected LRU victim; the other three old
+- `capacity` reuses eight retained lines across redirects, then inserts a ninth.
+  Explicit access order makes F90 the expected LRU victim; the other seven old
   lines must still deliver in one cycle. Invalidation must force a new line read.
 - `held-line` holds the oldest resident line with lookup qualified and read
-  enable low while an already admitted fifth line inserts. The held line must
+  enable low while an already admitted ninth line inserts. The held line must
   remain a one-cycle hit; the oldest eligible other line must be evicted.
 - `ram` admits the speculative line to RAM but delays its response while demand
   enters. Demand must receive the first subsequent RAM grant. (A lookup miss
@@ -264,7 +264,7 @@ workloads are not included in equal-work baseline/A/B cycle comparisons.
 ## Fetch redirect cone and deferred LRU touch
 
 `n2l_pipeline_fetch_redirect` uses the same fixture, policy ledger and seed 101
-(timeout 600 seconds). Its specified buffer model keeps four slots and an exact
+(timeout 600 seconds). Its specified buffer model keeps eight slots and an exact
 recency order: refresh in place, else the first invalid slot, else the oldest
 line other than last edge's qualified fetch line; insertions enter cold and the
 line consumed on the previous edge becomes most recent after this edge's
@@ -289,8 +289,8 @@ lookup of a modeled resident line must be delivered in that cycle.
   admission edge, never later until the demand's RAM grant. At least one gap
   must exercise that edge. Its demand latency may exceed the worst latency
   behind committed speculation by at most one probe delay.
-- `cold-line-1` to `cold-line-24` make four lines resident, admit `BASE+0xfb0`
-  without consuming it, start a demand for `BASE+0xfa0`, then redirect to the
+- `cold-line-1` to `cold-line-24` make eight lines resident, admit `BASE+0xf70`
+  without consuming it, start a demand for `BASE+0xf60`, then redirect to the
   cold line and consume its four words. At least one hold length must consume
   the cold line on the edge its slot is the victim of the other line's
   insertion. Data must stay exact, the next word must cost a cache refill, and
@@ -382,3 +382,11 @@ refill) boundary to the existing canonical self-modifying fence programs; it
 does not replace their broader trap campaign. The clean write-back and refill
 cycles, array effects, accepted CPU stores, retirement records and original
 image are retained on failure.
+
+The fixed-eight retained rank implementation is checked independently by the
+line-identity list oracle in `pipeline_fetch_retention.py`, shared by the policy,
+ahead and redirect fixtures. Full eight-slot simultaneous normal-fill/owed-transfer
+and newer retained-consumption cases run in both ahead consumption orders.
+Small/large cache set pressure uses nine congruent lines, verifies initial
+one-edge retained reuse, and retains all public PLRU/refill/fence assertions.
+See the [owning platform DV plan](platform/DV.md#fixed82-retained-rank-and-consumer-verification).

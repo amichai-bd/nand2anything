@@ -77,6 +77,32 @@ package n2l_cache_pkg;
     typedef logic [CACHE_MSB_WORD_OFFSET:CACHE_LSB_WORD_OFFSET] t_cache_word_offset;
     typedef logic [CACHE_MSB_BYTE_OFFSET:CACHE_LSB_BYTE_OFFSET] t_cache_byte_offset;
 
+    // Fixed product fetch storage. Verification retention-only compositions
+    // change their isolated source, never the product partition at runtime.
+    parameter int FETCH_RETAINED_LINES = 8;
+    parameter int FETCH_SLOT_W = $clog2(FETCH_RETAINED_LINES);
+    typedef logic [FETCH_SLOT_W-1:0] t_fetch_slot;
+    typedef enum logic [2:0] {
+        OWN_FREE = 3'd0, OWN_LOOKUP = 3'd1,
+        OWN_WAIT_RAM = 3'd4, OWN_RAM = 3'd5, OWN_RESPONSE = 3'd6, OWN_INSTALL = 3'd7
+    } t_fetch_owner_state;
+    typedef struct packed {
+        t_fetch_owner_state state;
+        logic speculative;
+        logic demand;
+        logic ahead; // Additional hit-only lookup; original identity stays fixed.
+        t_cache_cl_address line;
+        t_cache_cl data;
+    } t_fetch_owner;
+    typedef struct packed {
+        logic wanted;
+        logic valid;
+        logic transfer;
+        t_cache_cl_address line;
+        t_cache_cl data;
+    } t_fetch_ahead;
+    typedef enum logic [1:0] {INV_IDLE, INV_DRAIN, INV_CLEAR} t_fetch_inv_state;
+
     //----------------------------------------------------------
     // Enumerations (one shared copy)
     //----------------------------------------------------------

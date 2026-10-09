@@ -411,9 +411,14 @@ qualified new ROM, exact loader controls and unchanged public retirement fixture
 Each is separately bounded at seed85,12.5MHz,6Mcycles/300s. Source registration
 is not execution: both require independently reviewed, authorized behavior.
 
-The W case explicitly selects matched B5 stress baud through the public protocol
-(not the deployed board115200/500k profile), spaces every header byte by2000
-clocks, then sends1024 payload bytes, CRC and queued G+23P continuously. Positive
+The W case explicitly selects the independently qualified four-clock simulation
+stress at12.5MHz through the public protocol (not the deployed board115200/500k
+profile). The public `test_uart_2m` qualification covers256 unique byte values
+distributed over four start phases, with exact received bytes and zero framing
+errors; it is not256 bytes at every phase. The separate B5/B6 framing targets
+and their5/6-only oracle remain scoped to25MHz. W spaces every header byte by2000
+clocks, then sends1024 payload bytes, CRC and queued G+23P continuously. Original
+five-clock receipts remain historical inputs, distinct from the corrected stress. Positive
 OE must occur in a pinned W payload `rx_byte` call, not header/CRC/status handling.
 No rollback is required for stores completed before observed OE. Success is the
 positive architectural LSR OE -> sticky store -> terminal park witness; an absent
@@ -3322,12 +3327,12 @@ drain through Q105; ordinary/special-owner transitions; older hit/younger miss
 admission; held fill release; destructive MMIO reads with held context; real
 Decode flush/fault/translation timing; and halt/reset without duplicate retire.
 
-### Four-line fetch-buffer and admission verification
+### Eight-line fetch-buffer and admission verification
 
 Use public accepted cache requests and qualified fetch addresses to track owner
 identities independently. Observe the RAM `line_req.valid` capture (a lookup
 miss goes straight to RAM; there is no D-cache probe), then associate each
-response with its retained owner. Cover four retained loop lines, a fifth-line LRU victim, current-line
+response with its retained owner. Cover eight retained loop lines, a ninth-line LRU victim, current-line
 protection under hold, simultaneous fill/use, consumption-only one-ahead progress,
 page/RAM limits, demand promotion before and on admission, and fence during every
 owed state. Compare matched workloads that differ only in response delay of an
@@ -3336,6 +3341,52 @@ wait overlap separately. Check reservation before tag lookup, transfer on miss,
 exactly-once return and final array-effect drain. Existing selected-array tests
 continue to own two-read-edge service and full-line OLD_DATA forwarding. These
 are simulation obligations; no physical memory packing/power claim follows.
+
+`n2l_pipeline_fetch_ahead` uses the real I adapter/cache/TQ and addressed byte
+memory. It warms both future L1 lines, independently evicts their retained
+residency, and requires two one-cycle ahead deliveries with no repeated demand
+lookup. Cold extra misses must release each owner/TQ credit, make no additional
+MC read and permit a different demand. Matching demand at Q2, at Q3 MISS and
+after the cancelled answer distinguishes promotion from re-admission, with
+exact data, line counts and full drain. Page-end/RAM-end, wrong-path redirect,
+fence during extra lookup and a returning normal fill competing with a consumed
+ahead transfer all require concrete witnesses. Each consumed slot must survive arbitration independently, including two
+back-to-back ahead consumptions during a normal fill, in either slot order.
+Both transfers must insert and remain one-cycle retained hits after a window
+change/redirect; the same counterexample rejects the prior single-transfer
+window guard. Seed101, 10000 clocks and 90s adapter
+bound apply; these are simulation witnesses, not measured Linux gain.
+
+`n2l_icache_cancel` drives the public I cache/TQ cancellation input directly.
+One older miss remains owed while a second answer is cancelled; only the
+second credit returns. A merged older-line lookup preserves its existing
+entry, the late fill returns the full independently addressed line, and a
+subsequent lookup reuses the released credit. `n2l_icache_cancel_hit_negative`
+deliberately cancels a real L1 HIT and must fail only the canonical
+`icache_tq_cancel_answering_miss` assertion. Generic failure or timeout cannot
+qualify this negative. The narrow `n2l_fetch_negative.py` adapter retains the
+canonical `$error` severity and requires its exact file, hierarchy, message and
+matching `$stop` line, a successful compile, intentional test failure and no
+warnings/other RTL diagnostics or owned process leftovers. Its unit mutation
+checks reject mismatched names/lines, unrelated errors, warnings, `$fatal`,
+compile failure, successful test, startup/refusal code2, signals and timeout/cancellation.
+Each invocation uses a fresh child build/test directory and replaces its
+qualification result with false before any producer starts. Only compile0 /
+intentional test1 with this invocation's canonical witness may qualify. The
+permanent startup control preserves a stale canonical log, actually compiles
+and invokes an unknown test target, and requires refusal2 with no current
+witness and rejected qualification. The shared expected
+`$fatal` classifier is unchanged. Existing D-cache/TQ tests retain inactive I cancellation.
+The composed dirty-code/fence test includes two no-op instructions before the
+fence in its cold landing line, allowing an original consumption-triggered
+memory-prefetch to remain owed when the fence reaches Execute. It still
+requires an original tag6/ahead-false speculative owner and that same owner's
+terminal full-line array write within the fence-to-sweep window; a cancelled
+extra plus an unrelated demand fill cannot substitute for that witness.
+Nested owner fields are copied at each observed edge so subsequent lifecycle
+updates cannot change the recorded fence-time classification. Permanent
+oracle negatives reject that substitution and mismatched/out-of-window effects. Its owner ledger separately tracks hit-only cancellation without
+removing an unrelated owner or accepting duplicate completion.
 
 ## Pending-store concurrency verification (issue 175)
 
@@ -3696,3 +3747,40 @@ reject that second pulse. A pulse at the actual delivery edge can replace
 the consumed view. Nominal warm STATUS polls check reset at their issue edge;
 functional reset cancels the old bus epoch, while a poll completed entirely
 in quiesce must still return ERROR.
+
+### Fixed8+2 retained rank and consumer verification
+
+The independent line-identity `BufferModel` in
+[`pipeline_fetch_retention.py`](../../../../src/nand2linux/dv/performance/pipeline_fetch_retention.py)
+owns the recency oracle used by the policy, ahead and redirect tests. It keeps
+an ordered list of line identities and a FIFO of owed consumed offers, without
+using RTL ranks or touch controls to calculate expected recency. Each observed
+insertion must choose the first invalid slot or exact eligible LRU victim;
+the existing redirect probe checks every valid next-state rank against list
+position. Public instruction data, demand traffic and owner/TQ credit checks
+remain separate. Pure oracle negatives reject a wrong victim, first-invalid tie
+priority, reordered owed transfer, cold-as-MRU ranks and missing validity.
+
+The full eight-slot ahead scenarios consume both offers in each order while a normal
+fill owns insertion, then consume a retained line on the first transfer edge.
+A warmed third next line also makes the original memory-prefetch answer as an
+L1 hit while an earlier consumption remains owed; that selected hit owns
+insertion, and each owed transfer must still complete.
+The newer retained touch must win after the second owed transfer; all consumed
+lines must remain available after a context redirect without a new demand.
+Selected answers, Q2/Q3/after-answer promotion, cancellation, fence/reset and
+context tests retain their existing independent data and ownership oracles.
+The small and large set-pressure targets use nine unique congruent lines to
+exceed both fixed-eight retention and L1 associativity. They explicitly require
+a one-edge retained reuse before pressure, real repeated refill traffic under
+pressure, every public PLRU victim/data assertion, and full post-fence refill.
+
+The loader W receive-overflow stress uses the public integer PHY at four clocks
+per bit with the unchanged 12.5 MHz consumer clock. `n2l_uart_exact_2m` additionally
+qualifies 256 unique byte values distributed over four start phases at that integer rate,
+checking exact received bytes and zero framing errors. The W header remains
+spaced; payload, CRC, queued G, actual W/RX observed-OE phase, architectural
+sticky-store/terminal path, no queued G execution and no framing error remain
+strict. The original five-clock stimulus can fail to cause OE when fetch service
+is faster; absence of OE establishes no after-OE behavior. Original five-clock
+and corrected four-clock receipts are distinct inputs, never equivalence evidence.

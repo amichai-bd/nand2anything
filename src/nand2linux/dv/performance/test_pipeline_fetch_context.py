@@ -65,7 +65,7 @@ async def warm_permission(dut):
             assert not r['instruction_lookup'] and not r['instruction_read'], r
         resident = [r for r in denied if any(r['ibuffer_valid'] & (1<<slot) and
                     (r['ibuffer_lines'] >> (28*slot)) & ((1<<28)-1) == names['warm'] >> 4
-                    for slot in range(4))]
+                    for slot in range(len(dut.ibuffer_valid)))]
         assert resident, 'denied revisit did not retain the previously executed physical line'
         assert not any(r['instruction_invalidate'] for r in rows), 'sfence unexpectedly invalidated I-cache'
         Path('warm-permission-result.json').write_text(json.dumps(dict(

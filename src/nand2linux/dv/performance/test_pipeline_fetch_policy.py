@@ -1,4 +1,4 @@
-"""Four-line public fetch behavior and controlled admitted-speculation cost."""
+"""Eight-line public fetch behavior and controlled admitted-speculation cost."""
 
 import json
 from pathlib import Path
@@ -6,6 +6,7 @@ from pathlib import Path
 import cocotb
 
 from .test_pipeline_cache import BASE, ObservedCache
+from .pipeline_fetch_retention import BufferModel
 
 
 class PolicyCache(ObservedCache):
@@ -17,6 +18,7 @@ class PolicyCache(ObservedCache):
         self.ram_owners = {}
         self.admissions = []
         self.returns = []
+        self.retention_model = BufferModel()
 
     def memory_delay(self, port, line):
         # Only the committed first next-line prefetch changes latency between
@@ -25,18 +27,28 @@ class PolicyCache(ObservedCache):
 
     def observe_edge(self, phase):
         super().observe_edge(phase)
-        if int(self.d.rst.value) or phase != 'before':
+        if int(self.d.rst.value):
+            self.retention_model.reset()
+            return
+        if phase != 'before':
             return
         r = self.edges[-1]
         r.update({name: int(getattr(self.d, 'obs_'+name).value) for name in
                   ('lookup_response_valid','lookup_response_line','fill_response_valid',
-                   'fill_response_line','far_request','far_line')})
+                   'fill_response_line','far_request','far_line','ahead_issue','ahead_cancel','fill_lands','fill_line')})
         r['fetch_lookup'] = int(self.d.fetch_lookup_Q100H.value)
+        r['rank_cone'] = int(self.d.obs_cone.value)
+        r['cache_enabled'] = bool(int(self.d.enable.value))
+        answering = self.owners.get(r['lookup_response_line'], {})
+        r['normal_response'] = bool(r['fill_lands'] or
+            r['lookup_response_valid'] and r['hit'] and not answering.get('ahead', False))
+        r['owed_consumed_before'] = list(self.retention_model.pending_consumed)
+        self.retention_model.edge(r)
         fetch_line = r['fetch_address'] >> 4
         assert len(self.owners) <= 2, (r,self.owners)
         # At most one speculative owner holds the credit (LH1: an installing,
         # returned owner has given it back)
-        assert sum(o['tag'] == 6 and o['stage'] != 'returned' for o in self.owners.values()) <= 1, (r,self.owners)
+        assert sum(o['tag'] == 6 and o['stage'] != 'install' for o in self.owners.values()) <= 1, (r,self.owners)
         previous_stage = {line:owner['stage'] for line,owner in self.owners.items()}
         # Arbitration reads only the registered (pre-edge) demand class. A
         # current-fetch promotion and a demand admitted at this edge are
@@ -46,6 +58,12 @@ class PolicyCache(ObservedCache):
         completed = set()
         if r['lookup_response_valid'] and r['hit']:
             completed.add(r['lookup_response_line'])
+        if r['ahead_cancel']:
+            assert r['lookup_response_valid'] and r['miss'] and not r['hit'], r
+            line = r['lookup_response_line']
+            assert self.owners[line]['ahead'] and not (self.owners[line]['demand'] or promote and fetch_line == line), (r,self.owners)
+            assert not r['far_request'], r
+            completed.add(line)
         if r['fill_response_valid']:
             completed.add(r['fill_response_line'])
         # Credit and arbitration observe all pre-edge owners, including a
@@ -55,15 +73,15 @@ class PolicyCache(ObservedCache):
             assert line not in self.owners, ('duplicate admitted identity',r,self.owners)
             assert len(self.owners) < 2, ('admission without pre-edge owner credit',r,self.owners)
             assert r['accept_tag'] in (5,6), r
-            if r['accept_tag'] == 6:
+            if r['accept_tag'] == 6 and not r['ahead_issue']:
                 assert not (r['fetch_lookup'] and not r['fetch_ready'] and fetch_line != line), r
             if r['accept_tag'] == 6:
                 # One speculative credit (platform MAS, LH1): it returns when
                 # the line is delivered, so only an installing (returned)
                 # speculative owner may coexist with a new speculative admission
-                assert not any(o['tag'] == 6 and o['stage'] != 'returned'
+                assert not any(o['tag'] == 6 and o['stage'] != 'install'
                                for o in self.owners.values()), (r,self.owners)
-            self.owners[line] = dict(tag=r['accept_tag'], demand=r['accept_tag'] == 5 or
+            self.owners[line] = dict(tag=r['accept_tag'], ahead=bool(r['ahead_issue']), demand=r['accept_tag'] == 5 or
                                     (r['fetch_lookup'] and fetch_line == line), stage='lookup')
             self.admissions.append((self.n,'lookup',line,r['accept_tag']))
         if r['far_request']:
@@ -89,6 +107,10 @@ class PolicyCache(ObservedCache):
             owner['stage'] = 'ram'
             self.ram_owners[ident] = line
             self.admissions.append((self.n,'ram',line,int(owner['demand'])))
+        if r['fill_lands']:
+            line = r['fill_line']
+            assert previous_stage.get(line) == 'returned', (r,self.owners)
+            self.owners[line]['stage'] = 'install'
         if promote and fetch_line in self.owners:
             self.owners[fetch_line]['demand'] = True
         r['owner_lines_at_edge'] = list(self.owners)
@@ -99,7 +121,7 @@ class PolicyCache(ObservedCache):
             # A selected hit shortcuts the miss service chain. A fill must
             # have consumed this owner's RAM response on an earlier edge.
             hit = r['lookup_response_valid'] and r['hit'] and r['lookup_response_line'] == line
-            assert previous_stage.get(line) == ('lookup' if hit else 'returned'), (r,self.owners)
+            assert previous_stage.get(line) == ('lookup' if hit or r['ahead_cancel'] and r['lookup_response_line'] == line else 'install'), (r,self.owners)
             assert self.owners.pop(line, None) is not None, r
 
     async def fetch(self, address, start=None):
@@ -204,22 +226,22 @@ async def held_line_run(dut):
     b = PolicyCache(dut,'held-line')
     try:
         await b.init()
-        lines = [BASE+offset for offset in (0xfc0,0xfd0,0xfe0,0xff0)]
+        lines = [BASE+offset for offset in (0xf80,0xf90,0xfa0,0xfb0,0xfc0,0xfd0,0xfe0,0xff0)]
         for address in lines:
             await b.fetch(address)
             await b.quiet()
-        # Explicit consumption order makes FC0 oldest. Admit FB0, but do not
-        # consume it; then hold FC0 qualified while the distinct line inserts.
+        # Explicit consumption order makes F80 oldest. Admit F70, but do not
+        # consume it; then hold F80 qualified while the distinct line inserts.
         for address in lines:
             assert await b.fetch(address) == 1
-        incoming = BASE+0xfb0
+        incoming = BASE+0xf70
         for _ in range(128):
             await b.tick(fetch_word_addr_Q100H=incoming >> 2,
                          fetch_lookup_Q100H=1,fetch_rd_en_Q100H=0)
             if any(k == 'ram' and line == incoming >> 4 for _,k,line,_ in b.admissions):
                 break
         else:
-            raise AssertionError('no fifth-line RAM admission')
+            raise AssertionError('no ninth-line RAM admission')
         start = b.n
         quiet = 0
         for _ in range(256):
@@ -236,12 +258,12 @@ async def held_line_run(dut):
         assert insertions, 'no insertion while the LRU line was held'
         assert all(r['fetch_lookup'] and not r['fetch_enable'] and
                    r['fetch_address'] == lines[0] for r in insertions)
-        # Qualified lookup cannot itself make FC0 recent, but must protect it
-        # from this insertion. FD0 is the oldest eligible victim instead.
-        # Consume FC0 last: its legitimate one-ahead FD0 prefetch must not
+        # Qualified lookup cannot itself make F80 recent, but must protect it
+        # from this insertion. F90 is the oldest eligible victim instead.
+        # Consume F80 last: its legitimate one-ahead F90 prefetch must not
         # complete before the immediate victim observation.
-        assert [await b.fetch(address) for address in (lines[2],lines[3],lines[0])] == [1]*3
-        assert await b.fetch(lines[1]) > 1, 'held-line protection did not evict eligible FD0'
+        assert [await b.fetch(address) for address in (*lines[2:],lines[0])] == [1]*7
+        assert await b.fetch(lines[1]) > 1, 'held-line protection did not evict eligible F90'
         await b.quiet()
     finally:
         b.save_policy()
@@ -266,17 +288,17 @@ async def fetch_policy(dut):
     b = PolicyCache(dut,'capacity')
     try:
         await b.init()
-        lines = [BASE+offset for offset in (0xfc0,0xfd0,0xfe0,0xff0)]
+        lines = [BASE+offset for offset in (0xf80,0xf90,0xfa0,0xfb0,0xfc0,0xfd0,0xfe0,0xff0)]
         for address in lines:
             await b.fetch(address)
             await b.quiet()
         for _ in range(3):
-            assert [await b.fetch(address) for address in lines] == [1]*4
-        assert await b.fetch(lines[0]) == 1  # FD0 is now the exact oldest line
-        await b.fetch(BASE+0xfb0)
+            assert [await b.fetch(address) for address in lines] == [1]*8
+        assert await b.fetch(lines[0]) == 1  # F90 is now the exact oldest line
+        await b.fetch(BASE+0xf70)
         await b.quiet()
-        assert [await b.fetch(address) for address in (lines[2],lines[3],lines[0])] == [1]*3
-        assert await b.fetch(lines[1]) > 1, 'fifth distinct line did not evict the LRU FD0'
+        assert [await b.fetch(address) for address in (*lines[2:],lines[0])] == [1]*7
+        assert await b.fetch(lines[1]) > 1, 'ninth distinct line did not evict the LRU F90'
         await b.quiet()
         reads = len(b.reads)
         await b.tick(invalidate=1,fetch_lookup_Q100H=0,fetch_rd_en_Q100H=0)

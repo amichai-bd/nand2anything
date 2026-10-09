@@ -61,7 +61,7 @@ counter. Groups and their key observations:
 | Retained fetch buffer | Qualified fetches, buffer hits/misses, hit-slot histogram, valid-line occupancy, insertions, evictions, evicted-before-use, words used per evicted line, redirect-target hit/miss, fetch-wait runs |
 | I-cache | Demand lookups/hits/misses, refills, D-cache probe issue/hit (always 0 since the probe was removed, #242; kept for history), far reads (sequential and recently re-requested shares), fence.i, demand blocked by owner credits or cache/TQ admission, per-set miss histogram, demand and prefetch owner lifetimes, owner and I-TQ occupancy |
 | Branch prediction | `bpred.*`: fetch-stage BTB predictions followed, decode-stage predictions, decode stale-entry refetches, resolved transfers and taken transfers, correctly predicted taken transfers, target and direction mispredicts, unpredicted taken transfers ([platform MAS](../platform/MAS.md#branch-prediction)) |
-| Instruction prefetch | Issued, cache hit, refill required, completed, inserted, consumed, promoted to demand while outstanding, evicted or invalidated unused, unused at cutoff, demand cycles behind committed speculation |
+| Instruction prefetch | All speculative lookups (original memory-prefetch plus extra hit-only offers): issued, cache hit, refill required, completed, inserted, consumed, promoted to demand while outstanding, evicted or invalidated unused, unused at cutoff, demand cycles behind committed speculation |
 | D-cache | Read/write lookups, hits and misses (core and PTE), misses merged into a fill in flight, refills, dirty writebacks, same-line merges, store-to-load forwards, warm and probe lookups, per-set misses, fill sequential/re-request shares, blocking read-hold and store-quota run lengths, fence.i cleans with their busy cycles and write-backs |
 | D-TQ / fill machinery | Entry occupancy 0..8, free-after-lookup, pending store lines, entries waiting for fill, fill owners, fill offer queue, entry and store-miss lifetimes, fill latency (MC acceptance to response) |
 | Admission | D-cache Q102 refusal cycles split by the first refusing term (pipeline credit, meaning the [back-to-back admission](../platform/MAS.md#back-to-back-admission) term, then TQ not ready, TQ free, miss hold, store hold, fill drain, atomic warm) |
@@ -75,6 +75,18 @@ counter. Groups and their key observations:
 Useful-versus-transferred D-side bytes and reuse distance are not observed:
 they need per-line address state the default path does not keep. The optional
 event stream carries line addresses for offline reuse analysis instead.
+
+The fixed two-slot extra-ahead mechanism additionally reports `ahead.lookup`,
+`ahead.hit`, `ahead.drop_miss`, `ahead.consumed`, `ahead.to_retained` and
+`ahead.lines` occupancy. These separate hit-only issue/drop cost from unchanged
+MC traffic, and direct ahead deliveries from retained residency. Retained slot
+histograms/occupancy cover all eight product entries. The offline reader binds retained
+occupancy capacity to `identity.cache.retained_fetch_lines`: 4 for a recorded
+historical source and 8 for the current product/control. Observed retained
+occupancy without a positive integer source capacity is refused; a histogram
+maximum cannot supply that identity. Counter-only input without the retained
+probe leaves its capacity unknown. Historical four-entry
+runs keep their recorded geometry; candidate execution is measured independently.
 
 ## Exclusive CPI stack
 

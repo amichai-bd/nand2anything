@@ -37,10 +37,12 @@ module n2l_g2_composed_fixture #(
     output logic ma2_valid, wb_valid, trap_accept,
     output logic fetch_accept, decode_valid,
     output logic [31:0] fetch_pc, decode_pc,
-    output logic [3:0] ibuffer_valid,
-    output logic [111:0] ibuffer_lines,
+    output logic [n2l_cache_pkg::FETCH_RETAINED_LINES-1:0] ibuffer_valid,
+    output logic [28*n2l_cache_pkg::FETCH_RETAINED_LINES-1:0] ibuffer_lines,
     output logic fetch_translation_ready, fetch_translation_page_fault,
     output logic instruction_lookup, instruction_read, instruction_invalidate,
+    output logic ic_cancel, ic_accept_ahead,
+    output logic [27:0] ic_cancel_line,
     output logic ic_accept, ic_terminal, ic_hit_terminal, ic_drained, ic_owners_drained,
     output logic ic_buffer_write, ic_array_write, ic_far_request, dc_writeback,
     output logic ic_invalidating, ic_clear_tags,
@@ -250,7 +252,7 @@ module n2l_g2_composed_fixture #(
     assign decode_valid = u_platform.u_n2l_soc.u_rv_cpu.instruction_valid_Q101H;
     assign decode_pc = u_platform.u_n2l_soc.u_rv_cpu.pc_Q101H;
     assign ibuffer_valid = u_platform.u_n2l_soc.u_rv_icache.buf_valid_Q1H;
-    for (genvar i = 0; i < 4; i++) begin : gen_fetch_buffer_observation
+    for (genvar i = 0; i < n2l_cache_pkg::FETCH_RETAINED_LINES; i++) begin : gen_fetch_buffer_observation
         assign ibuffer_lines[i*28 +: 28] = u_platform.u_n2l_soc.u_rv_icache.buf_line_Q1H[i];
     end
     assign fetch_translation_ready = u_platform.u_n2l_soc.u_rv_cpu.fetch_xlate_Q100H.ready;
@@ -258,6 +260,9 @@ module n2l_g2_composed_fixture #(
     assign instruction_lookup = u_platform.u_n2l_soc.imem_lookup_Q100H;
     assign instruction_read = u_platform.u_n2l_soc.imem_rd_en_Q100H;
     assign instruction_invalidate = u_platform.u_n2l_soc.fence_i_Q102H;
+    assign ic_cancel = u_platform.u_n2l_soc.u_rv_icache.ahead_cancel_Q3H;
+    assign ic_cancel_line = u_platform.u_n2l_soc.u_rv_icache.iss_line_Q3H;
+    assign ic_accept_ahead = u_platform.u_n2l_soc.u_rv_icache.ahead_issue;
     assign ic_accept = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.accepted_request.valid;
     assign ic_accept_line = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.accepted_request.address[31:4];
     assign ic_accept_tag = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.accepted_request.tag;

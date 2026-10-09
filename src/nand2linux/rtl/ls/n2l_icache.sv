@@ -1,5 +1,5 @@
 `include "src/common/rtl/macros.vh"
-// Four retained fetch lines; tag-first cache service and two lifetime owners.
+// Eight retained fetch lines plus two hit-only sequential offers; tag-first cache service and two lifetime owners.
 // Demand classification may change until admission; accepted RAM identities
 // remain stable. A lookup miss goes straight to RAM: I/D coherence is fence.i's
 // D-cache clean (no D-cache probe). Fence suppresses delivery while all owed
@@ -50,20 +50,17 @@ module n2l_icache #(
 
 
     localparam int PAGE_LINE_LSB = n2l_pkg::SV32_PAGE_SHIFT - n2l_pkg::CACHE_LINE_OFFSET_W;
-    localparam int FETCH_LINES = 4;
-    // (codes 2 and 3 were the removed D-cache probe states; the remaining
-    // codes are unchanged for the sim-only monitors that decode them)
-    typedef enum logic [2:0] {
-        OWN_FREE     = 3'd0, OWN_LOOKUP = 3'd1,
-        OWN_WAIT_RAM = 3'd4, OWN_RAM    = 3'd5, OWN_RESPONSE = 3'd6, OWN_INSTALL = 3'd7
-    } t_fetch_owner_state;
-    typedef struct packed {
-        t_fetch_owner_state state;
-        logic speculative; // Original identity; promotion does not return this credit.
-        logic demand;
-        logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] line;
-        n2l_cache_pkg::t_cache_cl data;
-    } t_fetch_owner;
+    import n2l_cache_pkg::t_fetch_owner;
+    import n2l_cache_pkg::t_fetch_ahead;
+    import n2l_cache_pkg::t_fetch_inv_state;
+    import n2l_cache_pkg::OWN_FREE, n2l_cache_pkg::OWN_LOOKUP, n2l_cache_pkg::OWN_WAIT_RAM;
+    import n2l_cache_pkg::OWN_RAM, n2l_cache_pkg::OWN_RESPONSE, n2l_cache_pkg::OWN_INSTALL;
+    import n2l_cache_pkg::INV_IDLE, n2l_cache_pkg::INV_DRAIN, n2l_cache_pkg::INV_CLEAR;
+    localparam int FETCH_LINES = n2l_cache_pkg::FETCH_RETAINED_LINES;
+    localparam int SLOT_W = n2l_cache_pkg::FETCH_SLOT_W;
+    // Fixed product policy; the isolated retention-only measurement source
+    // disables these lookups without adding a product configuration port.
+    localparam int AHEAD_LOOKUPS = 2;
     t_fetch_owner owner_Q1H [0:1];
     t_fetch_owner next_owner [0:1];
     logic [1:0] owner_used, owner_demand, owner_promote, owner_match, owner_prefetch_match;
@@ -106,17 +103,26 @@ module n2l_icache #(
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] next_buf_line [0:FETCH_LINES-1];
     n2l_cache_pkg::t_cache_cl buf_data_Q1H [0:FETCH_LINES-1];
     n2l_cache_pkg::t_cache_cl next_buf_data [0:FETCH_LINES-1];
-    logic [1:0] buf_rank_Q1H [0:FETCH_LINES-1];
-    logic [1:0] next_buf_rank [0:FETCH_LINES-1];
+    logic [SLOT_W-1:0] buf_rank_Q1H [0:FETCH_LINES-1];
+    logic [SLOT_W-1:0] next_buf_rank [0:FETCH_LINES-1];
+    logic [SLOT_W-1:0] inserted_rank [0:FETCH_LINES-1];
+    logic [SLOT_W-1:0] transferred_rank [0:FETCH_LINES-1];
+    logic [FETCH_LINES-1:0] victim_candidate;
+    logic [FETCH_LINES-1:0] victim_older [0:FETCH_LINES-1];
+    logic [FETCH_LINES-1:0] insert_other_valid;
+    logic [1:0] insert_pair_count [0:3];
+    logic [2:0] insert_quad_count [0:1];
+    logic [SLOT_W-1:0] insert_cold_rank, insert_selected_rank;
+    logic [SLOT_W-1:0] transfer_selected_rank, touch_selected_rank;
     logic [FETCH_LINES-1:0] buf_hit;
     logic buf_hit_any;
-    logic [1:0] buf_hit_slot;
+    logic [SLOT_W-1:0] buf_hit_slot;
     logic buf_write, buf_write_slot_valid, buf_write_match, buf_write_prefetched;
-    logic [1:0] buf_write_slot;
+    logic [SLOT_W-1:0] buf_write_slot;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] buf_write_line;
     n2l_cache_pkg::t_cache_cl buf_write_data;
     logic buf_touch_valid;
-    logic [1:0] buf_touch_slot;
+    logic [SLOT_W-1:0] buf_touch_slot;
     // Last edge's qualified fetch: the deferred LRU touch and victim guard
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] last_fetch_line_Q1H;
     logic last_lookup_Q1H, last_consumed_Q1H, next_last_lookup_Q1H, next_last_consumed_Q1H;
@@ -124,9 +130,26 @@ module n2l_icache #(
     logic prefetch_wanted, prefetch_req_valid_Q1H, next_prefetch_req_valid_Q1H;
     logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] prefetch_candidate, prefetch_req_line_Q1H, prefetch_line_sel;
     logic prefetch_in_ram, prefetch_same_page, prefetch_in_buffer, prefetch_sel_valid;
-    typedef enum logic [1:0] {INV_IDLE, INV_DRAIN, INV_CLEAR} t_inv_state;
-    t_inv_state inv_state_Q1H, next_inv_state_Q1H;
+    t_fetch_inv_state inv_state_Q1H, next_inv_state_Q1H;
     logic owners_drained;
+
+    // Two registered offers, independent of retained LRU residency. Only one
+    // speculative lifetime owner can look them up; an extra miss is dropped
+    // unless the qualified demand has promoted it before the answer edge.
+    t_fetch_ahead ahead_Q1H [0:1], next_ahead [0:1];
+    logic ahead_issue, ahead_pick_valid, ahead_pick;
+    logic ahead_hit_any, ahead_hit_slot, ahead_hit_now, ahead_cancel_Q3H;
+    logic ahead_transfer_valid, ahead_transfer_slot;
+    logic ahead_transfer_first_Q1H, next_ahead_transfer_first;
+    logic [1:0] ahead_owed, ahead_transfer_done, ahead_transfers_remaining;
+    logic [1:0] ahead_hit, ahead_resident, ahead_owned;
+    logic ahead_origin_valid_Q1H, next_ahead_origin_valid;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] ahead_origin_Q1H, next_ahead_origin;
+    logic ahead_origin_capture, ahead_context_change;
+    logic ahead_context_pending_Q1H, next_ahead_context_pending;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] ahead_context_line_Q1H, next_ahead_context_line;
+    logic [n2l_pkg::CACHE_LINE_ADDR_W-1:0] ahead_origin_line;
+    logic retention_response, ahead_transfer;
 
     // The existing uncached word latch and service contract are unchanged.
     logic byp_pending_Q1H, byp_serves_fetch, byp_latch_valid_Q1H;
@@ -147,7 +170,7 @@ module n2l_icache #(
         buf_hit_slot = '0;
         for (int i = 0; i < FETCH_LINES; i++) begin
             buf_hit[i] = buf_valid_Q1H[i] && (buf_line_Q1H[i] == fetch_line);
-            if (buf_hit[i]) buf_hit_slot = 2'(i);
+            if (buf_hit[i]) buf_hit_slot = SLOT_W'(i);
         end
     end
     always_comb begin
@@ -156,10 +179,51 @@ module n2l_icache #(
             if (buf_valid_Q1H[i] && buf_line_Q1H[i] == prefetch_line_sel) prefetch_in_buffer = 1'b1;
         end
         for (int i = 0; i < 2; i++) begin
+            if (ahead_Q1H[i].valid && ahead_Q1H[i].line == prefetch_line_sel) prefetch_in_buffer = 1'b1;
             owner_prefetch_match[i] = owner_Q1H[i].state != OWN_FREE && owner_Q1H[i].line == prefetch_line_sel;
         end
     end
     assign buf_hit_any = |buf_hit;
+    always_comb begin
+        ahead_hit_slot = 1'b0;
+        ahead_pick_valid = 1'b0;
+        ahead_pick = 1'b0;
+        ahead_transfer_valid = 1'b0;
+        ahead_transfer_slot = 1'b0;
+        for (int i = 0; i < 2; i++) begin
+            ahead_hit[i] = ahead_Q1H[i].valid && ahead_Q1H[i].line == fetch_line;
+            if (ahead_hit[i]) ahead_hit_slot = 1'(i);
+            ahead_resident[i] = 1'b0;
+            ahead_owned[i] = 1'b0;
+            for (int b = 0; b < FETCH_LINES; b++) begin
+                ahead_resident[i] |= buf_valid_Q1H[b] && buf_line_Q1H[b] == ahead_Q1H[i].line;
+            end
+            for (int o = 0; o < 2; o++) begin
+                ahead_owned[i] |= owner_Q1H[o].state != OWN_FREE && owner_Q1H[o].line == ahead_Q1H[i].line;
+            end
+            if (ahead_Q1H[i].wanted && !ahead_Q1H[i].valid && !ahead_resident[i] &&
+                !ahead_owned[i] && !ahead_pick_valid) begin
+                ahead_pick_valid = 1'b1;
+                ahead_pick = 1'(i);
+            end
+            ahead_owed[i] = ahead_Q1H[i].valid && (ahead_Q1H[i].transfer ||
+                (last_consumed_Q1H && last_fetch_line_Q1H == ahead_Q1H[i].line));
+        end
+        ahead_transfer_valid = |ahead_owed;
+        // The older consumption inserts/touches first. A newer consumed slot
+        // cannot replace it merely because its fixed slot index is smaller.
+        ahead_transfer_slot = ahead_owed[ahead_transfer_first_Q1H] ?
+            ahead_transfer_first_Q1H : (ahead_owed[1] ? 1'b1 : 1'b0);
+    end
+    assign ahead_transfer_done = ahead_transfer ? (2'b01 << ahead_transfer_slot) : 2'b00;
+    assign ahead_transfers_remaining = ahead_owed & ~ahead_transfer_done;
+    assign next_ahead_transfer_first = ahead_transfer && (|ahead_transfers_remaining) ?
+        !ahead_transfer_slot : ahead_transfer_slot;
+    `N2A_DFF_RST(ahead_transfer_first_Q1H, next_ahead_transfer_first, clk, buffer_reset)
+    assign ahead_hit_any = |ahead_hit;
+    assign ahead_hit_now = answered_Q3H && pipe_hit_Q3H && owner_Q1H[iss_owner_Q3H].ahead;
+    assign ahead_cancel_Q3H = answered_Q3H && pipe_miss_Q3H &&
+        owner_Q1H[iss_owner_Q3H].ahead && !owner_promote[iss_owner_Q3H];
     assign answered_Q3H = iss_valid_Q3H && (pipe_hit_Q3H || pipe_miss_Q3H) &&
                           pipe_lu_op_Q3H != n2l_cache_pkg::CACHE_FILL_LU;
     assign demand_hit_now = !bypass && answered_Q3H && pipe_hit_Q3H &&
@@ -179,6 +243,9 @@ module n2l_icache #(
             if (buf_hit_any) begin
                 ready_Q101H = 1'b1;
                 instruction_Q101H = n2l_cache_pkg::cache_word_of_line(buf_data_Q1H[buf_hit_slot], fetch_word);
+            end else if (ahead_hit_any) begin
+                ready_Q101H = 1'b1;
+                instruction_Q101H = n2l_cache_pkg::cache_word_of_line(ahead_Q1H[ahead_hit_slot].data, fetch_word);
             end else if (answered_Q3H && pipe_hit_Q3H && (iss_line_Q3H == fetch_line)) begin
                 ready_Q101H = 1'b1;
                 instruction_Q101H = n2l_cache_pkg::cache_word_of_line(pipe_rd_line_Q3H, fetch_word);
@@ -216,7 +283,7 @@ module n2l_icache #(
     end
     assign demand_pending_Q1H = |owner_promote;
     assign prefetch_pending_Q1H = speculative_pending;
-    assign demand_need = fetch_lookup_Q100H && !buf_hit_any && !(|owner_match);
+    assign demand_need = fetch_lookup_Q100H && !buf_hit_any && !ahead_hit_any && !(|owner_match);
     assign demand_issue = !bypass && !invalidate && inv_state_Q1H == INV_IDLE && demand_need &&
                           free_owner_valid && cache_ready && (tq_free_count >= 2);
     assign prefetch_candidate = fetch_line + 1'b1;
@@ -232,18 +299,27 @@ module n2l_icache #(
         free_owner_valid && cache_ready && (tq_free_count >= 2);
     always_comb begin
         next_prefetch_req_valid_Q1H = prefetch_sel_valid && prefetch_in_ram && prefetch_same_page &&
-            !prefetch_in_buffer && !(|owner_prefetch_match) && !prefetch_issue;
+            !prefetch_in_buffer && !prefetch_issue;
+        for (int i = 0; i < 2; i++) begin
+            if (owner_prefetch_match[i] && !owner_Q1H[i].ahead) next_prefetch_req_valid_Q1H = 1'b0;
+        end
         if (invalidate || bypass || inv_state_Q1H != INV_IDLE) next_prefetch_req_valid_Q1H = 1'b0;
     end
     `N2A_DFF_RST(prefetch_req_valid_Q1H, next_prefetch_req_valid_Q1H, clk, rst)
     `N2A_DFF_RST_EN(prefetch_req_line_Q1H, prefetch_candidate, clk, prefetch_wanted, rst, '0)
+    assign ahead_issue = (AHEAD_LOOKUPS != 0) && !bypass && !invalidate && inv_state_Q1H == INV_IDLE &&
+        ahead_pick_valid && fetch_lookup_Q100H &&
+        (fetch_line == ahead_origin_Q1H || fetch_line == ahead_Q1H[0].line || fetch_line == ahead_Q1H[1].line) &&
+        !demand_need && !prefetch_issue && !speculative_pending &&
+        free_owner_valid && cache_ready && tq_free_count >= 2;
     always_comb begin
         core2cache_req = '0;
-        core2cache_req.valid = demand_issue || prefetch_issue;
+        core2cache_req.valid = demand_issue || prefetch_issue || ahead_issue;
         core2cache_req.opcode = n2l_cache_pkg::CACHE_RD_OP;
         core2cache_req.byte_en = 4'hf;
         core2cache_req.tag = demand_issue ? n2l_cache_pkg::CACHE_REQ_DEMAND : n2l_cache_pkg::CACHE_REQ_PREFETCH;
-        core2cache_req.address = demand_issue ? fetch_addr : {prefetch_line_sel, 4'b0000};
+        core2cache_req.address = demand_issue ? fetch_addr :
+            prefetch_issue ? {prefetch_line_sel, 4'b0000} : {ahead_Q1H[ahead_pick].line, 4'b0000};
     end
     logic next_iss_valid_Q2H;
     assign next_iss_valid_Q2H = core2cache_req.valid;
@@ -319,6 +395,7 @@ module n2l_icache #(
             if (owner_Q1H[i].state == OWN_INSTALL && cache2core_rsp.valid &&
                 owner_Q1H[i].line == cache2core_rsp.address[31:4]) next_owner[i].state = OWN_FREE;
         end
+        if (ahead_cancel_Q3H) next_owner[iss_owner_Q3H].state = OWN_FREE;
         if (answered_Q3H && pipe_hit_Q3H) next_owner[iss_owner_Q3H].state = OWN_FREE;
         if (ram_accept && !bypass) begin
             next_owner[line_req_id[0]].state = ram_resp_same_cycle ? OWN_RESPONSE : OWN_RAM;
@@ -332,12 +409,80 @@ module n2l_icache #(
         if (core2cache_req.valid) begin
             next_owner[free_owner] = '0;
             next_owner[free_owner].state = OWN_LOOKUP;
-            next_owner[free_owner].speculative = prefetch_issue;
+            next_owner[free_owner].speculative = prefetch_issue || ahead_issue;
+            next_owner[free_owner].ahead = ahead_issue;
             next_owner[free_owner].demand = demand_issue;
             next_owner[free_owner].line = core2cache_req.address[31:4];
         end
     end
     `N2A_DFF_ARRAY_RST_EN(owner_Q1H, next_owner, clk, 1'b1, rst)
+
+    // Demand admission provides early registered offers; consumption slides
+    // the two-line window. Repeated words in one line do not retry dropped
+    // misses or generate a completion-driven speculative chain.
+    assign ahead_origin_capture = demand_issue || last_consumed_Q1H || ahead_context_pending_Q1H;
+    assign ahead_origin_line = demand_issue ? fetch_line :
+        last_consumed_Q1H ? last_fetch_line_Q1H : ahead_context_line_Q1H;
+    assign ahead_context_change = ahead_origin_capture &&
+        (!ahead_origin_valid_Q1H || ahead_origin_line != ahead_origin_Q1H) &&
+        !(|ahead_transfers_remaining);
+    assign next_ahead_context_pending = ahead_origin_capture &&
+        (!ahead_origin_valid_Q1H || ahead_origin_line != ahead_origin_Q1H) && !ahead_context_change;
+    assign next_ahead_context_line = ahead_origin_line;
+    `N2A_DFF_RST(ahead_context_pending_Q1H, next_ahead_context_pending, clk, buffer_reset)
+    `N2A_DFF_RST(ahead_context_line_Q1H, next_ahead_context_line, clk, buffer_reset)
+    assign next_ahead_origin_valid = ahead_origin_valid_Q1H || ahead_context_change;
+    assign next_ahead_origin = ahead_context_change ? ahead_origin_line : ahead_origin_Q1H;
+    `N2A_DFF_RST(ahead_origin_valid_Q1H, next_ahead_origin_valid, clk, buffer_reset)
+    `N2A_DFF_RST(ahead_origin_Q1H, next_ahead_origin, clk, buffer_reset)
+    always_comb begin
+        for (int i = 0; i < 2; i++) begin
+            next_ahead[i] = ahead_Q1H[i];
+            if (ahead_issue && ahead_pick == 1'(i)) next_ahead[i].wanted = 1'b0;
+            if (ahead_Q1H[i].valid && last_consumed_Q1H && last_fetch_line_Q1H == ahead_Q1H[i].line)
+                next_ahead[i].transfer = 1'b1;
+            if (ahead_hit_now && iss_line_Q3H == ahead_Q1H[i].line) begin
+                next_ahead[i].valid = 1'b1;
+                next_ahead[i].data = pipe_rd_line_Q3H;
+            end
+            if (ahead_transfer && ahead_transfer_slot == 1'(i)) begin
+                next_ahead[i].valid = 1'b0;
+                next_ahead[i].transfer = 1'b0;
+            end
+            if (ahead_context_change) begin
+                next_ahead[i] = '0;
+                next_ahead[i].line = ahead_origin_line + n2l_pkg::CACHE_LINE_ADDR_W'(i + 1);
+                next_ahead[i].wanted =
+                    next_ahead[i].line[n2l_pkg::CACHE_LINE_ADDR_W-1:PAGE_LINE_LSB] ==
+                        ahead_origin_line[n2l_pkg::CACHE_LINE_ADDR_W-1:PAGE_LINE_LSB] &&
+                    n2l_pkg::mem_addr_in_region({next_ahead[i].line, 4'b0000},
+                        n2l_pkg::N2L_RAM_BASE_ADDR, n2l_pkg::RV_ADDR_W'(n2l_pkg::N2L_RAM_SIZE_BYTES));
+                // Keep a completed offer as the window moves forward. A hit
+                // answering on this edge belongs to the same physical line.
+                for (int j = 0; j < 2; j++) begin
+                    if (ahead_Q1H[j].valid && ahead_Q1H[j].line == next_ahead[i].line) begin
+                        next_ahead[i].valid = 1'b1;
+                        next_ahead[i].data = ahead_Q1H[j].data;
+                        next_ahead[i].wanted = 1'b0;
+                    end
+                end
+                if (ahead_hit_now && iss_line_Q3H == next_ahead[i].line) begin
+                    next_ahead[i].valid = 1'b1;
+                    next_ahead[i].data = pipe_rd_line_Q3H;
+                    next_ahead[i].wanted = 1'b0;
+                end
+            end
+            // An unconsumed offer may be cancelled by cache bypass; each
+            // consumed transfer remains owed until its own insertion, fence
+            // or reset, including when the other slot inserts first.
+            if (bypass) begin
+                next_ahead[i].wanted = 1'b0;
+                if (!next_ahead[i].transfer) next_ahead[i].valid = 1'b0;
+            end
+            if (invalidate || inv_state_Q1H != INV_IDLE) next_ahead[i] = '0;
+        end
+    end
+    `N2A_DFF_ARRAY_RST_EN(ahead_Q1H, next_ahead, clk, 1'b1, rst)
 
     // One insertion per edge, exact LRU by accepted instruction consumption.
     // All unconsumed insertions enter cold; refreshing a line preserves rank.
@@ -349,18 +494,38 @@ module n2l_icache #(
             last_hit[i] = last_lookup_Q1H && buf_valid_Q1H[i] && buf_line_Q1H[i] == last_fetch_line_Q1H;
         end
     end
+    // Compare registered ranks in parallel. Ties keep the original first-slot
+    // priority; the previous lookup is excluded before selecting the oldest.
+    generate
+        genvar victim_i, victim_j, insert_i;
+        for (victim_i = 0; victim_i < FETCH_LINES; victim_i++) begin : gen_victim
+            for (victim_j = 0; victim_j < FETCH_LINES; victim_j++) begin : gen_compare
+                if (victim_i == victim_j) begin : gen_self
+                    assign victim_older[victim_i][victim_j] = 1'b1;
+                end else if (victim_i < victim_j) begin : gen_later
+                    assign victim_older[victim_i][victim_j] = last_hit[victim_j] || buf_rank_Q1H[victim_i] >= buf_rank_Q1H[victim_j];
+                end else begin : gen_earlier
+                    assign victim_older[victim_i][victim_j] = last_hit[victim_j] || buf_rank_Q1H[victim_i] > buf_rank_Q1H[victim_j];
+                end
+            end
+            assign victim_candidate[victim_i] = !last_hit[victim_i] && (&victim_older[victim_i]);
+        end
+    endgenerate
     always_comb begin
-        buf_write = !bypass && inv_state_Q1H == INV_IDLE &&
-                    ((answered_Q3H && pipe_hit_Q3H) || fill_lands);
-        buf_write_line = fill_lands ? fill_line : iss_line_Q3H;
-        buf_write_data = fill_lands ? fill_lands_data : pipe_rd_line_Q3H;
-        buf_write_prefetched = fill_lands ? fill_is_prefetch : prefetch_hit_now;
+        retention_response = (answered_Q3H && pipe_hit_Q3H && !ahead_hit_now) || fill_lands;
+        buf_write = !bypass && inv_state_Q1H == INV_IDLE && (retention_response || ahead_transfer_valid);
+        buf_write_line = fill_lands ? fill_line :
+            retention_response ? iss_line_Q3H : ahead_Q1H[ahead_transfer_slot].line;
+        buf_write_data = fill_lands ? fill_lands_data :
+            retention_response ? pipe_rd_line_Q3H : ahead_Q1H[ahead_transfer_slot].data;
+        buf_write_prefetched = fill_lands ? fill_is_prefetch :
+            retention_response ? prefetch_hit_now : 1'b0;
         buf_write_slot = '0;
         buf_write_slot_valid = 1'b0;
         buf_write_match = 1'b0;
         for (int i = 0; i < FETCH_LINES; i++) begin
             if (buf_valid_Q1H[i] && buf_line_Q1H[i] == buf_write_line) begin
-                buf_write_slot = 2'(i);
+                buf_write_slot = SLOT_W'(i);
                 buf_write_slot_valid = 1'b1;
                 buf_write_match = 1'b1;
             end
@@ -368,15 +533,14 @@ module n2l_icache #(
         if (!buf_write_match) begin
             for (int i = 0; i < FETCH_LINES; i++) begin
                 if (!buf_valid_Q1H[i] && !buf_write_slot_valid) begin
-                    buf_write_slot = 2'(i);
+                    buf_write_slot = SLOT_W'(i);
                     buf_write_slot_valid = 1'b1;
                 end
             end
             if (!buf_write_slot_valid) begin
                 for (int i = 0; i < FETCH_LINES; i++) begin
-                    if (!last_hit[i] &&
-                        (!buf_write_slot_valid || buf_rank_Q1H[i] > buf_rank_Q1H[buf_write_slot])) begin
-                        buf_write_slot = 2'(i);
+                    if (victim_candidate[i]) begin
+                        buf_write_slot = SLOT_W'(i);
                         buf_write_slot_valid = 1'b1;
                     end
                 end
@@ -384,28 +548,58 @@ module n2l_icache #(
         end
         buf_write = buf_write && buf_write_slot_valid;
     end
+    assign ahead_transfer = buf_write && !retention_response && ahead_transfer_valid;
+    // Cold insertion counts only the other valid slots, using a balanced
+    // fixed-eight sum rather than an accumulator at a dynamic array index.
+    generate
+        for (insert_i = 0; insert_i < FETCH_LINES; insert_i++) begin : gen_insert_count
+            assign insert_other_valid[insert_i] = buf_valid_Q1H[insert_i] && buf_write_slot != SLOT_W'(insert_i);
+        end
+        for (insert_i = 0; insert_i < 4; insert_i++) begin : gen_insert_pair
+            assign insert_pair_count[insert_i] = 2'(insert_other_valid[2*insert_i]) + 2'(insert_other_valid[2*insert_i+1]);
+        end
+        for (insert_i = 0; insert_i < 2; insert_i++) begin : gen_insert_quad
+            assign insert_quad_count[insert_i] = 3'(insert_pair_count[2*insert_i]) + 3'(insert_pair_count[2*insert_i+1]);
+        end
+    endgenerate
+    assign insert_cold_rank = insert_quad_count[0] + insert_quad_count[1];
+    assign insert_selected_rank = buf_rank_Q1H[buf_write_slot];
     always_comb begin
         next_buf_valid = buf_valid_Q1H;
         next_buf_prefetched = buf_prefetched_Q1H;
         for (int i = 0; i < FETCH_LINES; i++) begin
             next_buf_line[i] = buf_line_Q1H[i];
             next_buf_data[i] = buf_data_Q1H[i];
-            next_buf_rank[i] = buf_rank_Q1H[i];
-        end
-        if (buf_write) begin
-            next_buf_line[buf_write_slot] = buf_write_line;
-            next_buf_data[buf_write_slot] = buf_write_data;
-            if (!buf_write_match) begin
-                next_buf_valid[buf_write_slot] = 1'b1;
-                next_buf_prefetched[buf_write_slot] = buf_write_prefetched;
-                next_buf_rank[buf_write_slot] = '0;
-                for (int i = 0; i < FETCH_LINES; i++) begin
-                    if (i != int'(buf_write_slot) && buf_valid_Q1H[i]) begin
-                        next_buf_rank[buf_write_slot] = next_buf_rank[buf_write_slot] + 1'b1;
-                        if (buf_valid_Q1H[buf_write_slot] && buf_rank_Q1H[i] > buf_rank_Q1H[buf_write_slot])
-                            next_buf_rank[i] = buf_rank_Q1H[i] - 1'b1;
-                    end
+            if (buf_write && buf_write_slot == SLOT_W'(i)) begin
+                next_buf_line[i] = buf_write_line;
+                next_buf_data[i] = buf_write_data;
+                if (!buf_write_match) begin
+                    next_buf_valid[i] = 1'b1;
+                    next_buf_prefetched[i] = buf_write_prefetched;
                 end
+            end
+            // All slots read the same immutable pre-insertion ranks.
+            inserted_rank[i] = buf_rank_Q1H[i];
+            if (buf_write && !buf_write_match) begin
+                if (buf_write_slot == SLOT_W'(i)) inserted_rank[i] = insert_cold_rank;
+                else if (buf_valid_Q1H[i] && buf_valid_Q1H[buf_write_slot] &&
+                         buf_rank_Q1H[i] > insert_selected_rank)
+                    inserted_rank[i] = buf_rank_Q1H[i] - 1'b1;
+            end
+        end
+        if (buf_touch_valid) next_buf_prefetched[buf_touch_slot] = 1'b0;
+    end
+    assign transfer_selected_rank = inserted_rank[buf_write_slot];
+    always_comb begin
+        // An owed consumption touches after its own insertion, before the
+        // newer previous-edge consumption. No iteration reads an array that
+        // another iteration in this stage has modified.
+        for (int i = 0; i < FETCH_LINES; i++) begin
+            transferred_rank[i] = inserted_rank[i];
+            if (ahead_transfer) begin
+                if (buf_write_slot == SLOT_W'(i)) transferred_rank[i] = '0;
+                else if (next_buf_valid[i] && inserted_rank[i] < transfer_selected_rank)
+                    transferred_rank[i] = inserted_rank[i] + 1'b1;
             end
         end
         buf_touch_valid = 1'b0;
@@ -413,18 +607,27 @@ module n2l_icache #(
         for (int i = 0; i < FETCH_LINES; i++) begin
             if (last_consumed_Q1H && last_hit[i]) begin
                 buf_touch_valid = 1'b1;
-                buf_touch_slot = 2'(i);
+                buf_touch_slot = SLOT_W'(i);
             end
         end
-        if (buf_touch_valid) begin
-            for (int i = 0; i < FETCH_LINES; i++) begin
-                if (i != int'(buf_touch_slot) && next_buf_valid[i] && next_buf_rank[i] < next_buf_rank[buf_touch_slot])
-                    next_buf_rank[i] = next_buf_rank[i] + 1'b1;
-            end
-            next_buf_rank[buf_touch_slot] = '0;
-            next_buf_prefetched[buf_touch_slot] = 1'b0;
+        if (ahead_transfer && last_consumed_Q1H && last_fetch_line_Q1H == buf_write_line) begin
+            buf_touch_valid = 1'b1;
+            buf_touch_slot = buf_write_slot;
         end
     end
+    assign touch_selected_rank = transferred_rank[buf_touch_slot];
+    always_comb begin
+        for (int i = 0; i < FETCH_LINES; i++) begin
+            next_buf_rank[i] = transferred_rank[i];
+            if (buf_touch_valid) begin
+                if (buf_touch_slot == SLOT_W'(i)) next_buf_rank[i] = '0;
+                else if (next_buf_valid[i] && transferred_rank[i] < touch_selected_rank)
+                    next_buf_rank[i] = transferred_rank[i] + 1'b1;
+            end
+        end
+    end
+    // A touch consumes the marker even when it follows an owed ahead touch.
+    // Kept with the insertion owner to give each next-state vector one writer.
     logic buffer_reset;
     assign buffer_reset = rst || invalidate;
     assign next_last_lookup_Q1H = !bypass && fetch_lookup_Q100H && inv_state_Q1H == INV_IDLE;
@@ -459,11 +662,11 @@ module n2l_icache #(
     `N2A_DFF_RST_VAL(inv_state_Q1H, next_inv_state_Q1H, clk, rst, INV_IDLE)
     assign clear_tags = inv_state_Q1H == INV_CLEAR;
     assign fetch_quiet = owners_drained && !ram_offer_held;
-    assign drained = owners_drained && !ram_offer_held && !byp_pending_Q1H && !demand_issue && !prefetch_issue && inv_state_Q1H == INV_IDLE;
+    assign drained = owners_drained && !ram_offer_held && !byp_pending_Q1H && !demand_issue && !prefetch_issue && !ahead_issue && inv_state_Q1H == INV_IDLE;
     logic next_has_lines_Q1H;
     assign next_has_lines_Q1H = clear_tags ? 1'b0 : (has_lines_Q1H || fill_lands);
     `N2A_DFF_RST(has_lines_Q1H, next_has_lines_Q1H, clk, rst)
-    assign any_valid = !bypass && (has_lines_Q1H || (|buf_valid_Q1H));
+    assign any_valid = !bypass && (has_lines_Q1H || (|buf_valid_Q1H) || ahead_hit_any);
 
     assign byp_hit   = bypass && byp_latch_valid_Q1H && (byp_latch_addr_Q1H == fetch_word_addr_Q100H);
     assign byp_issue = bypass && ram_accept;
@@ -496,6 +699,7 @@ module n2l_icache #(
         .rst              (rst),
         .clear            (clear_tags),
         .lu_kill_Q2H      (1'b0),
+        .i_lookup_cancel_Q3H (ahead_cancel_Q3H),
         .core2cache_req   (core2cache_req),
         .ready            (cache_ready),
         .tags_ready       (init_done),
@@ -578,6 +782,19 @@ module n2l_icache #(
             end
         end
     endgenerate
+    `N2A_ASSERT_ERROR(icache_extra_cancel_contract, clk, rst,
+        ahead_cancel_Q3H |-> (answered_Q3H && pipe_miss_Q3H &&
+            owner_Q1H[iss_owner_Q3H].state == OWN_LOOKUP &&
+            owner_Q1H[iss_owner_Q3H].line == iss_line_Q3H &&
+            iss_tag_Q3H == n2l_cache_pkg::CACHE_REQ_PREFETCH &&
+            owner_Q1H[iss_owner_Q3H].ahead && !owner_promote[iss_owner_Q3H] && !fill_request))
+    `N2A_ASSERT_ERROR(icache_extra_cancel_returns_owner_once, clk, rst,
+        $past(ahead_cancel_Q3H) |-> owner_Q1H[$past(iss_owner_Q3H)].state == OWN_FREE)
+    `N2A_ASSERT_ERROR(icache_extra_never_unpromoted_ram, clk, rst,
+        (line_req.valid && !bypass && owner_Q1H[line_req_id[0]].ahead) |->
+            owner_Q1H[line_req_id[0]].demand)
+    `N2A_ASSERT_ERROR(icache_ahead_unique, clk, rst,
+        (ahead_Q1H[0].valid && ahead_Q1H[1].valid) |-> ahead_Q1H[0].line != ahead_Q1H[1].line)
     `N2A_ASSERT_ERROR_KNOWN(icache_ready_known, clk, rst, ready_Q101H)
     `N2A_ASSERT_ERROR(icache_instruction_known_when_ready, clk, rst,
         (ready_Q101H && fetch_rd_en_Q100H) |-> !$isunknown(instruction_Q101H))

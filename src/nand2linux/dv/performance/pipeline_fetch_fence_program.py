@@ -5,15 +5,18 @@ BASE = 0x80000000
 
 
 def dirty_fence_program():
-    names = dict(fence=BASE+0x80,target=BASE+0x200,signature=BASE+0x3000)
+    names = dict(landing=BASE+0x80,fence=BASE+0x88,target=BASE+0x200,signature=BASE+0x3000)
     replacement = addi('a0','zero',42)
     words = li32('s0',names['target'])+li32('t0',replacement)
     names['store'] = BASE+4*len(words)
     words += [sw('t0','s0',0)]
     pc = BASE+4*len(words)
-    words += [jal('zero',names['fence']-pc)]
+    words += [jal('zero',names['landing']-pc)]
     names['main_end'] = BASE+4*len(words)
-    words += [0]*((names['fence']-BASE)//4-len(words))
+    words += [0]*((names['landing']-BASE)//4-len(words))
+    # Consume the cold landing line before fence reaches Execute, so the
+    # original memory-prefetch (not a dropped extra miss) is still owed.
+    words += [addi('zero','zero',0),addi('zero','zero',0)]
     words += [0x0000100f,jal('zero',names['target']-names['fence']-4)]
     words += [0]*((names['target']-BASE)//4-len(words))
     # Keep the main branch at offset14, away from the line-ending fallthrough

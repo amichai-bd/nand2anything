@@ -23,17 +23,17 @@ module n2l_perf_ifetch #(
     input  logic [27:0] fetch_line,
     input  logic [1:0] fetch_word,
     // retained buffer
-    input  logic [3:0] buf_valid,
-    input  logic [3:0] buf_prefetched,
+    input  logic [n2l_cache_pkg::FETCH_RETAINED_LINES-1:0] buf_valid,
+    input  logic [n2l_cache_pkg::FETCH_RETAINED_LINES-1:0] buf_prefetched,
     input  logic buf_hit_any,
-    input  logic [1:0] buf_hit_slot,
+    input  logic [n2l_cache_pkg::FETCH_SLOT_W-1:0] buf_hit_slot,
     input  logic buf_write,
-    input  logic [1:0] buf_write_slot,
+    input  logic [n2l_cache_pkg::FETCH_SLOT_W-1:0] buf_write_slot,
     input  logic buf_write_match,
     input  logic buf_write_prefetched,
     input  logic [27:0] buf_write_line,
     input  logic last_consumed,
-    input  logic [3:0] last_hit,
+    input  logic [n2l_cache_pkg::FETCH_RETAINED_LINES-1:0] last_hit,
     // owners and cache service
     input  logic [2:0] owner_state [2],
     input  logic [1:0] owner_speculative,
@@ -45,6 +45,8 @@ module n2l_perf_ifetch #(
     input  logic demand_need,
     input  logic demand_issue,
     input  logic prefetch_issue,
+    input  logic ahead_issue, ahead_hit, ahead_cancel, ahead_consumed, ahead_transfer,
+    input  logic [1:0] ahead_valid,
     input  logic demand_hit_now,
     input  logic prefetch_hit_now,
     input  logic demand_miss,
@@ -57,7 +59,8 @@ module n2l_perf_ifetch #(
 );
     localparam logic [2:0] OWN_FREE = 3'd0, OWN_LOOKUP = 3'd1, OWN_WAIT_RAM = 3'd4;
     logic consumed, insert, evict, prefetch_consumed, redirect_pending, redirect_first;
-    logic [3:0] used, words [4];
+    logic [n2l_cache_pkg::FETCH_RETAINED_LINES-1:0] used;
+    logic [3:0] words [n2l_cache_pkg::FETCH_RETAINED_LINES];
     logic [3:0] alloc_spec;   // monitor copy: owner allocated as a prefetch
     logic [2:0] prev_state [2];
     logic [1:0] prev_demand;
@@ -132,6 +135,16 @@ module n2l_perf_ifetch #(
         inc[32] = prefetch_miss;
         inc[33] = fetch_rd_en && !ready && !buf_hit_any;
     end
+    localparam int NA = 5;
+    localparam string AHEAD_NAMES [NA] = '{
+        "ahead.lookup", "ahead.hit", "ahead.drop_miss", "ahead.consumed", "ahead.to_retained"
+    };
+    logic [NA-1:0] ahead_inc;
+    assign ahead_inc = {ahead_transfer, ahead_consumed, ahead_cancel, ahead_hit, ahead_issue};
+    n2l_perf_bank #(.N(NA), .NAMES(AHEAD_NAMES)) u_ahead (
+        .clk, .en, .phase, .inc(ahead_inc), .dump, .fd);
+    n2l_perf_occupancy #(.NAME("ahead.lines"), .CAPACITY(2)) u_ahead_lines (
+        .clk, .en, .phase, .occupancy(32'($countones(ahead_valid))), .dump, .fd);
     n2l_perf_bank #(.N(NB), .NAMES(NAMES)) u_bank (.clk, .en, .phase, .inc, .dump, .fd);
 
     // Per-slot use and word coverage; the inserting delivery counts as a use.
@@ -173,9 +186,9 @@ module n2l_perf_ifetch #(
     n2l_perf_hist #(.NAME("ifetch.evict_words_used"), .BINS(5), .LOG2(1'b0)) u_words (
         .clk, .en, .phase, .valid(evict),
         .value(32'($countones(words[buf_write_slot]))), .dump, .fd);
-    n2l_perf_hist #(.NAME("ifetch.hit_slot"), .BINS(4), .LOG2(1'b0)) u_slot (
+    n2l_perf_hist #(.NAME("ifetch.hit_slot"), .BINS(n2l_cache_pkg::FETCH_RETAINED_LINES), .LOG2(1'b0)) u_slot (
         .clk, .en, .phase, .valid(consumed && buf_hit_any), .value(32'(buf_hit_slot)), .dump, .fd);
-    n2l_perf_occupancy #(.NAME("ifetch.buf_lines"), .CAPACITY(4)) u_lines (
+    n2l_perf_occupancy #(.NAME("ifetch.buf_lines"), .CAPACITY(n2l_cache_pkg::FETCH_RETAINED_LINES)) u_lines (
         .clk, .en, .phase, .occupancy(32'($countones(buf_valid))), .dump, .fd);
     n2l_perf_occupancy #(.NAME("ic.owners"), .CAPACITY(2)) u_owners (
         .clk, .en, .phase,

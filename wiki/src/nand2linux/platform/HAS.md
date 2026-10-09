@@ -394,10 +394,14 @@ byte masks and merge ordering belong to cache/TQ logic. The
 distinguishes two read edges, admission waits, data response and the ending
 WB retirement edge.
 
-The instruction fetch buffer retains four physical cache lines across branches,
+The instruction fetch buffer retains eight physical cache lines across branches,
 with exact consumption-based LRU and protection for the current qualified line.
-Prefetch is limited to one sequential line ahead of consumed instructions, within
-the same page/RAM window. Demand precedes new speculative work; accepted memory
+Two separate registered sequential ahead slots hide the unchanged two-cycle
+L1 lookup. Additional offers stay in the same translated page/RAM window and
+are L1-hit-only: an unpromoted miss returns its owner and I-TQ credit without
+memory traffic. A matching qualified demand takes priority over cancellation.
+The original consumption-triggered next-line memory-prefetch policy remains
+limited to one sequential line, within the same page/RAM window. Demand precedes new speculative work; accepted memory
 transactions finish without preemption. The [platform MAS](MAS.md#retained-instruction-lines-and-refill-ownership)
 owns reservation, RAM admission, response and invalidation timing. A miss
 refills from RAM without probing the D-cache; `fence.i` cleans the D-cache

@@ -14,7 +14,7 @@ module n2l_pmon_icache_fixture #(
     output logic obs_prefetch_hit_done, obs_prefetch_fill_done,
     output logic [27:0] obs_prefetch_hit_line, obs_prefetch_fill_line,
     output logic obs_buffer_write, obs_buffer_prefetched,
-    output logic [1:0] obs_buffer_slot,
+    output logic [n2l_cache_pkg::FETCH_SLOT_W-1:0] obs_buffer_slot,
     output logic [27:0] obs_buffer_line,
     output logic obs_data_write_en,
     output logic [ICACHE_SET_ADRS_WIDTH+ICACHE_WAY_WIDTH-1:0] obs_data_write_address,
@@ -40,12 +40,18 @@ module n2l_pmon_icache_fixture #(
     output logic [31:0] obs_accept_address,
     output logic [2:0] obs_accept_tag,
     output logic obs_hit, obs_miss,
+    output logic obs_ahead_issue, obs_ahead_cancel, obs_fill_lands,
+    output logic [27:0] obs_fill_line,
+    output logic [1:0] obs_ahead_valid,
+    output logic [2:0] obs_owner_state [0:1],
+    output logic [1:0] obs_owner_ahead, obs_owner_demand,
+    output logic [27:0] obs_owner_line [0:1],
     output logic [31:0] obs_word,
     output n2l_pkg::t_pmon_events pmon_events,
     output logic [2:0] queue_free,
     // Redirect-cone witness (test_pipeline_fetch_redirect CONE_FIELDS): the
     // buffer next state, its write/touch controls and the owner channel picks
-    output logic [111:0] obs_cone,
+    output logic [137:0] obs_cone,
     input  logic                             clk,
     input  logic                             rst,
     input  logic                             enable,
@@ -79,6 +85,17 @@ module n2l_pmon_icache_fixture #(
     output logic                             fetch_quiet
 );
     n2l_icache #(.SET_ADRS_WIDTH(ICACHE_SET_ADRS_WIDTH), .WAY_WIDTH(ICACHE_WAY_WIDTH)) dut (.ram_resp_same_cycle(1'b0), .*);
+    assign obs_fill_lands = dut.fill_lands;
+    assign obs_fill_line = dut.fill_line;
+    assign obs_ahead_issue = dut.ahead_issue;
+    assign obs_ahead_cancel = dut.ahead_cancel_Q3H;
+    assign obs_ahead_valid = {dut.ahead_Q1H[1].valid, dut.ahead_Q1H[0].valid};
+    for (genvar i = 0; i < 2; i++) begin : g_owner_observation
+        assign obs_owner_state[i] = dut.owner_Q1H[i].state;
+        assign obs_owner_ahead[i] = dut.owner_Q1H[i].ahead;
+        assign obs_owner_demand[i] = dut.owner_Q1H[i].demand;
+        assign obs_owner_line[i] = dut.owner_Q1H[i].line;
+    end
     assign obs_set_bits = 8'(ICACHE_SET_ADRS_WIDTH);
     assign obs_way_bits = 8'(ICACHE_WAY_WIDTH);
     assign obs_clear_tags = dut.clear_tags;
@@ -97,10 +114,11 @@ module n2l_pmon_icache_fixture #(
     assign obs_prefetch_fill_line = dut.cache2core_rsp.address[31:4];
     assign obs_buffer_write = dut.buffer_write;
     assign obs_buffer_prefetched = dut.buf_write_prefetched;
-    assign obs_buffer_slot = 2'(dut.buf_write_slot);
+    assign obs_buffer_slot = dut.buf_write_slot;
     assign obs_buffer_line = dut.buf_write_line;
     assign queue_free = dut.u_rv_cache_top.tq_free_count;
     assign obs_cone = {dut.next_buf_rank[0], dut.next_buf_rank[1], dut.next_buf_rank[2], dut.next_buf_rank[3],
+                       dut.next_buf_rank[4], dut.next_buf_rank[5], dut.next_buf_rank[6], dut.next_buf_rank[7],
                        dut.next_buf_valid, dut.next_buf_prefetched, dut.buf_write, dut.buf_write_slot,
                        dut.buf_write_line, dut.buf_touch_valid, dut.buf_touch_slot,
                        dut.response_pick_valid, dut.response_pick, dut.fill_line,

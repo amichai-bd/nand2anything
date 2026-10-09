@@ -107,7 +107,6 @@ TYPEDEF_INVENTORY: dict[str, tuple[str, ...]] = {
         't_tag', 't_set_address', 't_ways', 't_way_tags', 't_set_rd_rsp', 't_set_wr_req', 't_cl_wr_req',
         't_pipe_bus',
     ),
-    'src/nand2linux/rtl/ls/n2l_icache.sv': ('t_fetch_owner_state', 't_fetch_owner', 't_inv_state'),
     'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv': ('t_entry',),
     # nand2playground
     'src/nand2playground/rtl/c2c/n2p_c2c_link.sv': ('tx_state_t',),

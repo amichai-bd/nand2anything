@@ -17,7 +17,7 @@ META={'kind': 'cocotb', 'description': 'CPU software VGA text/font byte lanes an
 # The closure includes the UART host bridge sources, the shared host window (n2l_hostwin.sv right
 # after n2l_hostbridge.sv) and the JTAG keyboard sources (n2a_reset_sync.sv, n2a_jtag_keyboard.sv,
 # n2l_jtag_soc_lint.v) after n2l_soc.sv; the control carries their TIMESCALEMOD waiver pairs.
-CLOSURE_SHA = 'a67e2d9d3647aa135218ce3e855b33591b4aa0bb309d610ff6f8f4933d9b139d'
+CLOSURE_SHA = '80ba9b86079d2d8742fab49eca98170e9a50f470a3ae922e47dc5f0820cc708d'
 CONTROL_SHA='0ee7f971e1ab8df3c5ea159a30361183bf59e28cfee9ccb91cb3bc11aacdad5a'
 RUNTIME={'src/nand2linux/dv/input/software_console.py': 'ea5ced6ed7d6124c1c65a20c864f82b1a2f75f6ff4cb171a50358a283975d7e3', 'src/nand2linux/dv/input/software_console_driver.py': 'c248ed13f3f6647c286898803f352fd41247537d3b92636b1461f0ea48415903', 'src/nand2linux/dv/input/test_software_console.py': 'af1f829b778630c20961d0c6908f421061f8b2986eaebd2b0b371a651a4c500c', 'src/nand2linux/dv/input/ps2_model.py': '964f830c5f623db73be722f075e7c7a25286e91abd687e3a14f21d25f2f032bf', 'src/nand2linux/dv/input/ps2_bus_model.py': 'c4b4f3701b70c749dfec050dddf92731570ded1895a99e25d8d59592e9abc218', 'src/nand2linux/dv/platform/linux_driver.py': '3852771a0cc635aa3e16860b5a1f0f7f998076cc2b85130ea80a9c21ac42af0b', 'src/nand2linux/dv/platform/canonical_baremetal.py': 'b43ca7b677b82c2f289394623617aa789e57db0419238ca4f90cc15462aaff9e'}
 
