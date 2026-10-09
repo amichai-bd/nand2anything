@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -217,6 +218,10 @@ def fitted_resources(report: str, config: dict) -> dict:
             # block allocation.
             if row["M9Ks"].isdigit() and int(row["M9Ks"]) > 0:
                 memories.append(row)
+    return validate_resources(resources, memories, config)
+
+
+def validate_resources(resources: dict, memories: list, config: dict) -> dict:
     accounted = 0
     for requirement in config["ram_requirements"]:
         matches = [row for row in memories if requirement["name"] in row["Name"]]
@@ -252,6 +257,10 @@ def fitted_clocks(report: str, system_clock: str, config: dict) -> dict:
             if row["Clock Name"] in clocks:
                 raise RuntimeError("duplicate fitted clock")
             clocks[row["Clock Name"]] = row
+    return validate_clocks(clocks, system_clock, config)
+
+
+def validate_clocks(clocks: dict, system_clock: str, config: dict) -> dict:
     extra = {"vga_dac_clock"} if config["project"] == "n2m_de2_115" else set()
     if set(clocks) != {"reference", system_clock, "jtag_tck", SDRAM_CLOCK} | extra:
         raise RuntimeError(f"missing or unexpected fitted clocks: {sorted(clocks)}")
@@ -497,9 +506,7 @@ def verify_reports(output: Path, config: dict) -> dict:
         raise RuntimeError("ignored or incomplete SDC constraints report")
     resources = fitted_resources((reports / f"{project}.fit.rpt").read_text(encoding="latin-1"), config)
     ucp = (reports / "unconstrained.rpt").read_text(encoding="latin-1")
-    for category in ("Illegal Clocks", "Unconstrained Clocks", "Unconstrained Input Ports",
-                     "Unconstrained Input Port Paths", "Unconstrained Output Ports",
-                     "Unconstrained Output Port Paths"):
+    for category in UCP_CATEGORIES:
         values = re.search(r";\s*" + category + r"\s*;\s*(\d+)\s*;\s*(\d+)\s*;", ucp)
         if not values or values.groups() != ("0", "0"):
             raise RuntimeError(f"timing audit failed: {category}")
@@ -526,11 +533,13 @@ def verify_reports(output: Path, config: dict) -> dict:
         re.fullmatch(pattern, line) for pattern in config["reviewed_warnings"])]
     if unreviewed:
         raise RuntimeError("unreviewed Quartus warnings:\n" + "\n".join(unreviewed))
-    result = {"connectivity_warnings": connectivity,
+    result = {"schema": "n2m-fit-evidence/1", "project": project, "device": config["device"],
+              "ignored_constraints": 0, "unconstrained": {name: 0 for name in UCP_CATEGORIES},
+              "connectivity_warnings": connectivity,
               "minimum_slack_ns": min(float(entry[3]) for entry in entries),
               "clocks_ns": clocks,
-              "timing": [{"corner": corner, "check": kind, "clock": clock, "slack_ns": float(slack)}
-                         for corner, kind, clock, slack, _ in entries],
+              "timing": [{"corner": corner, "check": kind, "clock": clock, "slack_ns": float(slack), "tns_ns": float(tns)}
+                         for corner, kind, clock, slack, tns in entries],
               "fmax": fmax,
               "sdram_timing": sdram,
               "dac_timing": dac_timing(reports, config, system_clock),
@@ -538,8 +547,136 @@ def verify_reports(output: Path, config: dict) -> dict:
               "clock_relationships": clock_relationships,
               "resources": resources,
               "reviewed_warnings": sorted(set(warnings))}
+    validate_fit_evidence(result, config)
     (output / "evidence.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
+
+
+UCP_CATEGORIES = ("Illegal Clocks", "Unconstrained Clocks", "Unconstrained Input Ports",
+                  "Unconstrained Input Port Paths", "Unconstrained Output Ports", "Unconstrained Output Port Paths")
+EVIDENCE_FIELDS = {"schema", "project", "device", "ignored_constraints", "unconstrained",
+                   "connectivity_warnings", "minimum_slack_ns", "clocks_ns", "timing", "fmax",
+                   "sdram_timing", "dac_timing", "check_timing", "clock_relationships", "resources", "reviewed_warnings"}
+
+
+def require(condition: bool, detail: str) -> None:
+    if not condition:
+        raise ValueError("invalid transferred evidence: " + detail)
+
+
+def nonnegative(value) -> bool:
+    return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+
+def validate_fit_evidence(e: dict, config: dict) -> None:
+    """Check the existing report-gate result, not authenticity or reviewer approval."""
+    require(isinstance(e, dict) and set(e) == EVIDENCE_FIELDS, "schema fields")
+    require(e["schema"] == "n2m-fit-evidence/1" and e["project"] == config["project"] and
+            e["device"] == config["device"], "schema/board identity")
+    require(type(e["ignored_constraints"]) is int and e["ignored_constraints"] == 0, "ignored constraints")
+    require(e["unconstrained"] == dict.fromkeys(UCP_CATEGORIES, 0) and
+            all(type(v) is int for v in e["unconstrained"].values()), "unconstrained paths")
+    de2 = config["project"] == "n2m_de2_115"
+    expected_checks = {name: str(ALLOWED_CHECK_TIMING.get(name, 0)) for name in CHECK_TIMING_CATEGORIES}
+    if de2:
+        expected_checks["no_output_delay"] = "2"
+    require(e["check_timing"] == expected_checks, "check_timing findings")
+    clocks = e["clock_relationships"]
+    require(isinstance(clocks, dict) and all(isinstance(row, dict) and all(isinstance(v, str) for v in row.values())
+                                            for row in clocks.values()), "clock relationship fields")
+    system = [name for name in clocks if re.fullmatch(r"u_clock\|u_pll\|.+\|clk\[0\]", name)]
+    require(len(system) == 1, "system clock")
+    system = system[0]
+    validate_clocks(clocks, system, config)
+    require(set(e["clocks_ns"]) == set(clocks) and all(
+        math.isfinite(float(e["clocks_ns"][name])) and float(e["clocks_ns"][name]) == float(row["Period"])
+        for name, row in clocks.items()), "clock periods")
+    corners = set(config["timing_corners"])
+    required = {(c, k, system) for c in corners for k in ("Setup", "Hold", "Recovery", "Removal", "Minimum Pulse Width")}
+    required |= {(c, k, "jtag_tck") for c in corners for k in ("Setup", "Hold", "Minimum Pulse Width")}
+    required |= {(c, "Minimum Pulse Width", "reference") for c in corners}
+    required |= {(c, k, clock) for c in corners for k in ("Setup", "Hold")
+                 for clock in ({SDRAM_CLOCK, "vga_dac_clock"} if de2 else {SDRAM_CLOCK})}
+    observed = set()
+    require(isinstance(e["timing"], list) and bool(e["timing"]), "timing rows")
+    for row in e["timing"]:
+        require(set(row) == {"corner", "check", "clock", "slack_ns", "tns_ns"}, "timing row fields")
+        key = (row["corner"], row["check"], row["clock"])
+        require(key not in observed and key[0] in corners and key[2] in clocks and key[1] in
+                {"Setup", "Hold", "Recovery", "Removal", "Minimum Pulse Width"}, "timing coverage")
+        require(nonnegative(row["slack_ns"]) and type(row["tns_ns"]) in (int, float) and row["tns_ns"] == 0,
+                "negative/nonfinite slack or nonzero TNS")
+        observed.add(key)
+    require(required <= observed and nonnegative(e["minimum_slack_ns"]) and
+            e["minimum_slack_ns"] == min(row["slack_ns"] for row in e["timing"]), "timing minimum/coverage")
+    require(set(e["fmax"]) == corners, "Fmax corners")
+    for values in e["fmax"].values():
+        require(set(values) == {"fmax_mhz", "restricted_fmax_mhz"} and all(nonnegative(v) for v in values.values()) and
+                25 <= values["restricted_fmax_mhz"] <= values["fmax_mhz"], "Fmax below 25 MHz")
+    resources = e["resources"]
+    resource_names = {"Total logic elements", "Total registers", "M9Ks", "Total PLLs", "Embedded Multiplier 9-bit elements"}
+    require(set(resources) == resource_names | {"ram_summary"}, "resource fields")
+    for name in resource_names:
+        values = resources[name]
+        require(set(values) == {"used", "available", "remaining"} and all(type(v) is int and v >= 0 for v in values.values()) and
+                values["available"] > 0 and values["used"] + values["remaining"] == values["available"], "resource capacity")
+    require(resources["Total PLLs"]["used"] == 1, "PLL count")
+    memory_fields = {"Name", "Type", "Mode", "Clock Mode", "Port A Depth", "Port A Width", "M9Ks",
+                     "Port B Depth", "Port B Width", "Port A RDW Mode", "Mixed Width RDW Mode"}
+    require(isinstance(resources["ram_summary"], list) and all(isinstance(row, dict) and set(row) == memory_fields and
+            all(isinstance(v, str) for v in row.values()) for row in resources["ram_summary"]), "RAM summary fields")
+    validate_resources(dict(resources), resources["ram_summary"], config)
+    require(set(e["sdram_timing"]) == {"paths", "worst_margin_ns"}, "SDRAM fields")
+    expected_paths = {(c, d, k) for c in corners for d in ("read", "write") for k in ("setup", "hold")}
+    seen = set()
+    require(isinstance(e["sdram_timing"]["paths"], list), "SDRAM path list")
+    for row in e["sdram_timing"]["paths"]:
+        key = (row["corner"], row["direction"], row["check"])
+        require(key in expected_paths and key not in seen, "SDRAM coverage")
+        validate_path_summary(row)
+        read = row["direction"] == "read"
+        require(row["Launch Clock"] == (SDRAM_CLOCK if read else system) and
+                row["Latch Clock"] == (system if read else SDRAM_CLOCK), "SDRAM path clocks")
+        if read:
+            require(row["From Node"] in {f"DRAM_DQ[{i}]" for i in range(16)} and
+                    row["To Node"] in {config["sdram_capture"] + f"[{i}]" for i in range(16)}, "SDRAM read endpoints")
+        else:
+            require(row["From Node"].startswith(config["sdram_controller"]) and row["To Node"] in config["pins"] and
+                    row["To Node"].startswith("DRAM_") and row["To Node"] != SDRAM_CLOCK_PORT, "SDRAM write endpoints")
+        seen.add(key)
+    require(seen == expected_paths, "missing SDRAM paths")
+    worst = {f"{d}_{k}": min(p["slack_ns"] for p in e["sdram_timing"]["paths"] if p["direction"] == d and p["check"] == k)
+             for d in ("read", "write") for k in ("setup", "hold")}
+    require(e["sdram_timing"]["worst_margin_ns"] == worst, "SDRAM worst margins")
+    seen = set()
+    require(isinstance(e["dac_timing"], list), "DAC path list")
+    for row in e["dac_timing"]:
+        key = (row["corner"], row["check"])
+        require(de2 and key not in seen and key[0] in corners and key[1] in ("setup", "hold"), "DAC coverage")
+        validate_path_summary(row)
+        require(row["Launch Clock"] == system and row["Latch Clock"] == "vga_dac_clock" and
+                re.fullmatch(r"VGA_(?:[RGB]\[[0-7]\]|[HV]S)", row["To Node"]), "DAC path clocks/endpoints")
+        seen.add(key)
+    require(seen == ({(c, k) for c in corners for k in ("setup", "hold")} if de2 else set()), "missing DAC paths")
+    warnings = e["reviewed_warnings"]
+    require(isinstance(warnings, list) and all(isinstance(w, str) and (w == CONNECTIVITY_AGGREGATE or any(
+        re.fullmatch(pattern, w) for pattern in config["reviewed_warnings"])) for w in warnings), "unreviewed warning")
+    require(warnings == sorted(set(warnings)), "duplicate/unsorted warnings")
+    expected_connectivity = [dict(hierarchy=config["jtag_hierarchy"], port=p, type="Output", severity="Warning", details=CONNECTIVITY_DETAIL)
+                             for p in config["jtag_unused_outputs"]]
+    connectivity = e["connectivity_warnings"]
+    require(isinstance(connectivity, list) and
+            (not connectivity or sorted(connectivity, key=lambda r: r["port"]) == sorted(expected_connectivity, key=lambda r: r["port"])),
+            "connectivity warnings")
+    require(bool(connectivity) == (CONNECTIVITY_AGGREGATE in warnings), "connectivity aggregate")
+
+
+def validate_path_summary(row: dict) -> None:
+    expected = {"report", "corner", "check", "slack_ns", "From Node", "To Node", "Launch Clock", "Latch Clock", "Slack"}
+    require(set(row) == expected | ({"direction"} if "direction" in row else set()), "path fields")
+    require(isinstance(row["Slack"], str) and nonnegative(row["slack_ns"]) and float(row["Slack"]) == row["slack_ns"] and
+            all(isinstance(row[k], str) and row[k] for k in ("report", "From Node", "To Node", "Launch Clock", "Latch Clock")),
+            "path summary/margin")
 
 
 IDENTITY_FIELDS = {"schema", "project", "device", "source_sha", "quartus_version",
@@ -566,6 +703,21 @@ def validate_image_identity(sof: Path, *, project: str, device: str) -> dict:
         if (not path.is_file() or path.is_symlink() or
                 hashlib.sha256(path.read_bytes()).hexdigest() != identity[key]):
             raise ValueError(f"SOF identity/hash mismatch or missing transferred file: {path.name}")
+    try:
+        inputs = json.loads(sof.with_suffix(".inputs.json").read_text())
+        evidence = json.loads(sof.with_suffix(".evidence.json").read_text())
+        board = next(name for name, part in BOARD_DEVICES.items() if part == device)
+        config = load_config(ROOT, BOARD_CONFIGS[board])
+        require(isinstance(inputs, dict) and set(inputs) == {"config", "sha256"}, "input manifest fields")
+        # The board tool must run with the reviewed profile, not an unrelated
+        # checkout whose pins, constraints or warning policy differ from the fit.
+        require(json.dumps(inputs["config"], sort_keys=True) == json.dumps(config, sort_keys=True), "input board profile mismatch")
+        names = set(config["sources"] + config["headers"] + [config["settings"], config["constraints"]])
+        require(isinstance(inputs["sha256"], dict) and set(inputs["sha256"]) == names and all(
+            isinstance(v, str) and re.fullmatch(r"[0-9a-f]{64}", v) for v in inputs["sha256"].values()), "input source hashes")
+        validate_fit_evidence(evidence, config)
+    except (KeyError, TypeError, AttributeError, RuntimeError, StopIteration, OverflowError) as error:
+        raise ValueError(f"malformed transferred inputs/evidence: {error}") from error
     return identity
 
 
@@ -637,6 +789,8 @@ def main(argv=None) -> int:
         config = load_config(ROOT, args.config or BOARD_CONFIGS[args.board])
         if config["device"] != BOARD_DEVICES[args.board] or config["project"] != f"n2m_{args.board}":
             raise ValueError("manifest does not match selected board")
+        if config != load_config(ROOT, BOARD_CONFIGS[args.board]):
+            raise ValueError("manifest differs from the maintained board profile; update/review that profile first")
         output = ROOT / "workdir" / "quartus" / config["project"]
         parameters = " ".join(f"{k}={v}" for k, v in config["parameters"].items()) or "default parameters"
         print(f'{config["top"]}: {config["device"]}, {config["clock_hz"]} Hz, {parameters}, '

@@ -231,7 +231,27 @@ three 64-digit lowercase hex SHA256 values and nonblank tool version.
 Programming validates the selected board and all three file hashes before
 invoking the programmer. A missing, malformed, symlinked, incomplete or
 mismatched receipt/companion file is refused; the same receipt validation
-also runs on a dry run whenever a receipt exists. An inert plan can name a
+also runs on a dry run whenever a receipt exists.
+
+The inputs companion must be a JSON object with exactly `config` and `sha256`:
+`config` must equal the maintained selected-board profile used by this tool,
+and the digest map must cover every staged source, header, settings and
+constraints file exactly once with SHA256 values. Run the board tool from the
+reviewed profile checkout; an unrelated checkout or altered profile is refused.
+`--config` may locate an identical profile copy; a different profile must first
+be updated and reviewed in its owning configuration.
+
+The evidence companion uses `n2m-fit-evidence/1` and the selected project/device.
+It contains the existing report-gate results plus explicit zero ignored and
+unconstrained-path counts and each timing row's TNS. Validation requires the
+complete all-corner check/clock coverage, finite nonnegative margins and zero
+TNS, consistent minimum/worst margins, at least 25 MHz restricted Fmax,
+resource capacity and RAM accounting, exact forwarded-clock relationships,
+all required SDRAM/DAC paths, reviewed warnings and their connectivity details.
+Missing or contradictory evidence is refused even when its receipt hash matches.
+The same validator checks report-gate output before it is written. These are
+structural and semantic consistency checks; they do not authenticate the files,
+prove a fit was run, or automate independent reviewer approval. An inert plan can name a
 not-yet-built default image. This receipt is source identity, not an
 independent review verdict or physical wiring authorization.
 

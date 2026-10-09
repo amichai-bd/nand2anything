@@ -1,5 +1,6 @@
 """DE2-115 electrical/source contract and target/image refusal checks."""
 import contextlib
+import copy
 import hashlib
 import io
 import json
@@ -10,6 +11,9 @@ import unittest
 
 from src.nand2mario.tools import n2m_board as board, n2m_quartus as quartus
 from src.nand2mario.tools.tests.test_n2m_board import ROOT, top_ports, Args, CLOCKS, SYSTEM_CLOCK, sdram_report
+
+
+from src.nand2mario.tools.tests.sof_identity_fixture import companion_bytes, passing_evidence
 
 
 class De2Tests(unittest.TestCase):
@@ -94,7 +98,7 @@ class De2Tests(unittest.TestCase):
             (output / 'output_files').mkdir()
             sof = output / 'output_files/n2m_de2_115.sof'
             sof.write_bytes(b'example native image')
-            (output / 'evidence.json').write_text('{}\n')
+            (output / 'evidence.json').write_text(json.dumps(passing_evidence(self.config)))
             identity = quartus.image_identity(output, self.config, source_sha='a' * 40,
                                                quartus_version='Quartus test version')
             self.assertEqual(hashlib.sha256(sof.read_bytes()).hexdigest(), identity['sha256'])
@@ -110,7 +114,7 @@ class De2Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT / 'workdir') as directory:
             sof = Path(directory) / 'image.sof'
             sof.write_bytes(b'image')
-            inputs, evidence = b'{"inputs": "test only"}', b'{"evidence": "test only"}'
+            inputs, evidence = companion_bytes(self.config)
             sof.with_suffix('.inputs.json').write_bytes(inputs)
             sof.with_suffix('.evidence.json').write_bytes(evidence)
             identity = {'schema': 'n2m-sof/1', 'source_sha': 'a' * 40,
@@ -156,6 +160,56 @@ class De2Tests(unittest.TestCase):
                 path.write_bytes(original + b'corrupted')
                 refuse()
                 path.write_bytes(original)
+            original_inputs, original_evidence = inputs, evidence
+            cases = [('non-JSON inputs', b'not JSON', original_evidence), ('empty inputs', b'{}', original_evidence),
+                     ('non-JSON evidence', original_inputs, b'not JSON'), ('empty evidence', original_inputs, b'{}'),
+                     ('array inputs', b'[]', original_evidence), ('array evidence', original_inputs, b'[]')]
+            wrong_board, _ = companion_bytes(quartus.load_config(ROOT))
+            cases.append(('different board', wrong_board, original_evidence))
+            missing_hash = json.loads(original_inputs)
+            missing_hash['sha256'].pop(next(iter(missing_hash['sha256'])))
+            cases.append(('incomplete input hashes', json.dumps(missing_hash).encode(), original_evidence))
+            mutations = {
+                'missing timing': lambda e: e.pop('timing'),
+                'wrong evidence board': lambda e: e.update(device='10M50DAF484C7G'),
+                'negative minimum': lambda e: e.update(minimum_slack_ns=-5),
+                'nonfinite timing': lambda e: e['timing'][0].update(slack_ns=float('nan')),
+                'negative timing row': lambda e: e['timing'][0].update(slack_ns=-1),
+                'nonzero TNS': lambda e: e['timing'][0].update(tns_ns=-1),
+                'missing corner': lambda e: e['timing'].pop(),
+                'duplicate corner': lambda e: e['timing'].append(copy.deepcopy(e['timing'][0])),
+                'inconsistent minimum': lambda e: e.update(minimum_slack_ns=2),
+                'failed Fmax': lambda e: next(iter(e['fmax'].values())).update(restricted_fmax_mhz=24),
+                'resource overflow': lambda e: e['resources']['Total PLLs'].update(used=5, remaining=-1),
+                'missing RAM': lambda e: e['resources']['ram_summary'].pop(),
+                'wrong clock phase': lambda e: e['clock_relationships']['vga_dac_clock'].update(Rise='0'),
+                'unconstrained path': lambda e: e['unconstrained'].update({'Unconstrained Output Port Paths': 1}),
+                'ignored constraint': lambda e: e.update(ignored_constraints=1),
+                'timing finding': lambda e: e['check_timing'].update(no_clock='2'),
+                'missing SDRAM path': lambda e: e['sdram_timing']['paths'].pop(),
+                'negative SDRAM path': lambda e: e['sdram_timing']['paths'][0].update(slack_ns=-1, Slack='-1'),
+                'inconsistent SDRAM worst': lambda e: e['sdram_timing']['worst_margin_ns'].update(read_hold=0),
+                'missing DAC path': lambda e: e['dac_timing'].pop(),
+                'wrong DAC clock': lambda e: e['dac_timing'][0].update({'Latch Clock': 'sdram_clock'}),
+                'negative DAC path': lambda e: e['dac_timing'][0].update(slack_ns=-1, Slack='-1'),
+                'unknown warning': lambda e: e['reviewed_warnings'].append('Warning (99999): unreviewed'),
+                'connectivity mismatch': lambda e: e['reviewed_warnings'].append(quartus.CONNECTIVITY_AGGREGATE),
+            }
+            for label, mutate in mutations.items():
+                broken = json.loads(original_evidence)
+                mutate(broken)
+                cases.append((label, original_inputs, json.dumps(broken).encode()))
+            for label, broken_inputs, broken_evidence in cases:
+                with self.subTest(companion=label):
+                    sof.with_suffix('.inputs.json').write_bytes(broken_inputs)
+                    sof.with_suffix('.evidence.json').write_bytes(broken_evidence)
+                    receipt.write_text(json.dumps(dict(identity,
+                        inputs_sha256=hashlib.sha256(broken_inputs).hexdigest(),
+                        evidence_sha256=hashlib.sha256(broken_evidence).hexdigest())))
+                    refuse()
+            sof.with_suffix('.inputs.json').write_bytes(original_inputs)
+            sof.with_suffix('.evidence.json').write_bytes(original_evidence)
+            receipt.write_text(json.dumps(identity))
             args.board = 'de10_lite'
             refuse()
             args.board = 'de2_115'

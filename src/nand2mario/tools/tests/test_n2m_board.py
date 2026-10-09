@@ -184,7 +184,8 @@ class BoardToolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT / "workdir") as temporary:
             sof = Path(temporary) / "image.sof"
             sof.write_bytes(b"sof")
-            inputs, evidence = b'{"inputs": "example"}', b'{"result": "example"}'
+            from src.nand2mario.tools.tests.sof_identity_fixture import companion_bytes
+            inputs, evidence = companion_bytes(n2m_quartus.load_config(ROOT))
             sof.with_suffix(".inputs.json").write_bytes(inputs)
             sof.with_suffix(".evidence.json").write_bytes(evidence)
             sof.with_suffix(".json").write_text(json.dumps({
