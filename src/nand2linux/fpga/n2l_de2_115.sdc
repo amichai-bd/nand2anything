@@ -30,9 +30,10 @@ set_output_delay -clock sdram_clk -min -1.8 [get_ports {DRAM_ADDR[*] DRAM_BA[*] 
 set_input_delay -clock sdram_clk -max 7.0 [get_ports {DRAM_DQ[*]}]
 set_input_delay -clock sdram_clk -min 1.7 [get_ports {DRAM_DQ[*]}]
 
-# Only registered mailbox request sources have the aligned 40 ns budget.
-# The phase toggle/copy/counter, reset recovery and warm quiesce/pending
-# controls retain actual 10 ns paths: no clock-wide multicycle exception.
+# Request/view collections below inventory the real boot mailbox registers;
+# they receive NO multicycle exception. All request/view paths keep default
+# related-edge setup/hold timing. Mixed 100 MHz selectors and next-edge phase,
+# reset and warm controls retain their minimum 10 ns contract.
 set clk_cpu {u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]}
 set clk_mem {u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]}
 proc n2l_memory_required {collection description} {

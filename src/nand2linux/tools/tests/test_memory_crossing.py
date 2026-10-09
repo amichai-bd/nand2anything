@@ -104,12 +104,18 @@ class CrossingAdmission(unittest.TestCase):
     def test_sdc_relaxation_rejected(self):
         text=(ROOT/'src/nand2linux/fpga/n2l_de2_115.sdc').read_text()
         mutants=[text.replace('*u_crossing*request_q*','*u_crossing*'),
-                 text.replace('-setup -end 4','-setup -end 5'),
-                 text.replace('-hold -end 3','-hold -end 4'),
+                 text.replace('-setup -end 2','-setup -end 3'),
+                 text.replace('-setup -end 2','-setup -start 2'),
+                 text.replace('set_multicycle_path -setup -end 2 -from [get_clocks sdram_clk] -to $captures',''),
+                 text+'\nset_multicycle_path -setup -end 4 -from $qualified -to [get_clocks $clk_mem]\n',
+                 text+'\nset_multicycle_path -hold -end 3 -from $qualified -to [get_clocks $clk_mem]\n',
+                 text+'\nset_multicycle_path -setup -start 4 -from $views -to [get_clocks $clk_cpu]\n',
+                 text+'\nset_multicycle_path -hold -start 3 -from $views -to [get_clocks $clk_cpu]\n',
                  text+'\nset_multicycle_path -hold -end 1 -from [get_clocks sdram_clk] -to $captures\n',
                  text+'\nset_multicycle_path -setup -end 4 -from [get_clocks $clk_cpu] -to [get_clocks $clk_mem]\n',
                  text.replace('clk[1] u_n2l_de2_115_pll','clk[9] u_n2l_de2_115_pll')]
         for mutant in mutants:
+            self.assertNotEqual(mutant, text, 'negative must change actual SDC')
             with self.subTest(mutant=mutant[-90:]), self.assertRaises(AssertionError): check_sdc(mutant)
 
 

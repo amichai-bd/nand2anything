@@ -610,17 +610,13 @@ def request_cone_report(netlist, suffix='.g_mc_crossing.u_mc_crossing.cpu_reques
 def check_sdc(text, register_names=None):
     lines = [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith('#')]
     multicycles = [line for line in lines if line.startswith('set_multicycle_path')]
+    # The conservative MC50 candidate has no request/view multicycle. The
+    # inherited DQ setup exception is the only allowed multicycle; hold stays
+    # at the next-beat relationship. Keep mailbox collections inventoried.
     expected = {
-        'set_multicycle_path -setup -end 4 -from $qualified -to [get_clocks $clk_mem]',
-        'set_multicycle_path -hold -end 3 -from $qualified -to [get_clocks $clk_mem]',
-        'set_multicycle_path -setup -start 4 -from $views -to [get_clocks $clk_cpu]',
-        'set_multicycle_path -hold -start 3 -from $views -to [get_clocks $clk_cpu]',
         'set_multicycle_path -setup -end 2 -from [get_clocks sdram_clk] -to $captures',
     }
-    actual = {line for line in multicycles if any(v in line for v in
-              ('$qualified', '$views', '$captures'))}
-    assert actual == expected, actual
-    assert not any('hold' in line and ('sdram_clk' in line or 'dq_capture' in line) for line in multicycles)
+    assert len(multicycles) == 1 and set(multicycles) == expected, multicycles
     collections = dict(re.findall(r'set (qualified|views|captures) \[n2l_memory_required \[get_registers \{([^}]+)\}\]', text))
     assert collections == {
         'qualified': '*u_crossing*request_q*',
