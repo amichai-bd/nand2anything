@@ -102,11 +102,17 @@ class LinuxPathsTests(unittest.TestCase):
             targets = build.load_targets(ROOT/'src/nand2linux/cfg'/registry, ROOT)
             for name, target in targets.items():
                 with self.subTest(registry=registry, target=name):
+                    if name != 'n2l_perf_mem_dump':
+                        self.assertNotIn(PERF_MEM_DUMP_LINT, target.sources)
                     if (registry, name) in CACHED_UNIT_LINT_TARGETS:
                         self.assertEqual(target.sources[0], CACHED_UNIT_LINT)
                         first = 1
                         if name in PMON_CACHED_UNIT_TARGETS:
                             self.assertEqual(target.sources[1], PMON_CACHE_LINT)
+                            first = 2
+                        elif name == 'n2l_perf_mem_dump':
+                            self.assertEqual(target.sources[1], PERF_MEM_DUMP_LINT)
+                            self.assertEqual(target.sources.count(PERF_MEM_DUMP_LINT), 1)
                             first = 2
                         self.assertEqual(target.sources[first], 'src/nand2linux/rtl/core/n2l_pkg.sv')
                         self.assertEqual(target.sources.count(CACHED_UNIT_LINT), 1)
@@ -629,6 +635,7 @@ G5_TARGET_NAMES = (
 # cache-monitor control alone covers 10 D-cache composition diagnostics, 310 are covered by both
 # (strict inventory at 1ce8014, 0 uncovered).
 PMON_CACHE_LINT = 'src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v'
+PERF_MEM_DUMP_LINT = 'src/nand2linux/dv/performance/n2l_perf_mem_dump_lint.v'
 PMON_CACHED_UNIT_TARGETS = {
     # all three compose n2l_dcache_mc_fixture: the D-cache (cache-monitor waivers) over the
     # queued MC and its n2l_sdram_pkg (unit-control waivers)
@@ -657,7 +664,7 @@ CACHED_UNIT_LINT_TARGETS = tuple(('targets.json', t) for t in
                                   # strict inventory (#203)
                                   'n2l_mc_bounded_read_classes', 'n2l_mc_full_writeback_forward',
                                   'n2l_mc_mixed_classes', 'n2l_mc_partial_write_order',
-                                  'n2l_mc_queued_owners') + G5_TARGET_NAMES
+                                  'n2l_mc_queued_owners', 'n2l_perf_mem_dump') + G5_TARGET_NAMES
                                   + tuple(PMON_CACHED_UNIT_TARGETS))
 CACHED_UNIT_LINT_TARGET_NAMES = tuple(t for _, t in CACHED_UNIT_LINT_TARGETS)
 # Two exact -file patterns per exemption: the repository-relative path the native
