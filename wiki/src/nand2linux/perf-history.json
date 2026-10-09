@@ -278,6 +278,295 @@
     "ipc": 0.2189
    },
    "fast_record": null
+  },
+  {
+   "date": "2026-10-04",
+   "sha": "14b4684628cfbbb3e46ea3170545297d8a5457fb",
+   "pr": 127,
+   "change": "D-cache TQ admits from registered Q2 lookup",
+   "overlay": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+   "kernels": {
+    "ipc": {
+     "alu_ind": 0.9,
+     "alu_dep": 0.9,
+     "load0": 0.6364,
+     "load1": 0.7,
+     "load3": 0.7778,
+     "taken": 0.4545,
+     "untaken": 0.5556,
+     "direct": 0.5,
+     "indirect": 0.5,
+     "multiply": 0.5,
+     "divide": 0.1026,
+     "remain_op": 0.1026,
+     "alternating": 0.5455
+    },
+    "geomean": 0.4674
+   },
+   "donut_ideal": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616
+   },
+   "donut_soc": {
+    "cold_cycles": 545614,
+    "warm_cycles": 543171,
+    "retired": 242505,
+    "warm_ipc": 0.4465,
+    "warm_ms_25": 21.73,
+    "fps_25": 46.03,
+    "fps_12m5": 23.01
+   },
+   "store_miss": {
+    "ipc": {
+     "cold_zero": 0.3689,
+     "mixed_store": 0.3448,
+     "forward_load": 0.1509,
+     "cold_copy": 0.4017,
+     "hot_control": 0.4396
+    },
+    "cycles": 2826,
+    "retired": 960,
+    "ipc_total": 0.3397
+   },
+   "vipt": {
+    "cycles": 13191,
+    "retired": 2887,
+    "ipc": 0.2189
+   },
+   "fast_record": null
+  },
+  {
+   "date": "2026-10-05",
+   "sha": "2bad7420df9cb8c41376f7d3f55bae9ad451a22b",
+   "pr": 133,
+   "change": "Sv32 walker registers each PTE, own port",
+   "overlay": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+   "kernels": {
+    "ipc": {
+     "alu_ind": 0.9,
+     "alu_dep": 0.9,
+     "load0": 0.6364,
+     "load1": 0.7,
+     "load3": 0.7778,
+     "taken": 0.4545,
+     "untaken": 0.5556,
+     "direct": 0.5,
+     "indirect": 0.5,
+     "multiply": 0.5,
+     "divide": 0.1026,
+     "remain_op": 0.1026,
+     "alternating": 0.5455
+    },
+    "geomean": 0.4674
+   },
+   "donut_ideal": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616
+   },
+   "donut_soc": {
+    "cold_cycles": 545614,
+    "warm_cycles": 543171,
+    "retired": 242505,
+    "warm_ipc": 0.4465,
+    "warm_ms_25": 21.73,
+    "fps_25": 46.03,
+    "fps_12m5": 23.01
+   },
+   "store_miss": {
+    "ipc": {
+     "cold_zero": 0.3689,
+     "mixed_store": 0.3448,
+     "forward_load": 0.1509,
+     "cold_copy": 0.4017,
+     "hot_control": 0.4396
+    },
+    "cycles": 2826,
+    "retired": 960,
+    "ipc_total": 0.3397
+   },
+   "vipt": {
+    "cycles": 13312,
+    "retired": 2887,
+    "ipc": 0.2169
+   },
+   "fast_record": null
+  },
+  {
+   "date": "2026-10-05",
+   "sha": "fdb0e3a2ae31ce7a541f47ca07fcb01e5a084655",
+   "pr": 176,
+   "change": "Four pending store misses, early load forwarding",
+   "overlay": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+   "kernels": {
+    "ipc": {
+     "alu_ind": 0.9,
+     "alu_dep": 0.9,
+     "load0": 0.6364,
+     "load1": 0.7,
+     "load3": 0.7778,
+     "taken": 0.4545,
+     "untaken": 0.5556,
+     "direct": 0.5,
+     "indirect": 0.5,
+     "multiply": 0.5,
+     "divide": 0.1026,
+     "remain_op": 0.1026,
+     "alternating": 0.5455
+    },
+    "geomean": 0.4674
+   },
+   "donut_ideal": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616
+   },
+   "donut_soc": {
+    "cold_cycles": 545615,
+    "warm_cycles": 543171,
+    "retired": 242505,
+    "warm_ipc": 0.4465,
+    "warm_ms_25": 21.73,
+    "fps_25": 46.03,
+    "fps_12m5": 23.01
+   },
+   "store_miss": {
+    "ipc": {
+     "cold_zero": 0.6275,
+     "mixed_store": 0.4638,
+     "forward_load": 0.2703,
+     "cold_copy": 0.5363,
+     "hot_control": 0.4396
+    },
+    "cycles": 1947,
+    "retired": 960,
+    "ipc_total": 0.4931
+   },
+   "vipt": {
+    "cycles": 13272,
+    "retired": 2887,
+    "ipc": 0.2175
+   },
+   "fast_record": null
+  },
+  {
+   "date": "2026-10-06",
+   "sha": "e99a6c0482ab9366f0637ea9442d6eca0aaf9a20",
+   "pr": 161,
+   "change": "SoC at 25 MHz on DE2-115",
+   "overlay": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+   "kernels": {
+    "ipc": {
+     "alu_ind": 0.9,
+     "alu_dep": 0.9,
+     "load0": 0.6364,
+     "load1": 0.7,
+     "load3": 0.7778,
+     "taken": 0.4545,
+     "untaken": 0.5556,
+     "direct": 0.5,
+     "indirect": 0.5,
+     "multiply": 0.5,
+     "divide": 0.1026,
+     "remain_op": 0.1026,
+     "alternating": 0.5455
+    },
+    "geomean": 0.4674
+   },
+   "donut_ideal": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616
+   },
+   "donut_soc": {
+    "cold_cycles": 545615,
+    "warm_cycles": 543171,
+    "retired": 242505,
+    "warm_ipc": 0.4465,
+    "warm_ms_25": 21.73,
+    "fps_25": 46.03,
+    "fps_12m5": 23.01
+   },
+   "store_miss": {
+    "ipc": {
+     "cold_zero": 0.6275,
+     "mixed_store": 0.4638,
+     "forward_load": 0.2703,
+     "cold_copy": 0.5363,
+     "hot_control": 0.4396
+    },
+    "cycles": 1947,
+    "retired": 960,
+    "ipc_total": 0.4931
+   },
+   "vipt": {
+    "cycles": 13272,
+    "retired": 2887,
+    "ipc": 0.2175
+   },
+   "fast_record": null
+  },
+  {
+   "date": "2026-10-06",
+   "sha": "1294fe8be79329482a0d13992c1ea315097ff44e",
+   "pr": 224,
+   "change": "180-degree SDRAM clock, physical CL2 capture window",
+   "overlay": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+   "kernels": {
+    "ipc": {
+     "alu_ind": 0.9,
+     "alu_dep": 0.9,
+     "load0": 0.6364,
+     "load1": 0.7,
+     "load3": 0.7778,
+     "taken": 0.4545,
+     "untaken": 0.5556,
+     "direct": 0.5,
+     "indirect": 0.5,
+     "multiply": 0.5,
+     "divide": 0.1026,
+     "remain_op": 0.1026,
+     "alternating": 0.5455
+    },
+    "geomean": 0.4674
+   },
+   "donut_ideal": {
+    "cycles": 522896,
+    "retired": 241345,
+    "ipc": 0.4616
+   },
+   "donut_soc": {
+    "cold_cycles": 545615,
+    "warm_cycles": 543171,
+    "retired": 242505,
+    "warm_ipc": 0.4465,
+    "warm_ms_25": 21.73,
+    "fps_25": 46.03,
+    "fps_12m5": 23.01
+   },
+   "store_miss": {
+    "ipc": {
+     "cold_zero": 0.6275,
+     "mixed_store": 0.4638,
+     "forward_load": 0.2703,
+     "cold_copy": 0.5363,
+     "hot_control": 0.4396
+    },
+    "cycles": 1947,
+    "retired": 960,
+    "ipc_total": 0.4931
+   },
+   "vipt": {
+    "cycles": 13272,
+    "retired": 2887,
+    "ipc": 0.2175
+   },
+   "fast_record": {
+    "file": "2026-10-06-pr0224.json",
+    "fast_ipc": null,
+    "board_fps": 1.74
+   }
   }
  ]
 }
