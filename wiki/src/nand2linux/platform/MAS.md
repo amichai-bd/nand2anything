@@ -73,6 +73,10 @@ lines, fetch buffering and fence.i invalidation/drain. The data-cache miss hold
 and page-table retry interfaces belong to this pipeline; the older destination
 blocking-word adapter is not a substitute.
 
+The D-TQ fill-existence predicate reduces the ready-entry membership directly;
+the rotating winner selector independently chooses the entry to install. This
+keeps admission independent of priority encoding without changing fill order.
+
 ### Retained instruction lines and refill ownership
 
 The fetch adapter retains eight 16-byte physical lines across branches. A qualified

@@ -254,7 +254,8 @@ module n2l_dcache_tq (
     end
     always_comb begin
         enc_first_fill = '0;
-        fill_exists    = |first_fill;
+        // Existence is independent of the rotating winner selection.
+        fill_exists    = |fill_entries;
         for (int i = 0; i < n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY; i++)
             if (first_fill[i]) enc_first_fill = n2l_cache_pkg::t_cache_tq_id'(i);
     end
