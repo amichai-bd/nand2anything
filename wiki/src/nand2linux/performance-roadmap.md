@@ -1,5 +1,7 @@
 # nand2linux hardware performance roadmap
 
+Measured per-commit IPC and FPS: [interactive n2l performance dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/) (data: [perf-history](perf-history.md)).
+
 This page records owner-selected performance directions for the canonical
 nand2linux platform. It is a roadmap, not a claim that the proposed hardware
 exists. The [platform HAS](platform/HAS.md), [MAS](platform/MAS.md), and
