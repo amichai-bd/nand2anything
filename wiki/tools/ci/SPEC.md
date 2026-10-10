@@ -125,7 +125,7 @@ other 76 are excluded, each with its reason in `cfg/ci.json`:
 | --- | ---: |
 | needs a host C compiler | 22 |
 | needs Textual (only in the main checkout's dashboard venv) | 21 |
-| fails on `main` regardless of CI | 7 |
+| fails on `main` regardless of CI ([#519](https://github.com/amichai-bd/nand2anything/issues/519)) | 7 |
 | needs the RISC-V toolchain or `dtc` | 6 |
 | needs Verilator | 6 |
 | needs the pinned clang/lld | 4 |
