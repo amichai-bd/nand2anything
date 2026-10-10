@@ -14613,7 +14613,7 @@
   "wiki_dir": "wiki/src/nand2linux/rtl-diagram"
  },
  "render_identity_sha256": "6f84d603015064eb5cd95a61b4be37fc29b4817d159844341f17b3832bdbda51",
- "repository_head": "aa2fa5d1ce721b078fb342edb1c4cf870a1d28d8",
+ "repository_head": "aff876d5424af705aa2d4aa3a6ebd18fa92bb7be",
  "rtl_roots": [
   "src/nand2linux/rtl"
  ],
