@@ -49,3 +49,5 @@ the `level1` and longer levels. It does not replace the author's recorded
 local regression evidence or the independent review. It does not use hosted
 GitHub runners or third-party actions other than a SHA-pinned
 `actions/checkout`.
+
+This page is the product requirements for the `ci-gate` CI tool.
