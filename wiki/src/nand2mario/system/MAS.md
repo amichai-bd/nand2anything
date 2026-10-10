@@ -175,3 +175,11 @@ fact.
   and [its program](../../../../src/nand2mario/sw/system/sdram_boot.asm)
   (expanded by the image expander)
 - [Regression preparation](../../../../src/nand2mario/tools/system_regression.py)
+
+## Game qualification consumer
+
+The [licensed-game scenarios](../game-qualification.md) consume the existing
+system ports without an alternate system wrapper. The on-chip 32 KiB cartridge
+configuration holds each pinned ROM ONLY image. The test's native cocotb clock
+runs the unchanged 25 MHz timebase, and complete pixel streams are retained
+before host PNG encoding. No product state or pixel source is added for games.

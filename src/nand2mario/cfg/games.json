@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "catalog_source": "https://github.com/amichai-bd/nand2mario/blob/d35a51a83eacc871247278843b0b2dc770e587aa/tools/n2m/dependencies.json",
+  "reference": {
+    "tool": "PyBoy 2.7.0",
+    "frames": "351..440",
+    "palette": [
+      16777215,
+      11184810,
+      5592405,
+      0
+    ],
+    "meaning": "Independent software title frames; no gameplay correctness claim",
+    "mode": "DMG (cgb=False)"
+  },
+  "games": {
+    "max-pirate": {
+      "name": "Max Pirate v1.0",
+      "author": "Marcel Wehrstedt",
+      "source": "https://github.com/MWehrstedt/MaxPirate",
+      "release": "v1.0",
+      "commit": "2978cf7ce688e407e0e08490911b3055327178b8",
+      "url": "https://github.com/MWehrstedt/MaxPirate/releases/download/v1.0/maxpirate.gb",
+      "sha256": "ade748a976cc87d382cf538daf441a3545c324c81d5fcda1f89ec0511b227d7a",
+      "size": 32768,
+      "license": "MIT",
+      "cartridge": "ROM ONLY; the downloaded bytes read 0x0147 = 0x00, 0x0148 = 0x00 (32 KiB) and 0x0149 = 0x00 (no cartridge RAM), with a valid header checksum and Nintendo logo; DMG-only CGB flag 0x00",
+      "notices": {
+        "LICENSE": {
+          "url": "https://raw.githubusercontent.com/MWehrstedt/MaxPirate/2978cf7ce688e407e0e08490911b3055327178b8/LICENSE",
+          "sha256": "b99a54ec42dd687dfbabf2b948fb93a98dab952dbfb12a3ed3afbdc5af28930e",
+          "size": 1073
+        }
+      },
+      "title_sha256": [
+        "2d4e0f710769c497648c4278c2b3e1895b6df59c69ca053b5ab5bd71e56b1ac9",
+        "46e2096b907947368d310929303a04005b39c4a278e3a7de2225c355b4522694",
+        "bcd7b8c67c3a6923fdef1e4a97603c5205dcc1b5c3c07364803ab4782643da77"
+      ],
+      "scenario": [
+        [
+          "title",
+          0,
+          320
+        ],
+        [
+          "start",
+          128,
+          2
+        ],
+        [
+          "play",
+          0,
+          30
+        ],
+        [
+          "right",
+          1,
+          12
+        ],
+        [
+          "release",
+          0,
+          2
+        ]
+      ],
+      "credits": {
+        "art": "GibbonGL (GB Oracles assets, upstream credits)",
+        "art_license_source": "https://gibbongl.itch.io/gboracles-environment-pack",
+        "audio": "beatscribe",
+        "source": "https://github.com/MWehrstedt/MaxPirate/blob/2978cf7ce688e407e0e08490911b3055327178b8/Readme.md"
+      }
+    },
+    "square-fall": {
+      "name": "Square Fall v0.3",
+      "title": "SQUARE FALL",
+      "author": "bjorn_nah (Bjorn)",
+      "source": "https://github.com/bjorn-nah/square_fall",
+      "release": "v0.3",
+      "commit": "3da333bf3a7f41925b252a526ac903f7b99a5b99",
+      "url": "https://github.com/bjorn-nah/square_fall/releases/download/v0.3/square_fall_v03.gb",
+      "sha256": "ef69e75e1b9bb5fa021214dae68488c17fdccd817496f7a3d93e6054b8793d9b",
+      "size": 32768,
+      "license": "MIT",
+      "cartridge": "ROM ONLY; the downloaded bytes read 0x0147 = 0x00, 0x0148 = 0x00 (32 KiB) and 0x0149 = 0x00 (no cartridge RAM), with a valid header checksum and Nintendo logo; DMG-only CGB flag 0x00",
+      "redistribution": "Author release asset. The repository carried no LICENSE file at the release commit, so the pinned licence text is the later commit 2859cb7aeb9310cd3fd91b6048800efe4ef33446 that added it.",
+      "notices": {
+        "LICENSE": {
+          "url": "https://raw.githubusercontent.com/bjorn-nah/square_fall/2859cb7aeb9310cd3fd91b6048800efe4ef33446/LICENSE",
+          "sha256": "0b266ffae3fe5e5a9f49cdaed6cb848182d9146fb56f0f926025c37753bb49e5",
+          "size": 1062
+        }
+      },
+      "title_sha256": [
+        "05839c04acaab4eadb6f9d385d6251a56e091cbaf19b6f5bb444ff6b8fb1fa84"
+      ],
+      "scenario": [
+        [
+          "title",
+          0,
+          12
+        ],
+        [
+          "start",
+          128,
+          2
+        ],
+        [
+          "play",
+          0,
+          30
+        ],
+        [
+          "right",
+          1,
+          12
+        ],
+        [
+          "release",
+          0,
+          2
+        ]
+      ]
+    },
+    "unstoppable-knight": {
+      "name": "Unstoppable Knight 2.2.2",
+      "author": "Rafagars (Rafael Garcia)",
+      "source": "https://github.com/Rafagars/Unstoppable-Knight-GB",
+      "release": "2.2.2",
+      "commit": "47e1059ccce0d803317745461f66b16a754afd29",
+      "url": "https://github.com/Rafagars/Unstoppable-Knight-GB/releases/download/2.2.2/knight.gb",
+      "sha256": "191c7fad34e643ab5f1083cd8f1a0582a4cef2bfee068bf36e18805f8bc40aaf",
+      "size": 32768,
+      "license": "MIT",
+      "cartridge": "ROM ONLY; the downloaded bytes read 0x0147 = 0x00, 0x0148 = 0x00 (32 KiB) and 0x0149 = 0x00 (no cartridge RAM), with a valid header checksum and Nintendo logo; CGB flag 0x80 (CGB-enhanced, DMG-compatible)",
+      "notices": {
+        "LICENSE": {
+          "url": "https://raw.githubusercontent.com/Rafagars/Unstoppable-Knight-GB/47e1059ccce0d803317745461f66b16a754afd29/LICENSE",
+          "sha256": "73b86b8993214ea3499082d7a810ef18640eb9f19808ea751b9c91c835df66c0",
+          "size": 1070
+        }
+      },
+      "title_sha256": [
+        "f29a652620ccedffc702c349a21409b8d0e6474a5cdd3aa45520d0950d8a866f"
+      ],
+      "scenario": [
+        [
+          "title",
+          0,
+          12
+        ],
+        [
+          "start",
+          128,
+          2
+        ],
+        [
+          "play",
+          0,
+          55
+        ],
+        [
+          "right",
+          1,
+          12
+        ],
+        [
+          "release",
+          0,
+          2
+        ]
+      ],
+      "credits": {
+        "music": "Edited Twilight Drive from GB-Studio-Community-Assets",
+        "source": "https://github.com/Rafagars/Unstoppable-Knight-GB/blob/47e1059ccce0d803317745461f66b16a754afd29/README.md"
+      }
+    }
+  }
+}
