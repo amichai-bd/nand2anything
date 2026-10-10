@@ -35,6 +35,7 @@ comments and PRs. Keep it short; the study page holds the tables.
 | [#312](studies/312.md) | SDRAM and memory-controller clock domain | D6 |
 | [#354](studies/354.md) | Fetch-buffer capacity and registered fetch-ahead | D10 |
 | [#371](studies/371.md) | Eight retained vs fixed 8+2 after controller100 / MC25 | D10 |
+| [#362](studies/362.md) | Memory controller at 50 MHz (cancelled) | D11 |
 
 ## D1: fence.i owns I/D coherence; the I-miss D-cache probe is removed (2026-10-06)
 
@@ -261,3 +262,24 @@ comments and PRs. Keep it short; the study page holds the tables.
   board evidence are required; below the approximate 2% net target or material
   phase regression returns measured evidence to the owner before acceptance.
   Candidate execution and physical outcomes remain unmeasured.
+
+## D11: cancel the 50 MHz memory controller (2026-10-10)
+
+- **Question.** Step (c) of [D6](#d6-a-100-mhz-sdram-and-memory-controller-domain-with-a-32-bit-bus-2026-10-07):
+  with the controller and I/O already at 100 MHz (#361), is moving the MC and
+  the boot-DMA owner mux to a 50 MHz `CLOCK_50` domain worth a second clock
+  domain?
+- **Decision (owner, 2026-10-10).** No. Close #362 and PR #398 unmerged and
+  keep the branch `362-n2l-mc50-integration` for reference. The MC stays at
+  25 MHz.
+- **Expected.** The #312 model put the MC clock at a few points of Fast IPC
+  over step (b).
+- **Measured.** +2.79% Fast weighted IPC (0.5694 to 0.5853, main `d323791`
+  versus `7b3bb73`), which would fall to about +2% with the round-3 request
+  register. Three rounds of RTL fixes did not close timing. The best result
+  was Slow 85C setup -1.294 ns at `964026d`. Hold, recovery, removal and DQ
+  were positive throughout. `CLOCK_50` skew costs about 3.4 ns of each 10 ns
+  MC-to-controller path.
+- **Links.** [#362](https://github.com/amichai-bd/nand2anything/issues/362),
+  [PR #398](https://github.com/amichai-bd/nand2anything/pull/398),
+  [study](studies/362.md), [#465](https://github.com/amichai-bd/nand2anything/issues/465).
