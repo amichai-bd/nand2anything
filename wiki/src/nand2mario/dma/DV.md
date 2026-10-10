@@ -43,6 +43,14 @@ Checks, in order:
   blocking raised for bytes 40-89 (those read `$FF`, the others their
   bytes); the echo pages `$E3` and `$FF` (pages `$C3` and `$DF`); absent
   cartridge RAM page `$A0` (all `$FF`).
+- VRAM-source transfer (page `$91`, VRAM bus) with CPU traffic: WRAM takes a
+  write and reads it back, ROM and cartridge RAM are forwarded, `$8000`,
+  `$9FFF`, `$9100`, `$FE00` and `$FE9F` read `$FF` and their writes are dropped
+  (VRAM keeps its bytes); then 40 random accesses over both buses.
+- Echo-source transfer (`$E3` reads `$C3`, external bus) with traffic: WRAM
+  through both aliases reads `$FF` and a write is dropped; VRAM is served.
+- Mutation check: blocking every bus during the transfer fails the WRAM-source
+  traffic (VRAM read `$FF` where the model expects the written byte).
 - A register write after 50 bytes of a transfer restarts it: the write log
   follows the model (the first page's bytes up to the restart, then bytes
   0-159), the level is continuous until 160 ticks after the restart starts,

@@ -354,6 +354,41 @@ async def dma_contract(dut):
     for offset in range(40, 90):
         expected[offset] = OPEN_BUS
     compare_bytes(await b.oam_image(), bytes(expected), 'OAM after VRAM transfer with blocking')
+    # VRAM-source transfer (VRAM bus) with CPU traffic: the external bus
+    # (WRAM, ROM, cartridge RAM) and I/O are served; VRAM and OAM read
+    # open bus and drop writes (the models keep the old bytes).
+    async def vram_source_traffic():
+        await b.write(0xC010, 0x6B)
+        assert await b.read(0xC010) == 0x6B, 'WRAM served during a VRAM-source DMA'
+        assert await b.read(0x0123) == image[0x0123], 'ROM served during a VRAM-source DMA'
+        await b.read(0xA000)                      # cartridge RAM: forwarded (disabled, model open bus)
+        for address in (0x8000, 0x9FFF, 0x9100, 0xFE00, 0xFE9F):
+            assert await b.read(address) == OPEN_BUS, f'{address:04x} must read open bus during a VRAM-source DMA'
+            await b.write(address, 0xA5)          # dropped
+        for _ in range(40):
+            address = b.rng.choice((0xC000, 0xC0A0, 0xDFFF, 0x0100, 0x4000, 0xA000, 0x8000, 0x9FFF, 0xFE10, 0xFF80))
+            if b.rng.random() < 0.4 and address >= 0x8000:
+                await b.write(address, b.rng.randrange(256))
+            else:
+                await b.read(address)
+    vram_before = (await b.read(0x8000), await b.read(0x9FFF))
+    await run_transfer(b, 0x91, vram_source_traffic)
+    compare_bytes(await b.oam_image(), dm.transfer_image(b.memory, 0x91), 'OAM after VRAM transfer with CPU traffic')
+    assert (await b.read(0x8000), await b.read(0x9FFF)) == vram_before, 'VRAM writes during a VRAM-source DMA dropped'
+    assert await b.read(0xC010) == 0x6B
+
+    # Echo-source transfer ($E3 reads page $C3, external bus) with traffic:
+    # WRAM through both aliases is blocked, VRAM is served.
+    async def echo_source_traffic():
+        for address in (0xC300, 0xE300, 0xD000):
+            assert await b.read(address) == OPEN_BUS, f'{address:04x} must read open bus during an echo-source DMA'
+        await b.write(0xC320, 0x99)               # dropped
+        await b.write(0x8010, 0x77)
+        assert await b.read(0x8010) == 0x77, 'VRAM served during an echo-source DMA'
+    await run_transfer(b, 0xE3, echo_source_traffic)
+    compare_bytes(await b.oam_image(), dm.transfer_image(b.memory, 0xC3), 'OAM after echo transfer with CPU traffic')
+    assert await b.read(0xC320) == b.memory[0xC320], 'WRAM write during an external-bus DMA dropped'
+
     for page, source in ((0xE3, 0xC3), (0xFF, 0xDF)):
         await run_transfer(b, page)
         compare_bytes(await b.oam_image(), dm.transfer_image(b.memory, source), f'OAM after echo page {page:02x}')
