@@ -43,6 +43,46 @@ CONNECTIVITY = (f'; Port Connectivity Checks: "{JTAG_HIERARCHY}" ;\n' + CONNECTI
 AGGREGATE = "Warning (12241): 1 hierarchies have connectivity warnings - see the Connectivity Checks report folder"
 
 
+def warning_fixture(config):
+    """Synthetic diagnostics for the MAS board contract, with movable source lines."""
+    top = config["top"]
+    source = f"/staged/src/nand2doom/rtl/other/{top}.sv"
+    warnings = []
+    for item in config["reviewed_unused_objects"]:
+        warnings.append(f'Warning (10036): Verilog HDL or VHDL warning at {Path(item["source"]).name}(65): '
+                        f'object "{item["object"]}" assigned a value but never read File: '
+                        f'/staged/{item["source"]} Line: 65')
+    constants = {"DRAM_CKE": "VCC", "DRAM_CS_N": "GND"}
+    if config["board"] == "de2_115":
+        constants.update({"DRAM_DQM[2]": "VCC", "DRAM_DQM[3]": "VCC", "VGA_BLANK_N": "VCC", "VGA_SYNC_N": "GND"})
+        constants.update({f"HEX{h}[{i}]": "VCC" for h in range(8) for i in range(7)})
+        constants.update({f"LEDR[{i}]": "GND" for i in range(4, 18)})
+        constants.update({f"LEDG[{i}]": "GND" for i in range(9)})
+    warnings.extend([AGGREGATE, "Warning (13024): Output pins are stuck at VCC or GND"])
+    warnings.extend(f'Warning (13410): Pin "{pin}" is stuck at {value} File: {source} Line: 99'
+                    for pin, value in constants.items())
+    warnings.extend(["Warning (292013): Feature LogicLock is only available with a valid subscription license. "
+                     "You can purchase a software subscription to gain full access to this feature."])
+    pin = "VGA_CLK" if config["board"] == "de2_115" else "DRAM_CLK"
+    warnings.append(f'Warning (15064): PLL "{top}_clock:u_clock|altpll:u_pll|altpll_example:auto_generated|pll1" '
+                    f'output port clk[0] feeds output pin "{pin}~output" via non-dedicated routing -- '
+                    'jitter performance depends on switching rate of other design elements. Use PLL '
+                    'dedicated clock outputs to ensure jitter performance File: /staged/db/altpll_example.tdf Line: 31')
+    ports = [f"DRAM_DQ[{i}]" for i in range(16)]
+    ports += (["CLOCK_50", "UART_RX", "PS2_CLK", "PS2_DAT"] if config["board"] == "de2_115" else
+              ["MAX10_CLK1_50", "RESET_N", "UART_RXD", "PS2_CLK", "PS2_DAT"])
+    advisory = (f"Warning (169177): {len(ports)} pins must meet Intel FPGA requirements for 3.3-, 3.0-, and 2.5-V "
+                f"interfaces. For more information, refer to AN 447: Interfacing {config['family']} Devices "
+                "with 3.3/3.0/2.5-V LVTTL/LVCMOS I/O Systems.")
+    warnings.append(advisory)
+    details = []
+    for pin in ports:
+        standard = "3.3 V SCHMITT TRIGGER" if pin == "RESET_N" else "3.3-V LVTTL"
+        details.append(f"    Info (169178): Pin {pin} uses I/O standard {standard} at {config['pins'][pin]} "
+                       f"File: {source} Line: 123")
+    return warnings, advisory + "\n" + "\n".join(details) + "\n"
+
+
 def clocks_table(config):
     """The sanitized Clocks table for a board: one inverted row per forwarded pin."""
     if config["board"] == "de10_lite":
@@ -85,7 +125,7 @@ class QuartusTests(unittest.TestCase):
                 with patch.object(quartus, "ROOT", self.root), \
                         patch.object(quartus, "load_config", return_value=config), \
                         patch.object(quartus, "stage"), patch.object(quartus, "run") as run, \
-                        patch.object(quartus, "verify_reports", return_value={"minimum_slack_ns": 1}), \
+                        patch.object(quartus, "verify_reports", return_value={"minimum_slack_ns": 1, "warning_summary": {"occurrences": 0, "by_category": {}}}), \
                         patch.object(quartus.shutil, "which", return_value="/tools/quartus_sh"), \
                         contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(quartus.main(["--board", board]), 0)
@@ -144,7 +184,7 @@ class QuartusTests(unittest.TestCase):
         path = reports / f'{self.config["project"]}.map.rpt'
         path.write_text(CONNECTIVITY)
         log = self.output / "compile.log"
-        log.write_text(AGGREGATE + "\n")
+        log.write_text("\n".join(warning_fixture(self.config)[0]) + "\n")
         self.assertEqual(len(quartus.verify_reports(self.output, self.config)["connectivity_warnings"]), 21)
         for report, diagnostic in (("", AGGREGATE), (CONNECTIVITY, ""),
                                    (CONNECTIVITY, AGGREGATE + "\n" + AGGREGATE),
@@ -158,7 +198,7 @@ class QuartusTests(unittest.TestCase):
     def test_full_gate_rejects_malformed_rows_without_losing_table_ownership(self):
         reports = self.reports()
         path = reports / f'{self.config["project"]}.map.rpt'
-        (self.output / "compile.log").write_text(AGGREGATE + "\n")
+        (self.output / "compile.log").write_text("\n".join(warning_fixture(self.config)[0]) + "\n")
         path.write_text(CONNECTIVITY)
         self.assertEqual(len(quartus.verify_reports(self.output, self.config)["connectivity_warnings"]), 21)
         needle = next(line for line in CONNECTIVITY.splitlines() if line.startswith("; jtag_state_uir "))
@@ -173,14 +213,14 @@ class QuartusTests(unittest.TestCase):
         path.write_text(CONNECTIVITY)
         self.assertEqual(len(quartus.verify_reports(self.output, self.config)["connectivity_warnings"]), 21)
 
-    def test_btb_tag_ram_inference_matches_only_the_exact_node(self):
+    def test_removed_btb_pass_through_warning_is_never_reviewed(self):
         warning = ('Warning (276020): Inferred RAM node "n2d_system:u_system|n2d_rv32im_core:u_core|'
                    'n2d_if:u_if|g_btb.tag_q_rtl_0" from synchronous design logic.  Pass-through '
                    'logic has been added to match the read-during-write behavior of the original design.')
         for board in quartus.BOARDS:
             config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
-            matches = lambda line: any(re.fullmatch(pattern, line) for pattern in config["reviewed_warnings"])
-            self.assertTrue(matches(warning))
+            matches = lambda line: any(re.fullmatch(rule["pattern"], line) for rule in quartus.warning_rules(config))
+            self.assertFalse(matches(warning))
             for changed in (warning.replace("tag_q_rtl_0", "target_q_rtl_0"),
                             warning.replace("tag_q_rtl_0", "tag_q_rtl_1"),
                             warning.replace("u_if|g_btb", "u_if|g_ras"),
@@ -190,18 +230,204 @@ class QuartusTests(unittest.TestCase):
     def test_unused_reduction_warning_matches_only_exact_object_and_file(self):
         for board in quartus.BOARDS:
             config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
-            for module, obj in (("exe", "unused_base"), ("wb", "unused_wb"),
-                                ("if", "unused_update_bits"), ("muldiv", "unused_mul_full")):
+            for area, module, obj in (("core", "exe", "unused_base"), ("core", "wb", "unused_wb"),
+                                      ("core", "if", "unused_update_bits"), ("core", "muldiv", "unused_mul_full"),
+                                      ("ls", "dcache", "data_request_held_held_prev"),
+                                      ("ls", "dcache", "line_request_held_held_prev")):
                 warning = (f'Warning (10036): Verilog HDL or VHDL warning at n2d_{module}.sv(65): '
                            f'object "{obj}" assigned a value but never read File: '
-                           f'/staged/src/nand2doom/rtl/core/n2d_{module}.sv Line: 65')
-                matches = lambda line: any(re.fullmatch(pattern, line) for pattern in config["reviewed_warnings"])
-                self.assertTrue(matches(warning))
+                           f'/staged/src/nand2doom/rtl/{area}/n2d_{module}.sv Line: 65')
+                matches = lambda line: any(re.fullmatch(rule["pattern"], line) for rule in quartus.warning_rules(config))
+                expected = {"source": f"src/nand2doom/rtl/{area}/n2d_{module}.sv", "object": obj}
+                self.assertEqual(matches(warning), expected in config["reviewed_unused_objects"])
+                if expected not in config["reviewed_unused_objects"]:
+                    map_path = self.root / f"{board}.map.rpt"
+                    map_path.write_text("No connectivity diagnostics.\n")
+                    with self.assertRaisesRegex(RuntimeError, "unreviewed"):
+                        quartus.reviewed_warnings([warning], map_path, config, elaboration=True)
                 for changed in (warning.replace(obj, obj + "_other"),
-                                warning.replace("/core/", "/other/"),
+                                warning.replace(f"/{area}/", "/other/"),
                                 warning.replace("Warning", "Critical Warning", 1),
                                 warning.replace("never read", "read by multiple drivers")):
                     self.assertFalse(matches(changed), changed)
+
+    def test_warning_contract_counts_and_semantic_identities_on_both_boards(self):
+        for board, constants, electrical in (("de10_lite", 2, 21), ("de2_115", 85, 20)):
+            config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+            warnings, fit = warning_fixture(config)
+            reports = self.output / board
+            reports.mkdir(parents=True)
+            map_path, fit_path = reports / "test.map.rpt", reports / "test.fit.rpt"
+            map_path.write_text(CONNECTIVITY)
+            fit_path.write_text(fit)
+            result = quartus.reviewed_warnings(warnings, map_path, config, fit_report=fit_path)
+            summary = result["warning_summary"]
+            self.assertEqual(summary["occurrences"], constants + 5 + len(config["reviewed_unused_objects"]))
+            expected_codes = {"12241": 1, "292013": 1, "13024": 1, "13410": constants, "15064": 1, "169177": 1}
+            if config["reviewed_unused_objects"]:
+                expected_codes["10036"] = len(config["reviewed_unused_objects"])
+            self.assertEqual(summary["by_code"], expected_codes)
+            self.assertEqual(summary["by_category"]["constant_outputs"], constants + 1)
+            self.assertEqual(len(result["electrical_advisory"]), electrical)
+            self.assertEqual(len(result["connectivity_warnings"]), 21)
+            self.assertIn(f"{summary['occurrences']} reviewed warning occurrences", quartus.warning_summary_text(result))
+            # Neither absolute staging root nor harmless line movement is an identity.
+            moved = [line.replace("/staged/", "/new/root/").replace("(65)", "(876)")
+                     .replace("Line: 65", "Line: 876").replace("Line: 99", "Line: 1234") for line in warnings]
+            self.assertEqual(result, quartus.reviewed_warnings(moved, map_path, config, fit_report=fit_path))
+
+    def test_every_full_warning_identity_requires_its_exact_occurrence_count(self):
+        config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", "de2_115")
+        reports = self.reports(config)
+        map_path, fit_path = (reports / f'{config["project"]}.{kind}.rpt' for kind in ("map", "fit"))
+        warnings, _ = warning_fixture(config)
+        for index, warning in enumerate(warnings):
+            for kind, changed in (("missing", warnings[:index] + warnings[index + 1:]),
+                                  ("duplicate", warnings + [warning])):
+                with self.subTest(kind=kind, warning=warning), self.assertRaises(RuntimeError):
+                    quartus.reviewed_warnings(changed, map_path, config, fit_report=fit_path)
+        with self.assertRaises(RuntimeError):
+            quartus.reviewed_warnings([], map_path, config, fit_report=fit_path)
+
+    def test_warning_identity_changes_fail_even_with_unchanged_total(self):
+        config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", "de2_115")
+        reports = self.reports(config)
+        map_path, fit_path = (reports / f'{config["project"]}.{kind}.rpt' for kind in ("map", "fit"))
+        warnings, _ = warning_fixture(config)
+        text = "\n".join(warnings)
+        changes = [('Pin "HEX0[0]"', 'Pin "HEX0[1]"'), ('Pin "HEX0[0]"', 'Pin "DRAM_ADDR[0]"'),
+                   ('Pin "HEX0[0]" is stuck at VCC', 'Pin "HEX0[0]" is stuck at GND'),
+                   ('/other/n2d_de2_115.sv', '/other/another_board.sv'),
+                   ('"VGA_CLK~output"', '"DRAM_CLK~output"'),
+                   ('output port clk[0]', 'output port clk[1]'),
+                   ('/db/altpll_example.tdf', '/db/altpll_other.tdf'),
+                   ('Cyclone IV E Devices', 'MAX 10 Devices'),
+                   ('20 pins must meet', '19 pins must meet'),
+                   ('Warning (13410)', 'Critical Warning (13410)'),
+                   ('gain full access to this feature.', 'gain full access to another feature.')]
+        for old, new in changes:
+            self.assertIn(old, text)
+            with self.subTest(change=(old, new)), self.assertRaises(RuntimeError):
+                quartus.reviewed_warnings(text.replace(old, new, 1).splitlines(), map_path, config, fit_report=fit_path)
+
+    def test_electrical_advisory_requires_owned_complete_pin_pad_standard_details(self):
+        for board in quartus.BOARDS:
+            config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+            _, original = warning_fixture(config)
+            lines = original.splitlines()
+            first = lines[1]
+            changed = ["\n".join(lines[:-1]), original + first + "\n", original.replace('Pin DRAM_DQ[0]', 'Pin DRAM_DQ[1]', 1),
+                       original.replace('Pin DRAM_DQ[0]', 'Pin DRAM_ADDR[0]', 1),
+                       original.replace(f'at {config["pins"]["DRAM_DQ[0]"]} File:', 'at Z99 File:', 1),
+                       original.replace('I/O standard 3.3-V LVTTL', 'I/O standard 2.5 V', 1),
+                       original.replace('/rtl/other/', '/rtl/core/', 1),
+                       original.replace('Info (169178)', 'Warning (169178)', 1),
+                       original.replace('Info (169178)', 'Info (169178): bad', 1),
+                       "\n".join(lines[1:]), original + original,
+                       lines[0] + '\nInfo (1): unrelated\n' + '\n'.join(lines[1:]),
+                       original.replace('Devices with', 'Device with', 1)]
+            for text in changed:
+                with self.subTest(board=board, text=text), self.assertRaisesRegex(RuntimeError, 'electrical'):
+                    quartus.electrical_warnings(text, config)
+            result = quartus.electrical_warnings(original, config)
+            if board == "de10_lite":
+                reset = next(row for row in result if row["pin"] == "RESET_N")
+                self.assertEqual((reset["pad"], reset["io_standard"]), ("B8", "3.3 V SCHMITT TRIGGER"))
+
+    def test_full_gate_keeps_raw_order_and_detects_cross_log_duplicates(self):
+        reports = self.reports()
+        warnings, _ = warning_fixture(self.config)
+        original = (self.output / "compile.log").read_bytes()
+        result = quartus.verify_reports(self.output, self.config)
+        self.assertEqual(result["reviewed_warnings"], warnings)
+        self.assertEqual(result["warning_summary"]["occurrences"], len(warnings))
+        self.assertEqual((self.output / "compile.log").read_bytes(), original)
+        extra = next(line for line in warnings if '(292013)' in line)
+        (self.output / "audit.log").write_text(extra + "\n")
+        with self.assertRaisesRegex(RuntimeError, 'occurrence mismatch'):
+            quartus.verify_reports(self.output, self.config)
+        (self.output / "audit.log").write_text("Warning: malformed new diagnostic\n")
+        with self.assertRaisesRegex(RuntimeError, 'unreviewed'):
+            quartus.verify_reports(self.output, self.config)
+        (self.output / "audit.log").write_text("")
+        fit_path = reports / f'{self.config["project"]}.fit.rpt'
+        fit_path.write_text(fit_path.read_text().replace('at Y21 File:', 'at Z99 File:', 1))
+        with self.assertRaisesRegex(RuntimeError, 'electrical'):
+            quartus.verify_reports(self.output, self.config)
+
+    def test_elaboration_has_separate_bounded_frontend_contract(self):
+        self.elaboration(self.config)
+        map_path = self.output / "output_files" / f'{self.config["project"]}.map.rpt'
+        map_path.write_text("Analysis and elaboration, no connectivity diagnostics.\n")
+        self.assertEqual(quartus.verify_elaboration(self.output, self.config)["warning_summary"]["occurrences"], 0)
+        warnings, _ = warning_fixture(self.config)
+        for warning in warnings:
+            code = int(re.search(r'\((\d+)\)', warning)[1])
+            if code in (13024, 13410, 15064, 169177):
+                with self.subTest(code=code), self.assertRaisesRegex(RuntimeError, 'unreviewed'):
+                    quartus.reviewed_warnings([warning], map_path, self.config, elaboration=True)
+        license_warning = next(line for line in warnings if '(292013)' in line)
+        with self.assertRaisesRegex(RuntimeError, 'occurrence mismatch'):
+            quartus.reviewed_warnings([license_warning, license_warning], map_path, self.config, elaboration=True)
+        for unused in (line for line in warnings if '(10036)' in line):
+            with self.assertRaisesRegex(RuntimeError, 'unreviewed'):
+                quartus.reviewed_warnings([unused.replace('Line: 65', 'Line: 66')], map_path, self.config, elaboration=True)
+
+    def generated_fixture(self, entity="altpll_example"):
+        """Synthetic generated-file metadata, never vendor source content."""
+        reports = self.output / "output_files"
+        reports.mkdir(parents=True, exist_ok=True)
+        path = self.output / "db" / f"{entity}.tdf"
+        path.parent.mkdir(exist_ok=True)
+        family = entity.split("_")[0]
+        primitive = {"decode": "lpm_decode", "mux": "lpm_mux"}.get(family, family)
+        path.write_text(f'--{primitive} TEST_ONLY=1\nSUBDESIGN {entity}\n()\n')
+        map_path = reports / "generated.map.rpt"
+        row = f'; db/{entity}.tdf ; yes ; Auto-Generated Megafunction ; /staged/db/{entity}.tdf ; ;\n'
+        with map_path.open('a') as stream:
+            stream.write(row)
+        warning = (f'Warning (12125): Using design file db/{entity}.tdf, which is not specified as a design file '
+                   'for the current project, but contains definitions for 1 design units and 1 entities in project')
+        return warning, map_path, path
+
+    def test_generated_discovery_binds_file_identity_provenance_and_multiplicity(self):
+        warnings = []
+        for entity in ('altpll_example', 'altsyncram_example', 'decode_example', 'mux_example'):
+            warning, map_path, _ = self.generated_fixture(entity)
+            warnings.append(warning)
+        result = quartus.reviewed_warnings(warnings, map_path, self.config, elaboration=True)
+        self.assertEqual(result['warning_summary']['by_category']['generated_ip'], 4)
+        self.assertEqual(result['warning_summary']['by_code']['12125'], 4)
+        self.assertEqual({row['identity']['file'] for row in result['warning_summary']['identities'] if row['code'] == 12125},
+                         {'db/altpll_example.tdf', 'db/altsyncram_example.tdf', 'db/decode_example.tdf', 'db/mux_example.tdf'})
+        for extra in (warnings[0], warnings[0].replace('altpll_example', 'altpll_absent'),
+                      warnings[0].replace('altpll_example', 'other_example'),
+                      warnings[0].replace('1 design units', '2 design units')):
+            with self.subTest(extra=extra), self.assertRaises(RuntimeError):
+                quartus.reviewed_warnings(warnings + [extra], map_path, self.config, elaboration=True)
+        warning, _, _ = self.generated_fixture('altpll_second')
+        with self.assertRaisesRegex(RuntimeError, 'too many generated IP'):
+            quartus.reviewed_warnings(warnings + [warning], map_path, self.config, elaboration=True)
+
+    def test_generated_discovery_rejects_missing_or_misidentified_evidence(self):
+        warning, map_path, path = self.generated_fixture()
+        original_map, original_file = map_path.read_text(), path.read_text()
+        cases = [(original_map.replace('Auto-Generated Megafunction', 'User AHDL File'), original_file),
+                 (original_map.replace('; yes ;', '; no ;'), original_file),
+                 (original_map + original_map, original_file),
+                 (original_map.replace('/staged/db/', '/staged/elsewhere/'), original_file),
+                 (original_map, original_file.replace('SUBDESIGN altpll_example', 'SUBDESIGN altpll_other')),
+                 (original_map, original_file.replace('--altpll ', '--altsyncram ')),
+                 (original_map, '')]
+        for report, data in cases:
+            map_path.write_text(report)
+            path.write_text(data)
+            with self.subTest(report=report, data=data), self.assertRaisesRegex(RuntimeError, 'generated IP'):
+                quartus.reviewed_warnings([warning], map_path, self.config, elaboration=True)
+        map_path.write_text(original_map)
+        path.unlink()
+        with self.assertRaisesRegex(RuntimeError, 'generated IP'):
+            quartus.reviewed_warnings([warning], map_path, self.config, elaboration=True)
 
     def test_board_pins_cover_every_bit_once(self):
         expected = top_ports(ROOT / "src/nand2doom/rtl/other/n2d_de10_lite.sv")
@@ -285,7 +511,7 @@ class QuartusTests(unittest.TestCase):
                         4 if "u_dcache" in prefix else r["count"])
         expected = [de2_115_ram(r) for r in self.config["ram_requirements"]]
         self.assertEqual(config["ram_requirements"], expected)
-        self.assertEqual(sum(r["count"] * r["m9ks_each"] for r in expected), 314)
+        self.assertEqual(sum(r["count"] * r["m9ks_each"] for r in expected), 315)
         simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de2_115"]["sources"]
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
@@ -314,6 +540,7 @@ class QuartusTests(unittest.TestCase):
                      "set_global_assignment -name DEVICE EP4CE115F29C7",
                      "set_global_assignment -name TOP_LEVEL_ENTITY n2d_de2_115",
                      'set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"',
+                     'set_global_assignment -name VERILOG_MACRO "N2A_DISABLE_ASSERTIONS=1"',
                      'source "src/nand2doom/fpga/n2d_de2_115.qsf"',
                      'set_global_assignment -name SDC_FILE "src/nand2doom/fpga/n2d_de2_115.sdc"',
                      "set_location_assignment PIN_Y2 -to CLOCK_50",
@@ -392,7 +619,7 @@ class QuartusTests(unittest.TestCase):
                         patch.object(quartus, "load_config", return_value=config), \
                         patch.object(quartus, "stage") as stage, patch.object(quartus, "run") as run, \
                         patch.object(quartus, "verify_elaboration",
-                                     return_value={"reviewed_warnings": []}) as verify, \
+                                     return_value={"reviewed_warnings": [], "warning_summary": {"occurrences": 0, "by_category": {}}}) as verify, \
                         patch.object(quartus, "verify_reports") as full, \
                         patch.object(quartus.shutil, "which", return_value="/tools/quartus_sh"), \
                         contextlib.redirect_stdout(io.StringIO()):
@@ -425,14 +652,12 @@ class QuartusTests(unittest.TestCase):
         stage.assert_not_called()
 
     def test_elaboration_gate_accepts_success_and_reviewed_warnings_on_both_boards(self):
-        reviewed = ('Warning (10036): Verilog HDL or VHDL warning at n2d_wb.sv(40): object "unused_wb" '
-                    'assigned a value but never read File: /x/src/nand2doom/rtl/core/n2d_wb.sv Line: 40')
         for board in quartus.BOARDS:
             config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
-            self.elaboration(config, f"Info (1): ok\n{reviewed}\n{AGGREGATE}\n")
+            self.elaboration(config, f"Info (1): ok\n{AGGREGATE}\n")
             with self.subTest(board=board):
                 result = quartus.verify_elaboration(self.output, config)
-                self.assertEqual(result["reviewed_warnings"], sorted([reviewed, AGGREGATE]))
+                self.assertEqual(result["reviewed_warnings"], [AGGREGATE])
                 self.assertEqual(len(result["connectivity_warnings"]), 21)
                 self.assertTrue((self.output / "evidence.json").is_file())
 
@@ -484,6 +709,10 @@ class QuartusTests(unittest.TestCase):
         quartus.stage(ROOT, output, self.config)
         qsf = (output / f'{self.config["project"]}.qsf').read_text()
         self.assertIn('set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"', qsf)
+        self.assertIn('set_global_assignment -name VERILOG_MACRO "N2A_DISABLE_ASSERTIONS=1"', qsf)
+        registry = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())
+        for target in registry["targets"].values():
+            self.assertNotIn("N2A_DISABLE_ASSERTIONS", target.get("defines", []))
         # The PLL backend is selected by the source list, not a conditional.
         hardware = (output / "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv").read_text()
         self.assertIn("altpll #(", hardware)
@@ -626,7 +855,9 @@ class QuartusTests(unittest.TestCase):
                 fit.append(f'; {name} ; AUTO ; {mode} ; Single Clock ; '
                            f'{requirement["depth"]} ; {requirement["width"]} ; {port_b} ; '
                            f'{requirement["m9ks_each"]} ; {rdw} ; New data with NBE Read ;')
-        (reports / f'{config["project"]}.fit.rpt').write_text("\n".join(fit))
+        warnings, electrical = warning_fixture(config)
+        (reports / f'{config["project"]}.fit.rpt').write_text("\n".join(fit) + "\n" + electrical)
+        (reports / f'{config["project"]}.map.rpt').write_text(CONNECTIVITY)
         categories = ("Illegal Clocks", "Unconstrained Clocks", "Unconstrained Input Ports",
                       "Unconstrained Input Port Paths", "Unconstrained Output Ports",
                       "Unconstrained Output Port Paths")
@@ -650,7 +881,7 @@ class QuartusTests(unittest.TestCase):
             '; ; No virtual clock was found. ;\n')
         (reports / "ignored.rpt").write_text("-------------------\n; SDC Assignments ;\n"
                                              "-------------------\nNo constraints were ignored.\n")
-        (self.output / "compile.log").write_text("")
+        (self.output / "compile.log").write_text("\n".join(warnings) + "\n")
         (self.output / "audit.log").write_text("")
         return reports
 
@@ -658,11 +889,11 @@ class QuartusTests(unittest.TestCase):
         reports = self.reports()
         report = (reports / f'{self.config["project"]}.fit.rpt').read_text()
         result = quartus.fitted_resources(report, self.config)
-        self.assertEqual(result["M9Ks"]["remaining"], 14)
-        self.assertEqual(len(result["ram_summary"]), 15)
+        self.assertEqual(result["M9Ks"]["remaining"], 13)
+        self.assertEqual(len(result["ram_summary"]), 16)
         for bad in (report.replace("g_framebuffer[3].u_scan_ram", "missing_bank"),
                     report.replace("Total PLLs ; 1 / 4", "Total PLLs ; 0 / 4"),
-                    report.replace("168 / 182", "183 / 182"),
+                    report.replace("169 / 182", "183 / 182"),
                     report.replace("; 16384 ; 8 ;", "; 8192 ; 8 ;")):
             with self.assertRaises(RuntimeError):
                 quartus.fitted_resources(bad, self.config)
@@ -704,7 +935,7 @@ class QuartusTests(unittest.TestCase):
                 with self.subTest(name=name, row=bad_row), self.assertRaisesRegex(RuntimeError, "RAM timing/mode"):
                     quartus.fitted_resources(original.replace(row, bad_row), self.config)
             cells = row.split(";")
-            cells[7] = " 256 "  # Port B depth, including an otherwise unused single-port B.
+            cells[7] = " 257 "  # Wrong even for the 256-deep BTB; also reject unused single-port B.
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "RAM geometry"):
                 quartus.fitted_resources(original.replace(row, ";".join(cells)), self.config)
 
@@ -813,7 +1044,7 @@ class QuartusTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "timing slack"):
             quartus.verify_reports(self.output, self.config)
         timing.write_text(original)
-        (self.output / "compile.log").write_text("    Critical Warning (123): an unreviewed problem\n")
+        (self.output / "compile.log").write_text("\n".join(warning_fixture(self.config)[0]) + "\n    Critical Warning (123): an unreviewed problem\n")
         with self.assertRaisesRegex(RuntimeError, "unreviewed"):
             quartus.verify_reports(self.output, self.config)
         (self.output / "compile.log").write_text("")

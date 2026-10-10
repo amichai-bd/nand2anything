@@ -146,6 +146,10 @@ operation. **Assertion macros (`N2A_ASSERT*`) are exempt**: their conditions,
 properties, sampled-value functions and history expressions may stay inline.
 Their inclusion, sampling class and severity remain governed by the assertion
 contract below.
+The lint-only `N2A_UNUSED_BITS(NAME, BITS)` form also accepts explicit slices
+and concatenations for `BITS`: enumerating exactly the intentionally discarded
+bits is its contract. This exception adds no functional state or logic and
+does not relax named operands for register or memory forms.
 
 Non-assertion value/control arguments are plain signal names, named constants
 (including package-qualified constants), or literal constants. Do not put

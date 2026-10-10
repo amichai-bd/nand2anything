@@ -122,6 +122,34 @@ def load_config(root: Path, filename: str, board: str = BASE_BOARD) -> dict:
             any(not re.fullmatch(r"[a-z_]+", name) or port not in pins
                 for name, port in clocks.items())):
         raise ValueError("invalid board clock wiring")
+    warnings = config["reviewed_warnings"]
+    if (set(warnings) != {"constant_outputs", "pll_output", "electrical_pins", "logiclock_count"}
+            or not warnings["constant_outputs"] or not warnings["electrical_pins"]
+            or not set(warnings["constant_outputs"]) <= set(pins)
+            or set(warnings["constant_outputs"].values()) - {"VCC", "GND"}
+            or warnings["pll_output"] not in clocks.values()
+            or type(warnings["logiclock_count"]) is not int or warnings["logiclock_count"] != 1):
+        raise ValueError("invalid reviewed warning contract")
+    settings = (root / config["settings"]).read_text()
+    for pin, standard in warnings["electrical_pins"].items():
+        if pin not in pins or not isinstance(standard, str):
+            raise ValueError("invalid electrical advisory pin")
+        assigned = io_standard(config, pin)
+        if assigned is None:
+            matches = re.findall(r'set_instance_assignment -name IO_STANDARD "([^"\n]+)" -to '
+                                 + re.escape(pin) + r"$", settings, re.M)
+            assigned = matches[0] if len(matches) == 1 else None
+        if standard != assigned:
+            raise ValueError(f"electrical advisory standard disagrees with pin assignment: {pin}")
+    objects = config["reviewed_unused_objects"]
+    if (any(set(item) != {"source", "object"} or item["source"] not in config["sources"]
+            or not re.fullmatch(r"\w+", item["object"]) for item in objects)
+            or len({(item["source"], item["object"]) for item in objects}) != len(objects)):
+        raise ValueError("invalid reviewed unused object contract")
+    limits = config["reviewed_generated_ip_limits"]
+    if (set(limits) != {"altpll", "altsyncram", "decode", "mux"}
+            or any(type(limit) is not int or limit <= 0 for limit in limits.values())):
+        raise ValueError("invalid generated IP warning limits")
     return config
 
 
@@ -140,6 +168,9 @@ def stage(root: Path, output: Path, config: dict) -> None:
            f'set_global_assignment -name DEVICE {config["device"]}',
            f'set_global_assignment -name TOP_LEVEL_ENTITY {config["top"]}',
            'set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"',
+           # Quartus removes the assertions; omit their otherwise-unused history.
+           # Keep this existing opt-out local to hardware, never simulation.
+           'set_global_assignment -name VERILOG_MACRO "N2A_DISABLE_ASSERTIONS=1"',
            f'source "{config["settings"]}"',
            f'set_global_assignment -name SDC_FILE "{config["constraints"]}"']
     qsf += [f'set_global_assignment -name SYSTEMVERILOG_FILE "{name}"'
@@ -385,8 +416,113 @@ def connectivity_warnings(report: str, config: dict) -> list[dict]:
             for row in observed]
 
 
-def reviewed_warnings(warnings: list[str], map_report: Path, config: dict) -> list[dict]:
-    """Require every Quartus warning line to be reviewed; return connectivity rows."""
+def warning_rules(config: dict, *, elaboration: bool = False) -> list[dict]:
+    """Exact semantic identities and occurrence bounds, independent of line numbers."""
+    rules = []
+
+    def add(code, category, identity, pattern, count=1):
+        rules.append({"code": code, "category": category, "identity": identity,
+                      "pattern": rf"Warning \({code}\): " + pattern,
+                      "minimum": 0 if elaboration else count, "maximum": count})
+
+    for item in config["reviewed_unused_objects"]:
+        source, obj = item["source"], item["object"]
+        add(10036, "unused_rtl", item,
+            r"Verilog HDL or VHDL warning at " + re.escape(Path(source).name) +
+            r'\((?P<line>[0-9]+)\): object "' + re.escape(obj) +
+            r'" assigned a value but never read File: [^\r\n]+/' + re.escape(source) + r" Line: (?P=line)")
+    add(12241, "vendor_connectivity", {"hierarchy": config["reviewed_connectivity"]["hierarchy"]},
+        r"1 hierarchies have connectivity warnings - see the Connectivity Checks report folder")
+    contract = config["reviewed_warnings"]
+    add(292013, "tool_license", {"feature": "LogicLock"},
+        re.escape("Feature LogicLock is only available with a valid subscription license. "
+                  "You can purchase a software subscription to gain full access to this feature."),
+        1 if elaboration else contract["logiclock_count"])
+    if elaboration:
+        return rules
+    add(13024, "constant_outputs", {"summary": "VCC or GND"}, "Output pins are stuck at VCC or GND")
+    source = f'src/nand2doom/rtl/other/{config["top"]}.sv'
+    for pin, value in contract["constant_outputs"].items():
+        add(13410, "constant_outputs", {"source": source, "pin": pin, "value": value},
+            re.escape(f'Pin "{pin}" is stuck at {value}') +
+            r" File: [^\r\n]+/" + re.escape(source) + r" Line: [0-9]+")
+    add(15064, "board_clock_routing", {"pll": config["clock_module"], "output": "clk[0]",
+                                       "pin": contract["pll_output"]},
+        r'PLL "' + re.escape(config["clock_module"]) +
+        r':u_clock\|altpll:u_pll\|(?P<generated>altpll_[A-Za-z0-9]+):auto_generated\|pll1" '
+        r'output port clk\[0\] feeds output pin "' + re.escape(contract["pll_output"]) +
+        re.escape('~output" via non-dedicated routing -- jitter performance depends on switching rate '
+                  'of other design elements. Use PLL dedicated clock outputs to ensure jitter performance') +
+        r' File: [^\r\n]+/db/(?P=generated)\.tdf Line: [0-9]+')
+    count = len(contract["electrical_pins"])
+    add(169177, "electrical_advisory", {"family": config["family"], "pins": count},
+        re.escape(f"{count} pins must meet Intel FPGA requirements for 3.3-, 3.0-, and 2.5-V interfaces. "
+                  f"For more information, refer to AN 447: Interfacing {config['family']} Devices "
+                  "with 3.3/3.0/2.5-V LVTTL/LVCMOS I/O Systems."))
+    return rules
+
+
+def generated_warning(line: str, map_report: Path, config: dict) -> dict | None:
+    """Bind optional 12125 discovery to an actual generated, read design file."""
+    match = re.fullmatch(
+        r"Warning \(12125\): Using design file (?P<file>db/(?P<entity>(?P<family>altpll|altsyncram|decode|mux)_"
+        r"[A-Za-z0-9]+)\.tdf), which is not specified as a design file for the current project, "
+        r"but contains definitions for 1 design units and 1 entities in project", line)
+    if not match:
+        return None
+    filename, entity, family = match["file"], match["entity"], match["family"]
+    path = map_report.parent.parent / filename
+    rows = [[cell.strip() for cell in row.split(";")[1:-1]]
+            for row in map_report.read_text(encoding="latin-1").splitlines() if row.startswith(";")]
+    rows = [row for row in rows if row and row[0] == filename]
+    if (len(rows) != 1 or len(rows[0]) != 5 or rows[0][1:3] != ["yes", "Auto-Generated Megafunction"]
+            or not rows[0][3].endswith("/" + filename) or rows[0][4]
+            or path.is_symlink() or path.parent.is_symlink() or not path.is_file()):
+        raise RuntimeError(f"unreviewed generated IP evidence: {filename}")
+    text = path.read_text(encoding="latin-1")
+    primitive = {"decode": "lpm_decode", "mux": "lpm_mux"}.get(family, family)
+    if (not text.startswith("--" + primitive + " ") or
+            re.findall(r"^SUBDESIGN\s+(\w+)\s*$", text, re.M) != [entity]):
+        raise RuntimeError(f"unreviewed generated IP identity: {filename}")
+    return {"code": 12125, "category": "generated_ip", "identity": {"file": filename, "family": family},
+            "minimum": 0, "maximum": 1, "count": 1}
+
+
+def electrical_warnings(report: str, config: dict) -> list[dict]:
+    """Require the complete AN447 child set with exact ports, pads and standards."""
+    source = f'src/nand2doom/rtl/other/{config["top"]}.sv'
+    expected = {(pin, config["pins"][pin], standard) for pin, standard
+                in config["reviewed_warnings"]["electrical_pins"].items()}
+    summary = next(rule["pattern"] for rule in warning_rules(config) if rule["code"] == 169177)
+    summaries, observed, active = 0, [], False
+    for raw in report.splitlines():
+        line = raw.strip()
+        if re.search(r"\(169177\)", line):
+            if not re.fullmatch(summary, line):
+                raise RuntimeError("unreviewed electrical advisory summary")
+            summaries += 1
+            active = True
+        elif re.search(r"\(169178\)", line):
+            row = re.fullmatch(r"Info \(169178\): Pin (\w+(?:\[\d+\])?) uses I/O standard (.+?) at ([A-Z]+\d+)"
+                               r" File: [^\r\n]+/" + re.escape(source) + r" Line: [0-9]+", line)
+            if not active or not row:
+                raise RuntimeError("malformed or unowned electrical advisory detail")
+            pin, standard, pad = row.groups()
+            item = (pin, pad, standard)
+            if item not in expected or item in observed:
+                raise RuntimeError(f"unreviewed or duplicate electrical advisory pin: {item}")
+            observed.append(item)
+        else:
+            active = False
+    if summaries != 1 or set(observed) != expected:
+        raise RuntimeError("missing or incomplete electrical advisory pin set")
+    return [{"pin": pin, "pad": pad, "io_standard": standard, "source": source}
+            for pin, pad, standard in observed]
+
+
+def reviewed_warnings(warnings: list[str], map_report: Path, config: dict, *,
+                      elaboration: bool = False, fit_report: Path | None = None) -> dict:
+    """Fail closed on identity, multiplicity, completeness and supporting evidence."""
     connectivity = connectivity_warnings(map_report.read_text(encoding="latin-1"), config)
     aggregate = "Warning (12241): 1 hierarchies have connectivity warnings - see the Connectivity Checks report folder"
     aggregates = [line for line in warnings if line == aggregate]
@@ -394,11 +530,47 @@ def reviewed_warnings(warnings: list[str], map_report: Path, config: dict) -> li
         raise RuntimeError("missing or duplicate reviewed connectivity evidence")
     if connectivity and not aggregates:
         raise RuntimeError("connectivity warnings without their aggregate diagnostic")
-    unreviewed = [line for line in warnings if line != aggregate and not any(
-        re.fullmatch(pattern, line) for pattern in config.get("reviewed_warnings", []))]
-    if unreviewed:
-        raise RuntimeError("unreviewed Quartus warnings:\n" + "\n".join(unreviewed))
-    return connectivity
+    rules = warning_rules(config, elaboration=elaboration)
+    for rule in rules:
+        rule["count"] = 0
+    generated = {}
+    for line in warnings:
+        matches = [rule for rule in rules if re.fullmatch(rule["pattern"], line)]
+        if len(matches) == 1:
+            matches[0]["count"] += 1
+        else:
+            rule = generated_warning(line, map_report, config)
+            if rule is None:
+                raise RuntimeError("unreviewed Quartus warnings:\n" + line)
+            filename = rule["identity"]["file"]
+            if filename in generated:
+                raise RuntimeError(f"duplicate generated IP warning: {filename}")
+            generated[filename] = rule
+    for rule in rules:
+        if not rule["minimum"] <= rule["count"] <= rule["maximum"]:
+            raise RuntimeError(f"Quartus warning occurrence mismatch: {rule['code']} {rule['identity']}: "
+                               f"expected {rule['minimum']}..{rule['maximum']}, observed {rule['count']}")
+    for family, limit in config["reviewed_generated_ip_limits"].items():
+        count = sum(rule["identity"]["family"] == family for rule in generated.values())
+        if count > limit:
+            raise RuntimeError(f"too many generated IP warnings: {family} {count} > {limit}")
+    electrical = []
+    if not elaboration:
+        if fit_report is None:
+            raise RuntimeError("missing electrical advisory fitter evidence")
+        electrical = electrical_warnings(fit_report.read_text(encoding="latin-1"), config)
+    entries = [{key: value for key, value in rule.items() if key != "pattern"}
+               for rule in [*rules, *generated.values()]]
+    by_code, by_category = {}, {}
+    for rule in entries:
+        code = str(rule["code"])
+        by_code[code] = by_code.get(code, 0) + rule["count"]
+        category = rule["category"]
+        by_category[category] = by_category.get(category, 0) + rule["count"]
+    return {"connectivity_warnings": connectivity, "electrical_advisory": electrical,
+            "warning_summary": {"stage": "analysis_and_elaboration" if elaboration else "full_compile",
+                                "occurrences": len(warnings), "by_code": by_code,
+                                "by_category": by_category, "identities": entries}}
 
 
 def verify_reports(output: Path, config: dict) -> dict:
@@ -478,17 +650,18 @@ def verify_reports(output: Path, config: dict) -> dict:
     for log in ("compile.log", "audit.log"):
         for line in (output / log).read_text(encoding="latin-1").splitlines():
             line = line.strip()
-            if re.match(r"(?:Critical )?Warning \(", line):
+            if re.match(r"(?:Critical )?Warning\b", line):
                 warnings.append(line)
-    connectivity = reviewed_warnings(warnings, reports / f"{project}.map.rpt", config)
-    result = {"connectivity_warnings": connectivity, "minimum_slack_ns": min(float(entry[3]) for entry in entries), "clocks_ns": clocks,
+    audit = reviewed_warnings(warnings, reports / f"{project}.map.rpt", config,
+                              fit_report=reports / f"{project}.fit.rpt")
+    result = {**audit, "minimum_slack_ns": min(float(entry[3]) for entry in entries), "clocks_ns": clocks,
               "timing": [{"corner": corner, "check": kind, "clock": clock, "slack_ns": float(slack)}
                          for corner, kind, clock, slack, _ in entries],
               "check_timing": counts,
               "clock_relationships": clock_relationships,
               "sdram_timing": sdram,
               "resources": resources,
-              "reviewed_warnings": sorted(set(warnings))}
+              "reviewed_warnings": warnings}
     (output / "evidence.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
 
@@ -512,12 +685,20 @@ def verify_elaboration(output: Path, config: dict) -> dict:
     errors = [line for line in lines if re.match(r"(?:Critical )?Error \(", line)]
     if errors:
         raise RuntimeError("Quartus elaboration errors:\n" + "\n".join(errors))
-    warnings = [line for line in lines if re.match(r"(?:Critical )?Warning \(", line)]
-    connectivity = reviewed_warnings(warnings, output / "output_files" / f"{project}.map.rpt", config)
+    warnings = [line for line in lines if re.match(r"(?:Critical )?Warning\b", line)]
+    audit = reviewed_warnings(warnings, output / "output_files" / f"{project}.map.rpt", config,
+                              elaboration=True)
     result = {"board": config["board"], "top": config["top"], "stage": "analysis_and_elaboration",
-              "connectivity_warnings": connectivity, "reviewed_warnings": sorted(set(warnings))}
+              **audit, "reviewed_warnings": warnings}
     (output / "evidence.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
+
+
+def warning_summary_text(result: dict) -> str:
+    """A count-preserving summary; the raw diagnostics remain in their logs."""
+    summary = result["warning_summary"]
+    categories = ", ".join(f"{name}={count}" for name, count in summary["by_category"].items() if count)
+    return f"{summary['occurrences']} reviewed warning occurrences ({categories})"
 
 
 def record_launcher_child(sidecar: Path, process, timeout: int) -> None:
@@ -607,7 +788,7 @@ def main(argv=None) -> int:
                         r"\s*(?:Critical )?Error \(", line)])) from error
                 result = verify_elaboration(output, config)
             print(f'Quartus analysis and elaboration passed for {config["top"]}; '
-                  f'{len(result["reviewed_warnings"])} reviewed warnings; '
+                  f'{warning_summary_text(result)}; '
                   f'evidence {output.relative_to(ROOT)}')
             return 0
         with build_lock(ROOT, output):
@@ -621,8 +802,8 @@ def main(argv=None) -> int:
             sta = str(Path(executable).with_name("quartus_sta"))
             run([sta, "-t", "audit.tcl"], output, "audit.log", config["timeout_seconds"])
             result = verify_reports(output, config)
-        print(f"Full hardware gate passed; minimum slack {result['minimum_slack_ns']} ns; "
-              f"evidence {output.relative_to(ROOT)}")
+        print(f"Full hardware gate passed; {warning_summary_text(result)}; "
+              f"minimum slack {result['minimum_slack_ns']} ns; evidence {output.relative_to(ROOT)}")
         return 0
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as error:
         print(f"error: {error}", file=sys.stderr)
