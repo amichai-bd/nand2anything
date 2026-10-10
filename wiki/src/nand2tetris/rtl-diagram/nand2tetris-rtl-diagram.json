@@ -1506,7 +1506,7 @@
   "wiki_dir": "wiki/src/nand2tetris/rtl-diagram"
  },
  "render_identity_sha256": "ba22862e78cb6682dad30ea616a8d2f03dc5c7a0f353af442fe68816d596259d",
- "repository_head": "0b49f03d38330970d65e69a246d0c5c28c1a4269",
+ "repository_head": "aa9dd66df6f555046dedd39171ec8b46f6f72a37",
  "rtl_roots": [
   "src/nand2tetris/rtl"
  ],
