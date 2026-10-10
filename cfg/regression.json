@@ -5792,7 +5792,7 @@
       "artifacts": [
         "trace.jsonl"
       ],
-      "level": "level1"
+      "level": null
     }
   }
 }
