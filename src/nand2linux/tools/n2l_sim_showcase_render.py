@@ -12,8 +12,8 @@ from pathlib import Path
 
 COLS, ROWS = 80, 30
 CW, LH = 8.4, 17
-FOOT = ('Verilator RTL simulation · UART transcript · SDRAM preloaded (boot-ROM loader skipped) · '
-        'fast SDRAM model · time-compressed · not board evidence')
+FOOT = ('Verilator RTL simulation · NOT board evidence · time-compressed playback',
+        'UART transcript · SDRAM preloaded (boot-ROM loader skipped) · fast SDRAM model')
 
 
 class Term:
@@ -51,11 +51,11 @@ class Term:
 
 
 def svg(frames, title, durations, rows):
-    w, h = COLS * CW + 24, rows * LH + 70
+    w, h = COLS * CW + 24, rows * LH + 86
     total = sum(durations)
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0f}" height="{h}" viewBox="0 0 {w:.0f} {h}">',
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="{w:.0f}" height="{h}" viewBox="0 0 {w:.0f} {h}">',
              '<style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}'
-             '.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k %.2fs step-end infinite}</style>' % total,
+             '.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k %.2fs step-end infinite}.f0{opacity:1}</style>' % total,
              f'<rect width="100%" height="100%" rx="8" fill="#0d1117"/>',
              f'<text class="h" x="12" y="18">{html.escape(title)}</text>']
     keys = []
@@ -65,14 +65,15 @@ def svg(frames, title, durations, rows):
         t += d
         keys.append(f'@keyframes k{i}{{0%{{opacity:0}}{a:.3f}%{{opacity:1}}{b:.3f}%{{opacity:0}}}}'
                     if len(frames) > 1 else '')
-        style = f' style="animation-name:k{i}"' if len(frames) > 1 else ' style="opacity:1;animation:none"'
-        parts.append(f'<g class="f"{style}>')
+        style = f' style="animation-name:k{i}"' if len(frames) > 1 else ' style="animation:none"'
+        parts.append(f'<g class="f{" f0" if i == 0 else ""}"{style}>')
         for y, line in enumerate(lines):
             if line:
                 parts.append(f'<text class="t" x="12" y="{40 + y * LH}">{html.escape(line)}</text>')
         parts.append('</g>')
     parts.insert(2, '<style>' + ''.join(keys) + '</style>')
-    parts.append(f'<text class="h" x="12" y="{h - 10}">{html.escape(FOOT)}</text></svg>')
+    parts.append(f'<text class="h" x="12" y="{h - 26}">{html.escape(FOOT[0])}</text>')
+    parts.append(f'<text class="h" x="12" y="{h - 10}">{html.escape(FOOT[1])}</text></svg>')
     return '\n'.join(parts)
 
 
@@ -92,7 +93,7 @@ def stage_frames(events, start, end, rows, nframes, prefill=''):
     return frames, [chunk[0][0], chunk[-1][0]]
 
 
-def render(work, out, runs=('test',)):
+def render(work, out, runs=('test',), gif=False):
     """Stages from the first run; a later run's steps replace same-named stages."""
     data = json.loads((work / runs[0] / 'events.json').read_text())
     ev, marks = data['events'], data['marks']
@@ -120,7 +121,24 @@ def render(work, out, runs=('test',)):
         hold = [0.35] * (len(frames) - 1) + [2.5]
         label = f'{title} — {c1 - c0:,} cycles = {secs:.2f} s simulated time at 25 MHz'
         (out / f'{name}.svg').write_text(svg(frames, label, hold, rows))
+        if gif:
+            gif_out(frames, label, hold, rows, out / f'{name}.gif')
         report.append({'stage': name, 'run': run, 'bytes': b - a, 'cycles': [c0, c1], 'simulated_seconds': round(secs, 3),
-                       'frames': len(frames), 'svg_bytes': (out / f'{name}.svg').stat().st_size})
+                       'frames': len(frames), 'svg_bytes': (out / f'{name}.svg').stat().st_size,
+                       'gif_bytes': (out / f'{name}.gif').stat().st_size if gif else None})
     (work / 'render.json').write_text(json.dumps(report, indent=1))
     print(json.dumps(report, indent=1))
+
+
+def gif_out(frames, label, hold, rows, path):
+    """Rasterise each keyframe's static SVG (cairosvg) and assemble a looping GIF."""
+    import io
+    import cairosvg
+    from PIL import Image
+    if len(frames) > 16 and path.stem != 'donut':   # GIF size budget: subsample, keep the final frame
+        keep = sorted(set(range(0, len(frames), -(-len(frames) // 16))) | {len(frames) - 1})
+        frames, hold = [frames[i] for i in keep], [0.35] * (len(keep) - 1) + [2.5]
+    imgs = [Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg([f], label, [1], rows).encode())))
+            .convert('P', palette=Image.ADAPTIVE, colors=8) for f in frames]
+    imgs[0].save(path, save_all=True, append_images=imgs[1:], loop=0,
+                 duration=[int(d * 1000) for d in hold], optimize=True)

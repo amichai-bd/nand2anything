@@ -4,10 +4,11 @@ Drives the SDRAM-preloaded Linux shell on n2l_halt_fixture (public ports only)
 with scripted UART input and records every console byte with its cycle stamp,
 so tools/n2l_sim_showcase.py can render time-compressed terminal animations.
 Shortcuts (all labelled in the media): the whole SDRAM image (OpenSBI, kernel
-with initramfs, DTB, and an extra donut ELF window) is preloaded by the fixture,
-so the boot ROM loader/DMA stage is skipped; SDRAM_FAST uses the fast SDRAM
-controller crossing. The donut ELF is copied in-guest from /dev/mem and its
-sha256 is printed by the guest before it runs.
+with built-in initramfs, DTB) is preloaded by the fixture, so the boot ROM
+loader/DMA stage is skipped; SDRAM_FAST uses the fast SDRAM controller
+crossing. The donut ELF ships in an external newc initramfs preloaded at
+0x83000000 and named by the DTB's /chosen linux,initrd-start/end; the kernel
+unpacks it to /usr/bin/donut and the guest prints its sha256 before it runs.
 """
 import json
 import os

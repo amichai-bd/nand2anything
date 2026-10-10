@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="696" height="478" viewBox="0 0 696 478">
-<style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k 13.00s step-end infinite}</style>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="696" height="494" viewBox="0 0 696 494">
+<style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k 13.00s step-end infinite}.f0{opacity:1}</style>
 <style>@keyframes k0{0%{opacity:0}0.000%{opacity:1}2.692%{opacity:0}}@keyframes k1{0%{opacity:0}2.692%{opacity:1}5.385%{opacity:0}}@keyframes k2{0%{opacity:0}5.385%{opacity:1}8.077%{opacity:0}}@keyframes k3{0%{opacity:0}8.077%{opacity:1}10.769%{opacity:0}}@keyframes k4{0%{opacity:0}10.769%{opacity:1}13.462%{opacity:0}}@keyframes k5{0%{opacity:0}13.462%{opacity:1}16.154%{opacity:0}}@keyframes k6{0%{opacity:0}16.154%{opacity:1}18.846%{opacity:0}}@keyframes k7{0%{opacity:0}18.846%{opacity:1}21.538%{opacity:0}}@keyframes k8{0%{opacity:0}21.538%{opacity:1}24.231%{opacity:0}}@keyframes k9{0%{opacity:0}24.231%{opacity:1}26.923%{opacity:0}}@keyframes k10{0%{opacity:0}26.923%{opacity:1}29.615%{opacity:0}}@keyframes k11{0%{opacity:0}29.615%{opacity:1}32.308%{opacity:0}}@keyframes k12{0%{opacity:0}32.308%{opacity:1}35.000%{opacity:0}}@keyframes k13{0%{opacity:0}35.000%{opacity:1}37.692%{opacity:0}}@keyframes k14{0%{opacity:0}37.692%{opacity:1}40.385%{opacity:0}}@keyframes k15{0%{opacity:0}40.385%{opacity:1}43.077%{opacity:0}}@keyframes k16{0%{opacity:0}43.077%{opacity:1}45.769%{opacity:0}}@keyframes k17{0%{opacity:0}45.769%{opacity:1}48.462%{opacity:0}}@keyframes k18{0%{opacity:0}48.462%{opacity:1}51.154%{opacity:0}}@keyframes k19{0%{opacity:0}51.154%{opacity:1}53.846%{opacity:0}}@keyframes k20{0%{opacity:0}53.846%{opacity:1}56.538%{opacity:0}}@keyframes k21{0%{opacity:0}56.538%{opacity:1}59.231%{opacity:0}}@keyframes k22{0%{opacity:0}59.231%{opacity:1}61.923%{opacity:0}}@keyframes k23{0%{opacity:0}61.923%{opacity:1}64.615%{opacity:0}}@keyframes k24{0%{opacity:0}64.615%{opacity:1}67.308%{opacity:0}}@keyframes k25{0%{opacity:0}67.308%{opacity:1}70.000%{opacity:0}}@keyframes k26{0%{opacity:0}70.000%{opacity:1}72.692%{opacity:0}}@keyframes k27{0%{opacity:0}72.692%{opacity:1}75.385%{opacity:0}}@keyframes k28{0%{opacity:0}75.385%{opacity:1}78.077%{opacity:0}}@keyframes k29{0%{opacity:0}78.077%{opacity:1}80.769%{opacity:0}}@keyframes k30{0%{opacity:0}80.769%{opacity:1}100.000%{opacity:0}}</style>
 <rect width="100%" height="100%" rx="8" fill="#0d1117"/>
 <text class="h" x="12" y="18">Linux 6.12 boot to BusyBox root shell — 92,027,262 cycles = 3.68 s simulated time at 25 MHz</text>
-<g class="f" style="animation-name:k0">
+<g class="f f0" style="animation-name:k0">
 <text class="t" x="12" y="40">Linux version 6.12.109-nand2linux (buildroot@buildroot) (riscv32-buildroot-linux</text>
 <text class="t" x="12" y="57">-musl-gcc.br_real (Buildroot 2025.02.18) 13.4.0, GNU ld (GNU Binutils) 2.43.1) #</text>
 <text class="t" x="12" y="74">1 Th</text>
@@ -725,4 +725,5 @@
 <text class="t" x="12" y="414">mount: mounting devtmpfs on /dev failed: Resource busy</text>
 <text class="t" x="12" y="431">#</text>
 </g>
-<text class="h" x="12" y="468">Verilator RTL simulation · UART transcript · SDRAM preloaded (boot-ROM loader skipped) · fast SDRAM model · time-compressed · not board evidence</text></svg>
+<text class="h" x="12" y="468">Verilator RTL simulation · NOT board evidence · time-compressed playback</text>
+<text class="h" x="12" y="484">UART transcript · SDRAM preloaded (boot-ROM loader skipped) · fast SDRAM model</text></svg>

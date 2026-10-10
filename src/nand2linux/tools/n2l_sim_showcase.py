@@ -121,7 +121,7 @@ def main():
     a = sub.add_parser('prepare'); a.add_argument('--images', required=True); a.add_argument('--cc', required=True); a.add_argument('--steps')
     b = sub.add_parser('run'); b.add_argument('--verilator', required=True)
     b.add_argument('--test-dir', default='test'); b.add_argument('--max-cycles', type=int, default=600_000_000)
-    c = sub.add_parser('render'); c.add_argument('--out', default=str(OUT_MEDIA)); c.add_argument('--runs', default='test')
+    c = sub.add_parser('render'); c.add_argument('--out', default=str(OUT_MEDIA)); c.add_argument('--runs', default='test'); c.add_argument('--gif', action='store_true')
     args = p.parse_args()
     if args.cmd == 'prepare':
         prepare(args)
@@ -130,7 +130,7 @@ def main():
     else:
         sys.path.insert(0, str(Path(__file__).parent))
         from n2l_sim_showcase_render import render
-        render(WORK, Path(args.out), tuple(args.runs.split(',')))
+        render(WORK, Path(args.out), tuple(args.runs.split(',')), args.gif)
 
 
 if __name__ == '__main__':

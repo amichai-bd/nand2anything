@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="696" height="478" viewBox="0 0 696 478">
-<style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k 8.80s step-end infinite}</style>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="696" height="494" viewBox="0 0 696 494">
+<style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k 8.80s step-end infinite}.f0{opacity:1}</style>
 <style>@keyframes k0{0%{opacity:0}0.000%{opacity:1}3.977%{opacity:0}}@keyframes k1{0%{opacity:0}3.977%{opacity:1}7.955%{opacity:0}}@keyframes k2{0%{opacity:0}7.955%{opacity:1}11.932%{opacity:0}}@keyframes k3{0%{opacity:0}11.932%{opacity:1}15.909%{opacity:0}}@keyframes k4{0%{opacity:0}15.909%{opacity:1}19.886%{opacity:0}}@keyframes k5{0%{opacity:0}19.886%{opacity:1}23.864%{opacity:0}}@keyframes k6{0%{opacity:0}23.864%{opacity:1}27.841%{opacity:0}}@keyframes k7{0%{opacity:0}27.841%{opacity:1}31.818%{opacity:0}}@keyframes k8{0%{opacity:0}31.818%{opacity:1}35.795%{opacity:0}}@keyframes k9{0%{opacity:0}35.795%{opacity:1}39.773%{opacity:0}}@keyframes k10{0%{opacity:0}39.773%{opacity:1}43.750%{opacity:0}}@keyframes k11{0%{opacity:0}43.750%{opacity:1}47.727%{opacity:0}}@keyframes k12{0%{opacity:0}47.727%{opacity:1}51.705%{opacity:0}}@keyframes k13{0%{opacity:0}51.705%{opacity:1}55.682%{opacity:0}}@keyframes k14{0%{opacity:0}55.682%{opacity:1}59.659%{opacity:0}}@keyframes k15{0%{opacity:0}59.659%{opacity:1}63.636%{opacity:0}}@keyframes k16{0%{opacity:0}63.636%{opacity:1}67.614%{opacity:0}}@keyframes k17{0%{opacity:0}67.614%{opacity:1}71.591%{opacity:0}}@keyframes k18{0%{opacity:0}71.591%{opacity:1}100.000%{opacity:0}}</style>
 <rect width="100%" height="100%" rx="8" fill="#0d1117"/>
 <text class="h" x="12" y="18">OpenSBI v1.3 banner (boot-ROM loader skipped: SDRAM preloaded) — 5,313,135 cycles = 0.21 s simulated time at 25 MHz</text>
-<g class="f" style="animation-name:k0">
+<g class="f f0" style="animation-name:k0">
 <text class="t" x="12" y="57">OpenSBI v1.3</text>
 <text class="t" x="12" y="74">   ____                    _____ ____ _____</text>
 <text class="t" x="12" y="91">  / __ \                  / ____|  _ \_   _|</text>
@@ -404,4 +404,5 @@
 <text class="t" x="12" y="414">Boot HART MEDELEG         : 0x0000b109</text>
 <text class="t" x="12" y="431">[    0.000000]</text>
 </g>
-<text class="h" x="12" y="468">Verilator RTL simulation · UART transcript · SDRAM preloaded (boot-ROM loader skipped) · fast SDRAM model · time-compressed · not board evidence</text></svg>
+<text class="h" x="12" y="468">Verilator RTL simulation · NOT board evidence · time-compressed playback</text>
+<text class="h" x="12" y="484">UART transcript · SDRAM preloaded (boot-ROM loader skipped) · fast SDRAM model</text></svg>

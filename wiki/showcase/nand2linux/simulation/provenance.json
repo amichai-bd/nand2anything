@@ -58,7 +58,8 @@
    ],
    "simulated_seconds": 0.213,
    "frames": 19,
-   "svg_bytes": 30366
+   "svg_bytes": 30448,
+   "gif_bytes": 165387
   },
   {
    "stage": "linux-boot",
@@ -70,7 +71,8 @@
    ],
    "simulated_seconds": 3.681,
    "frames": 31,
-   "svg_bytes": 65350
+   "svg_bytes": 65432,
+   "gif_bytes": 463019
   },
   {
    "stage": "pwd",
@@ -82,7 +84,8 @@
    ],
    "simulated_seconds": 0.065,
    "frames": 7,
-   "svg_bytes": 2149
+   "svg_bytes": 2231,
+   "gif_bytes": 17375
   },
   {
    "stage": "echo",
@@ -94,7 +97,8 @@
    ],
    "simulated_seconds": 0.103,
    "frames": 7,
-   "svg_bytes": 2926
+   "svg_bytes": 3008,
+   "gif_bytes": 26400
   },
   {
    "stage": "top",
@@ -106,7 +110,8 @@
    ],
    "simulated_seconds": 0.736,
    "frames": 16,
-   "svg_bytes": 23910
+   "svg_bytes": 23992,
+   "gif_bytes": 123265
   },
   {
    "stage": "donut",
@@ -118,7 +123,15 @@
    ],
    "simulated_seconds": 2.909,
    "frames": 41,
-   "svg_bytes": 47479
+   "svg_bytes": 47561,
+   "gif_bytes": 147446
   }
- ]
+ ],
+ "known_defects": [
+  "echo: injector overran UART RX; \"SoC s\" received as \"oC\" (3 bytes dropped); shown as recorded"
+ ],
+ "gif": {
+  "rasteriser": "cairosvg",
+  "palette_colors": 8
+ }
 }

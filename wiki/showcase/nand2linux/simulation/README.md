@@ -22,14 +22,24 @@ and the repository's `donut` demo at the BusyBox root shell. Tracking issue:
 
 ## Media
 
-| Stage | File |
+| Stage | SVG / GIF |
 | --- | --- |
-| OpenSBI banner | [boot-banner.svg](boot-banner.svg) |
-| Linux boot | [linux-boot.svg](linux-boot.svg) |
-| `pwd` | [pwd.svg](pwd.svg) |
-| `echo` | [echo.svg](echo.svg) |
-| `top -b -n 1` | [top.svg](top.svg) |
-| `donut 4 1` | [donut.svg](donut.svg) |
+| OpenSBI banner | [boot-banner.svg](boot-banner.svg) · [boot-banner.gif](boot-banner.gif) |
+| Linux boot | [linux-boot.svg](linux-boot.svg) · [linux-boot.gif](linux-boot.gif) |
+| `pwd` | [pwd.svg](pwd.svg) · [pwd.gif](pwd.gif) |
+| `echo` | [echo.svg](echo.svg) · [echo.gif](echo.gif) |
+| `top -b -n 1` | [top.svg](top.svg) · [top.gif](top.gif) |
+| `donut 4 1` | [donut.svg](donut.svg) · [donut.gif](donut.gif) |
+
+SVGs animate with CSS and show their first frame where animation is off; GIFs
+are rasterised from the same keyframes with cairosvg (8-colour palette; Linux
+boot and banner subsampled to 16 frames) and loop with editorial timing.
+
+**Recorded input defect:** the scripted injector types one byte per 1,000
+cycles, faster than the guest drains the UART receiver, so three bytes of the
+`echo` command were dropped (`SoC s` arrived as `oC`, giving "RV32
+oCimulated"). The transcript is shown as recorded, not retouched; a future
+run should pace input at the UART character time.
 
 Measured cycles, wall clock and hashes: [provenance.json](provenance.json).
 
@@ -40,7 +50,7 @@ T=src/nand2linux/tools/n2l_sim_showcase.py
 python3 $T prepare --images <dir with memory.hex/manifest.json from linux_software.py> \
         --cc <buildroot host>/bin/riscv32-buildroot-linux-musl-gcc
 nohup python3 $T run --verilator <pinned verilator> [--test-dir NAME] &   # ~1.7 h each; prepare --steps donut for the donut-only run
-python3 $T render --runs test-run1,test-donut           # writes this directory's SVGs
+python3 $T render --runs test-run1,test-donut --gif     # SVGs + GIFs (GIF needs cairosvg, pillow)
 ```
 
 The run is a showcase recipe, not a regression target; it is not registered in

@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="696" height="580" viewBox="0 0 696 580">
-<style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k 7.75s step-end infinite}</style>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="696" height="596" viewBox="0 0 696 596">
+<style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k 7.75s step-end infinite}.f0{opacity:1}</style>
 <style>@keyframes k0{0%{opacity:0}0.000%{opacity:1}4.516%{opacity:0}}@keyframes k1{0%{opacity:0}4.516%{opacity:1}9.032%{opacity:0}}@keyframes k2{0%{opacity:0}9.032%{opacity:1}13.548%{opacity:0}}@keyframes k3{0%{opacity:0}13.548%{opacity:1}18.065%{opacity:0}}@keyframes k4{0%{opacity:0}18.065%{opacity:1}22.581%{opacity:0}}@keyframes k5{0%{opacity:0}22.581%{opacity:1}27.097%{opacity:0}}@keyframes k6{0%{opacity:0}27.097%{opacity:1}31.613%{opacity:0}}@keyframes k7{0%{opacity:0}31.613%{opacity:1}36.129%{opacity:0}}@keyframes k8{0%{opacity:0}36.129%{opacity:1}40.645%{opacity:0}}@keyframes k9{0%{opacity:0}40.645%{opacity:1}45.161%{opacity:0}}@keyframes k10{0%{opacity:0}45.161%{opacity:1}49.677%{opacity:0}}@keyframes k11{0%{opacity:0}49.677%{opacity:1}54.194%{opacity:0}}@keyframes k12{0%{opacity:0}54.194%{opacity:1}58.710%{opacity:0}}@keyframes k13{0%{opacity:0}58.710%{opacity:1}63.226%{opacity:0}}@keyframes k14{0%{opacity:0}63.226%{opacity:1}67.742%{opacity:0}}@keyframes k15{0%{opacity:0}67.742%{opacity:1}100.000%{opacity:0}}</style>
 <rect width="100%" height="100%" rx="8" fill="#0d1117"/>
 <text class="h" x="12" y="18"># top — 18,395,993 cycles = 0.74 s simulated time at 25 MHz</text>
-<g class="f" style="animation-name:k0">
+<g class="f f0" style="animation-name:k0">
 <text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
 <text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cach</text>
 </g>
@@ -270,4 +270,5 @@
 <text class="t" x="12" y="499">@@TOPEND@@</text>
 <text class="t" x="12" y="516">#</text>
 </g>
-<text class="h" x="12" y="570">Verilator RTL simulation · UART transcript · SDRAM preloaded (boot-ROM loader skipped) · fast SDRAM model · time-compressed · not board evidence</text></svg>
+<text class="h" x="12" y="570">Verilator RTL simulation · NOT board evidence · time-compressed playback</text>
+<text class="h" x="12" y="586">UART transcript · SDRAM preloaded (boot-ROM loader skipped) · fast SDRAM model</text></svg>
