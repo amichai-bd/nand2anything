@@ -140,6 +140,9 @@ def stage(root: Path, output: Path, config: dict) -> None:
            f'set_global_assignment -name DEVICE {config["device"]}',
            f'set_global_assignment -name TOP_LEVEL_ENTITY {config["top"]}',
            'set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"',
+           # Quartus removes the assertions; omit their otherwise-unused history.
+           # Keep this existing opt-out local to hardware, never simulation.
+           'set_global_assignment -name VERILOG_MACRO "N2A_DISABLE_ASSERTIONS=1"',
            f'source "{config["settings"]}"',
            f'set_global_assignment -name SDC_FILE "{config["constraints"]}"']
     qsf += [f'set_global_assignment -name SYSTEMVERILOG_FILE "{name}"'

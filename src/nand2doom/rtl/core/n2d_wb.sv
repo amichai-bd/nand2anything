@@ -1,3 +1,5 @@
+`include "src/common/rtl/macros.vh"
+
 // Q105H writeback and retirement observation
 //----------------------------------------------------------
 // 1. Write the committed destination register from the Q105H record.
@@ -62,6 +64,5 @@ module n2d_wb (
         observation_trap_value_o = record.trap_value;
     end
 
-    logic unused_wb;
-    assign unused_wb = ^{record.counted_at_commit, record.is_mul};
+    `N2A_UNUSED_BITS(unused_wb, {record.counted_at_commit, record.is_mul})
 endmodule

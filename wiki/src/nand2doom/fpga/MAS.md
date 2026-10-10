@@ -397,9 +397,16 @@ Simulation assertions remain enabled. Intel `SYNCHRONIZER_IDENTIFICATION
 FORCED` is the supported synchronizer attribute; unrecognized `ASYNC_REG`
 is omitted.
 
-The generated QSF explicitly defines `SYNTHESIS=1` so the common assertion
-headers select their synthesis configuration; the build structure test checks
-that definition and excludes simulation models. No Doom product file carries
+The generated QSF explicitly defines `SYNTHESIS=1` and the existing
+`N2A_DISABLE_ASSERTIONS=1` switch. The latter is local to Quartus and removes
+only the two D-cache stable-request assertion history flops in this source
+closure; no functional logic reads them. The common error-assertion macros
+and their active-edge history sampling are unchanged. Verilator simulation,
+including its `SYNTHESIS`-defined product closure, does not select that opt-out.
+The build structure test checks this separation and excludes simulation models.
+Four intentionally discarded-field reductions use the common lint-only
+`N2A_UNUSED_BITS` form: exact bit intent remains visible to Verilator, while
+Quartus sees neither sink declarations nor assignments. No Doom product file carries
 a synthesis conditional. The Quartus source list selects the Intel backends
 (`n2a_sync_ram_intel.sv`, `n2a_sdp_ram_intel.sv`, `n2a_tdp_ram_intel.sv`,
 `n2d_de10_lite_clock_intel.sv`,
@@ -414,12 +421,6 @@ The following additional diagnostics have narrow ownership:
 | Diagnostic | Required interpretation |
 | --- | --- |
 | 12125, `altpll_*.tdf` | Quartus-generated implementation of the board PLL, staged only in workdir. |
-| 10036, `line_request_held_held_prev` in `n2d_dcache.sv` | History flop from the new line-payload `N2A_ASSERT_ERROR_STABLE_WHEN`. Quartus ignores its concurrent assertion and removes the unread history flop; no functional path reads it. The exact object and source are allowed on both boards; other unread objects fail. |
-| 10036, `data_request_held_held_prev` in `n2d_dcache.sv` | The flop that `N2A_ASSERT_ERROR_STABLE_WHEN` declares for the D-cache stable-request assertion. Quartus ignores the concurrent assertion, so the flop is unread and removed; it is assertion state, not design state. Other unread objects fail. |
-| 10036, `unused_base` in `n2d_exe.sv` | Reduction of the base decoder's operand indices/use flags, destination intent and immediate. The pipeline owns those fields in `n2d_dec`; EXE consumes the base ALU result instead. This reduction has no functional consumer and synthesis removes it. Only the exact object and core source file match. |
-| 10036, `unused_wb` in `n2d_wb.sv` | Local observation alias of the writeback record's `counted_at_commit` field. The core consumes the original field to prevent double counting CSR/MRET retirement; only this WB alias has no consumer and synthesis removes it. Only the exact object and core source file match. |
-| 10036, `unused_update_bits` in `n2d_if.sv` | Reduction of the fetch-BTB training-slot and PC bits the 36-bit entry does not store (PC above the tag, byte offsets, target above bit 25) and slot fields training does not read. It has no consumer and synthesis removes it. Only the exact object and core source file match. |
-| 10036, `unused_mul_full` in `n2d_muldiv.sv` | Reduction of the 33x33 signed product's two extension bits, which never reach a result word. It has no consumer and synthesis removes it. Only the exact object and core source file match. |
 | 12241 | Allowed only after validating every actual map-report connectivity warning against the exact Virtual JTAG output contract below. Aggregate text/count alone never establishes safety. |
 | 13024/13410 | Only `DRAM_CKE=1` and `DRAM_CS_N=0`; the controller always enables the single SDRAM chip, with command pins selecting NOP/operations. Other constant outputs fail. |
 | 292013 | Lite does not support optional LogicLock; this design has no LogicLock assignments or floorplan dependency. |
@@ -454,7 +455,7 @@ validated complete warning set; a warning set without its aggregate fails too.
 Both boards share this contract and retain every original diagnostic.
 
 The DE2-115 project owns its reviewed diagnostics in its board entry. The
-shared 10036, 12125 and 292013 rows apply unchanged. It adds:
+shared 12125 and 292013 rows apply unchanged. It adds:
 
 | Diagnostic | Required interpretation |
 | --- | --- |

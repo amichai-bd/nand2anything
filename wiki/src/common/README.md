@@ -55,6 +55,15 @@ lives at `src/common/rtl/assertion_macros.vh`. The sequential header includes
 the assertion header to preserve the existing combined API. The prefix is `N2A_`; the
 reference `N2M_` and Linux-baseline names do not become parallel common vocabularies.
 
+`N2A_UNUSED_BITS(NAME, BITS)` is a lint-only intent form in `macros.vh`.
+Under Verilator it declares the one-bit reduction sink `NAME = ^(BITS)`,
+including when `SYNTHESIS` is defined. `NAME` must use the `unused_` prefix
+and have no functional consumers. Other tools expand it to nothing, so Quartus
+creates no unused net. Exact slices and concatenations stay explicit at the
+call site; no unused-warning class or entire record is suppressed. Its current
+consumers are Doom fetch BTB training, base decode fields in EXE, multiplier
+extension bits, and WB retirement metadata. The assertion API is unchanged.
+
 The accepted assertion surface is:
 
 | Macro | Contract |

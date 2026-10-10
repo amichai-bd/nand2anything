@@ -77,3 +77,30 @@ priority in one short fixture. It exercises default-action and fatal-message
 procedural assertion forms on passing conditions. Negative severity behavior
 requires separate deliberate failure runs; a passing condition does not prove
 failure reporting. No broader regression is implied by this focused target.
+
+## Lint-helper and assertion-boundary fixture
+
+`n2a_warning_helper_fixture` is a non-product native timing fixture driven and
+scored by `tools/build/tests/test_warning_helper_contract.py`. Its Python vectors
+change HOLD with a blocking assignment at the active clock edge, proving that
+`N2A_ASSERT_ERROR_STABLE_WHEN` samples HOLD consistently with the held register.
+The positive vector alternates holds and updates; the negative vector deliberately
+updates a held payload and must produce the exact assertion diagnostic on the
+following edge. Both vectors run with and without `SYNTHESIS`; explicit
+`N2A_DISABLE_ASSERTIONS` removes only the assertion and its history, allowing the
+same corrupt vector to complete with the independently checked payload sequence.
+
+The test also preprocesses all combinations of `VERILATOR`, `SYNTHESIS`, and
+`N2A_DISABLE_ASSERTIONS`. The lint-only `N2A_UNUSED_BITS` declaration and reduction
+are present only with `VERILATOR`; the stable assertion and its history are
+present unless explicitly disabled. In particular, the Quartus-like path
+(`-UVERILATOR -DSYNTHESIS -DN2A_DISABLE_ASSERTIONS`) contains neither helper nor
+assertion-owned history. Preprocessing is an inclusion check, not Quartus
+synthesis evidence.
+
+Run `python3 -m unittest tools.build.tests.test_warning_helper_contract -v` with
+the supported Verilator on PATH. It uses the shared native builder's strict
+`--timing --assert --Wall` compile plan, a 120-second compile timeout per mode,
+and a ten-second simulation timeout for each bounded nine-cycle vector. All
+generated inputs, preprocessed sources, logs, and binaries stay under
+`workdir/warning-helper-*/`.

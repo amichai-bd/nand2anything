@@ -87,8 +87,7 @@ module n2d_muldiv (
     end
 
     // The 33x33 product's two extension bits never reach a result word.
-    logic unused_mul_full;
-    assign unused_mul_full = ^mul_full[65:64];
+    `N2A_UNUSED_BITS(unused_mul_full, mul_full[65:64])
 
     `N2A_DFF_EN(mul_issue_q, mul_issue_d, clk_i, mul_issue)
     `N2A_DFF(mul_product_q, mul_product_d, clk_i)
