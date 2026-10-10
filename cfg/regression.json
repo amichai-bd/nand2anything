@@ -5792,7 +5792,17 @@
       "artifacts": [
         "trace.jsonl"
       ],
-      "level": null
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_ppu_trace:test",
+        "run_id": "aca33141f65145d8b27fc94fc9a006b7",
+        "profile": "n2m-python313-cocotb210-verilator5052-gcc142-grokbox-v1",
+        "cache": "clean",
+        "elapsed": 14.212531229999513,
+        "result": "PASS",
+        "recipe_sha256": "25b9e5fd809f168d99f1f9be0a140ffcbe3006223af22c7ac4c22c51b9e0e9be",
+        "revision": "7108a91e0c7f621cbfc51ce23df7c08dc1968e14"
+      }
     }
   }
 }
