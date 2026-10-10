@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="696" height="240" viewBox="0 0 696 240">
+<style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k 4.60s step-end infinite}</style>
+<style>@keyframes k0{0%{opacity:0}0.000%{opacity:1}7.609%{opacity:0}}@keyframes k1{0%{opacity:0}7.609%{opacity:1}15.217%{opacity:0}}@keyframes k2{0%{opacity:0}15.217%{opacity:1}22.826%{opacity:0}}@keyframes k3{0%{opacity:0}22.826%{opacity:1}30.435%{opacity:0}}@keyframes k4{0%{opacity:0}30.435%{opacity:1}38.043%{opacity:0}}@keyframes k5{0%{opacity:0}38.043%{opacity:1}45.652%{opacity:0}}@keyframes k6{0%{opacity:0}45.652%{opacity:1}100.000%{opacity:0}}</style>
+<rect width="100%" height="100%" rx="8" fill="#0d1117"/>
+<text class="h" x="12" y="18"># pwd — 1,633,333 cycles = 0.07 s simulated time at 25 MHz</text>
+<g class="f" style="animation-name:k0">
+<text class="t" x="12" y="40">pwd; e</text>
+</g>
+<g class="f" style="animation-name:k1">
+<text class="t" x="12" y="40">pwd; echo @@</text>
+</g>
+<g class="f" style="animation-name:k2">
+<text class="t" x="12" y="40">pwd; echo @@PW&quot;&quot;DE</text>
+</g>
+<g class="f" style="animation-name:k3">
+<text class="t" x="12" y="40">pwd; echo @@PW&quot;&quot;DEND@@</text>
+</g>
+<g class="f" style="animation-name:k4">
+<text class="t" x="12" y="40">pwd; echo @@PW&quot;&quot;DEND@@</text>
+<text class="t" x="12" y="57">/</text>
+<text class="t" x="12" y="74">@@P</text>
+</g>
+<g class="f" style="animation-name:k5">
+<text class="t" x="12" y="40">pwd; echo @@PW&quot;&quot;DEND@@</text>
+<text class="t" x="12" y="57">/</text>
+<text class="t" x="12" y="74">@@PWDEND@</text>
+</g>
+<g class="f" style="animation-name:k6">
+<text class="t" x="12" y="40">pwd; echo @@PW&quot;&quot;DEND@@</text>
+<text class="t" x="12" y="57">/</text>
+<text class="t" x="12" y="74">@@PWDEND@@</text>
+<text class="t" x="12" y="91">#</text>
+</g>
+<text class="h" x="12" y="230">Verilator RTL simulation · UART transcript · SDRAM preloaded (boot-ROM loader skipped) · fast SDRAM model · time-compressed · not board evidence</text></svg>

@@ -1,0 +1,728 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="696" height="478" viewBox="0 0 696 478">
+<style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k 13.00s step-end infinite}</style>
+<style>@keyframes k0{0%{opacity:0}0.000%{opacity:1}2.692%{opacity:0}}@keyframes k1{0%{opacity:0}2.692%{opacity:1}5.385%{opacity:0}}@keyframes k2{0%{opacity:0}5.385%{opacity:1}8.077%{opacity:0}}@keyframes k3{0%{opacity:0}8.077%{opacity:1}10.769%{opacity:0}}@keyframes k4{0%{opacity:0}10.769%{opacity:1}13.462%{opacity:0}}@keyframes k5{0%{opacity:0}13.462%{opacity:1}16.154%{opacity:0}}@keyframes k6{0%{opacity:0}16.154%{opacity:1}18.846%{opacity:0}}@keyframes k7{0%{opacity:0}18.846%{opacity:1}21.538%{opacity:0}}@keyframes k8{0%{opacity:0}21.538%{opacity:1}24.231%{opacity:0}}@keyframes k9{0%{opacity:0}24.231%{opacity:1}26.923%{opacity:0}}@keyframes k10{0%{opacity:0}26.923%{opacity:1}29.615%{opacity:0}}@keyframes k11{0%{opacity:0}29.615%{opacity:1}32.308%{opacity:0}}@keyframes k12{0%{opacity:0}32.308%{opacity:1}35.000%{opacity:0}}@keyframes k13{0%{opacity:0}35.000%{opacity:1}37.692%{opacity:0}}@keyframes k14{0%{opacity:0}37.692%{opacity:1}40.385%{opacity:0}}@keyframes k15{0%{opacity:0}40.385%{opacity:1}43.077%{opacity:0}}@keyframes k16{0%{opacity:0}43.077%{opacity:1}45.769%{opacity:0}}@keyframes k17{0%{opacity:0}45.769%{opacity:1}48.462%{opacity:0}}@keyframes k18{0%{opacity:0}48.462%{opacity:1}51.154%{opacity:0}}@keyframes k19{0%{opacity:0}51.154%{opacity:1}53.846%{opacity:0}}@keyframes k20{0%{opacity:0}53.846%{opacity:1}56.538%{opacity:0}}@keyframes k21{0%{opacity:0}56.538%{opacity:1}59.231%{opacity:0}}@keyframes k22{0%{opacity:0}59.231%{opacity:1}61.923%{opacity:0}}@keyframes k23{0%{opacity:0}61.923%{opacity:1}64.615%{opacity:0}}@keyframes k24{0%{opacity:0}64.615%{opacity:1}67.308%{opacity:0}}@keyframes k25{0%{opacity:0}67.308%{opacity:1}70.000%{opacity:0}}@keyframes k26{0%{opacity:0}70.000%{opacity:1}72.692%{opacity:0}}@keyframes k27{0%{opacity:0}72.692%{opacity:1}75.385%{opacity:0}}@keyframes k28{0%{opacity:0}75.385%{opacity:1}78.077%{opacity:0}}@keyframes k29{0%{opacity:0}78.077%{opacity:1}80.769%{opacity:0}}@keyframes k30{0%{opacity:0}80.769%{opacity:1}100.000%{opacity:0}}</style>
+<rect width="100%" height="100%" rx="8" fill="#0d1117"/>
+<text class="h" x="12" y="18">Linux 6.12 boot to BusyBox root shell — 92,027,262 cycles = 3.68 s simulated time at 25 MHz</text>
+<g class="f" style="animation-name:k0">
+<text class="t" x="12" y="40">Linux version 6.12.109-nand2linux (buildroot@buildroot) (riscv32-buildroot-linux</text>
+<text class="t" x="12" y="57">-musl-gcc.br_real (Buildroot 2025.02.18) 13.4.0, GNU ld (GNU Binutils) 2.43.1) #</text>
+<text class="t" x="12" y="74">1 Th</text>
+</g>
+<g class="f" style="animation-name:k1">
+<text class="t" x="12" y="40">Linux version 6.12.109-nand2linux (buildroot@buildroot) (riscv32-buildroot-linux</text>
+<text class="t" x="12" y="57">-musl-gcc.br_real (Buildroot 2025.02.18) 13.4.0, GNU ld (GNU Binutils) 2.43.1) #</text>
+<text class="t" x="12" y="74">1 Thu Sep 10 19:15:00 UTC 2026</text>
+<text class="t" x="12" y="91">[    0.000000] OF: fdt: Ignoring memory range 0x80000000 - 0x80400000</text>
+<text class="t" x="12" y="108">[    0.000000] Machine model: nand2linux simulation SoC</text>
+<text class="t" x="12" y="125">[</text>
+</g>
+<g class="f" style="animation-name:k2">
+<text class="t" x="12" y="40">Linux version 6.12.109-nand2linux (buildroot@buildroot) (riscv32-buildroot-linux</text>
+<text class="t" x="12" y="57">-musl-gcc.br_real (Buildroot 2025.02.18) 13.4.0, GNU ld (GNU Binutils) 2.43.1) #</text>
+<text class="t" x="12" y="74">1 Thu Sep 10 19:15:00 UTC 2026</text>
+<text class="t" x="12" y="91">[    0.000000] OF: fdt: Ignoring memory range 0x80000000 - 0x80400000</text>
+<text class="t" x="12" y="108">[    0.000000] Machine model: nand2linux simulation SoC</text>
+<text class="t" x="12" y="125">[    0.000000] SBI specification v1.0 detected</text>
+<text class="t" x="12" y="142">[    0.000000] SBI implementation ID=0x1 Version=0x10003</text>
+<text class="t" x="12" y="159">[    0.000000] SBI TIME extension detected</text>
+<text class="t" x="12" y="176">[    0.000000] S</text>
+</g>
+<g class="f" style="animation-name:k3">
+<text class="t" x="12" y="40">Linux version 6.12.109-nand2linux (buildroot@buildroot) (riscv32-buildroot-linux</text>
+<text class="t" x="12" y="57">-musl-gcc.br_real (Buildroot 2025.02.18) 13.4.0, GNU ld (GNU Binutils) 2.43.1) #</text>
+<text class="t" x="12" y="74">1 Thu Sep 10 19:15:00 UTC 2026</text>
+<text class="t" x="12" y="91">[    0.000000] OF: fdt: Ignoring memory range 0x80000000 - 0x80400000</text>
+<text class="t" x="12" y="108">[    0.000000] Machine model: nand2linux simulation SoC</text>
+<text class="t" x="12" y="125">[    0.000000] SBI specification v1.0 detected</text>
+<text class="t" x="12" y="142">[    0.000000] SBI implementation ID=0x1 Version=0x10003</text>
+<text class="t" x="12" y="159">[    0.000000] SBI TIME extension detected</text>
+<text class="t" x="12" y="176">[    0.000000] SBI IPI extension detected</text>
+<text class="t" x="12" y="193">[    0.000000] SBI RFENCE extension detected</text>
+<text class="t" x="12" y="210">[    0.000000] earlycon: sbi0 at I/O port 0x0 (options &#x27;&#x27;)</text>
+<text class="t" x="12" y="227">[    0.000000] printk: legac</text>
+</g>
+<g class="f" style="animation-name:k4">
+<text class="t" x="12" y="40">Linux version 6.12.109-nand2linux (buildroot@buildroot) (riscv32-buildroot-linux</text>
+<text class="t" x="12" y="57">-musl-gcc.br_real (Buildroot 2025.02.18) 13.4.0, GNU ld (GNU Binutils) 2.43.1) #</text>
+<text class="t" x="12" y="74">1 Thu Sep 10 19:15:00 UTC 2026</text>
+<text class="t" x="12" y="91">[    0.000000] OF: fdt: Ignoring memory range 0x80000000 - 0x80400000</text>
+<text class="t" x="12" y="108">[    0.000000] Machine model: nand2linux simulation SoC</text>
+<text class="t" x="12" y="125">[    0.000000] SBI specification v1.0 detected</text>
+<text class="t" x="12" y="142">[    0.000000] SBI implementation ID=0x1 Version=0x10003</text>
+<text class="t" x="12" y="159">[    0.000000] SBI TIME extension detected</text>
+<text class="t" x="12" y="176">[    0.000000] SBI IPI extension detected</text>
+<text class="t" x="12" y="193">[    0.000000] SBI RFENCE extension detected</text>
+<text class="t" x="12" y="210">[    0.000000] earlycon: sbi0 at I/O port 0x0 (options &#x27;&#x27;)</text>
+<text class="t" x="12" y="227">[    0.000000] printk: legacy bootconsole [sbi0] enabled</text>
+<text class="t" x="12" y="244">[    0.000000] OF: reserved mem: 0x80200000..0x8023ffff (256 KiB) nomap non-reus</text>
+<text class="t" x="12" y="261">able mmode_resv1@80200000</text>
+<text class="t" x="12" y="278">[    0.000000] OF: reserv</text>
+</g>
+<g class="f" style="animation-name:k5">
+<text class="t" x="12" y="40">Linux version 6.12.109-nand2linux (buildroot@buildroot) (riscv32-buildroot-linux</text>
+<text class="t" x="12" y="57">-musl-gcc.br_real (Buildroot 2025.02.18) 13.4.0, GNU ld (GNU Binutils) 2.43.1) #</text>
+<text class="t" x="12" y="74">1 Thu Sep 10 19:15:00 UTC 2026</text>
+<text class="t" x="12" y="91">[    0.000000] OF: fdt: Ignoring memory range 0x80000000 - 0x80400000</text>
+<text class="t" x="12" y="108">[    0.000000] Machine model: nand2linux simulation SoC</text>
+<text class="t" x="12" y="125">[    0.000000] SBI specification v1.0 detected</text>
+<text class="t" x="12" y="142">[    0.000000] SBI implementation ID=0x1 Version=0x10003</text>
+<text class="t" x="12" y="159">[    0.000000] SBI TIME extension detected</text>
+<text class="t" x="12" y="176">[    0.000000] SBI IPI extension detected</text>
+<text class="t" x="12" y="193">[    0.000000] SBI RFENCE extension detected</text>
+<text class="t" x="12" y="210">[    0.000000] earlycon: sbi0 at I/O port 0x0 (options &#x27;&#x27;)</text>
+<text class="t" x="12" y="227">[    0.000000] printk: legacy bootconsole [sbi0] enabled</text>
+<text class="t" x="12" y="244">[    0.000000] OF: reserved mem: 0x80200000..0x8023ffff (256 KiB) nomap non-reus</text>
+<text class="t" x="12" y="261">able mmode_resv1@80200000</text>
+<text class="t" x="12" y="278">[    0.000000] OF: reserved mem: 0x80240000..0x8024ffff (64 KiB) nomap non-reusa</text>
+<text class="t" x="12" y="295">ble mmode_resv0@80240000</text>
+<text class="t" x="12" y="312">[    0.000000] OF: reserved mem: 0x80000000..0x80000fff (4 KiB) nomap non-reusab</text>
+<text class="t" x="12" y="329">le</text>
+</g>
+<g class="f" style="animation-name:k6">
+<text class="t" x="12" y="40">Linux version 6.12.109-nand2linux (buildroot@buildroot) (riscv32-buildroot-linux</text>
+<text class="t" x="12" y="57">-musl-gcc.br_real (Buildroot 2025.02.18) 13.4.0, GNU ld (GNU Binutils) 2.43.1) #</text>
+<text class="t" x="12" y="74">1 Thu Sep 10 19:15:00 UTC 2026</text>
+<text class="t" x="12" y="91">[    0.000000] OF: fdt: Ignoring memory range 0x80000000 - 0x80400000</text>
+<text class="t" x="12" y="108">[    0.000000] Machine model: nand2linux simulation SoC</text>
+<text class="t" x="12" y="125">[    0.000000] SBI specification v1.0 detected</text>
+<text class="t" x="12" y="142">[    0.000000] SBI implementation ID=0x1 Version=0x10003</text>
+<text class="t" x="12" y="159">[    0.000000] SBI TIME extension detected</text>
+<text class="t" x="12" y="176">[    0.000000] SBI IPI extension detected</text>
+<text class="t" x="12" y="193">[    0.000000] SBI RFENCE extension detected</text>
+<text class="t" x="12" y="210">[    0.000000] earlycon: sbi0 at I/O port 0x0 (options &#x27;&#x27;)</text>
+<text class="t" x="12" y="227">[    0.000000] printk: legacy bootconsole [sbi0] enabled</text>
+<text class="t" x="12" y="244">[    0.000000] OF: reserved mem: 0x80200000..0x8023ffff (256 KiB) nomap non-reus</text>
+<text class="t" x="12" y="261">able mmode_resv1@80200000</text>
+<text class="t" x="12" y="278">[    0.000000] OF: reserved mem: 0x80240000..0x8024ffff (64 KiB) nomap non-reusa</text>
+<text class="t" x="12" y="295">ble mmode_resv0@80240000</text>
+<text class="t" x="12" y="312">[    0.000000] OF: reserved mem: 0x80000000..0x80000fff (4 KiB) nomap non-reusab</text>
+<text class="t" x="12" y="329">le bootrom@80000000</text>
+<text class="t" x="12" y="346">[    0.000000] Zone ranges:</text>
+<text class="t" x="12" y="363">[    0.000000]   Normal   [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="380">[    0.000000] Movable zone start for each</text>
+</g>
+<g class="f" style="animation-name:k7">
+<text class="t" x="12" y="40">Linux version 6.12.109-nand2linux (buildroot@buildroot) (riscv32-buildroot-linux</text>
+<text class="t" x="12" y="57">-musl-gcc.br_real (Buildroot 2025.02.18) 13.4.0, GNU ld (GNU Binutils) 2.43.1) #</text>
+<text class="t" x="12" y="74">1 Thu Sep 10 19:15:00 UTC 2026</text>
+<text class="t" x="12" y="91">[    0.000000] OF: fdt: Ignoring memory range 0x80000000 - 0x80400000</text>
+<text class="t" x="12" y="108">[    0.000000] Machine model: nand2linux simulation SoC</text>
+<text class="t" x="12" y="125">[    0.000000] SBI specification v1.0 detected</text>
+<text class="t" x="12" y="142">[    0.000000] SBI implementation ID=0x1 Version=0x10003</text>
+<text class="t" x="12" y="159">[    0.000000] SBI TIME extension detected</text>
+<text class="t" x="12" y="176">[    0.000000] SBI IPI extension detected</text>
+<text class="t" x="12" y="193">[    0.000000] SBI RFENCE extension detected</text>
+<text class="t" x="12" y="210">[    0.000000] earlycon: sbi0 at I/O port 0x0 (options &#x27;&#x27;)</text>
+<text class="t" x="12" y="227">[    0.000000] printk: legacy bootconsole [sbi0] enabled</text>
+<text class="t" x="12" y="244">[    0.000000] OF: reserved mem: 0x80200000..0x8023ffff (256 KiB) nomap non-reus</text>
+<text class="t" x="12" y="261">able mmode_resv1@80200000</text>
+<text class="t" x="12" y="278">[    0.000000] OF: reserved mem: 0x80240000..0x8024ffff (64 KiB) nomap non-reusa</text>
+<text class="t" x="12" y="295">ble mmode_resv0@80240000</text>
+<text class="t" x="12" y="312">[    0.000000] OF: reserved mem: 0x80000000..0x80000fff (4 KiB) nomap non-reusab</text>
+<text class="t" x="12" y="329">le bootrom@80000000</text>
+<text class="t" x="12" y="346">[    0.000000] Zone ranges:</text>
+<text class="t" x="12" y="363">[    0.000000]   Normal   [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="380">[    0.000000] Movable zone start for each node</text>
+<text class="t" x="12" y="397">[    0.000000] Early memory node ranges</text>
+<text class="t" x="12" y="414">[    0.000000]   node   0: [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="431">[    0.000000] Initmem setup node 0 [mem</text>
+</g>
+<g class="f" style="animation-name:k8">
+<text class="t" x="12" y="40">[    0.000000] OF: fdt: Ignoring memory range 0x80000000 - 0x80400000</text>
+<text class="t" x="12" y="57">[    0.000000] Machine model: nand2linux simulation SoC</text>
+<text class="t" x="12" y="74">[    0.000000] SBI specification v1.0 detected</text>
+<text class="t" x="12" y="91">[    0.000000] SBI implementation ID=0x1 Version=0x10003</text>
+<text class="t" x="12" y="108">[    0.000000] SBI TIME extension detected</text>
+<text class="t" x="12" y="125">[    0.000000] SBI IPI extension detected</text>
+<text class="t" x="12" y="142">[    0.000000] SBI RFENCE extension detected</text>
+<text class="t" x="12" y="159">[    0.000000] earlycon: sbi0 at I/O port 0x0 (options &#x27;&#x27;)</text>
+<text class="t" x="12" y="176">[    0.000000] printk: legacy bootconsole [sbi0] enabled</text>
+<text class="t" x="12" y="193">[    0.000000] OF: reserved mem: 0x80200000..0x8023ffff (256 KiB) nomap non-reus</text>
+<text class="t" x="12" y="210">able mmode_resv1@80200000</text>
+<text class="t" x="12" y="227">[    0.000000] OF: reserved mem: 0x80240000..0x8024ffff (64 KiB) nomap non-reusa</text>
+<text class="t" x="12" y="244">ble mmode_resv0@80240000</text>
+<text class="t" x="12" y="261">[    0.000000] OF: reserved mem: 0x80000000..0x80000fff (4 KiB) nomap non-reusab</text>
+<text class="t" x="12" y="278">le bootrom@80000000</text>
+<text class="t" x="12" y="295">[    0.000000] Zone ranges:</text>
+<text class="t" x="12" y="312">[    0.000000]   Normal   [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="329">[    0.000000] Movable zone start for each node</text>
+<text class="t" x="12" y="346">[    0.000000] Early memory node ranges</text>
+<text class="t" x="12" y="363">[    0.000000]   node   0: [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="380">[    0.000000] Initmem setup node 0 [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="397">[    0.000000] riscv: base ISA extensions aim</text>
+<text class="t" x="12" y="414">[    0.000000] riscv: ELF capabilities aim</text>
+<text class="t" x="12" y="431">[    0.000000] Kernel command</text>
+</g>
+<g class="f" style="animation-name:k9">
+<text class="t" x="12" y="40">[    0.000000] SBI implementation ID=0x1 Version=0x10003</text>
+<text class="t" x="12" y="57">[    0.000000] SBI TIME extension detected</text>
+<text class="t" x="12" y="74">[    0.000000] SBI IPI extension detected</text>
+<text class="t" x="12" y="91">[    0.000000] SBI RFENCE extension detected</text>
+<text class="t" x="12" y="108">[    0.000000] earlycon: sbi0 at I/O port 0x0 (options &#x27;&#x27;)</text>
+<text class="t" x="12" y="125">[    0.000000] printk: legacy bootconsole [sbi0] enabled</text>
+<text class="t" x="12" y="142">[    0.000000] OF: reserved mem: 0x80200000..0x8023ffff (256 KiB) nomap non-reus</text>
+<text class="t" x="12" y="159">able mmode_resv1@80200000</text>
+<text class="t" x="12" y="176">[    0.000000] OF: reserved mem: 0x80240000..0x8024ffff (64 KiB) nomap non-reusa</text>
+<text class="t" x="12" y="193">ble mmode_resv0@80240000</text>
+<text class="t" x="12" y="210">[    0.000000] OF: reserved mem: 0x80000000..0x80000fff (4 KiB) nomap non-reusab</text>
+<text class="t" x="12" y="227">le bootrom@80000000</text>
+<text class="t" x="12" y="244">[    0.000000] Zone ranges:</text>
+<text class="t" x="12" y="261">[    0.000000]   Normal   [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="278">[    0.000000] Movable zone start for each node</text>
+<text class="t" x="12" y="295">[    0.000000] Early memory node ranges</text>
+<text class="t" x="12" y="312">[    0.000000]   node   0: [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="329">[    0.000000] Initmem setup node 0 [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="346">[    0.000000] riscv: base ISA extensions aim</text>
+<text class="t" x="12" y="363">[    0.000000] riscv: ELF capabilities aim</text>
+<text class="t" x="12" y="380">[    0.000000] Kernel command line: console=ttyS0,115200 earlycon=sbi</text>
+<text class="t" x="12" y="397">[    0.000000] Dentry cache hash table entries: 8192 (order: 3, 32768 bytes, lin</text>
+<text class="t" x="12" y="414">ear)</text>
+<text class="t" x="12" y="431">[    0.000000] Inode-cache hash tab</text>
+</g>
+<g class="f" style="animation-name:k10">
+<text class="t" x="12" y="40">[    0.000000] SBI RFENCE extension detected</text>
+<text class="t" x="12" y="57">[    0.000000] earlycon: sbi0 at I/O port 0x0 (options &#x27;&#x27;)</text>
+<text class="t" x="12" y="74">[    0.000000] printk: legacy bootconsole [sbi0] enabled</text>
+<text class="t" x="12" y="91">[    0.000000] OF: reserved mem: 0x80200000..0x8023ffff (256 KiB) nomap non-reus</text>
+<text class="t" x="12" y="108">able mmode_resv1@80200000</text>
+<text class="t" x="12" y="125">[    0.000000] OF: reserved mem: 0x80240000..0x8024ffff (64 KiB) nomap non-reusa</text>
+<text class="t" x="12" y="142">ble mmode_resv0@80240000</text>
+<text class="t" x="12" y="159">[    0.000000] OF: reserved mem: 0x80000000..0x80000fff (4 KiB) nomap non-reusab</text>
+<text class="t" x="12" y="176">le bootrom@80000000</text>
+<text class="t" x="12" y="193">[    0.000000] Zone ranges:</text>
+<text class="t" x="12" y="210">[    0.000000]   Normal   [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="227">[    0.000000] Movable zone start for each node</text>
+<text class="t" x="12" y="244">[    0.000000] Early memory node ranges</text>
+<text class="t" x="12" y="261">[    0.000000]   node   0: [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="278">[    0.000000] Initmem setup node 0 [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="295">[    0.000000] riscv: base ISA extensions aim</text>
+<text class="t" x="12" y="312">[    0.000000] riscv: ELF capabilities aim</text>
+<text class="t" x="12" y="329">[    0.000000] Kernel command line: console=ttyS0,115200 earlycon=sbi</text>
+<text class="t" x="12" y="346">[    0.000000] Dentry cache hash table entries: 8192 (order: 3, 32768 bytes, lin</text>
+<text class="t" x="12" y="363">ear)</text>
+<text class="t" x="12" y="380">[    0.000000] Inode-cache hash table entries: 4096 (order: 2, 16384 bytes, line</text>
+<text class="t" x="12" y="397">ar)</text>
+<text class="t" x="12" y="414">[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 15360</text>
+<text class="t" x="12" y="431">[    0.000000] mem auto-init: stack</text>
+</g>
+<g class="f" style="animation-name:k11">
+<text class="t" x="12" y="40">[    0.000000] printk: legacy bootconsole [sbi0] enabled</text>
+<text class="t" x="12" y="57">[    0.000000] OF: reserved mem: 0x80200000..0x8023ffff (256 KiB) nomap non-reus</text>
+<text class="t" x="12" y="74">able mmode_resv1@80200000</text>
+<text class="t" x="12" y="91">[    0.000000] OF: reserved mem: 0x80240000..0x8024ffff (64 KiB) nomap non-reusa</text>
+<text class="t" x="12" y="108">ble mmode_resv0@80240000</text>
+<text class="t" x="12" y="125">[    0.000000] OF: reserved mem: 0x80000000..0x80000fff (4 KiB) nomap non-reusab</text>
+<text class="t" x="12" y="142">le bootrom@80000000</text>
+<text class="t" x="12" y="159">[    0.000000] Zone ranges:</text>
+<text class="t" x="12" y="176">[    0.000000]   Normal   [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="193">[    0.000000] Movable zone start for each node</text>
+<text class="t" x="12" y="210">[    0.000000] Early memory node ranges</text>
+<text class="t" x="12" y="227">[    0.000000]   node   0: [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="244">[    0.000000] Initmem setup node 0 [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="261">[    0.000000] riscv: base ISA extensions aim</text>
+<text class="t" x="12" y="278">[    0.000000] riscv: ELF capabilities aim</text>
+<text class="t" x="12" y="295">[    0.000000] Kernel command line: console=ttyS0,115200 earlycon=sbi</text>
+<text class="t" x="12" y="312">[    0.000000] Dentry cache hash table entries: 8192 (order: 3, 32768 bytes, lin</text>
+<text class="t" x="12" y="329">ear)</text>
+<text class="t" x="12" y="346">[    0.000000] Inode-cache hash table entries: 4096 (order: 2, 16384 bytes, line</text>
+<text class="t" x="12" y="363">ar)</text>
+<text class="t" x="12" y="380">[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 15360</text>
+<text class="t" x="12" y="397">[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off</text>
+<text class="t" x="12" y="414">[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1</text>
+<text class="t" x="12" y="431">[    0.000000] NR_IRQS: 64, nr_irqs: 64, prealloca</text>
+</g>
+<g class="f" style="animation-name:k12">
+<text class="t" x="12" y="40">[    0.000000] OF: reserved mem: 0x80240000..0x8024ffff (64 KiB) nomap non-reusa</text>
+<text class="t" x="12" y="57">ble mmode_resv0@80240000</text>
+<text class="t" x="12" y="74">[    0.000000] OF: reserved mem: 0x80000000..0x80000fff (4 KiB) nomap non-reusab</text>
+<text class="t" x="12" y="91">le bootrom@80000000</text>
+<text class="t" x="12" y="108">[    0.000000] Zone ranges:</text>
+<text class="t" x="12" y="125">[    0.000000]   Normal   [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="142">[    0.000000] Movable zone start for each node</text>
+<text class="t" x="12" y="159">[    0.000000] Early memory node ranges</text>
+<text class="t" x="12" y="176">[    0.000000]   node   0: [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="193">[    0.000000] Initmem setup node 0 [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="210">[    0.000000] riscv: base ISA extensions aim</text>
+<text class="t" x="12" y="227">[    0.000000] riscv: ELF capabilities aim</text>
+<text class="t" x="12" y="244">[    0.000000] Kernel command line: console=ttyS0,115200 earlycon=sbi</text>
+<text class="t" x="12" y="261">[    0.000000] Dentry cache hash table entries: 8192 (order: 3, 32768 bytes, lin</text>
+<text class="t" x="12" y="278">ear)</text>
+<text class="t" x="12" y="295">[    0.000000] Inode-cache hash table entries: 4096 (order: 2, 16384 bytes, line</text>
+<text class="t" x="12" y="312">ar)</text>
+<text class="t" x="12" y="329">[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 15360</text>
+<text class="t" x="12" y="346">[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off</text>
+<text class="t" x="12" y="363">[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1</text>
+<text class="t" x="12" y="380">[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0</text>
+<text class="t" x="12" y="397">[    0.000000] riscv-intc: 32 local interrupts mapped</text>
+<text class="t" x="12" y="414">[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, ma</text>
+<text class="t" x="12" y="431">x_idle_ns: 191</text>
+</g>
+<g class="f" style="animation-name:k13">
+<text class="t" x="12" y="40">le bootrom@80000000</text>
+<text class="t" x="12" y="57">[    0.000000] Zone ranges:</text>
+<text class="t" x="12" y="74">[    0.000000]   Normal   [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="91">[    0.000000] Movable zone start for each node</text>
+<text class="t" x="12" y="108">[    0.000000] Early memory node ranges</text>
+<text class="t" x="12" y="125">[    0.000000]   node   0: [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="142">[    0.000000] Initmem setup node 0 [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="159">[    0.000000] riscv: base ISA extensions aim</text>
+<text class="t" x="12" y="176">[    0.000000] riscv: ELF capabilities aim</text>
+<text class="t" x="12" y="193">[    0.000000] Kernel command line: console=ttyS0,115200 earlycon=sbi</text>
+<text class="t" x="12" y="210">[    0.000000] Dentry cache hash table entries: 8192 (order: 3, 32768 bytes, lin</text>
+<text class="t" x="12" y="227">ear)</text>
+<text class="t" x="12" y="244">[    0.000000] Inode-cache hash table entries: 4096 (order: 2, 16384 bytes, line</text>
+<text class="t" x="12" y="261">ar)</text>
+<text class="t" x="12" y="278">[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 15360</text>
+<text class="t" x="12" y="295">[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off</text>
+<text class="t" x="12" y="312">[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1</text>
+<text class="t" x="12" y="329">[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0</text>
+<text class="t" x="12" y="346">[    0.000000] riscv-intc: 32 local interrupts mapped</text>
+<text class="t" x="12" y="363">[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, ma</text>
+<text class="t" x="12" y="380">x_idle_ns: 19112604462750000 ns</text>
+<text class="t" x="12" y="397">[    0.000000] clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycl</text>
+<text class="t" x="12" y="414">es: 0x5c40939b5, max_idle_ns: 440795202646 ns</text>
+<text class="t" x="12" y="431">[    0.000038] s</text>
+</g>
+<g class="f" style="animation-name:k14">
+<text class="t" x="12" y="40">[    0.000000] Movable zone start for each node</text>
+<text class="t" x="12" y="57">[    0.000000] Early memory node ranges</text>
+<text class="t" x="12" y="74">[    0.000000]   node   0: [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="91">[    0.000000] Initmem setup node 0 [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="108">[    0.000000] riscv: base ISA extensions aim</text>
+<text class="t" x="12" y="125">[    0.000000] riscv: ELF capabilities aim</text>
+<text class="t" x="12" y="142">[    0.000000] Kernel command line: console=ttyS0,115200 earlycon=sbi</text>
+<text class="t" x="12" y="159">[    0.000000] Dentry cache hash table entries: 8192 (order: 3, 32768 bytes, lin</text>
+<text class="t" x="12" y="176">ear)</text>
+<text class="t" x="12" y="193">[    0.000000] Inode-cache hash table entries: 4096 (order: 2, 16384 bytes, line</text>
+<text class="t" x="12" y="210">ar)</text>
+<text class="t" x="12" y="227">[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 15360</text>
+<text class="t" x="12" y="244">[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off</text>
+<text class="t" x="12" y="261">[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1</text>
+<text class="t" x="12" y="278">[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0</text>
+<text class="t" x="12" y="295">[    0.000000] riscv-intc: 32 local interrupts mapped</text>
+<text class="t" x="12" y="312">[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, ma</text>
+<text class="t" x="12" y="329">x_idle_ns: 19112604462750000 ns</text>
+<text class="t" x="12" y="346">[    0.000000] clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycl</text>
+<text class="t" x="12" y="363">es: 0x5c40939b5, max_idle_ns: 440795202646 ns</text>
+<text class="t" x="12" y="380">[    0.000038] sched_clock: 64 bits at 25MHz, resolution 40ns, wraps every 43980</text>
+<text class="t" x="12" y="397">46511100ns</text>
+<text class="t" x="12" y="414">[    0.006918] Console: colour dummy device 80x25</text>
+<text class="t" x="12" y="431">[    0.009170] Calibrating delay lo</text>
+</g>
+<g class="f" style="animation-name:k15">
+<text class="t" x="12" y="40">[    0.000000] Initmem setup node 0 [mem 0x0000000080400000-0x0000000083ffffff]</text>
+<text class="t" x="12" y="57">[    0.000000] riscv: base ISA extensions aim</text>
+<text class="t" x="12" y="74">[    0.000000] riscv: ELF capabilities aim</text>
+<text class="t" x="12" y="91">[    0.000000] Kernel command line: console=ttyS0,115200 earlycon=sbi</text>
+<text class="t" x="12" y="108">[    0.000000] Dentry cache hash table entries: 8192 (order: 3, 32768 bytes, lin</text>
+<text class="t" x="12" y="125">ear)</text>
+<text class="t" x="12" y="142">[    0.000000] Inode-cache hash table entries: 4096 (order: 2, 16384 bytes, line</text>
+<text class="t" x="12" y="159">ar)</text>
+<text class="t" x="12" y="176">[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 15360</text>
+<text class="t" x="12" y="193">[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off</text>
+<text class="t" x="12" y="210">[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1</text>
+<text class="t" x="12" y="227">[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0</text>
+<text class="t" x="12" y="244">[    0.000000] riscv-intc: 32 local interrupts mapped</text>
+<text class="t" x="12" y="261">[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, ma</text>
+<text class="t" x="12" y="278">x_idle_ns: 19112604462750000 ns</text>
+<text class="t" x="12" y="295">[    0.000000] clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycl</text>
+<text class="t" x="12" y="312">es: 0x5c40939b5, max_idle_ns: 440795202646 ns</text>
+<text class="t" x="12" y="329">[    0.000038] sched_clock: 64 bits at 25MHz, resolution 40ns, wraps every 43980</text>
+<text class="t" x="12" y="346">46511100ns</text>
+<text class="t" x="12" y="363">[    0.006918] Console: colour dummy device 80x25</text>
+<text class="t" x="12" y="380">[    0.009170] Calibrating delay loop (skipped), value calculated using timer fr</text>
+<text class="t" x="12" y="397">equency.. 50.00 BogoMIPS (lpj=250000)</text>
+<text class="t" x="12" y="414">[    0.012574] pid_max: default: 32768 minimum: 301</text>
+<text class="t" x="12" y="431">[    0.017576] Mount-cach</text>
+</g>
+<g class="f" style="animation-name:k16">
+<text class="t" x="12" y="40">[    0.000000] Dentry cache hash table entries: 8192 (order: 3, 32768 bytes, lin</text>
+<text class="t" x="12" y="57">ear)</text>
+<text class="t" x="12" y="74">[    0.000000] Inode-cache hash table entries: 4096 (order: 2, 16384 bytes, line</text>
+<text class="t" x="12" y="91">ar)</text>
+<text class="t" x="12" y="108">[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 15360</text>
+<text class="t" x="12" y="125">[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off</text>
+<text class="t" x="12" y="142">[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1</text>
+<text class="t" x="12" y="159">[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0</text>
+<text class="t" x="12" y="176">[    0.000000] riscv-intc: 32 local interrupts mapped</text>
+<text class="t" x="12" y="193">[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, ma</text>
+<text class="t" x="12" y="210">x_idle_ns: 19112604462750000 ns</text>
+<text class="t" x="12" y="227">[    0.000000] clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycl</text>
+<text class="t" x="12" y="244">es: 0x5c40939b5, max_idle_ns: 440795202646 ns</text>
+<text class="t" x="12" y="261">[    0.000038] sched_clock: 64 bits at 25MHz, resolution 40ns, wraps every 43980</text>
+<text class="t" x="12" y="278">46511100ns</text>
+<text class="t" x="12" y="295">[    0.006918] Console: colour dummy device 80x25</text>
+<text class="t" x="12" y="312">[    0.009170] Calibrating delay loop (skipped), value calculated using timer fr</text>
+<text class="t" x="12" y="329">equency.. 50.00 BogoMIPS (lpj=250000)</text>
+<text class="t" x="12" y="346">[    0.012574] pid_max: default: 32768 minimum: 301</text>
+<text class="t" x="12" y="363">[    0.017576] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linea</text>
+<text class="t" x="12" y="380">r)</text>
+<text class="t" x="12" y="397">[    0.020258] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes,</text>
+<text class="t" x="12" y="414">linear)</text>
+<text class="t" x="12" y="431">[    0.052105]</text>
+</g>
+<g class="f" style="animation-name:k17">
+<text class="t" x="12" y="40">[    0.000000] Inode-cache hash table entries: 4096 (order: 2, 16384 bytes, line</text>
+<text class="t" x="12" y="57">ar)</text>
+<text class="t" x="12" y="74">[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 15360</text>
+<text class="t" x="12" y="91">[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off</text>
+<text class="t" x="12" y="108">[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1</text>
+<text class="t" x="12" y="125">[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0</text>
+<text class="t" x="12" y="142">[    0.000000] riscv-intc: 32 local interrupts mapped</text>
+<text class="t" x="12" y="159">[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, ma</text>
+<text class="t" x="12" y="176">x_idle_ns: 19112604462750000 ns</text>
+<text class="t" x="12" y="193">[    0.000000] clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycl</text>
+<text class="t" x="12" y="210">es: 0x5c40939b5, max_idle_ns: 440795202646 ns</text>
+<text class="t" x="12" y="227">[    0.000038] sched_clock: 64 bits at 25MHz, resolution 40ns, wraps every 43980</text>
+<text class="t" x="12" y="244">46511100ns</text>
+<text class="t" x="12" y="261">[    0.006918] Console: colour dummy device 80x25</text>
+<text class="t" x="12" y="278">[    0.009170] Calibrating delay loop (skipped), value calculated using timer fr</text>
+<text class="t" x="12" y="295">equency.. 50.00 BogoMIPS (lpj=250000)</text>
+<text class="t" x="12" y="312">[    0.012574] pid_max: default: 32768 minimum: 301</text>
+<text class="t" x="12" y="329">[    0.017576] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linea</text>
+<text class="t" x="12" y="346">r)</text>
+<text class="t" x="12" y="363">[    0.020258] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes,</text>
+<text class="t" x="12" y="380">linear)</text>
+<text class="t" x="12" y="397">[    0.052105] ASID allocator disabled (0 bits)</text>
+<text class="t" x="12" y="414">[    0.058145] Memory: 39324K/61440K available (2855K kernel code, 7169K rwdata,</text>
+<text class="t" x="12" y="431"> 4096K rodata, 5636K init, 186K bss, 21824K rese</text>
+</g>
+<g class="f" style="animation-name:k18">
+<text class="t" x="12" y="40">[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off</text>
+<text class="t" x="12" y="57">[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1</text>
+<text class="t" x="12" y="74">[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0</text>
+<text class="t" x="12" y="91">[    0.000000] riscv-intc: 32 local interrupts mapped</text>
+<text class="t" x="12" y="108">[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, ma</text>
+<text class="t" x="12" y="125">x_idle_ns: 19112604462750000 ns</text>
+<text class="t" x="12" y="142">[    0.000000] clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycl</text>
+<text class="t" x="12" y="159">es: 0x5c40939b5, max_idle_ns: 440795202646 ns</text>
+<text class="t" x="12" y="176">[    0.000038] sched_clock: 64 bits at 25MHz, resolution 40ns, wraps every 43980</text>
+<text class="t" x="12" y="193">46511100ns</text>
+<text class="t" x="12" y="210">[    0.006918] Console: colour dummy device 80x25</text>
+<text class="t" x="12" y="227">[    0.009170] Calibrating delay loop (skipped), value calculated using timer fr</text>
+<text class="t" x="12" y="244">equency.. 50.00 BogoMIPS (lpj=250000)</text>
+<text class="t" x="12" y="261">[    0.012574] pid_max: default: 32768 minimum: 301</text>
+<text class="t" x="12" y="278">[    0.017576] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linea</text>
+<text class="t" x="12" y="295">r)</text>
+<text class="t" x="12" y="312">[    0.020258] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes,</text>
+<text class="t" x="12" y="329">linear)</text>
+<text class="t" x="12" y="346">[    0.052105] ASID allocator disabled (0 bits)</text>
+<text class="t" x="12" y="363">[    0.058145] Memory: 39324K/61440K available (2855K kernel code, 7169K rwdata,</text>
+<text class="t" x="12" y="380"> 4096K rodata, 5636K init, 186K bss, 21824K reserved, 0K cma-reserved)</text>
+<text class="t" x="12" y="397">[    0.069583] devtmpfs: initialized</text>
+<text class="t" x="12" y="414">[    0.100935] futex hash table entries: 256 (order: 0, 3072 bytes, linear)</text>
+<text class="t" x="12" y="431">[    0.129153] NET: Re</text>
+</g>
+<g class="f" style="animation-name:k19">
+<text class="t" x="12" y="40">[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0</text>
+<text class="t" x="12" y="57">[    0.000000] riscv-intc: 32 local interrupts mapped</text>
+<text class="t" x="12" y="74">[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, ma</text>
+<text class="t" x="12" y="91">x_idle_ns: 19112604462750000 ns</text>
+<text class="t" x="12" y="108">[    0.000000] clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycl</text>
+<text class="t" x="12" y="125">es: 0x5c40939b5, max_idle_ns: 440795202646 ns</text>
+<text class="t" x="12" y="142">[    0.000038] sched_clock: 64 bits at 25MHz, resolution 40ns, wraps every 43980</text>
+<text class="t" x="12" y="159">46511100ns</text>
+<text class="t" x="12" y="176">[    0.006918] Console: colour dummy device 80x25</text>
+<text class="t" x="12" y="193">[    0.009170] Calibrating delay loop (skipped), value calculated using timer fr</text>
+<text class="t" x="12" y="210">equency.. 50.00 BogoMIPS (lpj=250000)</text>
+<text class="t" x="12" y="227">[    0.012574] pid_max: default: 32768 minimum: 301</text>
+<text class="t" x="12" y="244">[    0.017576] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linea</text>
+<text class="t" x="12" y="261">r)</text>
+<text class="t" x="12" y="278">[    0.020258] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes,</text>
+<text class="t" x="12" y="295">linear)</text>
+<text class="t" x="12" y="312">[    0.052105] ASID allocator disabled (0 bits)</text>
+<text class="t" x="12" y="329">[    0.058145] Memory: 39324K/61440K available (2855K kernel code, 7169K rwdata,</text>
+<text class="t" x="12" y="346"> 4096K rodata, 5636K init, 186K bss, 21824K reserved, 0K cma-reserved)</text>
+<text class="t" x="12" y="363">[    0.069583] devtmpfs: initialized</text>
+<text class="t" x="12" y="380">[    0.100935] futex hash table entries: 256 (order: 0, 3072 bytes, linear)</text>
+<text class="t" x="12" y="397">[    0.129153] NET: Registered PF_NETLINK/PF_ROUTE protocol family</text>
+<text class="t" x="12" y="414">[    0.215504] clocksource: Switched to clocksource riscv_clocksource</text>
+<text class="t" x="12" y="431">[    0.483454] NET: Registered PF_UNIX/PF_LOC</text>
+</g>
+<g class="f" style="animation-name:k20">
+<text class="t" x="12" y="40">[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, ma</text>
+<text class="t" x="12" y="57">x_idle_ns: 19112604462750000 ns</text>
+<text class="t" x="12" y="74">[    0.000000] clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycl</text>
+<text class="t" x="12" y="91">es: 0x5c40939b5, max_idle_ns: 440795202646 ns</text>
+<text class="t" x="12" y="108">[    0.000038] sched_clock: 64 bits at 25MHz, resolution 40ns, wraps every 43980</text>
+<text class="t" x="12" y="125">46511100ns</text>
+<text class="t" x="12" y="142">[    0.006918] Console: colour dummy device 80x25</text>
+<text class="t" x="12" y="159">[    0.009170] Calibrating delay loop (skipped), value calculated using timer fr</text>
+<text class="t" x="12" y="176">equency.. 50.00 BogoMIPS (lpj=250000)</text>
+<text class="t" x="12" y="193">[    0.012574] pid_max: default: 32768 minimum: 301</text>
+<text class="t" x="12" y="210">[    0.017576] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linea</text>
+<text class="t" x="12" y="227">r)</text>
+<text class="t" x="12" y="244">[    0.020258] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes,</text>
+<text class="t" x="12" y="261">linear)</text>
+<text class="t" x="12" y="278">[    0.052105] ASID allocator disabled (0 bits)</text>
+<text class="t" x="12" y="295">[    0.058145] Memory: 39324K/61440K available (2855K kernel code, 7169K rwdata,</text>
+<text class="t" x="12" y="312"> 4096K rodata, 5636K init, 186K bss, 21824K reserved, 0K cma-reserved)</text>
+<text class="t" x="12" y="329">[    0.069583] devtmpfs: initialized</text>
+<text class="t" x="12" y="346">[    0.100935] futex hash table entries: 256 (order: 0, 3072 bytes, linear)</text>
+<text class="t" x="12" y="363">[    0.129153] NET: Registered PF_NETLINK/PF_ROUTE protocol family</text>
+<text class="t" x="12" y="380">[    0.215504] clocksource: Switched to clocksource riscv_clocksource</text>
+<text class="t" x="12" y="397">[    0.483454] NET: Registered PF_UNIX/PF_LOCAL protocol family</text>
+<text class="t" x="12" y="414">[    0.517164] workingset: timestamp_bits=30 max_order=14 bucket_order=0</text>
+<text class="t" x="12" y="431">[    0.852810] riscv-plic: interrupt-controller@c000000: mapped 7 in</text>
+</g>
+<g class="f" style="animation-name:k21">
+<text class="t" x="12" y="40">es: 0x5c40939b5, max_idle_ns: 440795202646 ns</text>
+<text class="t" x="12" y="57">[    0.000038] sched_clock: 64 bits at 25MHz, resolution 40ns, wraps every 43980</text>
+<text class="t" x="12" y="74">46511100ns</text>
+<text class="t" x="12" y="91">[    0.006918] Console: colour dummy device 80x25</text>
+<text class="t" x="12" y="108">[    0.009170] Calibrating delay loop (skipped), value calculated using timer fr</text>
+<text class="t" x="12" y="125">equency.. 50.00 BogoMIPS (lpj=250000)</text>
+<text class="t" x="12" y="142">[    0.012574] pid_max: default: 32768 minimum: 301</text>
+<text class="t" x="12" y="159">[    0.017576] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linea</text>
+<text class="t" x="12" y="176">r)</text>
+<text class="t" x="12" y="193">[    0.020258] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes,</text>
+<text class="t" x="12" y="210">linear)</text>
+<text class="t" x="12" y="227">[    0.052105] ASID allocator disabled (0 bits)</text>
+<text class="t" x="12" y="244">[    0.058145] Memory: 39324K/61440K available (2855K kernel code, 7169K rwdata,</text>
+<text class="t" x="12" y="261"> 4096K rodata, 5636K init, 186K bss, 21824K reserved, 0K cma-reserved)</text>
+<text class="t" x="12" y="278">[    0.069583] devtmpfs: initialized</text>
+<text class="t" x="12" y="295">[    0.100935] futex hash table entries: 256 (order: 0, 3072 bytes, linear)</text>
+<text class="t" x="12" y="312">[    0.129153] NET: Registered PF_NETLINK/PF_ROUTE protocol family</text>
+<text class="t" x="12" y="329">[    0.215504] clocksource: Switched to clocksource riscv_clocksource</text>
+<text class="t" x="12" y="346">[    0.483454] NET: Registered PF_UNIX/PF_LOCAL protocol family</text>
+<text class="t" x="12" y="363">[    0.517164] workingset: timestamp_bits=30 max_order=14 bucket_order=0</text>
+<text class="t" x="12" y="380">[    0.852810] riscv-plic: interrupt-controller@c000000: mapped 7 interrupts wit</text>
+<text class="t" x="12" y="397">h 1 handlers for 2 contexts.</text>
+<text class="t" x="12" y="414">[    0.868016] Console: switching to mono n2l-vga 80x30</text>
+<text class="t" x="12" y="431">[    1.227663] n2l-vga-console 30000000.vga: 80x30 text console</text>
+</g>
+<g class="f" style="animation-name:k22">
+<text class="t" x="12" y="40">[    0.009170] Calibrating delay loop (skipped), value calculated using timer fr</text>
+<text class="t" x="12" y="57">equency.. 50.00 BogoMIPS (lpj=250000)</text>
+<text class="t" x="12" y="74">[    0.012574] pid_max: default: 32768 minimum: 301</text>
+<text class="t" x="12" y="91">[    0.017576] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linea</text>
+<text class="t" x="12" y="108">r)</text>
+<text class="t" x="12" y="125">[    0.020258] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes,</text>
+<text class="t" x="12" y="142">linear)</text>
+<text class="t" x="12" y="159">[    0.052105] ASID allocator disabled (0 bits)</text>
+<text class="t" x="12" y="176">[    0.058145] Memory: 39324K/61440K available (2855K kernel code, 7169K rwdata,</text>
+<text class="t" x="12" y="193"> 4096K rodata, 5636K init, 186K bss, 21824K reserved, 0K cma-reserved)</text>
+<text class="t" x="12" y="210">[    0.069583] devtmpfs: initialized</text>
+<text class="t" x="12" y="227">[    0.100935] futex hash table entries: 256 (order: 0, 3072 bytes, linear)</text>
+<text class="t" x="12" y="244">[    0.129153] NET: Registered PF_NETLINK/PF_ROUTE protocol family</text>
+<text class="t" x="12" y="261">[    0.215504] clocksource: Switched to clocksource riscv_clocksource</text>
+<text class="t" x="12" y="278">[    0.483454] NET: Registered PF_UNIX/PF_LOCAL protocol family</text>
+<text class="t" x="12" y="295">[    0.517164] workingset: timestamp_bits=30 max_order=14 bucket_order=0</text>
+<text class="t" x="12" y="312">[    0.852810] riscv-plic: interrupt-controller@c000000: mapped 7 interrupts wit</text>
+<text class="t" x="12" y="329">h 1 handlers for 2 contexts.</text>
+<text class="t" x="12" y="346">[    0.868016] Console: switching to mono n2l-vga 80x30</text>
+<text class="t" x="12" y="363">[    1.227663] n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, st</text>
+<text class="t" x="12" y="380">atus 0x0</text>
+<text class="t" x="12" y="397">[    1.303121] Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled</text>
+<text class="t" x="12" y="414">[    1.349312] printk: legacy console [ttyS0] disabled</text>
+<text class="t" x="12" y="431">[</text>
+</g>
+<g class="f" style="animation-name:k23">
+<text class="t" x="12" y="40">[    0.017576] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linea</text>
+<text class="t" x="12" y="57">r)</text>
+<text class="t" x="12" y="74">[    0.020258] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes,</text>
+<text class="t" x="12" y="91">linear)</text>
+<text class="t" x="12" y="108">[    0.052105] ASID allocator disabled (0 bits)</text>
+<text class="t" x="12" y="125">[    0.058145] Memory: 39324K/61440K available (2855K kernel code, 7169K rwdata,</text>
+<text class="t" x="12" y="142"> 4096K rodata, 5636K init, 186K bss, 21824K reserved, 0K cma-reserved)</text>
+<text class="t" x="12" y="159">[    0.069583] devtmpfs: initialized</text>
+<text class="t" x="12" y="176">[    0.100935] futex hash table entries: 256 (order: 0, 3072 bytes, linear)</text>
+<text class="t" x="12" y="193">[    0.129153] NET: Registered PF_NETLINK/PF_ROUTE protocol family</text>
+<text class="t" x="12" y="210">[    0.215504] clocksource: Switched to clocksource riscv_clocksource</text>
+<text class="t" x="12" y="227">[    0.483454] NET: Registered PF_UNIX/PF_LOCAL protocol family</text>
+<text class="t" x="12" y="244">[    0.517164] workingset: timestamp_bits=30 max_order=14 bucket_order=0</text>
+<text class="t" x="12" y="261">[    0.852810] riscv-plic: interrupt-controller@c000000: mapped 7 interrupts wit</text>
+<text class="t" x="12" y="278">h 1 handlers for 2 contexts.</text>
+<text class="t" x="12" y="295">[    0.868016] Console: switching to mono n2l-vga 80x30</text>
+<text class="t" x="12" y="312">[    1.227663] n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, st</text>
+<text class="t" x="12" y="329">atus 0x0</text>
+<text class="t" x="12" y="346">[    1.303121] Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled</text>
+<text class="t" x="12" y="363">[    1.349312] printk: legacy console [ttyS0] disabled</text>
+<text class="t" x="12" y="380">[    1.360796] 10000000.serial: ttyS0 at MMIO 0x10000000 (irq = 1, base_baud = 1</text>
+<text class="t" x="12" y="397">562500) is a 16550A</text>
+<text class="t" x="12" y="414">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="431">[    1.36453</text>
+</g>
+<g class="f" style="animation-name:k24">
+<text class="t" x="12" y="40">linear)</text>
+<text class="t" x="12" y="57">[    0.052105] ASID allocator disabled (0 bits)</text>
+<text class="t" x="12" y="74">[    0.058145] Memory: 39324K/61440K available (2855K kernel code, 7169K rwdata,</text>
+<text class="t" x="12" y="91"> 4096K rodata, 5636K init, 186K bss, 21824K reserved, 0K cma-reserved)</text>
+<text class="t" x="12" y="108">[    0.069583] devtmpfs: initialized</text>
+<text class="t" x="12" y="125">[    0.100935] futex hash table entries: 256 (order: 0, 3072 bytes, linear)</text>
+<text class="t" x="12" y="142">[    0.129153] NET: Registered PF_NETLINK/PF_ROUTE protocol family</text>
+<text class="t" x="12" y="159">[    0.215504] clocksource: Switched to clocksource riscv_clocksource</text>
+<text class="t" x="12" y="176">[    0.483454] NET: Registered PF_UNIX/PF_LOCAL protocol family</text>
+<text class="t" x="12" y="193">[    0.517164] workingset: timestamp_bits=30 max_order=14 bucket_order=0</text>
+<text class="t" x="12" y="210">[    0.852810] riscv-plic: interrupt-controller@c000000: mapped 7 interrupts wit</text>
+<text class="t" x="12" y="227">h 1 handlers for 2 contexts.</text>
+<text class="t" x="12" y="244">[    0.868016] Console: switching to mono n2l-vga 80x30</text>
+<text class="t" x="12" y="261">[    1.227663] n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, st</text>
+<text class="t" x="12" y="278">atus 0x0</text>
+<text class="t" x="12" y="295">[    1.303121] Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled</text>
+<text class="t" x="12" y="312">[    1.349312] printk: legacy console [ttyS0] disabled</text>
+<text class="t" x="12" y="329">[    1.360796] 10000000.serial: ttyS0 at MMIO 0x10000000 (irq = 1, base_baud = 1</text>
+<text class="t" x="12" y="346">562500) is a 16550A</text>
+<text class="t" x="12" y="363">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="380">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="397">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="414">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="431">[</text>
+</g>
+<g class="f" style="animation-name:k25">
+<text class="t" x="12" y="40">[    0.058145] Memory: 39324K/61440K available (2855K kernel code, 7169K rwdata,</text>
+<text class="t" x="12" y="57"> 4096K rodata, 5636K init, 186K bss, 21824K reserved, 0K cma-reserved)</text>
+<text class="t" x="12" y="74">[    0.069583] devtmpfs: initialized</text>
+<text class="t" x="12" y="91">[    0.100935] futex hash table entries: 256 (order: 0, 3072 bytes, linear)</text>
+<text class="t" x="12" y="108">[    0.129153] NET: Registered PF_NETLINK/PF_ROUTE protocol family</text>
+<text class="t" x="12" y="125">[    0.215504] clocksource: Switched to clocksource riscv_clocksource</text>
+<text class="t" x="12" y="142">[    0.483454] NET: Registered PF_UNIX/PF_LOCAL protocol family</text>
+<text class="t" x="12" y="159">[    0.517164] workingset: timestamp_bits=30 max_order=14 bucket_order=0</text>
+<text class="t" x="12" y="176">[    0.852810] riscv-plic: interrupt-controller@c000000: mapped 7 interrupts wit</text>
+<text class="t" x="12" y="193">h 1 handlers for 2 contexts.</text>
+<text class="t" x="12" y="210">[    0.868016] Console: switching to mono n2l-vga 80x30</text>
+<text class="t" x="12" y="227">[    1.227663] n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, st</text>
+<text class="t" x="12" y="244">atus 0x0</text>
+<text class="t" x="12" y="261">[    1.303121] Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled</text>
+<text class="t" x="12" y="278">[    1.349312] printk: legacy console [ttyS0] disabled</text>
+<text class="t" x="12" y="295">[    1.360796] 10000000.serial: ttyS0 at MMIO 0x10000000 (irq = 1, base_baud = 1</text>
+<text class="t" x="12" y="312">562500) is a 16550A</text>
+<text class="t" x="12" y="329">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="346">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="363">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="380">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="397">[    1.437641] n2l_hostwin 20000200.mailbox: mailbox at [mem 0x20000200-0x200002</text>
+<text class="t" x="12" y="414">ff], window [mem 0x20010000-0x2001ffff], irq 2, /dev/n2l_hostwin</text>
+<text class="t" x="12" y="431">[    1.450577] inpu</text>
+</g>
+<g class="f" style="animation-name:k26">
+<text class="t" x="12" y="40">[    0.069583] devtmpfs: initialized</text>
+<text class="t" x="12" y="57">[    0.100935] futex hash table entries: 256 (order: 0, 3072 bytes, linear)</text>
+<text class="t" x="12" y="74">[    0.129153] NET: Registered PF_NETLINK/PF_ROUTE protocol family</text>
+<text class="t" x="12" y="91">[    0.215504] clocksource: Switched to clocksource riscv_clocksource</text>
+<text class="t" x="12" y="108">[    0.483454] NET: Registered PF_UNIX/PF_LOCAL protocol family</text>
+<text class="t" x="12" y="125">[    0.517164] workingset: timestamp_bits=30 max_order=14 bucket_order=0</text>
+<text class="t" x="12" y="142">[    0.852810] riscv-plic: interrupt-controller@c000000: mapped 7 interrupts wit</text>
+<text class="t" x="12" y="159">h 1 handlers for 2 contexts.</text>
+<text class="t" x="12" y="176">[    0.868016] Console: switching to mono n2l-vga 80x30</text>
+<text class="t" x="12" y="193">[    1.227663] n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, st</text>
+<text class="t" x="12" y="210">atus 0x0</text>
+<text class="t" x="12" y="227">[    1.303121] Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled</text>
+<text class="t" x="12" y="244">[    1.349312] printk: legacy console [ttyS0] disabled</text>
+<text class="t" x="12" y="261">[    1.360796] 10000000.serial: ttyS0 at MMIO 0x10000000 (irq = 1, base_baud = 1</text>
+<text class="t" x="12" y="278">562500) is a 16550A</text>
+<text class="t" x="12" y="295">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="312">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="329">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="346">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="363">[    1.437641] n2l_hostwin 20000200.mailbox: mailbox at [mem 0x20000200-0x200002</text>
+<text class="t" x="12" y="380">ff], window [mem 0x20010000-0x2001ffff], irq 2, /dev/n2l_hostwin</text>
+<text class="t" x="12" y="397">[    1.450577] input: nand2linux PS/2 keyboard (receive-only) as /devices/platfo</text>
+<text class="t" x="12" y="414">rm/soc/20000000.ps2/input/input0</text>
+<text class="t" x="12" y="431">[    1.452038] n2l_ps2_kbd 20000000.ps2: receive-only scan code Set 2</text>
+</g>
+<g class="f" style="animation-name:k27">
+<text class="t" x="12" y="40">[    0.215504] clocksource: Switched to clocksource riscv_clocksource</text>
+<text class="t" x="12" y="57">[    0.483454] NET: Registered PF_UNIX/PF_LOCAL protocol family</text>
+<text class="t" x="12" y="74">[    0.517164] workingset: timestamp_bits=30 max_order=14 bucket_order=0</text>
+<text class="t" x="12" y="91">[    0.852810] riscv-plic: interrupt-controller@c000000: mapped 7 interrupts wit</text>
+<text class="t" x="12" y="108">h 1 handlers for 2 contexts.</text>
+<text class="t" x="12" y="125">[    0.868016] Console: switching to mono n2l-vga 80x30</text>
+<text class="t" x="12" y="142">[    1.227663] n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, st</text>
+<text class="t" x="12" y="159">atus 0x0</text>
+<text class="t" x="12" y="176">[    1.303121] Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled</text>
+<text class="t" x="12" y="193">[    1.349312] printk: legacy console [ttyS0] disabled</text>
+<text class="t" x="12" y="210">[    1.360796] 10000000.serial: ttyS0 at MMIO 0x10000000 (irq = 1, base_baud = 1</text>
+<text class="t" x="12" y="227">562500) is a 16550A</text>
+<text class="t" x="12" y="244">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="261">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="278">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="295">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="312">[    1.437641] n2l_hostwin 20000200.mailbox: mailbox at [mem 0x20000200-0x200002</text>
+<text class="t" x="12" y="329">ff], window [mem 0x20010000-0x2001ffff], irq 2, /dev/n2l_hostwin</text>
+<text class="t" x="12" y="346">[    1.450577] input: nand2linux PS/2 keyboard (receive-only) as /devices/platfo</text>
+<text class="t" x="12" y="363">rm/soc/20000000.ps2/input/input0</text>
+<text class="t" x="12" y="380">[    1.452038] n2l_ps2_kbd 20000000.ps2: receive-only scan code Set 2 keyboard a</text>
+<text class="t" x="12" y="397">t [mem 0x20000000-0x200000ff], irq 3</text>
+<text class="t" x="12" y="414">[    1.458140] riscv-pmu-sbi: SBI PMU extension is available</text>
+<text class="t" x="12" y="431">[    1.459579] riscv-pmu-sbi: 16 firmware and 6 hardw</text>
+</g>
+<g class="f" style="animation-name:k28">
+<text class="t" x="12" y="40">[    0.852810] riscv-plic: interrupt-controller@c000000: mapped 7 interrupts wit</text>
+<text class="t" x="12" y="57">h 1 handlers for 2 contexts.</text>
+<text class="t" x="12" y="74">[    0.868016] Console: switching to mono n2l-vga 80x30</text>
+<text class="t" x="12" y="91">[    1.227663] n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, st</text>
+<text class="t" x="12" y="108">atus 0x0</text>
+<text class="t" x="12" y="125">[    1.303121] Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled</text>
+<text class="t" x="12" y="142">[    1.349312] printk: legacy console [ttyS0] disabled</text>
+<text class="t" x="12" y="159">[    1.360796] 10000000.serial: ttyS0 at MMIO 0x10000000 (irq = 1, base_baud = 1</text>
+<text class="t" x="12" y="176">562500) is a 16550A</text>
+<text class="t" x="12" y="193">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="210">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="227">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="244">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="261">[    1.437641] n2l_hostwin 20000200.mailbox: mailbox at [mem 0x20000200-0x200002</text>
+<text class="t" x="12" y="278">ff], window [mem 0x20010000-0x2001ffff], irq 2, /dev/n2l_hostwin</text>
+<text class="t" x="12" y="295">[    1.450577] input: nand2linux PS/2 keyboard (receive-only) as /devices/platfo</text>
+<text class="t" x="12" y="312">rm/soc/20000000.ps2/input/input0</text>
+<text class="t" x="12" y="329">[    1.452038] n2l_ps2_kbd 20000000.ps2: receive-only scan code Set 2 keyboard a</text>
+<text class="t" x="12" y="346">t [mem 0x20000000-0x200000ff], irq 3</text>
+<text class="t" x="12" y="363">[    1.458140] riscv-pmu-sbi: SBI PMU extension is available</text>
+<text class="t" x="12" y="380">[    1.459579] riscv-pmu-sbi: 16 firmware and 6 hardware counters</text>
+<text class="t" x="12" y="397">[    1.460362] riscv-pmu-sbi: Perf sampling/filtering is not supported as sscof</text>
+<text class="t" x="12" y="414">extension is not available</text>
+<text class="t" x="12" y="431">[    1.770619] clk: Disabling unused clock</text>
+</g>
+<g class="f" style="animation-name:k29">
+<text class="t" x="12" y="40">[    1.227663] n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, st</text>
+<text class="t" x="12" y="57">atus 0x0</text>
+<text class="t" x="12" y="74">[    1.303121] Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled</text>
+<text class="t" x="12" y="91">[    1.349312] printk: legacy console [ttyS0] disabled</text>
+<text class="t" x="12" y="108">[    1.360796] 10000000.serial: ttyS0 at MMIO 0x10000000 (irq = 1, base_baud = 1</text>
+<text class="t" x="12" y="125">562500) is a 16550A</text>
+<text class="t" x="12" y="142">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="159">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="176">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="193">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="210">[    1.437641] n2l_hostwin 20000200.mailbox: mailbox at [mem 0x20000200-0x200002</text>
+<text class="t" x="12" y="227">ff], window [mem 0x20010000-0x2001ffff], irq 2, /dev/n2l_hostwin</text>
+<text class="t" x="12" y="244">[    1.450577] input: nand2linux PS/2 keyboard (receive-only) as /devices/platfo</text>
+<text class="t" x="12" y="261">rm/soc/20000000.ps2/input/input0</text>
+<text class="t" x="12" y="278">[    1.452038] n2l_ps2_kbd 20000000.ps2: receive-only scan code Set 2 keyboard a</text>
+<text class="t" x="12" y="295">t [mem 0x20000000-0x200000ff], irq 3</text>
+<text class="t" x="12" y="312">[    1.458140] riscv-pmu-sbi: SBI PMU extension is available</text>
+<text class="t" x="12" y="329">[    1.459579] riscv-pmu-sbi: 16 firmware and 6 hardware counters</text>
+<text class="t" x="12" y="346">[    1.460362] riscv-pmu-sbi: Perf sampling/filtering is not supported as sscof</text>
+<text class="t" x="12" y="363">extension is not available</text>
+<text class="t" x="12" y="380">[    1.770619] clk: Disabling unused clocks</text>
+<text class="t" x="12" y="397">[    2.291582] Freeing unused kernel image (initmem) memory: 5636K</text>
+<text class="t" x="12" y="414">[    2.296061] Run /init as init process</text>
+<text class="t" x="12" y="431">mount: mounting devtmpfs on /dev failed: Resource b</text>
+</g>
+<g class="f" style="animation-name:k30">
+<text class="t" x="12" y="40">atus 0x0</text>
+<text class="t" x="12" y="57">[    1.303121] Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled</text>
+<text class="t" x="12" y="74">[    1.349312] printk: legacy console [ttyS0] disabled</text>
+<text class="t" x="12" y="91">[    1.360796] 10000000.serial: ttyS0 at MMIO 0x10000000 (irq = 1, base_baud = 1</text>
+<text class="t" x="12" y="108">562500) is a 16550A</text>
+<text class="t" x="12" y="125">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="142">[    1.364530] printk: legacy console [ttyS0] enabled</text>
+<text class="t" x="12" y="159">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="176">[    1.367106] printk: legacy bootconsole [sbi0] disabled</text>
+<text class="t" x="12" y="193">[    1.437641] n2l_hostwin 20000200.mailbox: mailbox at [mem 0x20000200-0x200002</text>
+<text class="t" x="12" y="210">ff], window [mem 0x20010000-0x2001ffff], irq 2, /dev/n2l_hostwin</text>
+<text class="t" x="12" y="227">[    1.450577] input: nand2linux PS/2 keyboard (receive-only) as /devices/platfo</text>
+<text class="t" x="12" y="244">rm/soc/20000000.ps2/input/input0</text>
+<text class="t" x="12" y="261">[    1.452038] n2l_ps2_kbd 20000000.ps2: receive-only scan code Set 2 keyboard a</text>
+<text class="t" x="12" y="278">t [mem 0x20000000-0x200000ff], irq 3</text>
+<text class="t" x="12" y="295">[    1.458140] riscv-pmu-sbi: SBI PMU extension is available</text>
+<text class="t" x="12" y="312">[    1.459579] riscv-pmu-sbi: 16 firmware and 6 hardware counters</text>
+<text class="t" x="12" y="329">[    1.460362] riscv-pmu-sbi: Perf sampling/filtering is not supported as sscof</text>
+<text class="t" x="12" y="346">extension is not available</text>
+<text class="t" x="12" y="363">[    1.770619] clk: Disabling unused clocks</text>
+<text class="t" x="12" y="380">[    2.291582] Freeing unused kernel image (initmem) memory: 5636K</text>
+<text class="t" x="12" y="397">[    2.296061] Run /init as init process</text>
+<text class="t" x="12" y="414">mount: mounting devtmpfs on /dev failed: Resource busy</text>
+<text class="t" x="12" y="431">#</text>
+</g>
+<text class="h" x="12" y="468">Verilator RTL simulation · UART transcript · SDRAM preloaded (boot-ROM loader skipped) · fast SDRAM model · time-compressed · not board evidence</text></svg>

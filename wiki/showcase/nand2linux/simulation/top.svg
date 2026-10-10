@@ -1,0 +1,273 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="696" height="580" viewBox="0 0 696 580">
+<style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k 7.75s step-end infinite}</style>
+<style>@keyframes k0{0%{opacity:0}0.000%{opacity:1}4.516%{opacity:0}}@keyframes k1{0%{opacity:0}4.516%{opacity:1}9.032%{opacity:0}}@keyframes k2{0%{opacity:0}9.032%{opacity:1}13.548%{opacity:0}}@keyframes k3{0%{opacity:0}13.548%{opacity:1}18.065%{opacity:0}}@keyframes k4{0%{opacity:0}18.065%{opacity:1}22.581%{opacity:0}}@keyframes k5{0%{opacity:0}22.581%{opacity:1}27.097%{opacity:0}}@keyframes k6{0%{opacity:0}27.097%{opacity:1}31.613%{opacity:0}}@keyframes k7{0%{opacity:0}31.613%{opacity:1}36.129%{opacity:0}}@keyframes k8{0%{opacity:0}36.129%{opacity:1}40.645%{opacity:0}}@keyframes k9{0%{opacity:0}40.645%{opacity:1}45.161%{opacity:0}}@keyframes k10{0%{opacity:0}45.161%{opacity:1}49.677%{opacity:0}}@keyframes k11{0%{opacity:0}49.677%{opacity:1}54.194%{opacity:0}}@keyframes k12{0%{opacity:0}54.194%{opacity:1}58.710%{opacity:0}}@keyframes k13{0%{opacity:0}58.710%{opacity:1}63.226%{opacity:0}}@keyframes k14{0%{opacity:0}63.226%{opacity:1}67.742%{opacity:0}}@keyframes k15{0%{opacity:0}67.742%{opacity:1}100.000%{opacity:0}}</style>
+<rect width="100%" height="100%" rx="8" fill="#0d1117"/>
+<text class="h" x="12" y="18"># top — 18,395,993 cycles = 0.74 s simulated time at 25 MHz</text>
+<g class="f" style="animation-name:k0">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cach</text>
+</g>
+<g class="f" style="animation-name:k1">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00</text>
+</g>
+<g class="f" style="animation-name:k2">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R</text>
+</g>
+<g class="f" style="animation-name:k3">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+</g>
+<g class="f" style="animation-name:k4">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW</text>
+</g>
+<g class="f" style="animation-name:k5">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW       0   0%   4% [ksoftirqd/0]</text>
+<text class="t" x="12" y="193">   35    33 root     S     1272   3%   0% /bin/sh -l</text>
+<text class="t" x="12" y="210">    1</text>
+</g>
+<g class="f" style="animation-name:k6">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW       0   0%   4% [ksoftirqd/0]</text>
+<text class="t" x="12" y="193">   35    33 root     S     1272   3%   0% /bin/sh -l</text>
+<text class="t" x="12" y="210">    1     0 root     S     1264   3%   0% init</text>
+<text class="t" x="12" y="227">    8     2 root     IW       0   0%   0% [kworker/u4:0</text>
+</g>
+<g class="f" style="animation-name:k7">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW       0   0%   4% [ksoftirqd/0]</text>
+<text class="t" x="12" y="193">   35    33 root     S     1272   3%   0% /bin/sh -l</text>
+<text class="t" x="12" y="210">    1     0 root     S     1264   3%   0% init</text>
+<text class="t" x="12" y="227">    8     2 root     IW       0   0%   0% [kworker/u4:0-ev]</text>
+<text class="t" x="12" y="244">   11     2 root     SW       0   0%   0% [kdevtmpfs]</text>
+<text class="t" x="12" y="261">    7     2 root     IW       0</text>
+</g>
+<g class="f" style="animation-name:k8">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW       0   0%   4% [ksoftirqd/0]</text>
+<text class="t" x="12" y="193">   35    33 root     S     1272   3%   0% /bin/sh -l</text>
+<text class="t" x="12" y="210">    1     0 root     S     1264   3%   0% init</text>
+<text class="t" x="12" y="227">    8     2 root     IW       0   0%   0% [kworker/u4:0-ev]</text>
+<text class="t" x="12" y="244">   11     2 root     SW       0   0%   0% [kdevtmpfs]</text>
+<text class="t" x="12" y="261">    7     2 root     IW       0   0%   0% [kworker/0:1-eve]</text>
+<text class="t" x="12" y="278">    2     0 root     SW       0   0%   0% [kthreadd]</text>
+<text class="t" x="12" y="295">    6</text>
+</g>
+<g class="f" style="animation-name:k9">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW       0   0%   4% [ksoftirqd/0]</text>
+<text class="t" x="12" y="193">   35    33 root     S     1272   3%   0% /bin/sh -l</text>
+<text class="t" x="12" y="210">    1     0 root     S     1264   3%   0% init</text>
+<text class="t" x="12" y="227">    8     2 root     IW       0   0%   0% [kworker/u4:0-ev]</text>
+<text class="t" x="12" y="244">   11     2 root     SW       0   0%   0% [kdevtmpfs]</text>
+<text class="t" x="12" y="261">    7     2 root     IW       0   0%   0% [kworker/0:1-eve]</text>
+<text class="t" x="12" y="278">    2     0 root     SW       0   0%   0% [kthreadd]</text>
+<text class="t" x="12" y="295">    6     2 root     IW&lt;      0   0%   0% [kworker/0:0H]</text>
+<text class="t" x="12" y="312">   12     2 root     SW       0   0%   0% [oo</text>
+</g>
+<g class="f" style="animation-name:k10">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW       0   0%   4% [ksoftirqd/0]</text>
+<text class="t" x="12" y="193">   35    33 root     S     1272   3%   0% /bin/sh -l</text>
+<text class="t" x="12" y="210">    1     0 root     S     1264   3%   0% init</text>
+<text class="t" x="12" y="227">    8     2 root     IW       0   0%   0% [kworker/u4:0-ev]</text>
+<text class="t" x="12" y="244">   11     2 root     SW       0   0%   0% [kdevtmpfs]</text>
+<text class="t" x="12" y="261">    7     2 root     IW       0   0%   0% [kworker/0:1-eve]</text>
+<text class="t" x="12" y="278">    2     0 root     SW       0   0%   0% [kthreadd]</text>
+<text class="t" x="12" y="295">    6     2 root     IW&lt;      0   0%   0% [kworker/0:0H]</text>
+<text class="t" x="12" y="312">   12     2 root     SW       0   0%   0% [oom_reaper]</text>
+<text class="t" x="12" y="329">   13     2 root     IW&lt;      0   0%   0% [kworker/R-write]</text>
+<text class="t" x="12" y="346">   14     2 root</text>
+</g>
+<g class="f" style="animation-name:k11">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW       0   0%   4% [ksoftirqd/0]</text>
+<text class="t" x="12" y="193">   35    33 root     S     1272   3%   0% /bin/sh -l</text>
+<text class="t" x="12" y="210">    1     0 root     S     1264   3%   0% init</text>
+<text class="t" x="12" y="227">    8     2 root     IW       0   0%   0% [kworker/u4:0-ev]</text>
+<text class="t" x="12" y="244">   11     2 root     SW       0   0%   0% [kdevtmpfs]</text>
+<text class="t" x="12" y="261">    7     2 root     IW       0   0%   0% [kworker/0:1-eve]</text>
+<text class="t" x="12" y="278">    2     0 root     SW       0   0%   0% [kthreadd]</text>
+<text class="t" x="12" y="295">    6     2 root     IW&lt;      0   0%   0% [kworker/0:0H]</text>
+<text class="t" x="12" y="312">   12     2 root     SW       0   0%   0% [oom_reaper]</text>
+<text class="t" x="12" y="329">   13     2 root     IW&lt;      0   0%   0% [kworker/R-write]</text>
+<text class="t" x="12" y="346">   14     2 root     SW       0   0%   0% [kswapd0]</text>
+<text class="t" x="12" y="363">    4     2 root     IW&lt;      0   0%   0% [kworker/R-slub_]</text>
+</g>
+<g class="f" style="animation-name:k12">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW       0   0%   4% [ksoftirqd/0]</text>
+<text class="t" x="12" y="193">   35    33 root     S     1272   3%   0% /bin/sh -l</text>
+<text class="t" x="12" y="210">    1     0 root     S     1264   3%   0% init</text>
+<text class="t" x="12" y="227">    8     2 root     IW       0   0%   0% [kworker/u4:0-ev]</text>
+<text class="t" x="12" y="244">   11     2 root     SW       0   0%   0% [kdevtmpfs]</text>
+<text class="t" x="12" y="261">    7     2 root     IW       0   0%   0% [kworker/0:1-eve]</text>
+<text class="t" x="12" y="278">    2     0 root     SW       0   0%   0% [kthreadd]</text>
+<text class="t" x="12" y="295">    6     2 root     IW&lt;      0   0%   0% [kworker/0:0H]</text>
+<text class="t" x="12" y="312">   12     2 root     SW       0   0%   0% [oom_reaper]</text>
+<text class="t" x="12" y="329">   13     2 root     IW&lt;      0   0%   0% [kworker/R-write]</text>
+<text class="t" x="12" y="346">   14     2 root     SW       0   0%   0% [kswapd0]</text>
+<text class="t" x="12" y="363">    4     2 root     IW&lt;      0   0%   0% [kworker/R-slub_]</text>
+<text class="t" x="12" y="380">    3     2 root     SW       0   0%   0% [pool_workqueue_]</text>
+<text class="t" x="12" y="397">    5     2 root     IW       0</text>
+</g>
+<g class="f" style="animation-name:k13">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW       0   0%   4% [ksoftirqd/0]</text>
+<text class="t" x="12" y="193">   35    33 root     S     1272   3%   0% /bin/sh -l</text>
+<text class="t" x="12" y="210">    1     0 root     S     1264   3%   0% init</text>
+<text class="t" x="12" y="227">    8     2 root     IW       0   0%   0% [kworker/u4:0-ev]</text>
+<text class="t" x="12" y="244">   11     2 root     SW       0   0%   0% [kdevtmpfs]</text>
+<text class="t" x="12" y="261">    7     2 root     IW       0   0%   0% [kworker/0:1-eve]</text>
+<text class="t" x="12" y="278">    2     0 root     SW       0   0%   0% [kthreadd]</text>
+<text class="t" x="12" y="295">    6     2 root     IW&lt;      0   0%   0% [kworker/0:0H]</text>
+<text class="t" x="12" y="312">   12     2 root     SW       0   0%   0% [oom_reaper]</text>
+<text class="t" x="12" y="329">   13     2 root     IW&lt;      0   0%   0% [kworker/R-write]</text>
+<text class="t" x="12" y="346">   14     2 root     SW       0   0%   0% [kswapd0]</text>
+<text class="t" x="12" y="363">    4     2 root     IW&lt;      0   0%   0% [kworker/R-slub_]</text>
+<text class="t" x="12" y="380">    3     2 root     SW       0   0%   0% [pool_workqueue_]</text>
+<text class="t" x="12" y="397">    5     2 root     IW       0   0%   0% [kworker/0:0-eve]</text>
+<text class="t" x="12" y="414">    9     2 root     IW&lt;      0   0%   0% [kworker/R-mm_pe]</text>
+</g>
+<g class="f" style="animation-name:k14">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW       0   0%   4% [ksoftirqd/0]</text>
+<text class="t" x="12" y="193">   35    33 root     S     1272   3%   0% /bin/sh -l</text>
+<text class="t" x="12" y="210">    1     0 root     S     1264   3%   0% init</text>
+<text class="t" x="12" y="227">    8     2 root     IW       0   0%   0% [kworker/u4:0-ev]</text>
+<text class="t" x="12" y="244">   11     2 root     SW       0   0%   0% [kdevtmpfs]</text>
+<text class="t" x="12" y="261">    7     2 root     IW       0   0%   0% [kworker/0:1-eve]</text>
+<text class="t" x="12" y="278">    2     0 root     SW       0   0%   0% [kthreadd]</text>
+<text class="t" x="12" y="295">    6     2 root     IW&lt;      0   0%   0% [kworker/0:0H]</text>
+<text class="t" x="12" y="312">   12     2 root     SW       0   0%   0% [oom_reaper]</text>
+<text class="t" x="12" y="329">   13     2 root     IW&lt;      0   0%   0% [kworker/R-write]</text>
+<text class="t" x="12" y="346">   14     2 root     SW       0   0%   0% [kswapd0]</text>
+<text class="t" x="12" y="363">    4     2 root     IW&lt;      0   0%   0% [kworker/R-slub_]</text>
+<text class="t" x="12" y="380">    3     2 root     SW       0   0%   0% [pool_workqueue_]</text>
+<text class="t" x="12" y="397">    5     2 root     IW       0   0%   0% [kworker/0:0-eve]</text>
+<text class="t" x="12" y="414">    9     2 root     IW&lt;      0   0%   0% [kworker/R-mm_pe]</text>
+<text class="t" x="12" y="431">   15     2 root     IW       0   0%   0% [kworker/u4:1-ev]</text>
+<text class="t" x="12" y="448">   17     2 root     IW       0   0</text>
+</g>
+<g class="f" style="animation-name:k15">
+<text class="t" x="12" y="40">top -b -n 1; echo @@TO&quot;&quot;PEND@@</text>
+<text class="t" x="12" y="57">Mem: 6132K used, 39120K free, 1684K shrd, 0K buff, 1684K cached</text>
+<text class="t" x="12" y="74">CPU:   8% usr  91% sys   0% nic   0% idle   0% io   0% irq   0% sirq</text>
+<text class="t" x="12" y="91">Load average: 0.00 0.00 0.00 3/21 37</text>
+<text class="t" x="12" y="108">  PID  PPID USER     STAT   VSZ %VSZ %CPU COMMAND</text>
+<text class="t" x="12" y="125">   34     1 root     R     1132   2%  62% /usr/bin/n2l-hostd</text>
+<text class="t" x="12" y="142">   37    35 root     R     1272   3%  31% top -b -n 1</text>
+<text class="t" x="12" y="159">   33     1 root     S      232   1%   4% /usr/bin/n2l-console</text>
+<text class="t" x="12" y="176">   10     2 root     SW       0   0%   4% [ksoftirqd/0]</text>
+<text class="t" x="12" y="193">   35    33 root     S     1272   3%   0% /bin/sh -l</text>
+<text class="t" x="12" y="210">    1     0 root     S     1264   3%   0% init</text>
+<text class="t" x="12" y="227">    8     2 root     IW       0   0%   0% [kworker/u4:0-ev]</text>
+<text class="t" x="12" y="244">   11     2 root     SW       0   0%   0% [kdevtmpfs]</text>
+<text class="t" x="12" y="261">    7     2 root     IW       0   0%   0% [kworker/0:1-eve]</text>
+<text class="t" x="12" y="278">    2     0 root     SW       0   0%   0% [kthreadd]</text>
+<text class="t" x="12" y="295">    6     2 root     IW&lt;      0   0%   0% [kworker/0:0H]</text>
+<text class="t" x="12" y="312">   12     2 root     SW       0   0%   0% [oom_reaper]</text>
+<text class="t" x="12" y="329">   13     2 root     IW&lt;      0   0%   0% [kworker/R-write]</text>
+<text class="t" x="12" y="346">   14     2 root     SW       0   0%   0% [kswapd0]</text>
+<text class="t" x="12" y="363">    4     2 root     IW&lt;      0   0%   0% [kworker/R-slub_]</text>
+<text class="t" x="12" y="380">    3     2 root     SW       0   0%   0% [pool_workqueue_]</text>
+<text class="t" x="12" y="397">    5     2 root     IW       0   0%   0% [kworker/0:0-eve]</text>
+<text class="t" x="12" y="414">    9     2 root     IW&lt;      0   0%   0% [kworker/R-mm_pe]</text>
+<text class="t" x="12" y="431">   15     2 root     IW       0   0%   0% [kworker/u4:1-ev]</text>
+<text class="t" x="12" y="448">   17     2 root     IW       0   0%   0% [kworker/u4:2-ev]</text>
+<text class="t" x="12" y="465">   16     2 root     SW       0   0%   0% [khvcd]</text>
+<text class="t" x="12" y="499">@@TOPEND@@</text>
+<text class="t" x="12" y="516">#</text>
+</g>
+<text class="h" x="12" y="570">Verilator RTL simulation · UART transcript · SDRAM preloaded (boot-ROM loader skipped) · fast SDRAM model · time-compressed · not board evidence</text></svg>

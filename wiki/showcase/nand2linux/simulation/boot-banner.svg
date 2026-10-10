@@ -1,0 +1,407 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="696" height="478" viewBox="0 0 696 478">
+<style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k 8.80s step-end infinite}</style>
+<style>@keyframes k0{0%{opacity:0}0.000%{opacity:1}3.977%{opacity:0}}@keyframes k1{0%{opacity:0}3.977%{opacity:1}7.955%{opacity:0}}@keyframes k2{0%{opacity:0}7.955%{opacity:1}11.932%{opacity:0}}@keyframes k3{0%{opacity:0}11.932%{opacity:1}15.909%{opacity:0}}@keyframes k4{0%{opacity:0}15.909%{opacity:1}19.886%{opacity:0}}@keyframes k5{0%{opacity:0}19.886%{opacity:1}23.864%{opacity:0}}@keyframes k6{0%{opacity:0}23.864%{opacity:1}27.841%{opacity:0}}@keyframes k7{0%{opacity:0}27.841%{opacity:1}31.818%{opacity:0}}@keyframes k8{0%{opacity:0}31.818%{opacity:1}35.795%{opacity:0}}@keyframes k9{0%{opacity:0}35.795%{opacity:1}39.773%{opacity:0}}@keyframes k10{0%{opacity:0}39.773%{opacity:1}43.750%{opacity:0}}@keyframes k11{0%{opacity:0}43.750%{opacity:1}47.727%{opacity:0}}@keyframes k12{0%{opacity:0}47.727%{opacity:1}51.705%{opacity:0}}@keyframes k13{0%{opacity:0}51.705%{opacity:1}55.682%{opacity:0}}@keyframes k14{0%{opacity:0}55.682%{opacity:1}59.659%{opacity:0}}@keyframes k15{0%{opacity:0}59.659%{opacity:1}63.636%{opacity:0}}@keyframes k16{0%{opacity:0}63.636%{opacity:1}67.614%{opacity:0}}@keyframes k17{0%{opacity:0}67.614%{opacity:1}71.591%{opacity:0}}@keyframes k18{0%{opacity:0}71.591%{opacity:1}100.000%{opacity:0}}</style>
+<rect width="100%" height="100%" rx="8" fill="#0d1117"/>
+<text class="h" x="12" y="18">OpenSBI v1.3 banner (boot-ROM loader skipped: SDRAM preloaded) — 5,313,135 cycles = 0.21 s simulated time at 25 MHz</text>
+<g class="f" style="animation-name:k0">
+<text class="t" x="12" y="57">OpenSBI v1.3</text>
+<text class="t" x="12" y="74">   ____                    _____ ____ _____</text>
+<text class="t" x="12" y="91">  / __ \                  / ____|  _ \_   _|</text>
+<text class="t" x="12" y="108"> | |  | |</text>
+</g>
+<g class="f" style="animation-name:k1">
+<text class="t" x="12" y="57">OpenSBI v1.3</text>
+<text class="t" x="12" y="74">   ____                    _____ ____ _____</text>
+<text class="t" x="12" y="91">  / __ \                  / ____|  _ \_   _|</text>
+<text class="t" x="12" y="108"> | |  | |_ __   ___ _ __ | (___ | |_) || |</text>
+<text class="t" x="12" y="125"> | |  | | &#x27;_ \ / _ \ &#x27;_ \ \___ \|  _ &lt; | |</text>
+<text class="t" x="12" y="142"> | |__| | |_) |  __/ | | |____) | |_)</text>
+</g>
+<g class="f" style="animation-name:k2">
+<text class="t" x="12" y="57">OpenSBI v1.3</text>
+<text class="t" x="12" y="74">   ____                    _____ ____ _____</text>
+<text class="t" x="12" y="91">  / __ \                  / ____|  _ \_   _|</text>
+<text class="t" x="12" y="108"> | |  | |_ __   ___ _ __ | (___ | |_) || |</text>
+<text class="t" x="12" y="125"> | |  | | &#x27;_ \ / _ \ &#x27;_ \ \___ \|  _ &lt; | |</text>
+<text class="t" x="12" y="142"> | |__| | |_) |  __/ | | |____) | |_) || |_</text>
+<text class="t" x="12" y="159">  \____/| .__/ \___|_| |_|_____/|___/_____|</text>
+<text class="t" x="12" y="176">        | |</text>
+<text class="t" x="12" y="193">        |_|</text>
+<text class="t" x="12" y="227">Platform Name             : nand2l</text>
+</g>
+<g class="f" style="animation-name:k3">
+<text class="t" x="12" y="57">OpenSBI v1.3</text>
+<text class="t" x="12" y="74">   ____                    _____ ____ _____</text>
+<text class="t" x="12" y="91">  / __ \                  / ____|  _ \_   _|</text>
+<text class="t" x="12" y="108"> | |  | |_ __   ___ _ __ | (___ | |_) || |</text>
+<text class="t" x="12" y="125"> | |  | | &#x27;_ \ / _ \ &#x27;_ \ \___ \|  _ &lt; | |</text>
+<text class="t" x="12" y="142"> | |__| | |_) |  __/ | | |____) | |_) || |_</text>
+<text class="t" x="12" y="159">  \____/| .__/ \___|_| |_|_____/|___/_____|</text>
+<text class="t" x="12" y="176">        | |</text>
+<text class="t" x="12" y="193">        |_|</text>
+<text class="t" x="12" y="227">Platform Name             : nand2linux simulation SoC</text>
+<text class="t" x="12" y="244">Platform Features         : medeleg</text>
+<text class="t" x="12" y="261">Platform HART Count       : 1</text>
+<text class="t" x="12" y="278">Platform IPI Device       :</text>
+</g>
+<g class="f" style="animation-name:k4">
+<text class="t" x="12" y="57">OpenSBI v1.3</text>
+<text class="t" x="12" y="74">   ____                    _____ ____ _____</text>
+<text class="t" x="12" y="91">  / __ \                  / ____|  _ \_   _|</text>
+<text class="t" x="12" y="108"> | |  | |_ __   ___ _ __ | (___ | |_) || |</text>
+<text class="t" x="12" y="125"> | |  | | &#x27;_ \ / _ \ &#x27;_ \ \___ \|  _ &lt; | |</text>
+<text class="t" x="12" y="142"> | |__| | |_) |  __/ | | |____) | |_) || |_</text>
+<text class="t" x="12" y="159">  \____/| .__/ \___|_| |_|_____/|___/_____|</text>
+<text class="t" x="12" y="176">        | |</text>
+<text class="t" x="12" y="193">        |_|</text>
+<text class="t" x="12" y="227">Platform Name             : nand2linux simulation SoC</text>
+<text class="t" x="12" y="244">Platform Features         : medeleg</text>
+<text class="t" x="12" y="261">Platform HART Count       : 1</text>
+<text class="t" x="12" y="278">Platform IPI Device       : aclint-mswi</text>
+<text class="t" x="12" y="295">Platform Timer Device     : aclint-mtimer @ 25000000Hz</text>
+<text class="t" x="12" y="312">Platform Console Device   : uart8250</text>
+<text class="t" x="12" y="329">Platform</text>
+</g>
+<g class="f" style="animation-name:k5">
+<text class="t" x="12" y="57">OpenSBI v1.3</text>
+<text class="t" x="12" y="74">   ____                    _____ ____ _____</text>
+<text class="t" x="12" y="91">  / __ \                  / ____|  _ \_   _|</text>
+<text class="t" x="12" y="108"> | |  | |_ __   ___ _ __ | (___ | |_) || |</text>
+<text class="t" x="12" y="125"> | |  | | &#x27;_ \ / _ \ &#x27;_ \ \___ \|  _ &lt; | |</text>
+<text class="t" x="12" y="142"> | |__| | |_) |  __/ | | |____) | |_) || |_</text>
+<text class="t" x="12" y="159">  \____/| .__/ \___|_| |_|_____/|___/_____|</text>
+<text class="t" x="12" y="176">        | |</text>
+<text class="t" x="12" y="193">        |_|</text>
+<text class="t" x="12" y="227">Platform Name             : nand2linux simulation SoC</text>
+<text class="t" x="12" y="244">Platform Features         : medeleg</text>
+<text class="t" x="12" y="261">Platform HART Count       : 1</text>
+<text class="t" x="12" y="278">Platform IPI Device       : aclint-mswi</text>
+<text class="t" x="12" y="295">Platform Timer Device     : aclint-mtimer @ 25000000Hz</text>
+<text class="t" x="12" y="312">Platform Console Device   : uart8250</text>
+<text class="t" x="12" y="329">Platform HSM Device       : ---</text>
+<text class="t" x="12" y="346">Platform PMU Device       : ---</text>
+<text class="t" x="12" y="363">Platform Reboot Device    : ---</text>
+<text class="t" x="12" y="380">Platform Shutdown Device</text>
+</g>
+<g class="f" style="animation-name:k6">
+<text class="t" x="12" y="40">OpenSBI v1.3</text>
+<text class="t" x="12" y="57">   ____                    _____ ____ _____</text>
+<text class="t" x="12" y="74">  / __ \                  / ____|  _ \_   _|</text>
+<text class="t" x="12" y="91"> | |  | |_ __   ___ _ __ | (___ | |_) || |</text>
+<text class="t" x="12" y="108"> | |  | | &#x27;_ \ / _ \ &#x27;_ \ \___ \|  _ &lt; | |</text>
+<text class="t" x="12" y="125"> | |__| | |_) |  __/ | | |____) | |_) || |_</text>
+<text class="t" x="12" y="142">  \____/| .__/ \___|_| |_|_____/|___/_____|</text>
+<text class="t" x="12" y="159">        | |</text>
+<text class="t" x="12" y="176">        |_|</text>
+<text class="t" x="12" y="210">Platform Name             : nand2linux simulation SoC</text>
+<text class="t" x="12" y="227">Platform Features         : medeleg</text>
+<text class="t" x="12" y="244">Platform HART Count       : 1</text>
+<text class="t" x="12" y="261">Platform IPI Device       : aclint-mswi</text>
+<text class="t" x="12" y="278">Platform Timer Device     : aclint-mtimer @ 25000000Hz</text>
+<text class="t" x="12" y="295">Platform Console Device   : uart8250</text>
+<text class="t" x="12" y="312">Platform HSM Device       : ---</text>
+<text class="t" x="12" y="329">Platform PMU Device       : ---</text>
+<text class="t" x="12" y="346">Platform Reboot Device    : ---</text>
+<text class="t" x="12" y="363">Platform Shutdown Device  : ---</text>
+<text class="t" x="12" y="380">Platform Suspend Device   : ---</text>
+<text class="t" x="12" y="397">Platform CPPC Device      : ---</text>
+<text class="t" x="12" y="414">Firmware Base             : 0x80200000</text>
+<text class="t" x="12" y="431">Fi</text>
+</g>
+<g class="f" style="animation-name:k7">
+<text class="t" x="12" y="40"> | |  | |_ __   ___ _ __ | (___ | |_) || |</text>
+<text class="t" x="12" y="57"> | |  | | &#x27;_ \ / _ \ &#x27;_ \ \___ \|  _ &lt; | |</text>
+<text class="t" x="12" y="74"> | |__| | |_) |  __/ | | |____) | |_) || |_</text>
+<text class="t" x="12" y="91">  \____/| .__/ \___|_| |_|_____/|___/_____|</text>
+<text class="t" x="12" y="108">        | |</text>
+<text class="t" x="12" y="125">        |_|</text>
+<text class="t" x="12" y="159">Platform Name             : nand2linux simulation SoC</text>
+<text class="t" x="12" y="176">Platform Features         : medeleg</text>
+<text class="t" x="12" y="193">Platform HART Count       : 1</text>
+<text class="t" x="12" y="210">Platform IPI Device       : aclint-mswi</text>
+<text class="t" x="12" y="227">Platform Timer Device     : aclint-mtimer @ 25000000Hz</text>
+<text class="t" x="12" y="244">Platform Console Device   : uart8250</text>
+<text class="t" x="12" y="261">Platform HSM Device       : ---</text>
+<text class="t" x="12" y="278">Platform PMU Device       : ---</text>
+<text class="t" x="12" y="295">Platform Reboot Device    : ---</text>
+<text class="t" x="12" y="312">Platform Shutdown Device  : ---</text>
+<text class="t" x="12" y="329">Platform Suspend Device   : ---</text>
+<text class="t" x="12" y="346">Platform CPPC Device      : ---</text>
+<text class="t" x="12" y="363">Firmware Base             : 0x80200000</text>
+<text class="t" x="12" y="380">Firmware Size             : 314 KB</text>
+<text class="t" x="12" y="397">Firmware RW Offset        : 0x40000</text>
+<text class="t" x="12" y="414">Firmware RW Size          : 58 KB</text>
+<text class="t" x="12" y="431">Firmware H</text>
+</g>
+<g class="f" style="animation-name:k8">
+<text class="t" x="12" y="40">  \____/| .__/ \___|_| |_|_____/|___/_____|</text>
+<text class="t" x="12" y="57">        | |</text>
+<text class="t" x="12" y="74">        |_|</text>
+<text class="t" x="12" y="108">Platform Name             : nand2linux simulation SoC</text>
+<text class="t" x="12" y="125">Platform Features         : medeleg</text>
+<text class="t" x="12" y="142">Platform HART Count       : 1</text>
+<text class="t" x="12" y="159">Platform IPI Device       : aclint-mswi</text>
+<text class="t" x="12" y="176">Platform Timer Device     : aclint-mtimer @ 25000000Hz</text>
+<text class="t" x="12" y="193">Platform Console Device   : uart8250</text>
+<text class="t" x="12" y="210">Platform HSM Device       : ---</text>
+<text class="t" x="12" y="227">Platform PMU Device       : ---</text>
+<text class="t" x="12" y="244">Platform Reboot Device    : ---</text>
+<text class="t" x="12" y="261">Platform Shutdown Device  : ---</text>
+<text class="t" x="12" y="278">Platform Suspend Device   : ---</text>
+<text class="t" x="12" y="295">Platform CPPC Device      : ---</text>
+<text class="t" x="12" y="312">Firmware Base             : 0x80200000</text>
+<text class="t" x="12" y="329">Firmware Size             : 314 KB</text>
+<text class="t" x="12" y="346">Firmware RW Offset        : 0x40000</text>
+<text class="t" x="12" y="363">Firmware RW Size          : 58 KB</text>
+<text class="t" x="12" y="380">Firmware Heap Offset      : 0x46000</text>
+<text class="t" x="12" y="397">Firmware Heap Size        : 34 KB (total), 2 KB (reserved), 8 KB (used), 23 KB (</text>
+<text class="t" x="12" y="414">free)</text>
+<text class="t" x="12" y="431">Fi</text>
+</g>
+<g class="f" style="animation-name:k9">
+<text class="t" x="12" y="57">Platform Name             : nand2linux simulation SoC</text>
+<text class="t" x="12" y="74">Platform Features         : medeleg</text>
+<text class="t" x="12" y="91">Platform HART Count       : 1</text>
+<text class="t" x="12" y="108">Platform IPI Device       : aclint-mswi</text>
+<text class="t" x="12" y="125">Platform Timer Device     : aclint-mtimer @ 25000000Hz</text>
+<text class="t" x="12" y="142">Platform Console Device   : uart8250</text>
+<text class="t" x="12" y="159">Platform HSM Device       : ---</text>
+<text class="t" x="12" y="176">Platform PMU Device       : ---</text>
+<text class="t" x="12" y="193">Platform Reboot Device    : ---</text>
+<text class="t" x="12" y="210">Platform Shutdown Device  : ---</text>
+<text class="t" x="12" y="227">Platform Suspend Device   : ---</text>
+<text class="t" x="12" y="244">Platform CPPC Device      : ---</text>
+<text class="t" x="12" y="261">Firmware Base             : 0x80200000</text>
+<text class="t" x="12" y="278">Firmware Size             : 314 KB</text>
+<text class="t" x="12" y="295">Firmware RW Offset        : 0x40000</text>
+<text class="t" x="12" y="312">Firmware RW Size          : 58 KB</text>
+<text class="t" x="12" y="329">Firmware Heap Offset      : 0x46000</text>
+<text class="t" x="12" y="346">Firmware Heap Size        : 34 KB (total), 2 KB (reserved), 8 KB (used), 23 KB (</text>
+<text class="t" x="12" y="363">free)</text>
+<text class="t" x="12" y="380">Firmware Scratch Size     : 4096 B (total), 464 B (used), 3632 B (free)</text>
+<text class="t" x="12" y="397">Runtime SBI Version       : 1.0</text>
+<text class="t" x="12" y="431">Domain0 Na</text>
+</g>
+<g class="f" style="animation-name:k10">
+<text class="t" x="12" y="40">Platform HART Count       : 1</text>
+<text class="t" x="12" y="57">Platform IPI Device       : aclint-mswi</text>
+<text class="t" x="12" y="74">Platform Timer Device     : aclint-mtimer @ 25000000Hz</text>
+<text class="t" x="12" y="91">Platform Console Device   : uart8250</text>
+<text class="t" x="12" y="108">Platform HSM Device       : ---</text>
+<text class="t" x="12" y="125">Platform PMU Device       : ---</text>
+<text class="t" x="12" y="142">Platform Reboot Device    : ---</text>
+<text class="t" x="12" y="159">Platform Shutdown Device  : ---</text>
+<text class="t" x="12" y="176">Platform Suspend Device   : ---</text>
+<text class="t" x="12" y="193">Platform CPPC Device      : ---</text>
+<text class="t" x="12" y="210">Firmware Base             : 0x80200000</text>
+<text class="t" x="12" y="227">Firmware Size             : 314 KB</text>
+<text class="t" x="12" y="244">Firmware RW Offset        : 0x40000</text>
+<text class="t" x="12" y="261">Firmware RW Size          : 58 KB</text>
+<text class="t" x="12" y="278">Firmware Heap Offset      : 0x46000</text>
+<text class="t" x="12" y="295">Firmware Heap Size        : 34 KB (total), 2 KB (reserved), 8 KB (used), 23 KB (</text>
+<text class="t" x="12" y="312">free)</text>
+<text class="t" x="12" y="329">Firmware Scratch Size     : 4096 B (total), 464 B (used), 3632 B (free)</text>
+<text class="t" x="12" y="346">Runtime SBI Version       : 1.0</text>
+<text class="t" x="12" y="380">Domain0 Name              : root</text>
+<text class="t" x="12" y="397">Domain0 Boot HART         : 0</text>
+<text class="t" x="12" y="414">Domain0 HARTs             : 0*</text>
+<text class="t" x="12" y="431">Domain0 Region00          : 0</text>
+</g>
+<g class="f" style="animation-name:k11">
+<text class="t" x="12" y="40">Platform Timer Device     : aclint-mtimer @ 25000000Hz</text>
+<text class="t" x="12" y="57">Platform Console Device   : uart8250</text>
+<text class="t" x="12" y="74">Platform HSM Device       : ---</text>
+<text class="t" x="12" y="91">Platform PMU Device       : ---</text>
+<text class="t" x="12" y="108">Platform Reboot Device    : ---</text>
+<text class="t" x="12" y="125">Platform Shutdown Device  : ---</text>
+<text class="t" x="12" y="142">Platform Suspend Device   : ---</text>
+<text class="t" x="12" y="159">Platform CPPC Device      : ---</text>
+<text class="t" x="12" y="176">Firmware Base             : 0x80200000</text>
+<text class="t" x="12" y="193">Firmware Size             : 314 KB</text>
+<text class="t" x="12" y="210">Firmware RW Offset        : 0x40000</text>
+<text class="t" x="12" y="227">Firmware RW Size          : 58 KB</text>
+<text class="t" x="12" y="244">Firmware Heap Offset      : 0x46000</text>
+<text class="t" x="12" y="261">Firmware Heap Size        : 34 KB (total), 2 KB (reserved), 8 KB (used), 23 KB (</text>
+<text class="t" x="12" y="278">free)</text>
+<text class="t" x="12" y="295">Firmware Scratch Size     : 4096 B (total), 464 B (used), 3632 B (free)</text>
+<text class="t" x="12" y="312">Runtime SBI Version       : 1.0</text>
+<text class="t" x="12" y="346">Domain0 Name              : root</text>
+<text class="t" x="12" y="363">Domain0 Boot HART         : 0</text>
+<text class="t" x="12" y="380">Domain0 HARTs             : 0*</text>
+<text class="t" x="12" y="397">Domain0 Region00          : 0x02000000-0x0200ffff M: (I,R,W) S/U: ()</text>
+<text class="t" x="12" y="414">Domain0 Region01          : 0x80240000-0x8024ffff M: (R,W) S/U: ()</text>
+<text class="t" x="12" y="431">Domain0</text>
+</g>
+<g class="f" style="animation-name:k12">
+<text class="t" x="12" y="40">Platform Console Device   : uart8250</text>
+<text class="t" x="12" y="57">Platform HSM Device       : ---</text>
+<text class="t" x="12" y="74">Platform PMU Device       : ---</text>
+<text class="t" x="12" y="91">Platform Reboot Device    : ---</text>
+<text class="t" x="12" y="108">Platform Shutdown Device  : ---</text>
+<text class="t" x="12" y="125">Platform Suspend Device   : ---</text>
+<text class="t" x="12" y="142">Platform CPPC Device      : ---</text>
+<text class="t" x="12" y="159">Firmware Base             : 0x80200000</text>
+<text class="t" x="12" y="176">Firmware Size             : 314 KB</text>
+<text class="t" x="12" y="193">Firmware RW Offset        : 0x40000</text>
+<text class="t" x="12" y="210">Firmware RW Size          : 58 KB</text>
+<text class="t" x="12" y="227">Firmware Heap Offset      : 0x46000</text>
+<text class="t" x="12" y="244">Firmware Heap Size        : 34 KB (total), 2 KB (reserved), 8 KB (used), 23 KB (</text>
+<text class="t" x="12" y="261">free)</text>
+<text class="t" x="12" y="278">Firmware Scratch Size     : 4096 B (total), 464 B (used), 3632 B (free)</text>
+<text class="t" x="12" y="295">Runtime SBI Version       : 1.0</text>
+<text class="t" x="12" y="329">Domain0 Name              : root</text>
+<text class="t" x="12" y="346">Domain0 Boot HART         : 0</text>
+<text class="t" x="12" y="363">Domain0 HARTs             : 0*</text>
+<text class="t" x="12" y="380">Domain0 Region00          : 0x02000000-0x0200ffff M: (I,R,W) S/U: ()</text>
+<text class="t" x="12" y="397">Domain0 Region01          : 0x80240000-0x8024ffff M: (R,W) S/U: ()</text>
+<text class="t" x="12" y="414">Domain0 Region02          : 0x80200000-0x8023ffff M: (R,X) S/U: ()</text>
+<text class="t" x="12" y="431">Domain0 Region03          : 0x00000000-0xffffffff M: (R</text>
+</g>
+<g class="f" style="animation-name:k13">
+<text class="t" x="12" y="40">Platform Reboot Device    : ---</text>
+<text class="t" x="12" y="57">Platform Shutdown Device  : ---</text>
+<text class="t" x="12" y="74">Platform Suspend Device   : ---</text>
+<text class="t" x="12" y="91">Platform CPPC Device      : ---</text>
+<text class="t" x="12" y="108">Firmware Base             : 0x80200000</text>
+<text class="t" x="12" y="125">Firmware Size             : 314 KB</text>
+<text class="t" x="12" y="142">Firmware RW Offset        : 0x40000</text>
+<text class="t" x="12" y="159">Firmware RW Size          : 58 KB</text>
+<text class="t" x="12" y="176">Firmware Heap Offset      : 0x46000</text>
+<text class="t" x="12" y="193">Firmware Heap Size        : 34 KB (total), 2 KB (reserved), 8 KB (used), 23 KB (</text>
+<text class="t" x="12" y="210">free)</text>
+<text class="t" x="12" y="227">Firmware Scratch Size     : 4096 B (total), 464 B (used), 3632 B (free)</text>
+<text class="t" x="12" y="244">Runtime SBI Version       : 1.0</text>
+<text class="t" x="12" y="278">Domain0 Name              : root</text>
+<text class="t" x="12" y="295">Domain0 Boot HART         : 0</text>
+<text class="t" x="12" y="312">Domain0 HARTs             : 0*</text>
+<text class="t" x="12" y="329">Domain0 Region00          : 0x02000000-0x0200ffff M: (I,R,W) S/U: ()</text>
+<text class="t" x="12" y="346">Domain0 Region01          : 0x80240000-0x8024ffff M: (R,W) S/U: ()</text>
+<text class="t" x="12" y="363">Domain0 Region02          : 0x80200000-0x8023ffff M: (R,X) S/U: ()</text>
+<text class="t" x="12" y="380">Domain0 Region03          : 0x00000000-0xffffffff M: (R,W,X) S/U: (R,W,X)</text>
+<text class="t" x="12" y="397">Domain0 Next Address      : 0x80400000</text>
+<text class="t" x="12" y="414">Domain0 Next Arg1         : 0x83ff0000</text>
+<text class="t" x="12" y="431">Domain0 Next Mod</text>
+</g>
+<g class="f" style="animation-name:k14">
+<text class="t" x="12" y="40">Firmware Base             : 0x80200000</text>
+<text class="t" x="12" y="57">Firmware Size             : 314 KB</text>
+<text class="t" x="12" y="74">Firmware RW Offset        : 0x40000</text>
+<text class="t" x="12" y="91">Firmware RW Size          : 58 KB</text>
+<text class="t" x="12" y="108">Firmware Heap Offset      : 0x46000</text>
+<text class="t" x="12" y="125">Firmware Heap Size        : 34 KB (total), 2 KB (reserved), 8 KB (used), 23 KB (</text>
+<text class="t" x="12" y="142">free)</text>
+<text class="t" x="12" y="159">Firmware Scratch Size     : 4096 B (total), 464 B (used), 3632 B (free)</text>
+<text class="t" x="12" y="176">Runtime SBI Version       : 1.0</text>
+<text class="t" x="12" y="210">Domain0 Name              : root</text>
+<text class="t" x="12" y="227">Domain0 Boot HART         : 0</text>
+<text class="t" x="12" y="244">Domain0 HARTs             : 0*</text>
+<text class="t" x="12" y="261">Domain0 Region00          : 0x02000000-0x0200ffff M: (I,R,W) S/U: ()</text>
+<text class="t" x="12" y="278">Domain0 Region01          : 0x80240000-0x8024ffff M: (R,W) S/U: ()</text>
+<text class="t" x="12" y="295">Domain0 Region02          : 0x80200000-0x8023ffff M: (R,X) S/U: ()</text>
+<text class="t" x="12" y="312">Domain0 Region03          : 0x00000000-0xffffffff M: (R,W,X) S/U: (R,W,X)</text>
+<text class="t" x="12" y="329">Domain0 Next Address      : 0x80400000</text>
+<text class="t" x="12" y="346">Domain0 Next Arg1         : 0x83ff0000</text>
+<text class="t" x="12" y="363">Domain0 Next Mode         : S-mode</text>
+<text class="t" x="12" y="380">Domain0 SysReset          : yes</text>
+<text class="t" x="12" y="397">Domain0 SysSuspend        : yes</text>
+<text class="t" x="12" y="431">Boot HART ID              :</text>
+</g>
+<g class="f" style="animation-name:k15">
+<text class="t" x="12" y="40">Firmware Heap Offset      : 0x46000</text>
+<text class="t" x="12" y="57">Firmware Heap Size        : 34 KB (total), 2 KB (reserved), 8 KB (used), 23 KB (</text>
+<text class="t" x="12" y="74">free)</text>
+<text class="t" x="12" y="91">Firmware Scratch Size     : 4096 B (total), 464 B (used), 3632 B (free)</text>
+<text class="t" x="12" y="108">Runtime SBI Version       : 1.0</text>
+<text class="t" x="12" y="142">Domain0 Name              : root</text>
+<text class="t" x="12" y="159">Domain0 Boot HART         : 0</text>
+<text class="t" x="12" y="176">Domain0 HARTs             : 0*</text>
+<text class="t" x="12" y="193">Domain0 Region00          : 0x02000000-0x0200ffff M: (I,R,W) S/U: ()</text>
+<text class="t" x="12" y="210">Domain0 Region01          : 0x80240000-0x8024ffff M: (R,W) S/U: ()</text>
+<text class="t" x="12" y="227">Domain0 Region02          : 0x80200000-0x8023ffff M: (R,X) S/U: ()</text>
+<text class="t" x="12" y="244">Domain0 Region03          : 0x00000000-0xffffffff M: (R,W,X) S/U: (R,W,X)</text>
+<text class="t" x="12" y="261">Domain0 Next Address      : 0x80400000</text>
+<text class="t" x="12" y="278">Domain0 Next Arg1         : 0x83ff0000</text>
+<text class="t" x="12" y="295">Domain0 Next Mode         : S-mode</text>
+<text class="t" x="12" y="312">Domain0 SysReset          : yes</text>
+<text class="t" x="12" y="329">Domain0 SysSuspend        : yes</text>
+<text class="t" x="12" y="363">Boot HART ID              : 0</text>
+<text class="t" x="12" y="380">Boot HART Domain          : root</text>
+<text class="t" x="12" y="397">Boot HART Priv Version    : v1.12</text>
+<text class="t" x="12" y="414">Boot HART Base ISA        : rv32ima</text>
+<text class="t" x="12" y="431">Boot HA</text>
+</g>
+<g class="f" style="animation-name:k16">
+<text class="t" x="12" y="40">Firmware Scratch Size     : 4096 B (total), 464 B (used), 3632 B (free)</text>
+<text class="t" x="12" y="57">Runtime SBI Version       : 1.0</text>
+<text class="t" x="12" y="91">Domain0 Name              : root</text>
+<text class="t" x="12" y="108">Domain0 Boot HART         : 0</text>
+<text class="t" x="12" y="125">Domain0 HARTs             : 0*</text>
+<text class="t" x="12" y="142">Domain0 Region00          : 0x02000000-0x0200ffff M: (I,R,W) S/U: ()</text>
+<text class="t" x="12" y="159">Domain0 Region01          : 0x80240000-0x8024ffff M: (R,W) S/U: ()</text>
+<text class="t" x="12" y="176">Domain0 Region02          : 0x80200000-0x8023ffff M: (R,X) S/U: ()</text>
+<text class="t" x="12" y="193">Domain0 Region03          : 0x00000000-0xffffffff M: (R,W,X) S/U: (R,W,X)</text>
+<text class="t" x="12" y="210">Domain0 Next Address      : 0x80400000</text>
+<text class="t" x="12" y="227">Domain0 Next Arg1         : 0x83ff0000</text>
+<text class="t" x="12" y="244">Domain0 Next Mode         : S-mode</text>
+<text class="t" x="12" y="261">Domain0 SysReset          : yes</text>
+<text class="t" x="12" y="278">Domain0 SysSuspend        : yes</text>
+<text class="t" x="12" y="312">Boot HART ID              : 0</text>
+<text class="t" x="12" y="329">Boot HART Domain          : root</text>
+<text class="t" x="12" y="346">Boot HART Priv Version    : v1.12</text>
+<text class="t" x="12" y="363">Boot HART Base ISA        : rv32ima</text>
+<text class="t" x="12" y="380">Boot HART ISA Extensions  : time</text>
+<text class="t" x="12" y="397">Boot HART PMP Count       : 0</text>
+<text class="t" x="12" y="414">Boot HART PMP Granularity : 0</text>
+<text class="t" x="12" y="431">Boot HART PMP Address Bits:</text>
+</g>
+<g class="f" style="animation-name:k17">
+<text class="t" x="12" y="40">Domain0 Boot HART         : 0</text>
+<text class="t" x="12" y="57">Domain0 HARTs             : 0*</text>
+<text class="t" x="12" y="74">Domain0 Region00          : 0x02000000-0x0200ffff M: (I,R,W) S/U: ()</text>
+<text class="t" x="12" y="91">Domain0 Region01          : 0x80240000-0x8024ffff M: (R,W) S/U: ()</text>
+<text class="t" x="12" y="108">Domain0 Region02          : 0x80200000-0x8023ffff M: (R,X) S/U: ()</text>
+<text class="t" x="12" y="125">Domain0 Region03          : 0x00000000-0xffffffff M: (R,W,X) S/U: (R,W,X)</text>
+<text class="t" x="12" y="142">Domain0 Next Address      : 0x80400000</text>
+<text class="t" x="12" y="159">Domain0 Next Arg1         : 0x83ff0000</text>
+<text class="t" x="12" y="176">Domain0 Next Mode         : S-mode</text>
+<text class="t" x="12" y="193">Domain0 SysReset          : yes</text>
+<text class="t" x="12" y="210">Domain0 SysSuspend        : yes</text>
+<text class="t" x="12" y="244">Boot HART ID              : 0</text>
+<text class="t" x="12" y="261">Boot HART Domain          : root</text>
+<text class="t" x="12" y="278">Boot HART Priv Version    : v1.12</text>
+<text class="t" x="12" y="295">Boot HART Base ISA        : rv32ima</text>
+<text class="t" x="12" y="312">Boot HART ISA Extensions  : time</text>
+<text class="t" x="12" y="329">Boot HART PMP Count       : 0</text>
+<text class="t" x="12" y="346">Boot HART PMP Granularity : 0</text>
+<text class="t" x="12" y="363">Boot HART PMP Address Bits: 0</text>
+<text class="t" x="12" y="380">Boot HART MHPM Count      : 4</text>
+<text class="t" x="12" y="397">Boot HART MIDELEG         : 0x00000222</text>
+<text class="t" x="12" y="414">Boot HART MEDELEG         : 0x0000b109</text>
+<text class="t" x="12" y="431">[</text>
+</g>
+<g class="f" style="animation-name:k18">
+<text class="t" x="12" y="40">Domain0 Boot HART         : 0</text>
+<text class="t" x="12" y="57">Domain0 HARTs             : 0*</text>
+<text class="t" x="12" y="74">Domain0 Region00          : 0x02000000-0x0200ffff M: (I,R,W) S/U: ()</text>
+<text class="t" x="12" y="91">Domain0 Region01          : 0x80240000-0x8024ffff M: (R,W) S/U: ()</text>
+<text class="t" x="12" y="108">Domain0 Region02          : 0x80200000-0x8023ffff M: (R,X) S/U: ()</text>
+<text class="t" x="12" y="125">Domain0 Region03          : 0x00000000-0xffffffff M: (R,W,X) S/U: (R,W,X)</text>
+<text class="t" x="12" y="142">Domain0 Next Address      : 0x80400000</text>
+<text class="t" x="12" y="159">Domain0 Next Arg1         : 0x83ff0000</text>
+<text class="t" x="12" y="176">Domain0 Next Mode         : S-mode</text>
+<text class="t" x="12" y="193">Domain0 SysReset          : yes</text>
+<text class="t" x="12" y="210">Domain0 SysSuspend        : yes</text>
+<text class="t" x="12" y="244">Boot HART ID              : 0</text>
+<text class="t" x="12" y="261">Boot HART Domain          : root</text>
+<text class="t" x="12" y="278">Boot HART Priv Version    : v1.12</text>
+<text class="t" x="12" y="295">Boot HART Base ISA        : rv32ima</text>
+<text class="t" x="12" y="312">Boot HART ISA Extensions  : time</text>
+<text class="t" x="12" y="329">Boot HART PMP Count       : 0</text>
+<text class="t" x="12" y="346">Boot HART PMP Granularity : 0</text>
+<text class="t" x="12" y="363">Boot HART PMP Address Bits: 0</text>
+<text class="t" x="12" y="380">Boot HART MHPM Count      : 4</text>
+<text class="t" x="12" y="397">Boot HART MIDELEG         : 0x00000222</text>
+<text class="t" x="12" y="414">Boot HART MEDELEG         : 0x0000b109</text>
+<text class="t" x="12" y="431">[    0.000000]</text>
+</g>
+<text class="h" x="12" y="468">Verilator RTL simulation · UART transcript · SDRAM preloaded (boot-ROM loader skipped) · fast SDRAM model · time-compressed · not board evidence</text></svg>
