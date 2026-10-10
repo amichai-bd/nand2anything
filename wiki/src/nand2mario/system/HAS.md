@@ -161,6 +161,7 @@ inside the window is:
 | `$FF01-$FF02` | [serial](../serial/HAS.md#registers) |
 | `$FF04-$FF07` | [timer](../timer/HAS.md#registers) |
 | `$FF0F` | [interrupt flags](../interrupts/HAS.md#flags) |
+| `$FF10-$FF3F` | [APU gateway](../audio/HAS.md#registers): audio read masks (power off) and wave RAM |
 | `$FF40-$FF45`, `$FF47-$FF4B` | [PPU LCD registers](../video/HAS.md#registers) |
 | `$FF46` | [DMA register](../dma/HAS.md#register) |
 | other | unclaimed: reads `$FF`, writes ignored |
@@ -210,7 +211,7 @@ also equal to the VGA output during the pin. The board tier is the
 with the SDRAM backing and loader on the board pins, the PLL, reset, host
 JTAG joypad, board controls, VGA pins and status display, verified by its
 [board smoke](../fpga/DV.md) and its Quartus fit/timing gate. The composed
-system smoke with audio observables is a later tier.
+system is silent by its [audio scope](../audio/HAS.md#scope): the APU is a powered-off register gateway, and audio observables are a later tier.
 Quartus evidence does not replace Verilator behavior, and physical behavior
 is not claimed without separate authorization.
 
