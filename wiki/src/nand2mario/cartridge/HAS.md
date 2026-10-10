@@ -183,3 +183,11 @@ The SDRAM backing and controller ([storage](../storage/HAS.md)) and the
 UART cartridge loader ([uart](../uart/HAS.md)) attach through the ports
 above without changing the mapper's CPU-side contract. MBC2/3/5, RTC,
 battery save persistence and MBC1M multicarts are not implemented.
+
+## Optional cartridge library
+
+The optional `CART_LIBRARY=1` system configuration inserts a catalogue/CRC copy
+engine and a private 64 KiB active store in front of this mapper. The complete
+menu-required ABI, capacity bounds, status, reset and recovery contract is in
+[menu/library](../sw/menu.md). The default ordinary-cartridge contract above
+remains unchanged.

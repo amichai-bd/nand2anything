@@ -45,7 +45,11 @@ class PreludeTests(unittest.TestCase):
         self.assertEqual(s['VECTOR_VBLANK'], 0x40)
         self.assertEqual(s['BUTTON_START'], 0x80)
         self.assertNotIn('MBC1_ROM_BYTES', s)
-        self.assertFalse([n for n in s if n.startswith(('HOST_', 'COMMAND_', 'WIRE_', 'LIBRARY_', 'PROFILE_'))])
+        self.assertFalse([n for n in s if n.startswith(('HOST_', 'COMMAND_', 'WIRE_'))])
+        self.assertEqual(s['LIBRARY_CATALOGUE_ADDRESS'], 0x88000)
+        self.assertEqual(s['LIBRARY_CATALOGUE_ENTRIES'], 17)
+        self.assertEqual(s['LIBRARY_WINDOW_BYTES'], 16384)
+        self.assertEqual(s['PROFILE_JOYP_SELECT'], 0x30)
 
     def test_load_rejects_duplicates_and_bad_values(self):
         with tempfile.TemporaryDirectory() as tmp:

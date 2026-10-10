@@ -2,12 +2,14 @@
 // with the SDRAM cartridge backing, the owned SDRAM device model on its pins
 // and a host-side pair of common UART PHYs so the bench exchanges loader
 // frames byte by byte. The CPU observation ports pass through; the pixel
-// stream and the VGA output are not used here; the direct preload port
+// stream is exposed for the optional library scenario; the VGA output is unused.
+// The direct preload port
 // passes through for the direct-preload target.
 `default_nettype none
 
 module n2m_system_sdram_fixture #(
   parameter int unsigned UART_CLKS_PER_BIT = 8,
+  parameter int unsigned CART_LIBRARY = 0,
   parameter int unsigned FILL_SEED = 32'h12345678
 ) (
   input  logic                               clk_i,
@@ -30,7 +32,12 @@ module n2m_system_sdram_fixture #(
   output logic                               halted_o,
   output logic                               stopped_o,
   output logic                               locked_o,
-  output logic                               fault_o
+  output logic                               fault_o,
+  output logic                               pixel_valid_o,
+  output logic [1:0]                         pixel_shade_o,
+  output logic [7:0]                         pixel_x_o,
+  output logic [7:0]                         pixel_y_o,
+  output logic                               frame_start_o
 );
   logic        host_line, system_line;
   logic [12:0] dram_addr;
@@ -62,6 +69,7 @@ module n2m_system_sdram_fixture #(
 
   n2m_system #(
     .CART_SDRAM        (1),
+    .CART_LIBRARY      (CART_LIBRARY),
     .UART_CLKS_PER_BIT (UART_CLKS_PER_BIT)
   ) u_system (
     .clk_i              (clk_i),
@@ -81,12 +89,12 @@ module n2m_system_sdram_fixture #(
     .stopped_o          (stopped_o),
     .locked_o           (locked_o),
     .fault_o            (fault_o),
-    .pixel_valid_o      (),
-    .pixel_shade_o      (),
-    .pixel_x_o          (),
-    .pixel_y_o          (),
+    .pixel_valid_o      (pixel_valid_o),
+    .pixel_shade_o      (pixel_shade_o),
+    .pixel_x_o          (pixel_x_o),
+    .pixel_y_o          (pixel_y_o),
     .line_start_o       (),
-    .frame_start_o      (),
+    .frame_start_o      (frame_start_o),
     .vga_red_o          (),
     .vga_green_o        (),
     .vga_blue_o         (),

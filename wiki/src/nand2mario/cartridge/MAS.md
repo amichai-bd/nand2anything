@@ -102,3 +102,10 @@ generated-range checks.
 - [Image expander](../../../../src/nand2mario/tools/mbc1_image.py) and its
   [unit test](../../../../src/nand2mario/tools/tests/test_mbc1_image.py)
 - [Project target registry](../../../../src/nand2mario/cfg/targets.json)
+
+## Optional cartridge library
+
+`n2m_library` reuses the mapper and on-chip backing as its private active
+cartridge. Its catalogue, snapshot-copy and CRC-gated image transition state
+machine is specified in [menu/library](../sw/menu.md#native-integration-and-timing);
+its source port consumes the same variable-latency backing interface above.

@@ -54,8 +54,8 @@ module n2m_cartridge_backing #(
   logic [7:0]                  ram_write_data;
   logic [7:0]                  rom_data, ram_data, load_rom_data;
   logic                        rom_valid, ram_valid, load_rom_valid;
-  logic                        valid_q, ram_q, read_d, read_q;
-  logic                        load_valid_q, load_ram_q, load_read_d, load_read_q;
+  logic                        valid_q, ram_q;
+  logic                        load_valid_q, load_ram_q;
   logic                        load_reset;
 
   // Always ready on the backing port: the mapper presents at most one
@@ -136,19 +136,18 @@ module n2m_cartridge_backing #(
 
   // Responses one edge after acceptance; the registered store selection
   // picks the data. Write responses carry no meaningful data.
-  assign read_d = !request_i.write;
   `N2A_DFF_RST(valid_q, accept, clk_i, reset_i)
   `N2A_DFF_RST_EN(ram_q, request_i.ram, clk_i, accept, reset_i, 1'b0)
-  `N2A_DFF_RST_EN(read_q, read_d, clk_i, accept, reset_i, 1'b0)
+  `N2A_ASSERT_HISTORY_RST(logic, read_q, accept ? !request_i.write : read_q, clk_i, reset_i)
   always_comb begin
     response_o.valid = valid_q;
     response_o.read_data = ram_q ? ram_data : rom_data;
   end
 
-  assign load_read_d = !load_request_i.write;
   `N2A_DFF_RST(load_valid_q, load_accept, clk_i, reset_i)
   `N2A_DFF_RST_EN(load_ram_q, load_request_i.ram, clk_i, load_accept, reset_i, 1'b0)
-  `N2A_DFF_RST_EN(load_read_q, load_read_d, clk_i, load_accept, reset_i, 1'b0)
+  `N2A_ASSERT_HISTORY_RST(logic, load_read_q,
+      load_accept ? !load_request_i.write : load_read_q, clk_i, reset_i)
   always_comb begin
     load_response_o.valid = load_valid_q;
     load_response_o.read_data = load_ram_q ? ram_data : load_rom_data;

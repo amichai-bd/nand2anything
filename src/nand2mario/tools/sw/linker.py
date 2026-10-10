@@ -35,7 +35,7 @@ def fail(code, cause, span=None, **context):
 
 def mapping_profile(profile):
     if profile not in PROFILE_IDS:
-        fail('PROFILE_MISMATCH', 'only dmg-direct-v1 is supported')
+        fail('PROFILE_MISMATCH', 'only dmg-direct-v1 and dmg-loader-v1 are supported')
     if not (hw.GB_ROM0_START == 0 and hw.GB_ROM0_END + 1 == hw.GB_ROM1_START == hw.PROFILE_BANK_BYTES
             and hw.GB_ROM1_END + 1 == hw.PROFILE_ROM_BYTES == 2 * hw.PROFILE_BANK_BYTES
             and hw.PROFILE_HEADER_START == 0x100 and hw.PROFILE_HEADER_END == 0x14f):
@@ -66,6 +66,8 @@ def validate_layout(layout, objects, profile='dmg-direct-v1'):
         section = available[key]
         row = {'address': None, 'alignment': 1, 'vector': None, **item}
         region, address, alignment = row['region'], row['address'], row['alignment']
+        if profile == 'dmg-loader-v1' and region == 'ROM1':
+            fail('LAYOUT_REGION', 'loader profile reserves ROM1 for its banked window', section=key[1], unit=key[0])
         if region not in (ROM_REGIONS if section['kind'] == 'ROM' else RAM_REGIONS):
             fail('LAYOUT_REGION', 'absent or incompatible allocation region', section=key[1], unit=key[0])
         if type(alignment) is not int or not 1 <= alignment <= 65536 or alignment & (alignment - 1):

@@ -54,7 +54,7 @@ def parse_assets(declarations):
     return assets
 
 
-def build(sources, layout, entry, output, dry_run=False, assets=None, title='CPU SMOKE'):
+def build(sources, layout, entry, output, dry_run=False, assets=None, title='CPU SMOKE', profile='dmg-direct-v1'):
     sources = [Path(s).resolve() for s in sources]
     output = output_path(output, directory=True)
     if not sources or len({p.stem for p in sources}) != len(sources):
@@ -76,10 +76,10 @@ def build(sources, layout, entry, output, dry_run=False, assets=None, title='CPU
     prelude = ROOT / 'src/nand2mario/sw/cpu/interfaces.inc'
     encoded = parse_assets(assets)
     objects = [(source.stem, assemble(source, ROOT, prelude, encoded)) for source in sources]
-    linked = link(objects, layout_data, {'unit': unit, 'symbol': symbol})
-    image = package(linked, title, 1)
+    linked = link(objects, layout_data, {'unit': unit, 'symbol': symbol}, profile)
+    image = package(linked, title, 1, profile)
     plan = {'sources': [str(p.relative_to(ROOT)) for p in sources],
-            'entry': entry, 'bytes': len(image), 'output': str(output),
+            'entry': entry, 'profile': profile, 'bytes': len(image), 'output': str(output),
             'assets': {name: len(data) for name, data in sorted(encoded.items())},
             'dry_run': dry_run}
     if not dry_run:
@@ -103,10 +103,11 @@ def main(argv=None):
                         help='shade JSON encoded as 2bpp tiles for ASSET "NAME"; repeatable')
     parser.add_argument('--title', default='CPU SMOKE',
                         help='cartridge header title (ASCII, at most 16 bytes); default CPU SMOKE')
+    parser.add_argument('--profile', choices=('dmg-direct-v1', 'dmg-loader-v1'), default='dmg-direct-v1')
     parser.add_argument('--dry-run', action='store_true', help='validate and print plan without writing')
     args = parser.parse_args(argv)
     try:
-        print(json.dumps(build(args.source, args.layout, args.entry, args.output, args.dry_run, args.asset, args.title), indent=2))
+        print(json.dumps(build(args.source, args.layout, args.entry, args.output, args.dry_run, args.asset, args.title, args.profile), indent=2))
         return 0
     except AssemblyError as error:
         print(json.dumps(error.diagnostic), file=sys.stderr)

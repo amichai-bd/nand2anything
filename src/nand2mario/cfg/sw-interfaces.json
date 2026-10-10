@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "DMG architectural software constants emitted as the n2m assembler prelude (src/nand2mario/sw/cpu/interfaces.inc). Names and values match the standalone nand2mario generated prelude (src/sw/generated/interfaces.inc at 510be34b49f5bc666ad828260ed0e193546736dd) restricted to GB_*, VECTOR_*, BUTTON_* and MBC1_*; host/loader/library symbols are excluded. The standalone 64 KiB MBC1 profile constants (MBC1_ROM_BYTES, MBC1_BANKS, MBC1_BANK_MASK) are excluded: this repository's MBC1 accepts header-selected sizes.",
+  "description": "DMG architectural constants and the menu/exit-demo library ABI names from pinned nand2mario510be34b. Host transport and unrelated platform constants are excluded. PROFILE_JOYP_SELECT supplies the common released JOYP row value; the library ABI has its own native implementation.",
   "symbols": [
     {
       "name": "GB_ADDRESS_BITS",
@@ -429,6 +429,50 @@
     {
       "name": "MBC1_MODE_END",
       "value": 32767
+    },
+    {
+      "name": "LIBRARY_CATALOGUE_ADDRESS",
+      "value": 557056
+    },
+    {
+      "name": "LIBRARY_CATALOGUE_ENTRIES",
+      "value": 17
+    },
+    {
+      "name": "LIBRARY_CATALOGUE_VALID",
+      "value": 1
+    },
+    {
+      "name": "LIBRARY_RESULT_INVALID_SLOT",
+      "value": 2
+    },
+    {
+      "name": "LIBRARY_RESULT_NOT_READY",
+      "value": 4
+    },
+    {
+      "name": "LIBRARY_SLOTS",
+      "value": 16
+    },
+    {
+      "name": "LIBRARY_STATUS_SDRAM_READY",
+      "value": 32
+    },
+    {
+      "name": "LIBRARY_STATUS_WINDOW_READY",
+      "value": 64
+    },
+    {
+      "name": "LIBRARY_WINDOW_BYTES",
+      "value": 16384
+    },
+    {
+      "name": "PROFILE_JOYP_SELECT",
+      "value": 48
+    },
+    {
+      "name": "LIBRARY_GAME_EXIT_VALUE",
+      "value": 16
     }
   ]
 }

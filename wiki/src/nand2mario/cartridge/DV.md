@@ -130,3 +130,12 @@ background tests run their ROM-only images through the same path.
 These tests do not exercise the SDRAM backing (the [storage DV plan](../storage/DV.md)
 owns it and the [system SDRAM boot test](../system/DV.md#n2m_system-sdram-boot)
 runs the composed console from it), MBC1M wiring or other mappers.
+
+## Optional cartridge library
+
+The separate `n2m_library` contract test injects seeded byte-ready/response
+stalls and checks snapshot isolation, refusal without reset, CRC-held reset,
+slot/end-window bounds and late-response drain on host HOLD. The real-system
+`n2m_system_menu` scenario checks independent source-pixel frames and direct/MBC1
+switch/return. These supplement, rather than replace, the ordinary mapper
+tests; see [menu/library verification](../sw/menu.md#verification-and-board-dependency).

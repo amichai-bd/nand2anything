@@ -1,6 +1,6 @@
 # nand2mario board tools specification
 
-Two standard-library commands own the nand2mario DE10-Lite host flow:
+Two standard-library commands own the nand2mario board host flow:
 [`n2m_quartus.py`](../../../src/nand2mario/tools/n2m_quartus.py) builds and
 gates the image, and [`n2m_board.py`](../../../src/nand2mario/tools/n2m_board.py)
 is the operator surface for compile, program and joypad input. The board
@@ -211,12 +211,25 @@ confinement. The RTL path is the
 
 Every `n2m_board.py` subcommand accepts `--board de10_lite|de2_115`; the
 default stays DE10-Lite. `n2m_quartus.py` accepts the same selector and
-rejects a `--config` whose device/project differs from it. The DE2
+rejects a `--config` that differs from the complete maintained selection. The DE2
 [electrical profile](../../src/nand2mario/fpga/DE2-115.md) owns wiring and
 SDRAM/DAC timing. Both UART profiles retain 115200 baud.
 
+`n2m_quartus.py` and the board tool's `compile`/`program` commands additionally
+accept `--library`, only with `--board de2_115`. This explicitly selects the
+maintained [menu library profile](../../src/nand2mario/fpga/DE2-115.md#menu-library-profile),
+which adds `CART_LIBRARY=1` and the active-store RAM gate to the ordinary
+board facts. Its project/output name is `n2m_de2_115_library`. It accepts no
+arbitrary profile override and never infers the selection from a transferred
+image. Without this option the wrapper/library path remains disabled.
+The complete resolved configuration, including inherited pins, clocks and
+constraints, is the package identity. `--config` can name only an exact copy
+of that resolved configuration; the small library-profile fragment alone is
+not a standalone board configuration.
+
 `program` defaults to the selected board's `workdir/quartus/n2m_<board>/
-output_files/n2m_<board>.sof`. A qualified compile requires committed source
+output_files/n2m_<board>.sof` (with `_library` appended to both project names
+when selected). A qualified compile requires committed source
 and emits a same-stem `.json` receipt beside the SOF, binding SHA256,
 device/project, source SHA, staged input manifest hash, evidence hash and
 Quartus version. The four-file transfer package is `name.sof`, `name.json`,
@@ -263,6 +276,8 @@ Examples (inert):
 
 ```sh
 python3 src/nand2mario/tools/n2m_board.py compile --board de2_115 --plan
+python3 src/nand2mario/tools/n2m_board.py compile --board de2_115 --library --plan
 python3 src/nand2mario/tools/n2m_board.py program --board de2_115
+python3 src/nand2mario/tools/n2m_board.py program --board de2_115 --library
 python3 src/nand2mario/tools/n2m_board.py joypad --board de2_115 start
 ```

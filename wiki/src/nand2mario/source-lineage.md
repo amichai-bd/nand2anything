@@ -269,3 +269,22 @@ Original CPU smoke sources live under `src/nand2mario/sw/cpu/`.
 No external oracle, vendor library, commercial image or sibling checkout is a
 runtime dependency. The [software PRD](../../tools/n2m-sw/PRD.md) and
 [SPEC](../../tools/n2m-sw/SPEC.md) own the runnable tool contract.
+
+## Original menu and native library ABI
+
+Issue [#495](https://github.com/amichai-bd/nand2anything/issues/495), the
+explicit remainder of the owner-approved [#418](https://github.com/amichai-bd/nand2anything/issues/418),
+ports the original menu at donor commit `510be34b49f5bc666ad828260ed0e193546736dd`.
+Assembly and the five linked font/grey/cursor/splash/star assets are exact
+copies; local paths, layout unit names and build entry points are adapted.
+The independent layout/font reference and fixture helpers retain their source
+lineage. The original `exit-demo` is verification software. Per-file hashes,
+including native ABI reference rows, are in the
+[software import manifest](../../../src/nand2mario/cfg/sw-import.json).
+
+The [menu/library contract](sw/menu.md) owns the bounded native implementation.
+Its byte-port copy engine is an independent rewrite of the required catalogue,
+snapshot, CRC, switch and reset behavior; donor RTL, PPU implementation and
+line-based host/flash tooling are not copied. The donor's lack of a repository
+license is not described as an open-source license: this is the specific
+owner-authorized intra-owner port. Existing MIT notices remain unchanged.

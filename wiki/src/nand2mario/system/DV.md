@@ -610,3 +610,18 @@ entry and wake in the composition (the core test owns the STOP policy and
 wake contract), the loader at 115200 baud, Quartus synthesis or the board;
 those are later tiers of the
 [system HAS](HAS.md#acceptance-tiers).
+
+## Original menu/library scenario
+
+The [menu/library verification contract](../sw/menu.md#verification-and-board-dependency)
+owns `n2m_library`, `n2m_system_menu` and `n2m_system_menu_sdram`. The system
+scenarios build the unchanged menu and original test images, load the actual
+library backing through their public transports, and check
+source pixels against the independent layout/font model. They observe real
+core resets around direct and MBC1 game selection/return. The existing
+ordinary cartridge targets continue with the library option disabled.
+
+The project target unit tests require every registered `n2m_system` consumer
+to list the library package and engine before the system module, including
+ordinary cartridge and PPU-trace targets. The capacity assertion references
+the library package even when the library option is disabled.

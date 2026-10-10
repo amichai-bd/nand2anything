@@ -124,14 +124,17 @@ def run_program(args, *, runner=subprocess.run, which=shutil.which):
     """Dry run by default: the plan names the SOF and the exact command.
     With --yes the command runs and its exit status is returned."""
     board = getattr(args, "board", "de10_lite")
-    sof = (ROOT / (args.sof or f"workdir/quartus/n2m_{board}/output_files/n2m_{board}.sof")).resolve()
-    result = {"board": board, "sof": str(sof), "exists": sof.is_file(), "cable": args.cable or ""}
+    from src.nand2mario.tools.n2m_quartus import selected_config
+    library = getattr(args, "library", False)
+    project = selected_config(ROOT, board, library=library)["project"]
+    sof = (ROOT / (args.sof or f"workdir/quartus/{project}/output_files/{project}.sof")).resolve()
+    result = {"board": board, "library": library, "sof": str(sof), "exists": sof.is_file(), "cable": args.cable or ""}
     if not sof.is_relative_to(ROOT / "workdir"):
         raise ValueError("the SOF must live below workdir (a built image, never a committed one)")
     receipt = sof.with_suffix(".json")
     if receipt.exists() or args.yes:
         from src.nand2mario.tools.n2m_quartus import BOARD_DEVICES, validate_image_identity
-        result["identity"] = validate_image_identity(sof, project=f"n2m_{board}", device=BOARD_DEVICES[board])
+        result["identity"] = validate_image_identity(sof, project=project, device=BOARD_DEVICES[board], library=library)
     elif any(name in sof.name and name != f"n2m_{board}" for name in ("n2m_de10_lite", "n2m_de2_115")):
         raise ValueError("SOF name does not match selected board")
     result["command"] = shlex.join(program_command(sof, args.cable or "<cable>", args.quartus_bin))
@@ -250,6 +253,8 @@ def parser() -> argparse.ArgumentParser:
     j.add_argument("--cable-index", help="cable index, required by --clock-mode adjustable")
     j.add_argument("--seconds", type=float, default=20.0, help="whole-request delivery bound (default 20)")
     j.add_argument("--yes", action="store_true", help="send; without it only the translation is printed")
+    for command in (c, g):
+        command.add_argument("--library", action="store_true", help="select the maintained DE2 menu/library image")
     for command in (c, g, lo, sn, j):
         command.add_argument("--board", choices=("de10_lite", "de2_115"), default="de10_lite",
                              help="explicit board profile (default de10_lite)")
@@ -262,6 +267,8 @@ def main(argv=None, *, jtag=None, runner=subprocess.run) -> int:
         if args.action == "compile":
             from src.nand2mario.tools import n2m_quartus
             quartus_argv = ["--board", args.board] + (["--plan"] if args.plan else [])
+            if args.library:
+                quartus_argv += ["--library"]
             if args.quartus:
                 quartus_argv += ["--quartus", args.quartus]
             return n2m_quartus.main(quartus_argv)

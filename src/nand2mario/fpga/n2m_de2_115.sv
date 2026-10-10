@@ -8,6 +8,8 @@ module n2m_de2_115 #(
   // Loader UART bit period in system clocks: 217 is 115200 baud at 25 MHz;
   // the board smoke shortens it.
   parameter int unsigned UART_CLKS_PER_BIT = 217,
+  // Default cartridge behavior is unchanged; the maintained library profile enables this.
+  parameter int unsigned CART_LIBRARY = 0,
   // LEDR7 shows this bit of the free-running system-clock counter: 24 is a
   // 0.67 s toggle on the board; the board smoke shortens it to observe it.
   parameter int unsigned HEARTBEAT_BIT = 24
@@ -176,6 +178,7 @@ module n2m_de2_115 #(
   // the loader does not hold it (system HAS reset domains).
   n2m_system #(
     .CART_SDRAM        (1),
+    .CART_LIBRARY      (CART_LIBRARY),
     .UART_CLKS_PER_BIT (UART_CLKS_PER_BIT)
   ) u_system (
     .clk_i              (clk_25),

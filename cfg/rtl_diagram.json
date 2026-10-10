@@ -184,6 +184,15 @@
             "target": "n2m_uart_loader"
           },
           "top": "n2m_uart_loader"
+        },
+        "cartridge-library": {
+          "kind": "simulation",
+          "summary": "Native menu-required catalogue, snapshot and CRC copy engine with its private active cartridge mapper/backing; the enabled system simulation consumer is n2m_system_menu.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_library"
+          },
+          "top": "n2m_library"
         }
       }
     },

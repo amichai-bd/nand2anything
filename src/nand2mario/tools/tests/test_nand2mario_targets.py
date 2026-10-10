@@ -137,11 +137,39 @@ class ProjectTargetTests(unittest.TestCase):
             with self.subTest(target=name):
                 target = targets[name]
                 self.assertEqual("n2m_system", target.top)
-                self.assertEqual(cartridge + ["src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv"],
+                self.assertEqual(cartridge + ["src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
+                                             "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
+                                             "src/nand2mario/rtl/cartridge/n2m_library.sv"],
                                  [s for s in target.sources if s.startswith("src/nand2mario/rtl/cartridge/")])
                 self.assertEqual(rom_bytes, dict(target.parameters)["CART_ROM_BYTES"])
         self.assertEqual(("system_mbc1", "src.nand2mario.dv.system.test_system_mbc1"),
                          (targets["n2m_system_mbc1"].testcase, targets["n2m_system_mbc1"].test_module))
+
+    def test_every_system_consumer_lists_library_implementation(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        system = "src/nand2mario/rtl/system/n2m_system.sv"
+        package = "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv"
+        engine = "src/nand2mario/rtl/cartridge/n2m_library.sv"
+        consumers = {name: target for name, target in targets.items() if system in target.sources}
+        self.assertTrue(consumers)
+        for name, target in consumers.items():
+            with self.subTest(target=name):
+                self.assertEqual(target.sources.count(package), 1)
+                self.assertEqual(target.sources.count(engine), 1)
+                self.assertLess(target.sources.index(package), target.sources.index(engine))
+                self.assertLess(target.sources.index(engine), target.sources.index(system))
+
+    def test_enabled_menu_consumers(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        engine = targets['n2m_library']
+        self.assertEqual((engine.top, engine.testcase), ('n2m_library_fixture', 'library_contract'))
+        for name in ('n2m_system_menu', 'n2m_system_menu_sdram'):
+            target = targets[name]
+            self.assertEqual(dict(target.parameters)['CART_LIBRARY'], 1)
+            self.assertEqual(target.testcase, 'system_menu')
+            self.assertEqual(target.test_module, 'src.nand2mario.dv.menu.test_system_menu')
+        self.assertEqual(targets['n2m_system_menu_sdram'].top, 'n2m_system_sdram_fixture')
+        self.assertEqual(dict(targets['n2m_system_menu'].parameters)['CART_ROM_BYTES'], 1048576)
 
     def test_timer_interrupt_and_system_targets(self):
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
