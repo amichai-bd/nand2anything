@@ -118,8 +118,12 @@ and framing and checks the fixture's live bit period: divisor 14 times prescale
 1,000-cycle injection interval is insufficient for sustained uploads. After
 every injected byte it reads the documented side-effect-free UART diagnostic
 word (+8) and rejects the first RX-drop or PHY-frame-error change. It honors
-XOFF/XON and fails after a 20M-cycle uninterrupted pause or the 200M-cycle
-whole-guest limit. Guest terminal mode remains canonical with software input
+XOFF/XON and fails after a 20M-cycle uninterrupted pause or the whole-guest
+limit (200M cycles by default). `--max-cycles` accepts a positive decimal integer
+up to 400M; `--timeout` is independently bounded to 1..21,600 seconds, default
+7,200. The selected limits are recorded, never extended during a run. Progress
+is logged every 1,024 transmitted bytes, at flow-control arrivals, and every 5M
+cycles while waiting for a command. Guest terminal mode remains canonical with software input
 flow control enabled and is restored on success. No large shell heredoc is
 buffered. Native PTY tests hold the decoder while filling 3,856 of 4,096 input
 bytes, explicitly emit TCIOFF/TCION at fixture watermarks, and require sender
@@ -132,6 +136,9 @@ counts and SHA256, and records transmitted hashes/counts, line/EOF boundaries,
 modeled flow-control arrival cycles and diagnostic counters even on failure.
 Its 384-byte source creates 407 gzip bytes; larger controls span the 4 KiB TTY
 watermark. Transport controls do not claim the Donut or privilege assertions.
+The 4,608-byte source control on `ad6222de` passed raw 6,202-byte and decoded
+4,631-byte wc/SHA checks in 66,597,956 cycles with zero RX/PHY errors. It required
+no XOFF/XON; repeated forced-pause coverage remains the separate native PTY test.
 A prior 1,000-cycle control lost an RX FIFO byte before base64 was involved;
 that failure and the earlier truncated full upload remain failed evidence.
 
@@ -144,8 +151,23 @@ python3 -m unittest src.nand2linux.tools.tests.test_terminal_demos \
 MAKEFLAGS='OPT_FAST=-O3' python3 src/nand2linux/tools/n2l_donut_check.py \
   --sdk <qualified-adapter-manifest.json> --snapshots <qualified-snapshots> \
   --images <qualified-shell-images> --vmlinux <matching-vmlinux> \
-  --out workdir/donut-linux --seed 212 --timeout 7200
+  --out workdir/donut-linux --seed 212 --max-cycles 400000000 --timeout 21600
 ```
+
+The full-proof budget uses the unchanged two ELF payloads (39,499 UART bytes
+including EOF, 88.48M minimum character cycles) and measured control costs:
+8.14M setup, 20.74M base64 receiver/transfer for 6,203 transmitted bytes, and
+3.78M byte-count/SHA check. Conservatively scaling the whole receiver cost to
+both payloads budgets about 133M cycles, including fixed costs more than twice;
+reserve 40M for two decompress/chmod/SHA commands and 80M for the remaining
+shell, policy and probe work. Five full-density renders are budgeted at 100M:
+the existing 768-point isolated-core current-renderer sample (231,083 cycles on
+the original divider) projects about 49.3M for five 32,768-point frames, doubled
+for pose, Linux and memory effects. This is a planning projection, not measured
+Linux render performance. The resulting roughly 353M estimate has 47M margin
+within the explicit 400M cap. At the control's observed throughput the cap is
+about five hours, within the independent six-hour wall bound. The final receipt
+must report actual costs and failures; neither bound is a success criterion.
 
 The guest run requires two numeric HUD IPC observations from actual Donut after
 its initial `N/A` frame. `counter_access.c` separately catches SIGILL for all

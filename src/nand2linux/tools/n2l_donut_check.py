@@ -152,6 +152,17 @@ def snapshot_spec(directory, index, identity, phase="shell"):
                 commands=len(perf.COMMANDS), max_cycles=200_000_000)
 
 
+def bounded_positive(value, maximum):
+    """CLI bounds remain finite even for NaN/Inf, negative or enormous input."""
+    try:
+        result = int(value, 10)
+    except (ValueError, TypeError):
+        raise argparse.ArgumentTypeError(f'must be a decimal integer from 1 through {maximum}') from None
+    if not 1 <= result <= maximum:
+        raise argparse.ArgumentTypeError(f'must be a decimal integer from 1 through {maximum}')
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdk', type=Path, required=True)
@@ -163,10 +174,11 @@ def main(argv=None):
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--build-dir', type=Path, help='reuse only a matching n2l_perf_linux build stamp')
     parser.add_argument('--seed', type=int, default=212)
-    parser.add_argument('--timeout', type=int, default=7200, help='wall-clock safety bound in seconds')
+    parser.add_argument('--timeout', type=lambda value: bounded_positive(value, 21_600), default=7200,
+                        help='wall-clock safety bound in seconds (1..21600)')
+    parser.add_argument('--max-cycles', type=lambda value: bounded_positive(value, 400_000_000),
+                        default=200_000_000, help='whole-guest modeled-cycle bound (1..400000000)')
     args = parser.parse_args(argv)
-    if args.timeout <= 0:
-        parser.error('--timeout must be positive')
     out = args.out.resolve()
     if out.exists() or not out.is_relative_to(ROOT / 'workdir') or out == ROOT / 'workdir':
         parser.error('--out must be fresh and below this checkout workdir')
@@ -174,6 +186,7 @@ def main(argv=None):
     images, manifest, vmlinux = perf.resolve_inputs(args, config)
     identity = perf.identity(config, images, manifest, vmlinux, '16k', args.seed)
     spec = snapshot_spec(args.snapshots, args.index, identity)
+    spec['max_cycles'] = args.max_cycles
     startup = snapshot_spec(args.snapshots, args.startup_index, identity, 'initramfs')
     startup.update(trace_retire=True, trace_limit=2_500_000, max_cycles=4_000_000)
     host.verify_sdk(args.sdk)
@@ -217,7 +230,8 @@ def main(argv=None):
     passed = len(results) == 2 and all(r['returncode'] == 0 and r['result'].get('passed') for r in results.values())
     perf.write_json(out / 'result.json', dict(passed=passed,
                     identity=identity, snapshot_index_sha256=perf.sha256(args.snapshots / 'index.json'),
-                    simulator=stamp, artifacts=spec['artifacts'], checks=results))
+                    simulator=stamp, artifacts=spec['artifacts'], checks=results,
+                    limits=dict(max_cycles=args.max_cycles, wall_seconds=args.timeout)))
     print(f'Donut Linux {"PASS" if passed else "FAIL"}: {out / "result.json"}')
     return 0 if passed else 1
 

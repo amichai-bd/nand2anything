@@ -1,4 +1,5 @@
 """Input-integrity gates for the restored Linux donut check; no simulator needed."""
+import argparse
 import copy
 import json
 import re
@@ -33,6 +34,14 @@ class DonutCheckTests(unittest.TestCase):
     def write_metadata(self):
         (self.path / 'snap_1.json').write_text(json.dumps(self.meta))
         (self.path / 'index.json').write_text(json.dumps({'snapshots': [self.meta]}))
+
+    def test_run_limits_accept_only_finite_positive_bounded_decimal_integers(self):
+        for maximum in (21_600, 400_000_000):
+            for value in (1, maximum):
+                self.assertEqual(check.bounded_positive(str(value), maximum), value)
+            for value in ('0', '-1', str(maximum+1), '1.5', 'NaN', 'inf', '-inf', '1e8', '9'*500):
+                with self.subTest(value=value), self.assertRaises(argparse.ArgumentTypeError):
+                    check.bounded_positive(value, maximum)
 
     def test_startup_retire_flags_use_the_packed_30_bit_schema(self):
         record = lambda instruction, flags: struct.pack('<IIIII', 23, 0xc01fc8a0, instruction, flags, 0)

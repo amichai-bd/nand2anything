@@ -45,7 +45,9 @@ class UARTConsole(Console):
             self.text.append(char)
             self.stream.write(char)
             if char in ('\x11', '\x13'):
-                self.record['flow_events'].append(dict(cycle=int(self.dut.cycles.value), byte=ord(char)))
+                cycle = int(self.dut.cycles.value)
+                self.record['flow_events'].append(dict(cycle=cycle, byte=ord(char)))
+                self.dut._log.info('DONUT_FLOW byte=%02x cycles=%d', ord(char), cycle)
 
 
 class Guest(Run):
@@ -101,6 +103,9 @@ class Guest(Run):
             # programmed character time; host read overhead only lengthens it.
             await Timer(self.byte_cycles * 40, unit='ns')
             await self.diagnostic()  # fail after the first lost/error byte
+            if transmission['sent'] % 1024 == 0 or transmission['sent'] == len(data):
+                self.dut._log.info('DONUT_UART sent=%d/%d cycles=%d',
+                                  transmission['sent'], len(data), self.cycles())
             if byte in (10, 4):
                 self.record['uart_boundaries'].append(dict(cycle=self.cycles(),
                     sent=self.record['sent_bytes'], byte=byte))
@@ -118,9 +123,13 @@ class Guest(Run):
                 await Timer(40_000, unit='ns')
             await self.send(console, payload + '\x04')
         completed = command_completion(console.content()[start:], sequence)
+        next_progress = self.cycles() + 5_000_000
         while completed is None and self.cycles() < self.limit:
             await Timer(40_000, unit='ns')
             completed = command_completion(console.content()[start:], sequence)
+            if self.cycles() >= next_progress:
+                self.dut._log.info('DONUT_WAIT command=%d cycles=%d', sequence, self.cycles())
+                next_progress = self.cycles() + 5_000_000
         assert completed is not None, f'guest command timed out: {command}: {console.content()[-600:]}'
         end, status = completed
         assert status == 0, f'guest command exited {status}: {command}: {console.content()[-600:]}'
