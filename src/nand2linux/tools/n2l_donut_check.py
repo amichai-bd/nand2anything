@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import struct
 import sys
 
@@ -18,6 +19,31 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from src.nand2linux.dv.performance import perf_snapshot
 from src.nand2linux.tools import n2l_perf as perf, n2l_workbench as host
+
+
+POLICY_FILES = {
+    'perf_event_paranoid': '/proc/sys/kernel/perf_event_paranoid',
+    'perf_user_access': '/proc/sys/kernel/perf_user_access',
+    'n2l_coherent': '/sys/bus/event_source/devices/cpu/n2l_coherent',
+}
+POLICY_COMMAND = '; '.join(f"printf '\\nN2L_POLICY:{name}='; cat {path}"
+                           for name, path in POLICY_FILES.items())
+
+
+def policy_values(reply):
+    """Require one tagged integer for every policy field, despite shell prompts."""
+    pairs = re.findall(r'^(?:# )?N2L_POLICY:([a-z0-9_]+)=(-?\d+)\r?$', reply, re.M)
+    if len(pairs) != len(POLICY_FILES) or {p[0] for p in pairs} != set(POLICY_FILES):
+        raise ValueError('missing, duplicate or unexpected policy value')
+    return {name: int(value) for name, value in pairs}
+
+
+def command_completion(reply, sequence):
+    """Read a complete status line, never a marker in echoed shell source."""
+    matches = list(re.finditer(rf'^N2L_DONE_{sequence}:(\d+)\r?\n', reply, re.M))
+    if len(matches) > 1:
+        raise ValueError('duplicate command completion')
+    return (matches[0].end(), int(matches[0][1])) if matches else None
 
 
 def startup_writes(data):

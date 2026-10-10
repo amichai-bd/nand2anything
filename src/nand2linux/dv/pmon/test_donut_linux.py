@@ -17,7 +17,9 @@ from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 
 from src.nand2linux.dv.performance import perf_snapshot
 from src.nand2linux.dv.performance.test_perf_linux import Console, Run, configure, dump, restore
-from src.nand2linux.tools.n2l_donut_check import startup_writes
+from src.nand2linux.tools.n2l_donut_check import (
+    POLICY_COMMAND, command_completion, policy_values, startup_writes,
+)
 from src.nand2linux.dv.platform.linux_driver import initialize
 from src.nand2linux.dv.platform.shell_oracle import verify_transcript
 
@@ -37,9 +39,14 @@ class Guest(Run):
         sequence = len(self.record.setdefault('commands', []))
         marker = f'N2L_DONE_{sequence}:'
         await self.send(command + f'; r=$?; printf "\\n{marker}%s\\n" "$r"\n')
-        end = await self.expect(console, marker + '0', start)
-        assert end is not None, f'guest command failed/timed out: {command}: {console.content()[-600:]}'
-        reply = console.content()[start:end].replace('\r', '')
+        completed = command_completion(console.content()[start:], sequence)
+        while completed is None and self.cycles() < self.limit:
+            await Timer(40_000, unit='ns')
+            completed = command_completion(console.content()[start:], sequence)
+        assert completed is not None, f'guest command timed out: {command}: {console.content()[-600:]}'
+        end, status = completed
+        assert status == 0, f'guest command exited {status}: {command}: {console.content()[-600:]}'
+        reply = console.content()[start:start+end].replace('\r', '')
         self.record['commands'].append({'command': command, 'cycle': self.cycles()})
         return reply
 
@@ -88,8 +95,10 @@ async def donut_linux(dut):
         assert complete
         verify_transcript(console.content())
         await run.command(console, 'stty -echo')
-        before = await run.command(console, 'cat /proc/sys/kernel/perf_event_paranoid /proc/sys/kernel/perf_user_access /sys/bus/event_source/devices/cpu/n2l_coherent')
+        before = await run.command(console, POLICY_COMMAND)
         record['policy_before'] = before
+        before_values = policy_values(before)
+        assert before_values['n2l_coherent'] == 1
         for name in ('donut', 'access'):
             await run.upload(console, spec['artifacts'][name], '/tmp/n2l-' + name)
         assert 'N2L_CSR_DENIED:6' in await run.command(console, '/tmp/n2l-access')
@@ -112,11 +121,10 @@ async def donut_linux(dut):
             assert state['csr.mcounteren'] == 0x7f and state['csr.scounteren'] == 2
             assert state['csr.mcountinhibit'] == 0x7d
         record['counter_policy'] = [{k: s[k] for k in ('csr.mcounteren', 'csr.scounteren', 'csr.mcountinhibit')} for s in states]
-        after = await run.command(console, 'cat /proc/sys/kernel/perf_event_paranoid /proc/sys/kernel/perf_user_access /sys/bus/event_source/devices/cpu/n2l_coherent')
-        # Compare only numeric policy lines; command completion sequence differs.
-        values = lambda text: re.findall(r'^-?\d+$', text, re.M)
-        assert values(before) == values(after) and values(after)[-1] == '1'
-        record['policy_values'] = values(after)
+        after = await run.command(console, POLICY_COMMAND)
+        after_values = policy_values(after)
+        assert before_values == after_values and after_values['n2l_coherent'] == 1
+        record['policy_values'] = after_values
         record.update(passed=True, cycles=run.cycles(), wall_seconds=round(time.monotonic()-started, 3))
         Path('donut-linux.json').write_text(json.dumps(record, indent=2) + '\n')
         dut._log.info('DONUT_LINUX PASS IPC=%s no permission widening cycles=%d', readings, run.cycles())

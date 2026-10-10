@@ -50,6 +50,33 @@ class DonutCheckTests(unittest.TestCase):
         csrs = [0xc00, 0xc80, 0xc02, 0xc82, 0x306, 0x106]
         self.assertEqual(words, [(csr << 20) | (2 << 12) | (5 << 7) | 0x73 for csr in csrs])
 
+    def test_policy_reply_requires_all_three_named_values(self):
+        fields = dict(perf_event_paranoid=2, perf_user_access=1, n2l_coherent=1)
+        reply = '\r\n'.join(f'N2L_POLICY:{k}={v}' for k, v in fields.items()) + '\r\n'
+        for prefix in ('', '# ', 'old output\r\n# '):
+            self.assertEqual(check.policy_values(prefix + reply + 'N2L_DONE_1:0\r\n'), fields)
+        for broken in (reply.split('\r\n', 1)[1], reply + 'N2L_POLICY:n2l_coherent=1\n',
+                       reply.replace('perf_event_paranoid', 'unexpected'),
+                       reply.replace('perf_user_access=1', 'perf_user_access=bad'), '# 2\n1\n1\n'):
+            with self.subTest(reply=broken), self.assertRaises(ValueError):
+                check.policy_values(broken)
+        self.assertNotIn('>', check.POLICY_COMMAND)
+        for name, path in check.POLICY_FILES.items():
+            self.assertIn(f'N2L_POLICY:{name}=', check.POLICY_COMMAND)
+            self.assertIn('cat ' + path, check.POLICY_COMMAND)
+
+    def test_completion_ignores_echo_and_requires_complete_status_line(self):
+        echo = '# stty -echo; r=$?; printf "\\nN2L_DONE_0:%s\\n" "$r"\r\n'
+        self.assertIsNone(check.command_completion(echo, 0))
+        self.assertIsNone(check.command_completion(echo + '\r\nN2L_DONE_0:0', 0))
+        for status in (0, 1, 127):
+            reply = echo + f'\r\nN2L_DONE_0:{status}\r\n# '
+            end, actual = check.command_completion(reply, 0)
+            self.assertEqual((reply[end:], actual), ('# ', status))
+            self.assertIsNone(check.command_completion(reply, 1))
+        with self.assertRaises(ValueError):
+            check.command_completion('N2L_DONE_0:0\nN2L_DONE_0:1\n', 0)
+
     def test_valid_input_is_read_only_and_uses_original_paths(self):
         before = {p.name: p.read_bytes() for p in self.path.iterdir()}
         spec = check.snapshot_spec(self.path, 1, self.identity)
