@@ -19,6 +19,24 @@ an editorial loop, not measured frame rate.
 | --- | --- | --- |
 | ![Max Pirate simulation samples](max-pirate.gif) | ![Square Fall simulation samples](square-fall.gif) | ![Unstoppable Knight simulation samples](unstoppable-knight.gif) |
 
+## Architecture and tests
+
+![n2m_system elaborated hierarchy](system-hierarchy.svg)
+
+`system-hierarchy.svg` is produced by
+`python3 -B src/nand2mario/tools/system_diagram_svg.py --output wiki/showcase/nand2mario/system-hierarchy.svg`
+from the `system` profile in
+[nand2mario-rtl-diagram.json](../../src/nand2mario/rtl-diagram/nand2mario-rtl-diagram.json)
+(fresh per `rtl_diagram.py check`). Boxes are elaborated instances; lanes group
+by RTL directory; no connections are drawn.
+
+![Regression replay](build-and-tests.svg)
+
+`build-and-tests.svg` replays [regress-level0-summary.json](regress-level0-summary.json),
+the summary of one real `python3 tools/build/regress.py run --area mario --level level0`
+on the agent box (43/43 PASS, 36.3 s wall), via `src/nand2mario/tools/regress_svg.py`.
+Entries are ordered by recorded duration on a compressed timeline.
+
 ## Credits and licences
 
 The images show third-party homebrew games, all MIT-licensed; ROM binaries are

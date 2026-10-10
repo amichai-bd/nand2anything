@@ -81,6 +81,18 @@ physical VGA evidence is tracked in
 [#356](https://github.com/amichai-bd/nand2anything/issues/356).
 See the [current project checkpoint](src/nand2mario/README.md).
 
+<a href="wiki/src/nand2mario/rtl-diagram/README.md"><img src="wiki/showcase/nand2mario/system-hierarchy.svg" width="720" alt="n2m_system elaborated RTL instance hierarchy generated from the tools/rtl_diagram system profile"></a>
+
+The block diagram is the Verilator-elaborated `n2m_system` instance hierarchy
+from the published [RTL diagram](wiki/src/nand2mario/rtl-diagram/README.md)
+(containment only, no invented connections).
+
+<a href="wiki/showcase/nand2mario/regress-level0-summary.json"><img src="wiki/showcase/nand2mario/build-and-tests.svg" width="720" alt="Animated replay of a real nand2mario level0 regression run: 43 of 43 entries passed"></a>
+
+A compressed replay of one real `regress.py run --area mario --level level0`
+on the agent box; the [raw summary](wiki/showcase/nand2mario/regress-level0-summary.json)
+is the record.
+
 Each demonstration identifies its recorded revision in the linked provenance;
 it does not automatically qualify today's source. The
 [screen showcase](wiki/showcase/README.md) owns acquisition limits and notices.
