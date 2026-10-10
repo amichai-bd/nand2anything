@@ -69,6 +69,12 @@ def candidates(entries, config):
     return {k: e for k, e in sorted(pool.items()) if k not in config['excluded']}
 
 
+def area_root(directory):
+    """`src/<project>/` or `tools/<tool>/`: where a bare file name resolves first."""
+    parts = directory.split('/')
+    return '/'.join(parts[:2]) + '/' if len(parts) >= 2 else directory + '/'
+
+
 class ImportGraph:
     """Static repository import edges between tracked Python files."""
 
@@ -78,6 +84,10 @@ class ImportGraph:
         self.by_stem = {}
         for f in sorted(files):
             self.by_stem.setdefault(Path(f).stem if Path(f).name != '__init__.py' else Path(f).parent.name, []).append(f)
+        self._closure_text = {}
+        self.by_name = {}
+        for f in sorted(files):
+            self.by_name.setdefault(Path(f).name, []).append(f)
         self.edges = {f: self._imports(f) for f in files}
 
     def _module(self, dotted, base):
@@ -118,8 +128,23 @@ class ImportGraph:
                     found |= self._module(node.module, here)
                     for alias in node.names:
                         found |= self._module(f'{node.module}.{alias.name}', here) - {None}
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                found |= self._path_literal(node.value, here)
         found.discard(path)
         return found
+
+    def _path_literal(self, text, here):
+        """Files a `.py` string literal can name: modules loaded by path through
+        spec_from_file_location, runpy or a subprocess, often as `HERE / "x.py"`."""
+        text = text.strip().lstrip('./') if text.startswith('./') else text.strip()
+        if not text.endswith('.py') or any(c in text for c in ' *\n') or text.endswith('__init__.py'):
+            return set()
+        exact = {p for p in (text, os.path.normpath(f'{here}/{text}')) if p in self.files}
+        if exact:
+            return exact
+        suffix = [f for f in self.by_name.get(Path(text).name, ()) if f.endswith('/' + text)]
+        local = [f for f in suffix if f.startswith(area_root(here))]
+        return set(local or suffix)
 
     def chain(self, start, target):
         """Shortest import chain start -> ... -> target, or None."""
@@ -139,6 +164,11 @@ class ImportGraph:
                         following.append(nxt)
             frontier = following
         return None
+
+    def closure_text(self, start):
+        if start not in self._closure_text:
+            self._closure_text[start] = '\n'.join(self.text.get(f, '') for f in sorted(self.closure(start)))
+        return self._closure_text[start]
 
     def closure(self, start):
         seen, stack = {start}, [start]
@@ -208,16 +238,16 @@ def select(paths, config, pool, graph, everything=None):
                     route = graph.chain(key[7:], path) if path in graph.files else None
                     if route:
                         found = True
-                        chosen.add(key, f'{path}: import ' + ' -> '.join(route))
+                        chosen.add(key, f'{path}: import/load ' + ' -> '.join(route))
                 if not found:
                     area = regress.inventory.area_for(path)
                     for key, entry in pool.items():
                         if entry.area == area:
                             chosen.add(key, f'{path}: no suite imports it; area {area} fallback')
         # Any suite whose import closure names the changed path literally reads it,
-        # unless the path's rule declares it selects nothing (documentation).
-        for key in pool if rule['select'] else ():
-            if key not in chosen.reasons and any(path in graph.text.get(f, '') for f in graph.closure(key[7:])):
+        # documentation included (tests assert on skills and MAS tables).
+        for key in pool:
+            if key not in chosen.reasons and path in graph.closure_text(key[7:]):
                 chosen.add(key, f'{path}: path referenced by {key[7:]} or a module it imports')
     if full:
         for key in pool:
@@ -225,6 +255,10 @@ def select(paths, config, pool, graph, everything=None):
         for name in config['checks']:
             chosen.add(f'check:{name}', f'all: {full}')
     return chosen
+
+
+def uses_range(config, name):
+    return any('{base}' in arg or '{head}' in arg for arg in config['checks'][name]['argv'])
 
 
 def check_argv(config, name, base, head, changed, full):
@@ -297,18 +331,24 @@ def summary(rows, reasons):
     return '\n'.join(lines) + '\n'
 
 
-def main(argv=None) -> int:
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest='command', required=True)
     for name in ('select', 'run'):
         command = sub.add_parser(name)
-        command.add_argument('--diff', nargs=2, metavar=('BASE', 'HEAD'), required=True,
-                             help='the change; also the range for the whitespace check')
+        command.add_argument('--diff', nargs=2, metavar=('BASE', 'HEAD'),
+                             help='the change; also the range for the whitespace check '
+                                  '(required unless --all)')
         command.add_argument('--all', action='store_true', help='select every check and suite')
         command.add_argument('--jobs', type=int, help='concurrent items, 1..4 (default from cfg/ci.json)')
         command.add_argument('--logs', type=Path, default=ROOT / 'workdir/ci/logs')
     sub.add_parser('compile').add_argument('paths', nargs='*')
     sub.add_parser('registry')
+    return parser
+
+
+def main(argv=None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == 'compile':
         return compile_files(args.paths)
@@ -318,13 +358,20 @@ def main(argv=None) -> int:
     jobs = args.jobs or config['jobs']
     if not 1 <= jobs <= 4:
         parser.error('--jobs must be 1..4')
+    if args.command in ('select', 'run') and not (args.diff or args.all):
+        parser.error('--diff BASE HEAD is required unless --all is given')
     entries, _, _ = regress.load(ROOT)
     pool = candidates(entries, config)
-    base, head = args.diff
-    changed = changed_paths(base, head)
+    base, head = args.diff or (None, None)
+    changed = changed_paths(base, head) if args.diff else []
     started = time.monotonic()
     chosen = select(changed, config, pool, build_graph(), everything='requested --all' if args.all else None)
     reasons = chosen.reasons
+    if not args.diff:
+        # A check over the change has no range to inspect without --diff.
+        for key in [k for k in reasons if k.startswith('check:') and uses_range(config, k[6:])]:
+            print(f'skip {key}: no --diff range')
+            del reasons[key]
     print(f'{len(changed)} changed path(s); selection took {time.monotonic() - started:.1f}s')
     for key in sorted(reasons):
         print(f'select {key}  <- {reasons[key]}')

@@ -23,7 +23,8 @@ The user can:
    or a dispatch;
 3. read, for every selected suite or check, the rule, import chain, path
    reference or safe default that selected it;
-4. merge a documentation-only PR after only the whitespace check;
+4. merge a documentation-only PR after only the whitespace check and the suites
+   that read the changed documents;
 5. reproduce the selection and the run locally with one command;
 6. add a suite by adding a discoverable `test_*.py` module, and add a check, exclusion or
    rule by editing one declared file.

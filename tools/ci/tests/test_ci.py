@@ -75,14 +75,42 @@ class Configuration(unittest.TestCase):
 
 class Selection(unittest.TestCase):
     def test_docs_only_selects_only_the_always_check(self):
-        reasons = chosen('AGENTS.md', 'wiki/tools/style/PRD.md', '.agents/skills/agent-flow/SKILL.md')
+        files = {'t/test_a.py': 'DOC = "wiki/other.md"\n', 't/helper.py': ''}
+        graph = ci.ImportGraph(list(files), files.__getitem__)
+        pool = {'python:t/test_a.py': entry('t/test_a.py')}
+        reasons = chosen('AGENTS.md', 'wiki/tools/style/PRD.md', '.agents/skills/x/SKILL.md',
+                         pool=pool, graph=graph)
         self.assertEqual({'check:whitespace'}, set(reasons))
+
+    def test_docs_named_by_a_suite_select_it(self):
+        for doc, suite in (('wiki/src/nand2doom/fpga/MAS.md', 'src/nand2doom/tools/tests/test_n2d_timing.py'),
+                           ('.agents/skills/herdr-orchestration/SKILL.md',
+                            'src/nand2linux/tools/tests/test_n2l_console_doctor.py')):
+            reasons = chosen(doc)
+            self.assertIn(f'python:{suite}', reasons, doc)
+            self.assertIn('path referenced', reasons[f'python:{suite}'])
+            self.assertNotIn('check:py-compile', reasons)
+
+    def test_module_loaded_by_path(self):
+        files = {'t/test_t.py': 'spec_from_file_location("m", ROOT / "src/p/tools/mid.py")\n',
+                 'src/p/tools/mid.py': 'spec_from_file_location("q", HERE / "leaf.py")\n',
+                 'src/p/tools/leaf.py': '', 'src/q/tools/leaf.py': '',
+                 't/test_u.py': 'subprocess.run([sys.executable, "tools/x/run_me.py"])\n',
+                 'tools/x/run_me.py': ''}
+        graph = ci.ImportGraph(list(files), files.__getitem__)
+        self.assertEqual(['t/test_t.py', 'src/p/tools/mid.py', 'src/p/tools/leaf.py'],
+                         graph.chain('t/test_t.py', 'src/p/tools/leaf.py'))
+        self.assertIsNone(graph.chain('t/test_t.py', 'src/q/tools/leaf.py'))
+        self.assertEqual(['t/test_u.py', 'tools/x/run_me.py'], graph.chain('t/test_u.py', 'tools/x/run_me.py'))
+        reasons = chosen('src/nand2doom/tools/quartus.py')
+        self.assertIn('src/nand2doom/tools/n2d_timing.py -> src/nand2doom/tools/quartus.py',
+                      reasons['python:src/nand2doom/tools/tests/test_n2d_timing.py'])
 
     def test_single_module_selects_its_importers_only(self):
         reasons = chosen('tools/evidence/evidence.py')
         self.assertEqual({'python:tools/evidence/tests/test_evidence.py'}, suites(reasons))
         self.assertIn('check:py-compile', reasons)
-        self.assertIn('import tools/evidence/tests/test_evidence.py -> tools/evidence/evidence.py',
+        self.assertIn('import/load tools/evidence/tests/test_evidence.py -> tools/evidence/evidence.py',
                       reasons['python:tools/evidence/tests/test_evidence.py'])
 
     def test_transitive_import(self):
@@ -150,6 +178,50 @@ class Selection(unittest.TestCase):
             git('mv', 'old.md', 'new.md')
             git('commit', '-qm', 'b')
             self.assertEqual(['new.md', 'old.md'], ci.changed_paths('HEAD^', 'HEAD', Path(tmp)))
+
+
+class Workflow(unittest.TestCase):
+    """The exact command line ci.yml builds for each event parses and selects."""
+
+    def setUp(self):
+        for name, value in (('build_graph', GRAPH), ):
+            patcher = mock.patch.object(ci, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(ci.regress, 'load', return_value=(ENTRIES, None, None))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def workflow_argv(self, event):
+        text = (ROOT / '.github/workflows/ci.yml').read_text()
+        script = text.split('        run: |\n', 1)[1]
+        script = '\n'.join(line[10:] for line in script.splitlines())
+        script = 'nice() { shift 2; printf "%s\\n" "$@"; }\n' + script
+        result = subprocess.run(['bash', '-ec', script], env=dict(os.environ, EVENT=event),
+                                capture_output=True, text=True, check=True)
+        argv = result.stdout.split('\n')[:-1]
+        self.assertEqual(['python3', '-B', 'tools/ci/ci.py', 'run'], argv[:4])
+        return argv[4:]
+
+    def test_every_event_runs_a_valid_command(self):
+        for event, full in (('pull_request', False), ('push', True), ('workflow_dispatch', True)):
+            args = self.workflow_argv(event)
+            self.assertEqual(['--diff', 'HEAD^1', 'HEAD'], args[args.index('--diff'):args.index('--diff') + 3])
+            self.assertEqual(full, '--all' in args, event)
+            selection = ci.Selection()
+            with mock.patch.object(ci, 'changed_paths', return_value=['wiki/a.md']), \
+                    mock.patch.object(ci, 'select', return_value=selection) as select, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(0, ci.main(['select', *args]), event)
+            self.assertEqual('requested --all' if full else None, select.call_args.kwargs['everything'])
+
+    def test_all_without_diff_skips_only_range_checks(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(0, ci.main(['select', '--all']))
+        self.assertIn('skip check:whitespace: no --diff range', out.getvalue())
+        self.assertIn('select check:registry', out.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            ci.main(['select'])
 
 
 class Execution(unittest.TestCase):

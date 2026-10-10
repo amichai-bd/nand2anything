@@ -256,7 +256,7 @@ PR to `main`, every push to `main` and every `workflow_dispatch`. CI runs only
 fast, offline, deterministic work: the Python unit-test pool and cheap static
 checks. `tools/ci/ci.py` chooses them for each change from the `cfg/ci.json`
 rules and the Python import graph. A docs-only change runs only the cheap
-checks. The required `ci-gate` check must be green on the exact PR head before
+checks, plus any suite that reads one of the changed documents. The required `ci-gate` check must be green on the exact PR head before
 merge; branch protection enforces this for administrators too. It
 complements, and never replaces, recorded local regression evidence,
 Verilator/cocotb DV, or Quartus and board evidence.

@@ -38,8 +38,12 @@ parses every tracked `cfg/**.json` and `src/<project>/cfg/**.json`, loads
 `--diff BASE HEAD` names the change. The changed paths come from
 `git diff --name-only --no-renames BASE...HEAD`, measured from the merge
 base, so a moved base adds nothing and a rename contributes both of its
-sides. The same range bounds the whitespace check. `--all` selects every check and suite;
-`py-compile` then covers all tracked Python files.
+sides. The same range bounds the whitespace check. `--all` selects every check
+and suite, and `py-compile` then covers all tracked Python files. `--diff` is
+required unless `--all` is given. With `--all` and no `--diff`, the checks
+that need a range (those whose `argv` uses `{base}` or `{head}`, that is
+`check:whitespace`) are skipped with a `skip <check>: no --diff range` line.
+The workflow always passes a range.
 
 ## Workflow
 
@@ -71,9 +75,12 @@ error. Items in `always`
    `imports`, which selects every suite whose source reaches the changed file
    in the import graph. When no suite reaches it, `imports` selects the
    suites of the file's own area (`regress` `area_for`).
-3. If the rule selects anything, every suite whose import closure contains
-   the changed path as a literal string is also selected. Data files that
-   tests open by name are found this way.
+3. Every suite whose import closure contains the changed path as a literal
+   string is also selected, including for documentation rules that otherwise
+   select nothing. Data files and documents that tests open by name are found
+   this way; for example, `test_n2d_timing` parses the Doom FPGA MAS tables,
+   and `test_n2l_console_doctor` reads the herdr-orchestration skill. A
+   document that no suite names selects only the always-on checks.
 
 The reason recorded for an item is the first one found.
 
@@ -84,9 +91,17 @@ importing directory, and the submodule `a/b/c.py`. Relative imports resolve
 from the importing package. A bare non-stdlib name that resolves nowhere else
 resolves to every tracked file with that stem, preferring the importer's own
 directory; this mirrors the `sys.path` insertions tests use.
-Over-approximation only selects more suites. An import that no static rule
-can see, such as a computed path or `importlib`, is covered by the area
-fallback, the declared rules and the full run on every push to `main`.
+A module loaded by path is an edge too. This covers
+`spec_from_file_location`, `runpy` and a `subprocess` of a script. Any string
+literal ending in `.py` resolves first as a repository path, then relative to
+the module's directory (for example `HERE / "quartus.py"`). Failing both, it
+resolves as a path suffix, preferring the module's own `src/<project>/` or
+`tools/<tool>/` tree.
+Over-approximation only selects more suites. A changed Python file that no
+suite reaches selects its area's suites, so a `.py` change never selects
+none. A load that no static rule can see, such as a fully computed path, is
+covered by that fallback, the declared rules and the full run on every push
+to `main`.
 
 ## Execution
 
@@ -148,8 +163,12 @@ The flaky bridge transport test of #498 is fixed on `main` and is not a
 
 `tools/ci/tests/test_ci.py` checks the configuration: pool membership,
 rejection of stale exclusions, real rule targets and glob semantics. It checks
-selection for docs-only, single-module, transitive-import, relative-import,
+selection for docs-only changes, documents a suite names (the Doom MAS and
+the herdr-orchestration skill), single-module, transitive-import,
+relative-import, load-by-path (including `quartus.py` to `test_n2d_timing`),
 area-fallback, project-`cfg`, RTL, literal-path-reference, unknown, shared and
-CI-self changes, and that a rename yields both of its paths. It checks
-execution: pass, fail, timeout, skipped and zero-test suites, `compile`
+CI-self changes, and that a rename yields both of its paths. It extracts the
+`run` script from `ci.yml`, builds the exact command line for `pull_request`,
+`push` and `workflow_dispatch`, and checks that each parses and selects
+correctly. It also checks `--all` without `--diff`. It checks execution: pass, fail, timeout, skipped and zero-test suites, `compile`
 errors without bytecode, and the exit status and summary of `run`.

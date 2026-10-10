@@ -136,8 +136,8 @@ merge commit against its base parent and selects the following:
 | Change | Selected |
 | --- | --- |
 | CI itself (`.github/**`, `tools/ci/**`, `cfg/ci.json`), a push to `main`, a dispatch | everything |
-| Python file | `py-compile`, plus every suite that imports it directly or transitively in the static `ast` import graph; if none does, its area's suites |
-| Markdown anywhere, `.agents/**`, `.claude/**` | nothing beyond the whitespace check |
+| Python file | `py-compile`, plus every suite that imports or loads it by path, directly or transitively, in the static `ast` graph; if none does, its area's suites |
+| Markdown anywhere, `.agents/**`, `.claude/**` | only suites that name the file (below); otherwise just the whitespace check |
 | `src/common/**` (non-Python) | everything |
 | Project RTL (`*.sv`, `*.svh`, `*.vh`, `*.v`) | that project's RTL style check, its area suites and the style checker's tests |
 | Project `cfg/**` | the registry check and the area suites; Doom also selects Mario |
@@ -146,7 +146,8 @@ merge commit against its base parent and selects the following:
 | Any path no rule matches (for example `cfg/targets.json`, `bin/`, `docs/`) | everything |
 
 In addition, any suite whose import closure contains a changed path
-literally is selected, unless the path's rule selects nothing. The
+literally is selected, documentation included: some tests assert on skills
+and MAS tables. The
 ordered rules in `cfg/ci.json` are the declared part of this map; the first
 matching rule wins. The gate log and the job summary print one reason for
 every selected item: the rule, the import chain, the path reference or the

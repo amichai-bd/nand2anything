@@ -36,6 +36,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             set -- --diff HEAD^1 HEAD
           else
-            set -- --all
+            # Push and dispatch run everything; the last commit bounds the whitespace check.
+            set -- --all --diff HEAD^1 HEAD
           fi
           nice -n 10 python3 -B tools/ci/ci.py run "$@" --jobs 2
