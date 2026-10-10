@@ -500,6 +500,10 @@ Created when #312 merges, each one bounded outcome:
    - closure in the full design, or the 50 MHz fallback.
 
    Measured as D100_io_real: +20.3% Fast IPC on `4bb8734`, +22.0% on main + #307.
+
+   The 50 MHz variant was attempted and cancelled at +2.8% measured Fast IPC
+   with timing not closed ([study #362](../perf/studies/362.md), D11). The MC
+   stays at 25 MHz.
 4. **(d) Cheap memory wins independent of the clock ([#236](https://github.com/amichai-bd/nand2anything/issues/236)).**
    - open-row: 55% of ACTIVATEs reopen the bank's previous row;
    - requested-word-first.
