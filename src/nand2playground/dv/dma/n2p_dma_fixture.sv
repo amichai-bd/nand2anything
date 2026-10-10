@@ -1,3 +1,4 @@
+`include "src/common/rtl/macros.vh"
 // Pin-level composition for the isolated DMA experiment. No CPU or cache.
 module n2p_dma_fixture #(
     parameter int BIT_CLOCKS = 25,
@@ -22,7 +23,10 @@ module n2p_dma_fixture #(
     output int model_reads,
     output int model_refreshes
 );
-    logic phy_rx_valid, phy_tx_valid;
+    logic phy_rx_valid, phy_tx_valid, phy_tx_ready;
+    // n2p_dma paces one byte per character time, so the PHY never reports
+    // drain completion to it; the line idles when phy_tx_busy falls.
+    logic unused_phy_tx_drained;
     logic [7:0] phy_rx_byte, phy_tx_byte;
     logic req_valid, req_write, req_ready, resp_valid, sdram_idle;
     logic [25:0] req_address;
@@ -41,6 +45,7 @@ module n2p_dma_fixture #(
     n2l_uart_phy u_phy (
         .clk(clk), .rst(rst), .bit_clks(20'(BIT_CLOCKS)),
         .tx_valid(phy_tx_valid), .tx_byte(phy_tx_byte),
+        .tx_ready(phy_tx_ready), .tx_drained(unused_phy_tx_drained),
         .rx_valid(phy_rx_valid), .rx_byte(phy_rx_byte),
         .rx_frame_errors(frame_errors),
         .rx(uart_rx), .tx(uart_tx), .tx_busy(phy_tx_busy),
@@ -60,6 +65,10 @@ module n2p_dma_fixture #(
         .line_writes(line_writes), .line_reads(line_reads),
         .wait_cycles(wait_cycles)
     );
+    // n2p_dma has no transmit backpressure input: it relies on its own
+    // one-byte-per-character pacing never filling the PHY FIFO. A push the
+    // PHY would refuse silently drops a reply byte, so fail at the cause.
+    `N2A_ASSERT_NEVER(a_phy_tx_overflow, clk, rst, phy_tx_valid && !phy_tx_ready)
     n2p_sdram_ctrl #(.REFRESH_INTERVAL(62), .REFRESH_DEADLINE(97),
                      .READ_CAPTURE(BOARD_PHASE ? 1 : 2)) u_sdram (
         .clk(clk), .rst(rst), .request_valid(req_valid),
