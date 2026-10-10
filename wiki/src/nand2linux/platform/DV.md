@@ -2611,12 +2611,17 @@ a documentation-only head change does not imply that old tests were rerun.
 
 ### n2l_g2_composed exact diagnostic admission
 
-This target alone lists `n2l_g2_composed_lint.v` first.
-The uncontrolled frontend has 225 occurrences (198 unique category/file/full-message
-identities): 96 UNUSEDPARAM, 52 UNUSEDSIGNAL, 48 TIMESCALEMOD, 27 BLKSEQ,
-one CMPCONST and one SYNCASYNCNET. The 396 directives cover each exact identity
-in relative and slash-bound absolute path forms, not a diagnostic class or
-unrelated target. The source/header and exact registry guard is
+This target alone lists `n2l_g2_composed_lint.v` first and retains the shared
+`dv/input/n2l_jtag_soc_lint.v` immediately after `n2a_jtag_keyboard.sv`.
+The companion admits the two exact idle-JTAG reset-vector diagnostics under
+this fixture hierarchy, as owned by the [JTAG SoC warning boundary](../input/DV.md#jtag-soc-warning-boundary).
+It is not a replacement for the target-specific control.
+With the registry's 1ns/1ps timescale and public depth 1, strict Verilator 5.052
+reports 169 occurrences (142 unique category/file/full-message identities):
+92 UNUSEDPARAM, 45 UNUSEDSIGNAL, 28 BLKSEQ, one CMPCONST and three SYNCASYNCNET.
+Every observed identity is covered by the unchanged exact controls; controlled
+lint reports zero warnings. The rules bind relative and slash-bound absolute
+paths and full messages, not a diagnostic class or unrelated target. The source/header and exact registry guard is
 `src/nand2linux/tools/tests/test_g2_composed_lint.py`.
 Any source, hierarchy, clock, public visibility or target change needs renewed
 attribution; the uncontrolled rc1 inventory remains a failure record, not lint
@@ -2624,15 +2629,15 @@ or behavioral acceptance.
 
 The package constants and unused projections belong to the shared canonical
 composition; the unused VGA scan signals are the intentional scan-disabled
-fixture, not a disabled software RAM path. TIMESCALEMOD sites contain no
-simulation delays or time queries: the fixture owns the 25 MHz event clock.
-The SDRAM simulation model's 27 BLKSEQ sites use ordered blocking updates of
+fixture, not a disabled software RAM path. The registry timescale removes TIMESCALEMOD diagnostics; the fixture owns
+the 25 MHz event clock.
+The SDRAM simulation model's ordered BLKSEQ sites use ordered blocking updates of
 its edge-local behavioral storage and command bookkeeping; they are not
 synthesizable product state. The PLIC CMPCONST is the existing bounded source-ID
 comparison for seven sources. These are the unchanged halt-closure subjects,
 not new width, latch, driver or data-path errors.
 
-SYNCASYNCNET is bound only to
+The target-specific SYNCASYNCNET rule is bound only to
 `n2l_g2_composed_fixture.u_platform.u_n2l_soc.rst_func_i`
 in `rtl/other/n2l_soc.sv`. Functional reset is the existing positive-active
 `rst || warm_rst`; the fixture drives cold reset on defined clock phases.
@@ -2646,16 +2651,23 @@ This disposition does not establish physical
 recovery/removal timing, reset CDC correctness beyond the pinned composition,
 or warm/board reset acceptance. No assertion is disabled.
 
-The wrapper has typed passive sinks for all 53 unused child outputs; PINCONNECTEMPTY is not admitted. The wrapper-qualified reset name is the only subject difference from the existing 225-occurrence halt inventory.
+The wrapper has typed passive sinks for all 55 unused child outputs;
+PINCONNECTEMPTY is not admitted. The source-binding oracle retains its exact
+source hashes and rejects missing, duplicate, extra or misplaced lint controls.
 
 ### n2l_reset_reservation exact diagnostic admission
 
-This target alone lists `n2l_reset_reservation_lint.v` first.
-The uncontrolled frontend has 225 occurrences (198 unique category/file/full-message
-identities): 96 UNUSEDPARAM, 52 UNUSEDSIGNAL, 48 TIMESCALEMOD, 27 BLKSEQ,
-one CMPCONST and one SYNCASYNCNET. The 396 directives cover each exact identity
-in relative and slash-bound absolute path forms, not a diagnostic class or
-unrelated target. The source/header and exact registry guard is
+This target alone lists `n2l_reset_reservation_lint.v` first and retains the shared
+`dv/input/n2l_jtag_soc_lint.v` immediately after `n2a_jtag_keyboard.sv`.
+The companion admits the two exact idle-JTAG reset-vector diagnostics under
+this fixture hierarchy, as owned by the [JTAG SoC warning boundary](../input/DV.md#jtag-soc-warning-boundary).
+It is not a replacement for the target-specific control.
+With the registry's 1ns/1ps timescale and public depth 1, strict Verilator 5.052
+reports 169 occurrences (142 unique category/file/full-message identities):
+92 UNUSEDPARAM, 45 UNUSEDSIGNAL, 28 BLKSEQ, one CMPCONST and three SYNCASYNCNET.
+Every observed identity is covered by the unchanged exact controls; controlled
+lint reports zero warnings. The rules bind relative and slash-bound absolute
+paths and full messages, not a diagnostic class or unrelated target. The source/header and exact registry guard is
 `src/nand2linux/tools/tests/test_reset_reservation_lint.py`.
 Any source, hierarchy, clock, public visibility or target change needs renewed
 attribution; the uncontrolled rc1 inventory remains a failure record, not lint
@@ -2663,15 +2675,15 @@ or behavioral acceptance.
 
 The package constants and unused projections belong to the shared canonical
 composition; the unused VGA scan signals are the intentional scan-disabled
-fixture, not a disabled software RAM path. TIMESCALEMOD sites contain no
-simulation delays or time queries: the fixture owns the 25 MHz event clock.
-The SDRAM simulation model's 27 BLKSEQ sites use ordered blocking updates of
+fixture, not a disabled software RAM path. The registry timescale removes TIMESCALEMOD diagnostics; the fixture owns
+the 25 MHz event clock.
+The SDRAM simulation model's ordered BLKSEQ sites use ordered blocking updates of
 its edge-local behavioral storage and command bookkeeping; they are not
 synthesizable product state. The PLIC CMPCONST is the existing bounded source-ID
 comparison for seven sources. These are the unchanged halt-closure subjects,
 not new width, latch, driver or data-path errors.
 
-SYNCASYNCNET is bound only to
+The target-specific SYNCASYNCNET rule is bound only to
 `n2l_halt_fixture.u_n2l_soc.rst_func_i`
 in `rtl/other/n2l_soc.sv`. Functional reset is the existing positive-active
 `rst || warm_rst`; the fixture drives cold reset on defined clock phases.
@@ -2685,7 +2697,15 @@ This disposition does not establish physical
 recovery/removal timing, reset CDC correctness beyond the pinned composition,
 or warm/board reset acceptance. No assertion is disabled.
 
-The entire normalized occurrence multiset matches the existing 225-occurrence halt inventory. This separate target-local control does not broaden the older halt control or its target membership.
+This separate target-local control does not broaden the older halt control or
+its target membership. The shared JTAG reset diagnostics retain their separate
+source-bound qualification.
+The reset-reservation source-binding oracle compares the ordered cache-event
+closure after replacing only its first, target-specific halt control. It retains
+the shared JTAG control and rejects dropped sources, reordered closure entries
+and missing, duplicate or extra controls. Existing source hashes and behavioral
+mutation rejection remain independent obligations.
+
 ## Canonical literal RV32I program
 
 `n2l_canonical_baremetal` checks a twelve-word bare-metal program property.
