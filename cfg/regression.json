@@ -4098,16 +4098,16 @@
         "registry.json"
       ],
       "tools": {},
-      "level": null,
+      "level": "level1",
       "measurement": {
         "entry": "registry:hack_tetris:test",
-        "run_id": "2706e3fe909e46e188df29bfc7f51f2b",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "run_id": "a49dea648ad448d885ff221c81f5c3c0",
+        "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
         "cache": "clean",
-        "elapsed": 32.76955517500028,
+        "elapsed": 47.36629651699968,
         "result": "PASS",
-        "recipe_sha256": "d232be83d3b27c7de5991aa1c7ba227952ee9fea3eb6c80b8d813a8850c33de9",
-        "revision": "2c6cade98bf53ce24c8bd0b544ac7b6ac9213bbf"
+        "recipe_sha256": "aedfb51d33b7cf7c45f07b7c708acbd5e995e58234941efd8c4ff33948aa30bc",
+        "revision": "8c59a32b824d5bf27a234dc97c7b9ce8be06315d"
       }
     },
     "python:src/nand2tetris/tools/tests/test_tetris_sim.py": {
@@ -4163,16 +4163,16 @@
       }
     },
     "registry:hack_jtag_keys:test": {
-      "level": null,
+      "level": "level1",
       "measurement": {
         "entry": "registry:hack_jtag_keys:test",
-        "run_id": "4ef1d0fe92f140218a8ba3d2dc891403",
-        "profile": "cocotb210-verilator5052-python3148-omarchy-linux-v1",
+        "run_id": "3110b8cde5bb4cf78c415cfb7851f5d0",
+        "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
         "cache": "clean",
-        "elapsed": 57.52240674197674,
+        "elapsed": 22.252583036000033,
         "result": "PASS",
-        "recipe_sha256": "5dc21a5a3de7cdafef3476092bf7675c249bb9d3a917fcb05491e2a48b723ed8",
-        "revision": "0088be8e546d2c718986c625413c68166f6d0c99"
+        "recipe_sha256": "74706c525c019071df364af95d536ec48fc413e65219c39eaa36d45add55ceab",
+        "revision": "8c59a32b824d5bf27a234dc97c7b9ce8be06315d"
       }
     },
     "check:diagram-build:tetris:hack-computer": {
@@ -4189,16 +4189,16 @@
       }
     },
     "registry:hack_system_smoke:test": {
-      "level": null,
+      "level": "level1",
       "measurement": {
         "entry": "registry:hack_system_smoke:test",
-        "run_id": "ddcb751342aa4133ac3103994eb4e100",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "run_id": "933091dc11804e16be82e28ed93e64e3",
+        "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
         "cache": "clean",
-        "elapsed": 7.454222620001019,
+        "elapsed": 20.266407781000453,
         "result": "PASS",
-        "recipe_sha256": "a00e7206f9784225604de159bde87220a592ad338625cad0a825fda00c89348b",
-        "revision": "ac758eadbfb235b1aae89e77006e0df49159337b"
+        "recipe_sha256": "4f0858429b93da58f9c55d4fefb4451bad2a7905b66946d54f0625c36acb543a",
+        "revision": "8c59a32b824d5bf27a234dc97c7b9ce8be06315d"
       }
     },
     "registry:hack_vga:test": {
@@ -4215,16 +4215,16 @@
       }
     },
     "registry:hack_ps2_keys:test": {
-      "level": null,
+      "level": "level1",
       "measurement": {
         "entry": "registry:hack_ps2_keys:test",
-        "run_id": "71d2a82d9d404ecfadd122fac91ff3aa",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "run_id": "a043dd9737cd47d2874307b51cb6d62b",
+        "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
         "cache": "clean",
-        "elapsed": 6.051642906999405,
+        "elapsed": 22.117212008000024,
         "result": "PASS",
-        "recipe_sha256": "9c5d20e84bf6d18ab23b4e3f384ac7ad069071b552e3607b042b291c91133e71",
-        "revision": "ac758eadbfb235b1aae89e77006e0df49159337b"
+        "recipe_sha256": "43f162d907ae468bc9ba3f01e636a1648b06e05cecdf9c194b03725e57e3019a",
+        "revision": "8c59a32b824d5bf27a234dc97c7b9ce8be06315d"
       }
     },
     "registry:hack_uart_mmio:test": {
@@ -4254,16 +4254,16 @@
       }
     },
     "registry:hack_uart_bridge:test": {
-      "level": null,
+      "level": "level1",
       "measurement": {
         "entry": "registry:hack_uart_bridge:test",
-        "run_id": "96d475f6ce47416fa6bfbe9f3e290f20",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "run_id": "fba309ad0cc4491abd0d6ecb7a71af46",
+        "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
         "cache": "clean",
-        "elapsed": 9.805581519998668,
+        "elapsed": 23.399544128999878,
         "result": "PASS",
-        "recipe_sha256": "893153dff2cf1f423eb91a79b409cf13dd4e1247042f885764616393059c9443",
-        "revision": "ac758eadbfb235b1aae89e77006e0df49159337b"
+        "recipe_sha256": "d2a994c889e18b6a2745f4d9c1ebfc59192b09a46cc5d9d4bac444a9738873cb",
+        "revision": "8c59a32b824d5bf27a234dc97c7b9ce8be06315d"
       }
     },
     "python:src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py": {
