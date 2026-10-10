@@ -23,8 +23,6 @@
 ; (which writes DMA and waits 160 machine cycles inside HRAM), records the
 ; DMA readback and IF, and returns; the main program then disables IE, stores
 ; the evidence and HALTs for good with the LCD on.
-GB_IO_START EQU $ff00
-GB_IE_END EQU $ffff
 SECTION "code", ROM
 start:
     LD SP, $dffe

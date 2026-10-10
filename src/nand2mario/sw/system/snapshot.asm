@@ -14,8 +14,6 @@
 ; Every VRAM write happens with the LCD off; afterwards the main loop only
 ; HALTs and the handler writes the scroll registers inside VBlank, so every
 ; frame is drawn with one scroll pair.
-GB_IO_START EQU $ff00
-GB_IE_END EQU $ffff
 SECTION "code", ROM
 start:
     LD SP, $dffe

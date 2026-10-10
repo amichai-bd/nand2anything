@@ -10,11 +10,13 @@ if __package__:
     from .sw.linker import link
     from .sw.package import package
     from .sw.expressions import AssemblyError
+    from .sw.assets import load_shades, encode_shades
 else:
     from sw.assembler import assemble
     from sw.linker import link
     from sw.package import package
     from sw.expressions import AssemblyError
+    from sw.assets import load_shades, encode_shades
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -35,7 +37,24 @@ def output_path(path, directory=False):
     return resolved
 
 
-def build(sources, layout, entry, output, dry_run=False):
+def parse_assets(declarations):
+    """NAME=PATH shade-JSON declarations to encoded 2bpp tile bytes."""
+    assets = {}
+    for declaration in declarations or ():
+        name, separator, path = declaration.partition('=')
+        if not separator or not name.isidentifier() or not path:
+            raise ValueError('asset must be NAME=PATH with an identifier name')
+        if name in assets:
+            raise ValueError(f'duplicate asset {name}')
+        source = Path(path).resolve()
+        if not source.is_file() or not source.is_relative_to(ROOT):
+            raise ValueError('asset must be a local repository file')
+        relative = str(source.relative_to(ROOT))
+        assets[name] = encode_shades(load_shades(source, relative), relative)
+    return assets
+
+
+def build(sources, layout, entry, output, dry_run=False, assets=None, title='CPU SMOKE'):
     sources = [Path(s).resolve() for s in sources]
     output = output_path(output, directory=True)
     if not sources or len({p.stem for p in sources}) != len(sources):
@@ -52,13 +71,16 @@ def build(sources, layout, entry, output, dry_run=False):
     unit, separator, symbol = entry.partition('::')
     if not separator or not unit or not symbol:
         raise ValueError('entry must be unit::symbol')
-    # Dry-run performs assembly/link validation too; no generated prelude needed.
+    # Dry-run performs assembly/link validation too. The prelude is the
+    # generated DMG interface constants (src/nand2mario/cfg/sw-interfaces.json).
     prelude = ROOT / 'src/nand2mario/sw/cpu/interfaces.inc'
-    objects = [(source.stem, assemble(source, ROOT, prelude)) for source in sources]
+    encoded = parse_assets(assets)
+    objects = [(source.stem, assemble(source, ROOT, prelude, encoded)) for source in sources]
     linked = link(objects, layout_data, {'unit': unit, 'symbol': symbol})
-    image = package(linked, 'CPU SMOKE', 1)
+    image = package(linked, title, 1)
     plan = {'sources': [str(p.relative_to(ROOT)) for p in sources],
             'entry': entry, 'bytes': len(image), 'output': str(output),
+            'assets': {name: len(data) for name, data in sorted(encoded.items())},
             'dry_run': dry_run}
     if not dry_run:
         output.mkdir(parents=True, exist_ok=True)
@@ -77,10 +99,14 @@ def main(argv=None):
     parser.add_argument('--layout', required=True, help='version-one section layout JSON')
     parser.add_argument('--entry', required=True, help='entry as unit::symbol')
     parser.add_argument('--output', required=True, help='directory below repository workdir')
+    parser.add_argument('--asset', action='append', metavar='NAME=PATH',
+                        help='shade JSON encoded as 2bpp tiles for ASSET "NAME"; repeatable')
+    parser.add_argument('--title', default='CPU SMOKE',
+                        help='cartridge header title (ASCII, at most 16 bytes); default CPU SMOKE')
     parser.add_argument('--dry-run', action='store_true', help='validate and print plan without writing')
     args = parser.parse_args(argv)
     try:
-        print(json.dumps(build(args.source, args.layout, args.entry, args.output, args.dry_run), indent=2))
+        print(json.dumps(build(args.source, args.layout, args.entry, args.output, args.dry_run, args.asset, args.title), indent=2))
         return 0
     except AssemblyError as error:
         print(json.dumps(error.diagnostic), file=sys.stderr)

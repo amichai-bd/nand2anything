@@ -19,9 +19,6 @@
 ;   $c00b.. per table entry: bank number then pattern byte $7f80 of the bank
 ;          reached through the high window: 1,2,1(zero),31,33,63,33,5,1,35
 ;   $c01f  table entry count (10)
-; High-RAM operand bounds the assembler requires for LDH (software facts).
-GB_IO_START EQU $ff00
-GB_IE_END EQU $ffff
 RAMG EQU $0000
 BANK1 EQU $2000
 BANK2 EQU $4000
