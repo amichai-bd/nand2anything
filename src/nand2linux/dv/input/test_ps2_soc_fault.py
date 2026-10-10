@@ -8,6 +8,7 @@ the PS/2 window; the retire record must show exactly the expected mcause sequenc
 the legal word accesses must retire without a trap with the expected values. Registry
 target n2l_ps2_soc_fault (seed 85, 25 MHz).
 """
+import importlib.util
 import os
 import re
 import unittest
@@ -127,6 +128,7 @@ def program():
     return words, traps, legal
 
 
+@unittest.skipUnless(importlib.util.find_spec('yaml'), 'PyYAML not installed')
 class ProgramTests(unittest.TestCase):
     def test_encodings(self):
         self.assertEqual(lui(A0, 0x20000), 0x2000_0537)
