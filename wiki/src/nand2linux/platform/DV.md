@@ -3439,6 +3439,14 @@ substitutes for that evidence.
 | Complete WB forwarding | `n2l_mc_full_writeback_forward`, MC public ports | For each fill/data/fetch channel, post a full line with backend acceptance held low; the matching read returns within 12 clocks to exactly its owner. Two cases post a younger line update on the response capture edge: require the old immutable response and updated eventual write. Release backend and require exactly one physical operation, the retained write with exact address/data. |
 | Existing admission and merging | `n2l_dcache_tq_admission` | Preserve Q2 admission, fill/merge ordering and registered request cone; update size-specific assumptions only with coverage preserved. |
 
+The FAST MC withholds a read on a registered forwarding match and revalidates
+only the forward capture ([MAS](MAS.md#writeback-forwarding-and-bounded-arbitration)).
+`n2l_mc_cross_forward_capacity`, `n2l_mc_cross_forward_channels`,
+`n2l_mc_cross_device_forward`, `n2l_mc_cross_merge_hold` and
+`n2l_mc_cross_fill_capacity` keep their exact owner/ID/data and reservation
+oracles: no read is both forwarded and presented, held reads stay presented,
+and a stale match costs at most one MC cycle without loss or duplication.
+
 The D-cache demand-promotion hint is registered for one CPU cycle
 ([MAS](MAS.md#memory-queues-and-line-completion)). `n2l_dcache_fill_owners`,
 `n2l_dcache_tq_admission` and the D-cache/MC compositions

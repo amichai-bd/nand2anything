@@ -324,13 +324,28 @@ module n2l_mem_ctrl #(parameter bit FAST_PIPE = 1'b0) (
             forward_hits[i] = wb_Q1H[i].valid && (&wb_Q1H[i].mask) &&
                 (wb_Q1H[i].line_addr == forward_addr);
     end
+    // FAST: forward_block is forward_candidate with the live WB/address
+    // revalidation (forward_full) replaced by its registered precondition
+    // |forward_hits_q, so the controller take/pin cone starts from MC50 flops
+    // and shallow candidate state only. forward_full implies some
+    // forward_hits_q bit, so a forward is still never presented as a read too.
+    // A stale registered hit withholds reads for one MC cycle and is then
+    // re-registered from the current candidate; it carries the same
+    // candidate/eligibility terms as forward_candidate, so it cannot persist
+    // on a blocked slot. Held reads clear it and are never withdrawn.
+    logic forward_block, forward_gate;
     generate
         if (FAST_PIPE) begin : g_forward_match
             `N2A_DFF_RST(forward_hits_q, forward_hits, clk, rst)
             `N2A_DFF_RST(forward_match_addr_q, forward_addr, clk, rst)
+            assign forward_block = !inflight_Q1H && !quiesce && any_read_cand && read_found &&
+                (|forward_hits_q) && (!held_Q1H || (held_kind_Q1H == 2'd0));
+            assign forward_gate = forward_block;
         end else begin : g_forward_direct
             assign forward_hits_q = forward_hits;
             assign forward_match_addr_q = forward_addr;
+            assign forward_gate = 1'b1;
+            assign forward_block = forward_candidate;
         end
     endgenerate
     // A stale match cannot forward a popped/reallocated entry or a different
@@ -349,7 +364,7 @@ module n2l_mem_ctrl #(parameter bit FAST_PIPE = 1'b0) (
     end
     assign forward_id = (read_kind == 2'd1) ? fill_candidate_id : ((read_kind == 2'd2) ? 3'd0 : fetch_candidate_id);
     assign forward_candidate = !inflight_Q1H && !quiesce && any_read_cand && read_found && forward_full &&
-        (!held_Q1H || (held_kind_Q1H == 2'd0));
+        (!held_Q1H || (held_kind_Q1H == 2'd0)) && forward_gate;
     // A write accepted this cycle leaves the searchable buffer and completes
     // physically first. Otherwise snapshot only registered older WB bytes.
     assign forward_valid = forward_candidate && !(pick_write && sdram_req_ready);
@@ -449,7 +464,7 @@ module n2l_mem_ctrl #(parameter bit FAST_PIPE = 1'b0) (
     `N2A_DFF_RST_EN(active_addr_Q1H, pick_addr, clk, accept, rst, '0)
     `N2A_DFF_RST_EN(active_id_Q1H, pick_id, clk, accept, rst, '0)
 
-    assign sdram_req_valid   = pick_write || ((pick_fill || pick_data || pick_fetch) && !forward_candidate);
+    assign sdram_req_valid   = pick_write || ((pick_fill || pick_data || pick_fetch) && !forward_block);
     assign sdram_req_write   = pick_write;
     // The RAM window offset is the SDRAM byte address (the base is aligned)
     assign sdram_req_address = n2l_sdram_pkg::SDRAM_ADDR_W'({pick_addr, {n2l_pkg::CACHE_LINE_OFFSET_W{1'b0}}} - n2l_pkg::N2L_RAM_BASE_ADDR);

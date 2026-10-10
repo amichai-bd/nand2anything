@@ -1844,6 +1844,16 @@ An occupied read return slot leaves writes and other eligible channels able to
 progress. The MC has exactly one added fast arbitration stage; return reservation
 is flow control rather than another arbitration stage. The registered forwarding
 match is revalidated against the live full entry and candidate address.
+The decision not to present a read uses only registered state: in the FAST
+MC the read is withheld when the forwarding read is eligible (same candidate
+terms as a forward) and a registered match bit is set. The live revalidation
+then gates only the forward capture, not the device request, so the
+controller's take and next-pin decode start from MC50 flops. A forward
+always implies such a registered match, so a read is never both forwarded and
+presented. If revalidation fails (the entry was popped or merged, or the
+candidate changed), that cycle neither forwards nor presents; the match is
+re-registered from the current candidate, so the read proceeds one MC cycle
+later. A held read is never withheld or withdrawn.
 
 A simultaneous write-buffer merge and read snapshot must follow their accepted
 ordering. A pop cannot erase the only copy before either forwarding captures
