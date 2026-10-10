@@ -6,7 +6,7 @@ One module and one package under `src/nand2mario/rtl/dma/`:
 
 - [`n2m_dma_pkg`](../../../../src/nand2mario/rtl/dma/n2m_dma_pkg.sv): the
   register address, the transfer length, `source_page` (the `$E0-$FF`
-  alias) and `restricted` (every address outside HRAM `$FF80-$FFFE`).
+  alias) and `restricted(address, page)` (OAM `$FE00-$FEFF` and the source bus: VRAM for a `$80-$9F` source, else the external bus; I/O, HRAM and IE never).
 - [`n2m_dma`](../../../../src/nand2mario/rtl/dma/n2m_dma.sv): register,
   tick-stepped transfer state, byte engine and CPU bus gate.
 

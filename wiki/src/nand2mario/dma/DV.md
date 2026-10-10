@@ -26,11 +26,10 @@ Checks, in order:
 
 - Reset: the register reads `$00`, the level is low, an ordinary access has
   the one-edge latency.
-- Transfer from WRAM page `$C0` with CPU accesses during the window: both
-  HRAM ends `$FF80` and `$FFFE` take a write and read it back; `$FF7F`,
-  the DMA register, IE, `$FE9F` and `$C000` read `$FF`; a write to IE and
-  a write to the DMA register are dropped (IE still reads its value and
-  the register the first page afterwards); then 50 random accesses over
+- Transfer from WRAM page `$C0` (external bus) with CPU accesses during the window: both
+  HRAM ends take a write and read it back, the DMA register reads `$C0`, a
+  VRAM write reads back (other bus), `$FE9F`, `$FE10`, `$C000`, `$0100`
+  and `$A000` read `$FF`, and IE takes a write; then 50 random accesses over
   the same address classes. The level is high exactly from
   the second tick after the write's tick for 160 ticks, the 160 OAM writes
   follow the model's schedule byte for byte (byte `k` after tick
@@ -44,9 +43,10 @@ Checks, in order:
   blocking raised for bytes 40-89 (those read `$FF`, the others their
   bytes); the echo pages `$E3` and `$FF` (pages `$C3` and `$DF`); absent
   cartridge RAM page `$A0` (all `$FF`).
-- A register write after 50 bytes of a transfer is dropped: the write log
-  shows exactly bytes 0-159 of the first page, the level spans exactly 160
-  ticks, OAM equals the first page and the register still reads it.
+- A register write after 50 bytes of a transfer restarts it: the write log
+  follows the model (the first page's bytes up to the restart, then bytes
+  0-159), the level is continuous until 160 ticks after the restart starts,
+  OAM equals the new page and the register reads it.
 - Two writes one tick apart (the second while armed): the write log shows
   byte 0 then bytes 0-159, all from the second page and matching the
   model's schedule, the level spans exactly 161 ticks from the first start,
