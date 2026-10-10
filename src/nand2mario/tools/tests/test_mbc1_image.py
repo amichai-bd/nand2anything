@@ -87,3 +87,8 @@ class ExpanderTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DeliberateFailure(unittest.TestCase):
+    def test_ci_gate_blocks_this(self):
+        self.assertEqual(1, 2, 'deliberate failure: #510 ci-gate merge-block demo')
