@@ -67,12 +67,14 @@ module n2m_ppu_registers (
   assign wy_write = write && (address == WY_ADDRESS);
   assign wx_write = write && (address == WX_ADDRESS);
 
-  `N2A_DFF_RST_EN(lcdc_q, write_data, clk_i, lcdc_write, reset_i, 8'h00)
+  // DMG post-boot values (Pan Docs; there is no boot ROM): LCD on with the
+  // background enabled from $8000 tiles ($91) and BGP $FC; the rest zero.
+  `N2A_DFF_RST_EN(lcdc_q, write_data, clk_i, lcdc_write, reset_i, 8'h91)
   `N2A_DFF_RST_EN(stat_enables_q, stat_write_data, clk_i, stat_write, reset_i, 4'h0)
   `N2A_DFF_RST_EN(scy_q, write_data, clk_i, scy_write, reset_i, 8'h00)
   `N2A_DFF_RST_EN(scx_q, write_data, clk_i, scx_write, reset_i, 8'h00)
   `N2A_DFF_RST_EN(lyc_q, write_data, clk_i, lyc_write, reset_i, 8'h00)
-  `N2A_DFF_RST_EN(bgp_q, write_data, clk_i, bgp_write, reset_i, 8'h00)
+  `N2A_DFF_RST_EN(bgp_q, write_data, clk_i, bgp_write, reset_i, 8'hFC)
   `N2A_DFF_RST_EN(obp0_q, write_data, clk_i, obp0_write, reset_i, 8'h00)
   `N2A_DFF_RST_EN(obp1_q, write_data, clk_i, obp1_write, reset_i, 8'h00)
   `N2A_DFF_RST_EN(wy_q, write_data, clk_i, wy_write, reset_i, 8'h00)

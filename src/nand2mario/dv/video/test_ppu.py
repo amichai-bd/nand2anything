@@ -64,6 +64,18 @@ class Bench:
             await self.edge()
         await FallingEdge(d.clk_i)
         d.reset_i.value = 0
+        # Post-boot state (no boot ROM): LCD on with LCDC $91 and BGP $FC.
+        # The benches then turn the LCD off first, as DMG programs do, so
+        # every phase starts the raster from its origin with no retained flag.
+        assert await self.read(m.LCDC) == 0x91 and await self.read(m.BGP) == 0xFC, 'post-boot LCDC/BGP'
+        # LYC $FF first clears the coincidence flag (LY 0 = LYC 0 at boot)
+        # so it is not retained across the LCD-off write.
+        await self.write(m.LYC, 0xFF)
+        for _ in range(8):
+            await self.edge()
+        await self.write(m.LCDC, 0x00)
+        await self.write(m.LYC, 0x00)
+        await self.write(m.BGP, 0x00)
 
     async def load_vram(self, image):
         """Fill the VRAM store through its load port, one byte per edge."""
@@ -252,7 +264,7 @@ async def ppu_background_contract(dut):
     model = m.PpuTiming()
     b.retained = False
 
-    # Reset state and register file with the LCD off: every register reads
+    # Reset state (post-boot, then LCD off and BGP cleared by Bench.reset) and register file with the LCD off: every register reads
     # back, STAT keeps only bits 6:3 (bit 7 reads 1, mode 0, no coincidence
     # retained), LY is read-only, unclaimed addresses are not selected.
     assert await b.read(m.LCDC) == 0 and await b.read(m.LY) == 0 and await b.read(m.STAT) == 0x80

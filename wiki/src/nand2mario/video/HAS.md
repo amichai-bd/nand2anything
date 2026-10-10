@@ -89,7 +89,7 @@ exercised.
 
 | Port | Direction/type | Contract |
 | --- | --- | --- |
-| `clk_i`, `reset_i` | input | 25 MHz clock, active-high synchronous reset. Reset clears every register (LCD off) and the raster, window and object state. |
+| `clk_i`, `reset_i` | input | 25 MHz clock, active-high synchronous reset. Reset leaves the registers in the DMG post-boot state, since there is no boot ROM (Pan Docs): LCDC `$91` (LCD on, background on, `$8000` tiles), BGP `$FC`, every other register zero. It also clears the raster, window and object state, so the raster starts at LY 0. |
 | `dot_enable_i` | input | One-cycle dot enable; pulses are at least five system cycles apart (the timebase gives five or six). |
 | `io_request_i`, `io_response_o`, `io_selected_o` | peripheral port | The memory [peripheral port contract](../memory/HAS.md#peripheral-port). `io_selected_o` is the combinational decode of `io_request_i.address` into the register set below, independent of `valid`; the response is combinational from the presented request with `valid = io_request_i.valid && io_selected_o` and never faults; a write lands on the edge that samples the response. |
 | `vram_read_o`, `vram_address_o[12:0]`, `vram_valid_i`, `vram_data_i[7:0]` | VRAM read port | Read sampled on a rising edge, data and valid presented during the next cycle (store port B). |
