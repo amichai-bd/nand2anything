@@ -1880,7 +1880,9 @@ The target's source list begins with the target-local control file
 diagnostics of this closure's strict lint at the frozen head, valid only
 against hash-identical sources; the Linux extensions target below compiles
 the identical source list and shares the file, as do platform registers and
-the preloaded shell. The ROM-shell target has a separately scoped disposition
+the preloaded shell. The frozen `n2l_donut_soc` performance oracle (seed 1)
+also lists it: its sources, top and visibility equal the halt closure, and its
+strict inventory equals `n2l_halt_regression`'s. The ROM-shell target has a separately scoped disposition
 below; loader smoke, board and other targets inherit none of these rules.
 
 Limits: this is the halt-drain redirect port's gate (the selected fetch
@@ -3514,7 +3516,9 @@ entry, the late fill returns the full independently addressed line, and a
 subsequent lookup reuses the released credit. `n2l_icache_cancel_hit_negative`
 deliberately cancels a real L1 HIT and must fail only the canonical
 `icache_tq_cancel_answering_miss` assertion. Generic failure or timeout cannot
-qualify this negative. The narrow `n2l_fetch_negative.py` adapter retains the
+qualify this negative. `n2l_pipeline_fetch_ahead`, `n2l_icache_cancel` and
+`n2l_icache_cancel_hit_negative` list the unchanged `n2l_pmon_cache_lint.v`
+control first; each exact controlled closure is warning-free. The narrow `n2l_fetch_negative.py` adapter retains the
 canonical `$error` severity and requires its exact file, hierarchy, message and
 matching `$stop` line, a successful compile, intentional test failure and no
 warnings/other RTL diagnostics or owned process leftovers. Its unit mutation
