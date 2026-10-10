@@ -411,10 +411,10 @@ Interrupts are accepted between instructions from registered state only: the
 CPU samples the CLINT/PLIC lines into `mip` every edge and never consults the
 in-flight access's address, translation, fault or cache readiness to decide.
 A CSR read observes device effects on the interrupt state exactly as with
-write-through lines; an interrupt a device store raises may land one
-instruction later than with them, which is legal for an asynchronous
-interrupt. The [MAS](MAS.md#interrupt-acceptance) owns the rule, its replay
-and its latency.
+write-through lines. An interrupt a device store raises waits for the first
+eligible instruction: older unverified accesses and replay/hold conditions
+can defer acceptance, including a back-to-back memory chain. The
+[MAS](MAS.md#interrupt-acceptance) owns the rule, its replay and its latency.
 
 Ordinary loads and stores are translated in Q103 with the 16 KiB caches'
 virtually indexed, physically tagged geometry: a D-TLB miss, page fault,

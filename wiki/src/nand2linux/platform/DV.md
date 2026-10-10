@@ -2970,11 +2970,12 @@ targets.
 
 `n2l_interrupt_take` runs four compiled programs on the canonical halt/SDRAM
 fixture, public ports only (seed 85, 25 MHz, at most 400000 cycles per
-program, 1.6 M aggregate):
+program, 1.6 M aggregate). It and `n2l_irq_core` are classified in the Linux
+`level1` regression; `test_interrupt_take_oracle` is in `level0`:
 
 | Program | Stimulus | Required |
 | --- | --- | --- |
-| `edges` | Own CLINT MSIP stores, `mstatus.MIE`/`mie` enables with MSIP pending, `mip` reads right after a CLINT store, MSIP before a faulting load, a misaligned store, a divide, a RAM store, a CSR write, an AMO, a branch; `wfi` with MIE set and clear; UART THRE through PLIC source 1 raised by an IER store and by a PLIC enable store | The exact (pc, cause) sequence: each interrupt on the stated instruction (the successor of a CSR enable, of an AMO or `wfi`; for a CLINT/PLIC store the first instruction reaching Q102 after the store left Q103, i.e. its successor when the store waited for the data cache, else the next one; the second instruction after a UART store), the faulting instruction re-executed and faulting after `mret`, the store and CSR write performed once |
+| `edges` | Own CLINT MSIP stores, `mstatus.MIE`/`mie` enables with MSIP pending, `mip` reads right after a CLINT store, MSIP before a faulting load, a misaligned store, a divide, a RAM store, a CSR write, an AMO, a branch; `wfi` with MIE set and clear; UART THRE through PLIC source 1 raised by an IER store and by a PLIC enable store | The exact (pc, cause) sequence: each interrupt on the stated instruction (the successor of a CSR enable, of an AMO or `wfi`; for a CLINT/PLIC store the first eligible instruction after all older Q103 accesses and replay/hold conditions clear; e8 takes MSI on the dependent branch after its back-to-back RAM store/load, with each access completing once; the second instruction after a UART store), the faulting instruction re-executed and faulting after `mret`, the store and CSR write performed once |
 | `m_storm` | A machine kernel (loads, far write-allocate stores, mul/div, branches, CSR, AMO, fence, every eighth iteration an access fault and misaligned load/store) twice: interrupts off, then a self-re-arming timer (100..163-cycle xorshift deltas) plus testbench MSIP host writes at seeded 60..700-cycle gaps | Equal checksums, twice the first pass's fault count, at least 8 timer interrupts, MSIP and another cause taken |
 | `s_sv32` | An S-mode Sv32 kernel over sixteen 4 KiB pages (D-TLB thrash and walks), delegated load page faults, a delegated SSIP the machine timer handler raises, SIE toggles, machine timer interrupts from S | Equal checksums, the exact SSI on the successor of `csrsi sip`, the delegated fault count, at least 4 SSIs |
 | `plic_uart` | 24 UART RX bytes at seeded 300..1500-cycle gaps through PLIC source 1 (claim, drain, complete in the handler) under a kernel with MIE toggles | Every byte in order, no zero claim |
@@ -3011,6 +3012,12 @@ expose the control decision. Scenarios:
   while the store is unverified in Q103), a device-line store also the
   second, `mip` reads right after an MSIP store see it (the CSR read waits),
   and both waits occur; no acceptance coincides with a replay;
+- a CLINT MSIP store followed by 1, 2 or 8 II1 RAM stores, a load and its
+  dependent branch: every request issues exactly once on consecutive cycles,
+  the branch takes the only MSI exactly two cycles after the final load
+  issues (the two load-use replay cycles end); every store/load retires
+  once and the final load returns the expected data. This pins the first eligible cycle without
+  inferring an allowable delay from the observed interrupt;
 - a line raised in an ALU stream is accepted one edge after it is sampled;
 - the combinational-cone check (static timing proxy): in every cycle of an
   S-mode Sv32 kernel whose load addresses come from the previous load's data,

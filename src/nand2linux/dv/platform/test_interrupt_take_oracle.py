@@ -1,7 +1,7 @@
 """The interrupt retire-trace oracle accepts legal traces and rejects each violation class."""
 import unittest
 
-from .interrupt_take_oracle import MRET, MSI, SSI, check_trace
+from .interrupt_take_oracle import MRET, MSI, SSI, WFI, check_trace
 
 ADDI = 0x00140413          # addi s0, s0, 1
 AMOADD = 0x00c5272f        # amoadd.w a4, a2, (a0)
@@ -54,6 +54,10 @@ class InterruptTraceOracle(unittest.TestCase):
     def test_rejects_effect_and_atomic(self):
         with self.assertRaisesRegex(AssertionError, 'has an effect'):
             check_trace(enabled_prefix() + interrupt_round_trip(rf=1))
+        with self.assertRaisesRegex(AssertionError, 'has an effect'):
+            check_trace(enabled_prefix() + interrupt_round_trip(mem=1))
+        with self.assertRaisesRegex(AssertionError, 'wfi interrupted'):
+            check_trace(enabled_prefix() + interrupt_round_trip(instruction=WFI))
         with self.assertRaisesRegex(AssertionError, 'atomic interrupted'):
             check_trace(enabled_prefix() + interrupt_round_trip(instruction=AMOADD))
 

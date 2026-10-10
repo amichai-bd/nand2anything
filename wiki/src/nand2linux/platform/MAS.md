@@ -959,8 +959,9 @@ and one under Sv32 (D-TLB hit).
 The interrupt and replay rules interact only through the guard: an
 interrupt is never taken while the oldest in-flight access may still
 replay, and the replayed instruction re-executes as the oldest instruction.
-Device-raised interrupts may therefore land one instruction later than the
-cycle in which their line rose (see below); both are legal.
+A back-to-back chain can keep this guard asserted for successive older
+accesses. Device-raised interrupts wait for the first eligible slot (see
+below); they never overtake an unverified access.
 
 Measured costs (`n2l_vipt_ipc`, cycles per section against the base
 revision): cache-hit loads/stores, multiply behind a load, MMIO stores and
@@ -1120,11 +1121,13 @@ The semantic obligations are met from flops:
   is a decode of the issued Q103 physical address, registered into Q104). A
   CSR read of `mip` right after a CLINT store sees it, and a claim or
   complete is never followed by a stale-line interrupt. An interrupt raised
-  by a store lands on the first instruction accepted after the access is
-  verified: the successor, or one instruction later when the successor
-  passed Q102 while the store was in Q103. Both are legal for an
-  asynchronous interrupt. Device accesses issued by an AMO or by a walker
-  PTE read are not guarded (no software uses them on these windows); they
+  by a store lands on the first eligible Q102 instruction after all older
+  accesses are verified and replay/hold conditions have cleared. With
+  back-to-back admission, a younger RAM store/load can each occupy Q103
+  after the device store; each extends the guard window. A dependent
+  successor also waits for load-use replay. The device store's first or
+  second successor is therefore not a universal acceptance bound. Device
+  accesses issued by an AMO or by a walker PTE read are not guarded (no software uses them on these windows); they
   can only delay or make spurious an interrupt by one cycle.
 - **No side effect is lost.** An interrupted slot has not executed: its CSR
   write, register write and memory access are suppressed, and the redirect
@@ -1145,9 +1148,15 @@ The semantic obligations are met from flops:
   the next instruction is the first one they affect. `wfi` waits on the
   registered `mip & mie`.
 
-Interrupt entry from an external line is one edge later than with the live
-lines, and at most one more cycle while a load/store is in Q103. An
-interrupt does not wait for a data-cache refill. The exact interrupted PCs
+With an eligible ALU stream, interrupt entry from an external line is one
+edge later than with live lines. The Q103 guard applies per older access,
+not once per interrupt: an II1 chain may keep it asserted on successive
+cycles. Together with the explicit replay, multiply/divide, walker and
+pipe-hold exclusions above, this is a first-eligible-cycle contract, not a
+constant end-to-end latency bound independent of the instruction stream.
+A slot waiting only for data-cache admission is interrupted immediately; an
+older refill holding the pipeline still drains. No additional acceptance
+delay is allowed once all exclusions clear. The exact interrupted PCs
 of device-raised and CSR-enabled interrupts are pinned by the
 [interrupt acceptance DV](DV.md#interrupt-acceptance).
 
