@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Check donut's Linux perf path using a qualified SDK and unchanged shell snapshot.
+
+Builds two standalone RV32 programs, restores the existing Verilator perf
+fixture, and transfers the programs over its public UART. All output is below
+workdir; there is no kernel/image rebuild, permission edit or physical action.
+"""
+from __future__ import annotations
+import argparse
+import json
+import os
+from pathlib import Path
+import struct
+import sys
+
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from src.nand2linux.dv.performance import perf_snapshot
+from src.nand2linux.tools import n2l_perf as perf, n2l_workbench as host
+
+
+def startup_writes(data):
+    """Decode CSRWI scounteren,2 from the fixture's 20-byte retire records.
+
+    The packed 30-bit concatenation has two leading padding bits: privilege
+    at29:28, trap27, memory-valid26, memory-write25, phase24:21, reserved20:0.
+    """
+    return [dict(cycle=c, pc=pc, instruction=insn, privilege=(flags >> 28) & 3)
+            for c, pc, insn, flags, _addr in struct.iter_unpack('<IIIII', data)
+            if insn == 0x10615073 and not (flags & (1 << 27))]
+
+
+def snapshot_spec(directory, index, identity, phase="shell"):
+    directory = Path(directory).resolve()
+    meta = json.loads((directory / f'snap_{index}.json').read_text())
+    catalog = json.loads((directory / 'index.json').read_text())
+    if [m for m in catalog['snapshots'] if m['index'] == index] != [meta]:
+        raise ValueError('snapshot metadata differs from the complete calibration index')
+    perf_snapshot.check_identity(meta, {k: identity[k] for k in ('image', 'workload', 'phase_table')})
+    if meta['phase_name'] != phase or not 0 <= meta['capture']['next_command'] < len(perf.COMMANDS):
+        raise ValueError(f'requires a {phase} snapshot before a remaining canonical command')
+    stem = directory / f'snap_{index}'
+    state = perf_snapshot.parse_state(stem.with_suffix('.state'))
+    if (state['pc'], state['priv'], state['cycle']) != (meta['pc'], meta['priv'], meta['cycle']):
+        raise ValueError('snapshot state/metadata mismatch')
+    if perf.sha256(stem.with_suffix('.mem')) != meta['mem_sha256']:
+        raise ValueError('snapshot memory checksum mismatch')
+    words, _table = perf_snapshot.build_stub(state)
+    expected = struct.pack('<III', perf_snapshot.RUN_TAG, 0, len(words)) + struct.pack(f'<{len(words)}I', *words)
+    if stem.with_suffix('.stub').read_bytes() != expected:
+        raise ValueError('snapshot stub does not match current restore contract')
+    return dict(kind='snapshot', mode='donut', snapshot_mem=str(stem.with_suffix('.mem')),
+                snapshot_state=str(stem.with_suffix('.state')), stub_records=str(stem.with_suffix('.stub')),
+                console_prefix=str(stem.with_suffix('.console')), priv=meta['priv'],
+                phase=meta['capture']['phase'], next_command=meta['capture']['next_command'],
+                commands=len(perf.COMMANDS), max_cycles=200_000_000)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--sdk', type=Path, required=True)
+    parser.add_argument('--snapshots', type=Path, required=True)
+    parser.add_argument('--index', type=int, default=255)
+    parser.add_argument('--startup-index', type=int, default=15)
+    parser.add_argument('--images', type=Path, required=True)
+    parser.add_argument('--vmlinux', type=Path, required=True)
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--build-dir', type=Path, help='reuse only a matching n2l_perf_linux build stamp')
+    parser.add_argument('--seed', type=int, default=212)
+    parser.add_argument('--timeout', type=int, default=7200, help='wall-clock safety bound in seconds')
+    args = parser.parse_args(argv)
+    if args.timeout <= 0:
+        parser.error('--timeout must be positive')
+    out = args.out.resolve()
+    if out.exists() or not out.is_relative_to(ROOT / 'workdir') or out == ROOT / 'workdir':
+        parser.error('--out must be fresh and below this checkout workdir')
+    config = perf.load_config()
+    images, manifest, vmlinux = perf.resolve_inputs(args, config)
+    identity = perf.identity(config, images, manifest, vmlinux, '16k', args.seed)
+    spec = snapshot_spec(args.snapshots, args.index, identity)
+    startup = snapshot_spec(args.snapshots, args.startup_index, identity, 'initramfs')
+    startup.update(trace_retire=True, trace_limit=2_500_000, max_cycles=4_000_000)
+    host.verify_sdk(args.sdk)
+    out.mkdir(parents=True)
+    spec['artifacts'] = {}
+    for name, source in (
+        ('donut', 'src/nand2linux/sw/demos/donut.c'),
+        ('access', 'src/nand2linux/dv/pmon/counter_access.c'),
+    ):
+        plan = host.plan_build(ROOT / source, args.sdk, out / name)
+        result = host.build(plan)
+        spec['artifacts'][name] = dict(path=result['artifact'], sha256=perf.sha256(result['artifact']),
+                                       source_sha256=result['source_sha256'], sdk_sha256=result['sdk_sha256'])
+    target = config['profiles']['16k']['target']
+    build_dir = args.build_dir
+    if build_dir is None:
+        perf.precompile(target, out / 'simulator')
+        build_dir = out / 'simulator/build/cocotb' / target / 'build'
+    stamp = perf.check_build(build_dir, target)
+    results = {}
+    for name, case, job_spec, result_name in (
+        ('startup', 'counter_startup', startup, 'counter-startup.json'),
+        ('guest', 'donut_linux', spec, 'donut-linux.json'),
+    ):
+        job = out / name
+        job.mkdir()
+        spec_path = job / 'spec.json'
+        perf.write_json(spec_path, job_spec)
+        command = [sys.executable, str(ROOT / 'src/nand2linux/tools/n2l_perf_job.py'),
+                   '--build-dir', str(build_dir.resolve()), '--test-dir', str(job / 'test'),
+                   '--top', 'n2l_perf_fixture', '--test-module', 'src.nand2linux.dv.pmon.test_donut_linux',
+                   '--testcase', case, '--seed', str(args.seed),
+                   '--max-cycles', str(job_spec['max_cycles']), '--spec', str(spec_path)]
+        with (job / 'launch.log').open('x') as log:
+            code, peak = perf.run_group(command, dict(os.environ), log, args.timeout)
+        result_path = job / 'test' / result_name
+        result = json.loads(result_path.read_text()) if result_path.exists() else {}
+        results[name] = dict(returncode=code, peak_rss_mib=peak, result=result)
+        if code != 0 or not result.get('passed'):
+            break
+    passed = len(results) == 2 and all(r['returncode'] == 0 and r['result'].get('passed') for r in results.values())
+    perf.write_json(out / 'result.json', dict(passed=passed,
+                    identity=identity, snapshot_index_sha256=perf.sha256(args.snapshots / 'index.json'),
+                    simulator=stamp, artifacts=spec['artifacts'], checks=results))
+    print(f'Donut Linux {"PASS" if passed else "FAIL"}: {out / "result.json"}')
+    return 0 if passed else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

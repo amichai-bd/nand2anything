@@ -88,3 +88,53 @@ A separate required witness records an unrelated public demand waiting while
 two pre-edge owners remain reserved, with no new cache acceptance; this is
 owner-credit pressure, not event 27. Full traces retain terminal-edge ownership
 and channel transitions.
+
+## Donut Linux counter policy
+
+`test_donut_metrics` compiles the actual single-file source with a mocked syscall
+boundary. It requires CPU0/all-task selection, zero privilege exclusions, pinned
+exclusive grouping, exact `perf.h` embedding, ratio-of-sums and previous-completed-
+frame display. Negative cases cover missing capability, EACCES, partial group
+allocation, ENABLE/DISABLE failure, short/duplicate-ID reads, multiplexed/zero
+samples and revoked health/access; descriptors close once and no further
+measurement or raw-CSR fallback occurs. Timing failures remain independent.
+
+`n2l_donut_check.py` is the bounded integration check. It uses the existing
+`n2l_perf_linux` Verilator composition and an unchanged qualified shell snapshot.
+It validates the image/phase/workload identity, full index membership, memory
+hash, state metadata, generated restore-stub bytes and architectural continuity.
+A separate restored pre-PMU window observes the real `CSRWI scounteren,2`
+retirement at pinned Linux PC `0xc01fc8a0`, requires supervisor privilege and
+no trap, and checks the before/after enable/inhibit masks. The main check
+finishes the canonical shell oracle, then transfers two SDK-built
+single-source ELFs through the public UART as compressed base64 and checks their
+SHA256 in the guest. It never patches the snapshot, rootfs, kernel or firmware.
+
+```sh
+python3 -m unittest src.nand2linux.tools.tests.test_terminal_demos \
+  src.nand2linux.tools.tests.test_donut_metrics \
+  src.nand2linux.tools.tests.test_donut_renderer \
+  src.nand2linux.tools.tests.test_donut_check
+MAKEFLAGS='OPT_FAST=-O3' python3 src/nand2linux/tools/n2l_donut_check.py \
+  --sdk <qualified-adapter-manifest.json> --snapshots <qualified-snapshots> \
+  --images <qualified-shell-images> --vmlinux <matching-vmlinux> \
+  --out workdir/donut-linux --seed 212 --timeout 7200
+```
+
+The guest run requires two numeric HUD IPC observations from actual Donut after
+its initial `N/A` frame. `counter_access.c` separately catches SIGILL for all
+four cycle/instret halves and both counter-enable CSRs. A child process drops to
+UID/GID65534, confirms CPU0 perf is denied by Linux, and executes Donut again,
+which must render `N/A` without error. Pre/post architectural captures require
+`mcounteren=0x7f`, `scounteren=0x2`, `mcountinhibit=0x7d`; the user-access and perf
+permission sysctls and coherent health flag must stay unchanged. No other work
+is intentionally run concurrently in the guest. The three normal frames have
+no added sleep; output is redirected to a guest file and only HUD lines are
+returned to keep UART cost bounded. Geometry/frame/output invariants remain
+owned by the native terminal/renderer suites.
+
+A matching stamped simulator may be reused with `--build-dir`; mismatch is
+refused. SDK and image recovery require their verified retained artifacts.
+The result records build source/ELF/SDK hashes, upload checks, restore and policy
+evidence, displayed IPC, cycles, wall time and peak RSS. These are simulation
+results, not a physical-board or whole-image requalification claim.
