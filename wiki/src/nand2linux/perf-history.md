@@ -234,8 +234,13 @@ value. Slack is the sign-off figure.
 | [#63](https://github.com/amichai-bd/nand2anything/pull/63) | [`cdd79c9`](https://github.com/amichai-bd/nand2anything/commit/cdd79c998323785f0645e777ac5e080e73c60be9) | 45,214 (39.5%) | 18,715 (16.3%) | 135 (31.2%) | 1,074,688 (27%) | 8 (1.5%) | 1 (25%) | 9.255 | 10.100 | 14.496 | 0.141 | 0 / 173 / 0 | 0 | 26 min |
 | [#127](https://github.com/amichai-bd/nand2anything/pull/127) | [`14b4684`](https://github.com/amichai-bd/nand2anything/commit/14b4684628cfbbb3e46ea3170545297d8a5457fb) | 45,314 (39.6%) | 18,713 (16.3%) | 135 (31.2%) | 1,074,688 (27%) | 8 (1.5%) | 1 (25%) | 7.290 | 8.256 | 13.327 | 0.107 | 0 / 175 / 0 | 0 | 23 min |
 | [#133](https://github.com/amichai-bd/nand2anything/pull/133) | [`2bad742`](https://github.com/amichai-bd/nand2anything/commit/2bad7420df9cb8c41376f7d3f55bae9ad451a22b) | 45,139 (39.4%) | 18,744 (16.4%) | 135 (31.2%) | 1,074,688 (27%) | 8 (1.5%) | 1 (25%) | 7.136 | 8.229 | 13.286 | 0.120 | 0 / 176 / 0 | 0 | 24 min |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | [`fdb0e3a`](https://github.com/amichai-bd/nand2anything/commit/fdb0e3a2ae31ce7a541f47ca07fcb01e5a084655) | 49,151 (42.9%) | 20,216 (17.7%) | 135 (31.2%) | 1,074,688 (27%) | 8 (1.5%) | 1 (25%) | 7.349 | 8.331 | 13.355 | 0.104 | 0 / 181 / 0 | 0 | 25 min |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | [`e99a6c0`](https://github.com/amichai-bd/nand2anything/commit/e99a6c0482ab9366f0637ea9442d6eca0aaf9a20) | 49,502 (43.2%) | 20,230 (17.7%) | 135 (31.2%) | 1,074,688 (27%) | 8 (1.5%) | 1 (25%) | 4.811 | 7.808 | 13.816 | 0.147 | 0 / 181 / 0 | 0 | 28 min |
 | [#237](https://github.com/amichai-bd/nand2anything/pull/237) | [`003fbf4`](https://github.com/amichai-bd/nand2anything/commit/003fbf4a876e25201860338995451136d43d07db) | 49,650 (43.4%) | 20,299 (17.7%) | 135 (31.2%) | 1,074,688 (27%) | 8 (1.5%) | 1 (25%) | 4.579 | 7.637 | 9.800 | 0.157 | 0 / 181 / 0 | 0 | 33 min |
 | [#253](https://github.com/amichai-bd/nand2anything/pull/253) | [`9b72f02`](https://github.com/amichai-bd/nand2anything/commit/9b72f028a71027135c04b8a8576e4374867bbf71) | 49,593 (43.3%) | 20,301 (17.7%) | 135 (31.2%) | 1,074,688 (27%) | 8 (1.5%) | 1 (25%) | 4.320 | 7.147 | 9.004 | 0.126 | 0 / 181 / 0 | 0 | 33 min |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | [`a48c7ea`](https://github.com/amichai-bd/nand2anything/commit/a48c7ea4a82c68dc72de54a1f74fb6a2da1eefcb) | 49,593 (43.3%) | 20,301 (17.7%) | 135 (31.2%) | 1,074,688 (27%) | 8 (1.5%) | 1 (25%) | 4.320 | 7.147 | 9.004 | 0.126 | 0 / 181 / 0 | 0 | 32 min |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | [`e80b362`](https://github.com/amichai-bd/nand2anything/commit/e80b362206fb4bd35920f8c0cbe6efb32722b91d) | 57,278 (50%) | 24,478 (21.4%) | 190 (44%) | 1,526,784 (38.3%) | 8 (1.5%) | 1 (25%) | 4.490 | 7.403 | 9.597 | 0.144 | 0 / 176 / 0 | 0 | 37 min |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | [`45dc5d8`](https://github.com/amichai-bd/nand2anything/commit/45dc5d83387c649985bba9ca8a82457005cddb9c) | 57,293 (50%) | 24,478 (21.4%) | 190 (44%) | 1,526,784 (38.3%) | 8 (1.5%) | 1 (25%) | 4.652 | 7.255 | 9.102 | 0.114 | 0 / 176 / 0 | 0 | 39 min |
 <!-- /gen:FPGA -->
 
 ### Slack and Fmax per clock
@@ -285,6 +290,18 @@ value. Slack is the sign-off figure.
 | [#133](https://github.com/amichai-bd/nand2anything/pull/133) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 28.757 | 29.109 | 30.187 | 0.328 | 0.330 | 0.120 | 21.97 |
 | [#133](https://github.com/amichai-bd/nand2anything/pull/133) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 24.785 | 26.096 | 31.645 | 0.428 | 0.396 | 0.187 | 65.72 |
 | [#133](https://github.com/amichai-bd/nand2anything/pull/133) | `vga_dac_clk` | 7.136 | 8.229 | 13.286 | 19.662 | 19.459 | 18.759 | n/a |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `clk_50` | 19.127 | 19.216 | 19.571 | 0.430 | 0.397 | 0.189 | 1145.48 |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `jtag_tck` | 25.403 | 26.589 | 31.946 | 0.404 | 0.355 | 0.182 | 20.33 |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `sdram_clk` | 25.116 | 26.172 | 30.770 | 43.307 | 42.712 | 40.761 | n/a |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 27.147 | 27.661 | 29.270 | 0.286 | 0.291 | 0.104 | 20.95 |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 28.222 | 29.343 | 33.516 | 0.421 | 0.396 | 0.189 | 84.9 |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `vga_dac_clk` | 7.349 | 8.331 | 13.355 | 19.611 | 19.412 | 18.707 | n/a |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `clk_50` | 19.129 | 19.218 | 19.573 | 0.428 | 0.395 | 0.187 | 1148.11 |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `jtag_tck` | 27.575 | 28.521 | 33.116 | 0.402 | 0.354 | 0.180 | 22.3 |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `sdram_clk` | 26.035 | 27.064 | 31.367 | 2.846 | 2.257 | 0.514 | n/a |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.811 | 7.808 | 22.496 | 0.355 | 0.335 | 0.147 | 28.42 |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 29.096 | 30.153 | 33.961 | 0.431 | 0.398 | 0.188 | 91.71 |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `vga_dac_clk` | 8.014 | 8.862 | 13.816 | 19.133 | 18.975 | 18.457 | n/a |
 | [#237](https://github.com/amichai-bd/nand2anything/pull/237) | `clk_50` | 19.129 | 19.217 | 19.572 | 0.428 | 0.396 | 0.188 | 1148.11 |
 | [#237](https://github.com/amichai-bd/nand2anything/pull/237) | `jtag_tck` | 25.152 | 26.341 | 31.726 | 0.386 | 0.339 | 0.174 | 20.12 |
 | [#237](https://github.com/amichai-bd/nand2anything/pull/237) | `sdram_clk` | 7.448 | 8.298 | 12.249 | 22.102 | 21.559 | 20.150 | n/a |
@@ -297,6 +314,24 @@ value. Slack is the sign-off figure.
 | [#253](https://github.com/amichai-bd/nand2anything/pull/253) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.320 | 7.147 | 9.004 | 0.317 | 0.324 | 0.126 | 28.03 |
 | [#253](https://github.com/amichai-bd/nand2anything/pull/253) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 30.077 | 31.078 | 34.559 | 0.409 | 0.366 | 0.188 | 100.78 |
 | [#253](https://github.com/amichai-bd/nand2anything/pull/253) | `vga_dac_clk` | 9.051 | 9.923 | 14.374 | 19.250 | 19.098 | 18.555 | n/a |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `clk_50` | 19.129 | 19.217 | 19.573 | 0.429 | 0.396 | 0.188 | 1148.11 |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `jtag_tck` | 26.539 | 27.593 | 32.536 | 0.404 | 0.355 | 0.181 | 21.31 |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `sdram_clk` | 7.425 | 8.265 | 12.230 | 22.547 | 21.984 | 20.408 | n/a |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.320 | 7.147 | 9.004 | 0.317 | 0.324 | 0.126 | 28.03 |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 30.077 | 31.078 | 34.559 | 0.409 | 0.366 | 0.188 | 100.78 |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `vga_dac_clk` | 9.051 | 9.923 | 14.374 | 19.250 | 19.098 | 18.555 | n/a |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `clk_50` | 19.129 | 19.218 | 19.573 | 0.428 | 0.395 | 0.187 | 1148.11 |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `jtag_tck` | 24.903 | 26.130 | 31.616 | 0.387 | 0.340 | 0.175 | 19.92 |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `sdram_clk` | 6.678 | 7.613 | 11.912 | 21.554 | 21.073 | 19.905 | n/a |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.490 | 7.403 | 9.597 | 0.347 | 0.337 | 0.144 | 28.16 |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 28.275 | 29.418 | 33.526 | 0.408 | 0.365 | 0.188 | 85.29 |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `vga_dac_clk` | 7.164 | 8.072 | 13.179 | 18.956 | 18.825 | 18.435 | n/a |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `clk_50` | 19.129 | 19.218 | 19.573 | 0.428 | 0.395 | 0.187 | 1148.11 |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `jtag_tck` | 25.991 | 27.118 | 32.271 | 0.389 | 0.341 | 0.177 | 20.83 |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `sdram_clk` | 6.415 | 7.391 | 11.649 | 22.265 | 21.717 | 20.260 | n/a |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.652 | 7.255 | 9.102 | 0.291 | 0.306 | 0.114 | 28.29 |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 27.885 | 29.140 | 33.278 | 0.408 | 0.365 | 0.188 | 82.54 |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `vga_dac_clk` | 7.330 | 8.291 | 13.351 | 19.002 | 18.869 | 18.427 | n/a |
 <!-- /gen:FPGACLOCKS -->
 
 ### Worst setup path per clock (Slow 1200mV 85C)
@@ -346,6 +381,18 @@ value. Slack is the sign-off figure.
 | [#133](https://github.com/amichai-bd/nand2anything/pull/133) | `jtag_tck` | 25.842 | 1 | 9.658 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
 | [#133](https://github.com/amichai-bd/nand2anything/pull/133) | `sdram_clk` | 27.105 | 6 | 10.539 | `...l_soc:u_n2l_soc/n2l_sdram_ctrl:u_n2l_sdram_ctrl/state_Q1H.refresh_age[4]` | `DRAM_CAS_N` |
 | [#133](https://github.com/amichai-bd/nand2anything/pull/133) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 28.757 | 2 | 3.565 | `DRAM_DQ[15]` | `...2l_soc:u_n2l_soc/n2l_sdram_ctrl:u_n2l_sdram_ctrl/state_Q1H.read_data[63]` |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `vga_dac_clk` | 7.349 | 6 | 13.857 | `...ram:u_ram/altsyncram_vpu1:auto_generated/ram_block1a0~portb_address_reg0` | `VGA_G[4]` |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `clk_50` | 19.127 | 1 | 0.790 | `n2l_reset_sync:u_n2l_reset_sync_ref/reset_meta` | `n2l_reset_sync:u_n2l_reset_sync_ref/rst` |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `sdram_clk` | 25.116 | 3 | 12.501 | `n2l_soc:u_n2l_soc/n2l_sdram_ctrl:u_n2l_sdram_ctrl/state_Q1H.count[0]` | `DRAM_DQ[0]` |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `jtag_tck` | 25.403 | 1 | 10.135 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 27.147 | 2 | 5.188 | `DRAM_DQ[0]` | `...2l_soc:u_n2l_soc/n2l_sdram_ctrl:u_n2l_sdram_ctrl/state_Q1H.read_data[16]` |
+| [#176](https://github.com/amichai-bd/nand2anything/pull/176) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 28.222 | 1 | 7.368 | `n2l_soc:u_n2l_soc/n2l_vga:u_n2l_vga/pix_rst_sync_Q2H` | `VGA_VS` |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.811 | 40 | 34.651 | `.../n2l_dcache_tq_entry:gen_tq_entries[0].u_rv_dcache_tq_entry/state_Q1H[1]` | `n2l_soc:u_n2l_soc/n2l_uart16550:u_rv_uart16550/uart_irq` |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `vga_dac_clk` | 8.014 | 6 | 13.203 | `...ram:u_ram/altsyncram_vpu1:auto_generated/ram_block1a0~portb_address_reg0` | `VGA_B[2]` |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `clk_50` | 19.129 | 1 | 0.788 | `n2l_reset_sync:u_n2l_reset_sync_ref/reset_meta` | `n2l_reset_sync:u_n2l_reset_sync_ref/rst` |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `sdram_clk` | 26.035 | 5 | 11.589 | `...2l_soc:u_n2l_soc/n2l_warm_reset:u_n2l_warm_reset/phase_q.PHASE_SAFE_WAIT` | `DRAM_CAS_N` |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `jtag_tck` | 27.575 | 1 | 7.895 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
+| [#161](https://github.com/amichai-bd/nand2anything/pull/161) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 29.096 | 1 | 6.526 | `.../n2l_vga:u_n2l_vga/n2l_vga_engine:gen_scanout.u_n2l_vga_engine/vsync_Q2H` | `VGA_VS` |
 | [#237](https://github.com/amichai-bd/nand2anything/pull/237) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.579 | 40 | 34.886 | `.../n2l_dcache_tq_entry:gen_tq_entries[5].u_rv_dcache_tq_entry/state_Q1H[0]` | `n2l_soc:u_n2l_soc/n2l_uart16550:u_rv_uart16550/uart_irq` |
 | [#237](https://github.com/amichai-bd/nand2anything/pull/237) | `sdram_clk` | 7.448 | 5 | 9.737 | `...2l_soc:u_n2l_soc/n2l_warm_reset:u_n2l_warm_reset/phase_q.PHASE_SAFE_WAIT` | `DRAM_CAS_N` |
 | [#237](https://github.com/amichai-bd/nand2anything/pull/237) | `vga_dac_clk` | 8.183 | 6 | 13.090 | `...ram:u_ram/altsyncram_vpu1:auto_generated/ram_block1a0~portb_address_reg0` | `VGA_B[0]` |
@@ -358,6 +405,24 @@ value. Slack is the sign-off figure.
 | [#253](https://github.com/amichai-bd/nand2anything/pull/253) | `clk_50` | 19.129 | 1 | 0.788 | `n2l_reset_sync:u_n2l_reset_sync_ref/reset_meta` | `n2l_reset_sync:u_n2l_reset_sync_ref/rst` |
 | [#253](https://github.com/amichai-bd/nand2anything/pull/253) | `jtag_tck` | 26.539 | 1 | 8.966 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
 | [#253](https://github.com/amichai-bd/nand2anything/pull/253) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 30.077 | 1 | 5.541 | `.../n2l_vga:u_n2l_vga/n2l_vga_engine:gen_scanout.u_n2l_vga_engine/vsync_Q2H` | `VGA_VS` |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.320 | 48 | 35.091 | `..._pipe_wrap/n2l_cache_pipe:u_rv_cache_pipe/pre_cache_pipe_lu_Q3H.lu_op[0]` | `n2l_soc:u_n2l_soc/n2l_icache:u_rv_icache/buf_rank_Q1H[3][0]` |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `sdram_clk` | 7.425 | 5 | 10.185 | `n2l_soc:u_n2l_soc/n2l_warm_reset:u_n2l_warm_reset/reset_commit_q` | `DRAM_CAS_N` |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `vga_dac_clk` | 9.051 | 6 | 12.162 | `...ram:u_ram/altsyncram_vpu1:auto_generated/ram_block1a0~portb_address_reg0` | `VGA_G[1]` |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `clk_50` | 19.129 | 1 | 0.788 | `n2l_reset_sync:u_n2l_reset_sync_ref/reset_meta` | `n2l_reset_sync:u_n2l_reset_sync_ref/rst` |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `jtag_tck` | 26.539 | 1 | 8.966 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
+| [#261](https://github.com/amichai-bd/nand2anything/pull/261) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 30.077 | 1 | 5.541 | `.../n2l_vga:u_n2l_vga/n2l_vga_engine:gen_scanout.u_n2l_vga_engine/vsync_Q2H` | `VGA_VS` |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.490 | 51 | 34.999 | `n2l_soc:u_n2l_soc/n2l_icache:u_rv_icache/owner_Q1H[0].state[0]` | `n2l_soc:u_n2l_soc/n2l_icache:u_rv_icache/buf_rank_Q1H[3][1]` |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `sdram_clk` | 6.678 | 5 | 10.941 | `n2l_soc:u_n2l_soc/n2l_warm_reset:u_n2l_warm_reset/reset_commit_q` | `DRAM_RAS_N` |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `vga_dac_clk` | 7.164 | 5 | 14.018 | `...ram:u_ram/altsyncram_vpu1:auto_generated/ram_block1a0~portb_address_reg0` | `VGA_G[2]` |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `clk_50` | 19.129 | 1 | 0.788 | `n2l_reset_sync:u_n2l_reset_sync_ref/reset_meta` | `n2l_reset_sync:u_n2l_reset_sync_ref/rst` |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `jtag_tck` | 24.903 | 1 | 10.559 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
+| [#266](https://github.com/amichai-bd/nand2anything/pull/266) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 28.275 | 1 | 7.308 | `n2l_soc:u_n2l_soc/n2l_vga:u_n2l_vga/pix_rst_sync_Q2H` | `VGA_HS` |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.652 | 47 | 35.313 | `.../n2l_dcache_tq_entry:gen_tq_entries[0].u_rv_dcache_tq_entry/state_Q1H[1]` | `n2l_soc:u_n2l_soc/n2l_hostwin:u_n2l_hostwin/mbx_rd_word_Q104H[13]` |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `sdram_clk` | 6.415 | 5 | 10.759 | `...2l_soc:u_n2l_soc/n2l_warm_reset:u_n2l_warm_reset/phase_q.PHASE_SAFE_WAIT` | `DRAM_CAS_N` |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `vga_dac_clk` | 7.330 | 6 | 13.879 | `...ram:u_ram/altsyncram_vpu1:auto_generated/ram_block1a0~portb_address_reg0` | `VGA_G[4]` |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `clk_50` | 19.129 | 1 | 0.788 | `n2l_reset_sync:u_n2l_reset_sync_ref/reset_meta` | `n2l_reset_sync:u_n2l_reset_sync_ref/rst` |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `jtag_tck` | 25.991 | 1 | 9.545 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
+| [#267](https://github.com/amichai-bd/nand2anything/pull/267) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 27.885 | 1 | 7.694 | `n2l_soc:u_n2l_soc/n2l_vga:u_n2l_vga/pix_rst_sync_Q2H` | `VGA_VS` |
 <!-- /gen:FPGAPATHS -->
 
 ## Not measured

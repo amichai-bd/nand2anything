@@ -191,6 +191,11 @@ class ParserTests(unittest.TestCase):
                          'n2l_cache_pipe_wrap.sv(119) near text: "genvar";  expecting an identifier ("genvar" is a '
                          'reserved keyword ). [src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv:119]')
         self.assertEqual(fh.failure_reason('', 1), 'Quartus compile failed (exit 1, None errors)')
+        # A later error's location is not attached to the first error's message.
+        two = ('Error (12006): Node instance "u" instantiates undefined entity "x"\n'
+               'Error (10170): syntax error File: /w/src/a.sv Line: 7\n')
+        self.assertEqual(fh.failure_reason(two, 2), 'Quartus compile failed (exit 2, None errors): '
+                         'Error (12006) Node instance "u" instantiates undefined entity "x"')
 
     def test_store_result_checks_commit(self):
         with tempfile.TemporaryDirectory() as tmp:

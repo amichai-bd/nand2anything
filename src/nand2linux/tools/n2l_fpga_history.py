@@ -175,13 +175,15 @@ def failure_reason(text, rc):
     """The n/a reason for a failed compile: the error count and the first
     numbered Quartus error, without its knowledge-base boilerplate and paths."""
     health = parse_compile_log(text)
-    first = re.search(r'^Error \((\d+)\): (.+?)(?: Check for and fix| The Intel FPGA| File: |$)', text, re.M)
-    where = re.search(r'^Error \(\d+\): .*? File: \S*/(src/\S+) Line: (\d+)', text, re.M)
     reason = f'Quartus compile failed (exit {rc}, {health["errors"]} errors)'
-    if first:
-        reason += f': Error ({first.group(1)}) {first.group(2).strip()}'
-    if where:
-        reason += f' [{where.group(1)}:{where.group(2)}]'
+    line = re.search(r'^Error \((\d+)\): (.*)$', text, re.M)
+    if line:
+        message = re.split(r' Check for and fix| The Intel FPGA| File: ', line.group(2))[0].strip()
+        reason += f': Error ({line.group(1)}) {message}'
+        # The location of that same error, when it names a repository source.
+        where = re.search(r' File: \S*?/(src/\S+) Line: (\d+)', line.group(2))
+        if where:
+            reason += f' [{where.group(1)}:{where.group(2)}]'
     return reason
 
 
@@ -325,11 +327,11 @@ def _measure(sha, log_dir, *, quartus_bin=None, dtc=None, keep=False):
         start = time.monotonic()
         rc = _compile(quartus_bin / 'quartus_sh', project, compile_log, env)
         seconds = time.monotonic() - start
+        text = compile_log.read_text(errors='replace')
+        shutil.copy(compile_log, log_dir / f'compile-{sha[:7]}.log')
         if rc is None:
             finished = True
             return {'measured': head, 'na': f'Quartus compile exceeded {COMPILE_TIMEOUT_S} s'}
-        text = compile_log.read_text(errors='replace')
-        shutil.copy(compile_log, log_dir / f'compile-{sha[:7]}.log')
         health = parse_compile_log(text)
         if rc or not health['success']:
             finished = True
