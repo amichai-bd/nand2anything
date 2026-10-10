@@ -19,6 +19,8 @@ of acceptance:
   instruction after it (none is taken while the store is unverified in
   Q103H), a registered device-line store also the second, and mip reads
   right after an MSIP store see it (the CSR read waits); both waits occur.
+* memory_chain: 1/2/8 back-to-back stores plus a dependent load/branch;
+  exact request spacing and the first eligible branch cycle, no extra delay.
 * latency: a line raised in an ALU stream is accepted one edge after it is
   sampled into mip (one edge later than with the live lines).
 * cone: the static-timing proxy. In every cycle of an S-mode Sv32 kernel
@@ -333,6 +335,60 @@ e2b:
     return dict(settle_replay_ctrl=ctrl, settle_replay_source=source)
 
 
+async def scenario_memory_chain(dut):
+    """A known finite II1 burst may defer MSI, but adds no acceptance slack.
+
+    The ideal-memory fixture accepts one request per cycle. For each burst,
+    the CLINT store and every following RAM access occupy Q103 in order.
+    A dependent branch then waits exactly two load-use cycles (the final
+    load in Q103 and Q104); its next cycle is the first eligible one.
+    These timings come from the pipeline/guard contract, not irq_take.
+    """
+    results = []
+    for count in (1, 2, 8):
+        stores = ''.join(f'    sw a1, {4 * index}(a2)\n' for index in range(count))
+        words, table = compile_core(M_ENTRY + '''
+    li a0, 0x02000000
+    li a1, 1
+    li a2, 0x800
+    li t0, 8
+    csrw mie, t0
+    csrsi mstatus, 8
+raise:
+    sw a1, 0(a0)
+first:
+''' + stores + f'''
+load:
+    lw t1, {4 * (count - 1)}(a2)
+branch:
+    bne t1, a1, fail
+    j pass_end
+''', ('raise', 'first', 'load', 'branch'))
+        oracle, samples = await run(dut, words, table, lambda sample: {})
+        assert oracle.traps == [(table['branch'], MSI)], oracle.traps
+        accepted = takes(samples)
+        assert len(accepted) == 1, accepted
+        take = accepted[0]
+        # The initial (pre-handler) execution's last memory issue is the
+        # named load. Count/spacing pin the entire finite unverified chain.
+        issued = [s for s in samples if s['cycle'] < take['cycle'] and s['q103_issue']
+                  and s['pc_Q102H'] >= table['first']]
+        assert len(issued) == count + 2, (count, issued)
+        assert [s['cycle'] - issued[0]['cycle'] for s in issued] == list(range(count + 2)), issued
+        assert issued[-1]['pc_Q102H'] == table['branch'], issued[-1]
+        eligible_cycle = issued[-1]['cycle'] + 2
+        assert take['cycle'] == eligible_cycle, ('first eligible cycle', take, eligible_cycle)
+        before = [s for s in samples if issued[-1]['cycle'] <= s['cycle'] < eligible_cycle]
+        assert len(before) == 2 and all(s['replay'] and not s['irq_take'] for s in before), before
+        accesses = [s['record'] for s in samples if s['record'] and
+                    table['first'] <= s['record']['pc'] <= table['load']]
+        assert len(accesses) == count + 1 and all(r['mem_valid'] and not r['trap'] for r in accesses), accesses
+        assert accesses[-1]['mem_rdata'] == 1, accesses[-1]
+        results.append(dict(stores=count, unverified_accesses=count + 2,
+                            load_issue_to_take=take['cycle'] - issued[-1]['cycle']))
+    return results
+
+
 async def scenario_latency(dut):
     sled = 'addi s0, s0, 1\n' * 64
     words, table = compile_core(M_ENTRY + '''
@@ -504,7 +560,7 @@ async def irq_core(dut):
     dut.load_index.value = 0
     dut.load_word.value = 0
     results = {}
-    scenarios = (scenario_dmem_wait, scenario_tlb, scenario_settle, scenario_latency,
+    scenarios = (scenario_dmem_wait, scenario_tlb, scenario_settle, scenario_memory_chain, scenario_latency,
                  scenario_cone)
     selected = os.environ.get('IRQ_CORE_SCENARIOS')
     for scenario in scenarios:

@@ -5,9 +5,9 @@ model, public ports only:
 
 * edges: exact (pc, cause) of every trap for CLINT/PLIC/UART-raised
   interrupts, CSR enables (mstatus.MIE, mie), mip reads right after a CLINT
-  store, interrupts on a faulting load, a misaligned store, a divide, a RAM
-  store, a CSR write and a branch, an AMO and a wfi (never interrupted:
-  their successor is), and wfi wake-up with MIE clear;
+  store, interrupts on a faulting load, a misaligned store, a divide, the
+  dependent branch after an II1 RAM store/load, a CSR write and a branch,
+  an AMO and a wfi (never interrupted: their successor is), and wfi wake-up with MIE clear;
 * m_storm: a machine kernel run twice (interrupts off, then a self-re-arming
   timer storm plus testbench MSIP writes at seeded random cycles) with equal
   checksums and fault counts;
@@ -95,6 +95,21 @@ async def run_program(dut, name, body, symbols=(), *, msip_gaps=None, uart_gaps=
     assert len(stores) == 1 and stores[0]['mem_wdata'] == PASS_SIGNATURE, \
         (name, [hex(r['pc']) for r in records[-16:]])
     oracle = check_trace(records)
+    if name == 'edges':
+        # II1 e8: both accesses complete once, before MSI interrupts the
+        # dependent branch. Pin effects as well as the revised trap PC.
+        memory = [(i, r) for i, r in enumerate(records)
+                  if r['pc'] in (table['e8'], table['e8l'])]
+        assert len(memory) == 2, ('e8 access count', memory)
+        store, load = (r for _, r in memory)
+        assert [store['pc'], load['pc']] == [table['e8'], table['e8l']], memory
+        assert all(r['mem_valid'] and not r['trap'] and r['mem_addr'] == 0x80010040
+                   for _, r in memory), memory
+        assert store['mem_write'] and store['mem_wdata'] == 0x5a5a, store
+        assert not load['mem_write'] and load['mem_rdata'] == 0x5a5a, load
+        branch_traps = [i for i, r in enumerate(records)
+                        if r['pc'] == table['e8b'] and r['trap']]
+        assert len(branch_traps) == 1 and memory[-1][0] < branch_traps[0], branch_traps
     trap_cycles = [(hex(r['pc']), hex(r['trap_cause']), c)
                    for r, c in zip(records, cycles) if r['trap']]
     return oracle, table, dict(name=name, cycles=cycles[-1], retired=len(records),
