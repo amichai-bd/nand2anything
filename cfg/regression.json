@@ -5554,6 +5554,19 @@
         "recipe_sha256": "53f3295dc53933b88eed216bd93f6fedce0b47a6a98fce47fbd7306f2619844f",
         "revision": "f3b99723477c01e88fc346ab1c26b23f5a9c8d42"
       }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_sim_showcase_render.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_sim_showcase_render.py",
+        "run_id": "cd51f679a2d84638ba7092de05a0cee2",
+        "elapsed": 0.26258935400255723,
+        "result": "PASS",
+        "recipe_sha256": "7911570633f5f621d89ad01e5eae5ea2031ce7c184f9c32648c30502d7a3295a",
+        "revision": "7451223af673686440058cdda12d386a8137ee40",
+        "profile": "n2l-python313-grokbox-v1",
+        "cache": "clean"
+      }
     }
   }
 }

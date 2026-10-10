@@ -49,6 +49,25 @@ photograph**. The loop uses 1000 ms editorial samples, not measured FPS.
 These are recorded-build captures; Linux's current supported board is
 [DE2-115](wiki/project/architecture.md#nand2linux-board).
 
+**Linux · Verilator simulation (not board evidence):** animated terminal
+captures of [OpenSBI banner](wiki/showcase/nand2linux/simulation/boot-banner.svg),
+[Linux boot](wiki/showcase/nand2linux/simulation/linux-boot.svg),
+[`pwd`](wiki/showcase/nand2linux/simulation/pwd.svg),
+[`echo`](wiki/showcase/nand2linux/simulation/echo.svg),
+[`top`](wiki/showcase/nand2linux/simulation/top.svg) and
+[`donut`](wiki/showcase/nand2linux/simulation/donut.svg) from RTL simulation
+with SDRAM preload (boot-ROM loader skipped), a fast SDRAM model and
+time-compressed playback — [shortcuts and recipe](wiki/showcase/nand2linux/simulation/README.md).
+
+<img src="wiki/showcase/nand2linux/simulation/donut.gif" width="640" alt="Time-compressed Verilator simulation of the nand2linux donut demo over UART">
+
+GIF versions: [boot](wiki/showcase/nand2linux/simulation/boot-banner.gif) ·
+[Linux](wiki/showcase/nand2linux/simulation/linux-boot.gif) ·
+[pwd](wiki/showcase/nand2linux/simulation/pwd.gif) ·
+[echo](wiki/showcase/nand2linux/simulation/echo.gif) ·
+[top](wiki/showcase/nand2linux/simulation/top.gif) ·
+[donut](wiki/showcase/nand2linux/simulation/donut.gif)
+
 ### Tetris · emulator screen-memory simulation
 
 <a href="wiki/showcase/tetris/README.md"><img src="wiki/showcase/tetris/sampled.gif" width="512" alt="Three Hack emulator screen-memory samples of the original Tetris program: spawn, gravity drop and left move"></a>

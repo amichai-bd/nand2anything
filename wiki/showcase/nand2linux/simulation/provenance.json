@@ -1,0 +1,156 @@
+{
+ "evidence_class": "Verilator RTL simulation (n2l_halt_fixture, SDRAM_FAST=1, 25 MHz), UART transcript; not board evidence",
+ "shortcuts": [
+  "SDRAM preload via fixture image_load (boot-ROM loader skipped)",
+  "fast SDRAM model",
+  "donut in external initramfs at 0x83000000 via DTB /chosen linux,initrd-*",
+  "scripted UART input",
+  "time-compressed editorial playback"
+ ],
+ "runs": {
+  "test-run1": {
+   "wall_seconds": 6256.6,
+   "stages": [
+    "boot-banner",
+    "linux-boot"
+   ],
+   "provenance": {
+    "base_memory_sha256": "d7feb1e8040f4a7ad4ad3e399a0c02d5b3b5a599e3c928df0d59ad1e820732d7",
+    "base_manifest_sha256": "4e8c2849c7b551360436df5e89d0f4d68f27ccadcdfe1b940e2f6eabab18c1f8",
+    "donut_padded_sha256": "b86321b90ee7e307364d27a9509d2f6fbd71f6cd8b788199521327b93a27467d",
+    "donut_elf_bytes": 21680,
+    "donut_phys": "0x80100000",
+    "merged_memory_sha256": "0e9b641d248f34ab1301b56734d9b4f2eebdabb7db8987be12ce2c6279435e66"
+   },
+   "note": "pwd/echo/top from this run superseded by test-paced (unpaced typing dropped 3 echo bytes)"
+  },
+  "test-donut": {
+   "wall_seconds": 8946.6,
+   "stages": [
+    "donut"
+   ],
+   "note": "same base image plus initrd; boot repeated, only donut step run",
+   "provenance": {
+    "base_memory_sha256": "d7feb1e8040f4a7ad4ad3e399a0c02d5b3b5a599e3c928df0d59ad1e820732d7",
+    "base_manifest_sha256": "4e8c2849c7b551360436df5e89d0f4d68f27ccadcdfe1b940e2f6eabab18c1f8",
+    "donut_elf_sha256": "14bd1889ce3257651374cbe516f937fc4a76a42cc9ab41332d96b91703810cab",
+    "donut_elf_bytes": 21680,
+    "initrd_phys": "0x83000000",
+    "initrd_bytes": 22528,
+    "patched_dtb_sha256": "862428c9dcb5e032148c3f93550a2a8f415c396d4b0169a885b2ba54fd1d4bb8",
+    "merged_memory_sha256": "5b7b16d9ca60bfdf54f01fc9c8ab59766054d30500738de9be34a865ba4061e6"
+   },
+   "guest_sha256_usr_bin_donut": "14bd1889ce3257651374cbe516f937fc4a76a42cc9ab41332d96b91703810cab",
+   "donut_frames_distinct": 4
+  },
+  "test-paced": {
+   "wall_seconds": 8881.0,
+   "stages": [
+    "pwd",
+    "echo",
+    "top"
+   ],
+   "note": "same base image plus initrd; typing waits for echo-back of each byte plus 20k idle cycles",
+   "provenance": {
+    "base_memory_sha256": "d7feb1e8040f4a7ad4ad3e399a0c02d5b3b5a599e3c928df0d59ad1e820732d7",
+    "base_manifest_sha256": "4e8c2849c7b551360436df5e89d0f4d68f27ccadcdfe1b940e2f6eabab18c1f8",
+    "donut_elf_sha256": "14bd1889ce3257651374cbe516f937fc4a76a42cc9ab41332d96b91703810cab",
+    "donut_elf_bytes": 21680,
+    "initrd_phys": "0x83000000",
+    "initrd_bytes": 22528,
+    "patched_dtb_sha256": "862428c9dcb5e032148c3f93550a2a8f415c396d4b0169a885b2ba54fd1d4bb8",
+    "merged_memory_sha256": "89c304017f0cc6a660c3239760d9767f83c73644ceee85c5af14aaa3655879bc"
+   }
+  }
+ },
+ "verilator": "5.052",
+ "stages": [
+  {
+   "stage": "boot-banner",
+   "run": "test-run1",
+   "bytes": 2102,
+   "cycles": [
+    1758723,
+    7071858
+   ],
+   "simulated_seconds": 0.213,
+   "frames": 19,
+   "svg_bytes": 30448,
+   "gif_bytes": 38668
+  },
+  {
+   "stage": "linux-boot",
+   "run": "test-run1",
+   "bytes": 4927,
+   "cycles": [
+    7072421,
+    99099683
+   ],
+   "simulated_seconds": 3.681,
+   "frames": 31,
+   "svg_bytes": 65432,
+   "gif_bytes": 92709
+  },
+  {
+   "stage": "pwd",
+   "run": "test-paced",
+   "bytes": 41,
+   "cycles": [
+    99892934,
+    103801867
+   ],
+   "simulated_seconds": 0.156,
+   "frames": 7,
+   "svg_bytes": 2231,
+   "gif_bytes": 12384
+  },
+  {
+   "stage": "echo",
+   "run": "test-paced",
+   "bytes": 163,
+   "cycles": [
+    104074023,
+    117969267
+   ],
+   "simulated_seconds": 0.556,
+   "frames": 7,
+   "svg_bytes": 3032,
+   "gif_bytes": 16851
+  },
+  {
+   "stage": "top",
+   "run": "test-paced",
+   "bytes": 1488,
+   "cycles": [
+    118320378,
+    140451903
+   ],
+   "simulated_seconds": 0.885,
+   "frames": 16,
+   "svg_bytes": 23948,
+   "gif_bytes": 42867
+  },
+  {
+   "stage": "donut",
+   "run": "test-donut",
+   "bytes": 10057,
+   "cycles": [
+    99975996,
+    172699993
+   ],
+   "simulated_seconds": 2.909,
+   "frames": 41,
+   "svg_bytes": 47561,
+   "gif_bytes": 55099
+  }
+ ],
+ "known_defects": [],
+ "gif": {
+  "rasteriser": "cairosvg",
+  "palette_colors": 4,
+  "total_bytes": 258578
+ },
+ "fixed_defects": [
+  "run1 echo: unpaced injector overran UART RX (\"SoC s\" -> \"oC\"); fixed by echo-paced typing in test-paced"
+ ]
+}
