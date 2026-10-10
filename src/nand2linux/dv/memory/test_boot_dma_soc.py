@@ -261,24 +261,29 @@ async def boot_dma_soc_first_retire(dut):
         while not int(dut.dma_drained.value):
             await step()
         # Keep fetching new lines beyond the cache initialization sweep.
-        # A single-line loop reaches its first miss before cold_ready in the
-        # fast profile, when the supervisor intentionally refuses requests.
-        if int(os.environ['DV_CLOCK_HZ']) == 25_000_000:
-            nop_line = sum(0x13 << (32 * i) for i in range(4))
-            for address in range(0, 1024, 16):
-                await FallingEdge(dut.clk)
-                dut.dma_req_valid.value = 1
-                dut.dma_req_write.value = 1
-                dut.dma_req_address.value = address
-                dut.dma_req_data.value = nop_line
-                await Timer(1, unit='ns')
-                while not int(dut.dma_req_ready.value):
-                    await step()
+        # The cache tag sweeps start only at CPU release and cold_ready
+        # (platform_ready) waits for both of them, so a single-line loop makes
+        # its only fetch misses while the supervisor intentionally refuses
+        # requests. That holds in both profiles: the ratio1 loop misses about
+        # 5 and 20 cycles after release, cold_ready rises about 256 cycles
+        # after release, and the loop never misses again. A 1 KiB NOP run
+        # (no loads or stores) keeps instruction-fetch misses, the only SDRAM
+        # traffic, outstanding past cold_ready.
+        nop_line = sum(0x13 << (32 * i) for i in range(4))
+        for address in range(0, 1024, 16):
+            await FallingEdge(dut.clk)
+            dut.dma_req_valid.value = 1
+            dut.dma_req_write.value = 1
+            dut.dma_req_address.value = address
+            dut.dma_req_data.value = nop_line
+            await Timer(1, unit='ns')
+            while not int(dut.dma_req_ready.value):
                 await step()
-                await FallingEdge(dut.clk)
-                dut.dma_req_valid.value = 0
-                while not int(dut.dma_drained.value):
-                    await step()
+            await step()
+            await FallingEdge(dut.clk)
+            dut.dma_req_valid.value = 0
+            while not int(dut.dma_drained.value):
+                await step()
         await FallingEdge(dut.clk)
         dut.verified_release.value = 1
         await step()

@@ -900,7 +900,11 @@ The same composed SoC fixture stalls SDRAM readiness after another safe reset
 until `RELEASE_WAIT` faults, then restores readiness and presents a release
 pulse. The sticky fault must keep the CPU held without another retirement.
 After a new cold epoch, the fixture offers a warm request while a real CPU
-fetch is pending and holds the producer-drain witness low. Its pre-commit
+fetch is pending and holds the producer-drain witness low. Cache tag sweeps
+start only at CPU release and `platform_ready` waits for them, so in both the
+12.5 MHz ratio1 and 25 MHz profiles DMA first loads a 1 KiB NOP run. Fetch
+misses then continue past `platform_ready`, and the request is offered only on
+a sample where both the CPU SDRAM request and `platform_ready` are high. Its pre-commit
 timeout must leave SDRAM with the CPU owner and refuse DMA admission.
 `n2l_boot_dma_core_reset` closes the separate core-store/boot-UART boundary:
 four instructions fetched from DMA-written SDRAM construct the exact reset key
