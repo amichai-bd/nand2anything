@@ -1,0 +1,54 @@
+[
+ {
+  "slug": "max-pirate",
+  "name": "Max Pirate",
+  "author": "Marcel Wehrstedt",
+  "license": "MIT",
+  "credits": "GB Oracles artwork by GibbonGL; audio by beatscribe"
+ },
+ {
+  "slug": "square-fall",
+  "name": "Square Fall",
+  "author": "bjorn_nah (Bjorn)",
+  "license": "MIT",
+  "credits": ""
+ },
+ {
+  "slug": "unstoppable-knight",
+  "name": "Unstoppable Knight",
+  "author": "Rafagars (Rafael Garcia)",
+  "license": "MIT",
+  "credits": "includes an edited Twilight Drive track"
+ },
+ {
+  "slug": "libbet",
+  "name": "Libbet and the Magic Floor",
+  "author": "Damian Yerrick (pinobatch)",
+  "license": "Zlib",
+  "credits": "",
+  "gallery_step": "release"
+ },
+ {
+  "slug": "alien-invasion",
+  "name": "Alien Invasion",
+  "author": "NiliusJulius",
+  "license": "GPL-3.0-only",
+  "credits": ""
+ },
+ {
+  "slug": "airaki",
+  "name": "Airaki",
+  "author": "furrtek",
+  "license": "GPL-3.0-or-later",
+  "credits": "",
+  "gallery_step": "release"
+ },
+ {
+  "slug": "gb-wordyl",
+  "name": "GB Wordyl 0.85",
+  "author": "bbbbbr",
+  "license": "GPL-3.0-only",
+  "credits": "",
+  "gallery_step": "release"
+ }
+]

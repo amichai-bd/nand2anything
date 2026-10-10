@@ -69,3 +69,10 @@ fragment and the SDC; `cfg/n2m_quartus.json` owns the pins and the Quartus
 source list, `tools/n2m_quartus.py` and `tools/n2m_board.py` build, program,
 load images and send joypad keys, and `dv/fpga/` holds the board smoke
 ([FPGA HAS](../../wiki/src/nand2mario/fpga/HAS.md)).
+
+## Audio (APU)
+
+`rtl/audio/n2m_apu.sv` implements the full DMG sound register behaviour
+(power control, channel status, length counters, wave RAM) but produces **no
+audio output**: the system is silent by design, so simulation captures and
+board runs have no sound.

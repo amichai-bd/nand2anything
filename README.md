@@ -77,25 +77,55 @@ power-on, title, Start, then Right held with A jumps. The GIF holds 319
 frames, every second captured frame (0, 2, ..., 636), at about 33.4 ms each
 (3/3/4 cs delays, 10.66 s total), which is real-time speed; DMG palette, 2x scale.
 The DMG boot ROM is not modelled, so there is no Nintendo logo scroll; the
-cartridge starts at 0x0100. Not a board capture.
+cartridge starts at 0x0100. Not a board capture. **No sound:** the APU is
+silent (full register behaviour, no audio output), so the GIF has no audio
+by design. Recorded at commit `6554b95`
+([#439](https://github.com/amichai-bd/nand2anything/pull/439)); the capture
+needs the owner's private ROM and is not reproducible from a public checkout.
 
 > **Private repository only.** Super Mario Land is proprietary Nintendo
 > content from the owner's own cartridge
 > ([notice](src/nand2mario/sw/roms/private/README.md)). Remove this section,
 > its media and the ROM, and purge them from history, before any public release.
 
-### Mario · hardware capture pending
+### Mario · pinned homebrew games, Verilator system simulation
 
-The Game Boy platform's verified screen-readout work is tracked in
+<a href="wiki/showcase/nand2mario/README.md"><img src="wiki/showcase/nand2mario/games-title-strip.png" width="640" alt="Title screens of Max Pirate, Square Fall and Unstoppable Knight rendered by the nand2mario Game Boy RTL in Verilator simulation"></a>
+
+<a href="wiki/showcase/nand2mario/README.md"><img src="wiki/showcase/nand2mario/max-pirate.gif" width="213" alt="Max Pirate simulation samples"></a> <a href="wiki/showcase/nand2mario/README.md"><img src="wiki/showcase/nand2mario/square-fall.gif" width="213" alt="Square Fall simulation samples"></a> <a href="wiki/showcase/nand2mario/README.md"><img src="wiki/showcase/nand2mario/unstoppable-knight.gif" width="213" alt="Unstoppable Knight simulation samples"></a>
+
+<a href="wiki/showcase/nand2mario/README.md#games-gallery-all-pinned-rom-only-homebrew"><img src="wiki/showcase/nand2mario/games-gallery.png" width="640" alt="Gallery of seven homebrew games rendered by n2m_system in Verilator simulation"></a>
+
+[Capture recipe, credits and licences](wiki/showcase/nand2mario/README.md) ·
+[Recorded source and provenance](wiki/showcase/nand2mario/provenance.json)
+
+Seven pinned homebrew games (three #395-qualified, four showcase-only runs; per-game
+status, licences and credits in the [showcase page](wiki/showcase/nand2mario/README.md))
+rendered by the full `n2m_system` RTL in **Verilator simulation**, sampled at scripted input steps. The loops use
+1000 ms editorial samples, not measured FPS, and are **not board captures**;
+physical board capture is still pending in
 [#356](https://github.com/amichai-bd/nand2anything/issues/356).
-A real PNG/GIF pair will join this gallery when acquisition and independent
-review are complete. See the [current project checkpoint](src/nand2mario/README.md).
+See the [current project checkpoint](src/nand2mario/README.md).
+
+<a href="wiki/src/nand2mario/rtl-diagram/README.md"><img src="wiki/showcase/nand2mario/system-hierarchy.svg" width="720" alt="n2m_system elaborated RTL instance hierarchy generated from the tools/rtl_diagram system profile"></a>
+
+The block diagram is the Verilator-elaborated `n2m_system` instance hierarchy
+from the published [RTL diagram](wiki/src/nand2mario/rtl-diagram/README.md)
+(containment only, no invented connections).
+
+<a href="wiki/showcase/nand2mario/regress-level0-summary.json"><img src="wiki/showcase/nand2mario/build-and-tests.svg" width="720" alt="Animated replay of a real nand2mario level0 regression run: 44 of 44 entries passed"></a>
+
+A compressed replay of one recorded `regress.py run --area mario --level level0`
+on the agent box at commit `7c99f77` (44/44 PASS; diagram freshness restored on main by
+[#457](https://github.com/amichai-bd/nand2anything/pull/457)); the [raw summary](wiki/showcase/nand2mario/regress-level0-summary.json)
+is the record.
 
 Each demonstration identifies its recorded revision in the linked provenance;
 it does not automatically qualify today's source. The
 [screen showcase](wiki/showcase/README.md) owns acquisition limits and notices.
-Fresh hardware captures and the completed four-project gallery remain tracked
-in [#358](https://github.com/amichai-bd/nand2anything/issues/358).
+Fresh physical-board captures (Mario: [#356](https://github.com/amichai-bd/nand2anything/issues/356))
+and the remaining gallery work are tracked in
+[#358](https://github.com/amichai-bd/nand2anything/issues/358).
 
 ## Pick a destination
 
@@ -103,18 +133,39 @@ These projects have different architectures and different levels of maturity.
 They are not five configurations of one CPU, and the name does not require
 every gate to be built literally from NAND primitives.
 
-| Project | What it builds | Current checkpoint and limits |
-| --- | --- | --- |
-| [nand2tetris](src/nand2tetris/README.md) | Hack CPU/computer, Python Jack compiler → VM translator → assembler, minimal Jack OS, and Tetris. | Emulator and RTL simulation coverage; a revision-qualified [DE2-115 physical Tetris run](wiki/src/nand2tetris/fpga/DE2-115.md). Physical keyboard input remains unproven. |
-| [nand2mario](src/nand2mario/README.md) | Game Boy-compatible LR35902 CPU, cartridge banking, PPU, DMA, timer, joypad, SDRAM, and VGA. Not RISC-V. | Original-program and subsystem simulation, including UART-loaded SDRAM cartridge boot. Board integration exists; composed gameplay and physical-board acceptance are not established. |
-| [nand2doom](src/nand2doom/README.md) | Cached RV32IM machine-mode platform, SDRAM, indexed framebuffer/VGA, and bare-metal Doom. No MMU or Linux. | Integrated simulation and [physical display evidence](wiki/showcase/doom/README.md) for recorded builds, not a blanket current-head hardware or performance claim. |
-| [nand2linux](src/nand2linux/README.md) | RV32IMA CPU with M/S/U privilege, Sv32 MMU, I/D TLBs and caches, SDRAM, OpenSBI, and Linux. | Recorded [physical Linux boot and console captures](wiki/showcase/nand2linux/README.md). Those captures are from the earlier DE10-Lite deployment; the [current supported board is DE2-115 only](wiki/project/architecture.md#nand2linux-board). Boot does not prove every peripheral or physical keyboard input. |
-| [nand2fabric](wiki/src/nand2fabric/README.md) | Multiple RISC-V processors communicating through a router mesh. | Architectural destination only: no implemented mesh or distributed-computation result is claimed. |
+| Project | What it builds | Current checkpoint and limits | Board |
+| --- | --- | --- | --- |
+| [nand2tetris](src/nand2tetris/README.md) | Hack CPU/computer, Python Jack compiler → VM translator → assembler, minimal Jack OS, and Tetris. | Emulator and RTL simulation coverage; a revision-qualified [DE2-115 physical Tetris run](wiki/src/nand2tetris/fpga/DE2-115.md). Physical keyboard input remains unproven. | DE2-115 |
+| [nand2mario](src/nand2mario/README.md) | Game Boy-compatible LR35902 CPU, cartridge banking, PPU, DMA, timer, joypad, silent APU (full register behaviour, no audio output), SDRAM, and VGA. Not RISC-V. | Composed gameplay demonstrated in Verilator RTL simulation (SML, pinned games); physical-board acceptance not established. | DE10-Lite (DE2-115 pending [#397](https://github.com/amichai-bd/nand2anything/pull/397)) |
+| [nand2doom](src/nand2doom/README.md) | Cached RV32IM machine-mode platform, SDRAM, indexed framebuffer/VGA, and bare-metal Doom. No MMU or Linux. | Integrated simulation and [physical display evidence](wiki/showcase/doom/README.md) for recorded builds, not a blanket current-head hardware or performance claim. | DE10-Lite |
+| [nand2linux](src/nand2linux/README.md) | RV32IMA CPU with M/S/U privilege, Sv32 MMU, I/D TLBs and caches, SDRAM, OpenSBI, and Linux. | Recorded [physical Linux boot and console captures](wiki/showcase/nand2linux/README.md). Those captures are from the earlier DE10-Lite deployment; the [current supported board is DE2-115 only](wiki/project/architecture.md#nand2linux-board). Boot does not prove every peripheral or physical keyboard input. | DE2-115 |
+| [nand2fabric](wiki/src/nand2fabric/README.md) | Multiple RISC-V processors communicating through a router mesh. | Architectural destination only: no implemented mesh or distributed-computation result is claimed. | none (architectural) |
 
 The [canonical architecture overview](wiki/project/architecture.md) owns the
 full status, board profiles, and remaining acceptance boundaries. Historical
 captures demonstrate their recorded revisions, not an automatic qualification
 of today's source.
+
+### nand2mario quick-start
+
+All of these run in Verilator on the host; no board or Quartus is needed.
+
+```sh
+# every level0 Mario entry (unit, subsystem and diagram checks; ~35 s on the agent box)
+python3 tools/build/regress.py run --area mario --level level0
+# one full-system program test
+python3 tools/build/build.py test n2m_system
+# re-render the showcase images from game-qualification results
+python3 -B src/nand2mario/tools/sim_showcase_render.py --catalog wiki/showcase/nand2mario/catalog.json \
+  --results <qualification workdir>/results --output wiki/showcase/nand2mario --source-commit <sha>
+```
+
+The pinned-game runner (`src/nand2mario/tools/game_qualification.py run <game>`)
+lands with [#395](https://github.com/amichai-bd/nand2anything/issues/395).
+Compatibility: ROM-only and MBC1 cartridges; Super Mario Land (MBC1) runs in
+simulation but needs the owner's private ROM; Mooneye/SameBoy conformance is in
+progress ([#441](https://github.com/amichai-bd/nand2anything/issues/441)); the
+DMG boot ROM is not modelled (cartridges start at 0x0100); the APU is silent.
 
 ## How the pieces fit
 

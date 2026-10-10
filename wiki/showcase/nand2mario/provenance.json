@@ -1,0 +1,329 @@
+{
+  "schema_version": 1,
+  "label": "Verilator n2m_system simulation frame capture; not a physical board or VGA capture",
+  "source_commit": "20972c0 (#395 branch); extra games via showcase-only scenario with title-hash check skipped",
+  "seed": 42,
+  "scale": "2x nearest-neighbour from 160x144 4-shade grayscale",
+  "playback": "5 input-step samples per game (title/start/release/play/right), 1000 ms each, identical consecutive samples merged; editorial samples, not measured FPS",
+  "pillow_version": "12.3.0",
+  "games": [
+    {
+      "game": "Max Pirate",
+      "author": "Marcel Wehrstedt",
+      "license": "MIT",
+      "upstream_credits": "GB Oracles artwork by GibbonGL; audio by beatscribe",
+      "rom_sha256": "ade748a976cc87d382cf538daf441a3545c324c81d5fcda1f89ec0511b227d7a",
+      "gif": "max-pirate.gif",
+      "gif_sha256": "6677d8d27496f017b6c060e9f9820e5cdf6b6407c6d93ec9d593b8c7a2c38187",
+      "frames": [
+        {
+          "png": "max-pirate-title.png",
+          "step": "title",
+          "source_png_sha256": "e760435f503dadb5b92a343e9c69e6dd00a34625bff96f7931c7a11f74a7c458",
+          "sha256": "4a0d6fc885b1c77bb14d9e941feb7558756b83f26e7a261aea28ed2c27210b84"
+        },
+        {
+          "png": "max-pirate-start.png",
+          "step": "start",
+          "source_png_sha256": "afbe7487cdf5cd73bfee3f1202672a6e6322eb862ffde51b7f07944abcb7da3e",
+          "sha256": "d192a3965e6f6a46e63cc1ecab2564cdbc1a6bed16d18984d116e61f21c03036"
+        },
+        {
+          "png": "max-pirate-release.png",
+          "step": "release",
+          "source_png_sha256": "e310618c26c885bc28cc43a2a97d39ee7532c2d6e6a0dcb2835e58d9c974f5b3",
+          "sha256": "a783add1d32da9fc86dedd445e77f71916e1107fb604d7e18df21747f8b947c6"
+        },
+        {
+          "png": "max-pirate-play.png",
+          "step": "play",
+          "source_png_sha256": "a1a3066022302702d0025e8864163390bac98ea11ff7373eb65dbd43765fff8b",
+          "sha256": "03cc601190828c4a9380c3e41b0dee29736023c84efadecf34ac45500ce9e8c9"
+        },
+        {
+          "png": "max-pirate-right.png",
+          "step": "right",
+          "source_png_sha256": "25567f507162715600f0a08a24e636758016c2acf6da3b7e754ca92f5209ea89",
+          "sha256": "325e56d366e59b9f9924798aecc9b7f86a6e932a12c6a1a32e12bb431648490e"
+        }
+      ]
+    },
+    {
+      "game": "Square Fall",
+      "author": "bjorn_nah (Bjorn)",
+      "license": "MIT",
+      "upstream_credits": "",
+      "rom_sha256": "ef69e75e1b9bb5fa021214dae68488c17fdccd817496f7a3d93e6054b8793d9b",
+      "gif": "square-fall.gif",
+      "gif_sha256": "6170d3cc0cc99f346e372a6cfc558371db06fc8e4e0bf675d4a5d3ea8da6e63f",
+      "frames": [
+        {
+          "png": "square-fall-title.png",
+          "step": "title",
+          "source_png_sha256": "5c0a49bcf1834433012f66db3224fc4546fcc6fc638556834867064791453bc1",
+          "sha256": "10ae42b1ca8d9b2c015f625c14eaba956a87321c37f311ac800ba39e098ba1b8"
+        },
+        {
+          "png": "square-fall-start.png",
+          "step": "start",
+          "source_png_sha256": "b52fe7867ae850e35fd3dc958f3a211e79320cf24dbbed9f5ce7303da19de8ab",
+          "sha256": "255e7821985fb2a2dc1d23e8ffaf9d2a3d9eaae80f91b8d8630ee56fdf7cbd84"
+        },
+        {
+          "png": "square-fall-release.png",
+          "step": "release",
+          "source_png_sha256": "1089c124997921436cf3109dfa40632a0baca56c125b3930ae36c073f33300a0",
+          "sha256": "a0cf76fd17ad72d28948afbd3adf90ef2c581f832d4b833e57c37e288f55d569"
+        },
+        {
+          "png": "square-fall-play.png",
+          "step": "play",
+          "source_png_sha256": "215006f52f11521d89ca6c1b335d48cbaa54a262e8e256fddeb6cc0ca4cd2199",
+          "sha256": "da91cf2a41ceb1ca44e51ee122d80e19935e443b51fef5ca701581461270240d"
+        },
+        {
+          "png": "square-fall-right.png",
+          "step": "right",
+          "source_png_sha256": "1089c124997921436cf3109dfa40632a0baca56c125b3930ae36c073f33300a0",
+          "sha256": "a0cf76fd17ad72d28948afbd3adf90ef2c581f832d4b833e57c37e288f55d569"
+        }
+      ]
+    },
+    {
+      "game": "Unstoppable Knight",
+      "author": "Rafagars (Rafael Garcia)",
+      "license": "MIT",
+      "upstream_credits": "includes an edited Twilight Drive track",
+      "rom_sha256": "191c7fad34e643ab5f1083cd8f1a0582a4cef2bfee068bf36e18805f8bc40aaf",
+      "gif": "unstoppable-knight.gif",
+      "gif_sha256": "c16890cb3af5b1bee5951298fd33bb785ebf263bc2ee6b7f2058fc84a4676ed8",
+      "frames": [
+        {
+          "png": "unstoppable-knight-title.png",
+          "step": "title",
+          "source_png_sha256": "3f141738c00e7a63fde226a2d7eb9fa4e86acb908436fbb31e8a3dede4a29b36",
+          "sha256": "f20e4a34b758cc64e7127745531c0941f54466bf45e9757945b636e166f02678"
+        },
+        {
+          "png": "unstoppable-knight-start.png",
+          "step": "start",
+          "source_png_sha256": "3f141738c00e7a63fde226a2d7eb9fa4e86acb908436fbb31e8a3dede4a29b36",
+          "sha256": "f20e4a34b758cc64e7127745531c0941f54466bf45e9757945b636e166f02678"
+        },
+        {
+          "png": "unstoppable-knight-release.png",
+          "step": "release",
+          "source_png_sha256": "94590815a135522ddfcdecf58de487fbbd65527758722e8b79463a0dec31f04c",
+          "sha256": "b3c0f6ed4392259020adb88bf2b1c101bbdb2ec013810513da2364fc700e65a3"
+        },
+        {
+          "png": "unstoppable-knight-play.png",
+          "step": "play",
+          "source_png_sha256": "19286c704bf770c15b68c67c0a7119b4bb1af5357b4990831ece51da6c6a4d24",
+          "sha256": "4470d08bacf8cfe757d87fa4b66d3b772c00af4d253b592b41e0fd1c653b3543"
+        },
+        {
+          "png": "unstoppable-knight-right.png",
+          "step": "right",
+          "source_png_sha256": "19cf71c0532a9af5c07471c364d56bf6a60e16e44fb924ee4156c5f2a1dc547d",
+          "sha256": "82831a9aa0ea2e3a05ad56649c5c510af0c0b5bbb4eec9404eb5383f277f6bec"
+        }
+      ]
+    },
+    {
+      "game": "Libbet and the Magic Floor",
+      "author": "Damian Yerrick (pinobatch)",
+      "license": "Zlib",
+      "upstream_credits": "",
+      "rom_sha256": "3607412031c8287cf878299ce96e581e85b852dde703806343b95576fa3ff1a9",
+      "gif": "libbet.gif",
+      "gif_sha256": "c523719ba725a011130c646a29081ce86f169149283e611314455df1d8d76a51",
+      "frames": [
+        {
+          "png": "libbet-title.png",
+          "step": "title",
+          "source_png_sha256": "e310af0758183897f0563ff8c92f87d63a3adde795438fc74ff9765c2a15c12f",
+          "sha256": "fb7d772979e9d5faecf0e6a13836b01ab7a951ca836bdf0af36a3affb754abc2"
+        },
+        {
+          "png": "libbet-start.png",
+          "step": "start",
+          "source_png_sha256": "e310af0758183897f0563ff8c92f87d63a3adde795438fc74ff9765c2a15c12f",
+          "sha256": "fb7d772979e9d5faecf0e6a13836b01ab7a951ca836bdf0af36a3affb754abc2"
+        },
+        {
+          "png": "libbet-release.png",
+          "step": "release",
+          "source_png_sha256": "52f8eefc4f098a6247a9e6cae64068a6cb8a1f2b00563defe5bf8c2395785a1e",
+          "sha256": "82a3e2fa4f7ef26e9548f124dbabb833db34c2f6e3e79ce43b8ddc7cb5e4d345"
+        },
+        {
+          "png": "libbet-play.png",
+          "step": "play",
+          "source_png_sha256": "9e7815a1a8b90f8f62a9355ebe09a064338b172aef74792d70de012e95bb3985",
+          "sha256": "7f34d0f8b1d164c3f8e380b5fdee9d6c3b225805ef46428adacec1432b1a0dc6"
+        },
+        {
+          "png": "libbet-right.png",
+          "step": "right",
+          "source_png_sha256": "52f8eefc4f098a6247a9e6cae64068a6cb8a1f2b00563defe5bf8c2395785a1e",
+          "sha256": "82a3e2fa4f7ef26e9548f124dbabb833db34c2f6e3e79ce43b8ddc7cb5e4d345"
+        }
+      ]
+    },
+    {
+      "game": "Alien Invasion",
+      "author": "NiliusJulius",
+      "license": "GPL-3.0-only",
+      "upstream_credits": "",
+      "rom_sha256": "78cbb13080f587c108d8a18661db7d7b4a5c14c730f5bb86794a41132035fbf0",
+      "gif": "alien-invasion.gif",
+      "gif_sha256": "8bc4a05056975ee8a0f35ee20a52b00e3b168c8d8866e1d43d766a670b7311df",
+      "frames": [
+        {
+          "png": "alien-invasion-title.png",
+          "step": "title",
+          "source_png_sha256": "b232ad0645bcb2afeca64c51e0c61c8222316deb5851a577edf3f0d2a8555175",
+          "sha256": "d81e5972574f4058f603eff5535eeb7576363050f5e3596d8c5be2426248b7f9"
+        },
+        {
+          "png": "alien-invasion-start.png",
+          "step": "start",
+          "source_png_sha256": "b232ad0645bcb2afeca64c51e0c61c8222316deb5851a577edf3f0d2a8555175",
+          "sha256": "d81e5972574f4058f603eff5535eeb7576363050f5e3596d8c5be2426248b7f9"
+        },
+        {
+          "png": "alien-invasion-release.png",
+          "step": "release",
+          "source_png_sha256": "3418b9a1428aa32df8e4393e72732630cedb5e2dce9b0a02fd94e70fcbe50b53",
+          "sha256": "8e95515a3756f7796e09c5a17f798f426b804bc49fd0b092b327b60bd8837ccd"
+        },
+        {
+          "png": "alien-invasion-play.png",
+          "step": "play",
+          "source_png_sha256": "8445d6aa08eaf52a3613802e965cf766951464e5b59dd26c6eb298e6707c400d",
+          "sha256": "6c54a9785d7d1ba6996b1c20ada5644d5d2b56d313a4520be449bd1fd7f59d76"
+        },
+        {
+          "png": "alien-invasion-right.png",
+          "step": "right",
+          "source_png_sha256": "63f56f6506d905e9a172e284160a92dc2ed84d428da27a2fd1ba424ff1cf50cf",
+          "sha256": "b615a16d27ae4ba59115f8cff0a248155b44ba568ec5ed5ed8b46b77c7149643"
+        }
+      ]
+    },
+    {
+      "game": "Airaki",
+      "author": "furrtek",
+      "license": "GPL-3.0-or-later",
+      "upstream_credits": "",
+      "rom_sha256": "fd8fe6e023d9969935e05e7469c0f687f34a430d1a71fdeb5bb30183ce1ea2dd",
+      "gif": "airaki.gif",
+      "gif_sha256": "1d3dd7a6b0a56a8fbff7481f5fec63d64157070b68dd376eebe4862a90d79d61",
+      "frames": [
+        {
+          "png": "airaki-title.png",
+          "step": "title",
+          "source_png_sha256": "79f4ed706b759f9a7308caff115bc9571cf4ce2ed939d5b287185e06cd19723f",
+          "sha256": "7c4a7ed3f8f7a7b81dd0d7a17b009a37ae65746fe93243cbbfe7faad9db8ae66"
+        },
+        {
+          "png": "airaki-start.png",
+          "step": "start",
+          "source_png_sha256": "79f4ed706b759f9a7308caff115bc9571cf4ce2ed939d5b287185e06cd19723f",
+          "sha256": "7c4a7ed3f8f7a7b81dd0d7a17b009a37ae65746fe93243cbbfe7faad9db8ae66"
+        },
+        {
+          "png": "airaki-release.png",
+          "step": "release",
+          "source_png_sha256": "b325ec3a03082915f468a2cdfc85b1b8c8c66b30087d3e7b44a1950dace58b14",
+          "sha256": "46567a95c92a77003ee816374943878f57489bebfbb3f098116cfa04e62887f8"
+        },
+        {
+          "png": "airaki-play.png",
+          "step": "play",
+          "source_png_sha256": "79f4ed706b759f9a7308caff115bc9571cf4ce2ed939d5b287185e06cd19723f",
+          "sha256": "7c4a7ed3f8f7a7b81dd0d7a17b009a37ae65746fe93243cbbfe7faad9db8ae66"
+        },
+        {
+          "png": "airaki-right.png",
+          "step": "right",
+          "source_png_sha256": "79f4ed706b759f9a7308caff115bc9571cf4ce2ed939d5b287185e06cd19723f",
+          "sha256": "7c4a7ed3f8f7a7b81dd0d7a17b009a37ae65746fe93243cbbfe7faad9db8ae66"
+        }
+      ]
+    },
+    {
+      "game": "GB Wordyl 0.85",
+      "author": "bbbbbr",
+      "license": "GPL-3.0-only",
+      "upstream_credits": "",
+      "rom_sha256": "acc12e3e920e0c432606846da60a5ca9bba21f8012304e8de4a26f88273d14de",
+      "gif": "gb-wordyl.gif",
+      "gif_sha256": "a28dab841a0bab0815a08c72779b1996b7fd0ae663b257584aa0826b22bbee11",
+      "frames": [
+        {
+          "png": "gb-wordyl-title.png",
+          "step": "title",
+          "source_png_sha256": "ac7c9d2d71562a025fc770bf70609fec3e5750a9059bd430f50dac54576a4b18",
+          "sha256": "38807573490447c3bf881d3d4141e3294e7271d19b6b3c981308dee7117fbcd2"
+        },
+        {
+          "png": "gb-wordyl-start.png",
+          "step": "start",
+          "source_png_sha256": "3221a02cdef3d8a1963ab1a6d51e4f9590fcc8c9b576d877c23fe6ea7c56e141",
+          "sha256": "e12ffe20bc19891ce9d2359ee795124e85bd20689c2fd03f14b86dcd01845078"
+        },
+        {
+          "png": "gb-wordyl-release.png",
+          "step": "release",
+          "source_png_sha256": "eb0e4ffda7f01c6ada5a534ab37788ea8458f32770afd56cb87568e35de23016",
+          "sha256": "2b48445c0cbd8c4a48b9ec63d36f21d2f35eb5b6b025d3072721ae02fd7b81f4"
+        },
+        {
+          "png": "gb-wordyl-play.png",
+          "step": "play",
+          "source_png_sha256": "aedd44660d6ae4b947257a20a3430b8aeacb4581b6bb7596cb5e597cb8b568ed",
+          "sha256": "2ea02f174b8f987be37efa52cb074a5cee8efa724f3b8f81ef24a399b74e2395"
+        },
+        {
+          "png": "gb-wordyl-right.png",
+          "step": "right",
+          "source_png_sha256": "eb0e4ffda7f01c6ada5a534ab37788ea8458f32770afd56cb87568e35de23016",
+          "sha256": "2b48445c0cbd8c4a48b9ec63d36f21d2f35eb5b6b025d3072721ae02fd7b81f4"
+        }
+      ]
+    }
+  ],
+  "title_strip": {
+    "png": "games-title-strip.png",
+    "games": [
+      "Max Pirate",
+      "Square Fall",
+      "Unstoppable Knight"
+    ],
+    "sha256": "9b5da856dabc47466a8b8dd6f80b5f2f59cc0808cd1a00c6b255b822dd3484bf"
+  },
+  "gallery": {
+    "png": "games-gallery.png",
+    "steps": {
+      "Max Pirate": "play",
+      "Square Fall": "play",
+      "Unstoppable Knight": "play",
+      "Libbet and the Magic Floor": "release",
+      "Alien Invasion": "play",
+      "Airaki": "release",
+      "GB Wordyl 0.85": "release"
+    },
+    "games": [
+      "Max Pirate",
+      "Square Fall",
+      "Unstoppable Knight",
+      "Libbet and the Magic Floor",
+      "Alien Invasion",
+      "Airaki",
+      "GB Wordyl 0.85"
+    ],
+    "sha256": "3a72751ebbc395c696eecf48098247babb6d3a4f59afd22dc6ae7dd39124a4ab"
+  }
+}
