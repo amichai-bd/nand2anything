@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# CI demo: a single-project module change (throwaway).
 """Expand a locally built 32 KiB direct-entry image into a multi-bank MBC1
 cartridge image for the n2m_system cartridge test.
 
