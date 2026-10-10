@@ -1,5 +1,6 @@
-// Frame and control-register constants of the c2c chip-to-chip experiment,
-// owned by wiki/src/nand2playground/c2c/HAS.md.
+// Frame and control-register constants and the node state type of the c2c
+// chip-to-chip experiment, owned by wiki/src/nand2playground/c2c/HAS.md. The
+// link's own state type is in the type-only n2p_c2c_types_pkg.
 package n2p_c2c_pkg;
     // Command byte: [7:6] hops, [5:2] reserved (zero), [1:0] operation.
     localparam logic [1:0] OP_CR_WRITE  = 2'd0;
@@ -26,4 +27,23 @@ package n2p_c2c_pkg;
     localparam logic [15:0] CR_MEM_WORDS = 16'd8;
 
     localparam logic [15:0] ID_MAGIC = 16'hc2c0;
+    // n2p_c2c_node transaction engine.
+    typedef enum logic [3:0] {
+        E_IDLE,
+        E_COUNT,
+        E_ADDR0,
+        E_ADDR1,
+        E_DECODE,
+        E_DRAIN,
+        E_RESP,
+        E_WRITE,
+        E_RD_STATUS,
+        E_RD_ISSUE,
+        E_RD_LATCH,
+        E_RD_SEND,
+        E_F_HDR,
+        E_F_DATA,
+        E_F_STATUS,
+        E_F_RDATA
+    } node_state_t;
 endpackage

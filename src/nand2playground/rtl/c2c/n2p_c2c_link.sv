@@ -41,14 +41,10 @@ module n2p_c2c_link #(
     input  logic [3:0] c2c_rx_d_i,
     input  logic       c2c_tx_ack_i
 );
+    import n2p_c2c_types_pkg::*;
+
     localparam int unsigned COUNT_W = $clog2(UP_DELAY + 1);
     localparam logic [COUNT_W-1:0] COUNT_LAST = COUNT_W'(UP_DELAY);
-
-    typedef enum logic [1:0] {
-        TX_IDLE,
-        TX_SETUP,
-        TX_WAIT
-    } tx_state_t;
 
     logic               peer_ready_n_sync;
     logic               rx_req_sync;
@@ -61,7 +57,7 @@ module n2p_c2c_link #(
     logic               ready_n_q, ready_n_d;
     logic               link_up_q, link_up_d;
 
-    tx_state_t          tx_state_q, tx_state_d;
+    link_tx_state_t     tx_state_q, tx_state_d;
     logic               tx_req_q, tx_req_d;
     logic [3:0]         tx_d_q, tx_d_d;
     logic [3:0]         tx_high_q, tx_high_d;
@@ -91,12 +87,16 @@ module n2p_c2c_link #(
         .clk_i(clk), .reset_i(rst), .async_i(c2c_tx_ack_i),
         .sync_o(tx_ack_sync)
     );
-    for (genvar i = 0; i < 4; i++) begin : g_data_sync
+    genvar i;
+    generate
+    for (i = 0; i < 4; i = i + 1) begin : g_data_sync
         n2a_cdc_bit_sync #(.STAGES(2), .RESET_VALUE(1'b0)) u_sync (
             .clk_i(clk), .reset_i(rst), .async_i(c2c_rx_d_i[i]),
             .sync_o(rx_d_sync[i])
         );
     end
+
+    endgenerate
 
     // Local READY_N stays high for UP_DELAY cycles after every reset so a
     // short reset is still long enough for the peer to observe.

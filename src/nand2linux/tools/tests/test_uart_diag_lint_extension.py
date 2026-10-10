@@ -87,7 +87,13 @@ CONTROL_TARGETS = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': ('n2l_vga_hos
                                                   'n2l_dcache_mc_composed',
                                                   'n2l_dcache_mc_full_wb',
                                                   'n2l_dcache_fence_clean',
-                                                  'n2l_icache_mc_owners')}
+                                                  'n2l_icache_mc_owners',
+                                                  # #384 consumers, admitted under #203: the
+                                                  # unchanged control leaves each exact closure
+                                                  # warning-free.
+                                                  'n2l_pipeline_fetch_ahead',
+                                                  'n2l_icache_cancel',
+                                                  'n2l_icache_cancel_hit_negative')}
 
 # The transaction-queue compositions close over n2l_cache_pkg only, not n2l_pkg.
 NO_PACKAGE = {'n2l_pipeline_tq', 'n2l_pipeline_tq_8way', 'n2l_dcache_tq_admission',
@@ -115,7 +121,7 @@ class UARTDiagnosticLintExtension(unittest.TestCase):
         check_extension(lambda path: (ROOT/path).read_bytes())
         targets = json.loads((ROOT/'src/nand2linux/cfg/targets.json').read_text())['targets']
         self.assertEqual(len(CONTROL_TARGETS), 9)
-        self.assertEqual(sum(map(len, CONTROL_TARGETS.values())), 73)
+        self.assertEqual(sum(map(len, CONTROL_TARGETS.values())), 76)
         # #361 adds these exact controller-only consumers; original controls
         # remain byte-identical and the fast admission guard binds their closure.
         from src.nand2linux.tools.tests.test_sdram_fast_lint import check as check_fast, MANIFEST

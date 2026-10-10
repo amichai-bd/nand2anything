@@ -104,48 +104,71 @@ class VendorTests(unittest.TestCase):
                     self.assertEqual(run.call_args.args[0], ['git', '-C', str(root), 'lfs', 'env'])
                     self.assertEqual(run.call_args.kwargs['timeout'], 10)
 
-    def test_stage_recreates_the_release_tag_from_a_tagless_bundle(self):
+    def test_stage_recreates_release_tags_and_private_clone_preserves_them(self):
         with tempfile.TemporaryDirectory(dir=vendor.software.ROOT/'workdir') as tmp:
             tmp = Path(tmp); upstream = tmp/'upstream'; upstream.mkdir()
             git = ['git', '-C', str(upstream), '-c', 'user.name=t', '-c', 'user.email=t@t']
             vendor.software.run(git[:3] + ['init', '-q'])
             (upstream/'Makefile').write_text('all:\n')
-            vendor.software.run(git + ['add', 'Makefile'])
+            hashes = upstream/'package/test/test.hash'; hashes.parent.mkdir(parents=True)
+            digest = hashlib.sha256(b'fixture').hexdigest()
+            hashes.write_text(f'sha256 {digest} file\n')
+            vendor.software.run(git + ['add', '.'])
             vendor.software.run(git + ['commit', '-q', '-m', 'release'])
             commit = vendor.software.run(git[:3] + ['rev-parse', 'HEAD']).strip()
+            tree = vendor.software.run(git[:3] + ['rev-parse', 'HEAD^{tree}']).strip()
             vendored = tmp/'third_party'; vendored.mkdir()
-            vendor.software.run(git[:3] + ['bundle', 'create', '-q', str(vendored/'opensbi.bundle'), 'HEAD'])
-            self.assertNotIn('refs/tags', vendor.software.run(['git', 'bundle', 'list-heads', str(vendored/'opensbi.bundle')]))
-            bundle = vendored/'opensbi.bundle'
-            row = dict(kind='git-bundle', file='opensbi.bundle', output='opensbi-source', commit=commit,
-                       bytes=bundle.stat().st_size, sha256=vendor.software.sha(bundle))
-            store = tmp/'store'; digest = row['sha256']
-            obj = store/digest[:2]/digest[2:4]/digest
-            obj.parent.mkdir(parents=True); bundle.rename(obj)
-            bundle.write_text(self.pointer(row))
+            store = tmp/'store'; rows = []
+            cfg = vendor.software.config()
+            cfg['downloads'] = ['test/file']
+            for kind in ('opensbi', 'buildroot'):
+                cfg[kind]['commit'] = commit
+                bundle = vendored/(kind+'.bundle')
+                vendor.software.run(git[:3] + ['bundle', 'create', '-q', str(bundle), 'HEAD'])
+                self.assertNotIn('refs/tags', vendor.software.run(['git', 'bundle', 'list-heads', str(bundle)]))
+                row = dict(kind='git-bundle', file=bundle.name, output=kind+'-source', commit=commit,
+                           bytes=bundle.stat().st_size, sha256=vendor.software.sha(bundle))
+                rows.append(row)
+                obj = store/row['sha256'][:2]/row['sha256'][2:4]/row['sha256']
+                obj.parent.mkdir(parents=True, exist_ok=True); bundle.replace(obj)
+                bundle.write_text(self.pointer(row))
             download = vendored/'download'; download.write_bytes(b'fixture')
-            download_row = dict(kind='download', file='download', output='downloads/file', bytes=7,
-                                sha256=hashlib.sha256(b'fixture').hexdigest())
-            download_obj = store/download_row['sha256'][:2]/download_row['sha256'][2:4]/download_row['sha256']
+            download_row = dict(kind='download', file='download', output='downloads/test/file', bytes=7,
+                                sha256=digest)
+            download_obj = store/digest[:2]/digest[2:4]/digest
             download_obj.parent.mkdir(parents=True); download.rename(download_obj)
             download.write_text(self.pointer(download_row))
-            manifest = dict(schema=1, files=[row, download_row])
-            cfg = dict(opensbi=dict(commit=commit, tag='v1.3.1'),
-                       buildroot=dict(commit=commit, inputs_sha256='x'))
+            manifest = dict(schema=1, files=rows+[download_row])
             with patch.object(vendor, 'VENDOR', vendored), patch.object(vendor, 'verify', return_value=manifest), \
                     patch.object(vendor, 'lfs_media', return_value=store), \
-                    patch.object(vendor.software, 'config', return_value=cfg), \
-                    patch.object(vendor.software, 'check_pinned_source') as check:
-                vendor.stage(tmp/'out')
-            source = tmp/'out/opensbi-source'
-            self.assertEqual((tmp/'out/downloads/file').read_bytes(), b'fixture')
-            self.assertEqual(bundle.read_text(), self.pointer(row))
-            check.assert_called_once()
-            self.assertEqual(vendor.software.run(['git', '-C', str(source), 'describe']).strip(), 'v1.3.1')
-            self.assertEqual(vendor.software.run(['git', '-C', str(source), 'cat-file', '-t', 'v1.3.1']).strip(), 'tag')
-            self.assertEqual(vendor.software.run(['git', '-C', str(source), 'rev-parse', 'v1.3.1^{commit}']).strip(), commit)
-            with self.assertRaisesRegex(ValueError, 'unexpected release tag'):
-                vendor.tag_release(source, commit, '--force')
+                    patch.object(vendor.software, 'config', return_value=cfg):
+                staged_record = vendor.stage(tmp/'out')
+            self.assertEqual((tmp/'out/downloads/test/file').read_bytes(), b'fixture')
+            for row in rows:
+                self.assertEqual((vendored/row['file']).read_text(), self.pointer(row))
+            for kind in ('opensbi', 'buildroot'):
+                source = tmp/'out'/(kind+'-source'); tag = cfg[kind]['tag']
+                checked_git = ['git', '-C', str(source)]
+                self.assertEqual(vendor.software.run(checked_git+['describe']).strip(), tag)
+                self.assertEqual(vendor.software.run(checked_git+['cat-file', '-t', tag]).strip(), 'tag')
+                self.assertEqual(vendor.software.run(checked_git+['rev-parse', tag+'^{commit}']).strip(), commit)
+                self.assertEqual(vendor.software.run(checked_git+['rev-parse', 'HEAD^{tree}']).strip(), tree)
+                self.assertEqual(vendor.software.run(checked_git+['status', '--porcelain']), '')
+                self.assertEqual(vendor.software.run(checked_git+['remote']), '')
+                with self.assertRaisesRegex(ValueError, 'unexpected release tag'):
+                    vendor.tag_release(source, commit, '--force')
+            # Exercise the same private-clone path as the qualified official inputs.
+            record = vendor.software.prepare_inputs(tmp/'private', cfg,
+                tmp/'out/buildroot-source', tmp/'out/downloads')
+            source = tmp/'private/buildroot-source'
+            vendor.software.check_pinned_source(tmp/'private', 'buildroot', cfg)
+            self.assertEqual(vendor.software.run(['git', '-C', str(source), 'describe']).strip(), cfg['buildroot']['tag'])
+            self.assertEqual(vendor.software.run(['git', '-C', str(source), 'rev-parse', 'HEAD^{tree}']).strip(), tree)
+            self.assertEqual((tmp/'private/downloads/test/file').read_bytes(), b'fixture')
+            self.assertEqual(record['commit'], staged_record['commit'])
+            self.assertEqual(record['recipe_sha256'], staged_record['recipe_sha256'])
+            for key in ('path', 'bytes', 'sha256'):
+                self.assertEqual(record['downloads'][0][key], staged_record['downloads'][0][key])
 
 
 if __name__ == '__main__': unittest.main()

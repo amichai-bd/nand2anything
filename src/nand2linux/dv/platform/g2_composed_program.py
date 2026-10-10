@@ -1,5 +1,5 @@
 """One literal RV32IMA image: ISA effects, no compiler or product-derived oracle."""
-from src.nand2linux.dv.reset.rv32_words import li32, addi, lw, sw, jal, lr_w, sc_w, r_type
+from src.nand2linux.dv.reset.rv32_words import li32, addi, lw, sw, beq, jal, lr_w, sc_w, r_type
 
 BASE, DATA, STORES, SIGNATURE = 0x80000000, 0x80006100, 0x80006400, 0x80003000
 STORE_VALUE = 0x13579bdf
@@ -15,7 +15,12 @@ def program():
     emit(None,li32('s1',STORES));emit(None,li32('t1',STORE_VALUE))
     emit('store_a',sw('t1','s1',0))
     emit('separator',addi('a2','zero',1))
-    emit('redirect',jal('zero',8))
+    # A taken conditional branch resolves and redirects in Q102H while store_a
+    # holds the data cache busy. Not a jal: the decode stage predicts jal
+    # (MAS "Branch prediction"), so it never redirects in Q102H. The cold BTB
+    # and the absent static rule for conditional branches leave this one
+    # unpredicted.
+    emit('redirect',beq('zero','zero',8))
     emit('poison',sw('zero','s1',0))
     emit('store_b',sw('t1','s1',0))  # byte-identical instruction and request
     emit('stores_readback',lw('a3','s1',0))

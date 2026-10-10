@@ -730,12 +730,40 @@ granting the engine the link, and that the PHY rate is exact 2 Mbaud
 pre-handoff byte faults until cold reset. The host side of that handoff is
 checked on fake-clock ports in `test_n2l_dma_transfer` and
 `test_n2l_console_dma`. These tests require both HAS host guards: at least
-20 ms from the receipt of the hello to `B`, and from `b` to `M`, bounded
-above by one poll step. The timing check must reject two mutants, one with
+20 ms from the receipt of the hello to `B`, and from `b` to `M`. In the
+ideal no-stall fake-clock run the excess is bounded by one poll step.
+The timing check must reject two mutants, one with
 the guard removed and one with a 1 ms guard. A stray byte in either
 window must reach the raw RX log and stop the transaction before the next
 write, with no retry or replay. A deadline too short for the guard must stop
-before `B`. `n2l_boot_dma_pin` sends the control
+before `B`.
+
+`DmaSchedulingTests` in `test_n2l_console_dma` adds controlled native-return
+latency below the production `DmaPort` and real `Session` ownership/fault
+boundary. Its finite campaign runs eight complete small transfers for every
+combination of read/sleep delay and 0, 1, 16, 50 or 99 ms injected delay:
+80 attempts, with both handoff guards exercised in every attempt. It checks
+exact wire bytes, both receipt-to-write quiet minima, fixed per-guard
+deadlines, no retries/status recovery and the verified one-shot commit.
+A separate 25 ms paired case succeeds normally and reproduces the exact
+clock/deadline error when only the selected guard's 100 ms slack is removed.
+That mutant demonstrates host-scheduling sensitivity when quiet and completion
+bounds are conflated; it is not a reconstruction of a physical failure.
+
+Negative cases exercise read and sleep returning exactly at or beyond the
+fixed deadline before both `B` and `M`, stray bytes before and after the
+deadline, insufficient whole-transfer budget, and non-finite/regressing
+clocks. They require raw late/stray bytes to survive in the RX log, no next
+control write or commit, sticky session failure and no native I/O on a second
+load request. These tests retain every production deadline and the 20 ms
+minimum; the tested delay envelope is not a claim about arbitrary USB/OS
+stalls. Verilator's 25 MHz pin-level DMA and UART-handoff targets remain the
+separate RTL protocol qualification. Reuse of a reviewed Quartus fit requires
+byte-identical staged RTL/header, constraint, parameter and boot/staging input
+closure, with its recorded tool version. Neither substitute proves that an
+unobserved physical incident was repaired.
+
+`n2l_boot_dma_pin` sends the control
 exchange and every image frame as serial bits with 6/6/6/7-clock periods
 through the production PHY and boot engine.
 It pipelines two `W` chunks, checks stored-SDRAM `V` and unaligned `R`, then
@@ -900,7 +928,11 @@ The same composed SoC fixture stalls SDRAM readiness after another safe reset
 until `RELEASE_WAIT` faults, then restores readiness and presents a release
 pulse. The sticky fault must keep the CPU held without another retirement.
 After a new cold epoch, the fixture offers a warm request while a real CPU
-fetch is pending and holds the producer-drain witness low. Its pre-commit
+fetch is pending and holds the producer-drain witness low. Cache tag sweeps
+start only at CPU release and `platform_ready` waits for them, so in both the
+12.5 MHz ratio1 and 25 MHz profiles DMA first loads a 1 KiB NOP run. Fetch
+misses then continue past `platform_ready`, and the request is offered only on
+a sample where both the CPU SDRAM request and `platform_ready` are high. Its pre-commit
 timeout must leave SDRAM with the CPU owner and refuse DMA admission.
 `n2l_boot_dma_core_reset` closes the separate core-store/boot-UART boundary:
 four instructions fetched from DMA-written SDRAM construct the exact reset key
@@ -1024,8 +1056,8 @@ and its diagnostic controls are qualified below.
 
 ### Composed memory-controller diagnostic scope
 
-The eight-source MC/SDRAM closure includes `n2l_mc_read_queue.sv` and the
-public ready/owner metadata fixture. With Verilator 5.052, the unsuppressed
+The nine-source MC/SDRAM closure includes `n2l_mc_types_pkg.sv`,
+`n2l_mc_read_queue.sv` and the public ready/owner metadata fixture. With Verilator 5.052, the unsuppressed
 inventory contains 338 occurrences and 312 unique category/file/message
 identities: 310 UNUSEDPARAM occurrences, 27 BLKSEQ occurrences in the device
 model, and one UNUSEDSIGNAL occurrence. Every identity matches an existing
@@ -1512,16 +1544,61 @@ normalized subjects SHA d20acf0b758b202c70d9d06451203bdf4a1269c70c99f7fbb1f9e5cf
 The closure guard binds the exact50HDL+2headers; membership and hostile
 file/message/hierarchy/source/seed/budget tests preserve target isolation.
 
-The new-ROM target selects the independently reviewed1424-byte loader identity
-bcaa1b7f777cfef5423c518c4c4b1b55a122e30c40faa70c9c762da995ac3261.
-Both test wrappers share one preserved protocol sequence (147 comparisons,
-113 TX bytes); the second wrapper requires the 7f97 ROM, never a
-silent hash replacement. The shared observer captures combinational Q105 before
-its commit edge, with an actual-coroutine post-edge-poison adversary. Original
-protocol vectors, signature/DTB/hart/G effects and bounded timing are unchanged.
-Both tuples are12.5MHz/6Mcycles/300seconds/seed85, physical-pin UART108→25clocks
-per bit and simulation SDRAM CL2 with capture CL-1. New-ROM normal behavior is pending actual run;
-it does not cover composed overflow or physical board read timing.
+The two current smoke wrappers select the admitted 1424-byte binary SHA256
+`74124649b6e1a5cd5d02f98ff1adced960e0dd7a0a11b0698b7039acf4462c64`
+and 8448-byte packed ROM SHA256
+`c471c69a575aecf8166cc04403cb04ee57e0c994064393c0dc6e5304c2622a8c`.
+The shared sequence and retirement observer remain byte-for-byte unchanged by
+[the input migration](#cached-loader-input-migration). The observer captures the
+combinational commit record before its edge, with an actual-coroutine
+post-edge-poison adversary. Signature/DTB/hart/G effects, CRC and error replies,
+PHY framing, SDRAM initialization and bounded timing remain mandatory.
+Both tuples are 12.5 MHz / 6M cycles / 300 seconds / seed 85 and model CL2
+with capture CL-1. Current reset is divisor 25; explicit B108/P precedes the
+preserved old-rate B25 ACK and remaining W/R/Z/G sequence. This does not cover
+composed overflow or physical board timing.
+
+### Cached loader input migration
+
+[Issue #393](https://github.com/amichai-bd/nand2anything/issues/393) explicitly
+migrates `cached_loader_smoke` from its historical 7f97 ROM to the c471 identity
+above, already used by `new_rom_loader_smoke`. It retains both target names and
+one shared public-port keeper; it neither fabricates the old bytes nor changes
+product firmware, RTL or the historical evidence.
+
+Historical input inventory:
+
+- The original fixture required 8448 bytes with SHA256
+  `7f97b71e2d58dccc295c51a1c1e0bc913bd0057f473a8bc1d10e56f0149c1a77`,
+  recorded as `src/nand2linux/fpga/cached/n2l_boot_rom.hex` in
+  [`quartus_elaboration_warnings.json`](../../../../src/nand2linux/cfg/cached/quartus_elaboration_warnings.json).
+- The [source transfer manifest](../../../../src/nand2linux/cfg/cached/source_manifest.json)
+  names donor `45c50549943d6bebe51b252e7c2bd29fd5ade04c`, firmware source
+  `src/sw/firmware/boot_loader.c` (6906 bytes, SHA256
+  `5f2853ab2762f364242ad007ce2f1789a93554bf20b3e9ac9fbf045cb9a6c70a`)
+  and startup `src/sw/firmware/boot_loader_start.S` (1656 bytes, SHA256
+  `6170e9d915ff5b898bc7bdd7b416cbbd7787aadc86241afa53d42923c3caafb4`).
+  These are historical identities, not a claim that current sources match them.
+- That donor Git object and exact ROM are unavailable in this checkout; GitHub's
+  repository commit lookup also does not resolve the donor. The exact historical
+  compiler/linker identity and invocation are unknown. Current source compilation
+  is not evidence of reproducing 7f97.
+- The original registry target declared no runtime inputs and the regression
+  entry had no preparation override. The builder therefore staged nothing; the
+  fixture read a missing file at time zero. The #374 / PR #384 failure remains
+  FAIL, and earlier unqualified campaigns remain UNQUALIFIED.
+
+The [declared recipe](../../../tools/build/SPEC.md#execution-and-bounded-calibration)
+uses the existing `loader_regression.py` source build, five commands each bounded
+to 15 seconds, with binary instruction/hash, ROM packing and entry/BSS/stack
+checks. `cfg/regression.json` owns its tools and input dependency list; a generated
+registry declares only the checked binary and ROM runtime files. Total outer
+budget is 385 seconds; the simulator remains bounded at 300 seconds. A missing,
+truncated or same-size modified ROM, or missing/modified binary, must prevent
+builder launch. Cold-workdir execution, the preserved sequence guard and a
+wrong G-signature program rejected by the unchanged keeper establish the migration;
+no historical receipt is relabeled. The existing new-ROM and observed-OE consumers
+keep their own artifact identity and protocol coverage.
 
 ### Composed R-reply observed-OE case (source prepared, execution pending)
 
@@ -1618,8 +1695,10 @@ READ_CAPTURE=CL-1 with retained160/195 refresh; board62/97 refresh and physical
 read timing remain separate obligations. Actual SoC clock80ns gives12.5MHz, pixel clock40ns gives
 25MHz; connecting the previously undriven donor pixel input is fixture-only and
 does not establish raster behavior. Private simulation cwd must contain the
-hash-bound production `n2l_boot_rom.hex` before process launch. No ROM rebuild,
-plusarg override or shared cwd file is permitted by this plan.
+hash-bound production `n2l_boot_rom.hex` before process launch. The declared
+[current-ROM preparation](#cached-loader-input-migration) rebuilds and checks it
+outside that cwd before the builder stages it. No plusarg override or shared
+cwd file is permitted.
 
 Checks preserve the donor banner/P identity,108-to25-divisor old-rate B ACK,
 32-byte instruction W/R with independent CRC, bad CRC/length/unknown NAK1/3/4,
@@ -1671,9 +1750,10 @@ and subjectsSHA722f1c1507c1becc445448d744319dc142b95467823f7cc9b535ef759d290a4f
 remain fatal inventory evidence, not behaviorPASS. Changed covered source
 requires fresh inventory/review, never blind digest replacement.
 
-Behavior requires separately reviewed private staging of the unchanged8448B
-ROM7f97b71e2d58dccc295c51a1c1e0bc913bd0057f473a8bc1d10e56f0149c1a77,
-finite normal-builder execution and zero diagnostics. The smoke does NOT
+Behavior requires the [explicitly migrated current-ROM input](#cached-loader-input-migration),
+finite normal-builder execution and zero diagnostics. The original 8448-byte
+7f97 ROM requirement and its missing-input failures are historical evidence,
+not the current input contract. The smoke does NOT
 cover W receive overrun, R/verify overrun, P residualRX, lateverify overrun or
 B prequeued residualRX. Separate residual-P/B and qualified-new-ROM
 R-transmit observed-OE/queued-G witnesses exist; W-receive and
@@ -1800,7 +1880,9 @@ The target's source list begins with the target-local control file
 diagnostics of this closure's strict lint at the frozen head, valid only
 against hash-identical sources; the Linux extensions target below compiles
 the identical source list and shares the file, as do platform registers and
-the preloaded shell. The ROM-shell target has a separately scoped disposition
+the preloaded shell. The frozen `n2l_donut_soc` performance oracle (seed 1)
+also lists it: its sources, top and visibility equal the halt closure, and its
+strict inventory equals `n2l_halt_regression`'s. The ROM-shell target has a separately scoped disposition
 below; loader smoke, board and other targets inherit none of these rules.
 
 Limits: this is the halt-drain redirect port's gate (the selected fetch
@@ -1875,13 +1957,18 @@ Two byte-identical stores to the same initialized address have distinct PCs,
 with a retired marker and taken redirect between them. Each must accept and
 retire once; their final readback alone cannot prove multiplicity. The branch
 must actually redirect while data-cache busy is asserted; absent overlap is a
-failed witness, not permission to call an idle redirect equivalent. The skipped
+failed witness, not permission to call an idle redirect equivalent. It is a
+taken `beq zero, zero` that resolves in Q102H: a jal would be predicted at
+decode ([branch prediction](MAS.md#branch-prediction)) and never redirect in
+Q102H, while the cold BTB and the absent static rule for conditional branches
+leave this branch unpredicted. The skipped
 poison store must never accept or retire. Full instruction words/PCs, exact
 ten accepted cache transactions, data masks/payloads, load results and one pass
 signature are checked. A subsequent LR followed by an ordinary store to a
 different line must produce the actual reservation-clear event and nonzero SC
 failure with no write, following the canonical MAS policy rather than a new
-coherence requirement.
+coherence requirement. The store's Q103H clear may share the LR's retirement
+edge but never precede it.
 
 Host adversaries reject missing/duplicate/misowned requests and retirements,
 changed data/masks, early atomic start, missing cold wait or busy overlap, false
@@ -2895,8 +2982,25 @@ warmed stale instruction-cache line: the programs do not warm it.
 
 `Machine` gains only an opt-in contiguous address policy and bounded sparse
 storage. Its default is the 0..1023 byte memory and base
-decoder. Host checks execute all 64 machine-vector images against the
-default model, comparing each observation and full architectural state.
+decoder. Host checks execute all 64 machine-vector images on the default model
+and compare every Observation and a full-architectural-state digest after each
+retirement, plus each image hash, stop PC and final register/CSR state, with
+the committed reference `src/nand2linux/dv/platform/retained_machine_trace.json`.
+Its SHA-256 is pinned in the test, so an absent or changed reference fails.
+That reference was recorded from the default map at main `7fd17a1`
+(`machine_model.py` unchanged since the initial commit); it replaces the
+unrecoverable pre-address-policy model object `8a8ba95` and is not that object.
+Regenerating it with `retained_machine_trace.py --write` is a reviewed
+behavior change. Fixture-only anchors, written from the RISC-V ISA and
+privileged specifications rather than the model, check all 729 RV32M results
+(81 to x0), each of the 22 trap images' cause, MTVAL, MEPC, handler
+MSTATUS/MCAUSE/MTVAL reads and MRET-restored MSTATUS, MEPC alignment, every
+MISA read and both FENCE.I modified-code results. The retained fetch probe
+lands on zero word `0x3fc` inside the 1 KiB map, so it is an illegal
+instruction there; the instruction access fault is covered by the canonical
+map cases. Negative controls reject an absent or edited reference,
+observable and state-only model drift, a missing retirement and a changed
+final state.
 The canonical policy has no MMIO behavior; its unmapped probe is checked against
 the platform package apertures. Sparse storage permits at most 1024 populated
 words and does not allocate on reads of untouched memory.
@@ -3412,7 +3516,9 @@ entry, the late fill returns the full independently addressed line, and a
 subsequent lookup reuses the released credit. `n2l_icache_cancel_hit_negative`
 deliberately cancels a real L1 HIT and must fail only the canonical
 `icache_tq_cancel_answering_miss` assertion. Generic failure or timeout cannot
-qualify this negative. The narrow `n2l_fetch_negative.py` adapter retains the
+qualify this negative. `n2l_pipeline_fetch_ahead`, `n2l_icache_cancel` and
+`n2l_icache_cancel_hit_negative` list the unchanged `n2l_pmon_cache_lint.v`
+control first; each exact controlled closure is warning-free. The narrow `n2l_fetch_negative.py` adapter retains the
 canonical `$error` severity and requires its exact file, hierarchy, message and
 matching `$stop` line, a successful compile, intentional test failure and no
 warnings/other RTL diagnostics or owned process leftovers. Its unit mutation

@@ -38,6 +38,8 @@ module hack_uart_bridge #(
     output logic [7:0]  tx_byte_o,
     input  logic        tx_ready_i
 );
+    import hack_system_pkg::*;
+
     localparam logic [7:0] CMD_READ = 8'h52;   // 'R'
     localparam logic [7:0] CMD_WRITE = 8'h57;  // 'W'
     localparam logic [7:0] CMD_BLOCK = 8'h42;  // 'B'
@@ -51,41 +53,21 @@ module hack_uart_bridge #(
     `N2A_ASSERT_PARAM(g_idle_limit, IDLE_LIMIT_BITS >= 11 && CLKS_PER_BIT >= 2,
         "hack_uart_bridge idle limit must exceed one UART frame")
 
-    typedef enum logic [3:0] {
-        IDLE,     // waiting for 'R', 'W' or 'B'
-        ADDR_HI,
-        ADDR_LO,
-        DATA_HI,  // 'W' data or 'B' count
-        DATA_LO,  // 'W' data or 'B' count
-        ACCESS,   // stall requested; the access lands once stalled
-        CAPTURE,  // read only: the read word is on read_data_i
-        SEND_HI,  // data_hi, or 'K' for a write
-        SEND_LO   // data_lo; a block then returns to ACCESS for the next word
-    } state_t;
-
-    // Whole bridge state: one struct register, one owner.
-    typedef struct packed {
-        state_t                state;
-        logic                  is_write;
-        logic                  is_block;
-        logic [14:0]           address;
-        logic [15:0]           word;   // write data, then the read word
-        logic [15:0]           count;  // block words still to send
-        logic [IDLE_WIDTH-1:0] idle;   // clocks since the last command byte
-    } bridge_t;
-
-    localparam bridge_t BRIDGE_RESET = '{
+    localparam uart_bridge_t BRIDGE_RESET = '{
         state: IDLE,
         is_write: 1'b0,
         is_block: 1'b0,
         address: '0,
         word: '0,
-        count: '0,
-        idle: '0
+        count: '0
     };
 
-    bridge_t    bridge_q;
-    bridge_t    bridge_d;
+    uart_bridge_t bridge_q;
+    uart_bridge_t bridge_d;
+    // Clocks since the last command byte. Its width follows the parameters,
+    // so it is a register of its own beside the packaged bridge state.
+    logic [IDLE_WIDTH-1:0] idle_q;
+    logic [IDLE_WIDTH-1:0] idle_d;
     logic [7:0] rx_byte;
     logic       rx_valid;
     logic       collecting;
@@ -112,11 +94,11 @@ module hack_uart_bridge #(
     // the last byte; reaching the limit abandons the command.
     assign collecting = bridge_q.state == ADDR_HI || bridge_q.state == ADDR_LO ||
                         bridge_q.state == DATA_HI || bridge_q.state == DATA_LO;
-    assign idle_expired = collecting && bridge_q.idle == IDLE_LAST;
+    assign idle_expired = collecting && idle_q == IDLE_LAST;
 
     always_comb begin
         bridge_d = bridge_q;
-        bridge_d.idle = (collecting && !rx_valid) ? bridge_q.idle + 1'b1 : '0;
+        idle_d = (collecting && !rx_valid) ? idle_q + 1'b1 : '0;
         unique case (bridge_q.state)
             IDLE: begin
                 if (rx_valid && (rx_byte == CMD_READ || rx_byte == CMD_WRITE ||
@@ -199,11 +181,12 @@ module hack_uart_bridge #(
         endcase
         if (idle_expired) begin
             bridge_d.state = IDLE;
-            bridge_d.idle = '0;
+            idle_d = '0;
         end
     end
 
     `N2A_DFF_RST_VAL(bridge_q, bridge_d, clk_i, rst_i, BRIDGE_RESET)
+    `N2A_DFF_RST(idle_q, idle_d, clk_i, rst_i)
 
     // The stall is held only until the access lands; the read word is valid
     // on the following cycle whichever requester then owns the data port.

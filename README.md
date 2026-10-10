@@ -34,20 +34,46 @@ Three coherent UART framebuffer snapshots from the **DE10-Lite, September 18,
 2026**. The loop uses 1000 ms editorial samples; capture pauses execution.
 It is hardware memory readback, not a photograph or measured real-time FPS.
 
-### Linux · physical character/font-memory readback
+### Linux · DE2-115 boot and donut, read live from VGA memory
 
-<a href="wiki/showcase/nand2linux/README.md"><img src="wiki/showcase/nand2linux/linux-vga-text-sampled.gif" width="640" alt="Two sampled Linux console screens reconstructed from actual DE10-Lite character and font memory, including a root directory listing"></a>
+<a href="wiki/showcase/nand2linux/README.md"><img src="wiki/showcase/nand2linux/de2-115-boot.gif" width="640" alt="Linux 6.12 booting on the DE2-115: the VGA text console takes over, the kernel log scrolls and the shell prompt appears, read live from VGA text memory"></a>
 
-[Static PNG](wiki/showcase/nand2linux/linux-vga-text.png) ·
-[Capture evidence and recipe](wiki/showcase/nand2linux/README.md) ·
-[Recorded build](wiki/showcase/nand2linux/linux-vga-text-provenance.json) ·
+<a href="wiki/showcase/nand2linux/README.md"><img src="wiki/showcase/nand2linux/de2-115-donut.gif" width="640" alt="The donut demo spinning an ASCII torus on the DE2-115 Linux VGA console, read live from VGA text memory"></a>
+
+[Capture method and evidence](wiki/showcase/nand2linux/README.md#live-vga-text-readouts-on-the-de2-115) ·
+[Manifest](wiki/showcase/nand2linux/de2-115-vga-manifest.json) ·
+[Webcam check](wiki/showcase/nand2linux/de2-115-webcam-donut.jpg) ·
 [Linux font notice](wiki/showcase/nand2linux/LINUX-FONT-NOTICE.md)
 
-Two historical **DE10-Lite** samples use the actual captured glyphs and controls:
-sequential memory-derived digital reconstruction, **not an atomic raster or
-photograph**. The loop uses 1000 ms editorial samples, not measured FPS.
-These are recorded-build captures; Linux's current supported board is
-[DE2-115](wiki/project/architecture.md#nand2linux-board).
+Linux booting from just before the VGA console takes over to the shell prompt,
+then the donut demo. Both play in **real time** and were captured on the
+**DE2-115, October 10, 2026**, from main `c9c2fa59`. The host read the 80x30
+character memory through the hardware UART bridge while Linux kept running, at
+most one readout every 30 ms, and no readout was lost. The frames use the
+kernel font and color, which were checked against the board's font RAM and
+registers. Recording leaves the boot unchanged: prompt and kernel times match
+unrecorded boots. Each readout is a sequential memory read, **not an atomic
+raster or a photograph**. Earlier DE10-Lite captures remain on the
+[Linux showcase page](wiki/showcase/nand2linux/README.md#earlier-de10-lite-media).
+
+**Linux · Verilator simulation (not board evidence):** animated terminal
+captures of [OpenSBI banner](wiki/showcase/nand2linux/simulation/boot-banner.svg),
+[Linux boot](wiki/showcase/nand2linux/simulation/linux-boot.svg),
+[`pwd`](wiki/showcase/nand2linux/simulation/pwd.svg),
+[`echo`](wiki/showcase/nand2linux/simulation/echo.svg),
+[`top`](wiki/showcase/nand2linux/simulation/top.svg) and
+[`donut`](wiki/showcase/nand2linux/simulation/donut.svg) from RTL simulation
+with SDRAM preload (boot-ROM loader skipped), a fast SDRAM model and
+time-compressed playback — [shortcuts and recipe](wiki/showcase/nand2linux/simulation/README.md).
+
+<img src="wiki/showcase/nand2linux/simulation/donut.gif" width="640" alt="Time-compressed Verilator simulation of the nand2linux donut demo over UART">
+
+GIF versions: [boot](wiki/showcase/nand2linux/simulation/boot-banner.gif) ·
+[Linux](wiki/showcase/nand2linux/simulation/linux-boot.gif) ·
+[pwd](wiki/showcase/nand2linux/simulation/pwd.gif) ·
+[echo](wiki/showcase/nand2linux/simulation/echo.gif) ·
+[top](wiki/showcase/nand2linux/simulation/top.gif) ·
+[donut](wiki/showcase/nand2linux/simulation/donut.gif)
 
 ### Tetris · emulator screen-memory simulation
 
@@ -63,6 +89,19 @@ rendered from its 1-bit screen memory. The loop uses 1000 ms editorial samples,
 not real-time FPS, Verilator raster capture or physical FPGA readback.
 The separately recorded [physical Tetris run](wiki/src/nand2tetris/fpga/DE2-115.md)
 is a different evidence class.
+
+### Super Mario Land · BOARD: DE2-115, frame-store snapshots
+
+<img src="src/nand2mario/sw/roms/private/media/sml-board-de2-115.gif" width="480" alt="Super Mario Land on a physical DE2-115: title screen, World 1-1 after Start, Mario jumping a Goomba while Right is held, and after a lost life the hit question block after A"> <img src="src/nand2mario/sw/roms/private/media/sml-board-de2-115-webcam.jpg" width="480" alt="Webcam photograph of the DE2-115 and its VGA monitor showing Super Mario Land World 1-1">
+
+**BOARD: physical Terasic DE2-115, 2026-10-10.** The board ran SOF
+`e709dc42…a601e4` (25 MHz, all corners met), built from source commit
+`132ea2b9` ([#397](https://github.com/amichai-bd/nand2anything/pull/397)). The cartridge was loaded over the UART and
+played with the JTAG keyboard. The four frames are snapshots of the displayed
+160x144 frame, read back over the UART (not an electrical VGA capture), at
+1000 ms editorial spacing: title, Start, Right held, A. Mario lost a life to
+the Goomba before the A frame, which shows the restart (MARIO×01). The photograph is an
+unchanged board-webcam still. [Provenance](src/nand2mario/sw/roms/private/media/sml-board-de2-115-provenance.json).
 
 ### Super Mario Land · Verilator RTL simulation, framebuffer extracted
 
@@ -85,8 +124,21 @@ needs the owner's private ROM and is not reproducible from a public checkout.
 
 > **Private repository only.** Super Mario Land is proprietary Nintendo
 > content from the owner's own cartridge
-> ([notice](src/nand2mario/sw/roms/private/README.md)). Remove this section,
-> its media and the ROM, and purge them from history, before any public release.
+> ([notice](src/nand2mario/sw/roms/private/README.md)). Remove both Super Mario
+> Land sections above (BOARD and simulation), their media and the ROM, and purge
+> them from history, before any public release.
+
+### Mario · homebrew games, BOARD: DE2-115, frame-store snapshots
+
+<a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/max-pirate.gif" width="192" alt="Max Pirate on the DE2-115 board"></a> <a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/square-fall.gif" width="192" alt="Square Fall on the DE2-115 board"></a> <a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/unstoppable-knight.gif" width="192" alt="Unstoppable Knight on the DE2-115 board"></a> <a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/stackdrop.gif" width="192" alt="Stackdrop on the DE2-115 board"></a> <a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/springtrail.gif" width="192" alt="Springtrail on the DE2-115 board"></a>
+
+<a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/webcam-square-fall.jpg" width="640" alt="Webcam photograph of the DE2-115 and its VGA monitor running Square Fall"></a>
+
+**BOARD: physical Terasic DE2-115, 2026-10-10**, the same SOF as above. Three
+pinned homebrew games and the two original nand2mario games, each loaded over
+the UART, played with the JTAG keyboard and read back as four displayed-frame
+snapshots at 1000 ms editorial spacing. All five passed.
+[Results, credits and provenance](wiki/showcase/nand2mario/board/README.md).
 
 ### Mario · pinned homebrew games, Verilator system simulation
 
@@ -103,8 +155,7 @@ Seven pinned homebrew games (three #395-qualified, four showcase-only runs; per-
 status, licences and credits in the [showcase page](wiki/showcase/nand2mario/README.md))
 rendered by the full `n2m_system` RTL in **Verilator simulation**, sampled at scripted input steps. The loops use
 1000 ms editorial samples, not measured FPS, and are **not board captures**;
-physical board capture is still pending in
-[#356](https://github.com/amichai-bd/nand2anything/issues/356).
+the board captures are the separately labelled section above.
 See the [current project checkpoint](src/nand2mario/README.md).
 
 <a href="wiki/src/nand2mario/rtl-diagram/README.md"><img src="wiki/showcase/nand2mario/system-hierarchy.svg" width="720" alt="n2m_system elaborated RTL instance hierarchy generated from the tools/rtl_diagram system profile"></a>
@@ -123,8 +174,7 @@ is the record.
 Each demonstration identifies its recorded revision in the linked provenance;
 it does not automatically qualify today's source. The
 [screen showcase](wiki/showcase/README.md) owns acquisition limits and notices.
-Fresh physical-board captures (Mario: [#356](https://github.com/amichai-bd/nand2anything/issues/356))
-and the remaining gallery work are tracked in
+The remaining gallery work is tracked in
 [#358](https://github.com/amichai-bd/nand2anything/issues/358).
 
 ## Pick a destination
@@ -138,7 +188,7 @@ every gate to be built literally from NAND primitives.
 | [nand2tetris](src/nand2tetris/README.md) | Hack CPU/computer, Python Jack compiler → VM translator → assembler, minimal Jack OS, and Tetris. | Emulator and RTL simulation coverage; a revision-qualified [DE2-115 physical Tetris run](wiki/src/nand2tetris/fpga/DE2-115.md). Physical keyboard input remains unproven. | DE2-115 |
 | [nand2mario](src/nand2mario/README.md) | Game Boy-compatible LR35902 CPU, cartridge banking, PPU, DMA, timer, joypad, silent APU (full register behaviour, no audio output), SDRAM, and VGA. Not RISC-V. | Composed gameplay demonstrated in Verilator RTL simulation (SML, pinned games); physical-board acceptance not established. | DE10-Lite (DE2-115 pending [#397](https://github.com/amichai-bd/nand2anything/pull/397)) |
 | [nand2doom](src/nand2doom/README.md) | Cached RV32IM machine-mode platform, SDRAM, indexed framebuffer/VGA, and bare-metal Doom. No MMU or Linux. | Integrated simulation and [physical display evidence](wiki/showcase/doom/README.md) for recorded builds, not a blanket current-head hardware or performance claim. | DE10-Lite |
-| [nand2linux](src/nand2linux/README.md) | RV32IMA CPU with M/S/U privilege, Sv32 MMU, I/D TLBs and caches, SDRAM, OpenSBI, and Linux. | Recorded [physical Linux boot and console captures](wiki/showcase/nand2linux/README.md). Those captures are from the earlier DE10-Lite deployment; the [current supported board is DE2-115 only](wiki/project/architecture.md#nand2linux-board). Boot does not prove every peripheral or physical keyboard input. | DE2-115 |
+| [nand2linux](src/nand2linux/README.md) | RV32IMA CPU with M/S/U privilege, Sv32 MMU, I/D TLBs and caches, SDRAM, OpenSBI, and Linux. | [Real-time DE2-115 boot and donut captures](wiki/showcase/nand2linux/README.md#live-vga-text-readouts-on-the-de2-115) read live from VGA text memory, plus earlier DE10-Lite captures; the [current supported board is DE2-115 only](wiki/project/architecture.md#nand2linux-board). Boot does not prove every peripheral or physical keyboard input. | DE2-115 |
 | [nand2fabric](wiki/src/nand2fabric/README.md) | Multiple RISC-V processors communicating through a router mesh. | Architectural destination only: no implemented mesh or distributed-computation result is claimed. | none (architectural) |
 
 The [canonical architecture overview](wiki/project/architecture.md) owns the

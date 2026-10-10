@@ -140,6 +140,14 @@ failure or an unconfirmed release exits 1 and is recorded.
 `tests/test_n2l_headless.py` checks both paths with fake sessions and
 transports.
 
+The [VGA readout recorder](../n2l-capture/SPEC.md#live-readout-recording)
+(`n2l_vga_record session`) uses the same guard, DMA plan and Session, with
+`observe_boot=False` (below). It is
+the only caller that claims the bridge before a checked prompt: its explicit
+boot phase admits only a `boot-pending` Session at 2 Mbaud directly after its
+own DMA load. The console's bridge admission is unchanged: it still requires
+checked Linux, or an approved foreground Run with verified bridge presence.
+
 ## Once-only warm-reset consumer
 
 The once-only reset interface provides `Session.warm_reset` and TUI
@@ -462,6 +470,12 @@ seconds after release. Until it returns, Sync and every other wire operation
 are refused as busy and nothing is queued; the operator starts Sync again
 after `dma-load` returns. Bytes read by `listen` in `boot-pending` go to the
 raw log but are not added to the boot transcript.
+The [VGA readout recorder](../n2l-capture/SPEC.md#live-readout-recording)
+alone calls `dma_load(..., observe_boot=False)`. That call returns directly
+after CPU release with `boot_bytes` 0, `boot_prompt` null, no
+`dma-boot-drain` event and an empty transcript, still `boot-pending`. The
+recorder's boot phase then reads the boot log as it arrives and adds it to
+the same transcript. The console and headless paths keep the drain.
 
 Explicit Sync from `boot-pending` resumes from the kept transcript. Within a
 new 120-second window it requires the line-start prompt, in the transcript or
@@ -2625,6 +2639,13 @@ The focused `test_n2l_bridge_session` regression verifies exact frame bytes and
 count/byte enable/status/CRC, keyboard no-replay and release behavior.
 `test_n2l_bridge_stream` covers fragmented/coalesced streams, auxiliary replies,
 sequence wrap, cancel/DONE races, terminal proof reset and complete-frame discard.
+Its synchronous transport uses a local modeled clock advanced by returned 8N1
+RX byte time and requested idle polls; model writes complete immediately.
+Production frame/resync deadlines stay unchanged. Scripted late frame and cancel
+replies must still fault and quarantine; host scheduler pauses do not count as
+missing modeled bytes. Separate modeled native-RPC/protocol deadlines remain in
+`test_n2l_bridge_session`; the real-clock PTY drain deadline remains in
+`test_n2l_console.test_drain_is_bounded_by_the_deadline_and_succeeds_on_a_late_drain`.
 `test_n2l_bridge_readout_loss` injects board-to-host link faults: a payload bit
 flip, dropped byte and runs (including the two owner sessions' 357-byte and
 118/258-byte runs), a duplicated byte, interleaved garbage, and a lost header,

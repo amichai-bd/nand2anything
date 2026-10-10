@@ -17,7 +17,7 @@ PS2 = 'src/nand2linux/rtl/other/n2l_ps2.sv'
 PINS = {FIXTURE: '0f641311900f72b5b2cba6aaa83a57ab6e75d4004db0a7598fca9ea97de78b63',
         INNER: 'b9d1200451a6c626713377f0a2a0cb6fdc85fb0308739029d388892e2f255cf6',  # ties off the eight hostwin/mailbox bus arms
         PS2: '662b683d3c97dde8f6e4e2810525e290880e24b00a2f32f44cc673d668e6bcdf',
-        'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
+        'src/common/rtl/macros.vh': '6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd',
         'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',
         CONTROL: 'c07a730813716926df1cc83c223f07369a1e3821419821399fc9ac31453b0bc0',
         BUS: '0d0afda866c615e668d391ac0729854429ade7909af95d123d27bbc842fd1150'}
@@ -25,7 +25,7 @@ NETS = ('clint_req_o', 'vga_req_o', 'host_ram_req_o', 'host_clint_req_o',
         'host_vga_req_o', 'warm_reset_req_o', 'host_warm_reset_req_o')
 # The uncontrolled Verilator inventory of this closure has 314 exact subjects; the control
 # waives exactly those, including the two reset/assertion subjects of the controlled run.
-CLOSURE_SHA = 'be51b5efc301d0bf2f7bd148c2e989bddc4827085b30bb18613c45b30d9f342a'
+CLOSURE_SHA = '7f324202af9e1f8dbcba586d091b0853ccade31a2824eee93f8d95eef19ac388'
 
 
 def check_closure(sources, reader):

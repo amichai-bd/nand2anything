@@ -54,7 +54,7 @@ def digit(nibble):
 
 def hex_word(*digits):
     """The value whose nibbles the given HEX digits (most significant first) show."""
-    inverse = {digit(n): n for n in range(16)}
+    inverse = {digit(n) & ((1 << len(digits[0])) - 1): n for n in range(16)}
     value = 0
     for segments in digits:
         assert int(segments.value) in inverse, f'HEX digit shows an unknown pattern {int(segments.value):#04x}'
@@ -63,8 +63,12 @@ def hex_word(*digits):
 
 
 def read_vga(dut):
-    return (int(dut.VGA_HS.value), int(dut.VGA_VS.value),
-            (int(dut.VGA_R.value), int(dut.VGA_G.value), int(dut.VGA_B.value)))
+    rgb = tuple(int(pin.value) for pin in (dut.VGA_R, dut.VGA_G, dut.VGA_B))
+    if len(dut.VGA_R) == 8:
+        assert all((c >> 4) == (c & 15) for c in rgb), 'DE2 RGB nibble replication'
+        assert int(dut.VGA_BLANK_N.value) == 1 and int(dut.VGA_SYNC_N.value) == 0
+        rgb = tuple(c >> 4 for c in rgb)
+    return int(dut.VGA_HS.value), int(dut.VGA_VS.value), rgb
 
 
 def packet(seq, data):
@@ -105,13 +109,13 @@ class UartHost:
                 self.dut.UART_RXD.value = bit
                 await Timer(BIT_NS, unit='ns')
 
-    async def exchange(self, frame):
+    async def exchange(self, frame, limit_ns=400 * 10 * BIT_NS):
         """Send one frame and return its decoded, CRC-checked response."""
         start = len(self.received)
         await self.send(frame)
         waited, total = 0, None
         while total is None or len(self.received) - start < total:
-            assert waited < 400 * 10 * BIT_NS, f'loader response timeout after {len(self.received) - start} bytes'
+            assert waited < limit_ns, f'loader response timeout after {len(self.received) - start} bytes'
             await Timer(BIT_NS, unit='ns')
             waited += BIT_NS
             if total is None and len(self.received) - start >= 7:
@@ -211,7 +215,7 @@ async def board_smoke(dut):
     seed = int(os.environ['DV_SEED'])
     bound = int(os.environ['DV_MAX_CYCLES'])
     assert int(os.environ['DV_CLOCK_HZ']) == 25_000_000
-    cocotb.log.info('n2m_de10_lite board smoke seed=%d (directed) bound=%d', seed, bound)
+    cocotb.log.info('n2m board smoke seed=%d (directed) bound=%d', seed, bound)
     rng = random.Random(seed)
     board = dut.u_board
     system = board.u_system
@@ -229,7 +233,7 @@ async def board_smoke(dut):
         for index in range(dm.FRAME_PIXELS):
             memory[index].value = rng.randrange(4)
 
-    cocotb.start_soon(Clock(dut.MAX10_CLK1_50, REFERENCE_PERIOD_NS, unit='ns').start())
+    cocotb.start_soon(Clock(dut.CLOCK_50 if hasattr(dut, 'CLOCK_50') else dut.MAX10_CLK1_50, REFERENCE_PERIOD_NS, unit='ns').start())
     await Timer(10 * REFERENCE_PERIOD_NS, unit='ns')
     await ReadOnly()
     leds = int(dut.LEDR.value)
@@ -325,9 +329,21 @@ async def board_smoke(dut):
     assert int(dut.LEDR.value) & LED_DISPLAY, 'a complete frame must be displayed'
     clocks = []
     for _ in range(dm.FRAME_CLOCKS):
-        await FallingEdge(system.clk_i)
+        if hasattr(dut, 'VGA_CLK'):
+            await RisingEdge(dut.VGA_CLK)
+            await ReadOnly()
+            assert int(system.clk_i.value) == 0, 'DAC must latch halfway through the pixel'
+        else:
+            await FallingEdge(system.clk_i)
         clocks.append(read_vga(dut))
     dm.compare_clocks(clocks, dm.expected_frame(observed), label='board VGA frame')
+    if hasattr(dut, 'VGA_CLK'):
+        # BLANK_N stays high: the display itself must drive black in every
+        # horizontal/vertical blanking pixel, not merely during sync pulses.
+        for index, (_, _, rgb) in enumerate(clocks):
+            x, y = index % dm.H_TOTAL, index // dm.H_TOTAL
+            if x >= dm.H_VISIBLE or y >= dm.V_VISIBLE:
+                assert rgb == (0, 0, 0), ('DAC blanking', x, y, rgb)
     dm.write_rgb_png(Path.cwd() / 'board_vga.png', dm.visible_rows(clocks))
     corrupted = [row[:] for row in observed]
     corrupted[70][80] ^= 2
@@ -337,6 +353,22 @@ async def board_smoke(dut):
         pass
     else:
         raise AssertionError('VGA comparison accepted a corrupted expectation')
+    if hasattr(dut, 'VGA_CLK'):
+        from ...tools import frame_snapshot as fs
+        from ...tools.cart_loader import CMD_SNAP_PIN, CMD_SNAP_RELEASE
+        pin = await uart.exchange(encode_request(CMD_SNAP_PIN))
+        assert pin.ok, pin.describe()
+        packed = bytearray()
+        for request in fs.plan_frames()[2:-2]:
+            response = await uart.exchange(request, limit_ns=300_000 * CLOCK_PERIOD_NS)
+            assert response.ok, response.describe()
+            packed.extend(response.payload)
+        release = await uart.exchange(encode_request(CMD_SNAP_RELEASE))
+        assert release.ok, release.describe()
+        record = fs.parse_record(bytes(packed))
+        assert list(record.shades) == [shade for row in observed for shade in row]
+        cocotb.log.info('complete frame snapshot matched UART readback')
+
     # The heartbeat LED shows one bit of the clock counter since reset
     # release (HEARTBEAT_BIT, 20 in this target): it has toggled at least
     # twice by now and equals that bit of the elapsed edge count.
@@ -392,4 +424,4 @@ async def board_smoke(dut):
     assert int(dut.LEDR.value) & LED_HALTED, 'the halted program is unaffected'
     final_edges = int(get_sim_time(unit='ns') - release_ns) // CLOCK_PERIOD_NS
     assert final_edges <= bound, f'finite bound exceeded ({final_edges})'
-    cocotb.log.info('n2m_de10_lite board smoke passed: retirements=%d edges=%d', retirements, final_edges)
+    cocotb.log.info('n2m board smoke passed: retirements=%d edges=%d', retirements, final_edges)

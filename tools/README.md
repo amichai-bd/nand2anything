@@ -28,6 +28,12 @@ Available entry points:
   for WSL2. Its [PRD](../wiki/tools/host/PRD.md) and
   [SPEC](../wiki/tools/host/SPEC.md) own the items and resolution order.
 
+- [`CI gate`](ci/ci.py) selects and runs the fast, offline Python suites and
+  static checks a change affects (`select|run --diff BASE HEAD [--all]`), as the
+  required `ci-gate` check on the self-hosted WSL runners; its
+  [PRD](../wiki/tools/ci/PRD.md) and [SPEC](../wiki/tools/ci/SPEC.md) own the
+  selection map, checks and timings.
+
 - [`RTL style checker`](style/rtl_style.py) is the seconds-long
   lexical gate for the register-macro RTL style (`check --project ...` fails on
   violations; `inventory` reports every project); its

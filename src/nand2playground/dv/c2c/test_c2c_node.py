@@ -23,24 +23,36 @@ NODE_B = 2
 class Host:
     """Pin-level UART host on node A's clock with a reference model."""
 
-    def __init__(self, dut):
+    def __init__(self, dut, bit_clks=BIT_CLKS, clock_period_ns=None):
         self.dut = dut
+        self.bit_clks = bit_clks
+        self.clock_period_ns = clock_period_ns
         self.received = deque()
         self.mem = {NODE_A: [None] * MEM_WORDS, NODE_B: [None] * MEM_WORDS}
+
+    async def wait_clocks(self, count, *, falling=False):
+        # Board baud rates otherwise register millions of irrelevant clock
+        # callbacks. Timer preserves the known pin-level bit timing; unit
+        # targets retain cycle-based waits by default.
+        if self.clock_period_ns is not None:
+            await Timer(count * self.clock_period_ns, unit="ns")
+        else:
+            await ClockCycles(self.dut.clk_a, count,
+                              edge_type=FallingEdge if falling else RisingEdge)
 
     async def monitor(self):
         dut = self.dut
         while True:
             await FallingEdge(dut.uart_tx)
-            await ClockCycles(dut.clk_a, BIT_CLKS // 2)
+            await self.wait_clocks(self.bit_clks // 2)
             await ReadOnly()
             assert int(dut.uart_tx.value) == 0, "short start bit"
             value = 0
             for index in range(8):
-                await ClockCycles(dut.clk_a, BIT_CLKS)
+                await self.wait_clocks(self.bit_clks)
                 await ReadOnly()
                 value |= int(dut.uart_tx.value) << index
-            await ClockCycles(dut.clk_a, BIT_CLKS)
+            await self.wait_clocks(self.bit_clks)
             await ReadOnly()
             assert int(dut.uart_tx.value) == 1, f"bad stop bit after {value:02x}"
             self.received.append(value)
@@ -51,13 +63,13 @@ class Host:
             await FallingEdge(dut.clk_a)
             for level in [0] + [(value >> i) & 1 for i in range(8)] + [1]:
                 dut.uart_rx.value = level
-                await ClockCycles(dut.clk_a, BIT_CLKS, edge_type=FallingEdge)
+                await self.wait_clocks(self.bit_clks, falling=True)
 
     async def receive(self, count, label):
         idle = 0
         seen = len(self.received)
         while len(self.received) < count:
-            await ClockCycles(self.dut.clk_a, BIT_CLKS)
+            await self.wait_clocks(self.bit_clks)
             idle = 0 if len(self.received) != seen else idle + 1
             seen = len(self.received)
             assert idle < 400, f"{label}: response timeout ({len(self.received)}/{count})"

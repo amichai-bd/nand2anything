@@ -79,16 +79,51 @@ project timing policy, and board policy remain in thin project wrappers.
   - `src/common/rtl/*_pkg.sv` only for a genuinely shared, project-neutral
     contract with a real consumer, under the [reuse rules](#source-and-specification-shape)
     and `AGENTS.md`.
+- A package cannot see a module parameter. The preferred form for a struct
+  field whose width follows one (for example a slot vector sized by
+  `SLOT_COUNT`) is to split it out: it should leave the packaged struct and
+  become its own register beside it in the module, with the same reset
+  value, while the rest of the state stays one packaged struct.
 - A subsystem may add a small type-only package (types, no constants or
   functions) for blocks compiled in closures that do not otherwise list its
   main package. Pulling the main package in would add unused-parameter lint
   there; a type-only package never does. Examples: `n2l_boot_types_pkg`
-  beside `n2l_boot_dma_pkg`, and `n2l_ps2_pkg`.
+  beside `n2l_boot_dma_pkg`, `n2l_ps2_pkg`, and `n2l_mc_types_pkg`.
 
-The style checker's `module-typedef` rule rejects a typedef outside a package.
-Typedefs that predate the rule are listed by file and name in its typedef
-inventory, which only shrinks: each project's migration issue moves them into
-the right package and deletes the entry
+**Parameter-dependent exception.** Splitting parameter-sized fields out of a
+packaged struct (above) is the preferred form. A whole typedef may stay
+module-local only when splitting cannot apply: its shape follows its own
+module's parameters, and those parameters genuinely vary per instance.
+SystemVerilog has no synthesizable parameterized package: the
+parameterized-class form (`pkg::geom#(W)::t_tag`) is rejected by Quartus Lite
+25.1 (error 10170) and unsupported by Verilator 5.052, so it is not used. The
+exception holds only while all of these are true:
+
+- real instances or tests set those parameters to more than one value, so a
+  fixed-width package type would need one copy per geometry;
+- splitting would dissolve the type: most of its fields follow the
+  parameters, and the record is handled as a unit (for example staged through
+  a pipeline), or it is a width alias used by such records;
+- the type is used only inside that module (ports keep explicit `logic`
+  widths or package types), so no other module depends on its layout;
+- its declaration names a module parameter or localparam, directly or through
+  another excepted type of the same module.
+
+Each such type is listed by file and name in the checker's
+`PARAMETER_TYPEDEF_EXCEPTIONS`, with a one-line reason. Adding an entry is a
+reviewed change. A type that fails any condition is split or moves into a
+package. A parameter that no instance or test overrides never qualifies: the
+type moves into a package and the module drops the parameter (for example
+`n2l_mc_types_pkg::t_mc_read_queue_entry`). Current exception:
+`n2l_cache_pipe`, whose lookup-pipe, tag-set and line-write records follow the
+D-cache and I-cache geometries.
+
+The style checker's `module-typedef` rule rejects a typedef outside a package
+unless it is listed for that file in the typedef inventory or the
+parameter-dependent exceptions. Typedefs that predate the rule are listed by
+file and name in its typedef inventory, which only shrinks: each project's
+migration issue moves them into the right package, or, when they meet the
+exception above, into the exception list, and deletes the inventory entry
 ([checker spec](../tools/style/SPEC.md)).
 
 ### Registers: blocking next-state plus canonical macros

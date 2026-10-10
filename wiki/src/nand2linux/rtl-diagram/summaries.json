@@ -49,6 +49,7 @@
   "n2l_hostwin": "Shared host window and mailbox: 64 KiB of on-chip true-dual-port RAM shared by core and host, plus drop metadata, sequence/acknowledgment registers and a pending interrupt on PLIC source 3.",
   "n2l_hostbridge_pkg": "UART host-bridge protocol package: packet layout, opcodes/status values, CRC16 helpers and run-mode address/byte-lane admission predicates.",
   "n2l_mc_read_queue": "Memory-controller pending-read queue: FIFO ordering within each class, bounded demand bypass and demand promotion, preserving stable owner IDs so a selected SDRAM request is removed by its exact owner.",
+  "n2l_mc_types_pkg": "Type-only package for the memory controller's pending-read records: the line address, the stable owner ID and the read-queue entry.",
   "n2l_ps2_pkg": "Type-only package for the PS/2 peripheral state record: FIFO pointers/count, enables, sticky error/activity flags and the held MMIO response.",
   "n2l_sdram_crossing": "Synchronous 25:100 MHz SDRAM line-request mailbox: registers slow-side requests, aligns and sequence-qualifies fast-side acceptance, and returns aligned held response and reset-safety views.",
   "n2l_boot_dma_pkg": "Boot-only UART SDRAM protocol constants, sequencer state records and bytewise CRC32 framing/CRC128-N2P stored-image digest helpers. The checks detect accidental errors and do not authenticate images.",

@@ -1,5 +1,6 @@
 """Adverse and positive cases for the central RTL style checker."""
 from pathlib import Path
+import re
 import subprocess
 import sys
 import unittest
@@ -162,14 +163,18 @@ class ProductRuleTests(unittest.TestCase):
         # (#288: n2d_if t_btb_entry/t_ras_regs moved by #278; #273 part 1: the
         # n2l boot DMA, boot UART handoff, host bridge, UART mux, PS/2 and warm
         # reset typedefs moved into their packages; #274 nand2mario: every n2m
-        # typedef moved into n2m_timer_pkg, n2m_ppu_pkg or n2m_display_pkg). Migration PRs
-        # lower these numbers; any increase is a new module-local typedef.
+        # typedef moved into n2m_timer_pkg, n2m_ppu_pkg or n2m_display_pkg;
+        # #384 removed n2l_icache and its three typedefs; #273 part 2: the
+        # n2l MC read-queue entry moved into n2l_mc_types_pkg and the
+        # parameter-dependent cache-pipe typedefs became
+        # PARAMETER_TYPEDEF_EXCEPTIONS).
+        # Migration PRs lower these numbers; any increase is a new
+        # module-local typedef.
         self.assertEqual(rtl_style.typedef_inventory_counts(), {
             'common': {'files': 5, 'typedefs': 9},
             'nand2doom': {'files': 19, 'typedefs': 43},
-            'nand2linux': {'files': 3, 'typedefs': 12},
-            'nand2playground': {'files': 3, 'typedefs': 6},
-            'nand2tetris': {'files': 3, 'typedefs': 4},
+            # nand2playground and nand2tetris: none left (#274: types moved into
+            # n2p_c2c_pkg, n2p_c2c_types_pkg, n2p_dma_pkg and hack_system_pkg).
         })
 
     def test_typedef_inventory_entries_are_live(self):
@@ -182,6 +187,39 @@ class ProductRuleTests(unittest.TestCase):
                 spans = rtl_style._package_spans(text)
                 live = [n for i, n in rtl_style.typedef_names(text) if not rtl_style._in_spans(i, spans)]
                 self.assertEqual(sorted(live), sorted(names))
+
+    def test_parameter_typedef_exceptions_pass_by_file_and_name(self):
+        path, names = next(iter(sorted(rtl_style.PARAMETER_TYPEDEF_EXCEPTIONS.items())))
+        self.assertEqual([], rules(f'module m; typedef logic [W-1:0] {names[0]}; endmodule', path))
+        self.assertEqual(['module-typedef'], rules('module m; typedef logic [W-1:0] brand_new_t; endmodule', path))
+        self.assertEqual(['module-typedef'], rules(f'module m; typedef logic [3:0] {names[0]}; endmodule'))
+
+    def test_parameter_typedef_exceptions_are_live_and_parameter_dependent(self):
+        # An exception is sanctioned only while its type still exists outside a
+        # package in that file and its declaration names one of the module's
+        # parameters or localparams (directly or through another listed type).
+        self.assertFalse(set(rtl_style.PARAMETER_TYPEDEF_EXCEPTIONS) & set(rtl_style.TYPEDEF_INVENTORY))
+        for path, names in rtl_style.PARAMETER_TYPEDEF_EXCEPTIONS.items():
+            with self.subTest(path=path):
+                self.assertEqual('product', rtl_style.classify(path))
+                text = rtl_style.strip_comments_and_strings((ROOT / path).read_text())
+                spans = rtl_style._package_spans(text)
+                found = {n: i for i, n in rtl_style.typedef_names(text) if not rtl_style._in_spans(i, spans)}
+                self.assertEqual(sorted(found), sorted(names))
+                params = set(re.findall(r'\b(?:parameter|localparam)\b[^=;]*?\b(\w+)\s*=', text))
+                self.assertTrue(params)
+                for name, index in found.items():
+                    depth, end = 0, index
+                    while not (text[end] == ';' and depth == 0):
+                        depth += {'{': 1, '}': -1}.get(text[end], 0)
+                        end += 1
+                    words = set(re.findall(r'\b\w+\b', text[index:end])) - {name}
+                    self.assertTrue(words & (params | set(names)), f'{name} names no module parameter')
+                # Not used on ports: no excepted type appears in the ANSI port list.
+                header = re.search(r'\bmodule\s+\w+\s*(?:#\s*\((?:[^()]|\([^()]*\))*\)\s*)?\((.*?)\);', text, re.S)
+                self.assertIsNotNone(header)
+                port_words = set(re.findall(r'\b\w+\b', header.group(1)))
+                self.assertFalse(port_words & set(names), 'an excepted type is used on a port')
 
     def test_resolved_bus_needs_inventory(self):
         text = 'module m (inout tri [15:0] dq); endmodule'

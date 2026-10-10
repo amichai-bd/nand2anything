@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -73,6 +74,14 @@ def load(root, *, read_source=None, walk=None):
         entries.append(regression.Entry(**values))
     regression.validate(entries)
     return entries, discovered, config["aliases"]
+
+
+def unittest_covered(output):
+    """unittest rc0 may mean no tests or all skipped. Require positive
+    execution evidence instead of trusting rc alone."""
+    summaries = re.findall(r"^Ran (\d+) tests? in .+$", output, re.MULTILINE)
+    return (len(summaries) == 1 and int(summaries[0]) >= 1
+            and not re.search(r"^OK \(skipped=", output, re.MULTILINE))
 
 
 def effective_argv(entry, output, python):
@@ -185,12 +194,7 @@ def execute(root: Path, campaign: Path, entry: regression.Entry, cancelled, *, d
                     except (OSError, ValueError, run_history.sqlite3.Error) as error:
                         status, detail = 'INCOMPLETE', f'expected-fatal evidence unavailable: {type(error).__name__}'
                 if status == "PASS" and entry.id.startswith("python:"):
-                    # unittest rc0 may mean no tests or all skipped. Require
-                    # positive execution evidence instead of trusting rc alone.
-                    import re
-                    output = (out / "tool.log").read_text(errors="replace")
-                    summaries = re.findall(r"^Ran (\d+) tests? in .+$", output, re.MULTILINE)
-                    if len(summaries) != 1 or int(summaries[0]) < 1 or re.search(r"^OK \(skipped=", output, re.MULTILINE):
+                    if not unittest_covered((out / "tool.log").read_text(errors="replace")):
                         status, detail = "SKIPPED", "unittest has zero/ambiguous/skipped coverage"
                 if status == 'PASS' and entry.artifacts:
                     try:

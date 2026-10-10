@@ -2,8 +2,8 @@
 
 **Label: Verilator `n2m_system` simulation frame captures. These are not
 physical DE10-Lite or DE2-115 board captures, VGA readback or photographs.**
-Physical display evidence is tracked separately in
-[#356](https://github.com/amichai-bd/nand2anything/issues/356).
+Physical DE2-115 board captures are on the separately labelled
+[board page](board/README.md).
 
 The frames are the 160x144 four-shade framebuffer samples written by the
 pinned game qualification (`src.nand2mario.dv.system.test_system_games`,

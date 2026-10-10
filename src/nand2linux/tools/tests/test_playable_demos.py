@@ -71,6 +71,32 @@ def screens(data):
     return [chunk.split(b'\x1b[?25h')[0].split(b'\n') for chunk in chunks]
 
 
+SCREEN_LINES = 21  # status, help, border, 16 board rows, border, footer
+
+
+def complete_screens(data):
+    """Screens whose 16 board rows and closing border have fully arrived."""
+    return [screen for screen in screens(data) if len(screen) >= SCREEN_LINES]
+
+
+def frame_of(screen):
+    return int(screen[0].split(b'frame=')[1].split()[0])
+
+
+def piece(screen):
+    return {(x, y) for y, row in enumerate(screen[3:19]) for x, c in enumerate(row) if c == 64}
+
+
+def key_redraws(data, after):
+    """Indexes (>= after) of complete screens redrawn for a key.
+
+    Each game redraws on every automatic tick (frame + 1) and after every key
+    (same frame), so frame numbers, not screen counts, separate the two."""
+    shown = complete_screens(data)
+    return [i for i in range(max(after, 1), len(shown))
+            if frame_of(shown[i]) == frame_of(shown[i - 1])]
+
+
 def head(screen):
     for y, row in enumerate(screen[3:19]):
         if b'@' in row:
@@ -116,6 +142,13 @@ class PlayableDemoTests(unittest.TestCase):
         self.assertFalse(during[3] & (termios.ICANON | termios.ECHO))
         self.assertTrue(during[3] & termios.ISIG)
         return terminal
+
+    def frame(self, terminal, number):
+        """First complete screen of a frame; never a partially read one."""
+        def found(data):
+            return [screen for screen in complete_screens(data) if frame_of(screen) == number]
+        terminal.read_until(found)
+        return found(terminal.output)[0]
 
     def restored(self, terminal):
         terminal.read_until(lambda data: b'\x1b[?25h' in data)
@@ -166,35 +199,41 @@ class PlayableDemoTests(unittest.TestCase):
         terminal = self.terminal('snake', 20, 200, 1)
         first = head(screens(terminal.output)[0])
         terminal.send(b'w')
-        terminal.read_until(lambda data: b'frame=2' in data)
-        self.assertEqual(head(screens(terminal.output)[-1]), (first[0], first[1] - 1))
+        self.assertEqual(head(self.frame(terminal, 2)), (first[0], first[1] - 1))
         terminal.send(b'd')
-        terminal.read_until(lambda data: b'frame=3' in data)
-        self.assertEqual(head(screens(terminal.output)[-1]), (first[0] + 1, first[1] - 1))
+        self.assertEqual(head(self.frame(terminal, 3)), (first[0] + 1, first[1] - 1))
         terminal.send(b'q')
         self.restored(terminal)
 
     def test_tetris_pty_move_rotate_drop_and_gravity(self):
+        # Gravity ticks every 300 ms and may land before, between or after the
+        # key redraws, so each check compares a redraw with the screen drawn
+        # immediately before it, identified by frame number (see key_redraws).
         terminal = self.terminal('tetris', 30, 300, 7)
-        initial = screens(terminal.output)[0][3:19]
         terminal.send(b'a')
-        terminal.read_until(lambda data: len(screens(data)) >= 2)
-        moved = screens(terminal.output)[-1][3:19]
-        initial_points = {(x, y) for y, row in enumerate(initial) for x, c in enumerate(row) if c == 64}
-        moved_points = {(x, y) for y, row in enumerate(moved) for x, c in enumerate(row) if c == 64}
-        self.assertEqual(moved_points, {(x - 1, y) for x, y in initial_points})
+        terminal.read_until(lambda data: key_redraws(data, 1))
+        moved_index = key_redraws(terminal.output, 1)[0]
+        shown = complete_screens(terminal.output)
+        moved = shown[moved_index]
+        self.assertEqual(piece(moved), {(x - 1, y) for x, y in piece(shown[moved_index - 1])})
         terminal.send(b'w')
-        terminal.read_until(lambda data: len(screens(data)) >= 3)
-        rotated = screens(terminal.output)[-1][3:19]
-        self.assertNotEqual(rotated, moved)
-        terminal.read_until(lambda data: b'frame=2' in data)
-        fallen = screens(terminal.output)[-1][3:19]
-        rotated_points = {(x, y) for y, row in enumerate(rotated) for x, c in enumerate(row) if c == 64}
-        fallen_points = {(x, y) for y, row in enumerate(fallen) for x, c in enumerate(row) if c == 64}
-        self.assertEqual(fallen_points, {(x, y + 1) for x, y in rotated_points})
+        terminal.read_until(lambda data: key_redraws(data, moved_index + 1))
+        rotated_index = key_redraws(terminal.output, moved_index + 1)[0]
+        shown = complete_screens(terminal.output)
+        rotated = shown[rotated_index]
+        self.assertNotEqual(rotated[3:19], shown[rotated_index - 1][3:19])
+        # The first gravity tick after the rotation, against that rotated screen.
+        terminal.read_until(lambda data: len(complete_screens(data)) > rotated_index + 1)
+        fallen = complete_screens(terminal.output)[rotated_index + 1]
+        self.assertEqual(frame_of(fallen), frame_of(rotated) + 1)
+        self.assertEqual(piece(fallen), {(x, y + 1) for x, y in piece(rotated)})
+        dropped_index = len(complete_screens(terminal.output))
         terminal.send(b' ')
-        terminal.read_until(lambda data: b'#' in data)
-        self.assertEqual(sum(row.count(b'#') for row in screens(terminal.output)[-1][3:19]), 4)
+        terminal.read_until(lambda data: any(
+            b'#' in b''.join(screen[3:19]) for screen in complete_screens(data)[dropped_index:]))
+        locked = next(screen for screen in complete_screens(terminal.output)[dropped_index:]
+                      if b'#' in b''.join(screen[3:19]))
+        self.assertEqual(sum(row.count(b'#') for row in locked[3:19]), 4)
         terminal.send(b'q')
         self.restored(terminal)
 

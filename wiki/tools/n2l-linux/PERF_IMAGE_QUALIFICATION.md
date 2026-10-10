@@ -167,6 +167,75 @@ instruction `0x00050293`. Thus no phase PC, source-derived oracle, shadow range
 or RTL change accompanies the new whole-ELF/Image hashes. Actual `checked_image`,
 `checked_code` and `checked_rom` checks passed on these bytes.
 
+## Release-tag and banner disposition
+
+For [issue 209](https://github.com/amichai-bd/nand2anything/issues/209), retain
+this qualified image and its `OpenSBI v1.3` runtime banner. The source release
+is still v1.3.1 at the exact pinned commit. This decision changes neither a
+firmware byte nor a hash/oracle, and does not claim a new simulation result.
+The rationale is source-derived: the pinned
+[OpenSBI Makefile](https://github.com/riscv-software-src/opensbi/blob/057eb10b6d523540012e6947d5c9f63e95244e94/Makefile#L93)
+only computes `OPENSBI_VERSION_GIT` when its own source directory contains
+`.git`. `stage_firmware` deliberately omits that directory from the patched
+copy. The pinned
+[version header](https://github.com/riscv-software-src/opensbi/blob/057eb10b6d523540012e6947d5c9f63e95244e94/include/sbi/sbi_version.h)
+defines the fallback major/minor as 1 and 3. Source-tag restoration therefore
+cannot make the current firmware print v1.3.1. Supplying that string or carrying
+Git metadata into the patched tree would be a separate firmware recipe change
+requiring image and performance qualification. The qualified binary and
+source-derived prefix above already agree; changing them solely to display the
+patch release has no functional benefit for this tag-preservation fix.
+
+The issue's [earlier deferral](https://github.com/amichai-bd/nand2anything/issues/209#issuecomment-6022885004)
+requested a full vendor-stage rebuild at the original path and a v1.3.1 banner
+requalification. For kernel evidence, this disposition uses the issue's allowed
+**documented, reviewed requalification** alternative:
+[PR 248](https://github.com/amichai-bd/nand2anything/pull/248) preserves tags;
+[PR 475](https://github.com/amichai-bd/nand2anything/pull/475) independently
+qualifies the actual rebuilt artifacts. Separately, retaining v1.3 answers the
+original body's explicit request to decide whether to restore the banner and
+supersedes the later comment's assumption that it must return to v1.3.1, for
+the source-derived reason above. In particular,
+the 21,501,772-byte `Image` in the diagnostic table matches the issue's exact
+console pin `ac59c5e9a004248f22ab95a0906c19c8c2459107f5c8c69411dea92bc697ccba`.
+That is exact kernel hash evidence, not equality to the unavailable historical
+whole shell/performance image discussed below.
+
+The preparation-route bridge has these independently checkable boundaries:
+
+- Both routes select the same Buildroot and OpenSBI commit objects named above.
+  `check_pinned_source` checks every tracked mode and Git blob and rejects
+  untracked content; bundle history and transport cannot change those trees.
+- The vendor manifest and PR 475 input manifest bind the same complete set of
+  20 archives by path, byte count and SHA256. The external recipe digest,
+  firmware patches, staged relay/daemon sources and generated headers are
+  unchanged. These identities are prerequisites, not inferred from a boot PASS.
+- Buildroot's pinned
+  [setlocalversion](https://github.com/buildroot/buildroot/blob/d030e36bbc9669230c015be971b14b6e062cfdde/support/scripts/setlocalversion)
+  uses `git describe` and a clean-tree check. The restored annotated tag and
+  the official tag both return `2025.02.18` at the pinned commit. Their tagger
+  identity/signature is not a compiler-version input. The private clone keeps
+  that tag. The pinned Makefile's reproducibility epoch is `1789067700`, also
+  the pinned commit's author timestamp, so history availability does not
+  change that epoch fallback.
+- The expanded [vendor unit test](../../../src/nand2linux/tools/tests/test_vendor_inputs.py)
+  executes staging for both tag names, checks commit/tree/clean status without
+  mocking source validation, and exercises the private Buildroot clone and
+  download copies. The [firmware staging test](../../../src/nand2linux/tools/tests/test_linux_software.py)
+  proves `.git` exclusion, real patch application and preservation of the
+  pristine input. These are synthetic mechanism tests, not a full build of
+  the production bundles.
+
+PR 475 used official tagged clones because its LFS acquisition was unavailable;
+it did **not** run `vendor_inputs.py stage`. No later vendor-bundle full build
+or original-path reproduction is asserted here. Repeating compilation would
+add an end-to-end run of that acquisition route, but is not needed for this
+reviewed requalification: source, version-producing metadata, package bytes
+and recipe inputs are bound above, while the exact resulting artifacts have
+already passed the full qualification on this page. Absolute paths, host tools
+and whole-image determinism retain the stated limits. Future input or recipe
+changes cannot inherit this disposition without reassessment.
+
 ## Materiality and matched measurement
 
 The old shell pin's introducing qualification commit is

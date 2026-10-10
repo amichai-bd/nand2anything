@@ -20,7 +20,8 @@ Implemented Hack blocks:
   [`hack_vga.sv`](rtl/system/hack_vga.sv), [`hack_ps2_keys.sv`](rtl/system/hack_ps2_keys.sv),
   [`hack_uart_mmio.sv`](rtl/system/hack_uart_mmio.sv) and the UART peek/poke
   [`hack_uart_bridge.sv`](rtl/system/hack_uart_bridge.sv) plus common ROM, RAM,
-  VGA timing, PS/2 and UART blocks;
+  VGA timing, PS/2 and UART blocks; their state types live in the type-only
+  [`hack_system_pkg.sv`](rtl/system/hack_system_pkg.sv);
 - [`dv/system/`](dv/system/) holds the system, bridge, VGA, PS/2 and UART
   tests, the simulation fixtures and the tracked smoke ROM image;
 - [`tools/hack_uart.py`](tools/hack_uart.py) is the host side of the bridge:

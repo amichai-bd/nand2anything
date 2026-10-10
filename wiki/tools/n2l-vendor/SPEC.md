@@ -24,12 +24,22 @@ Missing objects require `git lfs fetch`; materializing the worktree with
 separate under the [Linux build contract](../n2l-linux/SPEC.md).
 
 The bundles carry only `HEAD` (no tags, no parent objects). Buildroot's
-`setlocalversion` and OpenSBI's Makefile derive their version from a plain
-`git describe`, so without the tag a rebuild embeds `Buildroot -g<commit>` and
-`OpenSBI v1.3` instead of `2025.02.18` and `v1.3.1`. The Linux build's private
-local clone of the staged source keeps the tag.
+`setlocalversion` uses a plain `git describe`: the restored annotated tag
+prevents the `Buildroot -g<commit>` fallback. The Linux build's private local
+clone preserves that tag and the pinned source tree. Both preparation routes
+supply the same checked source commit, recipe identity and download bytes.
+The recreated tag records local provenance; it is not an upstream-signed tag.
 
-Checks cover real source staging and synthetic corruption, missing files,
+OpenSBI's pristine source likewise describes as `v1.3.1`. Its separate patched
+build copy intentionally excludes `.git`, so its Makefile leaves
+`OPENSBI_VERSION_GIT` empty and the qualified firmware still prints `v1.3`.
+Restoring source tags does not change that build-copy policy or its oracle.
+The [release-tag disposition](../n2l-linux/PERF_IMAGE_QUALIFICATION.md#release-tag-and-banner-disposition)
+owns the reproduction evidence, retained banner decision and its limits.
+
+Checks cover both restored release tags, their commit/tree identities, clean
+source validation, tag preservation through the private Buildroot clone,
+identical copied download bytes, and synthetic corruption, missing files,
 duplicate/traversal outputs, source pin changes, and shared-store pointer
 resolution with absent, corrupt, mismatched and symlinked objects. Source availability does
 not establish a fresh software build or physical proof.

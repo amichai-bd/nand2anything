@@ -155,7 +155,13 @@ commands on this page are the runnable local interface.
 `build` is the only network-capable action. It clones a pinned tag then checks
 its exact commit and clean status. OpenSBI builds only `fw_jump` for RV32IMA,
 ILP32, generic platform and fixed firmware/kernel/DTB addresses, with PIC,
-payload and dynamic firmware disabled. Buildroot applies the local external
+payload and dynamic firmware disabled. The pristine source retains its release
+tag, but `stage_firmware` excludes `.git` from the fresh patched build copy.
+Thus the pinned OpenSBI source uses its `v1.3` major/minor fallback at runtime;
+source provenance remains v1.3.1. This qualified banner is retained, as explained
+in the [release-tag disposition](PERF_IMAGE_QUALIFICATION.md#release-tag-and-banner-disposition).
+Changing it requires a new firmware/image qualification rather than editing
+the shell oracle alone. Buildroot applies the local external
 configuration and uses its pinned internal compiler. Jobs are constrained to
 one or two. Fetch/configure and compile have explicit finite timeouts. Build
 logs, sources, download cache, installed artifacts and manifests stay under the

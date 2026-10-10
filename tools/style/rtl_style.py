@@ -63,6 +63,8 @@ RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
     # nand2mario: the DE10-Lite board smoke resolves the board top's SDRAM
     # data pins against the owned SDRAM device model.
     'src/nand2mario/dv/fpga/n2m_de10_lite_fixture.sv': ('DRAM_DQ',),
+    # DE2-115 lower x16 device, the same resolved controller/model boundary.
+    'src/nand2mario/dv/fpga/n2m_de2_115_fixture.sv': ('DRAM_DQ',),
     'src/nand2doom/rtl/other/n2d_de2_115.sv': ('DRAM_DQ',),
     'src/nand2doom/dv/fpga/n2d_de2_115_fixture.sv': ('DRAM_DQ',),
     'src/nand2doom/dv/fpga/n2d_sdram_board_timing.sv': ('dq',),
@@ -102,20 +104,23 @@ TYPEDEF_INVENTORY: dict[str, tuple[str, ...]] = {
         'rx_state_t', 'exec_state_t', 'rx_t', 'busy_t', 'exec_t',
     ),
     'src/nand2doom/rtl/other/n2d_uart_stream.sv': ('rx_state_t', 'x_state_t', 'entry_t', 'regs_t'),
-    # nand2linux
+}
+
+# Module-local typedefs sanctioned by the RTL BKM parameter-dependent type
+# exception: each type's shape is computed from its own module's parameters,
+# which a package cannot see, and SystemVerilog has no synthesizable
+# parameterized package (Quartus Lite rejects the class form). These are not
+# migration debt and are not counted in TYPEDEF_INVENTORY; adding an entry is
+# a reviewed BKM exception, and a unit test requires every listed type to be
+# live and to reference a parameter, localparam or another listed type.
+PARAMETER_TYPEDEF_EXCEPTIONS: dict[str, tuple[str, ...]] = {
+    # nand2linux (#273): the cache pipe is instantiated with the D-cache and
+    # I-cache geometries (different set and way counts), so its tag, set,
+    # way-vector and pipe records differ per instance.
     'src/nand2linux/rtl/ls/n2l_cache_pipe.sv': (
         't_tag', 't_set_address', 't_ways', 't_way_tags', 't_set_rd_rsp', 't_set_wr_req', 't_cl_wr_req',
         't_pipe_bus',
     ),
-    'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv': ('t_entry',),
-    # nand2playground
-    'src/nand2playground/rtl/c2c/n2p_c2c_link.sv': ('tx_state_t',),
-    'src/nand2playground/rtl/c2c/n2p_c2c_node.sv': ('state_t',),
-    'src/nand2playground/rtl/dma/n2p_dma.sv': ('t_rx_phase', 't_eng_phase', 't_tx_phase', 't_state'),
-    # nand2tetris
-    'src/nand2tetris/rtl/system/hack_computer.sv': ('read_source_t',),
-    'src/nand2tetris/rtl/system/hack_ps2_keys.sv': ('decoder_t',),
-    'src/nand2tetris/rtl/system/hack_uart_bridge.sv': ('state_t', 'bridge_t'),
 }
 
 # Rules, in report order. Each maps to one owner-visible sentence.
@@ -126,7 +131,7 @@ RULES = {
     'net-declaration': 'wire/reg/tri/inout declaration instead of logic or an inventoried resolved bus',
     'synthesis-guard': '`ifdef/`ifndef SYNTHESIS outside a canonical macro or DV file',
     'module-function': 'module-local function or task definition (belongs in a package)',
-    'module-typedef': 'typedef outside a package and not in the typedef inventory (belongs in a package)',
+    'module-typedef': 'typedef outside a package and not in the typedef inventory or parameter-dependent exceptions (belongs in a package)',
     'raw-initial': 'raw initial block (use N2A_ASSERT_PARAM or N2A_ASSERT_INITIAL)',
     'raw-assert': 'raw assert outside a canonical macro (use an N2A_ASSERT form)',
     'transition-macro': 'transition-only macro call site (N2A_NBA or N2A_COMPAT_*)',
@@ -391,7 +396,7 @@ def check_text(relative: str, raw: str, file_class: str) -> list[Finding]:
         for match in re.finditer(r'\b(?:function|task)\b(?!\s*automatic\s*$)', text):
             if not _in_spans(match.start(), package_spans):
                 add('module-function', match.start(), line_text(match.start()))
-        allowed = TYPEDEF_INVENTORY.get(relative, ())
+        allowed = TYPEDEF_INVENTORY.get(relative, ()) + PARAMETER_TYPEDEF_EXCEPTIONS.get(relative, ())
         for index, name in typedef_names(text):
             if not _in_spans(index, package_spans) and name not in allowed:
                 add('module-typedef', index, line_text(index))
@@ -464,6 +469,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
             print(f'files={report.files} findings={len(report.findings)}')
             for project, bucket in sorted(typedef_inventory_counts().items()):
                 print(f'typedef inventory {project}: typedefs={bucket["typedefs"]} files={bucket["files"]}')
+            for path, names in sorted(PARAMETER_TYPEDEF_EXCEPTIONS.items()):
+                print(f'parameter-dependent typedef exception {path}: {", ".join(names)}')
         return 0
 
     report = run(root, args.project, args.path, args.force_class)
@@ -472,6 +479,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     print(f'rtl_style: files={report.files} violations={len(report.findings)}')
     print('resolved-net inventory: ' + json.dumps(RESOLVED_NET_INVENTORY, sort_keys=True))
     print('typedef inventory (migrate into packages): ' + json.dumps(typedef_inventory_counts(), sort_keys=True))
+    print('parameter-dependent typedef exceptions: ' + json.dumps(PARAMETER_TYPEDEF_EXCEPTIONS, sort_keys=True))
     return 1 if report.findings else 0
 
 

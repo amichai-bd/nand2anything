@@ -1,0 +1,174 @@
+{
+ "schema": "n2l-de2-115-vga-readout-1",
+ "board": "Terasic DE2-115 (JTAG ID 0x020F70DD), 25 MHz SoC clock",
+ "method": "hostbridge FRAME readout of the 2400-cell VGA text memory over the 2 Mbaud console UART while Linux runs (src/nand2linux/tools/n2l_vga_record.py); progressive memory reads, not raster captures or photographs",
+ "source": {
+  "main": "c9c2fa593c310314a87c3eb01f1d2aaf2f7a891f",
+  "note": "SOF, boot ROM and donut built from this main revision; recorder from the #468 branch"
+ },
+ "sof": {
+  "sha256": "e79cf4d06936ad2f7e9cf6d71b2362e55d5bc5667aa9c52450cbe1f8c3946f9f",
+  "stage_manifest_sha256": "1406fadd7aa50050bf69f3c1e0e3319d7a3282a1b2dfb99402863cf4a73ae92a",
+  "quartus": "Quartus Prime Lite 25.1std",
+  "timing": "all setup/hold slacks positive, TNS 0",
+  "programmed_utc": "2026-10-10T12:45:09Z"
+ },
+ "linux_images": {
+  "fw_jump.bin": "eac2c96b739e8d032789a759a316d3c3104359be5f50a8f23b1c825d944219d6",
+  "Image": "ac59c5e9a004248f22ab95a0906c19c8c2459107f5c8c69411dea92bc697ccba",
+  "nand2linux_2m.dtb": "9527278e610c6cacdb414b16e7d3af6363b717add64baf875c3a7d18cc317a3a"
+ },
+ "program": {
+  "name": "donut",
+  "source": "src/nand2linux/sw/demos/donut.c",
+  "source_sha256": "d9c48d0819fcf1b8c813319291af8f96144927426b7b301b7ccc83102d9bc315",
+  "elf_sha256": "ee59becc90e5130f9612c1fa9b7d02f1ab52e9e84de1aaceebc0fdfc979b93e3",
+  "elf_bytes": 33632,
+  "sdk_sha256": "f032872d0aee8a6c6f80fd88e1cebf9ad04b198df7ce568c1a6a1aa1d4caa174",
+  "command": "/tmp/n2l-inbox/donut 150 33"
+ },
+ "capture": {
+  "dma_release_utc": "2026-10-10T12:47:30.906+00:00",
+  "interval_s": 0.03,
+  "quiet_s": 10.0,
+  "boot": {
+   "first_utc": "2026-10-10T12:47:31.937+00:00",
+   "last_utc": "2026-10-10T12:47:47.408+00:00",
+   "readouts": 514,
+   "lost_readouts": 0,
+   "resync_bytes": 0,
+   "claim_after_release_s": 1.005,
+   "prompt_after_release_s": 4.023
+  },
+  "donut": {
+   "started_utc": "2026-10-10T12:50:18.111+00:00",
+   "first_utc": "2026-10-10T12:50:18.131+00:00",
+   "last_utc": "2026-10-10T12:51:25.555+00:00",
+   "readouts": 2236,
+   "lost_readouts": 0,
+   "resync_bytes": 0
+  }
+ },
+ "font_and_color": {
+  "assumption": "the bridge cannot read font RAM or registers; frames are rendered with the Linux kernel VGA8x16 font (linux-font-8x16.c, rows bit-reversed for the font RAM), color 0x70 (light grey on black) and enable 1, as n2l_vga_con.c loads them",
+  "board_check": "after the boot, BusyBox devmem read every font RAM word (hashed on the guest in four 1 KiB quarters) and the CTRL/COLOR registers",
+  "reference_font_sha256": "503e5eead5a450625cceb8d3870ab285ebd2719cb6bcf78b96ea979b0b3e4f88",
+  "quarters_match": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "color": "0x00000070",
+  "ctrl": "0x00000001",
+  "match": true
+ },
+ "non_perturbation": {
+  "transcript_vs_unrecorded_boot": {
+   "lines_compared": [
+    66,
+    66
+   ],
+   "differences": [
+    "-n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, status 0x4",
+    "+n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, status 0x2"
+   ],
+   "note": "printk timestamps removed; the only differing line is the VGA STATUS register value the driver prints at probe, a raster level ({visible, hblank, vblank}, n2l_pkg t_vga_status) sampled at the probe moment, not a console byte: 0x4 in both unrecorded boots, 0x1, 0x2 and 0x1 in the three recorded boots; no console byte lost or garbled"
+  },
+  "kernel_printk_seconds": {
+   "Console: switching to mono n2l-vga 80x30": {
+    "unrecorded": 0.898594,
+    "recorded": 0.899384
+   },
+   "Run /init as init process": {
+    "unrecorded": 2.346553,
+    "recorded": 2.349053
+   },
+   "random: crng init done": {
+    "unrecorded": 5.845928,
+    "recorded": 5.846314
+   }
+  },
+  "prompt_after_release_s": {
+   "unrecorded": [
+    4.02,
+    4.016
+   ],
+   "recorded": [
+    4.015,
+    4.023,
+    4.008
+   ],
+   "note": "host arrival of the shell prompt after CPU release; recorded runs used 0.03 s and 0.1 s readout intervals"
+  }
+ },
+ "media": [
+  {
+   "file": "de2-115-boot.gif",
+   "bytes": 136509,
+   "sha256": "09b98fbe1df2902ade92a6c2ac7825e5fb1ce283ffe44118a6273907aba00bc8",
+   "size": [
+    640,
+    480
+   ],
+   "frames": 16,
+   "readouts_used": 514,
+   "start_index": 16,
+   "speed": 1.0,
+   "timing": "real host receive intervals, min 20 ms, final frame held 3000 ms",
+   "loop_seconds": 8.02
+  },
+  {
+   "file": "de2-115-donut.gif",
+   "bytes": 885029,
+   "sha256": "13b08014053eaffe109145e55480f673fc082d1c53b5dfe99b84fdab836a465d",
+   "size": [
+    640,
+    480
+   ],
+   "frames": 501,
+   "readouts_used": 2236,
+   "start_index": 9,
+   "speed": 1.0,
+   "timing": "real host receive intervals, min 20 ms, final frame held 3000 ms",
+   "loop_seconds": 60.09
+  }
+ ],
+ "webcam": [
+  {
+   "file": "de2-115-webcam-boot.jpg",
+   "sha256": "457d54e18bc1c5e6c8452948160ddad12a030d0ac5bb66948aaf88f199870c97",
+   "utc": "2026-10-10T12:47:41Z",
+   "camera": "DV20 USB",
+   "size": [
+    1280,
+    720
+   ],
+   "unchanged": true,
+   "matches_readout": {
+    "file": "boot",
+    "index": 270,
+    "utc": "2026-10-10T12:47:40.084+00:00",
+    "identical_neighbouring_readouts": "160 of 160"
+   }
+  },
+  {
+   "file": "de2-115-webcam-donut.jpg",
+   "sha256": "3d0dee76e335ff31ed3b957858781eb68bd73e0674714e46d940b6cd2c2e155b",
+   "utc": "2026-10-10T12:51:19Z",
+   "camera": "DV20 USB",
+   "size": [
+    1280,
+    720
+   ],
+   "unchanged": true,
+   "matches_readout": {
+    "file": "donut",
+    "index": 1992,
+    "utc": "2026-10-10T12:51:18.230+00:00",
+    "identical_neighbouring_readouts": "160 of 160"
+   }
+  }
+ ],
+ "limitations": "each readout reads 600 words in increasing address order over ~14 ms while Linux keeps writing, so a readout taken during an update mixes old and new rows; the GIF palette is the exact digital IRGB mapping, not monitor color; no raster refresh rate or photograph is implied"
+}

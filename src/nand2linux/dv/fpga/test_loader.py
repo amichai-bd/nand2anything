@@ -183,12 +183,13 @@ async def run_protocol_smoke(dut, rom_sha, initial_bit_clks=108):
 
 @cocotb.test()
 async def cached_loader_smoke(dut):
-    """Cached loader artifact binding; shared protocol vectors."""
-    await run_protocol_smoke(dut, '7f97b71e2d58dccc295c51a1c1e0bc913bd0057f473a8bc1d10e56f0149c1a77')
+    """Issue #393: explicit current-ROM migration, preserving the donor oracle."""
+    from .loader_oe_oracle import ROM_SHA
+    await run_protocol_smoke(dut, ROM_SHA, initial_bit_clks=25)
 
 
 @cocotb.test()
 async def new_rom_loader_smoke(dut):
-    """Qualified new-ROM artifact, distinct from the cached loader input."""
+    """Existing current-ROM consumer retained alongside the migrated smoke."""
     from .loader_oe_oracle import ROM_SHA
     await run_protocol_smoke(dut, ROM_SHA, initial_bit_clks=25)

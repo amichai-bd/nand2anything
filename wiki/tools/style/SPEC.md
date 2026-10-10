@@ -51,7 +51,7 @@ numbers.
 | `net-declaration` | `wire`, `reg`, `tri`, `tri0`, `tri1`, `inout` declarations or ports | a `tri`/`inout` net named in `RESOLVED_NET_INVENTORY` for that file |
 | `synthesis-guard` | `` `ifdef``/`` `ifndef``/`` `elsif SYNTHESIS`` | macro files, DV files |
 | `module-function` | `function` or `task` outside `package ... endpackage` | package functions |
-| `module-typedef` | `typedef` outside `package ... endpackage` whose declared name is not listed for that file in `TYPEDEF_INVENTORY` | package typedefs; inventoried pre-rule typedefs |
+| `module-typedef` | `typedef` outside `package ... endpackage` whose declared name is not listed for that file in `TYPEDEF_INVENTORY` or `PARAMETER_TYPEDEF_EXCEPTIONS` | package typedefs; inventoried pre-rule typedefs; sanctioned parameter-dependent typedefs |
 | `raw-initial` | `initial` | `N2A_ASSERT_PARAM`, `N2A_ASSERT_INITIAL`, `N2A_MEM_INIT_FILE` call sites (no `initial` token) |
 | `raw-assert` | `assert` | canonical macro call sites |
 | `transition-macro` | `` `N2A_NBA`` or `` `N2A_COMPAT_*`` call sites | canonical `N2A_DFF*`, `N2A_MEM_*`, `N2A_ASSERT*` |
@@ -74,6 +74,18 @@ nand2doom 45 (19), nand2linux 38 (20), nand2mario 6 (5), nand2playground 6
 its project or subsystem package and deletes the entry, and a unit test pins
 the per-project counts and requires every entry to still name a live
 out-of-package typedef. A new name, or a listed name in another file, fails.
+
+The parameter-dependent exception list (`PARAMETER_TYPEDEF_EXCEPTIONS`) maps a
+product file to the module-local typedefs the
+[RTL BKM exception](../../bkm/bkm_rtl.md#types-and-shared-constants-live-in-packages)
+sanctions because their shape follows that module's own parameters. It is
+not migration debt and is not counted in the typedef inventory. A file may not
+appear in both mappings. A unit test requires each listed type to be a live
+out-of-package typedef whose declaration names one of the file's parameters or
+localparams, or another listed type, and that no listed type appears in the
+module's port list. `check` prints the list;
+`inventory` prints one `parameter-dependent typedef exception <path>: <names>`
+line per file.
 
 ## Named macro operand coverage
 
@@ -98,5 +110,7 @@ silent on the positive forms, that comments and strings are ignored, that
 macro bodies are exempt while the macro file's top level is not, that DV
 allows processes but not legacy names, that the resolved-net inventory gates
 `tri`, that typedefs pass only in packages or by inventoried file and name,
-that the typedef inventory counts are pinned and every entry is live, and that
+that the typedef inventory counts are pinned and every entry is live, that
+parameter-dependent exceptions are live, name a module parameter and stay off
+the port list, and that
 `common`, `nand2tetris`, and `nand2mario` are violation-free in this checkout.
