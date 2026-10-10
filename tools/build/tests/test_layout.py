@@ -102,6 +102,9 @@ class RepositoryLayoutTests(unittest.TestCase):
                         prefix = 'n2l_' if project.name == 'nand2linux' else 'n2d_'
                         self.assertTrue(source.name.startswith(prefix), str(source))
                 if source.is_file():
+                    # Adapted third-party RTL keeps its licence notice beside it.
+                    if source.name.startswith('LICENSE-') and source.suffix == '.txt':
+                        continue
                     self.assertIn(source.suffix, {'.sv', '.svh', '.v'}, str(source))
                     self.assertNotIn('dv', source.relative_to(project).parts)
                     self.assertNotRegex(source.stem, r'(^test_|_fixture$|_fast_model$|_smoke$|_preload_)')
