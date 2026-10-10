@@ -54,7 +54,9 @@ Checks, in order:
 - Reset after about 30 bytes: the level and the register clear, OAM keeps
   the bytes copied so far, ordinary accesses resume with latency one.
 
-The RTL assertions (`byte_done_before_tick`, `one_master_outstanding`,
+A slow-backing scenario stalls the fixture's backing (`backing_stall_i`) for 30-80 edges at six random points of a ROM-page transfer: every byte is written exactly once in order, the transfer stretches past 160 cycles and OAM ends an exact copy (#442; the pre-fix RTL fails it on `byte_done_before_tick`).
+
+The RTL assertions (`byte_not_rearmed_while_owed`, `one_master_outstanding`,
 `response_has_owner`, `offset_in_transfer`, `cpu_request_held`, the memory
 map's `request_held`, `request_matches_held`, `dma_oam_port_uncontended`)
 are active and fatal.
