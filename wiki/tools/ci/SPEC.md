@@ -131,9 +131,10 @@ Quartus tools first on `PATH`; none of them was invoked. The command was
 | Slowest suites (lightly loaded host): `test_n2l_bootstrap_receiver` 30.5 (excluded), `test_regress_cli` 18.9, `test_build` 17.8, `test_n2l_quartus_staging` 12.9, `test_campaign` 12.1, `test_hack_vm` 11.9 | |
 | Whole run, wall, lightly loaded host (273-suite pool at e5a1bb8) | 150 |
 | Whole run, wall, load average about 10 from parallel simulations (284-suite pool at cfe3f2b) | 297 |
+| Workflow push command line (`EVENT=push`), wall, light load (285-suite pool at c63dc6b) | 144 |
 
-At `main` cfe3f2b, the pool is 284 of the 360 discovered `python:` suites.
-By level, it holds 96 `level0`, 51 `level1` and 137 unclassified suites. The
+At `main` c63dc6b, the pool is 285 of the 361 discovered `python:` suites.
+By level, it holds 97 `level0`, 51 `level1` and 137 unclassified suites. The
 other 76 are excluded, each with its reason in `cfg/ci.json`:
 
 | Reason | Suites |
@@ -150,7 +151,7 @@ other 76 are excluded, each with its reason in `cfg/ci.json`:
 | flaky under parallel load (`test_n2a_jtag_keyboard`) | 1 |
 | slower than the 20 s bound | 1 |
 
-Of the 599 tracked `test_*.py` files, the other 239 are not `python:` suites.
+Of the 600 tracked `test_*.py` files, the other 239 are not `python:` suites.
 238 are cocotb modules, which run only through Verilator registry targets.
 The last is the board-webcam skill's helper test under `.agents/`, which is
 outside the discovery roots. Two checks

@@ -126,7 +126,7 @@ fail on `main` regardless of CI; when they are flaky; or when they take more
 than 20 s. The repository has no Markdown link checker. A full-tree
 whitespace check is excluded because `main` still carries blank-line-at-EOF
 debt. The [CI SPEC](../tools/ci/SPEC.md) owns the counts and measured
-timings. A full run of 284 suites and 9 checks takes about 2.5 minutes at
+timings. A full run of 285 suites and 9 checks takes about 2.5 minutes at
 `--jobs 2` under `nice` on a lightly loaded host, and about 5 minutes while
 parallel simulations load it. Most PRs select a small fraction of that.
 
