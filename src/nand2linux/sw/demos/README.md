@@ -158,7 +158,11 @@ The new suite compiles Aquarium and both games with these warning flags,
 checks the Aquarium copy, deterministic bounded ASCII frames, numeric bounds,
 real PTY key response and automatic progression, default cadence, quit,
 frame-limit/game-over/signal restoration, and directed collision, growth,
-rotation and line-clear fixtures. The existing suite checks Donut/Matrix
+rotation and line-clear fixtures. Both games redraw on each automatic tick
+(the `frame=` counter advances) and after each key (the counter does not), so
+the PTY checks read only complete screens and compare each key or tick redraw
+with the screen drawn immediately before it, independent of where ticks fall
+between keys. The existing suite checks Donut/Matrix
 compilation, exact frames, deterministic geometry/seed behavior, numeric parsing
 and pacing. Donut metric tests use controlled clocks and counter fixtures to
 verify completed-frame averages, the ratio of cumulative instruction/cycle
