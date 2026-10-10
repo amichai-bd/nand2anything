@@ -30,8 +30,9 @@ contract that later blocks join. This block therefore owns IF alone.
 | 4 | Joypad | `$60` |
 
 A read returns `{3'b111, flags[4:0]}`. A write stores bits `[4:0]` and
-ignores `[7:5]`. Reset (active-high, synchronous) clears all flags; no
-boot-ROM-era value is modelled.
+ignores `[7:5]`. Reset (active-high, synchronous) leaves only VBlank
+pending, the DMG boot-ROM handoff value (IF reads `$E1`; Mooneye
+`boot_hwio-dmgABCmgb`).
 
 ## Edge rules
 

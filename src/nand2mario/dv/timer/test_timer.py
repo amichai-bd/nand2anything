@@ -122,8 +122,9 @@ async def timer_contract(dut):
     await RisingEdge(dut.clk_i)
     await b.reset()
 
-    # Reset values, address claim and the open interrupt line.
-    assert await b.registers() == [0x00, 0x00, 0x00, 0xF8], 'reset values'
+    # Reset values (DIV $AB: the DMG boot-ROM handoff divider), address
+    # claim and the open interrupt line.
+    assert await b.registers() == [0xAB, 0x00, 0x00, 0xF8], 'reset values'
     for address in UNCLAIMED:
         assert await b.read(address) is not None   # unclaimed: selection and valid checked inside
     assert await b.read(TAC) == 0xF8
@@ -259,12 +260,13 @@ async def timer_contract(dut):
     await b.ticks(1)
     assert await b.read(DIV) == 1
 
-    # Reset while a reload is pending cancels it and clears every register.
+    # Reset while a reload is pending cancels it and returns every register
+    # to its reset value (three ticks leave DIV at $AB).
     await arm()
     await b.reset()
     before = b.interrupts
     await b.ticks(3)
-    assert await b.registers() == [0, 0, 0, 0xF8] and b.interrupts == before
+    assert await b.registers() == [0xAB, 0, 0, 0xF8] and b.interrupts == before
 
     # Seeded random traffic: dense and sparse ticks, writes to every claimed
     # and some unclaimed address (coinciding with ticks half the time), STOP

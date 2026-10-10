@@ -43,7 +43,7 @@ class Bench:
         self.completions = []
 
     def idle(self):
-        self.dut.machine_cycle_enable_i.value = 0
+        self.dut.shift_clock_i.value = 0
         self.dut.io_request_i.value = 0
 
     async def reset(self):
@@ -51,7 +51,7 @@ class Bench:
         await FallingEdge(d.clk_i)
         d.reset_i.value = 1
         for _ in range(2):
-            d.machine_cycle_enable_i.value = 1
+            d.shift_clock_i.value = 1
             d.io_request_i.value = request_word(1, 1, self.rng.choice(REGISTERS), 0x81)
             await RisingEdge(d.clk_i)
             await FallingEdge(d.clk_i)
@@ -66,7 +66,9 @@ class Bench:
         """One system edge with the given stimulus; returns the read byte."""
         d = self.dut
         await FallingEdge(d.clk_i)
-        d.machine_cycle_enable_i.value = int(tick)
+        # The bench plays the timer: a free-running divider whose bit 6
+        # falling edge is the shift clock pulse on every 128th tick.
+        d.shift_clock_i.value = int(tick and self.model.shift_clock)
         address = write[0] if write else read
         if write:
             d.io_request_i.value = request_word(1, 1, write[0], write[1])
@@ -115,6 +117,10 @@ class Bench:
         return await self.edge(tick=tick, read=address)
 
     async def start(self, byte, control=0x81):
+        # The shift clock is free running; align it so the first shift
+        # lands BIT_PERIOD ticks after the SC write.
+        while self.model.prescale:
+            await self.edge(tick=True)
         await self.write(SB, byte)
         await self.write(SC, control)
 
@@ -192,7 +198,7 @@ async def serial_contract(dut):
     assert len(b.completions) == 2
 
     # Cancel mid-transfer: three shifts happened, no completion; a restart
-    # mid-transfer completes 1024 ticks after the second write with the bits
+    # mid-transfer completes eight shift clocks after the second write with the bits
     # shifted from the restart; an SB write mid-transfer replaces the value.
     await b.start(0xA5)
     await b.ticks(3 * BIT_PERIOD + 5)
@@ -205,7 +211,9 @@ async def serial_contract(dut):
     await b.write(SC, 0x81)                          # restart with SB = shifted(0x0F, 5)
     restart_value = shifted(0x0F, 5)
     assert await b.read(SB) == restart_value
-    await b.ticks(BYTE_PERIOD - 1)
+    # The restart clears the bit count but not the free-running clock, so
+    # the byte completes 7 ticks sooner than a phase-aligned start.
+    await b.ticks(BYTE_PERIOD - 7 - 1)
     assert len(b.completions) == 2
     await b.ticks(1)
     await b.edge()

@@ -4,6 +4,8 @@
 // Game Boy timer registers DIV ($FF04), TIMA ($FF05), TMA ($FF06) and TAC
 // ($FF07) at machine-cycle granularity in the 25 MHz domain. A 14-bit
 // divider counts every machine-cycle enable; DIV reads its top eight bits.
+// Reset leaves the divider at the DMG ABC boot-ROM handoff value (internal
+// counter $ABCC in T-cycles, $2AF3 machine cycles, so DIV reads $AB).
 // TIMA increments on each falling edge of the TAC-selected divider bit,
 // including edges that a DIV write, a TAC write or the CPU's STOP divider
 // reset produces. An increment from $FF leaves TIMA at $00 for one machine
@@ -27,7 +29,11 @@ module n2m_timer (
   // One-cycle pulse after the edge that reloaded TIMA from TMA.
   output logic                               interrupt_o,
   // DIV bit 4 (divider bit 10) for the APU frame sequencer.
-  output logic                               sequencer_bit_o
+  output logic                               sequencer_bit_o,
+  // One-cycle pulse on each falling edge of divider bit 6 (8192 Hz, the
+  // serial port's internal shift clock), including edges a divider reset
+  // produces.
+  output logic                               serial_clock_o
 );
   import n2m_timer_pkg::*;
 
@@ -132,7 +138,7 @@ module n2m_timer (
     end
   end
 
-  `N2A_DFF_RST(divider_q, divider_d, clk_i, reset_i)
+  `N2A_DFF_RST_VAL(divider_q, divider_d, clk_i, reset_i, DIVIDER_RESET)
   `N2A_DFF_RST(tima_q, tima_d, clk_i, reset_i)
   `N2A_DFF_RST(tma_q, tma_d, clk_i, reset_i)
   `N2A_DFF_RST(tac_q, tac_d, clk_i, reset_i)
@@ -170,4 +176,5 @@ module n2m_timer (
   `N2A_ASSERT(timer_interrupt_follows_reload, clk_i, reset_i,
       interrupt_q |-> $past(reload_q) == RELOAD_PENDING && $past(tick))
   assign sequencer_bit_o = divider_q[10];
+  assign serial_clock_o = divider_q[6] && !divider_d[6];
 endmodule

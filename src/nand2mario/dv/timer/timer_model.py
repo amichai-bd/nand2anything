@@ -13,6 +13,8 @@ system oracle advances it tick by tick (``tick``).
 
 DIV, TIMA, TMA, TAC = 0xFF04, 0xFF05, 0xFF06, 0xFF07
 REGISTERS = (DIV, TIMA, TMA, TAC)
+# DMG ABC boot-ROM handoff: internal counter $ABCC T-cycles, DIV $AB.
+DIVIDER_RESET = 0x2AF3
 DIVIDER_BITS = 14
 # TAC[1:0] -> divider bit whose falling edge increments TIMA, and its period
 # in machine cycles (4096, 262144, 65536 and 16384 Hz at 1,048,576 Hz).
@@ -27,7 +29,7 @@ class TimerModel:
         self.reset()
 
     def reset(self):
-        self.divider = 0
+        self.divider = DIVIDER_RESET
         self.tima = 0
         self.tma = 0
         self.tac = 0

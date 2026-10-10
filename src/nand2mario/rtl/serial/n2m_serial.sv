@@ -4,22 +4,25 @@
 // Game Boy serial port registers SB ($FF01) and SC ($FF02) in the 25 MHz
 // domain with no link partner. SC bit 7 is the transfer enable and bit 0
 // the clock select (1 = internal); bits [6:1] read 1. With the internal
-// clock selected, an enabled transfer shifts SB left one bit every 128
-// machine-cycle enables (8192 Hz), shifting in 1 (the idle line of an
-// absent partner) and collecting the outgoing bit, most significant first.
-// The eighth shift, 1024 enables after the SC write, completes the byte:
+// clock selected, an enabled transfer shifts SB left one bit on each
+// shift_clock_i pulse (the falling edge of divider bit 6, 8192 Hz, from
+// the timer), shifting in 1 (the idle line of an absent partner) and
+// collecting the outgoing bit, most significant first. The clock is free
+// running: an SC write does not restart it, so the first shift lands
+// wherever the divider phase puts it, as on the DMG. The eighth shift
+// completes the byte:
 // bit 7 clears, interrupt_o pulses for one system cycle and tx_valid_o
 // presents the transmitted byte on tx_data_o for the same cycle. With the
 // external clock selected nothing shifts and the enable stays set until
 // software clears it. Register accesses arrive on the peripheral port: the
 // block decodes the two addresses, answers in the same cycle and applies a
 // write on the edge that samples the response; a write wins over a shift
-// on the same edge and an SC write restarts the bit timing.
+// on the same edge and an SC write restarts the bit count.
 module n2m_serial (
   input  logic                               clk_i,
   input  logic                               reset_i,
-  // Machine-cycle enable from the timebase (one system cycle per tick).
-  input  logic                               machine_cycle_enable_i,
+  // Internal shift clock: one-cycle pulse per bit period from the timer.
+  input  logic                               shift_clock_i,
   // Peripheral port from the memory map; kind is not consulted.
   /* verilator lint_off UNUSEDSIGNAL */
   input  n2m_interfaces_pkg::bus_request_t   io_request_i,
@@ -35,12 +38,9 @@ module n2m_serial (
 );
   localparam logic [15:0] SB_ADDRESS = 16'hFF01;
   localparam logic [15:0] SC_ADDRESS = 16'hFF02;
-  // 1,048,576 Hz / 8192 Hz: machine cycles per transferred bit.
-  localparam logic [6:0]  BIT_PERIOD_LAST = 7'd127;
 
   logic [7:0] sb_q, sb_d;
   logic       enable_q, enable_d, clock_q, clock_d;
-  logic [6:0] prescale_q, prescale_d;
   logic [2:0] bits_q, bits_d;
   logic [7:0] tx_shift_q, tx_shift_d, tx_data_q, tx_data_d;
   logic       tx_valid_q, tx_valid_d, interrupt_q, interrupt_d;
@@ -52,21 +52,18 @@ module n2m_serial (
   assign write_sb = access && io_request_i.write && io_request_i.address == SB_ADDRESS;
   assign write_sc = access && io_request_i.write && io_request_i.address == SC_ADDRESS;
 
-  // A transfer is active while enabled with the internal clock. Each tick
-  // advances the prescaler; the tick that finds it at the last count shifts
-  // one bit, and the eighth shift completes the byte.
+  // A transfer is active while enabled with the internal clock. Each shift
+  // clock pulse shifts one bit, and the eighth shift completes the byte.
   always_comb begin
     active = enable_q && clock_q;
-    shift = active && machine_cycle_enable_i && prescale_q == BIT_PERIOD_LAST;
+    shift = active && shift_clock_i;
     complete = shift && bits_q == 3'd7;
     sb_d = sb_q;
     enable_d = enable_q;
     clock_d = clock_q;
-    prescale_d = prescale_q;
     bits_d = bits_q;
     tx_shift_d = tx_shift_q;
     tx_data_d = tx_data_q;
-    if (active && machine_cycle_enable_i) prescale_d = prescale_q + 7'd1;
     if (shift) begin
       sb_d = {sb_q[6:0], 1'b1};
       tx_shift_d = {tx_shift_q[6:0], sb_q[7]};
@@ -77,12 +74,11 @@ module n2m_serial (
       tx_data_d = {tx_shift_q[6:0], sb_q[7]};
     end
     // Writes land after the shift: an SB write replaces the shifted value,
-    // an SC write loads the control bits and restarts the bit timing.
+    // an SC write loads the control bits and restarts the bit count.
     if (write_sb) sb_d = io_request_i.write_data;
     if (write_sc) begin
       enable_d = io_request_i.write_data[7];
       clock_d = io_request_i.write_data[0];
-      prescale_d = 7'd0;
       bits_d = 3'd0;
     end
     interrupt_d = complete;
@@ -92,7 +88,6 @@ module n2m_serial (
   `N2A_DFF_RST(sb_q, sb_d, clk_i, reset_i)
   `N2A_DFF_RST(enable_q, enable_d, clk_i, reset_i)
   `N2A_DFF_RST(clock_q, clock_d, clk_i, reset_i)
-  `N2A_DFF_RST(prescale_q, prescale_d, clk_i, reset_i)
   `N2A_DFF_RST(bits_q, bits_d, clk_i, reset_i)
   `N2A_DFF_RST(tx_shift_q, tx_shift_d, clk_i, reset_i)
   `N2A_DFF_RST(tx_data_q, tx_data_d, clk_i, reset_i)
@@ -113,17 +108,15 @@ module n2m_serial (
   end
 
   `N2A_ASSERT_KNOWN(serial_controls_known, clk_i, reset_i,
-      {machine_cycle_enable_i, io_request_i.valid})
+      {shift_clock_i, io_request_i.valid})
   `N2A_ASSERT(serial_access_known, clk_i, reset_i,
       !io_request_i.valid || !$isunknown({io_request_i.write, io_request_i.address}))
   `N2A_ASSERT(serial_write_known, clk_i, reset_i,
       !(access && io_request_i.write) || !$isunknown(io_request_i.write_data))
-  // The prescaler and bit count only move on a tick of an active transfer
-  // or an SC write, and the completion pulse follows exactly the eighth
-  // shift.
+  // The bit count only moves on a shift of an active transfer or an SC
+  // write, and the completion pulse follows exactly the eighth shift.
   `N2A_ASSERT(serial_counters_idle, clk_i, reset_i,
-      $past(active && machine_cycle_enable_i) || $past(write_sc) ||
-      (prescale_q == $past(prescale_q) && bits_q == $past(bits_q)))
+      $past(shift) || $past(write_sc) || bits_q == $past(bits_q))
   `N2A_ASSERT(serial_interrupt_follows_completion, clk_i, reset_i,
       interrupt_q == $past(complete) && tx_valid_q == $past(complete))
 endmodule

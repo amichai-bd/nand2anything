@@ -115,6 +115,7 @@ module n2m_system #(
   logic                                joypad_selected, serial_selected, dma_selected;
   logic                                apu_selected;
   logic                                apu_sequencer_bit;
+  logic                                serial_clock;
   logic                                joyp_selected_active, wake;
   n2m_interfaces_pkg::bus_request_t    cpu_request, request;
   n2m_interfaces_pkg::bus_response_t   cpu_response, response;
@@ -389,7 +390,8 @@ module n2m_system #(
     .io_response_o          (timer_response),
     .io_selected_o          (timer_selected),
     .interrupt_o            (timer_interrupt),
-    .sequencer_bit_o        (apu_sequencer_bit)
+    .sequencer_bit_o        (apu_sequencer_bit),
+    .serial_clock_o         (serial_clock)
   );
 
   n2m_joypad u_joypad (
@@ -407,7 +409,7 @@ module n2m_system #(
   n2m_serial u_serial (
     .clk_i                  (clk_i),
     .reset_i                (core_reset),
-    .machine_cycle_enable_i (machine_cycle_enable),
+    .shift_clock_i          (serial_clock),
     .io_request_i           (io_request),
     .io_response_o          (serial_response),
     .io_selected_o          (serial_selected),
