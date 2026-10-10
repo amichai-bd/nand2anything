@@ -104,3 +104,27 @@ opening any sibling donor file while building the original image.
 
 Units run with `python3 -m unittest discover -s src/nand2mario/tools/tests`.
 The CPU [DV plan](../../src/nand2mario/core/DV.md) owns execution coverage.
+
+## Original games
+
+`src/nand2mario/sw/games/` holds the original Stackdrop and Springtrail
+programs, owner-adapted from the standalone nand2mario `src/sw` at
+`510be34b` (per-file provenance in
+[`src/nand2mario/cfg/sw-import.json`](../../../src/nand2mario/cfg/sw-import.json)).
+[`src/nand2mario/cfg/sw-games.json`](../../../src/nand2mario/cfg/sw-games.json)
+names each game's sources, layout, entry, title, shade assets (with author
+notes), recorded image SHA-256 and button scenario.
+
+```sh
+python3 src/nand2mario/tools/sw_games.py build all --output workdir/games
+python3 src/nand2mario/tools/sw_games.py run stackdrop --output workdir/sw-games
+```
+
+`build` produces images byte-identical to the standalone repository build.
+`run` builds a game and runs `n2m_system_sw_games`: title (30 frames), Start
+(4), play (40), Right (20). Every step must complete frames with no fault,
+lock or STOP; title, play and right frames must be non-blank and pairwise
+different. Frames are written as PNG/shades under the output directory.
+`N2M_SIM_LAUNCHER` optionally prefixes the simulation with a host queue
+wrapper. The game menu is not ported: it reads the standalone library
+catalogue and loader status (`LIBRARY_*`), which n2a does not have.

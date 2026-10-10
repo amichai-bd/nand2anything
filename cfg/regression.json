@@ -5467,6 +5467,51 @@
         "profile": "n2m-python313-cocotb210-verilator5052-gcc142-grokbox-v1",
         "cache": "clean"
       }
+    },
+    "registry:n2m_system_sw_games:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.sw_games",
+        "run",
+        "all",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 2400,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/cfg/sw-games.json",
+        "src/nand2mario/tools/sw_games.py"
+      ],
+      "artifacts": [
+        "stackdrop/game-result.json",
+        "springtrail/game-result.json"
+      ],
+      "level": "level2",
+      "measurement": {
+        "entry": "registry:n2m_system_sw_games:test",
+        "run_id": "1767d1d0519341ec88042ce472e200be",
+        "profile": "n2m-python313-cocotb210-verilator5052-gcc142-grokbox-v1",
+        "cache": "clean",
+        "elapsed": 831.4924826770002,
+        "result": "PASS",
+        "recipe_sha256": "e22ec70a61f2f0f9b97b7571f2cc2de4d85da8446548ea8d5be8fabcc32b7b4c",
+        "revision": "68b59373088801a5593f3f320dda5bd0621d3d8e"
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_sw_games.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2mario/tools/tests/test_sw_games.py",
+        "run_id": "5376b1dfed0642fab825a36c82e31991",
+        "profile": "host-units-python313-grokbox-v1",
+        "cache": "clean",
+        "elapsed": 0.6633587229953264,
+        "result": "PASS",
+        "recipe_sha256": "f59987c4788aa47aa244f5379d0d119d3cc95f689497534c5f4b505ef39b39e8",
+        "revision": "68b59373088801a5593f3f320dda5bd0621d3d8e"
+      }
     }
   }
 }
