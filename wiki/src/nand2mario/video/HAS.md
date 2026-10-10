@@ -141,11 +141,12 @@ interrupt dispatch and halt-wake latency:
   measured one extra machine cycle for `SCX[2:0]` 1-4 and two for 5-7
   (`hblank_ly_scx_timing`).
 - On lines 1-153, LY reads the previous line for dots 0-3.
-- Mode 2 and VBlank interrupt edges are unchanged (dot 0).
+- The mode-2 STAT source rises at dot 0, except on line 0, where it rises at
+  dot 4, matching the LY lag (`intr_1_2_timing`). The VBlank edges are
+  unchanged (line 144, dot 0).
 
 Still open in #483: object penalties (`intr_2_mode0_timing_sprites`), LCD-on
-first-line timing (`lcdon_timing`, `lcdon_write_timing`), `intr_1_2_timing`
-and `stat_lyc_onoff`.
+first-line timing (`lcdon_timing`, `lcdon_write_timing`), `stat_lyc_onoff`.
 
 ## Sampling and simplifications
 

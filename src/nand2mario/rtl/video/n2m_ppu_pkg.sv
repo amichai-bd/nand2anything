@@ -27,6 +27,7 @@ package n2m_ppu_pkg;
   localparam int unsigned VISIBLE_PIXELS  = 160;
   localparam int unsigned MODE2_DOTS      = 80;   // dots 0..79 of a visible line
   localparam int unsigned MODE3_START_DOT = 84;   // STAT reports mode 3 from this dot
+  localparam int unsigned LINE0_MODE2_DELAY = 4; // line 0's mode-2 STAT source rises at this dot
   localparam int unsigned MODE3_BASE_DOTS = 172;  // transfer length before the SCX[2:0] penalty
   localparam int unsigned FETCH_DOT       = 91;   // the end of this dot launches tile fetch 0
   localparam int unsigned PIXEL_DOT       = 92;   // the end of dot 92 + SCX[2:0] emits pixel 0
