@@ -27,9 +27,9 @@ HALT_OPCODE = 0x76
 # Machine cycles from the tick that ends the edge setting an IF flag (a TIMA
 # reload or serial completion tick, or the edge after a joypad line fell) to
 # the interrupt-entry retirement of a CPU sleeping in HALT: the flag is
-# visible at the next boundary, the wake fetch completes at the one after,
-# then the five-cycle entry.
-HALT_ENTRY_CYCLES = 7
+# visible at the next boundary, which starts the five-cycle entry directly.
+# IME-enabled HALT must not insert a discarded opcode-fetch cycle.
+HALT_ENTRY_CYCLES = 6
 TIMER_BIT, SERIAL_BIT, JOYPAD_BIT = 2, 3, 4
 # Buttons the bench applies when the instruction before each program label
 # retires (the retirement's PC-after equals the label), each once.

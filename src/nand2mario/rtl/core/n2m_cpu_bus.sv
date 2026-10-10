@@ -4,7 +4,7 @@
 // Adapted donor bus owner: system-edge acknowledgement, machine-enable advance.
 module n2m_cpu_bus (
     input logic clk_i, reset_i, machine_cycle_enable_i,
-    input logic active_i, complete_enable_i,
+    input logic active_i, complete_enable_i, halted_i,
     input n2m_cpu_pkg::cpu_bus_plan_t plan_i,
     input n2m_interfaces_pkg::bus_response_t response_i,
     output n2m_interfaces_pkg::bus_request_t request_o,
@@ -32,7 +32,13 @@ module n2m_cpu_bus (
     end
     assign transfer = request_o.valid && response_i.valid;
     assign read_data_o = accepted ? data_q : response_i.read_data;
-    assign cycle_end_o = machine_cycle_enable_i && active_i &&
+    // HALT admits a fresh wake fetch only on a qualified machine boundary.
+    // Once admitted, decode its response on the system edge so execution can
+    // resume at the next boundary rather than charging another fetch cycle.
+    // The IME-enabled idle plan and every executing phase remain synchronous
+    // to the machine enable; a fault never completes either path.
+    assign cycle_end_o = (machine_cycle_enable_i ||
+        (halted_i && plan_i.access_kind == n2m_cpu_pkg::ACCESS_OPCODE && outstanding)) && active_i &&
         (complete_enable_i || outstanding || accepted) &&
         !fault_o && !reset_i && (!needs_bus || accepted || (transfer && !response_i.fault));
     always_comb begin

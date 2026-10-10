@@ -33,7 +33,7 @@ module n2m_cpu (
     n2m_cpu_execute u_execute (.request(execute_request), .result(execute_result));
     n2m_cpu_bus u_bus (
         .clk_i(clk_i), .reset_i(reset_i), .machine_cycle_enable_i(machine_cycle_enable_i),
-        .active_i(active), .complete_enable_i(complete_enable), .plan_i(bus_plan),
+        .active_i(active), .complete_enable_i(complete_enable), .halted_i(halted_o), .plan_i(bus_plan),
         .response_i(response_i), .request_o(request_o), .read_data_o(read_data),
         .cycle_end_o(cycle_end), .fault_o(bus_fault)
     );
