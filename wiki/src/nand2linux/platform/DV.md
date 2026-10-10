@@ -362,6 +362,17 @@ halt and the live reservation remain asserted. Only a later cycle with idle
 response and no SC retirement may release halt. Actual-driver adversaries reject
 an immediate release, retained request/response, lost halt/reservation, or early SC.
 
+The source-binding oracle checks the complete host mapping: RAM is read-only;
+CLINT, PLIC, UART, VGA, warm reset, shared host window and mailbox remain
+separate supported MMIO windows. PS/2 is not admitted. Admission preserves
+quiesce and ready gating, and registered ERROR/DONE use their qualified
+next-state expressions. Negative source mutations must reject widened RAM
+permissions, added/removed windows and missing admission/response guards.
+The target replaces only the halt target's named first lint control, retaining
+the exact ordered remainder, including the shared JTAG SoC diagnostic control.
+Missing, extra, replaced or reordered source/control entries must fail; a
+blanket `.v` exclusion would incorrectly discard that shared control.
+
 Host oracle adversaries cover false DONE, mutation, premature/missing SC,
 reservation loss, wrong RF destination and missing masks. This is a proposed
 bounded behavior gate, not executed proof. No coherent maintenance writer or physical
