@@ -79,6 +79,25 @@ evidence and missing reports. Without Quartus it exits 77 with `SKIPPED`,
 never 0. Acceptance evidence for #271: both boards fail at `eecd1a6` with
 those errors and pass at `8eeb212`.
 
+The warning audit unit fixtures cover both boards independently of the
+production rule generator. Every ordinary warning is deleted and duplicated
+in turn; each mutation must fail, including an entirely missing expected set
+and a duplicate split across compile/audit logs. Same-count substitutions
+exercise constant pin/value/source, PLL output/hierarchy/generated-file
+identity, advisory family/count and severity. Harmless source-line and
+staging-root changes preserve the semantic result. Evidence must preserve
+raw order and multiplicity while reporting the exact category/code counts.
+
+AN447 negatives change a child pin, pad, standard, source and severity,
+remove or duplicate children, detach them from their summary, and change or
+duplicate the headline. Both exact 20-pin Cyclone IV and 21-pin MAX 10 sets
+(including the Schmitt-trigger reset) must pass. Generated-discovery fixtures
+exercise all four supported families, absent discovery, duplicate files,
+family limits, unknown/missing files, wrong Source Files Read provenance,
+and a mismatched primitive or SUBDESIGN. Elaboration fixtures prove that
+zero front-end warnings can pass without fitter evidence, preserve the
+strict JTAG contract, bound duplicates and reject fitted-only diagnostics.
+
 The full Quartus command must produce map RAM summaries, fitter resources and
 pin report, all-corner STA summary, setup/hold paths, unconstrained paths,
 ignored constraints, and assembly artifacts. Record commands, tool version,
