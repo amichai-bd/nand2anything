@@ -169,7 +169,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(t['sources'], [
             'src/nand2linux/dv/memory/n2l_mc_g3_lint.v',
             'src/nand2linux/rtl/core/n2l_pkg.sv', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv',
-            'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv',
+            'src/nand2linux/rtl/ls/n2l_mc_types_pkg.sv', 'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv',
             'src/nand2linux/rtl/ls/n2l_mem_ctrl.sv', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv',
             'src/nand2linux/dv/memory/n2l_sdram_model.sv',
             'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv',
