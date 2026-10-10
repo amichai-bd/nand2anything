@@ -74,7 +74,7 @@ class RepositoryLayoutTests(unittest.TestCase):
         self.assert_project_layout(ROOT)
 
     def assert_project_layout(self, root):
-        categories = {'rtl', 'dv', 'sw', 'fpga', 'tools', 'cfg'}
+        categories = {'rtl', 'dv', 'sw', 'fpga', 'tools', 'cfg', 'asic'}
         for project in (root / 'src').glob('nand2*'):
             for child in project.iterdir():
                 with self.subTest(path=child.relative_to(root)):
@@ -82,6 +82,14 @@ class RepositoryLayoutTests(unittest.TestCase):
                         self.assertIn(child.name, categories)
                     else:
                         self.assertEqual('README.md', child.name)
+            for source in (project / 'asic').rglob('*'):
+                relative = source.relative_to(project / 'asic')
+                if source.is_dir():
+                    self.assertLessEqual(len(relative.parts), 3, str(source))
+                elif source.is_file():
+                    self.assertEqual(4, len(relative.parts),
+                                     f'ASIC inputs must use flow/platform/design: {source}')
+                    self.assertIn(source.suffix, {'.mk', '.sdc', '.tcl'}, str(source))
             for source in (project / 'rtl').rglob('*'):
                 if project.name in {'nand2linux', 'nand2doom'}:
                     relative = source.relative_to(project / 'rtl')
@@ -97,6 +105,37 @@ class RepositoryLayoutTests(unittest.TestCase):
                     self.assertIn(source.suffix, {'.sv', '.svh', '.v'}, str(source))
                     self.assertNotIn('dv', source.relative_to(project).parts)
                     self.assertNotRegex(source.stem, r'(^test_|_fixture$|_fast_model$|_smoke$|_preload_)')
+
+    def test_asic_inputs_are_scoped_and_other_categories_remain_rejected(self):
+        parent = ROOT / 'workdir/unit-tests'
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent) as temporary:
+            root = Path(temporary)
+            project = root / 'src/nand2tetris'
+            asic = project / 'asic'
+            design = asic / 'openroad/sky130hd/hack_cpu'
+            design.mkdir(parents=True)
+            for name in ('config.mk', 'constraint.sdc', 'floorplan.tcl'):
+                (design / name).write_text('# physical-design input\n')
+            self.assert_project_layout(root)
+            for relative in ('config.mk', 'openroad/constraint.sdc',
+                             'openroad/sky130hd/hack_cpu/rtl.sv',
+                             'openroad/sky130hd/hack_cpu/test_model.py',
+                             'openroad/sky130hd/hack_cpu/layout.gds',
+                             'openroad/sky130hd/hack_cpu/timing.rpt',
+                             'openroad/sky130hd/hack_cpu/results/generated.tcl'):
+                extra = asic / relative
+                extra.parent.mkdir(parents=True, exist_ok=True)
+                extra.write_text('misplaced input or generated output\n')
+                with self.assertRaises(AssertionError):
+                    self.assert_project_layout(root)
+                extra.unlink()
+                if extra.parent != design and extra.parent.name == 'results':
+                    extra.parent.rmdir()
+            unexpected = project / 'arbitrary'
+            unexpected.mkdir()
+            with self.assertRaises(AssertionError):
+                RepositoryLayoutTests().assert_project_layout(root)
 
     def test_product_rtl_rejects_misplaced_and_non_hdl_files(self):
         parent = ROOT / 'workdir/unit-tests'

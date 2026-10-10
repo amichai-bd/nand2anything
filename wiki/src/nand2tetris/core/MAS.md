@@ -76,7 +76,12 @@ None of this project-specific policy is promoted to common.
 ## First sky130hd floorplan
 
 `hack_cpu` has no on-chip memory. Its first ASIC floorplan is an
-OpenROAD-flow-scripts design config, not a result database:
+OpenROAD-flow-scripts design config, not a result database. These inputs use
+`asic/<flow>/<platform>/<design>/` under the repository's
+[canonical layout contract](../../../../AGENTS.md#canonical-layout-and-reuse).
+RTL stays in `rtl/core/`, verification in `dv/core/`, and generated physical
+design output in `workdir/`:
+
 
 - [`config.mk`](../../../../src/nand2tetris/asic/openroad/sky130hd/hack_cpu/config.mk)
 - [`constraint.sdc`](../../../../src/nand2tetris/asic/openroad/sky130hd/hack_cpu/constraint.sdc)
