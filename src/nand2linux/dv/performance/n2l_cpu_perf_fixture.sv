@@ -4,7 +4,7 @@
 module n2l_cpu_perf_fixture(input logic clk, rst,
  input logic force_hold,
  input logic load_we, input logic [14:0] load_index, input logic [31:0] load_word,
- input logic unit_rst, unit_req, unit_ready,
+ input logic unit_rst, unit_req, unit_ready, unit_kill,
  input n2l_pkg::t_muldiv_op unit_op,
  input logic [31:0] unit_a, unit_b,
  output logic unit_busy, unit_valid, output logic [31:0] unit_result,
@@ -22,7 +22,7 @@ module n2l_cpu_perf_fixture(input logic clk, rst,
  output logic done,
  output logic [31:0] digest, cycles, retired, mul_wait, div_wait,
  output logic [255:0] mcounts, output logic [31:0] last_pc, output logic trap);
- n2l_muldiv u_unit(.clk(clk),.rst(unit_rst),.muldiv_req_valid_Q102H(unit_req),.kill_Q102H(1'b0),
+ n2l_muldiv u_unit(.clk(clk),.rst(unit_rst),.muldiv_req_valid_Q102H(unit_req),.kill_Q102H(unit_kill),
  .ready_Q102H(unit_ready),.muldiv_op_Q102H(unit_op),.rs1_data_Q102H(unit_a),.rs2_data_Q102H(unit_b),
  .muldiv_busy_Q102H(unit_busy),.muldiv_result_valid_Q102H(unit_valid),.muldiv_result_Q102H(unit_result));
  import n2l_pkg::*;

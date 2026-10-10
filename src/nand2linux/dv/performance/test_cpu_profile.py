@@ -18,7 +18,7 @@ async def cpu_profile(dut):
     model.memory = words + [0]*(32768-len(words))
     dut.force_hold.value = 0
     dut.rst.value = 1
-    for name in ['load_we','load_index','load_word','unit_req','unit_ready','unit_op','unit_a','unit_b']:
+    for name in ['load_we','load_index','load_word','unit_req','unit_ready','unit_kill','unit_op','unit_a','unit_b']:
         getattr(dut,name).value = 0
     dut.unit_rst.value = 1
     cocotb.start_soon(Clock(dut.clk,40,unit='ns').start())
