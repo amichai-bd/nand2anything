@@ -64,32 +64,22 @@ not real-time FPS, Verilator raster capture or physical FPGA readback.
 The separately recorded [physical Tetris run](wiki/src/nand2tetris/fpga/DE2-115.md)
 is a different evidence class.
 
-### Super Mario Land · Verilator RTL simulation, framebuffer extracted
+### Mario · Verilator system simulation
 
-<img src="src/nand2mario/sw/roms/private/media/sml-gameplay.gif" width="480" alt="Super Mario Land on the nand2anything n2m_system RTL in Verilator: power-on, title screen, Start, then Mario running right and jumping through World 1-1">
+<a href="wiki/showcase/nand2mario/README.md"><img src="wiki/showcase/nand2mario/games-title-strip.png" width="640" alt="Title screens of Max Pirate, Square Fall and Unstoppable Knight rendered by the nand2mario Game Boy RTL in Verilator simulation"></a>
 
-<img src="src/nand2mario/sw/roms/private/media/sml-frame-0150.png" width="160" alt="Title screen"> <img src="src/nand2mario/sw/roms/private/media/sml-frame-0330.png" width="160" alt="Mario mid-jump in World 1-1, time 397"> <img src="src/nand2mario/sw/roms/private/media/sml-frame-0420.png" width="160" alt="Running right"> <img src="src/nand2mario/sw/roms/private/media/sml-frame-0560.png" width="160" alt="Jumping over a pipe">
+<a href="wiki/showcase/nand2mario/README.md"><img src="wiki/showcase/nand2mario/max-pirate.gif" width="213" alt="Max Pirate simulation samples"></a> <a href="wiki/showcase/nand2mario/README.md"><img src="wiki/showcase/nand2mario/square-fall.gif" width="213" alt="Square Fall simulation samples"></a> <a href="wiki/showcase/nand2mario/README.md"><img src="wiki/showcase/nand2mario/unstoppable-knight.gif" width="213" alt="Unstoppable Knight simulation samples"></a>
 
-**Verilator RTL simulation of nand2anything hardware, framebuffer extracted.**
-Every frame is the 160x144 `pixel_shade_o` stream of the full `n2m_system` RTL
-(not an emulator), 638 consecutive frames at 25 MHz with scripted joypad input:
-power-on, title, Start, then Right held with A jumps. The GIF holds 319
-frames, every second captured frame (0, 2, ..., 636), at about 33.4 ms each
-(3/3/4 cs delays, 10.66 s total), which is real-time speed; DMG palette, 2x scale.
-The DMG boot ROM is not modelled, so there is no Nintendo logo scroll; the
-cartridge starts at 0x0100. Not a board capture.
+[Capture recipe, credits and licences](wiki/showcase/nand2mario/README.md) ·
+[Recorded source and provenance](wiki/showcase/nand2mario/provenance.json)
 
-> **Private repository only.** Super Mario Land is proprietary Nintendo
-> content from the owner's own cartridge
-> ([notice](src/nand2mario/sw/roms/private/README.md)). Remove this section,
-> its media and the ROM, and purge them from history, before any public release.
-
-### Mario · hardware capture pending
-
-The Game Boy platform's verified screen-readout work is tracked in
+Three MIT-licensed homebrew games (Max Pirate by Marcel Wehrstedt, Square Fall
+by bjorn_nah, Unstoppable Knight by Rafagars) running on the full `n2m_system`
+RTL in **Verilator simulation**, sampled at scripted input steps. The loops use
+1000 ms editorial samples, not measured FPS, and are **not board captures**;
+physical VGA evidence is tracked in
 [#356](https://github.com/amichai-bd/nand2anything/issues/356).
-A real PNG/GIF pair will join this gallery when acquisition and independent
-review are complete. See the [current project checkpoint](src/nand2mario/README.md).
+See the [current project checkpoint](src/nand2mario/README.md).
 
 Each demonstration identifies its recorded revision in the linked provenance;
 it does not automatically qualify today's source. The

@@ -10,9 +10,9 @@ character/font-memory samples: sequential memory-derived digital reconstruction,
 not an atomic raster or photograph. Its webcam still and UART replay are separately labelled.
 [Tetris simulation stills and sampled GIF](tetris/README.md) replace the
 nand2tetris gallery placeholders with labelled **emulator simulation** media;
-the SVG/PNG/GIF placeholders remain documentation assets. The nand2mario card
-still derives from an original, hand-authored SVG **placeholder**, visibly
-marked **FIXME — capture pending**. All SVGs remain documentation placeholders,
+the SVG/PNG/GIF placeholders remain documentation assets. [nand2mario simulation stills and sampled GIFs](nand2mario/README.md)
+are labelled **Verilator simulation** media; its SVG placeholder card,
+marked **FIXME — capture pending**, remains until physical capture (#356). All SVGs remain documentation placeholders,
 not captured game pixels.
 The [architecture overview](../project/architecture.md) remains the owner of
 project profiles and implemented checkpoints.
@@ -24,7 +24,7 @@ shows the physical monitor and board; it is not decoded framebuffer data.
 | Project | Current media | Real-screen replacement |
 | --- | --- | --- |
 | nand2tetris | [SVG](nand2tetris-placeholder.svg), [PNG](nand2tetris-placeholder.png), [GIF](nand2tetris-placeholder.gif) placeholders remain documentation; real media is the [emulator simulation stills and sampled GIF](tetris/README.md) | [Simulation provenance](tetris/README.md#provenance); [historical physical webcam photograph](tetris/README.md#historical-webcam-photograph); [DE2-115 webcam photograph tracked in #230](tetris/README.md#de2-115-webcam-photograph-tracked-in-230) |
-| nand2mario | [SVG](nand2mario-placeholder.svg), [PNG](nand2mario-placeholder.png), [GIF](nand2mario-placeholder.gif) placeholders | Pending: verified still and sampled GIF |
+| nand2mario | [SVG](nand2mario-placeholder.svg), [PNG](nand2mario-placeholder.png), [GIF](nand2mario-placeholder.gif) placeholders remain documentation; real media is the [Verilator simulation stills and sampled GIFs](nand2mario/README.md) | Pending (#356): verified physical still and sampled GIF |
 | nand2doom | [Three physical framebuffer PNGs and sampled GIF](doom/README.md), plus a separately labelled [webcam photograph](doom/README.md#webcam-photograph); [SVG](nand2doom-placeholder.svg) remains a placeholder | [Framebuffer provenance](doom/README.md#provenance), [webcam provenance](doom/webcam-provenance.json) |
 | nand2linux | [Actual character/font-memory PNG and sampled GIF](nand2linux/README.md), plus a separately labelled webcam still and UART replay | [Digital capture provenance](nand2linux/linux-vga-text-provenance.json) |
 | nand2fabric | No screenshot or GIF; no mesh display implemented | [Mesh architecture owner](../src/nand2fabric/README.md) must define demonstration content and assign capture work before acquisition |
