@@ -49,14 +49,18 @@ class SerialModel:
     def tick(self, write=None):
         return self.edge(True, write)
 
-    def edge(self, tick=False, write=None):
+    def edge(self, tick=False, write=None, clock=None):
         """One system edge. ``write`` is an optional (address, value) applied
         on this edge; ``tick`` marks a machine-cycle enable. Returns the
         transmitted byte when the eighth shift completed on this edge (the
-        interrupt and observation pulse of the following cycle), else None."""
+        interrupt and observation pulse of the following cycle), else None.
+        ``clock``, when given, is the shift clock pulse itself (the system
+        oracle derives it from the timer divider) in place of the model's
+        own free-running count."""
         address, value = write if write else (None, None)
         completed = None
-        clock = tick and self.prescale == BIT_PERIOD - 1
+        if clock is None:
+            clock = tick and self.prescale == BIT_PERIOD - 1
         if tick:
             self.prescale = (self.prescale + 1) % BIT_PERIOD
         if self.active and clock:

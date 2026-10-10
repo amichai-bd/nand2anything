@@ -9,6 +9,7 @@ from ..serial.serial_model import REGISTERS as SERIAL_REGISTERS, SerialModel
 from ..timer.timer_model import REGISTERS as TIMER_REGISTERS, TimerModel
 
 OPEN_BUS = 0xFF
+SERIAL_CLOCK_BIT = 6
 
 
 class Peripherals:
@@ -31,10 +32,12 @@ class Peripherals:
         while self.ticks < ticks:
             self.ticks += 1
             sources = 0
+            bit6 = self.timer.divider >> SERIAL_CLOCK_BIT & 1
             if self.timer.tick():
                 self.reload_ticks.append(self.ticks)
                 sources |= TIMER
-            byte = self.serial.tick()
+            # The serial shift clock is the falling edge of divider bit 6.
+            byte = self.serial.edge(clock=self.serial_clock(bit6))
             if byte is not None:
                 self.completions.append((self.ticks, byte))
                 sources |= SERIAL
@@ -44,6 +47,9 @@ class Peripherals:
                 sources |= JOYPAD
             if sources:
                 self.flags.edge(sources=sources)
+
+    def serial_clock(self, before):
+        return bool(before) and not (self.timer.divider >> SERIAL_CLOCK_BIT & 1)
 
     def press(self, buttons, tick):
         """The bench changes the buttons between two CPU accesses: the joypad
@@ -67,7 +73,12 @@ class Peripherals:
 
     def write(self, address, value):
         if address in TIMER_REGISTERS:
+            bit6 = self.timer.divider >> SERIAL_CLOCK_BIT & 1
             self.timer.edge(write=(address, value))
+            if self.serial_clock(bit6):
+                # A DIV write that drops bit 6 is a shift clock edge too; a
+                # completion here is not expected by the system programs.
+                assert self.serial.edge(clock=True) is None
         elif address == IF:
             self.flags.edge(write=value)
         elif address == P1:
