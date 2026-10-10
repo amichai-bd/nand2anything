@@ -136,7 +136,7 @@ merge commit against its base parent and selects the following:
 | Change | Selected |
 | --- | --- |
 | CI itself (`.github/**`, `tools/ci/**`, `cfg/ci.json`), a push to `main`, a dispatch | everything |
-| Python file | `py-compile`, plus every suite that imports or loads it by path, directly or transitively, in the static `ast` graph; if none does, its area's suites |
+| Python file | `py-compile`, plus every suite that imports or loads it by path, directly or transitively, in the static `ast` graph of the head and base trees (so deletes and renames keep their importers); if none does, its area's suites |
 | Markdown anywhere, `.agents/**`, `.claude/**` | only suites that name the file (below); otherwise just the whitespace check |
 | `src/common/**` (non-Python) | everything |
 | Project RTL (`*.sv`, `*.svh`, `*.vh`, `*.v`) | that project's RTL style check, its area suites and the style checker's tests |

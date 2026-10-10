@@ -90,6 +90,17 @@ class ImportGraph:
             self.by_name.setdefault(Path(f).name, []).append(f)
         self.edges = {f: self._imports(f) for f in files}
 
+    def merge(self, other):
+        """Union of edges; a file's reference text covers both versions."""
+        for path in other.files:
+            self.edges[path] = self.edges.get(path, set()) | other.edges[path]
+            if path not in self.text:
+                self.text[path] = other.text[path]
+            elif other.text[path] != self.text[path]:
+                self.text[path] += '\n' + other.text[path]
+        self.files |= other.files
+        self._closure_text = {}
+
     def _module(self, dotted, base):
         """Repository files a dotted name can denote, from the root, `base`, or by stem."""
         parts = dotted.split('.')
@@ -185,9 +196,43 @@ def tracked_files(root: Path = ROOT):
     return [p for p in result.stdout.decode().split('\0') if p]
 
 
-def build_graph(root: Path = ROOT, files=None):
-    files = [f for f in (files or tracked_files(root)) if f.endswith('.py') and f.startswith(GRAPH_ROOTS)]
-    return ImportGraph(files, lambda f: (root / f).read_text(errors='replace'))
+def graph_file(path):
+    return path.endswith('.py') and path.startswith(GRAPH_ROOTS)
+
+
+def tree_texts(rev, root: Path = ROOT):
+    """Python sources of a committed tree, read in one `git cat-file --batch` pass."""
+    listing = subprocess.run(['git', 'ls-tree', '-r', '-z', '--name-only', rev], cwd=root,
+                             check=True, capture_output=True).stdout.decode().split('\0')
+    files = [f for f in listing if f and graph_file(f)]
+    batch = subprocess.run(['git', 'cat-file', '--batch'], cwd=root, check=True, capture_output=True,
+                           input=''.join(f'{rev}:{f}\n' for f in files).encode()).stdout
+    texts, at = {}, 0
+    for path in files:
+        header_end = batch.index(b'\n', at)
+        header = batch[at:header_end].split()
+        if header[-1] == b'missing':
+            raise ValueError(f'{rev}:{path} missing')
+        size = int(header[2])
+        texts[path] = batch[header_end + 1:header_end + 1 + size].decode(errors='replace')
+        at = header_end + 2 + size
+    return texts
+
+
+def build_graph(root: Path = ROOT, base=None):
+    """Import graph of the checkout, united with the graph of the `base` tree, so a
+    module deleted or renamed by the change keeps the importers it had at base."""
+    files = [f for f in tracked_files(root) if graph_file(f) and (root / f).is_file()]
+    graph = ImportGraph(files, lambda f: (root / f).read_text(errors='replace'))
+    if base is not None:
+        texts = tree_texts(base, root)
+        graph.merge(ImportGraph(list(texts), texts.__getitem__))
+    return graph
+
+
+def merge_base(base, head, root: Path = ROOT):
+    return subprocess.run(['git', 'merge-base', base, head], cwd=root, check=True,
+                          capture_output=True, text=True).stdout.strip()
 
 
 def changed_paths(base: str, head: str, root: Path = ROOT) -> list[str]:
@@ -365,7 +410,16 @@ def main(argv=None) -> int:
     base, head = args.diff or (None, None)
     changed = changed_paths(base, head) if args.diff else []
     started = time.monotonic()
-    chosen = select(changed, config, pool, build_graph(), everything='requested --all' if args.all else None)
+    everything = 'requested --all' if args.all else None
+    if args.all:
+        graph = build_graph()
+    else:
+        try:
+            graph = build_graph(base=merge_base(base, head))
+        except (subprocess.CalledProcessError, ValueError) as error:
+            everything = f'base import graph unavailable ({error})'
+            graph = build_graph()
+    chosen = select(changed, config, pool, graph, everything=everything)
     reasons = chosen.reasons
     if not args.diff:
         # A check over the change has no range to inspect without --diff.

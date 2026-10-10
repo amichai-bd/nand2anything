@@ -84,7 +84,14 @@ error. Items in `always`
 
 The reason recorded for an item is the first one found.
 
-The import graph covers tracked `.py` files under `src/` and `tools/`. Each
+The import graph covers tracked `.py` files under `src/` and `tools/`. With
+`--diff`, it is the union of two graphs. One is built from the checkout. The
+other is built from the merge-base tree, read in a single
+`git cat-file --batch` pass. A module that the change deletes or renames
+therefore still reaches every suite that imported, loaded or named it at
+base. Where a file differs, the reference text holds both versions. If the
+base graph cannot be built (for example, the merge base is missing from a
+shallow checkout), everything is selected, with that reason. Each
 `import a.b` and `from a.b import c` resolves to the files it can denote. It
 tries `a/b.py` or `a/b/__init__.py` from the repository root and from the
 importing directory, and the submodule `a/b/c.py`. Relative imports resolve
@@ -168,7 +175,10 @@ selection for docs-only changes, documents a suite names (the Doom MAS and
 the herdr-orchestration skill), single-module, transitive-import,
 relative-import, load-by-path (including `quartus.py` to `test_n2d_timing`),
 area-fallback, project-`cfg`, RTL, literal-path-reference, unknown, shared and
-CI-self changes, and that a rename yields both of its paths. It extracts the
+CI-self changes, and that a rename yields both of its paths. It also builds
+base and head graphs from temporary two-commit repositories, covering a
+cross-area deleted module and a renamed module, and checks that a missing
+base graph selects everything. It extracts the
 `run` script from `ci.yml`, builds the exact command line for `pull_request`,
 `push` and `workflow_dispatch`, and checks that each parses and selects
 correctly. It also checks `--all` without `--diff`. It checks execution: pass, fail, timeout, skipped and zero-test suites, `compile`

@@ -166,6 +166,59 @@ class Selection(unittest.TestCase):
         self.assertIn('path referenced by t/test_r.py', reasons['python:t/test_r.py'])
         self.assertNotIn('python:t/test_s.py', reasons)
 
+    def history(self, tmp, base, head):
+        """A two-commit repository; returns the base commit."""
+        git = lambda *a: subprocess.run(['git', '-C', tmp, *a], check=True, capture_output=True, text=True)
+        git('init', '-q')
+        git('config', 'user.email', 't@example.invalid')
+        git('config', 'user.name', 't')
+        for files in (base, head):
+            for path in git('ls-files').stdout.split():
+                Path(tmp, path).unlink()
+            for path, text in files.items():
+                Path(tmp, path).parent.mkdir(parents=True, exist_ok=True)
+                Path(tmp, path).write_text(text)
+            git('add', '-A')
+            git('commit', '-qm', 'c')
+        return git('rev-parse', 'HEAD^').stdout.strip()
+
+    def test_deleted_module_keeps_its_base_importers_across_areas(self):
+        test = {'src/nand2mario/tools/tests/test_q.py': 'from src.nand2doom.tools import mid\n'}
+        base = {**test, 'src/nand2doom/tools/mid.py': 'from src.nand2linux.tools import leaf\n',
+                'src/nand2linux/tools/leaf.py': ''}
+        head = {**test, 'src/nand2doom/tools/mid.py': ''}
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = ci.build_graph(Path(tmp), base=self.history(tmp, base, head))
+            self.assertIsNone(ci.build_graph(Path(tmp)).chain('src/nand2mario/tools/tests/test_q.py',
+                                                             'src/nand2linux/tools/leaf.py'))
+        pool = {'python:src/nand2mario/tools/tests/test_q.py': entry('src/nand2mario/tools/tests/test_q.py', 'mario')}
+        reasons = chosen('src/nand2linux/tools/leaf.py', pool=pool, graph=graph)
+        self.assertIn('test_q.py -> src/nand2doom/tools/mid.py -> src/nand2linux/tools/leaf.py',
+                      reasons['python:src/nand2mario/tools/tests/test_q.py'])
+
+    def test_renamed_module_selects_base_and_head_importers(self):
+        base = {'tools/x/tests/test_old.py': 'from tools.x import leaf\n', 'tools/x/leaf.py': '',
+                'tools/x/tests/test_new.py': ''}
+        head = {'tools/x/tests/test_old.py': '', 'tools/x/tests/test_new.py': 'from tools.x import leaf2\n',
+                'tools/x/leaf2.py': ''}
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = ci.build_graph(Path(tmp), base=self.history(tmp, base, head))
+        pool = {e.id: e for e in (entry('tools/x/tests/test_old.py'), entry('tools/x/tests/test_new.py'))}
+        reasons = chosen('tools/x/leaf.py', 'tools/x/leaf2.py', pool=pool, graph=graph)
+        self.assertIn('import/load tools/x/tests/test_old.py -> tools/x/leaf.py', reasons['python:tools/x/tests/test_old.py'])
+        self.assertIn('import/load tools/x/tests/test_new.py -> tools/x/leaf2.py', reasons['python:tools/x/tests/test_new.py'])
+
+    def test_unavailable_base_graph_selects_everything(self):
+        error = subprocess.CalledProcessError(128, ['git', 'merge-base'])
+        with mock.patch.object(ci, 'merge_base', side_effect=error), \
+                mock.patch.object(ci, 'changed_paths', return_value=['wiki/a.md']), \
+                mock.patch.object(ci, 'build_graph', return_value=GRAPH), \
+                mock.patch.object(ci.regress, 'load', return_value=(ENTRIES, None, None)), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(0, ci.main(['select', '--diff', 'A', 'B']))
+        self.assertIn('select python:tools/evidence/tests/test_evidence.py  <- all: base import graph unavailable',
+                      out.getvalue())
+
     def test_diff_reads_both_sides_of_a_rename(self):
         with tempfile.TemporaryDirectory() as tmp:
             git = lambda *a: subprocess.run(['git', '-C', tmp, *a], check=True, capture_output=True)
@@ -189,6 +242,9 @@ class Workflow(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         patcher = mock.patch.object(ci.regress, 'load', return_value=(ENTRIES, None, None))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(ci, 'merge_base', return_value='BASE')
         patcher.start()
         self.addCleanup(patcher.stop)
 
