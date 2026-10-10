@@ -1,0 +1,41 @@
+# Fast pure-Python CI on the self-hosted WSL runner; see wiki/bkm/bkm_devops.md#continuous-integration.
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Superseded PR heads are cancelled; every push to main keeps its own run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The required check. It always runs and reports, so path selection never
+  # leaves it pending: it passes when every selected suite passes or none is selected.
+  ci-gate:
+    runs-on: [self-hosted, n2a-ci]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A PR checks out its merge commit; HEAD^1 is the base tip it diffs against.
+          fetch-depth: 2
+          lfs: false
+          persist-credentials: false
+      - name: Select and run fast Python suites
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            set -- --diff HEAD^1 HEAD
+          else
+            set -- --all
+          fi
+          nice -n 10 python3 -B tools/ci/ci.py run "$@" --jobs 2

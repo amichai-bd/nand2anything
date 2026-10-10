@@ -62,12 +62,14 @@ new host and whenever a flow fails before it reaches the design.
 
 ## Regression evidence
 
-There is no hosted CI. The merge gate is the independent reviewer verdict plus
-local regression evidence executed and recorded in the PR by the author at the reviewed head.
+The merge gate is the independent reviewer verdict, the required
+[`ci-gate`](#continuous-integration) check on the exact head, and local
+regression evidence executed and recorded in the PR by the author at the
+reviewed head. `ci-gate` runs only seconds-fast Python suites and static
+checks, so it never replaces that local evidence.
 The reviewer audits the code, test selection and author evidence, and does not
 rerun regression, simulations or other tests. Missing or insufficient evidence
-is a review finding for the author to resolve, not a request for reviewer execution. `gh pr checks` normally
-reports no checks.
+is a review finding for the author to resolve, not a request for reviewer execution.
 
 The shared entry point is `python3 tools/build/regress.py`, whose exclusive
 levels are owned by the [build SPEC](../tools/build/SPEC.md#execution-and-bounded-calibration)
@@ -89,6 +91,79 @@ The gate is no new failures relative to the base commit: every non-PASS entry
 at the head also fails on the base commit and is reported in the PR with its
 tracking issue. Such pre-existing failures are never hidden or claimed as a
 pass, and a level does not have to be fully green to merge.
+
+## Continuous integration
+
+Every pull request to `main`, every push to `main` and every manual dispatch
+runs the `ci` workflow ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml))
+on the self-hosted WSL runners described in the
+[host BKM](bkm_host.md#ci-runners). Its single job, `ci-gate`, is a required
+status check on `main`, enforced for administrators too because every agent
+shares the owner's GitHub identity. The job always runs and always reports.
+It passes when every selected item passes, including when only the
+always-on whitespace check is selected, so path selection never leaves the
+required check pending. Superseded runs of a PR are cancelled; each push to
+`main` keeps its own run.
+
+**What runs.** Only deterministic, offline, seconds-fast work that needs no
+Verilator, cocotb, Quartus, board or network:
+
+- every `python:` unittest suite that `tools/build/regress.py` discovers
+  under `src/` and `tools/`, whether it is `level0`, `level1` or not yet
+  classified in `cfg/regression.json`, apart from the listed exclusions. Each
+  runs with its registry command and the regression runner's rule that zero
+  tests or skipped tests do not pass;
+- static checks: `git diff --check` over the change, `py_compile`-equivalent
+  compilation of changed Python files (no bytecode written), the
+  [RTL style gate](../tools/style/SPEC.md) per affected project, and the
+  registry check (tracked `cfg` JSON parses, `regress.py` loads
+  `cfg/regression.json`, `build.py list` loads the target registries).
+
+The [CI configuration](../../cfg/ci.json) lists the checks, and each excluded
+suite or check with its reason. Suites are excluded when they need a host
+compiler, Verilator, Textual, Git LFS objects or other local tools; when they
+fail on `main` regardless of CI; when they are flaky; or when they take more
+than 20 s. The repository has no Markdown link checker. A full-tree
+whitespace check is excluded because `main` still carries blank-line-at-EOF
+debt. The [CI SPEC](../tools/ci/SPEC.md) owns the counts and measured
+timings. A full run of 273 suites and 9 checks takes about 2.5 minutes at
+`--jobs 2` under `nice`. Most PRs select a small fraction of that.
+
+**Selection.** For a PR, [`tools/ci/ci.py`](../../tools/ci/ci.py) diffs the
+merge commit against its base parent and selects the following:
+
+| Change | Selected |
+| --- | --- |
+| CI itself (`.github/**`, `tools/ci/**`, `cfg/ci.json`), a push to `main`, a dispatch | everything |
+| Python file | `py-compile`, plus every suite that imports it directly or transitively in the static `ast` import graph; if none does, its area's suites |
+| Markdown anywhere, `.agents/**`, `.claude/**` | nothing beyond the whitespace check |
+| `src/common/**` (non-Python) | everything |
+| Project RTL (`*.sv`, `*.svh`, `*.vh`, `*.v`) | that project's RTL style check, its area suites and the style checker's tests |
+| Project `cfg/**` | the registry check and the area suites; Doom also selects Mario |
+| Other project files | that area's suites |
+| `cfg/regression.json` | the registry check and the shared-tool (`infra`) suites |
+| Any path no rule matches (for example `cfg/targets.json`, `bin/`, `docs/`) | everything |
+
+In addition, any suite whose import closure contains a changed path
+literally is selected, unless the path's rule selects nothing. The
+ordered rules in `cfg/ci.json` are the declared part of this map; the first
+matching rule wins. The gate log and the job summary print one reason for
+every selected item: the rule, the import chain, the path reference or the
+safe default that selected it.
+
+**Rerun and inspect.** Rerun a run from the PR's Checks tab or with
+`gh run rerun <run-id> --repo amichai-bd/nand2anything`; start a full run with
+`gh workflow run ci --repo amichai-bd/nand2anything --ref <branch>`.
+Reproduce locally with
+`python3 tools/ci/ci.py select --diff <base> <head>` (selection only) or
+`python3 tools/ci/ci.py run --diff <base> <head> [--all]`.
+
+**Add a suite or check.** A new `test_*.py` unittest module under `src/` or
+`tools/` joins CI automatically once `regress.py` discovers it. CI keeps no
+separate test list. If the module is slow, flaky or needs a tool, add it to
+`excluded` in `cfg/ci.json` with the reason. A new static check, exclusion or path rule goes into `cfg/ci.json`, with
+its reason and a selector test in `tools/ci/tests/test_ci.py`. Exclude
+anything slow, flaky or tool-dependent, and record why.
 
 ## Output and evidence
 

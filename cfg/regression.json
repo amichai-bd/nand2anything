@@ -5650,6 +5650,19 @@
         "recipe_sha256": "984fd67931c6a12a396e5be8ec63a06ddcef100b7013075e5c37356b666ef14b",
         "revision": "132ea2b93bc38809c6123a0c28fda82ce38a397b"
       }
+    },
+    "python:tools/ci/tests/test_ci.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/ci/tests/test_ci.py",
+        "run_id": "ea0bdbcdd26349478a3dfbb5f37c5dc5",
+        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "cache": "clean",
+        "elapsed": 7.583335583040025,
+        "result": "PASS",
+        "recipe_sha256": "493a0b8249b2e61b5d19498726ff1b988bd645bfbda890088fbd11d4aebcd5d7",
+        "revision": "cbe03d06fe502535027e41db0ca65fe601871fe1"
+      }
     }
   }
 }

@@ -226,7 +226,8 @@ firstmate owns the flow end to end and the normal path needs no human checkpoint
     the base commit (see
     [regression evidence](wiki/bkm/bkm_devops.md#regression-evidence)), review
     comments are resolved, and the PR is mergeable. It marks the PR ready and
-    squash-merges it. There is no hosted CI; no GitHub checks is normal.
+    squash-merges it. The required `ci-gate` check must also be green on the
+    exact head; see [continuous integration](#continuous-integration).
 11. Verify the PR merged and issue closed, and prove the reviewed content is
     integrated in actual `main` before cleanup. Follow `agent-flow` to preserve
     needed evidence outside the worktrees, delete obsolete generated builds/logs,
@@ -246,6 +247,31 @@ issue/spec, unavailable credentials, or physical action without standing
 authorization. A test or regression failure, review finding, or merge
 conflict is work for the firstmate and crewmates. Never weaken acceptance to
 complete the flow.
+
+## Continuous integration
+
+Two self-hosted GitHub Actions runners on the WSL2 build host, `wsl-n2a-ci`
+and `wsl-n2a-ci-2` (label `n2a-ci`), run `.github/workflows/ci.yml` on every
+PR to `main`, every push to `main` and every `workflow_dispatch`. CI runs only
+fast, offline, deterministic work: the Python unit-test pool and cheap static
+checks. `tools/ci/ci.py` chooses them for each change from the `cfg/ci.json`
+rules and the Python import graph. A docs-only change runs only the cheap
+checks. The required `ci-gate` check must be green on the exact PR head before
+merge; branch protection enforces this for administrators too. It
+complements, and never replaces, recorded local regression evidence,
+Verilator/cocotb DV, or Quartus and board evidence.
+
+Reproduce a run locally with `python3 -B tools/ci/ci.py select --diff origin/main HEAD`
+or `python3 -B tools/ci/ci.py run --diff origin/main HEAD`, and read results
+with `gh pr checks <n> --repo amichai-bd/nand2anything`. Treat a red `ci-gate`
+like any failing test: fix it; never skip or bypass it. A new fast `test_*.py`
+module joins the pool automatically, and a slow or tool-dependent one is
+excluded with its reason in `cfg/ci.json`. Never run simulation, Quartus or
+board jobs through CI. Never modify, re-register or stop the runner services
+outside an issue that owns them. The
+[DevOps BKM](wiki/bkm/bkm_devops.md#continuous-integration) owns the checks and
+the selection map; the [host BKM](wiki/bkm/bkm_host.md#ci-runners) owns the
+runner services.
 
 ## Verification and safety
 
