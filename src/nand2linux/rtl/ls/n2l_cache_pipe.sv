@@ -267,18 +267,26 @@ module n2l_cache_pipe #(
     // order: node n has children 2n+1 and 2n+2, the leaves after the last
     // node are the ways, a clear bit sends the victim search to the left
     // subtree and a set bit to the right. The field's top bit is unused (0).
-    // The walk keeps the way prefix chosen so far: at depth `level` the node
-    // is 2^level - 1 + prefix (at most NUM_WAYS - 2), so a WAY_WIDTH-bit index
-    // addresses exactly the NUM_WAYS-bit field, and the leaf is the prefix.
-    always_comb begin : plru_victim
-        logic [WAY_WIDTH-1:0] prefix, node;
-        prefix = '0;
-        for (int level = 0; level < WAY_WIDTH; level++) begin
-            node   = WAY_WIDTH'((1 << level) - 1) + prefix;
-            prefix = (prefix << 1) | WAY_WIDTH'(rd_data_set_rsp_Q2H.mru[node]);
+    // Each elaborated level selects only among its own 2^level tree bits.
+    // Its prefix has exactly level+1 bits, so there is no loop-carried index
+    // into the complete record. The final prefix is the victim way.
+    genvar plru_level;
+    generate
+    for (plru_level = 0; plru_level < WAY_WIDTH; plru_level++) begin : plru_victim
+        logic [plru_level:0] prefix;
+        if (plru_level == 0) begin : root
+            assign prefix = rd_data_set_rsp_Q2H.mru[0];
+        end else begin : branch
+            logic [(1 << plru_level)-1:0] plru_level_bits;
+            assign plru_level_bits = rd_data_set_rsp_Q2H.mru[(1 << plru_level)-1 +: (1 << plru_level)];
+            assign prefix = {plru_victim[plru_level-1].prefix,
+                             plru_level_bits[plru_victim[plru_level-1].prefix]};
         end
+    end
+    endgenerate
+    always_comb begin
         plru_victim_Q2H = '0;
-        plru_victim_Q2H[prefix] = 1'b1;
+        plru_victim_Q2H[plru_victim[WAY_WIDTH-1].prefix] = 1'b1;
     end
     // An access (the hit way, else the fill victim) points every node on its
     // path away from itself
