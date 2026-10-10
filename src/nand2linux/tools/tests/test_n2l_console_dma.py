@@ -353,6 +353,194 @@ class DmaPortTests(unittest.TestCase):
             self.assertEqual(events[-1][0], 'dma-probe-rejected')
 
 
+class DelayedDmaNative(wire_test.ScriptPort):
+    """Controlled scheduler returns below the real DmaPort/Session boundary.
+
+    The peer still checks every transmitted byte. Only an empty native read
+    or the session sleeper is delayed, once in each selected handoff guard.
+    """
+    def __init__(self, *, phase, delay=0.0, before=None, at_deadline=None,
+                 stray=False):
+        super().__init__(wire_test.script([
+            wire_test.ack(0), wire_test.ack(1), wire_test.ack(2)]))
+        self.phase, self.delay, self.before = phase, delay, before
+        self.at_deadline, self.stray = at_deadline, stray
+        self.stalled = set()
+        self.guard_deadlines = {}
+        self.native_calls = 0
+
+    def guard(self):
+        if not self.received and self.script:
+            opcode = self.script[0][0][:1]
+            if opcode in (b'B', b'M'):
+                return opcode
+        return None
+
+    def stall(self, phase, guard, deadline):
+        if (phase != self.phase or guard is None or guard in self.stalled or
+                self.before is not None and guard != self.before):
+            return
+        self.stalled.add(guard)
+        self.now = (deadline + self.at_deadline if self.at_deadline is not None
+                    else self.now + self.delay)
+
+    def read_binary(self, count, *, deadline):
+        self.native_calls += 1
+        guard = self.guard()
+        if guard:
+            self.guard_deadlines.setdefault(guard, []).append(deadline)
+        self.stall('read', guard, deadline)
+        if guard in self.stalled and self.stray:
+            self.received.extend(b'\xff')
+        return super().read(count, deadline=deadline)
+
+    def session_sleep(self, seconds):
+        guard = self.guard()
+        self.now += seconds
+        if guard:
+            self.stall('sleep', guard, self.guard_deadlines[guard][-1])
+
+    def write_dma(self, data, *, deadline):
+        self.native_calls += 1
+        return super().write(data, deadline=deadline)
+
+    def drain_dma(self, *, deadline):
+        self.native_calls += 1
+        return super().drain_tx(deadline=deadline)
+
+
+class DmaSchedulingTests(unittest.TestCase):
+    """Finite host qualification, not a reproduction of the physical incident."""
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        args = []
+        for role, payload in wire_test.IMAGES.items():
+            path = Path(directory.name) / role
+            path.write_bytes(payload)
+            args += [str(path), hashlib.sha256(payload).hexdigest()]
+        self.prepared, self.plan = dma.read_plan(args + ['LOADER_READY'], production=False)
+
+    def session(self, **delays):
+        device = DelayedDmaNative(**delays)
+        session = c.Session(device, rx=io.BytesIO(), tx=io.BytesIO(), events=io.BytesIO(),
+                            clock=device.clock, sleep=device.session_sleep)
+        return session, device
+
+    def load(self, session, plan=None):
+        plan = self.plan if plan is None else plan
+        return session.dma_load(self.prepared, plan, confirmation=plan['confirmation'],
+                                loader_ready=True, observe_boot=False)
+
+    def assert_sticky_stop(self, session, device, before):
+        self.assertEqual((session.status.health, session.status.mode), ('faulted', 'unknown'))
+        self.assertEqual(device.script[0][0][:1], before)
+        self.assertEqual(session.tx.getvalue(), b'I' if before == b'B' else b'IB')
+        self.assertFalse(device.drained)
+        calls = device.native_calls
+        with self.assertRaisesRegex(c.ConsoleError, 'session faulted'):
+            self.load(session)
+        self.assertEqual(device.native_calls, calls, 'faulted session performed more native I/O')
+
+    def test_repeated_delayed_returns_keep_guards_and_complete_exact_transfer(self):
+        # 80 complete transactions, each delaying both guards. The controlled
+        # envelope is finite: no assertion about arbitrary OS/USB stalls.
+        attempts = 0
+        expected_tx = b''.join(request for request, _ in wire_test.script([
+            wire_test.ack(0), wire_test.ack(1), wire_test.ack(2)]))
+        for phase in ('read', 'sleep'):
+            for delay in (0.0, 0.001, 0.016, 0.050, 0.099):
+                for attempt in range(8):
+                    with self.subTest(phase=phase, delay=delay, attempt=attempt):
+                        session, device = self.session(phase=phase, delay=delay)
+                        result = self.load(session)
+                        attempts += 1
+                        self.assertEqual(device.stalled, {b'B', b'M'})
+                        self.assertEqual(session.tx.getvalue(), expected_tx)
+                        self.assertEqual((result['retries'], result['status_queries']), (0, 0))
+                        self.assertTrue(result['commit_transmitted'])
+                        self.assertFalse(result['linux_boot_proven'])
+                        self.assertTrue(device.drained)
+                        self.assertFalse(device.script)
+                        self.assertEqual(session.status.health, 'ok')
+                        for guard, gap in wire_test.handoff_gaps(device.timeline).items():
+                            self.assertGreaterEqual(gap, 0.020, guard)
+                            self.assertLess(gap, 0.120, guard)
+                            ends = device.guard_deadlines[guard.encode()]
+                            self.assertEqual(len(set(ends)), 1, 'guard deadline slid')
+        self.assertEqual(attempts, 80)
+
+    def test_no_slack_mutant_reproduces_error_but_never_next_write(self):
+        # A quiet minimum is not an I/O completion deadline. At 25 ms an
+        # otherwise empty native return satisfies the minimum but misses a
+        # mutant 20 ms hard deadline. The production 120 ms limit accepts it.
+        original = dma.n2l_dma_transfer.Transfer._handoff_guard
+        for before in (b'B', b'M'):
+            def mutated_guard(transfer, next_opcode):
+                if next_opcode.encode() == before:
+                    with patch.object(dma.n2l_dma_transfer, 'HANDOFF_GUARD_SLACK_SECONDS', 0.0):
+                        return original(transfer, next_opcode)
+                return original(transfer, next_opcode)
+
+            for phase in ('read', 'sleep'):
+                with self.subTest(before=before, phase=phase):
+                    healthy, _ = self.session(phase=phase, delay=0.025, before=before)
+                    self.assertTrue(self.load(healthy)['commit_transmitted'])
+                    session, device = self.session(phase=phase, delay=0.025, before=before)
+                    with patch.object(dma.n2l_dma_transfer.Transfer, '_handoff_guard', mutated_guard):
+                        with self.assertRaisesRegex(c.ConsoleError, 'DMA clock/deadline violation'):
+                            self.load(session)
+                    self.assert_sticky_stop(session, device, before)
+
+    def test_exact_or_late_guard_deadline_is_terminal_on_both_return_paths(self):
+        for before in (b'B', b'M'):
+            for phase in ('read', 'sleep'):
+                for lateness in (0.0, 0.001):
+                    with self.subTest(before=before, phase=phase, lateness=lateness):
+                        session, device = self.session(phase=phase, before=before,
+                                                       at_deadline=lateness)
+                        with self.assertRaisesRegex(c.ConsoleError, 'DMA clock/deadline violation'):
+                            self.load(session)
+                        self.assert_sticky_stop(session, device, before)
+
+    def test_delayed_stray_byte_is_retained_and_stops_before_control_write(self):
+        for before in (b'B', b'M'):
+            for late in (False, True):
+                with self.subTest(before=before, late=late):
+                    session, device = self.session(phase='read', delay=0.050,
+                                                   before=before, stray=True,
+                                                   at_deadline=0.001 if late else None)
+                    error = 'DMA clock/deadline violation' if late else 'unexpected loader byte'
+                    with self.assertRaisesRegex(c.ConsoleError, error):
+                        self.load(session)
+                    self.assertTrue(session.rx.getvalue().endswith(b'\xff'))
+                    self.assert_sticky_stop(session, device, before)
+
+    def test_insufficient_whole_deadline_fails_before_guard_and_is_not_extended(self):
+        plan = dict(self.plan, whole_seconds=0.05)
+        plan.pop('confirmation')
+        plan['confirmation'] = hashlib.sha256(json.dumps(
+            plan, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        session, device = self.session(phase='read')
+        with self.assertRaisesRegex(c.ConsoleError, 'insufficient deadline for handoff guard before B'):
+            self.load(session, plan)
+        self.assertLess(device.now, 0.05)
+        self.assertEqual(device.stalled, set())
+        self.assert_sticky_stop(session, device, b'B')
+
+    def test_nonfinite_or_regressing_clock_fails_before_native_io(self):
+        for now in (float('nan'), float('inf'), -0.001):
+            with self.subTest(now=now):
+                session, device = self.session(phase='read')
+                port = DmaPort(session)
+                device.now = now
+                with self.assertRaisesRegex(c.ConsoleError, 'DMA clock/deadline violation'):
+                    session._operation(lambda: port.write(b'I', deadline=1.0))
+                self.assertEqual(device.native_calls, 0)
+                self.assertEqual(session.tx.getvalue(), b'')
+                self.assertEqual(session.status.health, 'faulted')
+
+
 class LossyBootShell(console_test.Shell):
     """Fake shell whose driver keeps only `capacity` unread bytes: the smallest
     queue a driver may keep (pyserial's 4,096-byte default plus observed slack).
