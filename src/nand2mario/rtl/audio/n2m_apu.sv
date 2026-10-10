@@ -33,6 +33,13 @@ module n2m_apu (
   localparam int NR30 = 10, NR31 = 11, NR34 = 14;
   localparam int NR41 = 16, NR42 = 17, NR44 = 19;
   localparam int REGISTERS = 22;
+  localparam int NR50 = 20, NR51 = 21;
+  // DMG post-boot state (Pan Docs): there is no boot ROM, so core reset
+  // leaves the APU as the boot ROM does - power on, channel 1 active,
+  // NR11 $BF, NR12 $F3, NR50 $77, NR51 $F3, every other register zero.
+  localparam logic [REGISTERS-1:0][7:0] BOOT_REGS =
+      (REGISTERS*8)'(8'hF3) << (NR51 * 8) | (REGISTERS*8)'(8'h77) << (NR50 * 8) |
+      (REGISTERS*8)'(8'hF3) << (NR12 * 8) | (REGISTERS*8)'(8'hBF) << (NR11 * 8);
 
   logic [7:0] wave_q [0:15];
   logic [7:0] wave_d [0:15];
@@ -220,10 +227,10 @@ module n2m_apu (
   end
 
   `N2A_DFF_ARRAY_RST_EN(wave_q, wave_d, clk_i, wave_write, reset_i)
-  `N2A_DFF_RST(regs_q, regs_d, clk_i, reset_i)
+  `N2A_DFF_RST_VAL(regs_q, regs_d, clk_i, reset_i, BOOT_REGS)
   `N2A_DFF_RST(length_q, length_d, clk_i, reset_i)
-  `N2A_DFF_RST(power_q, power_d, clk_i, reset_i)
-  `N2A_DFF_RST(active_q, active_d, clk_i, reset_i)
+  `N2A_DFF_RST_VAL(power_q, power_d, clk_i, reset_i, 1'b1)
+  `N2A_DFF_RST_VAL(active_q, active_d, clk_i, reset_i, 4'b0001)
   `N2A_DFF_RST(step_q, step_d, clk_i, reset_i)
   `N2A_DFF_RST(sequencer_bit_q, sequencer_bit_i, clk_i, reset_i)
   `N2A_DFF_RST(shadow_q, shadow_d, clk_i, reset_i)

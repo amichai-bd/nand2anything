@@ -90,6 +90,11 @@ async def start(dut):
 
 async def apu_power_and_masks(dut):
     b = await start(dut)
+    # Post-boot state, then power off.
+    await b.read_all()
+    assert await b.read(NR52) == 0xF1
+    assert [await b.read(a) for a in (0xFF11, 0xFF12, 0xFF24, 0xFF25)] == [0xBF, 0xF3, 0x77, 0xF3]
+    await b.write(NR52, 0x00)
     await b.read_all()
     assert await b.read(NR52) == 0x70
     # Power off: register writes ignored, length loads still accepted.

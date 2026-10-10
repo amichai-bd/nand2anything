@@ -4,7 +4,7 @@
 
 Owner decision on #419 (Amichai): "Full register behaviour but silent (option B)". The DMG APU is a **silent register block**: software sees DMG register behaviour (NR52 power control, channel status, length counters, triggers, the channel-1 sweep overflow, DAC-enable effects, wave RAM), but there is no waveform generator, envelope output, DAC, mixer or audio pin. Audio output on a board is a later, separate decision.
 
-Core reset leaves the APU **powered off** with every register zero (there is no boot ROM to power it on); software turns it on with NR52 bit 7, as games do.
+Core reset leaves the APU in the **DMG post-boot state** (Pan Docs), because the system has no boot ROM and starts where the boot ROM would hand over: power on, channel 1 active (NR52 reads `$F1`), NR11 `$BF` (reads `$BF`), NR12 `$F3`, NR50 `$77`, NR51 `$F3`, every other register zero. Software that reads NR52 right after reset therefore sees `$F1`, as on hardware, not the powered-off `$70` of the #425 gateway. Power-off values follow from writing NR52 `$00`.
 
 ## Registers
 

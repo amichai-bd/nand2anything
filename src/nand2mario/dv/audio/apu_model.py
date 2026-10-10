@@ -32,9 +32,11 @@ class ApuModel:
 
     def reset(self):
         self.wave = [0] * 16
+        # DMG post-boot state: power on, channel 1 active (Pan Docs).
         self.regs = [0] * 22
-        self.power = 0
-        self.active = [0] * 4
+        self.regs[NR11], self.regs[NR12], self.regs[20], self.regs[21] = 0xBF, 0xF3, 0x77, 0xF3
+        self.power = 1
+        self.active = [1, 0, 0, 0]
         self.step = 0
         self.length = [0] * 4
         self.shadow = 0
