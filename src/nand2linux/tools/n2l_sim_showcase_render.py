@@ -92,28 +92,35 @@ def stage_frames(events, start, end, rows, nframes, prefill=''):
     return frames, [chunk[0][0], chunk[-1][0]]
 
 
-def render(work, out):
-    data = json.loads((work / 'test/events.json').read_text())
+def render(work, out, runs=('test',)):
+    """Stages from the first run; a later run's steps replace same-named stages."""
+    data = json.loads((work / runs[0] / 'events.json').read_text())
     ev, marks = data['events'], data['marks']
+    later = [json.loads((work / r / 'events.json').read_text()) for r in runs[1:]]
     text = ''.join(ch for _, ch in ev)
     out.mkdir(parents=True, exist_ok=True)
     linux = text.find('Linux version')
     shell = next(m for m in marks if m.get('step') == 'pwd')['offset']
     stages = [('boot-banner', 0, linux, 'OpenSBI v1.3 banner (boot-ROM loader skipped: SDRAM preloaded)', 24, 18),
               ('linux-boot', linux, shell, 'Linux 6.12 boot to BusyBox root shell', 24, 30)]
-    for m in marks:
-        if 'step' in m:
-            e = next(x for x in marks if x.get('step_end') == m['step'])
-            n = {'donut': 40, 'top': 16}.get(m['step'], 6)
-            stages.append((m['step'], m['offset'], e['offset'], f'# {m["step"]}', ROWS if m['step'] in ('top', 'donut') else 10, n))
+    sources = {}
+    for run, d in [(runs[0], data)] + list(zip(runs[1:], later)):
+        for m in d['marks']:
+            if 'step' in m:
+                sources[m['step']] = (run, d['events'], d['marks'], m)
+    for step, (run, events, ms, m) in sources.items():
+        e = next(x for x in ms if x.get('step_end') == step)
+        n = {'donut': 40, 'top': 16}.get(step, 6)
+        stages.append((step, m['offset'], e['offset'], f'# {step}', ROWS if step in ('top', 'donut') else 10, n, events, run))
+    stages[0] += (ev, runs[0]); stages[1] += (ev, runs[0])
     report = []
-    for name, a, b, title, rows, n in stages:
-        frames, (c0, c1) = stage_frames(ev, a, b, rows, n)
+    for name, a, b, title, rows, n, events, run in stages:
+        frames, (c0, c1) = stage_frames(events, a, b, rows, n)
         secs = (c1 - c0) / 25e6
         hold = [0.35] * (len(frames) - 1) + [2.5]
         label = f'{title} — {c1 - c0:,} cycles = {secs:.2f} s simulated time at 25 MHz'
         (out / f'{name}.svg').write_text(svg(frames, label, hold, rows))
-        report.append({'stage': name, 'bytes': b - a, 'cycles': [c0, c1], 'simulated_seconds': round(secs, 3),
+        report.append({'stage': name, 'run': run, 'bytes': b - a, 'cycles': [c0, c1], 'simulated_seconds': round(secs, 3),
                        'frames': len(frames), 'svg_bytes': (out / f'{name}.svg').stat().st_size})
     (work / 'render.json').write_text(json.dumps(report, indent=1))
     print(json.dumps(report, indent=1))
