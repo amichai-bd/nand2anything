@@ -458,7 +458,10 @@ Replacement differs per side. A fill takes the first invalid way, else:
   record. The bits are in heap order: node n has children 2n+1 and 2n+2, and
   the leaves after the last node are the ways. A clear bit sends the victim
   search to the left subtree and a set bit to the right. A hit or fill points
-  every node on its path away from the accessed way.
+  every node on its path away from the accessed way. The victim walk is
+  statically elaborated by depth: each stage selects from its constant slice
+  of tree bits using the preceding stage's exact-width prefix. The final
+  prefix selects the one-hot victim without a loop-carried variable index.
 
 Invalidation differs per side:
 

@@ -3318,6 +3318,16 @@ pressure quickly with the same oracle. No product configuration uses them.
   - the first refetch costs no more than the cold miss plus four cycles (a
     tag sweep would add one cycle per set).
 
+  `python3 -m unittest src.nand2linux.tools.tests.test_plru_victim_equivalence`
+  compiles the actual product victim and touch blocks with Verilator. It
+  compares the selected victim with both the legacy prefix recurrence and an
+  independent heap traversal for every MRU-field value at WAY_WIDTH 1..4
+  (including both values of the unused high bit), every touch way, and both
+  hit/fill selections with deliberately different unselected inputs. Width 5
+  adds 4096 deterministic full-field states and all 32 touch ways. This extends
+  the required exhaustive 2/4/8-way proof without narrowing the parameter
+  contract to those geometries.
+
   The same case runs at other I geometries:
 
   | Target | I sets x ways | Size |
