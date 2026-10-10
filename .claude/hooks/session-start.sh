@@ -1,10 +1,12 @@
 #!/bin/bash
-# Install the simulation and synthesis toolchain for Claude Code cloud sessions.
-# Versions match the repository's recorded profiles: Verilator 5.052,
-# cocotb 2.1.0, RISC-V GCC 13.2 and Quartus Prime Lite 25.1std (MAX 10 and
-# Cyclone IV E). Quartus is installed only when N2A_QUARTUS_GDRIVE_FOLDER names
-# the owner's private Google Drive folder of chunked installers; the link is
-# licensed material and must stay in environment settings, never in the repo.
+# Provision the pinned host toolchain in a Claude Code cloud session.
+# wiki/bkm/bkm_host.md owns the inventory and canonical locations; pins come
+# from cfg/host.json and tools/build/requirements-dv.txt. Each step is skipped
+# when its tool is already present, so a cached container starts in seconds.
+#
+# Quartus is licensed: it installs only when N2A_QUARTUS_GDRIVE_FOLDER (set in
+# the cloud environment's settings, never in the repository) names the owner's
+# private folder of chunked installers.
 set -euo pipefail
 
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
@@ -12,15 +14,20 @@ if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
 fi
 
 VERILATOR_TAG=v5.052
+VERILATOR_PREFIX=$HOME/tools/verilator-5.052
+DTC_TAG=v1.7.2
+DTC_PREFIX=$HOME/tools/dtc-1.7.2
+PY_VENV=$HOME/tools/n2a-py312
+PILLOW_VERSION=10.2.0
 QUARTUS_VER=25.1std.0.1129
-QUARTUS_DIR=/root/intelFPGA_lite/25.1
+QUARTUS_DIR=$HOME/intelFPGA_lite/25.1
 QUARTUS_SHA1="ce0773469eacab5b7035c175484625f4ec3737d1  QuartusLiteSetup-${QUARTUS_VER}-linux.run
 8936dac1b092853f3b49a67fef22968ec10f8087  max10-${QUARTUS_VER}.qdz
 835d2b1732549294eed625b692d044135499b5e8  cyclone-${QUARTUS_VER}.qdz"
 
 missing=()
 for pkg in autoconf flex bison help2man g++ make perl libfl-dev zlib1g-dev \
-  gcc-riscv64-unknown-elf unzip locales; do
+  gcc-riscv64-unknown-elf cpio unzip locales python3.12-venv python3.12-dev; do
   dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
 done
 if [ "${#missing[@]}" -gt 0 ]; then
@@ -28,28 +35,43 @@ if [ "${#missing[@]}" -gt 0 ]; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${missing[@]}"
 fi
 
-if ! verilator --version 2>/dev/null | grep -q "Verilator ${VERILATOR_TAG#v} "; then
+# Quartus's environment script asks for en_US.UTF-8.
+if ! locale -a 2>/dev/null | grep -qi '^en_US\.utf8$'; then
+  sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
+  locale-gen >/dev/null
+fi
+
+if ! "$VERILATOR_PREFIX/bin/verilator" --version 2>/dev/null \
+  | grep -q "Verilator ${VERILATOR_TAG#v} "; then
   src=$(mktemp -d)
-  git clone -q --depth 1 -b "$VERILATOR_TAG" \
+  git -c advice.detachedHead=false clone -q --depth 1 -b "$VERILATOR_TAG" \
     https://github.com/verilator/verilator "$src/verilator"
   (
     cd "$src/verilator"
     autoconf
-    ./configure -q --prefix=/usr/local
+    ./configure -q --prefix="$VERILATOR_PREFIX"
     make -j"$(nproc)" >/dev/null
     make install >/dev/null
   )
   rm -rf "$src"
 fi
 
-python3 -m pip install -q --root-user-action=ignore \
-  -r "$CLAUDE_PROJECT_DIR/tools/build/requirements-dv.txt"
-
-# Quartus's environment script asks for en_US.UTF-8.
-if ! locale -a 2>/dev/null | grep -qi '^en_US\.utf8$'; then
-  sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen
-  locale-gen >/dev/null
+# Ubuntu's apt dtc is older than the pinned 1.7.2.
+if ! "$DTC_PREFIX/bin/dtc" --version 2>/dev/null | grep -q "${DTC_TAG#v}"; then
+  src=$(mktemp -d)
+  git -c advice.detachedHead=false clone -q --depth 1 -b "$DTC_TAG" \
+    https://git.kernel.org/pub/scm/utils/dtc/dtc.git "$src/dtc"
+  make -s -C "$src/dtc" NO_PYTHON=1 NO_YAML=1 install PREFIX="$DTC_PREFIX" >/dev/null
+  rm -rf "$src"
 fi
+
+# The image's default python3 may be older than cfg/host.json's minimum 3.12.
+if [ ! -x "$PY_VENV/bin/python3" ]; then
+  /usr/bin/python3.12 -m venv "$PY_VENV"
+fi
+"$PY_VENV/bin/python3" -m pip install -q --disable-pip-version-check \
+  -r "$CLAUDE_PROJECT_DIR/tools/build/requirements-dv.txt" \
+  pyyaml pytest "pillow==$PILLOW_VERSION" gdown
 
 quartus_has_families() {
   local families
@@ -59,9 +81,8 @@ quartus_has_families() {
 }
 
 if ! quartus_has_families && [ -n "${N2A_QUARTUS_GDRIVE_FOLDER:-}" ]; then
-  python3 -m pip install -q --root-user-action=ignore gdown
   dl=$(mktemp -d)
-  gdown -q --folder "$N2A_QUARTUS_GDRIVE_FOLDER" -O "$dl"
+  "$PY_VENV/bin/gdown" -q --folder "$N2A_QUARTUS_GDRIVE_FOLDER" -O "$dl"
   for f in "QuartusLiteSetup-${QUARTUS_VER}-linux.run" \
     "max10-${QUARTUS_VER}.qdz" "cyclone-${QUARTUS_VER}.qdz"; do
     cat "$dl/$f".part* > "$dl/$f"
@@ -78,21 +99,23 @@ if ! quartus_has_families && [ -n "${N2A_QUARTUS_GDRIVE_FOLDER:-}" ]; then
   quartus_has_families
 fi
 
-if [ -x "$QUARTUS_DIR/quartus/bin/quartus_sh" ] && [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
   cat >> "$CLAUDE_ENV_FILE" <<ENV
 export LC_ALL=C.UTF-8
+export VERILATOR=$VERILATOR_PREFIX/bin/verilator
 export QUARTUS_ROOTDIR=$QUARTUS_DIR/quartus
 export QUARTUS_BIN=$QUARTUS_DIR/quartus/bin
-export PATH=$QUARTUS_DIR/quartus/bin:\$PATH
+export PATH=$PY_VENV/bin:$VERILATOR_PREFIX/bin:$DTC_PREFIX/bin:$QUARTUS_DIR/quartus/bin:\$PATH
 ENV
 fi
 
-verilator --version
+"$VERILATOR_PREFIX/bin/verilator" --version
+"$DTC_PREFIX/bin/dtc" --version
 riscv64-unknown-elf-gcc --version | head -n 1
-python3 -c 'import cocotb; print("cocotb", cocotb.__version__)'
-if [ -x "$QUARTUS_DIR/quartus/bin/quartus_sh" ]; then
+"$PY_VENV/bin/python3" -c \
+  'import sys, cocotb; print("python", sys.version.split()[0], "cocotb", cocotb.__version__)'
+if quartus_has_families; then
   LC_ALL=C.UTF-8 "$QUARTUS_DIR/quartus/bin/quartus_sh" --version | sed -n 2p
-  LC_ALL=C.UTF-8 "$QUARTUS_DIR/quartus/bin/quartus_sh" --tcl_eval get_family_list
 else
   echo "Quartus not installed (set N2A_QUARTUS_GDRIVE_FOLDER to enable)"
 fi
