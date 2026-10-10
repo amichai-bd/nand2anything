@@ -27,11 +27,10 @@ artifacts, never simulation. Default timing configuration is 25 MHz. Provide
 focused unit tests for parsing, planning, and failure behavior before adding
 integration coverage. Avoid abstraction without a real project consumer.
 
-Prefer heavy Quartus synthesis, fitting and timing analysis on the WSL2
-desktop, following the [host BKM](../../../wiki/bkm/bkm_host.md#scope).
-Transfer the SOF and source/input/tool/timing/warning evidence to Omarchy for
-verified programming. Smaller simulations and useful Quartus builds there
-remain allowed; preserve an already progressing fit.
+Route Quartus and simulation work by the
+[host BKM](../../../wiki/bkm/bkm_host.md#host-routing). A SOF built off the
+board host goes to Omarchy with its source/input/tool/timing/warning evidence
+for verified programming; preserve an already progressing fit.
 
 Configured wall-clock bounds (`timeout_seconds`, Quartus board timeouts, outer
 `timeout` wrappers) are recommendations, not acceptance limits. A timeout
