@@ -6,6 +6,9 @@ Owner document: wiki/src/nand2linux/perf-history.md ("How to add a new commit").
   add --pr N [--category C ...]   measure the merge commit of merged PR N in a
                                   detached worktree, append/replace its row in
                                   perf-history.json, then rebuild
+  fpga --pr N [--sha S]           fit the merge commit of merged PR N on the
+                                  DE2-115 (n2l_fpga_history.py), store the row's
+                                  fpga section, then rebuild
   rebuild                         regenerate the perf-history.md tables and the
                                   Pages dashboard from perf-history.json only
   dashboard --standalone OUT      write one self-contained (plotly inlined)
@@ -200,8 +203,73 @@ def tables(rows):
     fast = ['| PR | Record | Fast weighted IPC | Board donut FPS |', '| --- | --- | ---: | ---: |']
     fast += [f"| {_pr(e['pr'])} | [{e['fast_record']['file']}](../../perf-history/n2l/records/{e['fast_record']['file']}) | "
              f"{_fast(e['fast_record'], 'fast_ipc')} | {_fast(e['fast_record'], 'board_fps')} |" for e in rows if e['fast_record']]
-    na = sorted({f"- {_pr(e['pr'])} {w}: {e[w]['na']}" for e in rows for w in WORKLOADS if 'na' in e[w]}) or ['- None.']
-    return dict(SUMMARY=summ, KERNELS=kern, DONUT=donut, STOREMISS=store, VIPT=vipt, FAST=fast, NA=na)
+    na = sorted({f"- {_pr(e['pr'])} {w}: {e[w]['na']}" for e in rows for w in WORKLOADS if 'na' in e[w]}
+                | {f"- {_pr(e['pr'])} fpga: {e['fpga']['na']}" for e in rows if 'na' in (e.get('fpga') or {})}) or ['- None.']
+    return dict(SUMMARY=summ, KERNELS=kern, DONUT=donut, STOREMISS=store, VIPT=vipt, FAST=fast, NA=na,
+                **fpga_tables(rows))
+
+
+def _ns(value):
+    return 'n/a' if value is None else f'{value:.3f}'
+
+
+def _use(util, key):
+    u = util.get(key)
+    if not u:
+        return 'n/a'
+    return f"{u['used']:,}" + (f" ({u['pct']:g}%)" if u.get('pct') is not None else '')
+
+
+def fpga_tables(rows):
+    """FPGA (DE2-115) blocks: summary, per-clock slack and Fmax, worst setup paths."""
+    fit = [e for e in rows if 'utilization' in (e.get('fpga') or {})]
+    summ = ['| PR | Fitted | LE | Registers | M9K | Memory bits | Mult 9-bit | PLLs | Setup Slow 85C | Slow 0C | Fast 0C '
+            '| Hold (min) | Errors / warnings / critical | Unconstrained | Compile |',
+            '| --- | --- |' + ' ---: |' * 13]
+    for e in fit:
+        f, u, w = e['fpga'], e['fpga']['utilization'], e['fpga']['timing']['worst']
+        h = f['health']
+        unc = sum(v['setup'] for v in h.get('unconstrained', {}).values() if v.get('setup') is not None)
+        summ.append(f"| {_pr(e['pr'])} | {_sha(f['measured'])} | {_use(u, 'le')} | {_use(u, 'registers')} | {_use(u, 'm9k')} | "
+                    f"{_use(u, 'memory_bits')} | {_use(u, 'multipliers')} | {_use(u, 'plls')} | "
+                    + ' | '.join(_ns(w['by_corner'][c]['setup']) for c in ('slow_1200mv_85c', 'slow_1200mv_0c', 'fast_1200mv_0c'))
+                    + f" | {_ns(w['hold_ns'])} | {h['errors']} / {h['warnings']} / {h['critical_warnings']} | {unc} | "
+                    f"{h['compile_s'] // 60} min |")
+    if not fit:
+        summ.append('| - | not yet measured |' + ' |' * 13)
+    clocks = ['| PR | Clock | Setup Slow 85C | Slow 0C | Fast 0C | Hold Slow 85C | Slow 0C | Fast 0C | Fmax Slow 85C (MHz) |',
+              '| --- | --- |' + ' ---: |' * 7]
+    for e in fit:
+        corners = e['fpga']['timing']['corners']
+        names = sorted({c for cor in corners.values() for k in ('setup', 'hold') for c in cor[k]})
+        for name in names:
+            cell = lambda c, k: _ns(corners[c][k].get(name, {}).get('slack'))
+            fmax = corners['slow_1200mv_85c']['fmax_mhz'].get(name)
+            clocks.append(f"| {_pr(e['pr'])} | {_code(name)} | "
+                          + ' | '.join(cell(c, 'setup') for c in ('slow_1200mv_85c', 'slow_1200mv_0c', 'fast_1200mv_0c')) + ' | '
+                          + ' | '.join(cell(c, 'hold') for c in ('slow_1200mv_85c', 'slow_1200mv_0c', 'fast_1200mv_0c'))
+                          + f" | {fmax if fmax is not None else 'n/a'} |")
+    if not fit:
+        clocks.append('| - | not yet measured |' + ' |' * 7)
+    paths = ['| PR | Clock | Slack (ns) | Levels | Data delay (ns) | From | To |', '| --- | --- | ---: | ---: | ---: | --- | --- |']
+    for e in fit:
+        for p in sorted(e['fpga']['worst_paths'], key=lambda p: p['slack']):
+            paths.append(f"| {_pr(e['pr'])} | {_code(p['to_clock'])} | {p['slack']:.3f} | {p['levels']} | {p['data_delay']:.3f} | "
+                         f"`{_short(p['from'])}` | `{_short(p['to'])}` |")
+    if not fit:
+        paths.append('| - | not yet measured |' + ' |' * 5)
+    return dict(FPGA=summ, FPGACLOCKS=clocks, FPGAPATHS=paths)
+
+
+def _code(text):
+    """A code span for a table cell; GFM splits cells on '|' even inside code."""
+    return '`' + text.replace('|', '\\|') + '`'
+
+
+def _short(node, keep=72):
+    """A register name trimmed from the left so the owning leaf stays visible."""
+    node = node.replace('|', '/')
+    return node if len(node) <= keep else '...' + node[-keep:]
 
 
 def render_markdown(text, rows):
@@ -265,6 +333,30 @@ def add(pr, sha=None, change=None, categories=None, log_dir=ROOT / 'workdir/perf
     return row
 
 
+def fpga(pr, sha=None, result=None, log_dir=ROOT / 'workdir/fpga-history'):
+    """Fit the merge commit of an existing row (or take a finished ``result``
+    JSON from a parallel run of the same commit) and store its fpga section."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import n2l_fpga_history
+    doc = json.loads(JSON_PATH.read_text())
+    row = next((r for r in doc['rows'] if r['pr'] == pr), None)
+    if row is None:
+        raise SystemExit(f'PR #{pr} has no perf-history row; add it first')
+    sha = git('rev-parse', sha or row['sha'])
+    if result:
+        section = json.loads(Path(result).read_text())
+        if section.get('measured') != sha:
+            raise SystemExit(f'{result} measured {section.get("measured")}, not {sha}')
+    else:
+        section = n2l_fpga_history.measure(sha, log_dir)
+    row['fpga'] = section
+    JSON_PATH.write_text(json.dumps(doc, indent=1) + '\n')
+    rebuild()
+    if 'na' in row['fpga']:
+        print(f"WARNING: #{pr} fpga recorded as n/a: {row['fpga']['na']}; see {log_dir}", file=sys.stderr)
+    return row['fpga']
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='cmd', required=True)
@@ -273,12 +365,18 @@ def main(argv=None):
     a.add_argument('--sha', help='override the measured commit (default: the PR merge commit)')
     a.add_argument('--change', help='short change text (default: PR title)')
     a.add_argument('--category', action='append', choices=CATEGORIES, help='repeatable')
+    f = sub.add_parser('fpga', help="fit an existing row's merge commit on the DE2-115 and store it")
+    f.add_argument('--pr', type=int, required=True)
+    f.add_argument('--sha', help="override the fitted commit (default: the row's merge commit)")
+    f.add_argument('--result', help='store this finished n2l_fpga_history JSON instead of fitting')
     sub.add_parser('rebuild', help='regenerate perf-history.md tables and docs/n2l-perf/ only')
     d = sub.add_parser('dashboard', help='write a self-contained offline dashboard')
     d.add_argument('--standalone', type=Path, required=True)
     args = p.parse_args(argv)
     if args.cmd == 'add':
         add(args.pr, args.sha, args.change, args.category)
+    elif args.cmd == 'fpga':
+        fpga(args.pr, args.sha, args.result)
     elif args.cmd == 'rebuild':
         rebuild()
     else:
