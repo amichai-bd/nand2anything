@@ -221,6 +221,9 @@ Every gate in [agent-flow step 6](../agent-flow/SKILL.md#6-merge) must hold:
 `headRefOid` equals the SHA you approved, your approval is the latest verdict,
 local regression evidence at that SHA shows no new failures relative to the
 base commit ([regression evidence](../../../wiki/bkm/bkm_devops.md#regression-evidence)),
+the required `ci-gate` check passed on that SHA
+(`gh pr checks <number> --repo amichai-bd/nand2anything --required`;
+[continuous integration](../../../wiki/bkm/bkm_devops.md#continuous-integration)),
 review comments are resolved,
 `mergeable` is `MERGEABLE`, and
 `closingIssuesReferences` lists exactly the issue. If any gate fails, do not
