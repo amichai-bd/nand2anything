@@ -27,7 +27,7 @@ If it only overlaps, make the boundary and dependency explicit.
 
 ```text
 gh issue list --repo amichai-bd/nand2anything --state all --search '<distinctive-terms> in:title,body'
-gh issue view <candidate-number> --repo amichai-bd/nand2anything --json number,title,state,body,url
+gh issue view <candidate-number> --repo amichai-bd/nand2anything --json number,title,state,body,comments,url
 ```
 
 The proposed issue must contain:
@@ -48,6 +48,41 @@ combines independent outcomes, leaves scope or specification ownership
 implicit, relies on vague criteria such as “works,” hides a predecessor, or
 has no assignee or project label. Track separable outcomes as linked issues
 rather than an open-ended checklist.
+
+## Claim before work
+
+Follow [visible issue ownership](../../../AGENTS.md#visible-issue-ownership).
+During duplicate detection and selection, inspect the current title, body,
+comments, and linked PRs. A leading `dots-<owner>: ` is an active ownership
+claim on an open issue; `bug:`, `docs:`, and other ordinary categories are not.
+Skip another owner's claimed outcome rather than opening a duplicate. Even a
+`dots-firstmate: ` title needs a verified assignment to this orchestration
+tree; a shared login or role name is insufficient. An explicitly delegated
+crewmate keeps its assigning owner's claim.
+
+For authorized implementation, the firstmate claims the selected unclaimed
+issue before worktree creation. Immediately re-read its title and state,
+preserve the entire original title, and prefix it exactly once with
+`dots-firstmate: ` (or the explicitly assigned `dots-<owner>: ` marker).
+An issue merely drafted, triaged, or recommended for later work is not yet
+claimed. For an already claimed issue assigned to this tree, verify the
+existing marker and continue without renaming it.
+
+```text
+gh issue view <number> --repo amichai-bd/nand2anything --json number,title,state,body,comments,url
+gh issue edit <number> --repo amichai-bd/nand2anything --title 'dots-firstmate: <original title>'
+gh issue view <number> --repo amichai-bd/nand2anything --json number,title,state,url
+```
+
+Substitute the freshly read complete title, not the literal placeholder.
+Proceed only if the read-back is `OPEN` and exactly matches the expected
+claimed title. GitHub title edits are not an atomic lock: if a competing
+claim, changed title, conflicting assignment, or uncertain result appears,
+stop and resolve ownership instead of overwriting or blindly retrying.
+Never infer release from inactivity. Only the claiming agent or human owner
+may authorize removal or replacement of a claim; re-read before that change,
+preserve the outcome title, and verify the result. Do not change assignees,
+labels, acceptance criteria, or somebody else's claim as a side effect.
 
 ## Label the project
 

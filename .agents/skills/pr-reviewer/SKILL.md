@@ -16,6 +16,14 @@ communication contract. Every `gh` call passes
 
 ### Select and prepare
 
+Read the linked issue's current title and the assigning firstmate's claim
+and delegation. Follow [visible issue ownership](../../../AGENTS.md#visible-issue-ownership):
+a valid owner-delegated review is allowed under the existing claim, including
+`dots-firstmate: `. Do not claim the issue for the reviewer, remove its marker,
+or start independent implementation. Resolve unclear or conflicting
+ownership with the firstmate; a marker alone neither authorizes a review nor
+proves that checks are complete.
+
 The reviewer must not have authored the change, and must not be that author's
 babysitter (see `../herdr-babysit/SKILL.md`). Use a fresh Codex session. Read
 the PR head and create a detached review worktree at it from the repository
@@ -148,7 +156,8 @@ git worktree remove worktrees/review-<pr>
 
 Review only a change you did not author. Resolve and record the PR head SHA
 (`gh pr view <number> --repo amichai-bd/nand2anything --json headRefOid,files`).
-Read the issue, acceptance criteria, owning specifications, diff, changed
+Read the issue, including its current ownership marker and review delegation,
+acceptance criteria, owning specifications, diff, changed
 consumers, and claimed evidence. Check alignment with the
 [project architecture owner](../../../wiki/project/architecture.md): a milestone
 must not silently redefine its destination. Distinguish targets, implemented

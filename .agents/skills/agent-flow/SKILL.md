@@ -43,6 +43,11 @@ observable behavior, scope, acceptance, safety, or product direction.
 Before drafting, selecting, or creating the work contract, read and follow
 `../issue-creation/SKILL.md`. That skill is the canonical issue-authoring
 procedure; return here after it identifies or creates one verified issue.
+Before implementation, follow its [claim procedure](../issue-creation/SKILL.md#claim-before-work)
+and verify the issue belongs to this orchestration tree. Skip others' claims;
+delegated crewmates retain the assigning owner's marker. Carry the claimed
+issue and delegation in each handoff. Re-read ownership before resuming work
+or handing it to another crewmate; stop competing implementation on a conflict.
 
 ## 2. Create branch and worktree
 
@@ -186,6 +191,12 @@ fabricate a native approval. Never merge an unreviewed SHA or waive a real
 test, review, or check failure.
 
 ## 7. Verify and clean up after merge
+
+Keep the issue's ownership marker through active review, merge, and cleanup.
+It does not substitute for any delivery gate. Do not release or reassign
+another owner's claim. Closed issues may retain the marker as history;
+release of abandoned open work follows
+[visible issue ownership](../../../AGENTS.md#visible-issue-ownership).
 
 Do not infer success from the merge command alone. Read back the PR
 (`gh pr view <number> --repo amichai-bd/nand2anything --json state,mergeCommit`),
