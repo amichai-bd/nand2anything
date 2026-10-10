@@ -68,7 +68,7 @@ module n2l_boot_dma_soc_fixture #(
         n2l_reset_sync u_release (.clk(cpu_clock), .async_reset(rst), .rst(soc_rst));
         // CPU cocotb Clock starts low: rising edges20+40k ns.
         initial mc_clock = !WRONG_PHASE;
-        always #10ns mc_clock = ~mc_clock;
+        always #(1s/(2*n2l_sdram_pkg::MC_CLOCK_HZ)) mc_clock = ~mc_clock;
         initial mem_clk = 1;
         always #5ns mem_clk = ~mem_clk;
         initial begin
