@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v'
-CONTROL_SHA = '337c78918ab4d91d3a8a5f6652c044c1841c63e8a5087108f33296fcca26cc6b'
+CONTROL_SHA = '6b4fc94a4e125b0053d6ee17995fc5f3a39f3eeda06a02832c6e6483c28a6873'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'ddfed28285af49c5764e1760ac535cf7a7098617ec4576f6b539b98bb1373280', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'e614bd2c660a1541c2877862204282b06f1d26d5253e5c917a9d02f4a53a77e2', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': '32293109c9e06fc51195b319d3e0188c7e62574a3e778a33b0c6c796cebbbdea', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': 'd2a61ce5b0ec05349995ebc49092c881bf816cd10cc0a88990edaffecdc76a61', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}

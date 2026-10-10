@@ -1768,6 +1768,17 @@ an older waiting demand ahead of unrelated store fills; same-line operations
 retain their required order. Queued entries are small records, not five copies
 of line data. The TQ owns returned-line storage.
 
+The D-cache registers its demand-promotion hint (a read core request's
+line) for one CPU cycle before it reaches either fill queue: the D-cache's own
+pending-fill demand bits, the outgoing fill demand and the MC promotion input.
+The core request settles late in the CPU cycle, and the MC50 queue selects its
+candidate from next-state entries at every MC edge, so the unregistered hint
+formed a CPU-to-MC50 path with only half a CPU cycle. Promotion is a priority
+hint only. It never allocates, removes, duplicates or renames a fill owner;
+each queue compares the registered line with its current entries. A hint whose
+line has since been taken matches nothing, and one that matches an equal line
+only marks it demand. Demand priority applies one CPU cycle later.
+
 The D adapter holds up to five unaccepted offers, including their TQ IDs and
 promotion state. Accepted offers move independently to the MC: an eight-bit
 owner map and per-owner line address identify late responses without serializing

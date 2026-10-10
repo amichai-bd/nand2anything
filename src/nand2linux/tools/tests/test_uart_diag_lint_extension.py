@@ -10,7 +10,7 @@ UART = 'src/nand2linux/rtl/other/n2l_uart16550.sv'
 BASE_CONTROL_SHA = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': 'a7519ab8c787733b79ca144e72133049c70567b4eb725b3edf4cf585e457a03c',
  'src/nand2linux/dv/memory/n2l_atomic_boundary_lint.v': '674c733f8d1e8184ab155da3f2c0e9cf0662c7cb127bdbe430ec73163b5d7979',
  'src/nand2linux/dv/memory/n2l_mmu_epoch_lint.v': 'b93fe5d0e63419b41d57d68701adcdb34422124f02db02d30dc4d65100a9b6cf',
- 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v': '6005d7e12ea95e16b23f932a0cd8f49ad9b1606a3bf57010c66056cdf4b57dff',
+ 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v': 'd42a508f24d083c5e5013c17fd09eb653a1baa6f1ea5c949e83a6528a719bd13',
  'src/nand2linux/dv/memory/n2l_mc_g3_lint.v': 'ccb7c4bacd239d6855c556d1a8d5d0053c23a3a09e45903ec29bfdcea2927c53',
  'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v': '304108429349ac4096977360216286ed4c4f141e35ed66ba6642ae5bfa8d860c',
  'src/nand2linux/dv/performance/n2l_cpu_perf_lint.v': '35209fd2d420b0b0008af6ae38fc380b7d6fd9bcc9bdd40da8f06498393dd7b3',

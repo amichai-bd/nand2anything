@@ -1,4 +1,5 @@
-// Current strict inventory: 319 diagnostics per top; original 302 retained.
+// Current strict inventory: 319 diagnostics per top, measured without this
+// control (#362 adds three MC50 constants; the prior 315 was one short); original 302 retained.
 // Board-capture tops only: exact315 package subjects from both strict inventories.
 // Owner: wiki/src/nand2linux/platform/DV.md, G3 board-profile capture boundary.
 // Reuse unchanged G3 package messages only; no SV-model or controller waiver.

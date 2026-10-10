@@ -3439,6 +3439,16 @@ substitutes for that evidence.
 | Complete WB forwarding | `n2l_mc_full_writeback_forward`, MC public ports | For each fill/data/fetch channel, post a full line with backend acceptance held low; the matching read returns within 12 clocks to exactly its owner. Two cases post a younger line update on the response capture edge: require the old immutable response and updated eventual write. Release backend and require exactly one physical operation, the retained write with exact address/data. |
 | Existing admission and merging | `n2l_dcache_tq_admission` | Preserve Q2 admission, fill/merge ordering and registered request cone; update size-specific assumptions only with coverage preserved. |
 
+The D-cache demand-promotion hint is registered for one CPU cycle
+([MAS](MAS.md#memory-queues-and-line-completion)). `n2l_dcache_fill_owners`,
+`n2l_dcache_tq_admission` and the D-cache/MC compositions
+(`n2l_dcache_mc_composed`, `n2l_dcache_mc_full_wb`) keep their exact
+ownership, ID and data oracles: promotion must still be preserved and a
+blocking demand must still finish before older store fills, with priority
+taking effect one CPU cycle later. The MC50 composed warm/data case and the
+virtual-source edge oracles compare the CPU and MC promotion at the shared
+edge, so both sides observe the same registered hint.
+
 The TQ witness uses public request/response records and the existing independent
 byte-memory model; it does not inspect TQ internals to determine the expected
 load. For an early response the oracle compares requested bytes only, because

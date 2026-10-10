@@ -800,9 +800,18 @@ module n2l_dcache #(
     assign fm_buf_line_Q1H = fill_q_line[fill_q_read];
     assign fill_start = fill_req.valid && fill_req_ready;
     assign fill_req_id = fm_buf_valid_Q1H ? fill_q_id[fill_q_read] : cache2fm_req_Q3H.tq_id;
-    assign fill_promote_valid = core2cache_req.valid && !core2cache_req.probe &&
+    // Demand promotion is a priority hint only: it never creates, removes or
+    // reorders ownership of a fill, it only marks a queued line as demand. The
+    // core request arrives late in the CPU cycle, so the hint is registered
+    // one CPU cycle before both fill queues (here and in the MC) compare it
+    // against their current lines. A stale hint matches nothing or marks the
+    // same line, so no fill is lost or duplicated.
+    logic fill_promote_live;
+    assign fill_promote_live = core2cache_req.valid && !core2cache_req.probe &&
         (core2cache_req.opcode == n2l_cache_pkg::CACHE_RD_OP);
-    assign fill_promote_line = core2cache_req.address[n2l_pkg::RV_ADDR_W-1:4];
+    `N2A_DFF_RST(fill_promote_valid, fill_promote_live, clk, rst)
+    `N2A_DFF_RST_EN(fill_promote_line, core2cache_req.address[n2l_pkg::RV_ADDR_W-1:4],
+        clk, fill_promote_live, rst, '0)
     assign fill_req_demand = (fm_buf_valid_Q1H ? fill_q_demand[fill_q_read] : iss_read_Q3H) ||
         (fill_promote_valid && (fill_promote_line == fill_start_line));
     assign fill_start_line = fm_buf_valid_Q1H ? fm_buf_line_Q1H :
