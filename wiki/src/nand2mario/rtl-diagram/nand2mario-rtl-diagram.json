@@ -263,7 +263,7 @@
    },
    {
     "path": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
-    "sha256": "a582eb109cce906a8bcb2ab74f189d757f562719a1544b675d9a98e7e3d10912"
+    "sha256": "51bd1f87bed8ddf75219ec17003572395fca1b93a67c06e376993b3a645da0d1"
    },
    {
     "path": "src/nand2mario/rtl/joypad/n2m_joypad.sv",
@@ -287,7 +287,7 @@
    },
    {
     "path": "src/nand2mario/rtl/serial/n2m_serial.sv",
-    "sha256": "1c405262ce5911b2f85bbb3d2ff21dd160c2c1d74200932337fd2d766c17ee91"
+    "sha256": "aefbb83017c2517b8ef3bc8479ac980f25e85ea82b2f13e564e2c23908c61fc9"
    },
    {
     "path": "src/nand2mario/rtl/storage/n2m_sdram_backing.sv",
@@ -303,15 +303,15 @@
    },
    {
     "path": "src/nand2mario/rtl/system/n2m_system.sv",
-    "sha256": "a8a70ff7d3ce911ea80f24ec0b52c6687f6c55eeb2e4e85b9cfe6efa8237c4ed"
+    "sha256": "f4bf4238c9542eda02bf47c6b8015ad65542f52ca82549681c0cf8d363094574"
    },
    {
     "path": "src/nand2mario/rtl/timer/n2m_timer.sv",
-    "sha256": "1cfa6207a155167bd7f9cd2ab0f9ddea50a5ea75be25d1d64c02758323d659cd"
+    "sha256": "ac31251b3cc1f20d064541e26db6afaa3de5269dc28ded283646a51118b45c39"
    },
    {
     "path": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
-    "sha256": "974e77ffb803e949cc06a29f93228506b844caeb26bcda5f7a25a3b765d93963"
+    "sha256": "0f1c78864674f669846a4751d42ecf3b1c98f1b9aeb0226f586f29e42477b571"
    },
    {
     "path": "src/nand2mario/rtl/uart/n2m_loader_pkg.sv",
@@ -456,7 +456,7 @@
     "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
    },
    {
-    "end_line": 55,
+    "end_line": 56,
     "line": 11,
     "name": "n2m_interrupts",
     "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
@@ -486,8 +486,8 @@
     "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
    },
    {
-    "end_line": 129,
-    "line": 18,
+    "end_line": 122,
+    "line": 21,
     "name": "n2m_serial",
     "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
    },
@@ -504,14 +504,14 @@
     "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
    },
    {
-    "end_line": 541,
+    "end_line": 543,
     "line": 35,
     "name": "n2m_system",
     "source": "src/nand2mario/rtl/system/n2m_system.sv"
    },
    {
-    "end_line": 173,
-    "line": 14,
+    "end_line": 180,
+    "line": 16,
     "name": "n2m_timer",
     "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
    },
@@ -595,7 +595,7 @@
    }
   ]
  },
- "inventory_sha256": "3f7a71a1ec12197a99641333a597788e723280e068418b84e555da0c2920ee79",
+ "inventory_sha256": "75e630ba332eeb0ef14daf9dbc61c5090508d7d2850686cbad2c1589eae0f81a",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -1125,9 +1125,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -1160,9 +1160,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -1181,16 +1181,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -1518,9 +1518,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -1546,9 +1546,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -1567,16 +1567,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -1883,9 +1883,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -1918,9 +1918,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -1939,16 +1939,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -2747,9 +2747,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -2782,9 +2782,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -2803,16 +2803,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -3405,9 +3405,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -3419,9 +3419,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -3440,16 +3440,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -3875,9 +3875,9 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -3910,9 +3910,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -3931,16 +3931,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -4176,7 +4176,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 1,
-     "line": 166,
+     "line": 167,
      "module": "n2m_timebase",
      "name": "u_timebase",
      "nets": [
@@ -4200,7 +4200,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 2,
-     "line": 173,
+     "line": 174,
      "module": "n2m_cpu",
      "name": "u_cpu",
      "nets": [
@@ -4370,7 +4370,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 9,
-     "line": 196,
+     "line": 197,
      "module": "n2m_dma",
      "name": "u_dma",
      "nets": [
@@ -4405,7 +4405,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 10,
-     "line": 213,
+     "line": 214,
      "module": "n2m_memory",
      "name": "u_memory",
      "nets": [
@@ -4575,7 +4575,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 17,
-     "line": 245,
+     "line": 246,
      "module": "n2m_cartridge",
      "name": "u_cartridge",
      "nets": [
@@ -4602,7 +4602,7 @@
      "depth": 1,
      "gen_scope": "g_onchip",
      "id": 18,
-     "line": 329,
+     "line": 330,
      "module": "n2m_cartridge_backing__pi1",
      "name": "u_backing",
      "nets": [
@@ -4677,7 +4677,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 21,
-     "line": 363,
+     "line": 364,
      "module": "n2m_uart_loader",
      "name": "u_loader",
      "nets": [
@@ -4790,7 +4790,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 26,
-     "line": 383,
+     "line": 384,
      "module": "n2m_timer",
      "name": "u_timer",
      "nets": [
@@ -4800,6 +4800,7 @@
       "divider_reset",
       "io_request",
       "machine_cycle_enable",
+      "serial_clock",
       "timer_interrupt",
       "timer_response",
       "timer_selected"
@@ -4813,7 +4814,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 27,
-     "line": 395,
+     "line": 397,
      "module": "n2m_joypad",
      "name": "u_joypad",
      "nets": [
@@ -4836,14 +4837,14 @@
      "depth": 1,
      "gen_scope": "",
      "id": 28,
-     "line": 407,
+     "line": 409,
      "module": "n2m_serial",
      "name": "u_serial",
      "nets": [
       "clk_i",
       "core_reset",
       "io_request",
-      "machine_cycle_enable",
+      "serial_clock",
       "serial_interrupt",
       "serial_response",
       "serial_selected",
@@ -4859,7 +4860,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 29,
-     "line": 425,
+     "line": 427,
      "module": "n2m_apu",
      "name": "u_apu",
      "nets": [
@@ -4879,7 +4880,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 30,
-     "line": 434,
+     "line": 436,
      "module": "n2m_interrupts",
      "name": "u_interrupts",
      "nets": [
@@ -4908,7 +4909,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 31,
-     "line": 447,
+     "line": 449,
      "module": "n2m_ppu",
      "name": "u_ppu",
      "nets": [
@@ -5143,7 +5144,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 38,
-     "line": 481,
+     "line": 483,
      "module": "n2m_display",
      "name": "u_display",
      "nets": [
@@ -5450,324 +5451,324 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 766.28,
+    "height": 766.39,
     "nodes": {
      "0": {
-      "h": 100.49,
-      "w": 200.99,
-      "x": 2619.49,
+      "h": 100.6,
+      "w": 201.21,
+      "x": 2618.57,
       "y": 40.0
      },
      "1": {
       "h": 48.49,
       "w": 96.98,
-      "x": 40.0,
-      "y": 212.49
+      "x": 357.37,
+      "y": 212.6
      },
      "10": {
       "h": 84.73,
       "w": 169.46,
-      "x": 1428.72,
-      "y": 212.49
+      "x": 1742.66,
+      "y": 212.6
      },
      "11": {
       "h": 51.81,
       "w": 103.63,
-      "x": 1091.42,
-      "y": 376.49
+      "x": 1405.36,
+      "y": 376.6
      },
      "12": {
       "h": 51.81,
       "w": 103.63,
-      "x": 1223.05,
-      "y": 376.49
+      "x": 1536.99,
+      "y": 376.6
      },
      "13": {
       "h": 62.1,
       "w": 124.2,
-      "x": 1354.68,
-      "y": 376.49
+      "x": 1668.62,
+      "y": 376.6
      },
      "14": {
       "h": 62.1,
       "w": 124.2,
-      "x": 1506.88,
-      "y": 376.49
+      "x": 1820.82,
+      "y": 376.6
      },
      "15": {
       "h": 62.1,
       "w": 124.2,
-      "x": 1811.28,
-      "y": 376.49
+      "x": 2125.22,
+      "y": 376.6
      },
      "16": {
       "h": 62.1,
       "w": 124.2,
-      "x": 1659.08,
-      "y": 376.49
+      "x": 1973.02,
+      "y": 376.6
      },
      "17": {
       "h": 66.84,
       "w": 133.67,
-      "x": 3022.95,
-      "y": 212.49
+      "x": 4817.49,
+      "y": 212.6
      },
      "18": {
       "h": 68.93,
       "w": 137.86,
-      "x": 3253.89,
-      "y": 212.49
+      "x": 4582.36,
+      "y": 212.6
      },
      "19": {
       "h": 62.1,
       "w": 124.2,
-      "x": 3184.62,
-      "y": 376.49
+      "x": 4513.09,
+      "y": 376.6
      },
      "2": {
       "h": 47.48,
       "w": 94.97,
-      "x": 2445.69,
-      "y": 212.49
+      "x": 800.17,
+      "y": 212.6
      },
      "20": {
       "h": 62.1,
       "w": 124.2,
-      "x": 3336.82,
-      "y": 376.49
+      "x": 4665.29,
+      "y": 376.6
      },
      "21": {
       "h": 92.0,
       "w": 184.0,
-      "x": 3624.01,
-      "y": 212.49
+      "x": 4166.1,
+      "y": 212.6
      },
      "22": {
       "h": 70.36,
       "w": 140.72,
-      "x": 3489.02,
-      "y": 376.49
+      "x": 4031.11,
+      "y": 376.6
      },
      "23": {
       "h": 43.43,
       "w": 86.87,
-      "x": 3515.95,
-      "y": 543.77
+      "x": 4058.04,
+      "y": 543.88
      },
      "24": {
       "h": 66.53,
       "w": 133.06,
-      "x": 3809.94,
-      "y": 376.49
+      "x": 4352.03,
+      "y": 376.6
      },
      "25": {
       "h": 62.1,
       "w": 124.2,
-      "x": 3657.74,
-      "y": 376.49
+      "x": 4199.83,
+      "y": 376.6
      },
      "26": {
-      "h": 69.65,
-      "w": 139.31,
-      "x": 4798.25,
-      "y": 212.49
+      "h": 70.36,
+      "w": 140.72,
+      "x": 188.65,
+      "y": 212.6
      },
      "27": {
       "h": 54.23,
       "w": 108.46,
-      "x": 2886.49,
-      "y": 212.49
+      "x": 4979.16,
+      "y": 212.6
      },
      "28": {
-      "h": 62.1,
-      "w": 124.2,
-      "x": 5151.3,
-      "y": 212.49
+      "h": 60.32,
+      "w": 120.65,
+      "x": 40.0,
+      "y": 212.6
      },
      "29": {
       "h": 78.87,
       "w": 157.74,
-      "x": 4965.56,
-      "y": 212.49
+      "x": 5115.62,
+      "y": 212.6
      },
      "3": {
       "h": 78.87,
       "w": 157.74,
-      "x": 2236.13,
-      "y": 376.49
+      "x": 590.61,
+      "y": 376.6
      },
      "30": {
-      "h": 48.24,
-      "w": 96.48,
-      "x": 5303.5,
-      "y": 212.49
+      "h": 48.49,
+      "w": 96.98,
+      "x": 5301.36,
+      "y": 212.6
      },
      "31": {
       "h": 75.96,
       "w": 151.92,
-      "x": 538.24,
-      "y": 212.49
+      "x": 2650.68,
+      "y": 212.6
      },
      "32": {
       "h": 61.93,
       "w": 123.85,
-      "x": 164.98,
-      "y": 376.49
+      "x": 2277.42,
+      "y": 376.6
      },
      "33": {
       "h": 62.96,
       "w": 125.92,
-      "x": 316.83,
-      "y": 376.49
+      "x": 2429.27,
+      "y": 376.6
      },
      "34": {
       "h": 55.9,
       "w": 111.79,
-      "x": 645.15,
-      "y": 376.49
+      "x": 2757.59,
+      "y": 376.6
      },
      "35": {
       "h": 77.5,
       "w": 155.0,
-      "x": 784.94,
-      "y": 376.49
+      "x": 2897.38,
+      "y": 376.6
      },
      "36": {
       "h": 73.2,
       "w": 146.4,
-      "x": 470.75,
-      "y": 376.49
+      "x": 2583.19,
+      "y": 376.6
      },
      "37": {
       "h": 47.74,
       "w": 95.48,
-      "x": 967.94,
-      "y": 376.49
+      "x": 3080.38,
+      "y": 376.6
      },
      "38": {
       "h": 63.46,
       "w": 126.93,
-      "x": 4307.16,
-      "y": 212.49
+      "x": 3540.02,
+      "y": 212.6
      },
      "39": {
       "h": 62.27,
       "w": 124.55,
-      "x": 4272.26,
-      "y": 376.49
+      "x": 3505.12,
+      "y": 376.6
      },
      "4": {
       "h": 95.28,
       "w": 190.57,
-      "x": 2667.92,
-      "y": 376.49
+      "x": 1022.4,
+      "y": 376.6
      },
      "40": {
       "h": 49.23,
       "w": 98.46,
-      "x": 4548.3,
-      "y": 376.49
+      "x": 3781.16,
+      "y": 376.6
      },
      "41": {
       "h": 41.67,
       "w": 83.34,
-      "x": 4431.38,
-      "y": 543.77
+      "x": 3664.24,
+      "y": 543.88
      },
      "42": {
       "h": 48.24,
       "w": 96.48,
-      "x": 4424.81,
-      "y": 678.04
+      "x": 3657.67,
+      "y": 678.15
      },
      "43": {
       "h": 41.67,
       "w": 83.34,
-      "x": 4555.86,
-      "y": 543.77
+      "x": 3788.72,
+      "y": 543.88
      },
      "44": {
       "h": 48.24,
       "w": 96.48,
-      "x": 4549.29,
-      "y": 678.04
+      "x": 3782.15,
+      "y": 678.15
      },
      "45": {
       "h": 41.67,
       "w": 83.34,
-      "x": 4680.34,
-      "y": 543.77
+      "x": 3913.2,
+      "y": 543.88
      },
      "46": {
       "h": 48.24,
       "w": 96.48,
-      "x": 4673.77,
-      "y": 678.04
+      "x": 3906.63,
+      "y": 678.15
      },
      "47": {
       "h": 67.14,
       "w": 134.29,
-      "x": 3971.0,
-      "y": 376.49
+      "x": 3203.86,
+      "y": 376.6
      },
      "48": {
       "h": 62.1,
       "w": 124.2,
-      "x": 3976.05,
-      "y": 543.77
+      "x": 3208.91,
+      "y": 543.88
      },
      "49": {
       "h": 55.49,
       "w": 110.97,
-      "x": 4133.29,
-      "y": 376.49
+      "x": 3366.15,
+      "y": 376.6
      },
      "5": {
       "h": 62.27,
       "w": 124.55,
-      "x": 2700.93,
-      "y": 543.77
+      "x": 1055.41,
+      "y": 543.88
      },
      "6": {
       "h": 50.19,
       "w": 100.38,
-      "x": 2421.87,
-      "y": 376.49
+      "x": 776.35,
+      "y": 376.6
      },
      "7": {
       "h": 44.84,
       "w": 89.67,
-      "x": 2550.25,
-      "y": 376.49
+      "x": 904.73,
+      "y": 376.6
      },
      "8": {
       "h": 40.13,
       "w": 80.26,
-      "x": 2127.87,
-      "y": 376.49
+      "x": 482.35,
+      "y": 376.6
      },
      "9": {
       "h": 68.2,
       "w": 136.39,
-      "x": 1963.48,
-      "y": 212.49
+      "x": 1240.97,
+      "y": 212.6
      }
     },
     "order": {
      "0": [
-      1,
-      31,
-      10,
-      9,
-      2,
-      27,
-      17,
-      18,
-      21,
-      38,
-      26,
-      29,
       28,
+      26,
+      1,
+      2,
+      9,
+      10,
+      31,
+      38,
+      21,
+      18,
+      17,
+      27,
+      29,
       30
      ],
      "10": [
@@ -5834,27 +5835,42 @@
     },
     "rows": {
      "0": {
-      "height": 100.49,
+      "height": 100.6,
       "top": 40.0
      },
      "1": {
       "height": 92.0,
-      "top": 212.49
+      "top": 212.6
      },
      "2": {
       "height": 95.28,
-      "top": 376.49
+      "top": 376.6
      },
      "3": {
       "height": 62.27,
-      "top": 543.77
+      "top": 543.88
      },
      "4": {
       "height": 48.24,
-      "top": 678.04
+      "top": 678.15
      }
     },
     "sibling_links": [
+     [
+      1,
+      2,
+      1
+     ],
+     [
+      1,
+      9,
+      1
+     ],
+     [
+      1,
+      26,
+      1
+     ],
      [
       1,
       31,
@@ -5863,7 +5879,7 @@
      [
       2,
       9,
-      2
+      3
      ],
      [
       2,
@@ -5873,7 +5889,7 @@
      [
       2,
       26,
-      1
+      2
      ],
      [
       2,
@@ -5914,6 +5930,11 @@
       9,
       10,
       5
+     ],
+     [
+      9,
+      26,
+      1
      ],
      [
       10,
@@ -5989,6 +6010,11 @@
       24,
       25,
       2
+     ],
+     [
+      26,
+      28,
+      1
      ],
      [
       26,
@@ -6106,7 +6132,7 @@
       6
      ]
     ],
-    "width": 5439.98
+    "width": 5438.34
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -6449,10 +6475,10 @@
     },
     "n2m_interrupts": {
      "category": "product",
-     "end_line": 55,
+     "end_line": 56,
      "instance_count": 1,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "opaque": false,
      "orig_name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
@@ -6592,10 +6618,10 @@
     },
     "n2m_serial": {
      "category": "product",
-     "end_line": 129,
+     "end_line": 122,
      "instance_count": 1,
-     "line": 18,
-     "loc": 112,
+     "line": 21,
+     "loc": 102,
      "opaque": false,
      "orig_name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv",
@@ -6605,10 +6631,10 @@
     },
     "n2m_system": {
      "category": "product",
-     "end_line": 541,
+     "end_line": 543,
      "instance_count": 1,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "opaque": false,
      "orig_name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv",
@@ -6631,10 +6657,10 @@
     },
     "n2m_timer": {
      "category": "product",
-     "end_line": 173,
+     "end_line": 180,
      "instance_count": 1,
-     "line": 14,
-     "loc": 160,
+     "line": 16,
+     "loc": 165,
      "opaque": false,
      "orig_name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv",
@@ -6765,12 +6791,12 @@
     },
     {
      "category": "product",
-     "end_line": 14,
+     "end_line": 18,
      "line": 5,
-     "loc": 10,
+     "loc": 14,
      "name": "n2m_timer_pkg",
      "source": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
-     "tldr": "nand2mario timer types owned by the timer block: the TIMA overflow reload sequence state of n2m_timer."
+     "tldr": "nand2mario timer types owned by the timer block: the TIMA overflow reload sequence state of n2m_timer and its reset divider value."
     }
    ],
    "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_system",
@@ -6878,22 +6904,22 @@
      "sha256": "09ec074bee081d4b5d102b82e0ed08b900a7a1d36040612f83f435bbf5d8bb49"
     },
     {
-     "lines": 14,
+     "lines": 18,
      "path": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
      "role": "design",
-     "sha256": "974e77ffb803e949cc06a29f93228506b844caeb26bcda5f7a25a3b765d93963"
+     "sha256": "0f1c78864674f669846a4751d42ecf3b1c98f1b9aeb0226f586f29e42477b571"
     },
     {
-     "lines": 173,
+     "lines": 180,
      "path": "src/nand2mario/rtl/timer/n2m_timer.sv",
      "role": "design",
-     "sha256": "1cfa6207a155167bd7f9cd2ab0f9ddea50a5ea75be25d1d64c02758323d659cd"
+     "sha256": "ac31251b3cc1f20d064541e26db6afaa3de5269dc28ded283646a51118b45c39"
     },
     {
-     "lines": 55,
+     "lines": 56,
      "path": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
      "role": "design",
-     "sha256": "a582eb109cce906a8bcb2ab74f189d757f562719a1544b675d9a98e7e3d10912"
+     "sha256": "51bd1f87bed8ddf75219ec17003572395fca1b93a67c06e376993b3a645da0d1"
     },
     {
      "lines": 35,
@@ -7016,10 +7042,10 @@
      "sha256": "8e5232267195d64dfa73a962e2c4c45b09042a401970b03d19781dca41c8aa0e"
     },
     {
-     "lines": 129,
+     "lines": 122,
      "path": "src/nand2mario/rtl/serial/n2m_serial.sv",
      "role": "design",
-     "sha256": "1c405262ce5911b2f85bbb3d2ff21dd160c2c1d74200932337fd2d766c17ee91"
+     "sha256": "aefbb83017c2517b8ef3bc8479ac980f25e85ea82b2f13e564e2c23908c61fc9"
     },
     {
      "lines": 245,
@@ -7076,10 +7102,10 @@
      "sha256": "c584af6884ca015535707cb9a403378853532ffa526227722eae9dc158cb369b"
     },
     {
-     "lines": 542,
+     "lines": 544,
      "path": "src/nand2mario/rtl/system/n2m_system.sv",
      "role": "design",
-     "sha256": "a8a70ff7d3ce911ea80f24ec0b52c6687f6c55eeb2e4e85b9cfe6efa8237c4ed"
+     "sha256": "f4bf4238c9542eda02bf47c6b8015ad65542f52ca82549681c0cf8d363094574"
     },
     {
      "lines": 276,
@@ -7235,7 +7261,7 @@
      "depth": 0,
      "gen_scope": "",
      "id": 0,
-     "line": 14,
+     "line": 16,
      "module": "n2m_timer",
      "name": "n2m_timer",
      "nets": [],
@@ -7246,11 +7272,11 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 149.65,
+    "height": 150.36,
     "nodes": {
      "0": {
-      "h": 69.65,
-      "w": 139.31,
+      "h": 70.36,
+      "w": 140.72,
       "x": 40.0,
       "y": 40.0
      }
@@ -7258,20 +7284,20 @@
     "order": {},
     "rows": {
      "0": {
-      "height": 69.65,
+      "height": 70.36,
       "top": 40.0
      }
     },
     "sibling_links": [],
-    "width": 219.31
+    "width": 220.72
    },
    "modules": {
     "n2m_timer": {
      "category": "product",
-     "end_line": 173,
+     "end_line": 180,
      "instance_count": 1,
-     "line": 14,
-     "loc": 160,
+     "line": 16,
+     "loc": 165,
      "opaque": false,
      "orig_name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv",
@@ -7295,12 +7321,12 @@
     },
     {
      "category": "product",
-     "end_line": 14,
+     "end_line": 18,
      "line": 5,
-     "loc": 10,
+     "loc": 14,
      "name": "n2m_timer_pkg",
      "source": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
-     "tldr": "nand2mario timer types owned by the timer block: the TIMA overflow reload sequence state of n2m_timer."
+     "tldr": "nand2mario timer types owned by the timer block: the TIMA overflow reload sequence state of n2m_timer and its reset divider value."
     }
    ],
    "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_timer",
@@ -7312,16 +7338,16 @@
      "sha256": "2a1448ec9767f6749cf7688f9d5c1957842e907729b309285094342dd204d6cf"
     },
     {
-     "lines": 14,
+     "lines": 18,
      "path": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
      "role": "design",
-     "sha256": "974e77ffb803e949cc06a29f93228506b844caeb26bcda5f7a25a3b765d93963"
+     "sha256": "0f1c78864674f669846a4751d42ecf3b1c98f1b9aeb0226f586f29e42477b571"
     },
     {
-     "lines": 173,
+     "lines": 180,
      "path": "src/nand2mario/rtl/timer/n2m_timer.sv",
      "role": "design",
-     "sha256": "1cfa6207a155167bd7f9cd2ab0f9ddea50a5ea75be25d1d64c02758323d659cd"
+     "sha256": "ac31251b3cc1f20d064541e26db6afaa3de5269dc28ded283646a51118b45c39"
     },
     {
      "lines": 276,
@@ -7432,9 +7458,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -7467,9 +7493,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -7488,9 +7514,9 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -7651,11 +7677,11 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 128.24,
+    "height": 128.49,
     "nodes": {
      "0": {
-      "h": 48.24,
-      "w": 96.48,
+      "h": 48.49,
+      "w": 96.98,
       "x": 40.0,
       "y": 40.0
      }
@@ -7663,20 +7689,20 @@
     "order": {},
     "rows": {
      "0": {
-      "height": 48.24,
+      "height": 48.49,
       "top": 40.0
      }
     },
     "sibling_links": [],
-    "width": 176.48
+    "width": 176.98
    },
    "modules": {
     "n2m_interrupts": {
      "category": "product",
-     "end_line": 55,
+     "end_line": 56,
      "instance_count": 1,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "opaque": false,
      "orig_name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
@@ -7708,10 +7734,10 @@
      "sha256": "2a1448ec9767f6749cf7688f9d5c1957842e907729b309285094342dd204d6cf"
     },
     {
-     "lines": 55,
+     "lines": 56,
      "path": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
      "role": "design",
-     "sha256": "a582eb109cce906a8bcb2ab74f189d757f562719a1544b675d9a98e7e3d10912"
+     "sha256": "51bd1f87bed8ddf75219ec17003572395fca1b93a67c06e376993b3a645da0d1"
     },
     {
      "lines": 276,
@@ -7850,9 +7876,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -7871,16 +7897,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -8211,9 +8237,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -8239,9 +8265,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -8260,16 +8286,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -8418,7 +8444,7 @@
      "depth": 0,
      "gen_scope": "",
      "id": 0,
-     "line": 18,
+     "line": 21,
      "module": "n2m_serial",
      "name": "n2m_serial",
      "nets": [],
@@ -8429,11 +8455,11 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 142.1,
+    "height": 140.32,
     "nodes": {
      "0": {
-      "h": 62.1,
-      "w": 124.2,
+      "h": 60.32,
+      "w": 120.65,
       "x": 40.0,
       "y": 40.0
      }
@@ -8441,20 +8467,20 @@
     "order": {},
     "rows": {
      "0": {
-      "height": 62.1,
+      "height": 60.32,
       "top": 40.0
      }
     },
     "sibling_links": [],
-    "width": 204.2
+    "width": 200.65
    },
    "modules": {
     "n2m_serial": {
      "category": "product",
-     "end_line": 129,
+     "end_line": 122,
      "instance_count": 1,
-     "line": 18,
-     "loc": 112,
+     "line": 21,
+     "loc": 102,
      "opaque": false,
      "orig_name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv",
@@ -8486,10 +8512,10 @@
      "sha256": "2a1448ec9767f6749cf7688f9d5c1957842e907729b309285094342dd204d6cf"
     },
     {
-     "lines": 129,
+     "lines": 122,
      "path": "src/nand2mario/rtl/serial/n2m_serial.sv",
      "role": "design",
-     "sha256": "1c405262ce5911b2f85bbb3d2ff21dd160c2c1d74200932337fd2d766c17ee91"
+     "sha256": "aefbb83017c2517b8ef3bc8479ac980f25e85ea82b2f13e564e2c23908c61fc9"
     },
     {
      "lines": 276,
@@ -8600,9 +8626,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -8649,16 +8675,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -8984,9 +9010,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -9019,9 +9045,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -9040,16 +9066,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -9391,9 +9417,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -9426,9 +9452,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -9447,16 +9473,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -10367,9 +10393,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -10402,9 +10428,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -10423,16 +10449,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -10843,9 +10869,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -10878,23 +10904,23 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -11491,9 +11517,9 @@
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
     },
     {
-     "end_line": 55,
+     "end_line": 56,
      "line": 11,
-     "loc": 45,
+     "loc": 46,
      "name": "n2m_interrupts",
      "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     },
@@ -11519,9 +11545,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv"
     },
     {
-     "end_line": 129,
-     "line": 18,
-     "loc": 112,
+     "end_line": 122,
+     "line": 21,
+     "loc": 102,
      "name": "n2m_serial",
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
@@ -11540,16 +11566,16 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 541,
+     "end_line": 543,
      "line": 35,
-     "loc": 507,
+     "loc": 509,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
     {
-     "end_line": 173,
-     "line": 14,
-     "loc": 160,
+     "end_line": 180,
+     "line": 16,
+     "loc": 165,
      "name": "n2m_timer",
      "source": "src/nand2mario/rtl/timer/n2m_timer.sv"
     },
@@ -11688,7 +11714,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "c9ebc2604e9b085bc0d781bd1859d86c2edd632f",
+ "repository_head": "ed143f076423eb2f6e68ceb6894b65705d3949af",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],

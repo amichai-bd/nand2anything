@@ -96,12 +96,13 @@ async def interrupt_flags_contract(dut):
     await RisingEdge(dut.clk_i)
     await b.reset()
 
-    # Reset state, upper read bits and the address claim.
-    assert await b.edge(read=IF) == 0xE0
+    # Reset state (VBlank pending, the DMG boot-ROM handoff IF $E1), upper
+    # read bits and the address claim.
+    assert await b.edge(read=IF) == 0xE1
     for address in UNCLAIMED:
         await b.edge(read=address)
         await b.edge(write=(address, 0x1F))
-    assert await b.edge(read=IF) == 0xE0
+    assert await b.edge(read=IF) == 0xE1
 
     # Literal per-bit truth table: for each bit, every combination of the
     # stored flag, a source set, a CPU write of 0/1/none and an acknowledge,
@@ -140,10 +141,10 @@ async def interrupt_flags_contract(dut):
     await b.edge(write=(IF, 0x00))
     assert await b.edge(read=IF) == 0xE0
 
-    # Reset clears pending flags.
+    # Reset replaces pending flags with the handoff value.
     await b.edge(sources=MASK)
     await b.reset()
-    assert await b.edge(read=IF) == 0xE0
+    assert await b.edge(read=IF) == 0xE1
 
     # Seeded random traffic against the model.
     for _ in range(2000):

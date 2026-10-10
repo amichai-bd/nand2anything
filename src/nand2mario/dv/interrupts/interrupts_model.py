@@ -12,10 +12,11 @@ MASK = 0x1F
 
 class InterruptsModel:
     def __init__(self):
-        self.flags = 0
+        self.reset()
 
     def reset(self):
-        self.flags = 0
+        # DMG boot-ROM handoff leaves VBlank pending (IF reads $E1).
+        self.flags = 0x01
 
     def read(self):
         return 0xE0 | self.flags

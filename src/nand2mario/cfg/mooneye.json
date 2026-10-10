@@ -227,7 +227,9 @@
     },
     {
       "rom": "acceptance/timer/div_write.gb",
-      "sha256": "2be1e4da6fa24b9123d2a8bae47dd0d6f5e97e1855186c0c0f49e6d213eebfff"
+      "sha256": "2be1e4da6fa24b9123d2a8bae47dd0d6f5e97e1855186c0c0f49e6d213eebfff",
+      "target": "n2m_system_mooneye_long",
+      "reason": "65535 DIV-write iterations need about 24 M system cycles; runs on the 40 M-cycle long target."
     },
     {
       "rom": "acceptance/timer/rapid_toggle.gb",

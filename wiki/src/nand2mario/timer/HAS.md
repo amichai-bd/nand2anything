@@ -32,10 +32,14 @@ machine-cycle tick, as documented below; the model has no T-cycle phase.
 | TMA | `$FF06` | The modulo. | Loads the value; also lands in TIMA during the reload hold. |
 | TAC | `$FF07` | `{5'b11111, enable, select[1:0]}`. | Bits `[2:0]` are stored; bits `[7:3]` are ignored. |
 
-Reset (active-high, synchronous) zeroes the divider, TIMA, TMA and TAC,
-cancels a pending reload and lowers the interrupt output. This is the direct
-entry state matching the CPU's zeroed registers; no boot-ROM-era values are
-modelled.
+Reset (active-high, synchronous) loads the divider with the DMG ABC
+boot-ROM handoff value (internal counter `$ABCC` T-cycles, `$2AF3` machine
+cycles, so DIV reads `$AB`; Mooneye `boot_div-dmgABCmgb`), zeroes TIMA, TMA
+and TAC, cancels a pending reload and lowers the interrupt output.
+
+`serial_clock_o` pulses for one system cycle on each falling edge of divider
+bit 6 (8192 Hz), including one a divider reset produces; it is the serial
+port's internal shift clock.
 
 ## Counting
 
@@ -91,6 +95,8 @@ not modelled. A software TIMA write alone never raises the interrupt.
 | `io_response_o` | output `bus_response_t` | `valid = io_request_i.valid AND io_selected_o`, `fault = 0`, `read_data` the selected register in the same cycle. |
 | `io_selected_o` | output logic | High while `io_request_i.address` is `$FF04-$FF07`, independent of `valid`. |
 | `interrupt_o` | output logic | One-system-cycle pulse after the edge that reloaded TIMA; set request for IF bit 2. |
+| `sequencer_bit_o` | output logic | Divider bit 10 (DIV bit 4) for the APU frame sequencer. |
+| `serial_clock_o` | output logic | One-system-cycle pulse on each falling edge of divider bit 6 (8192 Hz): the serial internal shift clock. |
 
 A write is applied on the edge that samples the response, which is the only
 cycle the memory map presents an answered request, so each CPU write lands

@@ -23,6 +23,9 @@ Checks, in order:
 - Reset: SB `$00`, SC `$7E`; `$FF00`, `$FF03`, `$FF04`, `$FF0F` and `$FF7F`
   are not claimed and get no response; SC bits `[6:1]` are not stored; the
   clock select alone (`$01`) transfers nothing over 2,048 ticks.
+- The bench plays the timer: it drives `shift_clock_i` on every 128th tick of
+  a free-running count, and `start` waits for that count to reach zero
+  before the SC write so the closed-form timings below hold.
 - Closed-form transfer of `$A5` with `$81`: SB reads the literal shifted
   value before and after each of the first seven shifts (128 ticks apart,
   reads are not ticks), SC reads `$FF` meanwhile, no pulse before the
@@ -34,9 +37,9 @@ Checks, in order:
 - External clock (`$80`): 2,048 ticks leave SB unchanged and SC `$FE` with
   no completion; writing `$00` clears the enable.
 - Cancel after three shifts (SC `$01`): SB holds the three-shift value,
-  nothing completes later; a restart (`$81`) after five shifts completes
-  exactly 1024 ticks after the restart with the bits shifted from the
-  restart value; an SB write after two shifts supplies the remaining six
+  nothing completes later; a restart (`$81`) 5 x 128 + 7 ticks in completes
+  exactly 1017 ticks after the restart (the clock is not restarted) with the
+  bits shifted from the restart value; an SB write after two shifts supplies the remaining six
   bits; an SB write on a shift tick wins while the old bit 7 went out; an
   SC `$81` write on the completing tick keeps the completion and restarts.
 - Reset mid-transfer cancels it.
@@ -70,4 +73,5 @@ reads, and an external-clock transfer that waits and is cancelled.
 ## Limits
 
 The focused test does not model a partner's clock or data, CGB fast serial
-or the DMG divider-phase start latency (the HAS fixes 1024 ticks).
+The divider-phase alignment itself is checked at system level by Mooneye
+`serial/boot_sclk_align-dmgABCmgb`.

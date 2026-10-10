@@ -101,7 +101,7 @@ def run_one(item, roms, output, lane, resume=False):
         # N2M_SIM_LAUNCHER optionally prefixes a host slot/queue wrapper.
         launcher = os.environ.get('N2M_SIM_LAUNCHER', '').split()
         status = subprocess.run(launcher + [sys.executable, '-B', 'tools/build/build.py', '--workdir', str(lane),
-                                 'test', 'n2m_system_mooneye'], cwd=ROOT, env=env,
+                                 'test', item.get('target', 'n2m_system_mooneye')], cwd=ROOT, env=env,
                                 stdout=handle, stderr=subprocess.STDOUT).returncode
     if status or not result.is_file():
         return rom, {'verdict': 'ERROR', 'detail': f'simulation exit {status}', 'log': str(log)}
