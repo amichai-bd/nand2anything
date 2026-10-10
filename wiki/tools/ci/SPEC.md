@@ -114,20 +114,20 @@ Quartus tools first on `PATH`; none of them was invoked. The command was
 | `check:registry` | 3.0 |
 | `check:rtl-style:*` (six projects) | 0.1–0.8 each, 1.6 total |
 | Slowest suites (lightly loaded host): `test_n2l_bootstrap_receiver` 30.5 (excluded), `test_regress_cli` 18.9, `test_build` 17.8, `test_n2l_quartus_staging` 12.9, `test_campaign` 12.1, `test_hack_vm` 11.9 | |
-| Whole run, wall, lightly loaded host | 150 |
-| Whole run, wall, with load average 12 from parallel simulations | 233 |
+| Whole run, wall, lightly loaded host (273-suite pool at e5a1bb8) | 150 |
+| Whole run, wall, load average about 10 from parallel simulations (284-suite pool at cfe3f2b) | 297 |
 
-The pool is 273 of the 358 discovered `python:` suites. By level, it holds
-96 `level0`, 44 `level1` and 133 unclassified suites. The other 85 are
-excluded, each with its reason in `cfg/ci.json`:
+At `main` cfe3f2b, the pool is 284 of the 360 discovered `python:` suites.
+By level, it holds 96 `level0`, 51 `level1` and 137 unclassified suites. The
+other 76 are excluded, each with its reason in `cfg/ci.json`:
 
 | Reason | Suites |
 | --- | ---: |
 | needs a host C compiler | 22 |
 | needs Textual (only in the main checkout's dashboard venv) | 21 |
-| fails on `main` regardless of CI | 17 |
+| fails on `main` regardless of CI | 7 |
 | needs the RISC-V toolchain or `dtc` | 6 |
-| needs Verilator | 5 |
+| needs Verilator | 6 |
 | needs the pinned clang/lld | 4 |
 | needs Git LFS objects | 3 |
 | collects zero tests | 2 |
@@ -135,9 +135,10 @@ excluded, each with its reason in `cfg/ci.json`:
 | flaky under parallel load (`test_n2a_jtag_keyboard`) | 1 |
 | slower than the 20 s bound | 1 |
 
-Of the 596 tracked `test_*.py` files, the other 238 are not `python:` suites:
-236 cocotb modules, which run only through Verilator registry targets, one
-fixture, and the board-webcam skill's helper test under `.agents/`. Two checks
+Of the 599 tracked `test_*.py` files, the other 239 are not `python:` suites.
+238 are cocotb modules, which run only through Verilator registry targets.
+The last is the board-webcam skill's helper test under `.agents/`, which is
+outside the discovery roots. Two checks
 are excluded: a Markdown link check, because the repository has none, and a
 full-tree whitespace check, because `main` still has blank-line-at-EOF debt.
 The flaky bridge transport test of #498 is fixed on `main` and is not a
