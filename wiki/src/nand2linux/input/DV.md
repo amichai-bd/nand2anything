@@ -123,7 +123,8 @@ and no diagnostic change. The PS/2 upper-exclusive address `0x20000100` is
 the adjacent mapped warm-reset window, not an unmapped address. A real Q103
 read there must receive the fixture's tied-zero data without error and present
 zero PS/2 requests; this proves routing, not warm-supervisor functionality.
-`0x1ffffffc`, `0x20000200` and `0x20001000` must still fault. The window-local
+`0x20000200` is the mailbox ([hostbridge HAS](../hostbridge/HAS.md)), so
+`0x1ffffffc`, `0x20000300` and `0x20001000` must still fault. The window-local
 PS/2 legality oracle continues to reject questions outside its own interval.
 Then: enable, make/break/extended bytes (`1C F0 1C E0 75
 E0 F0 75`) to a full FIFO, in-order drain with the level dropping on the final
@@ -167,14 +168,19 @@ program ([`test_ps2_soc_fault.py`](../../../../src/nand2linux/dv/input/test_ps2_
 no toolchain) installs an mepc+4 handler and executes: legal `lw STATUS` (2),
 `sw CONTROL 1`, `lw CONTROL` (1); then `lb DATA`, `lh STATUS`, misaligned `lw
 DATA+1`, `sw DATA`, `sb CONTROL`, `sw CONTROL 8`, `lw +0x58`, `amoswap.w
-CONTROL`, `lw +0x200` (genuinely unmapped), `lw +0xfc`; plus legal
+CONTROL`, `lw +0x300` (genuinely unmapped: above the PS/2, warm-reset and
+mailbox windows; `+0x200` is the mailbox CAPABILITY and must not be used),
+`lw +0xfc`; plus legal
 `lw DATA` (0) and `lw +0x100` (warm CAPABILITY `0x57520100`, no PS/2 pop).
 The retire record must show exactly the causes `5 5 4 7 7 7 5 7 5 5` at the
 expected PCs, the legal loads' values, no memory transaction on a trapping
 record and exactly four word transactions into the window. IRQ delivery to the
 CPU is not repeated here (PS/2 pins are idle in this composition); the PLIC
 path is proven in the bus contract and the CPU's external-interrupt take by
-the existing UART tests.
+the existing UART tests. The offline `ProgramTests` derive the unmapped probe's
+status from `cfg/memory_map.yaml` (no canonical region may contain
+`0x2000_0300`; `0x2000_0200` must be `n2l_mailbox`), so a future map change that
+claims the probe fails before simulation rather than as a trap-count mismatch.
 
 ## CPU software consumer (`n2l_software_console`)
 

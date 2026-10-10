@@ -80,8 +80,10 @@ before the request is issued**, with the existing misalignment precedence
 diagnostics, and the peripheral only ever sees legal requests. An access into
 the adjacent `0x2000_0100..0x2000_01ff` aperture follows the
 [warm-reset register contract](../reset/HAS.md), not the PS/2 decoder.
-The remaining `0x2000_0200..0x2000_ffff` legacy aperture stays unmapped
-(fault). The PS/2 window is not fetchable.
+`0x2000_0200..0x2000_02ff` is the host mailbox `n2l_mailbox`
+([hostbridge HAS](../hostbridge/HAS.md)). The remaining
+`0x2000_0300..0x2000_ffff` legacy aperture stays unmapped (fault). The PS/2
+window is not fetchable.
 
 ## Outer adapter (one-shot acceptance)
 

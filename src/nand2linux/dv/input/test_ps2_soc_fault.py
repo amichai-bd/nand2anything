@@ -5,8 +5,8 @@ ports only, PS/2 pins idle) with a literal-word RV32IMA program, so no toolchain
 needed. The program installs a trap handler that skips the faulting instruction and
 then performs every illegal shape of the input/HAS.md "Outer adapter" contract against
 the PS/2 window; the retire record must show exactly the expected mcause sequence and
-the legal word accesses must retire without a trap with the expected values. NOT YET
-RUN under Verilator: registry target n2l_ps2_soc_fault (seed 85, 25 MHz).
+the legal word accesses must retire without a trap with the expected values. Registry
+target n2l_ps2_soc_fault (seed 85, 25 MHz).
 """
 import os
 import re
@@ -24,6 +24,16 @@ STOP_PC = 0x8000_0058
 HANDLER_PC = 0x8000_0060
 CSR_MTVEC, CSR_MEPC = 0x305, 0x341
 X0, T0, T1, A0, A1, A2, A3, A4, A5, A6, A7 = 0, 5, 6, 10, 11, 12, 13, 14, 15, 16, 17
+# First word above the PS/2 (+0x000), warm-reset (+0x100) and mailbox (+0x200, hostbridge/HAS.md)
+# windows: genuinely unmapped on the n2l platform, so a load there is an access fault (mcause 5).
+UNMAPPED_OFFSET = 0x300
+
+
+def n2l_regions_containing(address):
+    """Names of the canonical (non-legacy) cfg/memory_map.yaml regions that contain `address`."""
+    from src.nand2linux.tools.tests.test_memory_map_regions import extent, load_regions
+    return [r['name'] for r in load_regions()
+            if r.get('platform') != 'legacy' and extent(r)[0] <= address < extent(r)[1]]
 
 
 def sdram_powerup_cycles():
@@ -97,7 +107,7 @@ def program():
         addi(A6, A0, CONTROL),               # 40
         amoswap_w(A4, A2, A6),               # 44 AMO on CONTROL: 7
         lw(A4, A0, DATA),                    # 48 legal: DATA empty -> 0
-        lw(A7, A0, 0x200),                   # 4c beyond PS2 AND warm windows: 5
+        lw(A7, A0, UNMAPPED_OFFSET),         # 4c beyond PS2, warm AND mailbox windows: 5
         lw(A7, A0, SIZE - 4),                # 50 last word of the window, not a register: 5
         lw(A7, A0, SIZE),                    # 54 legal warm CAPABILITY, not a PS2 pop
         jal(X0, 0),                          # 58 stop
@@ -112,6 +122,7 @@ def program():
              expected_cause(BASE + DATA, write=True), expected_cause(BASE + CONTROL, write=True),
              expected_cause(BASE + CONTROL, write=True), expected_cause(BASE + 0x58),
              expected_cause(BASE + CONTROL, write=True), 5, expected_cause(BASE + SIZE - 4)]
+    assert not n2l_regions_containing(BASE + UNMAPPED_OFFSET), n2l_regions_containing(BASE + UNMAPPED_OFFSET)
     legal = {0x8000_0010: 2, 0x8000_001c: 1, 0x8000_0048: 0, 0x8000_0054: 0x57520100}
     return words, traps, legal
 
@@ -141,8 +152,15 @@ class ProgramTests(unittest.TestCase):
                          or access_legal(BASE + SIZE - 4))
         self.assertEqual(len(words), (HANDLER_PC - 0x8000_0000) // 4 + 4)
         self.assertEqual(sorted(legal), [0x8000_0010, 0x8000_001c, 0x8000_0048, 0x8000_0054])
-        self.assertEqual(words[0x4c//4], lw(A7,A0,0x200))
+        self.assertEqual(words[0x4c//4], lw(A7,A0,0x300))
         self.assertEqual(words[0x54//4], lw(A7,A0,0x100))
+
+    def test_unmapped_probe_is_outside_every_n2l_region(self):
+        # 0x2000_0200 is the mailbox (CAPABILITY reads 0x4d420100, no fault); the probe must
+        # stay outside every canonical window so the expected mcause 5 is architectural.
+        self.assertEqual(n2l_regions_containing(BASE + 0x200), ['n2l_mailbox'])
+        self.assertEqual(n2l_regions_containing(BASE + 0x100), ['n2l_warm_reset'])
+        self.assertEqual(n2l_regions_containing(BASE + UNMAPPED_OFFSET), [])
 
     def test_budget_terms(self):
         self.assertEqual(cycle_budget(sdram_powerup_cycles() + STARTUP_MARGIN_CYCLES), 5000 + 1500 + 3000 + 8)
@@ -185,7 +203,8 @@ if cocotb is not None:
             else:raise AssertionError('PS2 precise-fault completion bound')
         finally:timer.cancel()
         observed = [r['trap_cause'] for r in records if r['trap']]
-        assert observed == traps, (observed, traps)
+        dut._log.info('trap record: %s', [(hex(r['pc']), r['trap_cause']) for r in records if r['trap']])
+        assert observed == traps, f'trap causes observed {observed} expected {traps}'
         trapped_pcs = [r['pc'] for r in records if r['trap']]
         assert trapped_pcs == [0x8000_0020, 0x8000_0024, 0x8000_0028, 0x8000_002c, 0x8000_0030, 0x8000_0038,
                                0x8000_003c, 0x8000_0044, 0x8000_004c, 0x8000_0050], [hex(p) for p in trapped_pcs]
