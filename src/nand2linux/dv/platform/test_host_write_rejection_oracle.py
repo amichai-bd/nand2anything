@@ -2,8 +2,10 @@
 import ast
 import asyncio
 import json
+import re
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from .host_write_rejection import BASE, WORD, INITIAL, FINAL, POISON, UNMAPPED, program, check
 
@@ -178,21 +180,86 @@ class OracleTests(unittest.TestCase):
         for s in ["assign host_ram_req.wr_en      = 1'b0;",
                   'assign host_ram_req.lane_wr_en = n2l_pkg::MEM_BYTE_EN_NONE;',
                   "assign host_ram_req.wr_word    = '0;",
-                  'assign host_mapped = (host_ram && (host_mem_req.cmd == n2l_pkg::MEM_CMD_READ)) ||',
-                  'host_clint || host_plic || host_uart || host_vga || host_warm_reset;',
-                  'host_error_q, host_valid && !host_mapped',
-                  'host_done_q,  host_mapped && !host_ram_req.rd_en']:
+                  'host_error_q, host_error_q_next, clk, rst',
+                  'host_done_q, host_done_q_next, clk, rst']:
             self.assertIn(s,bus)
+        # Match whole assignments, not an allowed prefix that could hide a
+        # newly admitted window or a RAM WRITE arm. Whitespace is not policy.
+        for name, expected in {
+            'host_mapped': '(host_ram && (host_mem_req.cmd == n2l_pkg::MEM_CMD_READ)) || '
+                           'host_clint || host_plic || host_uart || host_vga || host_warm_reset || '
+                           'host_hostwin || host_mailbox',
+            'host_admit': 'host_valid && !quiesce && host_mem_req_ready',
+            'host_error_q_next': 'host_valid && host_mem_req_ready && !host_mapped',
+            'host_done_q_next': 'host_mapped && !host_ram_req.rd_en',
+        }.items():
+            assignments = re.findall(r'\bassign\s+' + name + r'\s*=\s*([^;]+);', bus)
+            self.assertEqual([' '.join(value.split()) for value in assignments], [expected], name)
         self.assertIn('n2l_soc_host_ram_write_unsupported, clk, rst,\n                       host_ram_req.wr_en)',soc)
 
     def test_target_only_exact_admission(self):
         targets=json.loads((ROOT/'src/nand2linux/cfg/targets.json').read_text())['targets']
         t=targets['n2l_host_write_rejection']
         self.assertEqual(t['sources'][0], 'src/nand2linux/dv/platform/n2l_host_write_rejection_lint.v')
-        self.assertEqual(t['sources'][1:],[s for s in targets['n2l_halt_regression']['sources'] if not s.endswith('.v')])
+        halt_sources = targets['n2l_halt_regression']['sources']
+        self.assertEqual(halt_sources[0], 'src/nand2linux/dv/platform/n2l_halt_lint.v')
+        # Replace only the named target-local control, preserving the ordered
+        # product/fixture closure and the shared JTAG composition diagnostics.
+        self.assertEqual(t['sources'][1:], halt_sources[1:])
+        self.assertEqual([s for s in t['sources'] if s.endswith('.v')], [
+            'src/nand2linux/dv/platform/n2l_host_write_rejection_lint.v',
+            'src/nand2linux/dv/input/n2l_jtag_soc_lint.v',
+        ])
         self.assertEqual((t['top'],t['clock_hz'],t['default_seed'],t['max_cycles'],t['timeout_seconds']),
                          ('n2l_halt_fixture',25000000,85,26500,120))
         self.assertEqual(t['testcase'],'rejected_host_write_preserves_reservation')
+
+    def test_binding_rejects_permission_drift(self):
+        bus_path = ROOT/'src/nand2linux/rtl/other/n2l_bus.sv'
+        bus = bus_path.read_text()
+        read_text = Path.read_text
+        for old, new in [
+            ('host_hostwin || host_mailbox;', 'host_hostwin || host_mailbox || host_ps2;'),
+            ('host_hostwin || host_mailbox;', 'host_hostwin;'),
+            ('(host_ram && (host_mem_req.cmd == n2l_pkg::MEM_CMD_READ)) ||', 'host_ram ||'),
+            ("assign host_ram_req.wr_en      = 1'b0;", "assign host_ram_req.wr_en      = 1'b1;"),
+            ('host_valid && !quiesce && host_mem_req_ready;', 'host_valid && host_mem_req_ready;'),
+            ('host_valid && host_mem_req_ready && !host_mapped;', 'host_valid && !host_mapped;'),
+            ('host_mapped && !host_ram_req.rd_en;', 'host_mapped;'),
+        ]:
+            with self.subTest(mutation=new):
+                self.assertIn(old, bus)
+                def mutated(path, *args, **kwargs):
+                    return bus.replace(old, new) if path == bus_path else read_text(path, *args, **kwargs)
+                with patch.object(Path, 'read_text', mutated):
+                    with self.assertRaises(AssertionError):
+                        self.test_product_fail_closed_binding()
+
+    def test_admission_rejects_source_drift(self):
+        registry = ROOT/'src/nand2linux/cfg/targets.json'
+        original = registry.read_text()
+        read_text = Path.read_text
+        for mutation in ('drop_jtag', 'extra_control', 'replace_control', 'reorder', 'both_drop_jtag'):
+            with self.subTest(mutation=mutation):
+                data = json.loads(original)
+                targets = data['targets']
+                sources = targets['n2l_host_write_rejection']['sources']
+                jtag = 'src/nand2linux/dv/input/n2l_jtag_soc_lint.v'
+                if mutation in ('drop_jtag', 'both_drop_jtag'):
+                    sources.remove(jtag)
+                    if mutation == 'both_drop_jtag':
+                        targets['n2l_halt_regression']['sources'].remove(jtag)
+                elif mutation == 'extra_control':
+                    sources.append('src/nand2linux/dv/platform/unqualified_lint.v')
+                elif mutation == 'replace_control':
+                    sources[0] = targets['n2l_halt_regression']['sources'][0]
+                else:
+                    sources[1], sources[2] = sources[2], sources[1]
+                def mutated(path, *args, **kwargs):
+                    return json.dumps(data) if path == registry else read_text(path, *args, **kwargs)
+                with patch.object(Path, 'read_text', mutated):
+                    with self.assertRaises(AssertionError):
+                        self.test_target_only_exact_admission()
 
 
 if __name__ == '__main__':unittest.main()
