@@ -2,33 +2,16 @@
 
 ## Scope
 
-This page owns the host toolchain inventory and how to install it. It covers
+This page owns the host toolchain inventory, how to install it, and
+[host routing](#host-routing). It covers
 the supported host kinds:
 
 | Host kind | Distribution | Package manager | Role |
 | --- | --- | --- | --- |
 | WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host: the faster CPU and larger memory, for long simulations, regressions and Quartus compiles. No board is attached. |
-| Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted | Board host: an older, slower machine and the only one connected to the DE2-115. |
+| Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted | Board host: an older, slower machine and the only one connected to the DE2-115. It may also run compute ([host routing](#host-routing)). |
 | Claude Code cloud session | Ubuntu 24.04 container (claude.ai/code) | `apt`, provisioned by a [SessionStart hook](#claude-code-cloud-session) | Disposable simulation and Quartus build host. No board is attached and no physical evidence is possible. |
 | Restricted cloud workspace | Debian 13 (validated) | [User-space installation](#restricted-debian-cloud-host-user-space-installation), no root | Simulation and Quartus build host; no attached board. |
-
-Herdr (`herdr --machine <label> ...`) reaches the WSL2 desktop and the Omarchy
-laptop, so prefer the faster WSL2 desktop for heavy synthesis, fitting, timing
-analysis, long simulations and regressions. Omarchy primarily owns FPGA
-programming/loading, UART and webcam interaction. Smaller simulations and
-Quartus builds on Omarchy remain allowed when resources and scheduling make
-them useful; this is a routing preference, not a synthesis ban. Let an already
-progressing fit finish rather than restarting it solely to move hosts.
-
-Transfer the SOF with its SHA-256, exact source and staged-input manifest,
-Quartus version, and timing/warning evidence. The board-host agent verifies
-the received bytes and target identity before separately authorized
-programming. Record the actual build host/source independently of physical
-observations; a build host never claims physical evidence. A nand2linux board
-session records its numbers in
-the PR's performance-history record
-([fit and board numbers](../perf-history/README.md#fit-and-board-numbers)),
-not in board-host files.
 
 [`tools/host/host_check.py`](../../tools/host/host_check.py) verifies this
 inventory: `python3 tools/host/host_check.py check` prints `READY` when every
@@ -40,6 +23,32 @@ The [host readiness SPEC](../tools/host/SPEC.md) owns each check.
 
 Install nothing system-wide that this page does not list. Never put
 credentials or machine-private details in the repository.
+
+## Host routing
+
+This section is the single owner of host routing; other documents link here
+rather than restate it. Herdr (`herdr --machine <label> ...`) reaches the WSL2
+desktop and the Omarchy laptop, and **both may run compute**: simulations,
+regressions, Quartus synthesis, fitting and timing analysis. Neither host is
+compute-only or compute-free, and no standing order restricts compute to
+Omarchy or keeps it off WSL2. Place a job on whichever host has the capacity
+and scheduling room for it; the WSL2 desktop is the faster machine for long
+jobs, and Omarchy's board-host coordination (its heavy lock) still applies to
+compute there. Let an already progressing fit finish rather than restarting
+it solely to move hosts.
+
+Physical board work stays on Omarchy: FPGA programming/loading, UART and
+webcam interaction, because it is the only host with the board attached.
+
+When a SOF is built off the board host, transfer it with its SHA-256, exact
+source and staged-input manifest, Quartus version, and timing/warning
+evidence. The board-host agent verifies the received bytes and target identity
+before separately authorized programming. Record the actual build host/source independently of physical
+observations; a build host never claims physical evidence. A nand2linux board
+session records its numbers in
+the PR's performance-history record
+([fit and board numbers](../perf-history/README.md#fit-and-board-numbers)),
+not in board-host files.
 
 ## Canonical locations
 
