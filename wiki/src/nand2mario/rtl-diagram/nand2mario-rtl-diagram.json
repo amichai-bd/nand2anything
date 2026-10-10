@@ -1072,10 +1072,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -1416,10 +1416,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -1788,10 +1788,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -2641,10 +2641,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -3301,10 +3301,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -3776,10 +3776,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -6140,8 +6140,8 @@
      "orig_name": "n2a_sdp_ram_enabled",
      "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
      "specialization": "pi2",
-     "tldr": "",
-     "tldr_source": "none"
+     "tldr": "Common same-clock simple-dual-port RAM with an explicit read enable: one-edge registered read-first data, holding the previous read result while disabled, and independent writes. Source lists select portable storage or the Intel altsyncram backend; no reset or initialization.",
+     "tldr_source": "curated"
     },
     "n2a_uart_rx": {
      "category": "common",
@@ -7083,10 +7083,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -7094,7 +7094,6 @@
     "max_depth": 4,
     "modules": 43,
     "modules_without_curated_summary": [
-     "n2a_sdp_ram_enabled",
      "n2m_apu",
      "n2m_cartridge",
      "n2m_cartridge_backing",
@@ -7326,10 +7325,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -7716,10 +7715,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -8105,10 +8104,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -8494,10 +8493,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -8883,10 +8882,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -9290,10 +9289,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -10088,8 +10087,8 @@
      "orig_name": "n2a_sdp_ram_enabled",
      "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
      "specialization": "pi1",
-     "tldr": "",
-     "tldr_source": "none"
+     "tldr": "Common same-clock simple-dual-port RAM with an explicit read enable: one-edge registered read-first data, holding the previous read result while disabled, and independent writes. Source lists select portable storage or the Intel altsyncram backend; no reset or initialization.",
+     "tldr_source": "curated"
     },
     "n2a_vga_timing": {
      "category": "common",
@@ -10256,10 +10255,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -10267,7 +10266,6 @@
     "max_depth": 3,
     "modules": 8,
     "modules_without_curated_summary": [
-     "n2a_sdp_ram_enabled",
      "n2m_display",
      "n2m_frame_bridge",
      "n2m_frame_ram",
@@ -10735,10 +10733,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -11386,10 +11384,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -11685,7 +11683,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "19955dfbe6e9fda813a66ab6da948ed6ee962289",
+ "repository_head": "1aca7ea6bc45761fa3dbfef973b04971f2de7b0b",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
@@ -11711,10 +11709,10 @@
    "sha256": "ef3086872df5cb5a086f4b4e81760a5b73134faa54ccbb3640cd43200176782e"
   },
   {
-   "lines": 15,
+   "lines": 18,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "ebbd0b488625ce49237a902e55ff9243e07703696a9c9e870ed0702aff236893"
+   "sha256": "39fbce2a51a6848d5df4ee85f4483bf5dae19c9ce44cdbd0f448013d0c622591"
   },
   {
    "lines": 28,
