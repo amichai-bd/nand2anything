@@ -31,5 +31,5 @@ Actual CPU timing and worst lock/multiple-clear execution remain required;
 assembly and this arithmetic alone are not runtime evidence.
 
 The visible image has the documented one-frame preparation delay. The independent
-rules model in `src/dv/stackdrop` predicts state from input, never from observed
+rules model in [`src/dv/stackdrop`](https://github.com/amichai-bd/nand2mario/blob/510be34b49f5bc666ad828260ed0e193546736dd/src/dv/stackdrop) (standalone nand2mario, not ported) predicts state from input, never from observed
 CPU memory. The physical decoder will read only the existing full-frame snapshot.

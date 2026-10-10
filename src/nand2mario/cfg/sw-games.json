@@ -55,19 +55,19 @@
         },
         "Courier": {
           "source": "assets/courier/unique-tiles.json",
-          "author": "Original approved courier tiles by the nand2mario project; CHARACTER_ART.md"
+          "author": "Original approved courier tiles by the nand2mario project; https://github.com/amichai-bd/nand2mario/blob/510be34b49f5bc666ad828260ed0e193546736dd/wiki/src/sw/springtrail/CHARACTER_ART.md"
         },
         "Core": {
           "source": "assets/core/core-tiles.json",
-          "author": "Original approved core font pixels; CORE_ART.md, only selected glyphs loaded into VRAM"
+          "author": "Original approved core font pixels; https://github.com/amichai-bd/nand2mario/blob/510be34b49f5bc666ad828260ed0e193546736dd/wiki/src/sw/springtrail/CORE_ART.md, only selected glyphs loaded into VRAM"
         },
         "Terrain": {
           "source": "assets/core/terrain-tiles.json",
-          "author": "Original approved core terrain, block and item pixels; CORE_ART.md, only selected tiles loaded into VRAM"
+          "author": "Original approved core terrain, block and item pixels; https://github.com/amichai-bd/nand2mario/blob/510be34b49f5bc666ad828260ed0e193546736dd/wiki/src/sw/springtrail/CORE_ART.md, only selected tiles loaded into VRAM"
         },
         "Enemies": {
           "source": "assets/core/enemies-tiles.json",
-          "author": "Original approved entity tiles by the nand2mario project; ENTITIES.md selects runtime tiles149..173"
+          "author": "Original approved entity tiles by the nand2mario project; https://github.com/amichai-bd/nand2mario/blob/510be34b49f5bc666ad828260ed0e193546736dd/wiki/src/sw/springtrail/ENTITIES.md selects runtime tiles149..173"
         }
       },
       "scenario": [
