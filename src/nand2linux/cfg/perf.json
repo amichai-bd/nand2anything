@@ -2,7 +2,7 @@
   "schema_version": 1,
   "owner": "wiki/src/nand2linux/perf/HAS.md",
   "purpose": "Simulation performance-analysis regression: phases, snapshot points and the Fast/Standard/Long tiers over the pinned 25 MHz preloaded shell image (src/nand2linux/cfg/shell_image.json)",
-  "vmlinux_sha256": "d8637ed0b448a1ba8961cb7cfa7ea9ec937d31b0a40816c9f3998a86ff922999",
+  "vmlinux_sha256": "8c123d173582f99dfe9b60311f51ca113b1e7d41809a686db988b671a42cc002",
   "phases": [
     {
       "index": 0,

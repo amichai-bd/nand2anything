@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "purpose": "Sparse diagnostic only; does not change shell acceptance",
-  "vmlinux_sha256": "d8637ed0b448a1ba8961cb7cfa7ea9ec937d31b0a40816c9f3998a86ff922999",
-  "kernel_image_sha256": "ef89a0c7f08ff0f2d4ef7c89fcc06efc3c5e1d5c1aaf78c565ca2a0d54dac308",
+  "vmlinux_sha256": "8c123d173582f99dfe9b60311f51ca113b1e7d41809a686db988b671a42cc002",
+  "kernel_image_sha256": "ac59c5e9a004248f22ab95a0906c19c8c2459107f5c8c69411dea92bc697ccba",
   "symbol": "__memset / __pi___memset",
   "source": "Linux 6.12.109 arch/riscv/lib/memset.S:66-99; ELF .text VMA 0xc0001000, file offset 0x2000",
   "entry_pc": 3224100896,
