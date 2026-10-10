@@ -1,5 +1,8 @@
 # nand2mario DE10-Lite board microarchitecture
 
+The additional 25 MHz [DE2-115 profile](DE2-115.md) preserves this DE10-Lite
+contract and owns its electrical adapter and verification.
+
 ## Composition
 
 [`n2m_de10_lite`](../../../../src/nand2mario/fpga/n2m_de10_lite.sv) instantiates,

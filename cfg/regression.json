@@ -5605,6 +5605,51 @@
         "profile": "n2l-python313-grokbox-v1",
         "cache": "clean"
       }
+    },
+    "registry:n2m_de2_115:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.system_regression",
+        "--program",
+        "de2_115",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 1800,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/sw/system/background.asm",
+        "src/nand2mario/sw/system/background_layout.json",
+        "src/nand2mario/sw/cpu/interfaces.inc"
+      ],
+      "artifacts": [
+        "software/program.gb"
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_de2_115:test",
+        "run_id": "0ac872d63a414460a28703f2f955106d",
+        "profile": "cocotb210-verilator5052-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 347.55624171113595,
+        "result": "PASS",
+        "recipe_sha256": "d17608dd8215d266f202af79fc584fb58dd7eafd91941ef3f10cfb4e36b86f8c",
+        "revision": "132ea2b93bc38809c6123a0c28fda82ce38a397b"
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_n2m_de2_115.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2mario/tools/tests/test_n2m_de2_115.py",
+        "run_id": "cb55d7333f2640d08a93f49f86b864ce",
+        "profile": "host-units-python3148-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 1.1642552430275828,
+        "result": "PASS",
+        "recipe_sha256": "984fd67931c6a12a396e5be8ec63a06ddcef100b7013075e5c37356b666ef14b",
+        "revision": "132ea2b93bc38809c6123a0c28fda82ce38a397b"
+      }
     }
   }
 }

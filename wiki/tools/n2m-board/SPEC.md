@@ -206,3 +206,63 @@ three-state GIF and PNG labels (omitted manifest, manifest without the
 closing status, closing status false or true, an impossible manifest), and the path
 confinement. The RTL path is the
 [system snapshot test](../../src/nand2mario/system/DV.md#n2m_system-frame-snapshot).
+
+## Board selection and image identity
+
+Every `n2m_board.py` subcommand accepts `--board de10_lite|de2_115`; the
+default stays DE10-Lite. `n2m_quartus.py` accepts the same selector and
+rejects a `--config` whose device/project differs from it. The DE2
+[electrical profile](../../src/nand2mario/fpga/DE2-115.md) owns wiring and
+SDRAM/DAC timing. Both UART profiles retain 115200 baud.
+
+`program` defaults to the selected board's `workdir/quartus/n2m_<board>/
+output_files/n2m_<board>.sof`. A qualified compile requires committed source
+and emits a same-stem `.json` receipt beside the SOF, binding SHA256,
+device/project, source SHA, staged input manifest hash, evidence hash and
+Quartus version. The four-file transfer package is `name.sof`, `name.json`,
+`name.inputs.json`, and `name.evidence.json`; the latter two are exact copies
+of the staged input manifest and accepted report evidence. Keep all four
+files together in the retained handoff directory.
+
+The receipt must contain exactly the eight named string fields (`schema`,
+`project`, `device`, `source_sha`, `quartus_version`, `sha256`, `inputs_sha256`,
+`evidence_sha256`), schema `n2m-sof/1`, a 40-digit lowercase hex source SHA,
+three 64-digit lowercase hex SHA256 values and nonblank tool version.
+Programming validates the selected board and all three file hashes before
+invoking the programmer. A missing, malformed, symlinked, incomplete or
+mismatched receipt/companion file is refused; the same receipt validation
+also runs on a dry run whenever a receipt exists.
+
+The inputs companion must be a JSON object with exactly `config` and `sha256`:
+`config` must equal the maintained selected-board profile used by this tool,
+and the digest map must cover every staged source, header, settings and
+constraints file exactly once with SHA256 values. Run the board tool from the
+reviewed profile checkout; an unrelated checkout or altered profile is refused.
+`--config` may locate an identical profile copy; a different profile must first
+be updated and reviewed in its owning configuration.
+
+The evidence companion uses `n2m-fit-evidence/1` and the selected project/device.
+It contains the existing report-gate results plus explicit zero ignored and
+unconstrained-path counts and each timing row's TNS. Validation requires the
+complete all-corner check/clock coverage, finite nonnegative margins and zero
+TNS, consistent minimum/worst margins, at least 25 MHz restricted Fmax,
+resource capacity and RAM accounting, exact forwarded-clock relationships,
+all required SDRAM/DAC paths, reviewed warnings and their connectivity details.
+Missing or contradictory evidence is refused even when its receipt hash matches.
+The same validator checks report-gate output before it is written. These are
+structural and semantic consistency checks; they do not authenticate the files,
+prove a fit was run, or automate independent reviewer approval. An inert plan can name a
+not-yet-built default image. This receipt is source identity, not an
+independent review verdict or physical wiring authorization.
+
+`joypad` checks an explicitly supplied device name's trailing IDCODE against
+the selected profile (DE2 `020F70DD`, DE10 `031050DD`), allowing the documented
+Quartus aliases. Exact cable/device selection remains explicit.
+
+Examples (inert):
+
+```sh
+python3 src/nand2mario/tools/n2m_board.py compile --board de2_115 --plan
+python3 src/nand2mario/tools/n2m_board.py program --board de2_115
+python3 src/nand2mario/tools/n2m_board.py joypad --board de2_115 start
+```
