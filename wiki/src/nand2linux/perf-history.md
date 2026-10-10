@@ -2,7 +2,7 @@
 
 One frozen workload suite was measured at the merge commit of every merged PR
 that changed what the n2l SoC executes, from the first DE2-115 Linux boot (#33)
-to current `main`. Tracked by
+through #384 (the 25 rows below). Tracked by
 [#407](https://github.com/amichai-bd/nand2anything/issues/407), which supersedes
 the first pass of [#401](https://github.com/amichai-bd/nand2anything/issues/401).
 Machine-readable rows are in [`perf-history.json`](perf-history.json).
@@ -211,6 +211,29 @@ frame rate. The board's donut FPS is listed under the Fast records below.
 Records made with different calibration snapshots (for example #253 against
 #266) differ in the work they measure. Compare them only through each record's
 own delta.
+
+### Qualified PLRU follow-up (2026-10-10)
+
+The [fresh-image baseline (#475 record)](../../perf-history/n2l/records/2026-10-10-pr0475.json)
+and [PLRU rewrite (#469 record)](../../perf-history/n2l/records/2026-10-10-pr0469.json)
+form a matched Fast Q/H comparison: weighted IPC is **0.530371942263511 on
+both sides**, a **0% change** (rounded to 0.5304 in the records). All 11
+windows passed, and all 11 paired raw counter files were byte-identical.
+The [independent review](https://github.com/amichai-bd/nand2anything/pull/469#issuecomment-6099160565)
+records the exact unrounded result and the native-fit evidence below.
+
+This establishes a new matched-image baseline. The historical **0.5694**
+Boot IPC for #384 used different image/calibration inputs and is not a
+direct before/after comparison with this result. The frozen workload suite
+was **not rerun** for #475 or #469; neither PR adds a row to the generated
+frozen-suite tables or dashboard.
+
+The existing native Quartus evidence, byte-bound to the unchanged fitted
+product/staging sources, removes **Warning 10027** with no new warning.
+Logic elements increase **67,507 to 67,613 (+106)**; system restricted Fmax
+changes **27.43 to 26.80 MHz**, still above the **25 MHz** target. All 87
+reported timing checks remain nonnegative. This reuses the reviewed native
+fit evidence; it does not claim a new fit invocation or a physical FPGA run.
 
 ## FPGA (DE2-115)
 
