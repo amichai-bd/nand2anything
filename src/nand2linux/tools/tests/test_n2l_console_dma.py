@@ -398,7 +398,7 @@ class PostReleaseBootDrainTests(unittest.TestCase):
                            clock=self.clock, sleep=self.clock.sleep,
                            prompt=console_test.PROMPT, nonce='85ca002a')
 
-    def load(self, schedule):
+    def load(self, schedule, **options):
         """DMA load whose CPU release starts `schedule` [(delay, bytes)]."""
         def release(*args, **kwargs):
             self.released = self.clock.now
@@ -408,7 +408,16 @@ class PostReleaseBootDrainTests(unittest.TestCase):
         with patch.object(dma.n2l_dma_transfer, 'Transfer') as transfer:
             transfer.return_value.load.side_effect = release
             return self.s.dma_load(self.prepared, self.plan,
-                                   confirmation=self.plan['confirmation'], loader_ready=True)
+                                   confirmation=self.plan['confirmation'], loader_ready=True, **options)
+
+    def test_unobserved_release_returns_at_once_and_sync_still_proves_the_prompt(self):
+        result = self.load([(0.5, BOOT_LINES[0] + b'\n' + console_test.PROMPT)], observe_boot=False)
+        self.assertEqual((result['boot_bytes'], result['boot_prompt']), (0, None))
+        self.assertLess(self.clock.now, self.released + 0.5)
+        self.assertEqual((self.s.status.mode, len(self.s._boot_transcript)), ('boot-pending', 0))
+        self.assertEqual([e for e in console_test.events(self.s) if e['kind'] == 'dma-boot-drain'], [])
+        self.assertEqual(self.sh.writes, [])
+        self.assertEqual(self.s.sync_linux()['mode'], 'linux')
 
     def test_late_sync_after_lossy_driver_keeps_boot_log_and_prompt(self):
         log = b''.join(BOOT_LINES)

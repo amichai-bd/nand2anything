@@ -603,10 +603,10 @@ class Session:
         return n2l_console_loader.execute(self, prepared, operation, baud,
                                          confirmation=confirmation, loader_ready=loader_ready, publish=publish)
 
-    def dma_load(self, prepared, plan, *, confirmation, loader_ready=False):
+    def dma_load(self, prepared, plan, *, confirmation, loader_ready=False, observe_boot=True):
         from . import n2l_console_dma
-        return n2l_console_dma.execute(self, prepared, plan,
-                                       confirmation=confirmation, loader_ready=loader_ready)
+        return n2l_console_dma.execute(self, prepared, plan, confirmation=confirmation,
+                                       loader_ready=loader_ready, observe_boot=observe_boot)
 
     def qualify_uart(self, helper: str, sha256: str, mode: str, count: int, seed: int):
         from . import n2l_uart_qual

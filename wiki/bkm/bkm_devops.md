@@ -161,6 +161,19 @@ memory-derived digital reconstructions, not photographs or atomic raster
 captures. Raw captures and build/run logs remain ignored. The webcam and
 UART-replay records retain their original evidence attribution.
 
+For the DE2-115 it additionally permits exactly
+`wiki/showcase/nand2linux/de2-115-boot.gif` and
+`wiki/showcase/nand2linux/de2-115-donut.gif`. These are 640x480 renderings of
+live FRAME readouts made by the
+[readout recorder](../tools/n2l-capture/SPEC.md#live-readout-recording). The
+two together must stay at or below 4 MiB. It also permits the unchanged
+1280x720 DV20 USB stills `de2-115-webcam-boot.jpg` and
+`de2-115-webcam-donut.jpg`, each at or below 256 KiB, which compare the monitor
+with a recorded readout, and the sanitized `de2-115-vga-manifest.json`.
+Publication requires a matching board font check, zero lost readouts in
+the published range, and a caption that states any speed-up. Frame logs,
+console transcripts and run directories remain ignored.
+
 The Tetris showcase permits exactly `wiki/showcase/tetris/frame-{001,002,003}.png`
 and `wiki/showcase/tetris/sampled.gif`: three lossless Hack-emulator screen stills
 (512x256, 1 bpp) and their sampled animation, accompanied by sanitized

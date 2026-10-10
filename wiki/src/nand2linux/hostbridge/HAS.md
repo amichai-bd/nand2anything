@@ -495,6 +495,14 @@ PLIC). The `n2l_ps2` injection sink belongs exclusively to the
 JTAG endpoint; the UART executor has no injection ports or state.
 Every registry target that compiles `n2l_soc.sv` lists its source closure
 (`src/nand2linux/cfg/targets.json`), as does the board QSF. The host-side
-codec is `n2l_hostbridge_client.py` (used by the [DV](DV.md) and by the
-console). Board clock facts stay with the [platform](../platform/HAS.md)
+codec is `n2l_hostbridge_client.py` (used by the [DV](DV.md), by the
+console and by the [VGA readout recorder](../../../tools/n2l-capture/SPEC.md#live-readout-recording)).
+The bridge needs no guest: it answers whenever the 16550 divisor gives the
+host's rate, which the DMA loader leaves at 2 Mbaud. On the DE2-115 the
+recorder's claim has been observed to succeed about 1.0 s after CPU release, in
+the early kernel boot; a PING sent at release, during OpenSBI, was not answered
+(not investigated), so no answer during OpenSBI is claimed. When the host claims
+the bridge is a host policy, owned by the
+[console](../../../tools/n2l-console/SPEC.md#headless-board-actions).
+Board clock facts stay with the [platform](../platform/HAS.md)
 (DE2-115 25 MHz SoC clock).

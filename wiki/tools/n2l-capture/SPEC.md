@@ -3,8 +3,9 @@
 Source: [helper](../../../src/nand2linux/sw/vga_text/vga_capture.c),
 [decoder](../../../src/nand2linux/tools/n2l_capture_media.py).
 The canonical [platform VGA contract](../../src/nand2linux/platform/MAS.md)
-owns registers, memories, palette and pixel timing. This tool has no device
-transport/CLI, no default execution and no publication action.
+owns registers, memories, palette and pixel timing. The fixed artifact path
+has no device transport/CLI, no default execution and no publication action;
+the [live readout recorder](#live-readout-recording) is the device-side tool.
 
 ## Acquisition
 
@@ -130,6 +131,99 @@ source/license obligations must accompany eventual publication. Current source
 or synthetic test artifacts do not establish loaded-image identity. Raw files
 remain ignored; publication requires the separate acceptance below.
 
+## Live readout recording
+
+Source: [recorder](../../../src/nand2linux/tools/n2l_vga_record.py). It records
+the running board's 2400 text cells through the hardware
+[FRAME readout](../../src/nand2linux/hostbridge/HAS.md#bounded-vga-text-frame-streaming).
+It needs no guest helper and does not stop Linux. Unlike the fixed artifact
+above, each readout is one progressive pass, so it suits animation.
+
+`session --firmware FW --kernel IMAGE --dtb DTB [--program ELF --arguments A]
+[--interval S] [--quiet S] [--boot-seconds S] [--run-seconds S] [--yes]`
+without `--yes` prints the plan and opens no port. With it, it refuses like the
+[headless boot](../n2l-console/SPEC.md#headless-board-actions). It then runs
+the same DMA plan and Session, and records in two phases:
+
+- **boot.** Directly after its own DMA load (`observe_boot=False`, so the load
+  returns at CPU release instead of draining the boot log), while the Session is
+  `boot-pending` at 2 Mbaud, it claims the bridge. This is the only bridge
+  claim before a checked prompt, and only this explicit phase makes it.
+  It sends PING at CPU release and retries until the bridge answers. On the
+  board the PING sent at release is not answered (the cause was not
+  investigated) and the claim succeeds about 1.0 s after release, during the
+  early kernel boot, before the Linux VGA console takes over (about 1.5 s).
+  FRAME readouts then stream to the end of the boot. The splitter's console
+  bytes extend the Session's boot transcript. The phase ends once a prompt has
+  appeared at the start of a line, anywhere in that text, and the console has
+  then stayed quiet for `--quiet` seconds (default 2). Kernel messages such as
+  `random: crng init done` may follow the prompt. The recorder then
+  releases the token, and the ordinary post-DMA `sync_linux` proves the prompt.
+- **run** (with `--program`). The ELF is staged into the FPGA Inbox by checked
+  base64 shell lines, decoded and hashed on the guest, then checked by the
+  image's Run preparation (`n2l_build_run`). A bridge probe and an approved
+  foreground Run start it. The console's normal admission then lets the
+  recorder stream until the console text ends with the prompt and stays quiet
+  for `--quiet` seconds.
+  A final `sync_linux` proves the shell.
+
+Each readout starts at least `--interval` (default 0.1 s) after the previous
+one. A readout is 2740 wire bytes, about 14 ms at 2 Mbaud, so the default uses
+about 14 % of the wire and the console keeps the rest. Between readouts the
+recorder keeps draining console bytes. The board's 1024-byte console FIFO is
+finite (hostbridge HAS), so a much shorter interval can lose console bytes,
+which are counted. A lost readout (CRC or framing) is dropped and counted,
+never published. Twenty consecutive losses fault the run. Resync discards
+are counted too, because bytes discarded while hunting include console text.
+Each phase is bounded (`--boot-seconds`, `--run-seconds`).
+
+Output goes below `workdir/vga-record/<time>/`: `boot.jsonl` and `run.jsonl`
+(one object per complete readout, with index, host monotonic request/receive
+times, UTC time and the grid as hex), `boot-console.raw`, `run-console.raw`,
+raw RX/TX, events and `result.json`. The result records image hashes, frame,
+drop and resync counts, the claim and prompt times after DMA, and the font
+check.
+
+The bridge cannot read the font RAM or the registers. Rendering therefore
+assumes the
+[Linux driver's](../../../src/nand2linux/sw/linux/buildroot/package/n2l-vga-console/src/n2l_vga_con.c)
+loaded state: the kernel VGA8x16 font
+([reference source](../../showcase/nand2linux/linux-font-8x16.c), rows
+bit-reversed; `linux_software.font_reference`), color `0x70` and enable `1`.
+After the boot sync, `font_check` tests that assumption on the board. BusyBox
+`dd` on `/dev/mem` returns no bytes for this window, so four checked shell lines
+each read one 1 KiB quarter of the font RAM with 256 BusyBox `devmem` word
+reads and hash the printed words with `sha256sum`. The reference quarters are
+hashed in the same text form. Two more lines read CTRL and COLOR with `devmem`.
+The result records each quarter's board and reference hash and both registers.
+A mismatch, a wrong register or a run phase that did not end at the prompt
+sets `publishable: false` and the exit status 1; the recordings are still
+kept. Nothing is written to the VGA windows.
+
+`render FRAMES --out GIF [--start N] [--end N] [--speed X] [--min-delay MS]
+[--hold MS]` is offline and deterministic. It merges consecutive identical
+grids. Each distinct grid lasts until the next differing readout arrives, in
+real host receive time, divided by `--speed`. A grid whose scaled time is
+under `--min-delay` (default 20 ms, because browsers stretch shorter GIF
+delays) is skipped, and its time goes to the previous frame. Delays are
+rounded to 10 ms, and the final frame is held `--hold` ms. By default the GIF
+starts just before the first change from the initial screen. That initial
+screen is the readout before the Linux VGA console takes over, kept as one
+opening frame. Pixels come from `n2l_capture_media.indices` and `palette`
+(exact IRGB, no quantization). `verify_gif` decodes every frame and compares
+pixels and delays before anything is written. Any speed-up must appear in the
+caption.
+
+`transcript LEFT RIGHT` compares two boot transcripts from `Linux version` to
+the first line-start prompt, with CRs and printk timestamps removed. It
+exits 1 on any difference. A recorded boot compared with an unrecorded
+headless boot shows whether the readout lost or garbled console bytes.
+
+These are sequential memory readouts at host-chosen times. They are not raster
+captures, a measured display refresh, or photographs. A readout taken while
+Linux writes cells can mix old and new rows. This is real memory state, not a
+host overlay.
+
 ## Publication
 
 The [DevOps policy](../../bkm/bkm_devops.md#output-and-evidence) permits only
@@ -151,6 +245,18 @@ Captions explicitly say memory-derived digital reconstruction. The Linux README
 gallery changes only after these gates; webcam and UART-replay
 assets and their evidence are not relabelled as these captures.
 
+Live readout recordings publish only as the policy's
+`de2-115-boot.gif` and `de2-115-donut.gif`. They need a font check that
+matches the board (all four quarters, COLOR `0x70`, CTRL `1`) and no lost
+readout or resync byte in the rendered range. Each needs a caption that states
+real-time or speed-up playback and the progressive-readout limitation, and
+unchanged webcam stills (`de2-115-webcam-{boot,donut}.jpg`) taken while the
+matching readouts stayed identical. The sanitized `de2-115-vga-manifest.json`
+records source and image identities, capture UTC times, readout counts, the
+font and color check, the comparison with an unrecorded boot (transcript,
+kernel times, prompt time), render parameters and media hashes, without local
+paths. Frame logs and console transcripts stay in `workdir/`.
+
 ## Verification
 
 `python3 -B -Werror -m unittest src.nand2linux.tools.tests.test_vga_capture
@@ -168,3 +274,13 @@ all rows/bits, the bottom-right cell and all 16 IRGB foreground/background color
 high-bit masking, first-cell reuse and first-row reuse mutants are rejected.
 No target ELF is executed. Physical raster qualification and real
 final-image capture are separate acceptance gates, not inferred from these synthetic tests.
+
+`python3 -B -Werror -m unittest src.nand2linux.tools.tests.test_n2l_vga_record -v`
+drives the recorder against the progressive-memory fake bridge used by the
+FRAME stream tests. It covers boot-phase streaming until prompt and quiet with
+escaped console bytes kept complete, interval pacing, release, and explicit
+admission refusals (wrong mode, wrong baud, run without admission). It also
+covers grid merging with real intervals, speed scaling and short-frame folding,
+deterministic GIF bytes with exact decoded pixels and delays, frame-log
+round trip and refusals, the reference font bit order, and the transcript
+comparison with printk timestamps removed and a lost byte detected.

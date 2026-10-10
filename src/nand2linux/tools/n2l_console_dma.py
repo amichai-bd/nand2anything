@@ -207,8 +207,12 @@ class DmaPort:
         self.s.event('loader-baud', baud=baud)
 
 
-def execute(session, prepared, plan, *, confirmation, loader_ready):
-    """One explicit same-owner boot transaction; CPU entry is not Linux proof."""
+def execute(session, prepared, plan, *, confirmation, loader_ready, observe_boot=True):
+    """One explicit same-owner boot transaction; CPU entry is not Linux proof.
+
+    `observe_boot=False` (the VGA readout recorder only) returns directly after
+    CPU release, still boot-pending with an empty transcript, so the caller's
+    next operation reads the boot log as it arrives."""
     if not isinstance(prepared, Prepared) or not isinstance(plan, dict) or (
             confirmation != plan.get('confirmation') or loader_ready is not True or
             plan.get('op') not in ('dma-load', 'dma-probe')):
@@ -269,6 +273,8 @@ def execute(session, prepared, plan, *, confirmation, loader_ready):
         # bounded (COM requests 64 KiB and reports what it got), so an unread
         # boot log can lose its tail and the prompt.
         session._boot_transcript = bytearray()
+        if not observe_boot:
+            return dict(plan, **result, mode='boot-pending', entry_sent=True, boot_bytes=0, boot_prompt=None)
         prompt = session._boot_observe()
         boot_bytes = len(session._boot_transcript)
         session.event('dma-boot-drain', bytes=boot_bytes, prompt=prompt)

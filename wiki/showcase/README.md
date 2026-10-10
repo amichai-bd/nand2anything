@@ -5,9 +5,11 @@ destinations. The final gallery requires exactly one VGA
 screenshot (PNG) and one GIF per project, with no SVG images. Missing assets
 are labelled pending; this policy does not fabricate a fifth card's images.
 [Doom's PNG/GIF entry](doom/README.md) is reconstructed from
-coherent physical framebuffer readback. [Linux](nand2linux/README.md) uses actual
-character/font-memory samples: sequential memory-derived digital reconstruction,
-not an atomic raster or photograph. Its webcam still and UART replay are separately labelled.
+coherent physical framebuffer readback. [Linux](nand2linux/README.md) leads with
+real-time GIFs of its DE2-115 boot and donut demo, read live from VGA text memory
+by the hardware bridge and checked against webcam photographs. Its earlier
+DE10-Lite character/font-memory samples, webcam still and UART replay remain,
+separately labelled.
 [Tetris simulation stills and sampled GIF](tetris/README.md) replace the
 nand2tetris gallery placeholders with labelled **emulator simulation** media;
 the SVG/PNG/GIF placeholders remain documentation assets. [nand2mario simulation stills and sampled GIFs](nand2mario/README.md)
@@ -26,7 +28,7 @@ shows the physical monitor and board; it is not decoded framebuffer data.
 | nand2tetris | [SVG](nand2tetris-placeholder.svg), [PNG](nand2tetris-placeholder.png), [GIF](nand2tetris-placeholder.gif) placeholders remain documentation; real media is the [emulator simulation stills and sampled GIF](tetris/README.md) | [Simulation provenance](tetris/README.md#provenance); [historical physical webcam photograph](tetris/README.md#historical-webcam-photograph); [DE2-115 webcam photograph tracked in #230](tetris/README.md#de2-115-webcam-photograph-tracked-in-230) |
 | nand2mario | [SVG](nand2mario-placeholder.svg), [PNG](nand2mario-placeholder.png), [GIF](nand2mario-placeholder.gif) placeholders remain documentation; real media is the [Verilator simulation stills and sampled GIFs](nand2mario/README.md) | Pending (#356): verified physical still and sampled GIF |
 | nand2doom | [Three physical framebuffer PNGs and sampled GIF](doom/README.md), plus a separately labelled [webcam photograph](doom/README.md#webcam-photograph); [SVG](nand2doom-placeholder.svg) remains a placeholder | [Framebuffer provenance](doom/README.md#provenance), [webcam provenance](doom/webcam-provenance.json) |
-| nand2linux | [Actual character/font-memory PNG and sampled GIF](nand2linux/README.md), plus a separately labelled webcam still and UART replay | [Digital capture provenance](nand2linux/linux-vga-text-provenance.json) |
+| nand2linux | [DE2-115 boot and donut GIFs read live from VGA text memory](nand2linux/README.md#live-vga-text-readouts-on-the-de2-115) with two matching webcam photographs; earlier DE10-Lite character/font-memory PNG and sampled GIF, webcam still and UART replay | [DE2-115 readout manifest](nand2linux/de2-115-vga-manifest.json); [DE10-Lite capture provenance](nand2linux/linux-vga-text-provenance.json) |
 | nand2fabric | No screenshot or GIF; no mesh display implemented | [Mesh architecture owner](../src/nand2fabric/README.md) must define demonstration content and assign capture work before acquisition |
 
 Gallery placement is not evidence
@@ -79,13 +81,15 @@ at most 384 KiB (324,257 bytes). Both sets preserve historical README references
 and fresh source attribution; this grants no general dated-media exception.
 It additionally permits only the `doom/webcam-vga.png` photograph
 and its provenance, under the separate authorization and limits documented there.
-For Linux it permits only `nand2linux/linux-vga-camera-004.png` and
-`nand2linux/nand2linux-uart-replay.gif`, with sanitized provenance and the DejaVu
-notice. The [Linux entry](nand2linux/README.md) binds exact bytes, captions and
+For Linux it permits only `nand2linux/linux-vga-camera-004.png`,
+`nand2linux/nand2linux-uart-replay.gif` and the two DE2-115 webcam stills
+`nand2linux/de2-115-webcam-boot.jpg` and `nand2linux/de2-115-webcam-donut.jpg`,
+with sanitized provenance and the DejaVu notice. The [Linux entry](nand2linux/README.md) binds exact bytes, captions and
 limits. No replay PNG/contact sheet/raw UART log is promoted by this exception.
 The [capture publication contract](../tools/n2l-capture/SPEC.md#publication)
-and the owning DevOps policy permit the current Linux digital PNG/GIF, sanitized
-provenance and applicable font source/license notices.
+and the owning DevOps policy permit the Linux digital PNG/GIF, the DE2-115
+readout GIFs, their two webcam stills, sanitized provenance and manifest, and
+the applicable font source/license notices.
 Raw dumps, logs and temporary renders stay under ignored `workdir/`.
 The [root layout](../project/root-layout.md) records the same narrow exception.
 Other actual captures need a DevOps policy change and asset notices first.
