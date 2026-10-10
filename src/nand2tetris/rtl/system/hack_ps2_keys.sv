@@ -24,24 +24,17 @@ module hack_ps2_keys #(
     output logic       inject_ready_o,
     output logic [7:0] key_code_o
 );
+    import hack_system_pkg::*;
+
     localparam logic [7:0] SCAN_BREAK = 8'hF0;
     localparam logic [7:0] SCAN_EXTENDED = 8'hE0;
     localparam logic [7:0] SCAN_SHIFT_LEFT = 8'h12;
     localparam logic [7:0] SCAN_SHIFT_RIGHT = 8'h59;
 
-    typedef struct packed {
-        logic       break_pending;
-        logic       extended_pending;
-        logic       shift_left;
-        logic       shift_right;
-        logic       held_extended;
-        logic [7:0] held_scan;
-    } decoder_t;
+    localparam ps2_keys_decoder_t DECODER_RESET = '{default: '0};
 
-    localparam decoder_t DECODER_RESET = '{default: '0};
-
-    decoder_t   q;
-    decoder_t   d;
+    ps2_keys_decoder_t q;
+    ps2_keys_decoder_t d;
     logic       rx_valid;
     logic [7:0] rx_byte;
     logic       parity_error;

@@ -108,14 +108,6 @@ TYPEDEF_INVENTORY: dict[str, tuple[str, ...]] = {
         't_pipe_bus',
     ),
     'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv': ('t_entry',),
-    # nand2playground
-    'src/nand2playground/rtl/c2c/n2p_c2c_link.sv': ('tx_state_t',),
-    'src/nand2playground/rtl/c2c/n2p_c2c_node.sv': ('state_t',),
-    'src/nand2playground/rtl/dma/n2p_dma.sv': ('t_rx_phase', 't_eng_phase', 't_tx_phase', 't_state'),
-    # nand2tetris
-    'src/nand2tetris/rtl/system/hack_computer.sv': ('read_source_t',),
-    'src/nand2tetris/rtl/system/hack_ps2_keys.sv': ('decoder_t',),
-    'src/nand2tetris/rtl/system/hack_uart_bridge.sv': ('state_t', 'bridge_t'),
 }
 
 # Rules, in report order. Each maps to one owner-visible sentence.

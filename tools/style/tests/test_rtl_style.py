@@ -169,8 +169,8 @@ class ProductRuleTests(unittest.TestCase):
             'common': {'files': 5, 'typedefs': 9},
             'nand2doom': {'files': 19, 'typedefs': 43},
             'nand2linux': {'files': 2, 'typedefs': 9},
-            'nand2playground': {'files': 3, 'typedefs': 6},
-            'nand2tetris': {'files': 3, 'typedefs': 4},
+            # nand2playground and nand2tetris: none left (#274: types moved into
+            # n2p_c2c_pkg, n2p_c2c_types_pkg, n2p_dma_pkg and hack_system_pkg).
         })
 
     def test_typedef_inventory_entries_are_live(self):

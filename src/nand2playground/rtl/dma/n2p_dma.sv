@@ -44,87 +44,38 @@ module n2p_dma #(
     localparam logic [7:0] RSP_DATA = 8'h44;
     localparam logic [7:0] RSP_VERIFY = 8'h76;
 
-    typedef enum logic [3:0] {
-        RX_OP, RX_SEQ, RX_ADDR, RX_LEN, RX_DATA, RX_EXPECT, RX_CRC
-    } t_rx_phase;
-    typedef enum logic [3:0] {
-        ENG_IDLE, ENG_W_RAM, ENG_W_CAPTURE, ENG_W_REQ, ENG_W_WAIT,
-        ENG_R_REQ, ENG_R_WAIT, ENG_V_REQ, ENG_V_WAIT, ENG_V_BYTES
-    } t_eng_phase;
-    typedef enum logic [3:0] {
-        TX_IDLE, TX_INIT_COUNT, TX_ACK_SEQ, TX_ACK_CREDIT,
-        TX_R_SEQ, TX_R_LEN0, TX_R_LEN1, TX_R_DATA,
-        TX_R_CRC0, TX_R_CRC1, TX_R_CRC2, TX_R_CRC3, TX_V_BYTES
-    } t_tx_phase;
+    // Per-slot state: its widths follow SLOT_COUNT, so it stays outside the
+    // packaged dma_state_t. Every field resets to zero except slot_free.
+    logic [SLOT_W-1:0] rx_slot_q;
+    logic [SLOT_W-1:0] rx_slot_d;
+    logic [SLOT_COUNT-1:0] slot_free_q;
+    logic [SLOT_COUNT-1:0] slot_free_d;
+    logic [SLOT_COUNT-1:0] slot_pending_q;
+    logic [SLOT_COUNT-1:0] slot_pending_d;
+    logic [SLOT_COUNT-1:0] reply_pending_q;
+    logic [SLOT_COUNT-1:0] reply_pending_d;
+    logic [SLOT_COUNT-1:0] reply_nak_q;
+    logic [SLOT_COUNT-1:0] reply_nak_d;
+    logic [SLOT_COUNT-1:0][7:0] slot_seq_q;
+    logic [SLOT_COUNT-1:0][7:0] slot_seq_d;
+    logic [SLOT_COUNT-1:0][25:0] slot_addr_q;
+    logic [SLOT_COUNT-1:0][25:0] slot_addr_d;
+    logic [SLOT_W-1:0] alloc_slot_q;
+    logic [SLOT_W-1:0] alloc_slot_d;
+    logic [SLOT_W-1:0] commit_slot_q;
+    logic [SLOT_W-1:0] commit_slot_d;
+    logic [SLOT_W-1:0] reply_slot_q;
+    logic [SLOT_W-1:0] reply_slot_d;
+    logic [SLOT_W-1:0] eng_slot_q;
+    logic [SLOT_W-1:0] eng_slot_d;
+    logic [SLOT_W-1:0] tx_reply_slot_q;
+    logic [SLOT_W-1:0] tx_reply_slot_d;
 
-    typedef struct packed {
-        t_rx_phase rx_phase;
-        logic rx_is_write;
-        logic rx_is_verify;
-        logic [SLOT_W-1:0] rx_slot;
-        logic [7:0] rx_seq;
-        logic [31:0] rx_addr;
-        logic [15:0] rx_len;
-        logic [31:0] rx_verify_len;
-        logic [127:0] rx_verify_expected;
-        logic [8:0] rx_count;
-        logic [2:0] rx_field;
-        logic [31:0] rx_crc;
-        logic [31:0] rx_expected;
-        logic [7:0] next_write_seq;
-        logic [SLOT_COUNT-1:0] slot_free;
-        logic [SLOT_COUNT-1:0] slot_pending;
-        logic [SLOT_COUNT-1:0] reply_pending;
-        logic [SLOT_COUNT-1:0] reply_nak;
-        logic [SLOT_COUNT-1:0][7:0] slot_seq;
-        logic [SLOT_COUNT-1:0][25:0] slot_addr;
-        logic [SLOT_W-1:0] alloc_slot;
-        logic [SLOT_W-1:0] commit_slot;
-        logic [SLOT_W-1:0] reply_slot;
-        t_eng_phase eng_phase;
-        logic [SLOT_W-1:0] eng_slot;
-        logic [8:0] eng_index;
-        logic [127:0] eng_line;
-        logic eng_saw_busy;
-        logic [31:0] committed_frames;
-        logic [31:0] line_writes;
-        logic [31:0] line_reads;
-        logic [31:0] wait_cycles;
-        logic read_pending;
-        logic read_active;
-        logic [7:0] read_seq;
-        logic [25:0] read_addr;
-        logic [15:0] read_len;
-        logic [15:0] read_sent;
-        logic read_line_valid;
-        logic [127:0] read_line;
-        logic [31:0] read_crc;
-        logic verify_pending;
-        logic verify_active;
-        logic verify_reply;
-        logic verified;
-        logic [7:0] verify_seq;
-        logic [25:0] verify_addr;
-        logic [31:0] verify_len;
-        logic [31:0] verify_scanned;
-        logic [31:0] verify_epoch;
-        logic [127:0] verify_expected;
-        logic [127:0] verify_digest;
-        logic [127:0] verify_line;
-        logic [3:0] verify_byte;
-        logic [4:0] verify_tx_index;
-        logic [31:0] verify_tx_crc;
-        t_tx_phase tx_phase;
-        logic [SLOT_W-1:0] tx_reply_slot;
-        logic [15:0] tx_gap;
-        logic announced;
-        logic fault;
-    } t_state;
-
-    localparam t_state RESET_STATE = '{rx_phase:RX_OP, eng_phase:ENG_IDLE,
-        tx_phase:TX_IDLE, slot_free:{SLOT_COUNT{1'b1}}, default:'0};
-    t_state state_q;
-    t_state state_d;
+    localparam dma_state_t RESET_STATE = '{rx_phase:RX_OP, eng_phase:ENG_IDLE,
+        tx_phase:TX_IDLE, default:'0};
+    localparam logic [SLOT_COUNT-1:0] SLOT_FREE_RESET = {SLOT_COUNT{1'b1}};
+    dma_state_t state_q;
+    dma_state_t state_d;
     logic [SLOT_W+7:0] ram_write_address;
     logic [SLOT_W+7:0] ram_read_address;
     logic [7:0] ram_read_data;
@@ -144,8 +95,8 @@ module n2p_dma #(
         ((SLOT_COUNT & (SLOT_COUNT-1)) == 0),
         "n2p_dma SLOT_COUNT must be a power of two in [2,32]")
 
-    assign ram_write_address = {state_q.rx_slot, state_q.rx_count[7:0]};
-    assign ram_read_address = {state_q.eng_slot, state_q.eng_index[7:0]};
+    assign ram_write_address = {rx_slot_q, state_q.rx_count[7:0]};
+    assign ram_read_address = {eng_slot_q, state_q.eng_index[7:0]};
     assign ram_write_enable = rx_valid && !state_q.fault &&
                               state_q.rx_phase == RX_DATA && state_q.rx_is_write;
     n2a_sdp_ram #(.DATA_WIDTH(8), .DEPTH(SLOT_COUNT*FRAME_BYTES),
@@ -179,7 +130,7 @@ module n2p_dma #(
                            state_q.eng_phase == ENG_R_REQ || state_q.eng_phase == ENG_V_REQ;
     assign request_write = state_q.eng_phase == ENG_W_REQ;
     assign request_address = request_write ?
-        state_q.slot_addr[state_q.eng_slot] + 26'(state_q.eng_index - 9'(LINE_BYTES)) :
+        slot_addr_q[eng_slot_q] + 26'(state_q.eng_index - 9'(LINE_BYTES)) :
         state_q.eng_phase == ENG_R_REQ ? state_q.read_addr + 26'(state_q.read_sent) :
         state_q.verify_addr + 26'(state_q.verify_scanned);
     assign request_data = state_q.eng_line;
@@ -206,6 +157,18 @@ module n2p_dma #(
 
     always_comb begin
         state_d = state_q;
+        rx_slot_d = rx_slot_q;
+        slot_free_d = slot_free_q;
+        slot_pending_d = slot_pending_q;
+        reply_pending_d = reply_pending_q;
+        reply_nak_d = reply_nak_q;
+        slot_seq_d = slot_seq_q;
+        slot_addr_d = slot_addr_q;
+        alloc_slot_d = alloc_slot_q;
+        commit_slot_d = commit_slot_q;
+        reply_slot_d = reply_slot_q;
+        eng_slot_d = eng_slot_q;
+        tx_reply_slot_d = tx_reply_slot_q;
         tx_next_valid = 1'b0;
         tx_next_byte = 8'b0;
 
@@ -216,23 +179,23 @@ module n2p_dma #(
             case (state_q.rx_phase)
                 RX_OP: begin
                     if (rx_byte == CMD_WRITE &&
-                        state_q.slot_free[state_q.alloc_slot] &&
-                        !state_q.reply_pending[state_q.alloc_slot] &&
+                        slot_free_q[alloc_slot_q] &&
+                        !reply_pending_q[alloc_slot_q] &&
                         !state_q.read_active && !state_q.read_pending &&
                         !state_q.verify_active) begin
                         state_d.rx_is_write = 1'b1;
                         state_d.rx_is_verify = 1'b0;
                         state_d.verified = 1'b0;
-                        state_d.rx_slot = state_q.alloc_slot;
-                        state_d.alloc_slot = state_q.alloc_slot + SLOT_W'(1);
-                        state_d.slot_free[state_d.rx_slot] = 1'b0;
-                        state_d.reply_nak[state_d.rx_slot] = 1'b0;
+                        rx_slot_d = alloc_slot_q;
+                        alloc_slot_d = alloc_slot_q + SLOT_W'(1);
+                        slot_free_d[rx_slot_d] = 1'b0;
+                        reply_nak_d[rx_slot_d] = 1'b0;
                         state_d.rx_phase = RX_SEQ;
                         state_d.rx_crc = 32'hffffffff;
                         state_d.rx_addr = 0;
                     end else if (rx_byte == CMD_READ && !state_q.read_active &&
-                                 !state_q.read_pending && state_q.slot_free == {SLOT_COUNT{1'b1}} &&
-                                 state_q.slot_pending == 0 && state_q.reply_pending == 0 &&
+                                 !state_q.read_pending && slot_free_q == {SLOT_COUNT{1'b1}} &&
+                                 slot_pending_q == 0 && reply_pending_q == 0 &&
                                  !state_q.verify_active) begin
                         state_d.rx_is_write = 1'b0;
                         state_d.rx_is_verify = 1'b0;
@@ -240,8 +203,8 @@ module n2p_dma #(
                         state_d.rx_crc = 32'hffffffff;
                         state_d.rx_addr = 0;
                     end else if (rx_byte == CMD_VERIFY && !state_q.read_active &&
-                                 !state_q.read_pending && state_q.slot_free == {SLOT_COUNT{1'b1}} &&
-                                 state_q.slot_pending == 0 && state_q.reply_pending == 0 &&
+                                 !state_q.read_pending && slot_free_q == {SLOT_COUNT{1'b1}} &&
+                                 slot_pending_q == 0 && reply_pending_q == 0 &&
                                  !state_q.verify_active) begin
                         state_d.rx_is_write = 1'b0;
                         state_d.rx_is_verify = 1'b1;
@@ -299,14 +262,14 @@ module n2p_dma #(
                     if (state_q.rx_field == 3) begin
                         state_d.rx_phase = RX_OP;
                         if (state_q.rx_is_write) begin
-                            state_d.slot_seq[state_q.rx_slot] = state_q.rx_seq;
+                            slot_seq_d[rx_slot_q] = state_q.rx_seq;
                             state_d.next_write_seq = state_q.next_write_seq + 8'd1;
                             if ((received_crc == ~state_q.rx_crc) && write_address_ok) begin
-                                state_d.slot_addr[state_q.rx_slot] = state_q.rx_addr[25:0];
-                                state_d.slot_pending[state_q.rx_slot] = 1'b1;
+                                slot_addr_d[rx_slot_q] = state_q.rx_addr[25:0];
+                                slot_pending_d[rx_slot_q] = 1'b1;
                             end else begin
-                                state_d.reply_nak[state_q.rx_slot] = 1'b1;
-                                state_d.slot_pending[state_q.rx_slot] = 1'b1;
+                                reply_nak_d[rx_slot_q] = 1'b1;
+                                slot_pending_d[rx_slot_q] = 1'b1;
                             end
                         end else if (state_q.rx_is_verify &&
                                      received_crc == ~state_q.rx_crc && verify_address_ok) begin
@@ -338,13 +301,13 @@ module n2p_dma #(
 
         case (state_q.eng_phase)
             ENG_IDLE: begin
-                if (state_q.slot_pending[state_q.commit_slot]) begin
-                    state_d.eng_slot = state_q.commit_slot;
-                    state_d.slot_pending[state_d.eng_slot] = 1'b0;
-                    state_d.commit_slot = state_q.commit_slot + SLOT_W'(1);
-                    if (state_q.reply_nak[state_d.eng_slot]) begin
-                        state_d.slot_free[state_d.eng_slot] = 1'b1;
-                        state_d.reply_pending[state_d.eng_slot] = 1'b1;
+                if (slot_pending_q[commit_slot_q]) begin
+                    eng_slot_d = commit_slot_q;
+                    slot_pending_d[eng_slot_d] = 1'b0;
+                    commit_slot_d = commit_slot_q + SLOT_W'(1);
+                    if (reply_nak_q[eng_slot_d]) begin
+                        slot_free_d[eng_slot_d] = 1'b1;
+                        reply_pending_d[eng_slot_d] = 1'b1;
                     end else begin
                         state_d.eng_index = 0;
                         state_d.eng_line = 0;
@@ -376,9 +339,9 @@ module n2p_dma #(
                 if (!sdram_idle) state_d.eng_saw_busy = 1'b1;
                 if (state_q.eng_saw_busy && sdram_idle) begin
                     if (state_q.eng_index == 9'(FRAME_BYTES)) begin
-                        state_d.slot_free[state_q.eng_slot] = 1'b1;
-                        state_d.reply_nak[state_q.eng_slot] = 1'b0;
-                        state_d.reply_pending[state_q.eng_slot] = 1'b1;
+                        slot_free_d[eng_slot_q] = 1'b1;
+                        reply_nak_d[eng_slot_q] = 1'b0;
+                        reply_pending_d[eng_slot_q] = 1'b1;
                         state_d.committed_frames = state_q.committed_frames + 32'd1;
                         state_d.eng_phase = ENG_IDLE;
                     end else begin
@@ -435,10 +398,10 @@ module n2p_dma #(
                         tx_next_valid = 1'b1;
                         tx_next_byte = RSP_CREDIT;
                         state_d.tx_phase = TX_INIT_COUNT;
-                    end else if (state_q.reply_pending[state_q.reply_slot]) begin
-                        state_d.tx_reply_slot = state_q.reply_slot;
+                    end else if (reply_pending_q[reply_slot_q]) begin
+                        tx_reply_slot_d = reply_slot_q;
                         tx_next_valid = 1'b1;
-                        tx_next_byte = state_q.reply_nak[state_d.tx_reply_slot] ? RSP_NAK : RSP_ACK;
+                        tx_next_byte = reply_nak_q[tx_reply_slot_d] ? RSP_NAK : RSP_ACK;
                         state_d.tx_phase = TX_ACK_SEQ;
                     end else if (state_q.read_active && state_q.read_sent == 0) begin
                         tx_next_valid = 1'b1;
@@ -460,14 +423,14 @@ module n2p_dma #(
                 end
                 TX_ACK_SEQ: begin
                     tx_next_valid = 1'b1;
-                    tx_next_byte = state_q.slot_seq[state_q.tx_reply_slot];
+                    tx_next_byte = slot_seq_q[tx_reply_slot_q];
                     state_d.tx_phase = TX_ACK_CREDIT;
                 end
                 TX_ACK_CREDIT: begin
                     tx_next_valid = 1'b1;
                     tx_next_byte = 8'd1;
-                    state_d.reply_pending[state_q.tx_reply_slot] = 1'b0;
-                    state_d.reply_slot = state_q.reply_slot + SLOT_W'(1);
+                    reply_pending_d[tx_reply_slot_q] = 1'b0;
+                    reply_slot_d = reply_slot_q + SLOT_W'(1);
                     state_d.tx_phase = TX_IDLE;
                 end
                 TX_R_SEQ: begin
@@ -543,4 +506,16 @@ module n2p_dma #(
     end
 
     `N2A_DFF_RST_VAL(state_q, state_d, clk, rst, RESET_STATE)
+    `N2A_DFF_RST(rx_slot_q, rx_slot_d, clk, rst)
+    `N2A_DFF_RST_VAL(slot_free_q, slot_free_d, clk, rst, SLOT_FREE_RESET)
+    `N2A_DFF_RST(slot_pending_q, slot_pending_d, clk, rst)
+    `N2A_DFF_RST(reply_pending_q, reply_pending_d, clk, rst)
+    `N2A_DFF_RST(reply_nak_q, reply_nak_d, clk, rst)
+    `N2A_DFF_RST(slot_seq_q, slot_seq_d, clk, rst)
+    `N2A_DFF_RST(slot_addr_q, slot_addr_d, clk, rst)
+    `N2A_DFF_RST(alloc_slot_q, alloc_slot_d, clk, rst)
+    `N2A_DFF_RST(commit_slot_q, commit_slot_d, clk, rst)
+    `N2A_DFF_RST(reply_slot_q, reply_slot_d, clk, rst)
+    `N2A_DFF_RST(eng_slot_q, eng_slot_d, clk, rst)
+    `N2A_DFF_RST(tx_reply_slot_q, tx_reply_slot_d, clk, rst)
 endmodule

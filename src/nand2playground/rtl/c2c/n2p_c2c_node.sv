@@ -42,25 +42,6 @@ module n2p_c2c_node #(
     localparam logic PORT_UART = 1'b0;
     localparam logic PORT_C2C = 1'b1;
 
-    typedef enum logic [3:0] {
-        E_IDLE,
-        E_COUNT,
-        E_ADDR0,
-        E_ADDR1,
-        E_DECODE,
-        E_DRAIN,
-        E_RESP,
-        E_WRITE,
-        E_RD_STATUS,
-        E_RD_ISSUE,
-        E_RD_LATCH,
-        E_RD_SEND,
-        E_F_HDR,
-        E_F_DATA,
-        E_F_STATUS,
-        E_F_RDATA
-    } state_t;
-
     `N2A_ASSERT_PARAM(g_invalid_mem_words,
         (MEM_WORDS >= 256) && (MEM_WORDS <= 65536) &&
         ((MEM_WORDS & (MEM_WORDS - 1)) == 0),
@@ -86,7 +67,7 @@ module n2p_c2c_node #(
     logic [7:0] out_byte;
 
     // Engine state.
-    state_t       state_q, state_d;
+    node_state_t  state_q, state_d;
     logic         src_q, src_d;
     logic [7:0]   cmd_q, cmd_d;
     logic [7:0]   count_m1_q, count_m1_d;

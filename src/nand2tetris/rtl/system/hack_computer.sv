@@ -65,15 +65,11 @@ module hack_computer #(
     output logic        dbg_tx_ready_o,
     output logic [14:0] pc_o
 );
+    import hack_system_pkg::*;
+
     localparam logic [12:0] IO_KBD = 13'd0;
     localparam logic [12:0] IO_UART_TX = 13'd1;
     localparam logic [12:0] IO_FRAME = 13'd2;
-
-    typedef enum logic [1:0] {
-        SOURCE_RAM,
-        SOURCE_SCREEN,
-        SOURCE_IO
-    } read_source_t;
 
     // Instruction phase.
     logic        phase_q;
@@ -121,8 +117,8 @@ module hack_computer #(
     logic [15:0]  screen_read_data;
     logic [15:0]  io_read_value;
     logic [15:0]  io_read_q;
-    read_source_t read_source;
-    read_source_t read_source_q;
+    computer_read_source_t read_source;
+    computer_read_source_t read_source_q;
     logic [15:0]  read_data;
 
     // Peripherals.

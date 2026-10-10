@@ -144,6 +144,7 @@
       "top": "n2p_c2c_link_fixture",
       "sources": [
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/nand2playground/rtl/c2c/n2p_c2c_types_pkg.sv",
         "src/nand2playground/rtl/c2c/n2p_c2c_link.sv",
         "src/nand2playground/dv/c2c/n2p_c2c_wires.sv",
         "src/nand2playground/dv/c2c/n2p_c2c_link_fixture.sv"
@@ -166,6 +167,7 @@
         "src/common/rtl/n2a_uart_rx.sv",
         "src/common/rtl/n2a_uart_tx.sv",
         "src/common/rtl/n2a_sync_ram.sv",
+        "src/nand2playground/rtl/c2c/n2p_c2c_types_pkg.sv",
         "src/nand2playground/rtl/c2c/n2p_c2c_pkg.sv",
         "src/nand2playground/rtl/c2c/n2p_c2c_link.sv",
         "src/nand2playground/rtl/c2c/n2p_c2c_node.sv",
