@@ -121,7 +121,10 @@ execute blocks own decode and sequential writeback.
 `machine_cycle_enable_i` from the accepted timebase. Reset enters PC=$0100
 with the DMG ABC post-boot registers (Pan Docs): AF=$01B0, BC=$0013,
 DE=$00D8, HL=$014D, SP=$FFFE, IME zero. No boot ROM is required; these are
-the values the DMG boot ROM hands over (Mooneye `boot_regs-dmgABC`). The CPU
+the values the DMG boot ROM hands over (Mooneye `boot_regs-dmgABC`). On hardware F's H and C
+flags depend on the header checksum byte ($014D): the boot ROM leaves F=$80 when
+it is $00 and F=$B0 otherwise. The fixed $B0 is right for every cartridge with a
+nonzero header checksum, which covers the pinned games and the Mooneye ROMs. The CPU
 supports all 245 legal base opcodes and all 256 CB opcodes. The eleven illegal
 base opcodes enter a persistent `locked_o` state without retirement until reset.
 
