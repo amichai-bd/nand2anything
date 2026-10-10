@@ -17,7 +17,7 @@ PINS = {
     'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'e614bd2c660a1541c2877862204282b06f1d26d5253e5c917a9d02f4a53a77e2',
     'src/nand2linux/dv/memory/n2l_sdram_model.sv': '3a4078bb5841847c3d6b90f60e7f6f2bee0ccdef2a7f9d6aed47037e1156da4b',
     'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '569034f077e3cde4a26217532a90844124bfb232def4f261ded3adde95ac80d3',
-    'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
+    'src/common/rtl/macros.vh': '6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd',
     'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',
 }
 

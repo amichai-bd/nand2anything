@@ -997,7 +997,9 @@ module n2l_soc #(
     assign boot_view_d = {mux_dma_fault, mux_dma_drained && candidate_boundary_drained, mux_cpu_run};
     generate
         if (SDRAM_FAST) begin : g_boot_view
-            `N2A_DFF_ARST_EN(xdom_boot_view, boot_view_d, clk_mc, memory_last, rst, '0)
+            // CPU-registered at the common edge (memory_last), so CPU consumers
+            // start from a CPU25 flop rather than an MC50 one.
+            `N2A_DFF_ARST_EN(xdom_boot_view, boot_view_d, clk, memory_last, rst, '0)
             assign boot_cpu_run = xdom_boot_view[0] && !warm_rst;
             assign boot_dma_drained = xdom_boot_view[1] && boot_mailbox_idle;
             assign boot_dma_fault = xdom_boot_view[2];

@@ -48,9 +48,11 @@ async def exercise_owner(d, negative=False):
                     done.append(tick);write_active=False
                 if mc and pending_read is not None:
                     assert not row['boundary_drained'] and not row['drained'],('read-held-occupancy-missing',row)
-                take=bool(row['physical_valid'] and int(d.backend_ready.value) and not row['quiesce'])
+                # The controller takes the registered handoff snapshot at its first
+                # ready edge after the MC handoff (any controller edge); a request
+                # already handed off still issues under quiesce.
+                take=bool(row['physical_valid'] and int(d.backend_ready.value))
                 if take:
-                    assert mc,('off-MC-physical-take',row)
                     packet=(row['physical_write'],row['physical_address'],row['physical_data'],row['physical_mask'])
                     expected=packets[len(physical)] if not fresh_epoch else packets[0]
                     assert packet==expected,('DMA-payload-order',packet,expected)

@@ -635,7 +635,8 @@ capture. Same-edge IDLE/COMPLETE capture overrides emit ACTIVATE and its new
 row/bank; write PRECHARGE capture preserves the visible NOP bank update.
 WRITE beats use the already accepted controller payload. The original state
 capture, command timestamps, refresh/REINIT priorities and generic nonFAST
-decode remain equivalent; no request snapshot or additional FF is introduced.
+decode remain equivalent; the pin factoring itself adds no FF. The MC50 request
+snapshot that feeds it is owned by the MC-to-controller boundary below.
 For physical READ launch C0, the device accepts at C0+7 ns; CL2 beat0 launches
 at C0+17 ns. The selected input capture is C0+30 ns (CL+1), with subsequent
 beats at +40/+50/+60 ns and line transfers at +40/+50/+60/+70 ns.
@@ -685,9 +686,11 @@ source/evidence is a comparison, not MC50 deployment. The smallest candidate
 [`n2l_mc_sdram_crossing`](../../../../src/nand2linux/rtl/ls/n2l_mc_sdram_crossing.sv)
 adds an aligned physical take and301 register bits:130 pulse/payload accumulator,
 165 aligned response/status view, one read-owner check and five phase bits.
-It adds no request snapshot or arbitration stage. The existing one MC arbitration
-stage costs20ns. Aligned engine IDLE publication is
-`ctrl_idle && !physical_take`; cache/owner drain includes boundary read/pulse/held
+It holds one MC50 request register: the controller takes the handed-off snapshot
+at its next ready edge (one 10 ns controller cycle after the MC decision) and a
+sequence bit makes each take unique. The existing one MC arbitration stage costs
+20ns. Aligned engine IDLE publication is `ctrl_idle` with no pending handed-off
+request; cache/owner drain includes boundary request/read/pulse/held
 engine occupancy, so a just accepted write cannot complete on stale idle.
 Backend drain and operational IDLE are distinct. Only the backend-empty term
 of `drained` admits `held.idle || ctrl_parked_empty`. The controller's
@@ -1827,8 +1830,7 @@ read waits for its completion in this implementation. This avoids an extra
 in-flight forwarding data record.
 
 The cache crossing publishes its existing response record on CPU25 at the
-same prequalified common edge; the nonresponse credit/status/PMON bank remains
-MC50. This replaces response register ownership without adding a stage or
+same prequalified common edge, and its credit/status/PMON bank is CPU25 as well. This replaces response register ownership without adding a stage or
 changing CPU response latency. The [clock owner](memory-clock-domain.md#cpu-response-bank-ownership)
 defines registered functional reset, pending/live selection and mandatory
 CPU-to-MC old-valid hold and MC-to-CPU capture timing. Default constraints and

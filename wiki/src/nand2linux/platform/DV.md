@@ -3938,8 +3938,14 @@ physical CPU register for timing exceptions.
 The [controlling target](memory-clock-domain.md#mc50-feasibility) is
 CPU/cache/TQ25, MC/owner50, controller/IO/device100. The first public-port
 composition uses existing MC/crossing RTL, one MC arbitration register stage,
-a related2:1 phase predictor, and the new controller-return accumulator/held
-view. It has no request snapshot. The HDL common schedule drives all clocks;
+a related2:1 phase predictor, the MC50 request register and the new
+controller-return accumulator/held view. Its oracle requires every physical
+take to follow exactly one earlier MC handoff, occur at the first ready
+controller edge after it, and carry the handed-off packet. The
+`n2l_mc50_phase_negative` mutant drives the controller from the live,
+unregistered request and must be rejected as an early, unhanded or repeated
+take. The owner fixture accepts a take on any controller edge and lets a
+handed-off request issue under quiesce. The HDL common schedule drives all clocks;
 Python launches complete virtual CPU fields at rising+1ps, holds a full CPU
 period, and samples one ps before each controller edge. The backend launches
 abstract registered controller outputs at its prior edge+1ps. Neither model

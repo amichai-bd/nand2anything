@@ -84,9 +84,11 @@ async def run(d, cold=False, phase_negative=False):
                 completion_check(row,read_owed)
                 if cpu and row['dma_resp_valid']:
                     responses.append((epoch,tick,row['dma_resp_data']));read_owed=False
-                take=row['observe_physical_valid']and row['observe_physical_ready']and not row['observe_mem_quiesce']
+                # The controller takes the MC50 handoff snapshot at its first ready
+                # edge after the handoff (any controller edge); a request handed off
+                # before quiesce still issues.
+                take=row['observe_physical_valid']and row['observe_physical_ready']
                 if take:
-                    assert mc,('off-MC-physical-take',row)
                     packet=(row['observe_physical_write'],row['observe_physical_address'],row['observe_physical_data'],row['observe_physical_mask'])
                     if not row['cpu_run'] and packet[0]:assert packet==(1,0,LINE,0xffff),('wrong-held-DMA-write',row)
                     physical.append((epoch,tick,packet,row['cpu_run']))

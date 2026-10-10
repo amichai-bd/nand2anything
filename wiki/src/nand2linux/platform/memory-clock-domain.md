@@ -39,14 +39,29 @@ now costs20ns. Queue depths, IDs, posted ordering, same-line forwarding and
 preinitialization logical admission remain unchanged.
 
 The candidate [`n2l_mc_sdram_crossing`](../../../../src/nand2linux/rtl/ls/n2l_mc_sdram_crossing.sv)
-qualifies a physical request only at the MC/controller common edge. The MC and
-controller sample the same pre-edge valid, kind, address, data and mask. There
-is no request snapshot stage. A stalled WRITE retains kind/address/owner while
-legally accepted same-line posted merges can grow its live WB payload before
-actual physical acceptance. The controller's existing operation register
-captures that exact old payload at acceptance and stays immutable in flight.
-Aligned idle publication subtracts the actual physical take at that same edge;
-copying preaccept IDLE would permit early write completion. Cache and boot
+owns one MC50 request register. At an MC edge the MC (or boot owner) hands a
+request to it when the register is free, the controller is ready and initialized,
+and quiesce is low. The handoff snapshots write, address, data and mask, and
+toggles a sequence bit. A handed-off write has left the WB, so later same-line
+posts allocate a new entry. The controller takes the snapshot at its next ready
+edge and records the sequence it took, so each request is taken exactly once.
+A request handed off before quiesce still issues. Every MC50 signal that enters
+controller decode therefore leaves an MC50 flop through at most a sequence
+compare. The cost is one controller cycle (10 ns) between the MC decision and
+the physical command. Aligned idle publication is `ctrl_idle` with no pending
+handed-off request. The view published at the handoff edge itself predates the
+handoff, so the MC masks idle and drain for one MC cycle after each handoff; a
+write therefore cannot complete on stale idle before or after its take.
+
+Hold at a coincident edge: MC50 is clocked from the CLOCK_50 global, which
+arrives later than the PLL controller and CPU clocks. An MC50 register
+therefore changes after the coincident controller or CPU edge has sampled it,
+and the receiver sees the old value. That is the intended protocol: a request
+handed off at MC edge t is taken at controller edge t+10. The reverse direction
+(the controller's taken sequence into the MC handoff decision) is a controller
+-> MC50 path checked by default hold analysis like the existing controller
+status paths. If it were sampled one edge early, it would only free the
+register at an edge where the controller has already captured the snapshot. Cache and boot
 owner drain include the boundary's read/pulse/held engine ownership.
 Boundary drain requires no request, read owner, pending response or held response,
 and released cold reset. Its backend-empty term is
@@ -126,8 +141,9 @@ requirements, not substitutes for STA.
 
 The cache crossing's existing 421 response bits (three valid bits, three
 128-bit lines, two three-bit IDs and a 28-bit fill address) are registered on
-CPU25. The existing 44 credit/status/PMON bits remain MC50. Pending responses
-and events still accumulate on MC50. Both banks retain `mem_last ||
+CPU25. The 44 credit/status/PMON bits are also registered on CPU25, so CPU
+consumers start from a CPU25 flop. Pending responses and events still
+accumulate on MC50. Both banks retain `mem_last ||
 functional_reset` enable, asynchronous cold-zero reset and their original
 pre-edge D selection. There is no second response bank or transport stage.
 The CPU response bank also uses asynchronous priority for the CPU-registered
@@ -163,8 +179,9 @@ next-edge budgets; no multicycle/false-path exception is added for either bank.
 | --- | --- | --- |
 | CPU25 registered producer -> aligned MC50 enqueue | Same edge as TQ takes OLD advertised ready |Default related-edge setup/hold; no request multicycle |
 | MC50 CPU-aligned held-view request selector -> CPU-aligned MC50 enqueue | Both update/sample only common CPU edges |Default related-edge setup/hold; no view multicycle |
-| CPU25 response bank -> CPU25 consumer; MC50 credit/status -> CPU25 | Consume old publication at the common edge |40ns for CPU-to-CPU response; default related-edge timing for MC status, no multicycle |
-| Registered MC50/owner request cone -> aligned controller100 operation capture | Shared MC/physical take; no early snapshot |20ns only for proved MC50 source pairs; intervening controller100 ready/phase/age/initialized selector leaves retain10ns |
+| CPU25 response and status banks -> CPU25 consumer | Consume old publication at the common edge |40ns CPU-to-CPU; MC50 view logic -> CPU25 bank keeps default related-edge timing, no multicycle |
+| MC50/owner request cone -> MC50 request register | Handoff at an MC edge |20ns MC50-to-MC50 |
+| MC50 request register -> controller100 take and operation capture | Next ready controller edge after handoff |Default10ns from MC50 flops (sequence compare only); no multicycle |
 | Controller100 MC-aligned response/status bits -> MC50 consumer | Consume old aligned publication |Default related-edge setup/hold; no response/status multicycle |
 | Registered memory_safe, phase, reset, ownership, quiesce, pending, epoch and functional controls | Actual next destination edge |Default next-edge timing: MC50-only sources may have20ns; every controller100-origin/mixed cone remains10ns, including MC50 destinations; no multicycle/false path |
 | Controller/IO register -> controller/IO register | Every100MHz edge |10ns, existing profile |

@@ -107,7 +107,11 @@ module n2l_mc_crossing (
     logic response_reset;
     assign response_reset = abort || functional_reset;
     `N2A_DFF_ARST_EN(cpu_response_q, view_d.response, clk_cpu, view_enable, response_reset, '0)
-    `N2A_DFF_ARST_EN(status_q, status_d, clk_mem, view_enable, abort, '0)
+    // Status/credit/PMON publication is CPU-registered like the response bank:
+    // view_enable is high only for the MC cycle ending at a common edge, so the
+    // CPU25 FF captures exactly the value the MC50 FF captured at that edge, and
+    // CPU-side consumers start from a CPU25 flop.
+    `N2A_DFF_ARST_EN(status_q, status_d, clk_cpu, view_enable, abort, '0)
     assign xdom_hold_view = {cpu_response_q, status_q};
     always_comb begin
         cpu_view = xdom_hold_view;

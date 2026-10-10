@@ -1,7 +1,10 @@
-// MC50 -> controller100 feasibility boundary (memory-clock-domain.md).
-// Physical take is the SAME common edge as MC take. No request snapshot:
-// legal WB merges may change live payload before that edge, then the existing
-// controller captures its immutable operation. Return publication adds20ns.
+// MC50 -> controller100 boundary (memory-clock-domain.md).
+// The MC (or boot owner) hands one request to an MC50 request register at its
+// edge; the controller takes that registered snapshot at its next edge, so
+// every MC50 signal entering controller decode leaves an MC50 flop. A sequence
+// bit marks a new request; the controller records the last sequence taken, so
+// one request is taken exactly once. The handoff pops a write from the WB, so
+// later merges allocate a new entry. Return publication adds20ns.
 `include "src/common/rtl/macros.vh"
 
 module n2l_mc_sdram_crossing (
@@ -32,16 +35,37 @@ module n2l_mc_sdram_crossing (
         .phase_valid(phase_valid), .fast_last(ctrl_mc_last)
     );
     logic physical_ready, physical_take, read_active_q, read_active_d;
-    assign physical_ready = !rst && phase_valid && ctrl_mc_last &&
-                            ctrl_initialized && ctrl_engine_ready;
-    assign ctrl_valid = request_valid && physical_ready;
-    assign request_ready = physical_ready && ctrl_ready && !quiesce;
-    assign ctrl_write = request_write;
-    assign ctrl_address = request_address;
-    assign ctrl_data = request_data;
-    assign ctrl_mask = request_mask;
-    assign physical_take = ctrl_valid && ctrl_ready && !quiesce;
-    assign read_active_d = (physical_take && !request_write) ||
+    logic handoff, req_pending;
+    logic req_seq_q, taken_seq_q, req_write_q;
+    logic [SDRAM_ADDR_W-1:0] req_address_q;
+    logic [SDRAM_LINE_W-1:0] req_data_q;
+    logic [SDRAM_MASK_W-1:0] req_mask_q;
+    assign physical_ready = !rst && phase_valid && ctrl_initialized && ctrl_engine_ready;
+    // A request is pending from its MC50 handoff until the controller takes it.
+    assign req_pending = req_seq_q != taken_seq_q;
+    // MC-side handoff: the register is free and the controller can accept work.
+    // A request already handed off still issues if quiesce rises later.
+    assign request_ready = physical_ready && !req_pending && ctrl_ready && !quiesce;
+    assign handoff = request_valid && request_ready;
+    `N2A_DFF_ARST_VAL(req_seq_q, req_seq_q ^ handoff, clk_mc, rst, 1'b0)
+    // The aligned view published at the handoff edge predates the handoff, so
+    // the MC must not read its idle/drain for one MC cycle. The next view is
+    // captured after the controller take (or still sees it pending).
+    logic handoff_q;
+    `N2A_DFF_ARST_VAL(handoff_q, handoff, clk_mc, rst, 1'b0)
+    `N2A_DFF_ARST_EN(req_write_q, request_write, clk_mc, handoff, rst, 1'b0)
+    `N2A_DFF_ARST_EN(req_address_q, request_address, clk_mc, handoff, rst, '0)
+    `N2A_DFF_ARST_EN(req_data_q, request_data, clk_mc, handoff, rst, '0)
+    `N2A_DFF_ARST_EN(req_mask_q, request_mask, clk_mc, handoff, rst, '0)
+    // Controller side: take the registered snapshot at the next ready edge.
+    assign ctrl_valid = req_pending && physical_ready;
+    assign ctrl_write = req_write_q;
+    assign ctrl_address = req_address_q;
+    assign ctrl_data = req_data_q;
+    assign ctrl_mask = req_mask_q;
+    assign physical_take = ctrl_valid && ctrl_ready;
+    `N2A_DFF_ARST_EN(taken_seq_q, req_seq_q, clk_ctrl, physical_take, rst, 1'b0)
+    assign read_active_d = (physical_take && !req_write_q) ||
                           (read_active_q && !ctrl_response);
     `N2A_DFF_ARST_VAL(read_active_q, read_active_d, clk_ctrl, rst, 1'b0)
 
@@ -61,10 +85,10 @@ module n2l_mc_sdram_crossing (
         view_d.response = pending_q.response || ctrl_response;
         view_d.reinit_done = pending_q.reinit_done || ctrl_done;
         view_d.line = ctrl_response ? ctrl_line : pending_q.line;
-        // A take at this publication edge invalidates the old idle status.
-        // Otherwise MC/boot owner could complete a WRITE on stale idle one
-        // MC period later while the controller is still bursting it.
-        view_d.idle = ctrl_idle && !physical_take;
+        // A pending (handed-off, untaken) or just-taken request invalidates
+        // the old idle status, so the MC/boot owner cannot complete a WRITE on
+        // stale idle while the controller is about to burst it.
+        view_d.idle = ctrl_idle && !req_pending;
         view_d.initialized = ctrl_initialized;
         view_d.ready = ctrl_engine_ready;
         view_d.refresh_count = ctrl_refresh_count;
@@ -73,7 +97,7 @@ module n2l_mc_sdram_crossing (
     `N2A_DFF_ARST_EN(xdom_hold_view, view_d, clk_ctrl, ctrl_mc_last, rst, '0)
     assign response_valid = !rst && xdom_hold_view.response;
     assign response_data = xdom_hold_view.line;
-    assign idle = !rst && xdom_hold_view.idle;
+    assign idle = !rst && xdom_hold_view.idle && !handoff_q;
     assign initialized = !rst && xdom_hold_view.initialized;
     // This is a separately inventoried REGISTERED controller next10ns control,
     // not a data return. An extra held-view period would age the safe offer.
@@ -84,14 +108,16 @@ module n2l_mc_sdram_crossing (
     // Registered controller phase proves parked-empty even after offer expiry.
     // It qualifies only drain: operational idle/write completion stays unchanged.
     // Controller100-origin control remains next-edge timed, without exceptions.
-    assign drained = !rst && (xdom_hold_view.idle || ctrl_parked_empty) && !request_valid && !read_active_q &&
+    assign drained = !rst && (xdom_hold_view.idle || ctrl_parked_empty) && !request_valid && !req_pending && !handoff_q && !read_active_q &&
                      !pending_q.response && !xdom_hold_view.response;
     // Pending/quiesce remain registered upstream next10ns controls. Commit is
     // a20ns MC-level offer consumed once at the aligned physical edge.
     assign ctrl_commit = !rst && phase_valid && ctrl_mc_last && reset_commit;
     assign ctrl_pending = commit_pending || reset_commit;
-    `N2A_ASSERT_ERROR(mc_engine_phase_take, clk_ctrl, rst,
-        physical_take |-> (phase_valid && ctrl_mc_last))
+    `N2A_ASSERT_ERROR(mc_engine_pending_take, clk_ctrl, rst,
+        physical_take |-> req_pending)
+    `N2A_ASSERT_ERROR(mc_engine_handoff_free, clk_mc, rst,
+        handoff |-> !req_pending)
     `N2A_ASSERT_ERROR(mc_engine_ready_take, clk_ctrl, rst,
         physical_take |-> (ctrl_initialized && ctrl_engine_ready))
     `N2A_ASSERT_ERROR(mc_engine_response_owner, clk_ctrl, rst,

@@ -41,6 +41,8 @@ async def exercise(d, *, wrong_phase=False, lost_pulse=False):
     source = {n: 0 for n in source_fields}
     trace, physical, responses = [], [], []
     pending = None
+    handoff = None
+    handoffs = []
     busy_until = 0
     last_mc_response = None
     expected_mc_returns = []
@@ -101,24 +103,42 @@ async def exercise(d, *, wrong_phase=False, lost_pulse=False):
                         if bool(row[port]) != bool(want):
                             raise BoundaryMismatch(('CPU-take-MC-enqueue', c, want, row))
                         accepted[c] += bool(row[port])
-                phys_take = bool(row['physical_valid'] and int(d.backend_ready.value) and not int(d.quiesce.value))
+                # The MC hands one request to the MC50 request register at an MC
+                # edge; the controller takes that snapshot at the first ready
+                # controller edge AFTER the handoff, exactly once.
+                ready_now = bool(int(d.backend_ready.value))
+                phys_take = bool(row['physical_valid'] and ready_now)
                 mc_take = bool(mc_edge and row['sdram_req_valid'] and row['sdram_req_ready'])
-                if phys_take != mc_take or (phys_take and not mc_edge):
+                take_error = None
+                if phys_take:
+                    packet = (row['physical_write'], row['physical_address'], row['physical_data'], row['physical_mask'])
+                    if handoff is None or tick <= handoff['tick']:
+                        take_error = ('physical-take-without-earlier-handoff', handoff, row)
+                    elif packet != handoff['packet']:
+                        take_error = ('physical-payload', packet, handoff, row)
+                elif handoff is not None and tick > handoff['tick'] and ready_now and row['ctrl_phase_valid']:
+                    take_error = ('late-physical-take', handoff, row)
+                if take_error is not None:
                     if wrong_phase:
                         checked_negative = True
                         break
-                    raise BoundaryMismatch(('MC-take-physical-take', mc_take, phys_take, row))
+                    raise BoundaryMismatch(take_error)
                 if phys_take:
-                    packet = (row['physical_write'], row['physical_address'], row['physical_data'], row['physical_mask'])
-                    if packet != (row['sdram_req_write'], row['sdram_req_address'], row['sdram_req_data'], row['sdram_req_mask']):
-                        raise BoundaryMismatch(('physical-payload', packet, row))
+                    handoffs.append({'handoff': handoff['tick'], 'take': tick})
+                    handoff = None
+                if mc_take:
+                    if handoff is not None:
+                        raise BoundaryMismatch(('handoff-while-pending', handoff, row))
+                    handoff = {'tick': tick, 'packet': (row['sdram_req_write'], row['sdram_req_address'],
+                                                        row['sdram_req_data'], row['sdram_req_mask'])}
+                if phys_take:
                     physical.append({'tick': tick, 'packet': packet})
                     address = packet[1]
                     if packet[0]:
                         assert address == 0x15000
                         write_packets.append(packet)
                         if len(write_packets)==1:
-                            assert tick==68 and packet[3]==0xffff
+                            assert handoffs[-1]=={'handoff':68,'take':69} and packet[3]==0xffff, handoffs
                             assert packet[2] == expected_write, ('preaccept-WB-growth', hex(packet[2]), hex(expected_write))
                         else:
                             assert len(write_packets)==2 and packet[3]==0x0c00, ('concurrent-post-WB-pop',write_packets)
@@ -198,7 +218,7 @@ async def exercise(d, *, wrong_phase=False, lost_pulse=False):
                 assert all(b-a==period for a,b in zip(measured_edges[name],measured_edges[name][1:])), name
     finally:
         Path('mc50-boundary.json').write_text(json.dumps({'trace':trace,'physical':physical,
-            'responses':responses,'delivered':delivered,'accepted':accepted,
+            'responses':responses,'delivered':delivered,'accepted':accepted,'handoffs':handoffs,
             'measured_edges_ps':measured_edges,'negative_rejected':checked_negative},indent=2)+'\n')
 
 
