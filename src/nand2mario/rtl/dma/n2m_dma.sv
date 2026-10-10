@@ -13,10 +13,11 @@
 // offset holds and the transfer is one machine cycle longer. A second write
 // before the transfer starts restarts it after the same delay; the register
 // reads back the last written page. While the transfer runs (active_o) a
-// CPU request outside HRAM $FF80-$FFFE, including one to the DMA register
-// itself, is answered by this block with open bus $FF (writes dropped) one
-// edge after its acceptance, exactly like a blocked memory access; HRAM is
-// forwarded unchanged. The CPU and the engine never hold the memory at the
+// CPU request to OAM or to the bus the transfer reads from (VRAM for a
+// $80-$9F source, else the external bus; n2m_dma_pkg::restricted) is
+// answered by this block with open bus $FF (writes dropped) one edge after
+// its acceptance, exactly like a blocked memory access; every other request
+// (the other bus, I/O, HRAM, IE) is forwarded unchanged. The CPU and the engine never hold the memory at the
 // same time: an engine read waits for the CPU's outstanding response, and a
 // CPU request waits for the engine's.
 module n2m_dma (
@@ -122,7 +123,7 @@ module n2m_dma (
   // response owed and the engine not holding the memory. A restricted
   // request during a transfer is answered here one edge later; any other
   // request is forwarded and keeps being forwarded until its response.
-  assign cpu_restricted = restricted(cpu_request_i.address);
+  assign cpu_restricted = restricted(cpu_request_i.address, page_q);
   assign cpu_accept = cpu_request_i.valid && !cpu_busy_q && !engine_present;
   assign cpu_block_now = cpu_accept && active_q && cpu_restricted;
   assign cpu_forward = cpu_request_i.valid && !engine_present && !blocked_q &&

@@ -52,7 +52,7 @@ wrappers; later subsystems attach inside this module. Today it composes:
   driving the CPU's `interrupt_flags_i` and cleared by its `interrupt_ack_o`;
 - `n2m_dma`, the OAM DMA ([DMA HAS](../dma/HAS.md)), placed between the CPU
   and the memory map as the second bus master: it forwards the CPU's
-  requests, restricts them to HRAM during a transfer, copies the source page
+  requests, restricts OAM and the source bus during a transfer, copies the source page
   into OAM through the memory's DMA write port and answers `$FF46` through
   the fan-out;
 - `n2m_ppu`, the PPU ([video HAS](../video/HAS.md)), consuming the dot
