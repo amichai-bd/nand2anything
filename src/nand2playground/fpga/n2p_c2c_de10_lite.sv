@@ -1,3 +1,5 @@
+`include "src/common/rtl/macros.vh"
+
 // de10_lite: c2c node 2, 25 MHz, pins owned by c2c/HAS.md.
 module n2p_c2c_de10_lite (
     input  logic       CLOCK_50,
@@ -13,7 +15,6 @@ module n2p_c2c_de10_lite (
     input  logic       C2C_TX_ACK
 );
     logic [31:0] led;
-    logic [22:0] unused_led;
     logic unused_uart_tx;
     n2p_c2c_board #(.NODE_ID(4'd2)) u_board (
         .clock_50_i(CLOCK_50), .key0_n_i(KEY0_N),
@@ -25,5 +26,5 @@ module n2p_c2c_de10_lite (
         .c2c_rx_d_i(C2C_RX_D), .c2c_tx_ack_i(C2C_TX_ACK)
     );
     assign LEDR[8:0] = led[8:0];
-    assign unused_led = led[31:9];
+    `N2A_UNUSED_BITS(unused_led, led[31:9])
 endmodule

@@ -87,8 +87,9 @@ module n2p_c2c_link #(
         .clk_i(clk), .reset_i(rst), .async_i(c2c_tx_ack_i),
         .sync_o(tx_ack_sync)
     );
+    genvar i;
     generate
-    for (genvar i = 0; i < 4; i++) begin : g_data_sync
+    for (i = 0; i < 4; i = i + 1) begin : g_data_sync
         n2a_cdc_bit_sync #(.STAGES(2), .RESET_VALUE(1'b0)) u_sync (
             .clk_i(clk), .reset_i(rst), .async_i(c2c_rx_d_i[i]),
             .sync_o(rx_d_sync[i])
