@@ -169,7 +169,10 @@ nand2linux PR under the
 [performance-history rule](../../../wiki/perf-history/README.md#the-rule-nand2linux-prs),
 a missing record or missing/failing author evidence from `n2l_perf.py validate-records --pr <N> --head
 <reviewed head>` is a finding. That check proves the record's measured source
-is an ancestor of the head, with only `wiki/perf-history/` changes after it.
+is an ancestor of the head: legacy records allow only `wiki/perf-history/`
+changes after it, while new version 3 records independently prove unchanged
+measurement closure. Audit the version, original SHA, dependency and input/tool
+receipts; do not apply the new allowance to an old record or active legacy gate.
 When the PR's acceptance cites a DE2-115 fit or board run, a record without
 the matching `quartus` or `board` section
 ([fit and board numbers](../../../wiki/perf-history/README.md#fit-and-board-numbers)),

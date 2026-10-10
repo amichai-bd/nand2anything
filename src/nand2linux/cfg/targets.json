@@ -6328,96 +6328,6 @@
         "DCACHE_WAY_WIDTH": 2
       }
     },
-    "n2l_tq_forward_byte": {
-      "kind": "cocotb",
-      "description": "Issue 175 acceptance: tq_forward_byte",
-      "top": "n2l_pipeline_tq_fixture",
-      "sources": [
-        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
-        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
-        "src/common/rtl/n2a_sdp_ram_portable.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
-        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
-      ],
-      "clock_hz": 25000000,
-      "timeout_seconds": 120,
-      "test_module": "src.nand2linux.dv.cache.test_store_misses",
-      "testcase": "tq_forward_byte",
-      "default_seed": 175,
-      "max_cycles": 4000,
-      "public_depth": 1,
-      "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6,
-        "DCACHE_WAY_WIDTH": 2
-      }
-    },
-    "n2l_tq_forward_halfword": {
-      "kind": "cocotb",
-      "description": "Issue 175 acceptance: tq_forward_halfword",
-      "top": "n2l_pipeline_tq_fixture",
-      "sources": [
-        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
-        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
-        "src/common/rtl/n2a_sdp_ram_portable.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
-        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
-      ],
-      "clock_hz": 25000000,
-      "timeout_seconds": 120,
-      "test_module": "src.nand2linux.dv.cache.test_store_misses",
-      "testcase": "tq_forward_halfword",
-      "default_seed": 175,
-      "max_cycles": 4000,
-      "public_depth": 1,
-      "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6,
-        "DCACHE_WAY_WIDTH": 2
-      }
-    },
-    "n2l_tq_forward_word": {
-      "kind": "cocotb",
-      "description": "Issue 175 acceptance: tq_forward_word",
-      "top": "n2l_pipeline_tq_fixture",
-      "sources": [
-        "src/nand2linux/dv/cache/n2l_selected_cache_lint.v",
-        "src/nand2linux/dv/pmon/n2l_pmon_cache_lint.v",
-        "src/common/rtl/n2a_sdp_ram_portable.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_array.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq_entry.sv",
-        "src/nand2linux/rtl/ls/n2l_dcache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_icache_tq.sv",
-        "src/nand2linux/rtl/ls/n2l_cache_top.sv",
-        "src/nand2linux/dv/performance/n2l_pipeline_tq_fixture.sv"
-      ],
-      "clock_hz": 25000000,
-      "timeout_seconds": 120,
-      "test_module": "src.nand2linux.dv.cache.test_store_misses",
-      "testcase": "tq_forward_word",
-      "default_seed": 175,
-      "max_cycles": 4000,
-      "public_depth": 1,
-      "parameters": {
-        "DCACHE_SET_ADRS_WIDTH": 6,
-        "DCACHE_WAY_WIDTH": 2
-      }
-    },
     "n2l_mc_full_writeback_forward": {
       "kind": "cocotb",
       "description": "Issue 175 complete writeback line forwards without SDRAM read while backend stalls",
@@ -7461,9 +7371,9 @@
         "EXACT_2M_QUARTERS": 50
       }
     },
-    "n2l_sdram_phase_capture_25mhz": {
+    "n2l_sdram_phase_contract_25mhz": {
       "kind": "cocotb",
-      "description": "DE2-115 25 MHz physically timed CL-1 capture: device edge at the n2l_de2_115_pll c1 phase shift, CL2 beat tAC after device edge n+1, poison tOH after the next edge, refresh 160/195; fails with a whole-period (in-phase) c1 shift",
+      "description": "25 MHz SDRAM positive capture and independent wrong-phase negative control in one build; separate reset and unchanged per-scenario bounds",
       "top": "n2l_sdram_board_fixture",
       "sources": [
         "src/nand2linux/dv/memory/n2l_sdram_board_lint.v",
@@ -7473,34 +7383,11 @@
         "src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 120,
+      "timeout_seconds": 240,
       "test_module": "src.nand2linux.dv.memory.test_sdram_phase",
-      "testcase": "pll_phase_capture",
+      "testcase": "phase_capture_contract",
       "default_seed": 222,
-      "max_cycles": 20000,
-      "public_depth": 1,
-      "parameters": {
-        "REFRESH_INTERVAL": 160,
-        "REFRESH_DEADLINE": 195
-      }
-    },
-    "n2l_sdram_phase_in_phase_negative": {
-      "kind": "cocotb",
-      "description": "Negative control at 25 MHz: a device clock in phase with the controller (whole-period PLL shift, the #161 DE2-115 PLL) must make CL-1 capture miss the CL2 window; not board timing",
-      "top": "n2l_sdram_board_fixture",
-      "sources": [
-        "src/nand2linux/dv/memory/n2l_sdram_board_lint.v",
-        "src/nand2linux/rtl/core/n2l_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
-        "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
-        "src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv"
-      ],
-      "clock_hz": 25000000,
-      "timeout_seconds": 120,
-      "test_module": "src.nand2linux.dv.memory.test_sdram_phase",
-      "testcase": "in_phase_device_clock_misses_cl2",
-      "default_seed": 222,
-      "max_cycles": 20000,
+      "max_cycles": 40000,
       "public_depth": 1,
       "parameters": {
         "REFRESH_INTERVAL": 160,

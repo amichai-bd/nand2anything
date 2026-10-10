@@ -1,13 +1,13 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "urn:nand2anything:perf-history:n2l:record:2",
+ "$id": "urn:nand2anything:perf-history:n2l:record:3",
  "title": "nand2linux per-PR performance record",
- "description": "One file per PR under wiki/perf-history/n2l/records/; see wiki/perf-history/README.md. Tier metric values are copied from #221 n2l_perf.py summary.json files (wiki/src/nand2linux/perf/HAS.md), quartus values from the fit and timing summaries, board values from the physical run. Version 1 records (tiers only) remain valid; version 2 adds the optional quartus and board sections.",
+ "description": "One file per PR under wiki/perf-history/n2l/records/; see wiki/perf-history/README.md. Tier metric values are copied from #221 n2l_perf.py summary.json files (wiki/src/nand2linux/perf/HAS.md), quartus values from the fit and timing summaries, board values from the physical run. Version 1 records (tiers only) remain valid; version 2 adds optional quartus/board sections. Version 3 binds qualified new tier evidence; legacy ancestry stays strict.",
  "type": "object",
  "additionalProperties": false,
  "required": ["schema_version", "project", "provenance", "pr", "commits", "date", "perf_tldr", "tiers"],
  "properties": {
-  "schema_version": {"enum": [1, 2]},
+  "schema_version": {"enum": [1, 2, 3]},
   "project": {"const": "n2l"},
   "provenance": {"enum": ["pr", "retroactive"]},
   "pr": {
@@ -93,6 +93,7 @@
   }
  },
  "allOf": [
+  {"if": {"properties": {"schema_version": {"const": 3}}}, "then": {"properties": {"tiers": {"minItems": 1, "items": {"properties": {"head": {"properties": {"identity": {"required": ["measurement"]}}}}}}}}, "else": {"properties": {"tiers": {"items": {"properties": {"head": {"properties": {"identity": {"properties": {"measurement": false}}}}, "base": {"properties": {"identity": {"properties": {"measurement": false}}}}}}}}}},
   {"if": {"properties": {"provenance": {"const": "retroactive"}}},
    "then": {"properties": {"commits": {"properties": {"merge": {"$ref": "#/$defs/sha"}}}}}},
   {"if": {"properties": {"schema_version": {"const": 1}}},
@@ -107,6 +108,57 @@
    "type": "object", "additionalProperties": false,
    "required": ["git_sha", "source_dirty", "simulator", "seed", "profile", "tier", "phase_table", "image", "workload_sha256", "host", "wall_seconds", "passed"],
    "properties": {
+    "measurement": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "schema",
+      "target",
+      "source_sha256",
+      "tools_sha256",
+      "binary_sha256",
+      "inputs_sha256",
+      "windows_sha256",
+      "work_sha256",
+      "verified_unchanged"
+     ],
+     "properties": {
+      "schema": {
+       "const": "n2l-perf-measurement/1"
+      },
+      "target": {
+       "type": "string",
+       "minLength": 1
+      },
+      "verified_unchanged": {
+       "const": true
+      },
+      "source_sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      },
+      "tools_sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      },
+      "binary_sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      },
+      "inputs_sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      },
+      "work_sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      },
+      "windows_sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      }
+     }
+    },
     "git_sha": {"$ref": "#/$defs/sha"},
     "source_dirty": {"const": false},
     "simulator": {"type": "string"},

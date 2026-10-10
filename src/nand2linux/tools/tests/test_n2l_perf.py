@@ -5,6 +5,7 @@ import json
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from src.nand2linux.dv.performance import perf_snapshot
@@ -478,10 +479,12 @@ class ToolTest(unittest.TestCase):
                 n2l_perf.precompile('no_such_target', out)
             self.assertTrue((out / 'precompile.out').is_file())
 
-    def test_reused_build_must_match_target_and_sources(self):
+    @patch("src.nand2linux.tools.n2l_perf.qualification.tool_identity", return_value={"test_tool": "v1"})
+    def test_reused_build_must_match_target_and_sources(self, _tools):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(SystemExit, 'no n2l_perf_build.json'):
                 n2l_perf.check_build(tmp, 'n2l_perf_linux')
+            (Path(tmp) / 'n2l_perf_fixture').write_bytes(b'test executable')
             n2l_perf.stamp_build(tmp, 'n2l_perf_linux')
             self.assertEqual(n2l_perf.check_build(tmp, 'n2l_perf_linux')['target'], 'n2l_perf_linux')
             with self.assertRaisesRegex(SystemExit, 'built for n2l_perf_linux, not n2l_perf_linux_4k'):
