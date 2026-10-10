@@ -28,6 +28,18 @@ CASE_BUDGET=(COLD_STARTUP+ROM_STARTUP_WORK+ROM_WORK+FRAME_WAIT+ROM_FRAMES*10*BIT
              2*10*BIT_CLOCKS+2*PROFILE.refresh_deadline+WARM_BOUND+512)
 MAX_CYCLES=2*CASE_BUDGET
 
+def refresh_tx_delay(refresh_period,write_to_offer,bit_clks):
+    """Place the second byte's queued pre-edge on an observed REFRESH phase.
+
+    A drained public THR write reaches the PHY after the measured latency.
+    The paced mux offers its next byte ten bit periods later; that byte is
+    queued for the following consuming edge. Zero modulo period means use
+    the next period, since the anchor's falling edge has already been sampled.
+    """
+    assert 0<refresh_period<=PROFILE.refresh_deadline
+    assert 0<write_to_offer<refresh_period and bit_clks>=2
+    return (-(write_to_offer+10*bit_clks+1))%refresh_period or refresh_period
+
 def byte_deadline(start, startup=False):
     return start+(ROM_STARTUP_WORK if startup else ROM_WORK)+10*BIT_CLOCKS
 

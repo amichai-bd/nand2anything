@@ -6,7 +6,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from .warm_consumers_oracle import (DEFAULTS,BOUNDS,FRAME_PIXELS,FRAME_WAIT,CASE_BUDGET,MAX_CYCLES,
-    reset_defaults,seeded,pixel_step,acceptance,byte_deadline,StartupObservation,ROM_STARTUP_WORK)
+    reset_defaults,seeded,pixel_step,acceptance,byte_deadline,StartupObservation,ROM_STARTUP_WORK,
+    refresh_tx_delay)
 
 def boundary_contract(fixture,wrapper):
     for line in ("parameter bit DV_CONSUMER_PORTS = 1'b0",
@@ -36,6 +37,33 @@ def positive_seed():
         platform_ready=1,rst_func=0,warm_phase=0,warm_busy=0,warm_accept_count=0)
 
 class Consumers(unittest.TestCase):
+    def test_refresh_alignment_is_event_relative_not_boot_phase(self):
+        # Both old and current physical cadences, including a non-divisor of
+        # the 250-clock mux slot. Calibrated latency may change independently.
+        for period in (32,64,97):
+            for latency in (1,3,7):
+                delay=refresh_tx_delay(period,latency,25)
+                self.assertTrue(1<=delay<=period)
+                for anchor in (0,210060,210302):
+                    queued=anchor+delay+latency+250+1
+                    self.assertEqual((queued-anchor)%period,0)
+                    for wrong_edge in (-1,1):
+                        self.assertNotEqual((queued+wrong_edge-anchor)%period,0)
+        self.assertEqual(refresh_tx_delay(32,5,25),32)  # not the past anchor edge
+        for args in ((0,3,25),(98,3,25),(32,0,25),(32,32,25),(32,3,1)):
+            with self.subTest(args=args),self.assertRaises(AssertionError):refresh_tx_delay(*args)
+
+    def test_recurrent_empty_fifo_acceptance_is_rejected(self):
+        # d9721a05 seed88: queued at210302, actual REFRESH/acceptance210316.
+        # A prior seeded sample and a busy PHY cannot credit an empty FIFO.
+        pre=positive_seed();seeded(pre)
+        post=dict(pre,warm_accept_count=1,warm_phase=1,warm_busy=1)
+        acceptance(pre,post,'refresh',True)
+        with self.assertRaises(AssertionError):
+            acceptance(dict(pre,phy_tx_count=0),post,'refresh',True)
+        with self.assertRaises(AssertionError):
+            acceptance(pre,post,'refresh',False)  # queued byte at the wrong edge
+
     def test_both_entrypoints_select_full_exact_scenarios(self):
         from . import test_warm_consumers as t
         calls=[];dut=object()
