@@ -25,7 +25,9 @@ module n2m_timer (
   output n2m_interfaces_pkg::bus_response_t  io_response_o,
   output logic                               io_selected_o,
   // One-cycle pulse after the edge that reloaded TIMA from TMA.
-  output logic                               interrupt_o
+  output logic                               interrupt_o,
+  // DIV bit 4 (divider bit 10) for the APU frame sequencer.
+  output logic                               sequencer_bit_o
 );
   import n2m_timer_pkg::*;
 
@@ -167,4 +169,5 @@ module n2m_timer (
       reload_q inside {RELOAD_IDLE, RELOAD_PENDING, RELOAD_HOLD})
   `N2A_ASSERT(timer_interrupt_follows_reload, clk_i, reset_i,
       interrupt_q |-> $past(reload_q) == RELOAD_PENDING && $past(tick))
+  assign sequencer_bit_o = divider_q[10];
 endmodule

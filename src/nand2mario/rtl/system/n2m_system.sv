@@ -114,6 +114,7 @@ module n2m_system #(
   logic                                timer_selected, interrupts_selected, ppu_selected;
   logic                                joypad_selected, serial_selected, dma_selected;
   logic                                apu_selected;
+  logic                                apu_sequencer_bit;
   logic                                joyp_selected_active, wake;
   n2m_interfaces_pkg::bus_request_t    cpu_request, request;
   n2m_interfaces_pkg::bus_response_t   cpu_response, response;
@@ -377,7 +378,8 @@ module n2m_system #(
     .io_request_i           (io_request),
     .io_response_o          (timer_response),
     .io_selected_o          (timer_selected),
-    .interrupt_o            (timer_interrupt)
+    .interrupt_o            (timer_interrupt),
+    .sequencer_bit_o        (apu_sequencer_bit)
   );
 
   n2m_joypad u_joypad (
@@ -411,8 +413,9 @@ module n2m_system #(
 
   // Powered-off APU: audio register read masks and wave RAM ($FF10-$FF3F).
   n2m_apu u_apu (
-    .clk_i         (clk_i),
-    .reset_i       (core_reset),
+    .clk_i           (clk_i),
+    .reset_i         (core_reset),
+    .sequencer_bit_i (apu_sequencer_bit),
     .io_request_i  (io_request),
     .io_response_o (apu_response),
     .io_selected_o (apu_selected)
