@@ -5529,8 +5529,31 @@
       ],
       "artifacts": [
         "smoke.json"
-      ]
+      ],
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_system_mooneye:test",
+        "run_id": "233489ae67db4f899138ebe929bb5dee",
+        "profile": "n2m-python313-cocotb210-verilator5052-gcc142-grokbox-v1",
+        "cache": "clean",
+        "elapsed": 15.751049436003086,
+        "result": "PASS",
+        "recipe_sha256": "e596cd4bebd4499f888bcc770bc7523bff8268c4a961a052248dd7d72e4dff7e",
+        "revision": "f3b99723477c01e88fc346ab1c26b23f5a9c8d42"
+      }
     },
-    "python:src/nand2mario/tools/tests/test_mooneye.py": {}
+    "python:src/nand2mario/tools/tests/test_mooneye.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2mario/tools/tests/test_mooneye.py",
+        "run_id": "2ba8b329220c423eaf4d7510ab74141e",
+        "profile": "host-units-python313-grokbox-v1",
+        "cache": "clean",
+        "elapsed": 0.32078371600073297,
+        "result": "PASS",
+        "recipe_sha256": "53f3295dc53933b88eed216bd93f6fedce0b47a6a98fce47fbd7306f2619844f",
+        "revision": "f3b99723477c01e88fc346ab1c26b23f5a9c8d42"
+      }
+    }
   }
 }
