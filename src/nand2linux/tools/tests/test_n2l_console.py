@@ -1,6 +1,7 @@
 """Fake-transport tests for the nand2linux UART console core (no serial, no device)."""
 import contextlib
 import hashlib
+import importlib.util
 import io
 import json
 import re
@@ -712,6 +713,7 @@ class WindowedTypingTests(unittest.TestCase):
 
 
 @unittest.skipUnless(hasattr(__import__('os'), 'openpty'), 'needs a POSIX pseudo-terminal')
+@unittest.skipUnless(importlib.util.find_spec('serial'), 'pyserial not installed')
 class DirectSerialDmaTests(unittest.TestCase):
     """open_port's directly opened port carries the same-owner DMA operations
     n2l_console_dma requires, so boot DMA runs on native Linux without the WSL adapter."""
@@ -779,6 +781,7 @@ class DirectSerialDmaTests(unittest.TestCase):
 
 
 @unittest.skipUnless(hasattr(__import__('os'), 'openpty'), 'needs a POSIX pseudo-terminal')
+@unittest.skipUnless(importlib.util.find_spec('serial'), 'pyserial not installed')
 class DirectSerialParityTests(unittest.TestCase):
     """The native Linux port exposes WindowsSerial's transport method set, and each
     operation keeps its bounds, deadlines and close-only wire fault (PTY guest)."""
