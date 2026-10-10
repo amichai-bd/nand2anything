@@ -50,10 +50,30 @@ flags, joypad and serial port) and the third the background frame program
 [system DV plan](../../src/nand2mario/system/DV.md); their layouts place the
 handlers in the `TIMER`, `SERIAL`, `JOYPAD` and `VBLANK` vector slots, and
 the system test reads the program labels of its button script from the
-`symbols.json` written next to the image. A source that uses the
-`LDH` high-RAM forms defines `GB_IO_START` and `GB_IE_END` with `EQU`, as the
-assembler bounds those operands by these symbols; they are software placement
-facts, not a memory-controller implementation.
+`symbols.json` written next to the image. The `LDH` high-RAM forms are
+bounded by the prelude's `GB_IO_START` and `GB_IE_END`; a source must not
+redefine prelude symbols (the assembler rejects a duplicate).
+
+## Interface prelude and assets
+
+Every build is preceded by the generated prelude
+`src/nand2mario/sw/cpu/interfaces.inc`, rendered from
+[`src/nand2mario/cfg/sw-interfaces.json`](../../../src/nand2mario/cfg/sw-interfaces.json)
+by `python3 src/nand2mario/tools/sw/interfaces_inc.py --write` (`--check`
+fails on a stale prelude). It defines the DMG architectural constants:
+`GB_*` regions, `GB_REG_*` registers, `GB_VIEW_*` windows, `VECTOR_*`,
+`BUTTON_*` and the `MBC1_*` register windows. Names and values match the
+standalone nand2mario prelude so that its original programs assemble
+unchanged; host, loader and library symbols are not included. A unit test
+checks the regions against `n2m_memory_pkg.sv`.
+
+`--asset NAME=PATH` (repeatable) declares an `ASSET "NAME"` byte source: a
+shade JSON (`schema_version` 1, `width`/`height` multiples of 8, rows of
+shades 0..3) encoded as 2bpp tiles, left-to-right then top-to-bottom, eight
+rows of low/high plane pairs per tile. An undeclared or malformed asset
+fails the build. `--title` sets the 16-byte header title (default
+`CPU SMOKE`). The encoder is adapted from the standalone repository; see
+[`src/nand2mario/cfg/sw-import.json`](../../../src/nand2mario/cfg/sw-import.json).
 
 The shared build command requires the repository's cocotb 2.1.0 environment.
 The CPU target requires `N2M_CPU_IMAGE` to name the explicit image created above

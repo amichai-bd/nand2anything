@@ -1,0 +1,18 @@
+{
+  "source_commit": "510be34b49f5bc666ad828260ed0e193546736dd",
+  "authority": "owner-authorized intra-owner adaptation of owner-authored source (Amichai, 2026-10-10, issue #418); third-party terms unchanged",
+  "files": [
+    {
+      "source": "tools/sw/assets.py",
+      "sha256": "8262f87d66c0615b2548652a383661d7020581551f4e65e462ae2659a62fcc1e",
+      "destination": "src/nand2mario/tools/sw/assets.py",
+      "action": "owner-adapt: docstring provenance header only; encoder and validation unchanged"
+    },
+    {
+      "source": "src/sw/generated/interfaces.inc",
+      "sha256": "e776038662227516b2af88d463842226d1806a6bffa298d30fd79a68e864f70e",
+      "destination": "src/nand2mario/cfg/sw-interfaces.json",
+      "action": "owner-adapt: GB_*, VECTOR_*, BUTTON_* and MBC1_* names and values restated as JSON facts, rendered by src/nand2mario/tools/sw/interfaces_inc.py; host/loader/library symbols and the 64 KiB MBC1 profile constants excluded"
+    }
+  ]
+}

@@ -54,9 +54,6 @@
 ;   $c0f7  SB read inside the serial handler (ones shifted in)
 ;   $c0f8  SC read inside the serial handler (enable cleared, internal clock kept)
 ;   HRAM   every byte $ff80-$fffe holds (address low byte) XOR $5a
-; High-RAM operand bounds the assembler requires for LDH (software facts).
-GB_IO_START EQU $ff00
-GB_IE_END EQU $ffff
 SECTION "code", ROM
 start:
     LD SP, $dffe

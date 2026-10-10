@@ -16,9 +16,6 @@
 ;          byte $7f80 (14 bytes)
 ;   $c013  BANK1=9 on an 8-bank image: 9 & 7 = bank 1 ($01)
 ;   $c014  bank count visited (7)
-; High-RAM operand bounds the assembler requires for LDH (software facts).
-GB_IO_START EQU $ff00
-GB_IE_END EQU $ffff
 RAMG EQU $0000
 BANK1 EQU $2000
 BANK2 EQU $4000

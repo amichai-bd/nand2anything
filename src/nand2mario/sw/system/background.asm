@@ -15,8 +15,6 @@
 ; the first VBlank wakes it into the handler at $0040, which counts the entry
 ; and records LY and IF. It then disables IE and HALTs for good with the LCD
 ; on so the system test can capture one frame.
-GB_IO_START EQU $ff00
-GB_IE_END EQU $ffff
 SECTION "code", ROM
 start:
     LD SP, $dffe
