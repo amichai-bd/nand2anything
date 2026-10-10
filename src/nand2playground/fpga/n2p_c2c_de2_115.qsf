@@ -1,0 +1,99 @@
+# Exact pin provenance and asynchronous handshake contract: c2c/HAS.md.
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE115F29C7
+set_global_assignment -name TOP_LEVEL_ENTITY n2p_c2c_de2_115
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name NUM_PARALLEL_PROCESSORS 2
+set_global_assignment -name SEED 1
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+set_global_assignment -name SEARCH_PATH ../../..
+set_global_assignment -name VERILOG_MACRO N2A_DISABLE_ASSERTIONS
+set_global_assignment -name SDC_FILE n2p_c2c.sdc
+set_instance_assignment -name GLOBAL_SIGNAL GLOBAL_CLOCK -to "u_board|clk_q"
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_reset_sync.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_cdc_bit_sync.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_rx.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_tx.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_sync_ram_intel.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/c2c/n2p_c2c_types_pkg.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/c2c/n2p_c2c_pkg.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/c2c/n2p_c2c_link.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/c2c/n2p_c2c_node.sv
+set_global_assignment -name SYSTEMVERILOG_FILE n2p_c2c_board.sv
+set_global_assignment -name SYSTEMVERILOG_FILE n2p_c2c_de2_115.sv
+set_parameter -name INTEL_DEVICE_FAMILY "Cyclone IV E" -to "n2p_c2c_board:u_board|n2p_c2c_node:u_node|n2a_sync_ram:u_mem"
+set_location_assignment PIN_Y2 -to CLOCK_50
+set_location_assignment PIN_M23 -to KEY0_N
+set_location_assignment PIN_AB22 -to UART_RX
+set_location_assignment PIN_AC15 -to UART_TX
+set_location_assignment PIN_E21 -to LINK_LED
+set_location_assignment PIN_G19 -to LEDR[0]
+set_location_assignment PIN_F19 -to LEDR[1]
+set_location_assignment PIN_E19 -to LEDR[2]
+set_location_assignment PIN_F21 -to LEDR[3]
+set_location_assignment PIN_F18 -to LEDR[4]
+set_location_assignment PIN_E18 -to LEDR[5]
+set_location_assignment PIN_J19 -to LEDR[6]
+set_location_assignment PIN_H19 -to LEDR[7]
+set_location_assignment PIN_J17 -to LEDR[8]
+set_location_assignment PIN_G17 -to LEDR[9]
+set_location_assignment PIN_J15 -to LEDR[10]
+set_location_assignment PIN_H16 -to LEDR[11]
+set_location_assignment PIN_J16 -to LEDR[12]
+set_location_assignment PIN_H17 -to LEDR[13]
+set_location_assignment PIN_F15 -to LEDR[14]
+set_location_assignment PIN_G15 -to LEDR[15]
+set_location_assignment PIN_G16 -to LEDR[16]
+set_location_assignment PIN_H15 -to LEDR[17]
+set_location_assignment PIN_AG25 -to C2C_READY_N
+set_location_assignment PIN_AD25 -to C2C_PEER_READY_N
+set_location_assignment PIN_AH25 -to C2C_TX_REQ
+set_location_assignment PIN_AE25 -to C2C_RX_REQ
+set_location_assignment PIN_AG22 -to C2C_TX_D[0]
+set_location_assignment PIN_AE24 -to C2C_RX_D[0]
+set_location_assignment PIN_AH22 -to C2C_TX_D[1]
+set_location_assignment PIN_AF26 -to C2C_RX_D[1]
+set_location_assignment PIN_AE20 -to C2C_TX_D[2]
+set_location_assignment PIN_AG23 -to C2C_RX_D[2]
+set_location_assignment PIN_AF20 -to C2C_TX_D[3]
+set_location_assignment PIN_AH26 -to C2C_RX_D[3]
+set_location_assignment PIN_AH23 -to C2C_RX_ACK
+set_location_assignment PIN_AG26 -to C2C_TX_ACK
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to CLOCK_50
+set_instance_assignment -name IO_STANDARD "2.5 V" -to KEY0_N
+set_instance_assignment -name IO_STANDARD "2.5 V" -to LEDR[*]
+set_instance_assignment -name CURRENT_STRENGTH_NEW "MINIMUM CURRENT" -to LEDR[*]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to LINK_LED
+set_instance_assignment -name CURRENT_STRENGTH_NEW "MINIMUM CURRENT" -to LINK_LED
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_RX
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_TX
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to UART_RX
+set_instance_assignment -name CURRENT_STRENGTH_NEW "MINIMUM CURRENT" -to UART_TX
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_READY_N
+set_instance_assignment -name CURRENT_STRENGTH_NEW "MINIMUM CURRENT" -to C2C_READY_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_PEER_READY_N
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to C2C_PEER_READY_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_TX_REQ
+set_instance_assignment -name CURRENT_STRENGTH_NEW "MINIMUM CURRENT" -to C2C_TX_REQ
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_RX_REQ
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to C2C_RX_REQ
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_TX_D[0]
+set_instance_assignment -name CURRENT_STRENGTH_NEW "MINIMUM CURRENT" -to C2C_TX_D[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_RX_D[0]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to C2C_RX_D[0]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_TX_D[1]
+set_instance_assignment -name CURRENT_STRENGTH_NEW "MINIMUM CURRENT" -to C2C_TX_D[1]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_RX_D[1]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to C2C_RX_D[1]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_TX_D[2]
+set_instance_assignment -name CURRENT_STRENGTH_NEW "MINIMUM CURRENT" -to C2C_TX_D[2]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_RX_D[2]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to C2C_RX_D[2]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_TX_D[3]
+set_instance_assignment -name CURRENT_STRENGTH_NEW "MINIMUM CURRENT" -to C2C_TX_D[3]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_RX_D[3]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to C2C_RX_D[3]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_RX_ACK
+set_instance_assignment -name CURRENT_STRENGTH_NEW "MINIMUM CURRENT" -to C2C_RX_ACK
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to C2C_TX_ACK
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to C2C_TX_ACK

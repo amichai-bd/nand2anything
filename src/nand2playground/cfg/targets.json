@@ -182,6 +182,36 @@
       "default_seed": 1,
       "max_cycles": 3000000,
       "public_depth": 1
+    },
+    "n2p_c2c_board": {
+      "kind": "cocotb",
+      "description": "Actual DE2-115/DE10-Lite tops at board UART rate: remote ID/LED, repeated exact 256-word transfers, disconnect/reset recovery",
+      "top": "n2p_c2c_board_fixture",
+      "sources": [
+        "src/nand2playground/dv/fpga/n2p_c2c_board_lint.v",
+        "src/common/rtl/n2a_reset_sync.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/nand2playground/rtl/c2c/n2p_c2c_types_pkg.sv",
+        "src/nand2playground/rtl/c2c/n2p_c2c_pkg.sv",
+        "src/nand2playground/rtl/c2c/n2p_c2c_link.sv",
+        "src/nand2playground/rtl/c2c/n2p_c2c_node.sv",
+        "src/nand2playground/fpga/n2p_c2c_board.sv",
+        "src/nand2playground/fpga/n2p_c2c_de2_115.sv",
+        "src/nand2playground/fpga/n2p_c2c_de10_lite.sv",
+        "src/nand2playground/dv/c2c/n2p_c2c_wires.sv",
+        "src/nand2playground/dv/fpga/n2p_c2c_board_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timescale": "1ns/1ps",
+      "timeout_seconds": 300,
+      "test_module": "src.nand2playground.dv.fpga.test_c2c_board",
+      "testcase": "board_pair",
+      "default_seed": 134,
+      "max_cycles": 40000000,
+      "public_depth": 1
     }
   }
 }
