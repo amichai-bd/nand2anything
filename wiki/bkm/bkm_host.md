@@ -8,7 +8,7 @@ the supported host kinds:
 
 | Host kind | Distribution | Package manager | Role |
 | --- | --- | --- | --- |
-| WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host: the faster CPU and larger memory, for long simulations, regressions and Quartus compiles. No board is attached. |
+| WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host: the faster CPU and larger memory, for long simulations, regressions and Quartus compiles, and the host of the two [CI runners](#ci-runners). No board is attached. |
 | Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted | Board host: an older, slower machine and the only one connected to the DE2-115. It may also run compute ([host routing](#host-routing)). |
 | Claude Code cloud session | Ubuntu 24.04 container (claude.ai/code) | `apt`, provisioned by a [SessionStart hook](#claude-code-cloud-session) | Disposable simulation and Quartus build host. No board is attached and no physical evidence is possible. |
 | Restricted cloud workspace | Debian 13 (validated) | [User-space installation](#restricted-debian-cloud-host-user-space-installation), no root | Simulation and Quartus build host; no attached board. |
@@ -115,6 +115,97 @@ Pure-Python flows need nothing else. These are the nand2tetris and nand2mario
 software tools, and the Doom picolibc extraction.
 
 ## Procedures
+
+### CI runners
+
+The WSL2 desktop hosts two GitHub Actions self-hosted runners for this
+repository, so two PRs do not queue behind each other. They run the
+[`ci-gate` workflow](bkm_devops.md#continuous-integration). Both carry the
+labels `self-hosted, Linux, X64, wsl, n2a-ci`; the workflow targets
+`runs-on: [self-hosted, n2a-ci]`.
+
+| Runner | Directory | Work folder | systemd user unit |
+| --- | --- | --- | --- |
+| `wsl-n2a-ci` | `~/actions-runner` | `_work` | `~/.config/systemd/user/github-runner-n2a.service` |
+| `wsl-n2a-ci-2` | `~/actions-runner-2` | `_work` | `~/.config/systemd/user/github-runner-n2a-2.service` |
+
+Both units run `%h/<directory>/run.sh` from that directory with
+`Restart=always`, `RestartSec=10`, `KillMode=process`, `KillSignal=SIGTERM`,
+`TimeoutStopSec=5min`, `Nice=10`, `CPUWeight=20`, `IOWeight=20`,
+`MemoryMax=3G`, and `WantedBy=default.target`. User lingering is enabled
+(`loginctl show-user $USER -p Linger` prints `Linger=yes`), so the units start
+when WSL boots, without a login. The workflow additionally runs `ci.py` under
+`nice -n 10` with at most two concurrent suites per job, so CI stays light
+next to Quartus and simulation work.
+
+**Install** (runner 2.338.0; repeat with `-2` names for the second instance;
+the registration token is fetched inside the command and never printed):
+
+```text
+mkdir -p ~/actions-runner && cd ~/actions-runner
+curl -fsSL -o runner.tar.gz https://github.com/actions/runner/releases/download/v2.338.0/actions-runner-linux-x64-2.338.0.tar.gz
+echo "af4b794c1bc41d73d40535e3fe092a39f9679cd8d965954c2aca25a05ca41d32  runner.tar.gz" | sha256sum -c -
+tar xzf runner.tar.gz && rm runner.tar.gz
+./config.sh --unattended --url https://github.com/amichai-bd/nand2anything \
+  --token "$(gh api -X POST repos/amichai-bd/nand2anything/actions/runners/registration-token --jq .token)" \
+  --name wsl-n2a-ci --labels wsl,n2a-ci --work _work --replace
+# write the unit above, then:
+systemctl --user daemon-reload
+systemctl --user enable --now github-runner-n2a.service
+```
+
+The runner updates itself when GitHub publishes a new version. The pinned
+version and sha256 apply only to the first install.
+
+**Status and logs:**
+
+```text
+systemctl --user status github-runner-n2a.service github-runner-n2a-2.service
+journalctl --user -u github-runner-n2a.service -n 50 --no-pager   # expect "Listening for Jobs"
+gh api repos/amichai-bd/nand2anything/actions/runners --jq '.runners[] | [.name,.status,.busy] | @tsv'
+```
+
+Job logs are also under `~/actions-runner*/_diag/`.
+
+**Re-register** (for example after a runner is removed on GitHub): stop the
+unit, run `./config.sh remove --token "$(gh api -X POST repos/amichai-bd/nand2anything/actions/runners/remove-token --jq .token)"`
+in its directory, repeat the `config.sh` command above, and start the unit.
+**Remove**: stop and disable the unit, run the same `config.sh remove`, then
+delete the unit file and the runner directory.
+
+**Keep-alive.** WSL2 stops the distribution when no Windows process holds it.
+The runners rely on the existing Windows scheduled tasks; there is no
+CI-specific Windows task:
+
+- `Herdr-WSL-KeepAlive` runs at boot and at logon with a stored password,
+  so it runs before anyone logs in. It has no time limit and uses
+  `IgnoreNew`. It runs `%LOCALAPPDATA%\Herdr\KeepWslAlive.ps1` hidden, which
+  loops `wsl.exe -d Ubuntu-24.04 --user <user> --exec /bin/sleep infinity`,
+  restarting it 5 s after it exits.
+- `WSL-AlwaysOn` runs at logon and every minute. It runs
+  `Start-ScheduledTask -TaskName 'Herdr-WSL-KeepAlive'`, which restarts the
+  keep-alive if it stopped.
+
+Check both from WSL without changing them:
+
+```text
+/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command \
+  "Get-ScheduledTask Herdr-WSL-KeepAlive,WSL-AlwaysOn | Select TaskName,State"
+```
+
+Recovery after `wsl --shutdown` follows this chain: the keep-alive loop
+restarts `wsl.exe` within 5 s; the distribution boots systemd; lingering
+starts the user manager; and `default.target` starts both runner units. This
+chain has not yet been exercised, because `wsl --shutdown` stops every WSL
+agent. Prove it in a planned window with no active agents, as follows:
+
+1. From Windows, run `wsl --shutdown`.
+2. Wait about a minute without opening a WSL terminal.
+3. Run `wsl -d Ubuntu-24.04 --exec systemctl --user is-active github-runner-n2a.service github-runner-n2a-2.service`
+   and the runner listing above. Both must show `active` and `online`.
+
+If they do not, open a WSL terminal; that starts the distribution and the
+units.
 
 ### Linux vendor inputs in worktrees
 

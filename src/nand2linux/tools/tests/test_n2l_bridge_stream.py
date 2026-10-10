@@ -73,15 +73,56 @@ class FrameTransport(FakeBridgeTransport):
         return super().read_binary(min(count, self.fragment), deadline=deadline)
 
 
+class WireClock:
+    """Scripted transport time, independent of the scheduler running this test."""
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += seconds
+
+
 class FrameTests(unittest.TestCase):
     image = bytes(range(256)) * 9 + bytes(range(96))
 
+    def setUp(self):
+        self.clock = WireClock()
+        # Replace only these modules' clock references, never the process-wide time module.
+        # The synchronous model has no producer thread: descheduling is not wire silence.
+        self.enterContext(patch.object(stream, 'time', self.clock))
+        self.enterContext(patch.object(bridge, 'time', self.clock))
+
+    def session(self, transport):
+        session = FakeSession(transport)
+        session.sleep = self.clock.advance  # empty reads advance the requested poll interval
+        original_read = transport.read_binary
+        def read(count, *, deadline):
+            data = original_read(count, deadline=deadline)
+            self.clock.advance(10 * len(data) / transport.baudrate)  # 8N1 RX wire time; writes complete immediately
+            return data
+        transport.read_binary = read
+        return session
+
+    def test_wire_clock_advances_only_with_received_bytes_or_idle(self):
+        transport = FrameTransport(self.image)
+        transport.baudrate = 2000000
+        session = self.session(transport)
+        transport.rx += bytes(range(20))
+        self.assertEqual(transport.read_binary(20, deadline=1.0), bytes(range(20)))
+        self.assertAlmostEqual(self.clock.monotonic(), 0.0001)  # 20 bytes, 10 bits each, 2 Mbaud
+        self.assertEqual(transport.read_binary(20, deadline=1.0), b'')
+        self.assertAlmostEqual(self.clock.monotonic(), 0.0001)  # empty read has no RX byte time
+        session.sleep(0.002)
+        self.assertAlmostEqual(self.clock.monotonic(), 0.0021)
 
     def test_fragmented_complete_frames_with_keyboard_and_escaped_console(self):
         for fragment in (1, 17, 512):
             with self.subTest(fragment=fragment):
                 transport = FrameTransport(self.image, fragment=fragment)
-                session, controls = FakeSession(transport), live.Controls()
+                session, controls = self.session(transport), live.Controls()
                 grids, text = [], []
                 def on_chunk(offset):
                     if offset == 0:
@@ -105,7 +146,7 @@ class FrameTests(unittest.TestCase):
 
     def test_stop_at_chunk_boundary_cancels_without_publishing_partial(self):
         transport = FrameTransport(self.image, fragment=31)
-        session, controls = FakeSession(transport), live.Controls()
+        session, controls = self.session(transport), live.Controls()
         transport.on_chunk = lambda offset: controls.exit.set() if offset == 256 else None
         published = []
         result = bridge.run(session, controls, lambda k, v: published.append((k, v)))
@@ -119,7 +160,7 @@ class FrameTests(unittest.TestCase):
         for defect in ('header_crc', 'payload_crc', 'truncated'):
             with self.subTest(defect=defect):
                 transport = FrameTransport(self.image, defect=defect)
-                session, controls = FakeSession(transport), live.Controls()
+                session, controls = self.session(transport), live.Controls()
                 published = []
                 def publish(kind, value):
                     published.append((kind, value))
@@ -127,8 +168,7 @@ class FrameTests(unittest.TestCase):
                         transport.defect = None
                     if kind == 'grid':
                         controls.exit.set()
-                with patch.object(stream, 'RESYNC_QUIET_S', 0.01), patch.object(stream, 'RESYNC_PROBE_S', 0.01):
-                    result = bridge.run(session, controls, publish)
+                result = bridge.run(session, controls, publish)
                 self.assertEqual([v for k, v in published if k == 'grid'], [self.image])
                 self.assertEqual([v for k, v in published if k == 'frame-dropped'], [1])
                 self.assertEqual(transport.frame_requests, 2)
@@ -141,15 +181,10 @@ class FrameTests(unittest.TestCase):
                        'memory', 'lease', 'oversize', 'duplicate'):
             with self.subTest(defect=defect):
                 transport = FrameTransport(self.image, defect=defect)
-                session, controls = FakeSession(transport), live.Controls()
+                session, controls = self.session(transport), live.Controls()
                 published = []
-                # Shorten only this wire deadline; transport remains an offline model.
-                original = stream.receive
-                def receive(*args):
-                    return original(*args, deadline_s=0.015)
-                with patch.object(stream, 'receive', side_effect=receive), patch.object(bridge, 'RESPONSE_DEADLINE_S', 0.015):
-                    with self.assertRaises(core.ConsoleError):
-                        bridge.run(session, controls, lambda k, v: published.append((k, v)))
+                with self.assertRaises(core.ConsoleError):
+                    bridge.run(session, controls, lambda k, v: published.append((k, v)))
                 self.assertNotIn('grid', [k for k, _ in published])
                 self.assertFalse(controls.active)
                 self.assertTrue(any(p[2] == hb.CMD['PING'] and int.from_bytes(p[8:12], 'little') == 0
@@ -166,7 +201,7 @@ class FrameTests(unittest.TestCase):
         for mode in ('done-first', 'ack-first', 'no-done', 'wrong-done', 'corrupt-done', 'busy', 'no-ack'):
             with self.subTest(mode=mode):
                 transport = FrameTransport(self.image)
-                session, controls = FakeSession(transport), live.Controls()
+                session, controls = self.session(transport), live.Controls()
                 original_execute, original_read = transport._execute, transport.read_binary
                 pending = []
                 def read(count, *, deadline):
@@ -195,19 +230,18 @@ class FrameTests(unittest.TestCase):
                     else: done(); ack()
                 transport.read_binary, transport._execute = read, execute
                 published = []
-                original_receive = stream.receive
-                def receive(*args): return original_receive(*args, deadline_s=0.05)
                 # A corrupt or missing DONE with a rejected (MALFORMED, owned) cancel is readout loss:
                 # the cancel or a resync probe proves the bridge idle. CRC-valid violations still fault.
                 tolerated = ('done-first', 'ack-first', 'corrupt-done', 'no-done')
-                with patch.object(stream, 'receive', side_effect=receive), \
-                        patch.object(stream, 'RESYNC_QUIET_S', 0.005), patch.object(stream, 'RESYNC_PROBE_S', 0.005):
-                    if mode in tolerated:
-                        result = bridge.run(session, controls, lambda k, v: published.append((k, v)))
-                        self.assertTrue(result['released'])
-                    else:
-                        with self.assertRaises(core.ConsoleError):
-                            bridge.run(session, controls, lambda k, v: published.append((k, v)))
+                if mode in tolerated:
+                    result = bridge.run(session, controls, lambda k, v: published.append((k, v)))
+                    self.assertTrue(result['released'])
+                else:
+                    reason = {'wrong-done': 'frame identity/address/order mismatch',
+                              'busy': 'frame cancellation unproven',
+                              'no-ack': 'frame auxiliary response missing'}[mode]
+                    with self.assertRaisesRegex(core.ConsoleError, reason):
+                        bridge.run(session, controls, lambda k, v: published.append((k, v)))
                 self.assertNotIn('grid', [k for k, _ in published])
                 if mode not in tolerated:
                     self.assertIn('quarantine', [k for k, _ in published])
@@ -215,9 +249,47 @@ class FrameTests(unittest.TestCase):
                     self.assertFalse(session.events[-1][1]['frame_terminal_proven'])
                     self.assertEqual(session.status.mode, 'unknown')
 
+    def test_delayed_frame_and_cancel_replies_keep_the_wire_deadline(self):
+        # Advancing modeled I/O time must still exercise the real receiver's deadlines.
+        for target, delay, accepted in (('frame', 0.5, True), ('frame', 1.0, False),
+                                        ('cancel', 1.0, False)):
+            with self.subTest(target=target, delay=delay):
+                transport = FrameTransport(self.image)
+                session, controls = self.session(transport), live.Controls()
+                if target == 'cancel':
+                    transport.on_chunk = lambda offset: controls.exit.set() if offset == 256 else None
+                original_read = transport.read_binary
+                delayed = False
+                def read(count, *, deadline):
+                    nonlocal delayed
+                    opcode = hb.CMD['FRAME' if target == 'frame' else 'FRAME_CANCEL']
+                    data = original_read(count, deadline=deadline)
+                    if not delayed and transport.requests[-1][2] == opcode:
+                        delayed = True
+                        self.clock.advance(delay)
+                    return data
+                transport.read_binary = read
+                published = []
+                def publish(kind, value):
+                    published.append((kind, value))
+                    if kind == 'grid':
+                        controls.exit.set()
+                if accepted:
+                    result = bridge.run(session, controls, publish)
+                    self.assertEqual([v for k, v in published if k == 'grid'], [self.image])
+                    self.assertTrue(result['released'])
+                else:
+                    with self.assertRaisesRegex(core.ConsoleError, 'frame reply arrived after deadline'):
+                        bridge.run(session, controls, publish)
+                    self.assertNotIn('grid', [k for k, _ in published])
+                    self.assertIn('quarantine', [k for k, _ in published])
+                    self.assertFalse(session.events[-1][1]['frame_terminal_proven'])
+                    self.assertFalse(session.events[-1][1]['released'])
+                self.assertTrue(delayed)
+
     def test_coalesced_chunks_aux_ack_done_and_sequence_wrap(self):
         transport = FrameTransport(self.image)
-        session, controls = FakeSession(transport), live.Controls()
+        session, controls = self.session(transport), live.Controls()
         controls.active, transport.token = True, 1
         exchange = bridge.Exchange(session, hb.Splitter(strict=True), lambda *args: None)
         exchange.seq = 255
@@ -241,7 +313,7 @@ class FrameTests(unittest.TestCase):
 
     def test_accepted_cancel_ack_without_terminal_cannot_prove_release(self):
         transport = FrameTransport(self.image)
-        session, controls = FakeSession(transport), live.Controls()
+        session, controls = self.session(transport), live.Controls()
         transport.on_chunk = lambda offset: controls.exit.set()
         original = transport._execute
         def execute(packet):
@@ -252,19 +324,16 @@ class FrameTests(unittest.TestCase):
             else:
                 original(packet)
         transport._execute = execute
-        original_receive = stream.receive
-        def receive(*args): return original_receive(*args, deadline_s=0.015)
         published = []
-        with patch.object(stream, 'receive', side_effect=receive):
-            with self.assertRaises(core.ConsoleError):
-                bridge.run(session, controls, lambda k, v: published.append((k, v)))
+        with self.assertRaises(core.ConsoleError):
+            bridge.run(session, controls, lambda k, v: published.append((k, v)))
         self.assertNotIn('grid', [k for k, _ in published])
         self.assertIn('quarantine', [k for k, _ in published])
         self.assertFalse(session.events[-1][1]['released'])
 
     def test_previous_done_cannot_prove_release_after_next_frame_corruption(self):
         transport = FrameTransport(self.image)
-        session, controls = FakeSession(transport), live.Controls()
+        session, controls = self.session(transport), live.Controls()
         published = []
         def publish(kind, value):
             published.append((kind, value))
@@ -281,7 +350,7 @@ class FrameTests(unittest.TestCase):
 
     def test_proven_done_release_accepts_coalesced_unowned_console_text(self):
         transport = FrameTransport(self.image)
-        session, controls = FakeSession(transport), live.Controls()
+        session, controls = self.session(transport), live.Controls()
         original = transport._execute
         def execute(packet):
             original(packet)

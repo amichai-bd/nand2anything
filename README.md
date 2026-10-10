@@ -90,6 +90,19 @@ not real-time FPS, Verilator raster capture or physical FPGA readback.
 The separately recorded [physical Tetris run](wiki/src/nand2tetris/fpga/DE2-115.md)
 is a different evidence class.
 
+### Super Mario Land · BOARD: DE2-115, frame-store snapshots
+
+<img src="src/nand2mario/sw/roms/private/media/sml-board-de2-115.gif" width="480" alt="Super Mario Land on a physical DE2-115: title screen, World 1-1 after Start, Mario jumping a Goomba while Right is held, and after a lost life the hit question block after A"> <img src="src/nand2mario/sw/roms/private/media/sml-board-de2-115-webcam.jpg" width="480" alt="Webcam photograph of the DE2-115 and its VGA monitor showing Super Mario Land World 1-1">
+
+**BOARD: physical Terasic DE2-115, 2026-10-10.** The board ran SOF
+`e709dc42…a601e4` (25 MHz, all corners met), built from source commit
+`132ea2b9` ([#397](https://github.com/amichai-bd/nand2anything/pull/397)). The cartridge was loaded over the UART and
+played with the JTAG keyboard. The four frames are snapshots of the displayed
+160x144 frame, read back over the UART (not an electrical VGA capture), at
+1000 ms editorial spacing: title, Start, Right held, A. Mario lost a life to
+the Goomba before the A frame, which shows the restart (MARIO×01). The photograph is an
+unchanged board-webcam still. [Provenance](src/nand2mario/sw/roms/private/media/sml-board-de2-115-provenance.json).
+
 ### Super Mario Land · Verilator RTL simulation, framebuffer extracted
 
 <img src="src/nand2mario/sw/roms/private/media/sml-gameplay.gif" width="480" alt="Super Mario Land on the nand2anything n2m_system RTL in Verilator: power-on, title screen, Start, then Mario running right and jumping through World 1-1">
@@ -111,8 +124,21 @@ needs the owner's private ROM and is not reproducible from a public checkout.
 
 > **Private repository only.** Super Mario Land is proprietary Nintendo
 > content from the owner's own cartridge
-> ([notice](src/nand2mario/sw/roms/private/README.md)). Remove this section,
-> its media and the ROM, and purge them from history, before any public release.
+> ([notice](src/nand2mario/sw/roms/private/README.md)). Remove both Super Mario
+> Land sections above (BOARD and simulation), their media and the ROM, and purge
+> them from history, before any public release.
+
+### Mario · homebrew games, BOARD: DE2-115, frame-store snapshots
+
+<a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/max-pirate.gif" width="192" alt="Max Pirate on the DE2-115 board"></a> <a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/square-fall.gif" width="192" alt="Square Fall on the DE2-115 board"></a> <a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/unstoppable-knight.gif" width="192" alt="Unstoppable Knight on the DE2-115 board"></a> <a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/stackdrop.gif" width="192" alt="Stackdrop on the DE2-115 board"></a> <a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/springtrail.gif" width="192" alt="Springtrail on the DE2-115 board"></a>
+
+<a href="wiki/showcase/nand2mario/board/README.md"><img src="wiki/showcase/nand2mario/board/webcam-square-fall.jpg" width="640" alt="Webcam photograph of the DE2-115 and its VGA monitor running Square Fall"></a>
+
+**BOARD: physical Terasic DE2-115, 2026-10-10**, the same SOF as above. Three
+pinned homebrew games and the two original nand2mario games, each loaded over
+the UART, played with the JTAG keyboard and read back as four displayed-frame
+snapshots at 1000 ms editorial spacing. All five passed.
+[Results, credits and provenance](wiki/showcase/nand2mario/board/README.md).
 
 ### Mario · pinned homebrew games, Verilator system simulation
 
@@ -129,8 +155,7 @@ Seven pinned homebrew games (three #395-qualified, four showcase-only runs; per-
 status, licences and credits in the [showcase page](wiki/showcase/nand2mario/README.md))
 rendered by the full `n2m_system` RTL in **Verilator simulation**, sampled at scripted input steps. The loops use
 1000 ms editorial samples, not measured FPS, and are **not board captures**;
-physical board capture is still pending in
-[#356](https://github.com/amichai-bd/nand2anything/issues/356).
+the board captures are the separately labelled section above.
 See the [current project checkpoint](src/nand2mario/README.md).
 
 <a href="wiki/src/nand2mario/rtl-diagram/README.md"><img src="wiki/showcase/nand2mario/system-hierarchy.svg" width="720" alt="n2m_system elaborated RTL instance hierarchy generated from the tools/rtl_diagram system profile"></a>
@@ -149,8 +174,7 @@ is the record.
 Each demonstration identifies its recorded revision in the linked provenance;
 it does not automatically qualify today's source. The
 [screen showcase](wiki/showcase/README.md) owns acquisition limits and notices.
-Fresh physical-board captures (Mario: [#356](https://github.com/amichai-bd/nand2anything/issues/356))
-and the remaining gallery work are tracked in
+The remaining gallery work is tracked in
 [#358](https://github.com/amichai-bd/nand2anything/issues/358).
 
 ## Pick a destination

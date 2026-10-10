@@ -1,5 +1,6 @@
 """DE10-Lite manifest, source selection and host-tool behavior, without Quartus or a board."""
 import contextlib
+import hashlib
 import copy
 import io
 import json
@@ -22,6 +23,11 @@ TOP = ROOT / "src/nand2mario/fpga/n2m_de10_lite.sv"
 PAIRS = (("src/nand2mario/fpga/n2m_de10_lite_clock_portable.sv", "src/nand2mario/fpga/n2m_de10_lite_clock_intel.sv"),
          ("src/nand2mario/fpga/n2m_de10_lite_jtag_portable.sv", "src/nand2mario/fpga/n2m_de10_lite_jtag_intel.sv"),
          ("src/common/rtl/n2a_sdp_ram_portable.sv", "src/common/rtl/n2a_sdp_ram_intel.sv"))
+
+
+def setUpModule():
+    """Temporary directories live below workdir/, which a fresh checkout lacks."""
+    (ROOT / "workdir").mkdir(exist_ok=True)
 
 
 def top_ports(path):
@@ -183,6 +189,16 @@ class BoardToolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT / "workdir") as temporary:
             sof = Path(temporary) / "image.sof"
             sof.write_bytes(b"sof")
+            from src.nand2mario.tools.tests.sof_identity_fixture import companion_bytes
+            inputs, evidence = companion_bytes(n2m_quartus.load_config(ROOT))
+            sof.with_suffix(".inputs.json").write_bytes(inputs)
+            sof.with_suffix(".evidence.json").write_bytes(evidence)
+            sof.with_suffix(".json").write_text(json.dumps({
+                "schema": "n2m-sof/1", "source_sha": "a" * 40, "quartus_version": "Quartus test version",
+                "device": "10M50DAF484C7G", "project": "n2m_de10_lite",
+                "sha256": hashlib.sha256(b"sof").hexdigest(),
+                "inputs_sha256": hashlib.sha256(inputs).hexdigest(),
+                "evidence_sha256": hashlib.sha256(evidence).hexdigest()}))
             calls = []
 
             class Done:

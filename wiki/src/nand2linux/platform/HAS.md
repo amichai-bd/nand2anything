@@ -190,7 +190,25 @@ guard inside its transaction deadline fails before writing. This is a host
 minimum only; the FPGA contract above is unchanged. 20 ms exceeds the 16 ms
 FTDI latency timer of the qualified cold loads. No backend or latency setting
 can therefore shorten the gaps below those loads' gaps. The two guards cost
-40 ms per load.
+40 ms per load without scheduling delay.
+
+A quiet minimum and a transport completion deadline are separate bounds. Each
+host handoff guard fixes its deadline once, at guard start plus 20 ms plus
+100 ms scheduling slack; it never slides that deadline after a poll or sleep.
+The whole-transfer deadline must contain that complete budget before the guard
+starts. An empty read or sleep may return after the 20 ms minimum and still
+succeed strictly before the fixed deadline. The slack does not shorten quiet,
+extend the whole transaction, authorize retries, or ignore received bytes.
+An exact-deadline or late return, non-finite clock or clock regression faults
+the owning session before another write. Received bytes are retained even
+when their read returns late. A faulted session cannot resume DMA.
+
+The host's `DMA clock/deadline violation` describes that clock check; by
+itself it does not distinguish scheduler/USB delay from a missing hardware
+reply, nor establish a board or RTL root cause. Controlled host-delay tests
+and Verilator protocol tests qualify their stated software/RTL boundaries;
+Quartus fit/timing evidence establishes implementation feasibility. None is
+physical validation of an intermittent board incident.
 
 `I` can be repeated after its prior reply
 drains; an uncertain `B`, unexpected byte, pre-handoff UART error, or a byte

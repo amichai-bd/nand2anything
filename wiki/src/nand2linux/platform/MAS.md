@@ -1679,7 +1679,8 @@ whether a CPU load is waiting. The MC D-fill queue has five pending slots,
 enough for four store lines plus one demand line; the active SDRAM operation
 has its own owner record. Producers use explicit acceptance/backpressure and
 retain requests until accepted. The pending-read queue stores line address,
-producer owner ID and demand status. A line-matching promotion updates demand
+producer owner ID and demand status, one `n2l_mc_types_pkg::t_mc_read_queue_entry`
+per slot; only its depth is a parameter. A line-matching promotion updates demand
 status without allocating another read or replacing its ID. Requests retain
 FIFO order within each priority group; selection prefers demand until two
 consecutive demand grants, then selects the oldest waiting store. The MC must

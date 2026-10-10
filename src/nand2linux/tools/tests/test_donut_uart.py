@@ -26,6 +26,27 @@ from src.nand2linux.tools import n2l_donut_check as check
 
 
 class UARTProtocolTests(unittest.TestCase):
+    def test_programmed_character_cadence_and_rejected_divisors(self):
+        state = {'uart.dll': 14, 'uart.dlm': 0, 'uart.lcr': 0x13}
+        self.assertEqual(check.uart_character_cycles(state, 224)['character_cycles'], 2240)
+        for frame in range(16):
+            state['uart.lcr'] = frame
+            expected = 1 + (5 + (frame % 4)) + bool(frame & 8) + (2 if frame & 4 else 1)
+            self.assertEqual(check.uart_character_cycles(state, 224)['character_bits'], expected)
+        for dll, dlm, live in ((0, 0, 0), (14, 0, 223), (14, 1, 224)):
+            with self.assertRaisesRegex(ValueError, 'divisor/live'):
+                check.uart_character_cycles(dict(state, **{'uart.dll': dll, 'uart.dlm': dlm}), live)
+        state.update({'uart.dll': 1, 'uart.dlm': 1, 'uart.lcr': 3})
+        self.assertEqual(check.uart_character_cycles(state, 257 * 16)['character_cycles'], 41120)
+
+    def test_diagnostic_rejects_first_drop_frame_error_and_wrap(self):
+        self.assertEqual(check.check_uart_diagnostic(0, 0), {'rx_drop': 0, 'phy_error': 0})
+        self.assertEqual(check.check_uart_diagnostic(0x30002, 0x30002), {'rx_drop': 3, 'phy_error': 2})
+        for value, baseline, reason in ((0x10000, 0, 'RX FIFO'), (1, 0, 'PHY frame'),
+                                         (0, 0xffff0000, 'RX FIFO'), (0, 65535, 'PHY frame')):
+            with self.assertRaisesRegex(ValueError, reason):
+                check.check_uart_diagnostic(value, baseline)
+
     def test_flow_deadline_duplicates_and_resume(self):
         flow = check.UARTFlow()
         flow.feed('normal\x13', 10)
@@ -162,6 +183,61 @@ class StreamingPTYTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.check_upload_sha(reply, destination, '0' * 64)
         self.assertEqual(self.command('printf "shell survives EOF\\n"', 2)[0], 0)
+
+    def test_three_saturated_pause_resume_cycles(self):
+        data = random.Random(212).randbytes(33000)
+        payload = (check.stream_payload(data) + '\x04').encode()
+        self.assertEqual(self.command('set +m', 97)[0], 0)
+        destination, start = self.receiver(0)
+        sent = 0
+        for cycle in range(3):
+            os.killpg(self.proc.pid, signal.SIGSTOP)
+            _, status = os.waitpid(self.proc.pid, os.WUNTRACED)
+            self.assertTrue(os.WIFSTOPPED(status))
+            for _ in range(16):
+                part = payload[sent:sent+241]
+                sent += os.write(self.master, part)
+            queued = array.array('i', [0])
+            end = time.monotonic() + 2
+            while queued[0] != 3856 and time.monotonic() < end:
+                fcntl.ioctl(self.slave, termios.FIONREAD, queued, True)
+                time.sleep(.001)
+            self.assertEqual(queued[0], 3856)
+            mark = len(self.text)
+            termios.tcflow(self.slave, termios.TCIOFF)
+            self.until('\x13', mark)
+            self.assertFalse(self.flow.can_send(time.monotonic(), 2))
+            os.killpg(self.proc.pid, signal.SIGCONT)
+            while queued[0] and time.monotonic() < end:
+                fcntl.ioctl(self.slave, termios.FIONREAD, queued, True)
+                time.sleep(.001)
+            self.assertEqual(queued[0], 0)
+            mark = len(self.text)
+            termios.tcflow(self.slave, termios.TCION)
+            self.until('\x11', mark)
+            self.assertTrue(self.flow.can_send(time.monotonic(), 2))
+        while sent < len(payload):
+            self.pump(.001)
+            if self.flow.can_send(time.monotonic(), 2):
+                sent += os.write(self.master, payload[sent:sent+64])
+        self.until('N2L_DONE_0:0\r\n', start)
+        self.until('# ', start)
+        self.assertEqual((self.flow.pauses, self.flow.resumes), (3, 3))
+        status, reply = self.command(f'gunzip {destination}.gz && sha256sum {destination}', 1)
+        self.assertEqual(status, 0)
+        check.check_upload_sha(reply, destination, hashlib.sha256(data).hexdigest())
+
+    def test_line_and_padding_boundaries(self):
+        for sequence, size in enumerate((0, 1, 2, 3, 156, 157, 158, 159, 160, 336, 337, 338)):
+            data = random.Random(212).randbytes(size)
+            destination, start = self.receiver(sequence)
+            os.write(self.master, (check.stream_payload(data)+'\x04').encode())
+            self.until(f'N2L_DONE_{sequence}:0\r\n', start)
+            self.until('# ', start)
+            status, reply = self.command(f'gunzip {destination}.gz && sha256sum {destination}', sequence+20)
+            self.assertEqual(status, 0)
+            check.check_upload_sha(reply, destination, hashlib.sha256(data).hexdigest())
+            Path(destination).unlink()
 
     def test_invalid_decoder_data_returns_nonzero_and_prompt(self):
         _, start = self.receiver(0)

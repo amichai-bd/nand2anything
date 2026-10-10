@@ -55,6 +55,31 @@ class UARTFlow:
         return not self.paused
 
 
+def uart_character_cycles(state, bit_clocks):
+    """Mirror n2l_pkg::uart16550_char_bits_of; use the live public bit period.
+
+    The qualified n2l SoC uses divisor prescale 16. Reject a disabled generator
+    or a different live configuration instead of guessing a byte pacing rate.
+    """
+    divisor = (state['uart.dlm'] << 8) | state['uart.dll']
+    frame = state['uart.lcr'] & 15
+    bits = 1 + 5 + (frame & 3) + ((frame >> 3) & 1) + 1 + ((frame >> 2) & 1)
+    if divisor <= 0 or bit_clocks != divisor * 16:
+        raise ValueError('restored UART divisor/live bit period mismatch')
+    return dict(divisor=divisor, lcr=state['uart.lcr'], bit_clocks=bit_clocks,
+                character_bits=bits, character_cycles=bit_clocks * bits,
+                reference_hz=25_000_000)
+
+
+def check_uart_diagnostic(value, baseline):
+    """UART +8 is a side-effect-free {RX-drop, PHY-frame-error} counter pair."""
+    if value >> 16 != baseline >> 16:
+        raise ValueError('UART RX FIFO drop observed')
+    if value & 65535 != baseline & 65535:
+        raise ValueError('UART PHY frame error observed')
+    return dict(rx_drop=value >> 16, phy_error=value & 65535)
+
+
 def stream_payload(data):
     encoded = base64.b64encode(gzip.compress(data, mtime=0)).decode('ascii')
     return '\n'.join(encoded[i:i+240] for i in range(0, len(encoded), 240)) + '\n'

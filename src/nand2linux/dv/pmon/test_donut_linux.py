@@ -4,23 +4,48 @@ The launcher checks all input identities. This driver checks restore continuity,
 upload digests, supported perf output, and denied CSR/unprivileged access. No
 snapshot, kernel, firmware, image or system permission is patched.
 """
+import base64
+import hashlib
 import json
 import os
 from pathlib import Path
+import random
 import re
 import time
 
 import cocotb
-from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
+from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer, ValueChange
 
 from src.nand2linux.dv.performance import perf_snapshot
 from src.nand2linux.dv.performance.test_perf_linux import Console, Run, configure, dump, restore
 from src.nand2linux.tools.n2l_donut_check import (
     POLICY_COMMAND, UARTFlow, check_upload_sha, command_completion, policy_values, startup_writes,
-    stream_payload, stream_receiver,
+    stream_payload, stream_receiver, uart_character_cycles, check_uart_diagnostic,
 )
-from src.nand2linux.dv.platform.linux_driver import initialize
+from src.nand2linux.dv.platform.linux_driver import host, initialize
 from src.nand2linux.dv.platform.shell_oracle import verify_transcript
+
+
+class UARTConsole(Console):
+    """Capture flow-control bytes with their modeled arrival cycle."""
+    def __init__(self, dut, path, prefix, record):
+        self.record = record
+        record['flow_events'] = []
+        super().__init__(dut, path, prefix)
+
+    async def _collect(self):
+        previous = int(self.dut.console_count.value)
+        while True:
+            await ValueChange(self.dut.console_count)
+            await ReadOnly()
+            count = int(self.dut.console_count.value)
+            assert count == previous + 1, f'lost console event: {previous}->{count}'
+            previous = count
+            char = chr(int(self.dut.console_byte.value))
+            self.text.append(char)
+            self.stream.write(char)
+            if char in ('\x11', '\x13'):
+                self.record['flow_events'].append(dict(cycle=int(self.dut.cycles.value), byte=ord(char)))
 
 
 class Guest(Run):
@@ -28,11 +53,35 @@ class Guest(Run):
         super().__init__(dut, spec, record)
         self.flow = UARTFlow()
         self.flow_position = None
+        self.byte_cycles = None
+        self.diagnostic_baseline = None
+        record.update(sent_bytes=0, uart_boundaries=[], transmissions=[])
+
+    async def setup_uart(self, state):
+        programmed = uart_character_cycles(state, int(self.dut.unused_console_bit_clks.value))
+        self.record['uart_programmed'] = programmed
+        self.byte_cycles = programmed['character_cycles']
+        await self.diagnostic()
+
+    async def diagnostic(self):
+        # Documented read-only diagnostic, not an RBR/LSR read or a payload write.
+        status, value = await host(self.dut, 0x10000008)
+        assert status == 1, 'UART diagnostic MMIO failed'
+        if self.diagnostic_baseline is None:
+            self.diagnostic_baseline = value
+            self.record['uart_before'] = check_uart_diagnostic(value, value)
+        self.record['uart_last'] = dict(cycle=self.cycles(), raw=value)
+        self.record['uart_after'] = check_uart_diagnostic(value, self.diagnostic_baseline)
 
     async def send(self, console, text):
         if self.flow_position is None:
             self.flow_position = console.base
-        for byte in text.encode('ascii'):
+        assert self.byte_cycles is not None, 'UART pacing has not been verified'
+        data = text.encode('ascii')
+        transmission = dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
+                            start_cycle=self.cycles(), sent=0)
+        self.record['transmissions'].append(transmission)
+        for byte in data:
             while True:
                 now = self.cycles()
                 assert now < self.limit, 'cycle limit during UART send'
@@ -46,7 +95,16 @@ class Guest(Run):
             self.dut.rx_valid.value = 1
             await FallingEdge(self.dut.clk)
             self.dut.rx_valid.value = 0
-            await Timer(40_000, unit='ns')  # same public UART cadence as shell gate
+            self.record['sent_bytes'] += 1
+            transmission['sent'] += 1
+            # The helper bypasses the serial PHY. Respect at least one complete
+            # programmed character time; host read overhead only lengthens it.
+            await Timer(self.byte_cycles * 40, unit='ns')
+            await self.diagnostic()  # fail after the first lost/error byte
+            if byte in (10, 4):
+                self.record['uart_boundaries'].append(dict(cycle=self.cycles(),
+                    sent=self.record['sent_bytes'], byte=byte))
+        transmission['end_cycle'] = self.cycles()
 
     async def command(self, console, command, payload=None):
         start = len(console.text)
@@ -75,13 +133,18 @@ class Guest(Run):
         data = Path(artifact['path']).read_bytes()
         assert perf_snapshot.sha256(Path(artifact['path'])) == artifact['sha256']
         payload = stream_payload(data)
+        compressed = base64.b64decode(payload)
+        upload = dict(artifact, destination=destination, verified=False,
+                      binary_bytes=len(data), compressed_bytes=len(compressed),
+                      compressed_sha256=hashlib.sha256(compressed).hexdigest(),
+                      payload_bytes=len(payload), payload_sha256=hashlib.sha256(payload.encode()).hexdigest(),
+                      encoded_uart_bytes=len(payload) + 1)
+        self.record.setdefault('uploads', []).append(upload)
         sequence = len(self.record.get('commands', []))
         await self.command(console, stream_receiver(destination, sequence), payload)
         reply = await self.command(console, f'gunzip {destination}.gz && chmod 755 {destination} && sha256sum {destination}')
         check_upload_sha(reply, destination, artifact['sha256'])
-        self.record.setdefault('uploads', []).append(dict(artifact, destination=destination,
-                                                          encoded_uart_bytes=len(payload) + 1,
-                                                          xoff=self.flow.pauses, xon=self.flow.resumes))
+        upload.update(verified=True, xoff=self.flow.pauses, xon=self.flow.resumes)
         dut = self.dut
         dut._log.info('DONUT_UPLOAD verified %s bytes=%d cycles=%d XOFF=%d XON=%d',
                       destination, len(data), self.cycles(), self.flow.pauses, self.flow.resumes)
@@ -91,12 +154,12 @@ class Guest(Run):
 async def donut_linux(dut):
     spec = json.loads(Path(os.environ['N2L_PERF_SPEC']).read_text())
     started = time.monotonic()
-    record = {'schema': 'n2l-donut-linux/1', 'stamps': [], 'captures': []}
+    record = {'schema': 'n2l-donut-linux/1', 'passed': False, 'stamps': [], 'captures': []}
     run = Guest(dut, spec, record)
     await initialize(dut)
     configure(dut, spec)
     prefix = Path(spec['console_prefix']).read_text(encoding='latin-1')
-    console = Console(dut, Path('donut-linux.uart.log'), prefix)
+    console = UARTConsole(dut, Path('donut-linux.uart.log'), prefix, record)
     try:
         await restore(dut, spec)
         start = run.cycles()
@@ -111,6 +174,7 @@ async def donut_linux(dut):
         ok, detail = perf_snapshot.compare_restored(original, restored)
         assert ok, detail
         record['continuity'] = detail
+        await run.setup_uart(restored)
         # Finish the unchanged canonical shell oracle before injecting anything.
         complete = await run.workload(console, len(prefix), [], spec['next_command'], {}, oracle=True)
         assert complete
@@ -148,9 +212,77 @@ async def donut_linux(dut):
         record['policy_values'] = after_values
         await run.command(console, 'stty "$n2l_tty"')
         record.update(passed=True, cycles=run.cycles(), wall_seconds=round(time.monotonic()-started, 3))
-        Path('donut-linux.json').write_text(json.dumps(record, indent=2) + '\n')
         dut._log.info('DONUT_LINUX PASS IPC=%s no permission widening cycles=%d', readings, run.cycles())
+    except BaseException as exc:
+        record['failure'] = repr(exc)
+        raise
     finally:
+        record.update(cycles=run.cycles(), wall_seconds=round(time.monotonic()-started, 3))
+        Path('donut-linux.json').write_text(json.dumps(record, indent=2) + '\n')
+        console.close()
+
+
+@cocotb.test()
+async def uart_transport(dut):
+    """Bounded raw/base64 transport control using the actual Donut sender.
+
+    This checks restored-shell continuity but does not claim completion of the
+    canonical shell workload or any ELF/privilege acceptance assertion.
+    """
+    spec = json.loads(Path(os.environ['N2L_PERF_SPEC']).read_text())
+    size = spec['payload_size']
+    assert 1 <= size <= 8192, 'diagnostic payload outside bounded scope'
+    record = dict(schema='n2l-uart-diagnostic/2', passed=False, stamps=[], captures=[])
+    started = time.monotonic()
+    run = Guest(dut, spec, record)
+    await initialize(dut)
+    configure(dut, spec)
+    prefix = Path(spec['console_prefix']).read_text(encoding='latin-1')
+    console = UARTConsole(dut, Path('uart.log'), prefix, record)
+    try:
+        await restore(dut, spec)
+        start = run.cycles()
+        while not int(dut.restore_checked.value):
+            await RisingEdge(dut.clk)
+            await ReadOnly()
+            assert run.cycles() - start < 1_000_000, 'restore boundary timeout'
+        await FallingEdge(dut.clk)
+        dut.restore_arm.value = 0
+        state = perf_snapshot.parse_state('restored.state')
+        original = perf_snapshot.parse_state(Path(spec['snapshot_state']))
+        ok, detail = perf_snapshot.compare_restored(original, state)
+        assert ok, detail
+        record['continuity'] = detail
+        await run.setup_uart(state)
+        await run.command(console, "n2l_tty=$(stty -g); stty icanon -echo -echonl eof '^D' ixoff")
+        data = random.Random(212).randbytes(size)
+        payload = stream_payload(data)
+        compressed = base64.b64decode(payload)
+        record['payload'] = dict(source_bytes=len(data), source_sha256=hashlib.sha256(data).hexdigest(),
+            encoded_bytes=len(payload), encoded_sha256=hashlib.sha256(payload.encode()).hexdigest(),
+            compressed_bytes=len(compressed), compressed_sha256=hashlib.sha256(compressed).hexdigest())
+        for mode, expected in (('cat', payload.encode()), ('base64 -d', compressed)):
+            destination = '/tmp/uart-data'
+            sequence = len(record['commands'])
+            first = record['sent_bytes']
+            await run.command(console, f"printf '\\nN2L_RX_READY_{sequence}\\n'; {mode} > {destination}", payload)
+            reply = await run.command(console, f"printf '\\n'; wc -c {destination}; sha256sum {destination}")
+            record.setdefault('raw_replies', []).append(reply)
+            counts = re.findall(rf'^\s*(\d+) {re.escape(destination)}$', reply, re.M)
+            assert counts == [str(len(expected))], reply
+            digest = hashlib.sha256(expected).hexdigest()
+            check_upload_sha(reply, destination, digest)
+            record.setdefault('controls', []).append(dict(mode=mode, expected_bytes=len(expected),
+                expected_sha256=digest, transmitted=record['sent_bytes']-first, cycle=run.cycles()))
+            dut._log.info('UART_CONTROL PASS mode=%s bytes=%d cycle=%d', mode, len(expected), run.cycles())
+        await run.command(console, 'stty "$n2l_tty"')
+        record['passed'] = True
+    except BaseException as exc:
+        record['failure'] = repr(exc)
+        raise
+    finally:
+        record.update(cycles=run.cycles(), wall_seconds=round(time.monotonic()-started, 3))
+        Path('diagnostic.json').write_text(json.dumps(record, indent=2) + '\n')
         console.close()
 
 

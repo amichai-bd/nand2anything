@@ -78,7 +78,9 @@ exact commands, versions, seeds, results, evidence locations, and limitations.
 Scoped validation includes the local regression level(s) proportionate to the
 change, chosen per the
 [regression evidence](../../../wiki/bkm/bkm_devops.md#regression-evidence)
-guidance; this local evidence is the merge gate, not a hosted CI check.
+guidance; this local evidence is a merge gate alongside the fast
+[`ci-gate`](../../../wiki/bkm/bkm_devops.md#continuous-integration) check,
+which covers only seconds-fast Python suites and static checks.
 Generated output stays under that worktree's `workdir/`.
 
 A nand2linux PR whose diff changes anything the simulated SoC executes also
@@ -170,7 +172,11 @@ gh pr view <number> --repo amichai-bd/nand2anything \
   current head, the reviewer audited that evidence without rerunning tests, and
   there are no new failures relative to the base commit, per
   [regression evidence](../../../wiki/bkm/bkm_devops.md#regression-evidence)
-  (there is no hosted CI, so `gh pr checks` normally reports no checks);
+  (`ci-gate` covers only fast Python suites and static checks);
+- the required `ci-gate` check passed on the current `headRefOid`
+  (`gh pr checks <number> --repo amichai-bd/nand2anything --required`); a
+  red gate is work for the author, never a waiver, and branch protection
+  refuses the merge until it is green;
 - every review comment and accepted finding is resolved;
 - `mergeable` is `MERGEABLE` and the PR has no conflicts;
 - `closingIssuesReferences` lists exactly the issue.

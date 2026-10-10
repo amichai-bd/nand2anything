@@ -730,12 +730,40 @@ granting the engine the link, and that the PHY rate is exact 2 Mbaud
 pre-handoff byte faults until cold reset. The host side of that handoff is
 checked on fake-clock ports in `test_n2l_dma_transfer` and
 `test_n2l_console_dma`. These tests require both HAS host guards: at least
-20 ms from the receipt of the hello to `B`, and from `b` to `M`, bounded
-above by one poll step. The timing check must reject two mutants, one with
+20 ms from the receipt of the hello to `B`, and from `b` to `M`. In the
+ideal no-stall fake-clock run the excess is bounded by one poll step.
+The timing check must reject two mutants, one with
 the guard removed and one with a 1 ms guard. A stray byte in either
 window must reach the raw RX log and stop the transaction before the next
 write, with no retry or replay. A deadline too short for the guard must stop
-before `B`. `n2l_boot_dma_pin` sends the control
+before `B`.
+
+`DmaSchedulingTests` in `test_n2l_console_dma` adds controlled native-return
+latency below the production `DmaPort` and real `Session` ownership/fault
+boundary. Its finite campaign runs eight complete small transfers for every
+combination of read/sleep delay and 0, 1, 16, 50 or 99 ms injected delay:
+80 attempts, with both handoff guards exercised in every attempt. It checks
+exact wire bytes, both receipt-to-write quiet minima, fixed per-guard
+deadlines, no retries/status recovery and the verified one-shot commit.
+A separate 25 ms paired case succeeds normally and reproduces the exact
+clock/deadline error when only the selected guard's 100 ms slack is removed.
+That mutant demonstrates host-scheduling sensitivity when quiet and completion
+bounds are conflated; it is not a reconstruction of a physical failure.
+
+Negative cases exercise read and sleep returning exactly at or beyond the
+fixed deadline before both `B` and `M`, stray bytes before and after the
+deadline, insufficient whole-transfer budget, and non-finite/regressing
+clocks. They require raw late/stray bytes to survive in the RX log, no next
+control write or commit, sticky session failure and no native I/O on a second
+load request. These tests retain every production deadline and the 20 ms
+minimum; the tested delay envelope is not a claim about arbitrary USB/OS
+stalls. Verilator's 25 MHz pin-level DMA and UART-handoff targets remain the
+separate RTL protocol qualification. Reuse of a reviewed Quartus fit requires
+byte-identical staged RTL/header, constraint, parameter and boot/staging input
+closure, with its recorded tool version. Neither substitute proves that an
+unobserved physical incident was repaired.
+
+`n2l_boot_dma_pin` sends the control
 exchange and every image frame as serial bits with 6/6/6/7-clock periods
 through the production PHY and boot engine.
 It pipelines two `W` chunks, checks stored-SDRAM `V` and unaligned `R`, then
@@ -1028,8 +1056,8 @@ and its diagnostic controls are qualified below.
 
 ### Composed memory-controller diagnostic scope
 
-The eight-source MC/SDRAM closure includes `n2l_mc_read_queue.sv` and the
-public ready/owner metadata fixture. With Verilator 5.052, the unsuppressed
+The nine-source MC/SDRAM closure includes `n2l_mc_types_pkg.sv`,
+`n2l_mc_read_queue.sv` and the public ready/owner metadata fixture. With Verilator 5.052, the unsuppressed
 inventory contains 338 occurrences and 312 unique category/file/message
 identities: 310 UNUSEDPARAM occurrences, 27 BLKSEQ occurrences in the device
 model, and one UNUSEDSIGNAL occurrence. Every identity matches an existing
@@ -1852,7 +1880,9 @@ The target's source list begins with the target-local control file
 diagnostics of this closure's strict lint at the frozen head, valid only
 against hash-identical sources; the Linux extensions target below compiles
 the identical source list and shares the file, as do platform registers and
-the preloaded shell. The ROM-shell target has a separately scoped disposition
+the preloaded shell. The frozen `n2l_donut_soc` performance oracle (seed 1)
+also lists it: its sources, top and visibility equal the halt closure, and its
+strict inventory equals `n2l_halt_regression`'s. The ROM-shell target has a separately scoped disposition
 below; loader smoke, board and other targets inherit none of these rules.
 
 Limits: this is the halt-drain redirect port's gate (the selected fetch
@@ -3486,7 +3516,9 @@ entry, the late fill returns the full independently addressed line, and a
 subsequent lookup reuses the released credit. `n2l_icache_cancel_hit_negative`
 deliberately cancels a real L1 HIT and must fail only the canonical
 `icache_tq_cancel_answering_miss` assertion. Generic failure or timeout cannot
-qualify this negative. The narrow `n2l_fetch_negative.py` adapter retains the
+qualify this negative. `n2l_pipeline_fetch_ahead`, `n2l_icache_cancel` and
+`n2l_icache_cancel_hit_negative` list the unchanged `n2l_pmon_cache_lint.v`
+control first; each exact controlled closure is warning-free. The narrow `n2l_fetch_negative.py` adapter retains the
 canonical `$error` severity and requires its exact file, hierarchy, message and
 matching `$stop` line, a successful compile, intentional test failure and no
 warnings/other RTL diagnostics or owned process leftovers. Its unit mutation

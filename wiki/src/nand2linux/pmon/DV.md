@@ -111,8 +111,14 @@ single-source ELFs through the public UART as compressed base64 and checks their
 SHA256 in the guest. It never patches the snapshot, rootfs, kernel or firmware.
 The decoder starts before the payload, consuming canonical lines of at most
 240 base64 characters; a final newline and one VEOF end only that reader.
-The sender retains the public shell gate's 1,000-cycle UART pacing, honors
-XOFF/XON, and fails after a 20M-cycle uninterrupted pause or the 200M-cycle
+The sustained sender derives its minimum byte spacing from the restored divisor
+and framing and checks the fixture's live bit period: divisor 14 times prescale
+16 gives 224 clocks/bit, and 8N1 gives 2,240 clocks/character at the default
+25 MHz. It mirrors `n2l_pkg::uart16550_char_bits_of`; the short shell gate's
+1,000-cycle injection interval is insufficient for sustained uploads. After
+every injected byte it reads the documented side-effect-free UART diagnostic
+word (+8) and rejects the first RX-drop or PHY-frame-error change. It honors
+XOFF/XON and fails after a 20M-cycle uninterrupted pause or the 200M-cycle
 whole-guest limit. Guest terminal mode remains canonical with software input
 flow control enabled and is restored on success. No large shell heredoc is
 buffered. Native PTY tests hold the decoder while filling 3,856 of 4,096 input
@@ -120,6 +126,14 @@ bytes, explicitly emit TCIOFF/TCION at fixture watermarks, and require sender
 pause/resume, exact decoded SHA, shell prompt after EOF, malformed-input failure,
 wrong-SHA rejection and a missing-XON timeout. This host protocol proof is
 separate from actual guest UART/hash and privilege evidence.
+The `uart_transport` testcase uses this same sender for bounded deterministic
+raw `cat` and base64 controls. It checks restored continuity, exact guest byte
+counts and SHA256, and records transmitted hashes/counts, line/EOF boundaries,
+modeled flow-control arrival cycles and diagnostic counters even on failure.
+Its 384-byte source creates 407 gzip bytes; larger controls span the 4 KiB TTY
+watermark. Transport controls do not claim the Donut or privilege assertions.
+A prior 1,000-cycle control lost an RX FIFO byte before base64 was involved;
+that failure and the earlier truncated full upload remain failed evidence.
 
 ```sh
 python3 -m unittest src.nand2linux.tools.tests.test_terminal_demos \

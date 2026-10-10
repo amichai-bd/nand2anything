@@ -89,8 +89,12 @@ class CanonicalBaremetal(unittest.TestCase):
         root=Path(__file__).resolve().parents[4]
         targets=json.loads((root/'src/nand2linux/cfg/targets.json').read_text())['targets']
         t=targets['n2l_canonical_baremetal'];base=targets['n2l_reset_reservation']
+        # Drop reset-reservation's own controls; keep the shared idle-JTAG SoC
+        # companion (owned by test_jtag_soc_lint), which both closures carry.
+        jtag='src/nand2linux/dv/input/n2l_jtag_soc_lint.v'
+        self.assertIn(jtag,base['sources'])
         self.assertEqual(t['sources'],['src/nand2linux/dv/platform/n2l_halt_lint.v']+
-                         [s for s in base['sources'] if not s.endswith('_lint.v')])
+                         [s for s in base['sources'] if s==jtag or not s.endswith('_lint.v')])
         self.assertEqual((t['top'],t['clock_hz'],t['max_cycles'],t['timeout_seconds'],t['default_seed']),
                          ('n2l_halt_fixture',25000000,m.MAX_CYCLES,120,85))
         self.assertEqual(m.MAX_CYCLES,7864)

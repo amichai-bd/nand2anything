@@ -457,6 +457,9 @@ HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_vipt_ipc'),)
 # The store-miss SoC oracle (#176): the identical halt closure and top under its own seed and
 # explicit 16 KiB cache geometry parameters
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_store_miss_soc'),)
+# The frozen donut performance oracle (#413): the identical halt closure, top and visibility under
+# its own seed 1; admitted under #203 with an inventory identical to n2l_halt_regression.
+HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_donut_soc'),)
 STORE_MISS_PARAMETERS = {'ICACHE_SET_ADRS_WIDTH': 8, 'ICACHE_WAY_WIDTH': 2,
                          'DCACHE_SET_ADRS_WIDTH': 8, 'DCACHE_WAY_WIDTH': 2}
 HALT_LINT_TARGET_NAMES = tuple(t for _, t in HALT_LINT_TARGETS)
@@ -479,7 +482,7 @@ WARM_SOC_LINT = 'src/nand2linux/dv/reset/n2l_warm_soc_lint.v'
 WARM_SOC_LINT_SHA256 = 'f1daf5c7681ed776d6b4bfbf08e684fabbe1d8c628c9060785f491889c0e4ddd'
 # The warm closure includes n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge, n2l_ps2 (inject
 # port) and n2l_soc (mux/bridge instances, bridge-first host port select).
-WARM_SOC_CLOSURE_SHA256 = 'ccab801a433c5f862fa3a63d2707110b8c91eea60e6aab5fd9cb213192f3efec'
+WARM_SOC_CLOSURE_SHA256 = '8a705af31514b8c9ac056be899b7e63d0f20da7a027a99cfdb0648b284d11187'
 # The board-only Virtual JTAG wrapper is a common module (src/common/rtl); it is the one
 # common QSF extra, so the project-only comparison below filters it out.
 CACHED_QSF_ONLY += ('src/common/rtl/n2a_jtag_virtual.sv',)
@@ -504,7 +507,7 @@ def check_halt_peer_contract(name, target, halt):
     if name in WARM_HALT_TARGET_NAMES:
         expected.insert(1, WARM_SOC_LINT)
     assert list(target.sources) == expected, name
-    seed = 88 if name in WARM_HALT_TARGET_NAMES else 85
+    seed = 88 if name in WARM_HALT_TARGET_NAMES else 1 if name == 'n2l_donut_soc' else 85
     assert (target.top, target.clock_hz, target.default_seed, target.public_depth) == (
         halt.top, halt.clock_hz, seed, halt.public_depth), name
 
@@ -558,7 +561,7 @@ def check_warm_soc_admission(targets, read_bytes):
 # description digest.
 ROM_LINT = 'src/nand2linux/dv/platform/n2l_rom_shell_lint.v'
 ROM_LINT_SHA256 = '807722b341ec59ad28445ed0c1a9493da17b980580ec0e9f2f82461cf9f0099d'
-ROM_LINT_CLOSURE_SHA256 = 'ea645967a900b6664fd03f927b98574468e1c49ad94090a5fa9c4758f751fc86'
+ROM_LINT_CLOSURE_SHA256 = '3f3781f6b12f500a4f8f3f3b5b979dc94cf0da2d145275e2128c88fa9cd048f8'
 HALT_LINT_SHA256 = 'd51543fc564e5816b34a80d20024444fa4308d6b12a7a98282a669672353af14'
 HALT_LINT_BODY_SHA256 = '1373e61cce9844bc595ba376754c43a430e3c104006a0bd273608608c0698993'
 HALT_LINT_RULES, HALT_LINT_LINES = 161, 322

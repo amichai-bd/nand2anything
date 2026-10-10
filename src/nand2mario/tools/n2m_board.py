@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""nand2mario DE10-Lite host flow: compile, program and joypad keys over JTAG.
+"""nand2mario board host flow: compile, program and joypad keys over JTAG.
 
     python3 src/nand2mario/tools/n2m_board.py compile [--plan]
     python3 src/nand2mario/tools/n2m_board.py program [--sof PATH] [--cable 'USB-Blaster [1-1]'] [--yes]
@@ -24,6 +24,7 @@ opens nothing. Contract: wiki/tools/n2m-board/SPEC.md.
 from __future__ import annotations
 
 import argparse
+import re
 import json
 from pathlib import Path
 import shlex
@@ -71,6 +72,10 @@ def plan(steps) -> dict:
 
 
 def jtag_settings(args, jtag) -> dict:
+    board = getattr(args, "board", "de10_lite")
+    expected_id = {"de10_lite": "031050DD", "de2_115": "020F70DD"}[board]
+    if args.device and not re.search(r"\(0x" + expected_id + r"\)$", args.device, re.I):
+        raise ValueError("JTAG device IDCODE does not match selected board")
     data = {"jtag_cable": args.cable or "", "jtag_device": args.device or "",
             "jtag_tck_hz": str(args.tck_hz), "jtag_instance": "0",
             "jtag_clock_mode": args.clock_mode, "jtag_cable_index": args.cable_index or "",
@@ -118,10 +123,17 @@ def program_command(sof: Path, cable: str, quartus_bin: str | None) -> list[str]
 def run_program(args, *, runner=subprocess.run, which=shutil.which):
     """Dry run by default: the plan names the SOF and the exact command.
     With --yes the command runs and its exit status is returned."""
-    sof = (ROOT / args.sof).resolve()
-    result = {"sof": str(sof), "exists": sof.is_file(), "cable": args.cable or ""}
+    board = getattr(args, "board", "de10_lite")
+    sof = (ROOT / (args.sof or f"workdir/quartus/n2m_{board}/output_files/n2m_{board}.sof")).resolve()
+    result = {"board": board, "sof": str(sof), "exists": sof.is_file(), "cable": args.cable or ""}
     if not sof.is_relative_to(ROOT / "workdir"):
         raise ValueError("the SOF must live below workdir (a built image, never a committed one)")
+    receipt = sof.with_suffix(".json")
+    if receipt.exists() or args.yes:
+        from src.nand2mario.tools.n2m_quartus import BOARD_DEVICES, validate_image_identity
+        result["identity"] = validate_image_identity(sof, project=f"n2m_{board}", device=BOARD_DEVICES[board])
+    elif any(name in sof.name and name != f"n2m_{board}" for name in ("n2m_de10_lite", "n2m_de2_115")):
+        raise ValueError("SOF name does not match selected board")
     result["command"] = shlex.join(program_command(sof, args.cable or "<cable>", args.quartus_bin))
     if not args.yes:
         result["dry_run"] = "nothing programmed; add --yes with --cable to configure the board"
@@ -203,7 +215,7 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("--plan", action="store_true", help="validate and show inputs without writing")
     c.add_argument("--quartus", help="quartus_sh executable (or QUARTUS_SH/PATH)")
     g = sub.add_parser("program", help="configure the FPGA SRAM from the built SOF (dry run without --yes)")
-    g.add_argument("--sof", default=DEFAULT_SOF, help=f"image below workdir (default {DEFAULT_SOF})")
+    g.add_argument("--sof", default=None, help=f"image below workdir (default {DEFAULT_SOF})")
     g.add_argument("--cable", help="exact JTAG cable name, e.g. 'USB-Blaster [1-1]'")
     g.add_argument("--quartus-bin", help="directory holding quartus_pgm (default: PATH)")
     g.add_argument("--seconds", type=float, default=120.0, help="programming bound (default 120)")
@@ -238,6 +250,9 @@ def parser() -> argparse.ArgumentParser:
     j.add_argument("--cable-index", help="cable index, required by --clock-mode adjustable")
     j.add_argument("--seconds", type=float, default=20.0, help="whole-request delivery bound (default 20)")
     j.add_argument("--yes", action="store_true", help="send; without it only the translation is printed")
+    for command in (c, g, lo, sn, j):
+        command.add_argument("--board", choices=("de10_lite", "de2_115"), default="de10_lite",
+                             help="explicit board profile (default de10_lite)")
     return p
 
 
@@ -246,7 +261,7 @@ def main(argv=None, *, jtag=None, runner=subprocess.run) -> int:
     try:
         if args.action == "compile":
             from src.nand2mario.tools import n2m_quartus
-            quartus_argv = ["--plan"] if args.plan else []
+            quartus_argv = ["--board", args.board] + (["--plan"] if args.plan else [])
             if args.quartus:
                 quartus_argv += ["--quartus", args.quartus]
             return n2m_quartus.main(quartus_argv)

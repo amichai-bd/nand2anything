@@ -20,6 +20,9 @@ module n2p_dma_de10_lite (
 );
     logic clk, clk_sdram, locked, rst;
     logic rx_valid, tx_valid, rx_busy_unused, tx_busy_unused;
+    // n2p_dma paces one byte per character time and has no backpressure
+    // input; the simulation fixture asserts the PHY FIFO never refuses it.
+    logic tx_ready_unused, tx_drained_unused;
     logic [7:0] rx_byte, tx_byte;
     logic [15:0] frame_errors;
     logic req_valid, req_write, req_ready, resp_valid, initialized, sdram_idle;
@@ -39,6 +42,7 @@ module n2p_dma_de10_lite (
     n2l_uart_phy u_uart (
         .clk(clk), .rst(rst), .bit_clks(20'd6),
         .tx_valid(tx_valid), .tx_byte(tx_byte),
+        .tx_ready(tx_ready_unused), .tx_drained(tx_drained_unused),
         .rx_valid(rx_valid), .rx_byte(rx_byte),
         .rx(UART_RX), .tx(UART_TX),
         .tx_busy(tx_busy_unused), .rx_busy(rx_busy_unused),
