@@ -123,8 +123,8 @@ default responder (`$FF`, writes ignored). `$FF46` is the
 | `$FF4A` | WY | stored | stored; window top line |
 | `$FF4B` | WX | stored | stored; window left pixel plus 7 |
 
-Reset value of every register is `$00` (a project choice: no boot ROM runs,
-so the program establishes its own values and the LCD starts off).
+Reset leaves the DMG post-boot values, since no boot ROM runs: LCDC `$91`
+(the LCD starts on), BGP `$FC`, and `$00` in every other register.
 
 ## CPU-visible timing
 
@@ -141,11 +141,12 @@ interrupt dispatch and halt-wake latency:
   measured one extra machine cycle for `SCX[2:0]` 1-4 and two for 5-7
   (`hblank_ly_scx_timing`).
 - On lines 1-153, LY reads the previous line for dots 0-3.
-- Mode 2 and VBlank interrupt edges are unchanged (dot 0).
+- The mode-2 STAT source rises at dot 0, except on line 0, where it rises at
+  dot 4, matching the LY lag (`intr_1_2_timing`). The VBlank edges are
+  unchanged (line 144, dot 0).
 
 Still open in #483: object penalties (`intr_2_mode0_timing_sprites`), LCD-on
-first-line timing (`lcdon_timing`, `lcdon_write_timing`), `intr_1_2_timing`
-and `stat_lyc_onoff`.
+first-line timing (`lcdon_timing`, `lcdon_write_timing`), `stat_lyc_onoff`.
 
 ## Sampling and simplifications
 

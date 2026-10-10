@@ -23,6 +23,7 @@ MODE2_DOTS = 80
 MODE3_BASE_DOTS = 172
 MODE3_START_DOT = 84      # STAT reports mode 3 from this dot
 MODE0_IRQ_DELAY = 3       # the mode-0 STAT source rises this many dots after mode 0 reads
+LINE0_MODE2_DELAY = 4     # line 0's mode-2 STAT source rises at this dot
 LY_LATE_DOTS = 4          # LY reads the previous line for these first dots
 PIXEL_DOT = 92            # pixel 0 is emitted at the end of dot 92 + fine
 DOTS_PER_FRAME = DOTS_PER_LINE * LINES_PER_FRAME
@@ -329,7 +330,8 @@ def stat_line(ly, dot, fine, enables, lyc, lcd_on=True, vblank_entry=False):
             ly < VISIBLE_LINES and dot < transfer_end(fine) + MODE0_IRQ_DELAY)
         sources = ((enables & STAT_MODE0 and mode0)
                    or (enables & STAT_MODE1 and mode == VBLANK)
-                   or (enables & STAT_MODE2 and (mode == OAM_SCAN or vblank_entry)))
+                   or (enables & STAT_MODE2 and ((mode == OAM_SCAN and not (ly == 0 and dot < LINE0_MODE2_DELAY))
+                                             or vblank_entry)))
     coincidence = (ly == lyc) if lcd_on else False
     return bool(sources or (enables & STAT_LYC and coincidence))
 
