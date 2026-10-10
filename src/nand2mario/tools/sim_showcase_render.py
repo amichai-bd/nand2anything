@@ -18,12 +18,12 @@ STEPS = ["title", "start", "release", "play", "right"]
 def sha(p):
     return hashlib.sha256(open(p, "rb").read()).hexdigest()
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", required=True)
     ap.add_argument("--output", required=True)
     ap.add_argument("--source-commit", required=True)
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     os.makedirs(a.output, exist_ok=True)
     prov = {"schema_version": 1,
             "label": "Verilator n2m_system simulation frame capture; not a physical board or VGA capture",
