@@ -1664,13 +1664,13 @@
       "level": "level0",
       "measurement": {
         "entry": "check:diagram-freshness:doom",
-        "run_id": "27a193f4a7364f9483d9ee19979968bf",
-        "profile": "source-actions-python312-git243-wsl2-v1",
+        "run_id": "48afae26691a42a7bb8e329c2856f963",
+        "profile": "cloud-source-checks-python312-v1",
         "cache": "clean",
-        "elapsed": 0.6474348369520158,
+        "elapsed": 0.29514460199970927,
         "result": "PASS",
         "recipe_sha256": "0bb55e588d23bc1430facb25c8f1b9e4284538e688115f38b66bc00edd73d04c",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+        "revision": "cdc7356ff276f2620a44d5360c2a75618e635fbb"
       }
     },
     "python:src/nand2doom/tools/tests/test_nand2doom_targets.py": {
@@ -2157,14 +2157,15 @@
     "python:tools/rtl_diagram/tests/test_config.py": {
       "measurement": {
         "entry": "python:tools/rtl_diagram/tests/test_config.py",
-        "run_id": "c57d0500f7cb4684b8019dcf15228f58",
-        "profile": "host-units-python312-cocotb210-yaml601-pillow102-git243-wsl2-v1",
+        "run_id": "5aa7f92c5d444e0d931d60f1e256c0f4",
+        "profile": "cloud-source-checks-python312-v1",
         "cache": "clean",
-        "elapsed": 0.5225048389984295,
+        "elapsed": 0.731151862999468,
         "result": "PASS",
-        "recipe_sha256": "75a118d0af618001add3ec86de56dd3b4b6c2d7864135116720e7384c8df5ad1",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      }
+        "recipe_sha256": "c19cb0feab0db4876030f1568d2ffc813ed878e08a72fc3c00c508c2339944d0",
+        "revision": "cdc7356ff276f2620a44d5360c2a75618e635fbb"
+      },
+      "level": "level0"
     },
     "python:tools/build/tests/test_negative_oracle.py": {
       "level": "level0",
@@ -2648,19 +2649,17 @@
       }
     },
     "check:diagram-freshness:linux": {
-      "level": "levelfail",
+      "level": "level0",
       "measurement": {
         "entry": "check:diagram-freshness:linux",
-        "run_id": "fc6d421c55014c6fa565a09d1bb7d5b3",
-        "profile": "source-actions-python312-git243-wsl2-v1",
+        "run_id": "f79be086efaf4df79f4f3bf172d450cd",
+        "profile": "cloud-source-checks-python312-v1",
         "cache": "clean",
-        "elapsed": 0.48014804802369326,
-        "result": "FAIL",
+        "elapsed": 0.2961179339999944,
+        "result": "PASS",
         "recipe_sha256": "e0b32d2c4a5cc0fc5e2ffedf02657674286f21dad853ef33f2a89efa0ffcce88",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
-      },
-      "failure_issue": "#24",
-      "owner": "abendavid"
+        "revision": "cdc7356ff276f2620a44d5360c2a75618e635fbb"
+      }
     },
     "python:src/nand2linux/tools/tests/test_n2l_console_text_output.py": {
       "level": "level0",
@@ -3720,13 +3719,13 @@
       "level": "level0",
       "measurement": {
         "entry": "check:diagram-freshness:mario",
-        "run_id": "1b7fd405110c4a419a6460ad1fe5c94d",
-        "profile": "source-actions-python312-git243-wsl2-v1",
+        "run_id": "1b40e0eb516b4443889e47883dadeaaf",
+        "profile": "cloud-source-checks-python312-v1",
         "cache": "clean",
-        "elapsed": 0.8874684399925172,
+        "elapsed": 0.2985244410010637,
         "result": "PASS",
         "recipe_sha256": "cefcb057232ba8eade9ba2389d076cdb51f0093a300318eb40291a961c8eb6f9",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+        "revision": "cdc7356ff276f2620a44d5360c2a75618e635fbb"
       }
     },
     "python:src/nand2mario/tools/tests/test_nand2mario_targets.py": {
@@ -3811,13 +3810,13 @@
       "level": "level0",
       "measurement": {
         "entry": "check:diagram-freshness:tetris",
-        "run_id": "9135c5d2e6c244ea85d64f9e377df250",
-        "profile": "source-actions-python312-git243-wsl2-v1",
+        "run_id": "b2c3252d189e4e9d9eb467d4d207994d",
+        "profile": "cloud-source-checks-python312-v1",
         "cache": "clean",
-        "elapsed": 0.9360591979930177,
+        "elapsed": 0.3036826810002822,
         "result": "PASS",
         "recipe_sha256": "141a4a8c274d8a8a81811d1267a842263fdf4c3ef1bc813ec8572958134cf86c",
-        "revision": "fb37b379aaa5b4e89bf9d9dd58f4572d7ee6b349"
+        "revision": "cdc7356ff276f2620a44d5360c2a75618e635fbb"
       }
     },
     "check:rtl-style:tetris": {
