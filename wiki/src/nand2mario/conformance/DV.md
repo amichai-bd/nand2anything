@@ -1,0 +1,23 @@
+# nand2mario conformance verification plan (Mooneye acceptance)
+
+## Purpose
+
+Measure the unmodified `n2m_system` against the freely licensed [Mooneye Test Suite](https://github.com/Gekkio/mooneye-test-suite) (MIT, Joonas Javanainen) acceptance ROMs. The output is a per-ROM conformance table, not a pass/fail gate. FAIL and TIMEOUT rows are measured gaps, each triaged to an issue (parent #419). They never turn the default regression levels red.
+
+## Pins and provenance
+
+[`src/nand2mario/cfg/mooneye.json`](../../../../src/nand2mario/cfg/mooneye.json) pins the release archive (URL, sha256), the licence member and its sha256, 66 selected `acceptance/` ROMs with per-ROM sha256, and the excluded ROMs, each with its reason (CGB/SGB/MGB-only, or needs the boot ROM). No ROM is committed. `mooneye.py fetch` downloads the archive, verifies every hash and extracts the selected ROMs and the licence below `workdir/`.
+
+## Harness
+
+- Target `n2m_system_mooneye` ([`test_mooneye.py`](../../../../src/nand2mario/dv/conformance/test_mooneye.py)) is the system at the 25 MHz contract with a 32 KiB on-chip cartridge. The bench preloads the ROM through the direct load port and releases reset.
+- **Verdict:** Mooneye ROMs end with the `LD B,B` breakpoint and then loop. The bench samples the CPU's public retirement record every 100,000 cycles. B,C,D,E,H,L = 3,5,8,13,21,34 is PASS; all `$42` is FAIL. The recorded cycle count has that 100k resolution.
+- **TIMEOUT:** no verdict within the 12,000,000-cycle bound (`max_cycles`). That is about 2.0 M machine cycles, or 0.48 s of DMG time. Every PASS so far lands at or below 9.3 M cycles, and most at 4 M. A timeout result records the PC sampled at each poll (the last 8 and the distinct count). It then counts retirements over one extra 20,000-cycle window and lists the PCs retired in it. A handful of window PCs with many retirements means a hung CPU (a tight loop such as RST $38 on open bus). A wide PC spread with steady progress means the bound is too short, and the bound is raised for that ROM class.
+- **ERROR:** the harness failed (image hash mismatch at run time, or the simulation exited without a result). `mooneye.py run` exits non-zero if any ROM is ERROR. FAIL and TIMEOUT exit 0.
+- `mooneye.py run [--jobs N<=4] [--resume] [--only GLOB]` uses one compiled model per lane. `N2M_SIM_LAUNCHER` optionally prefixes each simulation with a host slot wrapper. Per-ROM JSON goes to `<output>/results/`, logs to `<output>/logs/`, and the table to `<output>/summary.json` and `<output>/table.md`. The latest full table is posted on the harness PR (#462) and on #419.
+
+## Regression classification
+
+- `python:src/nand2mario/tools/tests/test_mooneye.py` (pins, archive verification, verdict decoding, protocol ROM layout) is level0.
+- `registry:n2m_system_mooneye:test` runs `mooneye.py smoke`, not the suite. Smoke builds two protocol ROMs in Python that contain no Mooneye code: one loads the PASS registers, one loads the FAIL registers, and each stops at `LD B,B`. It runs both through the same harness and target and requires the PASS and FAIL verdicts back. That checks the image path, the breakpoint protocol and the result plumbing on the RTL, without a download. Its level is set from a box measurement.
+- The full suite is tool-driven (`mooneye.py run`) and is outside the default levels.
