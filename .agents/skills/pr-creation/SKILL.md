@@ -61,7 +61,11 @@ the repository. Fill each section from the issue and the final validation run:
 - **Risk and follow-up**: remaining risks and limitations, each deferred item
   linked to an issue, or `None`.
 
-Title the PR with the issue's action-oriented outcome. Give it the closing
+Title the PR with the issue's action-oriented outcome, omitting only its
+leading `dots-<owner>: ` coordination marker from the PR title. Preserve
+ordinary outcome categories such as `bug:` or `docs:`. Keep the issue's
+ownership marker unchanged through active delivery; it is not a review or
+completion verdict. Give the PR the closing
 issue's project labels, plus a label for any further area the diff touches,
 per the [issue-creation label rule](../issue-creation/SKILL.md#label-the-project):
 

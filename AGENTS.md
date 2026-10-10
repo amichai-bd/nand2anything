@@ -116,6 +116,36 @@ firstmate, which asks the owner and returns the answer. The firstmate reports
 outcomes, evidence, cost, and open decisions without exposing internal agent
 transcripts unless they are the subject of the request.
 
+## Visible issue ownership
+
+An open issue titled `dots-<owner>: <original title>` is claimed and in
+progress for that agent owner. The exact claim marker for this firstmate is
+`dots-firstmate: `. Preserve the original title after the marker, including
+ordinary categories such as `bug:` or `docs:`; those categories alone are not
+ownership claims. The marker coordinates work, not proof that implementation,
+validation, review, merge, or cleanup is complete.
+
+Before selecting or starting work, read the current issue title, body,
+comments, and linked PRs. Skip issues claimed by another agent or orchestration
+tree; do not duplicate them in another issue, branch, or PR. A shared GitHub
+account or the same firstmate role name does not prove a claim belongs to your
+tree. Resolve unclear ownership before starting. The claiming agent may
+explicitly delegate bounded implementation, review, or validation without
+changing the claim; those crewmates work under that claim, not as competing
+owners. Reviewer independence and the prohibition on reviewer test reruns
+still apply.
+
+Claim an available issue before creating its implementation worktree, using
+[issue-creation](.agents/skills/issue-creation/SKILL.md#claim-before-work).
+Retain the claim through active implementation, review, merge, and cleanup,
+including temporary waits. Never overwrite, remove, or stack another owner's
+marker. Only the claiming agent or the human owner may release or reassign it;
+age, inactivity, or a closed session alone does not authorize takeover.
+Read back every authorized title change. A closed issue may retain its marker
+as history; its state and delivery evidence determine completion. When work
+is abandoned while the issue remains open, the claiming agent or human owner
+must explicitly release or reassign it rather than leave a stale active claim.
+
 ## Herdr-first development environment
 
 For an existing n2l console TUI, follow the short
