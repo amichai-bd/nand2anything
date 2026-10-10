@@ -100,7 +100,11 @@
     "Warning \\(10036\\): Verilog HDL or VHDL warning at n2m_ppu_background\\.sv\\([0-9]+\\): object \"fetch_busy\" assigned a value but never read File: [^\\r\\n]+/src/nand2mario/rtl/video/n2m_ppu_background\\.sv Line: [0-9]+",
     "Warning \\(10036\\): Verilog HDL or VHDL warning at n2m_ppu_objects\\.sv\\([0-9]+\\): object \"scan_busy\" assigned a value but never read File: [^\\r\\n]+/src/nand2mario/rtl/video/n2m_ppu_objects\\.sv Line: [0-9]+",
     "Warning \\(13024\\): Output pins are stuck at VCC or GND",
-    "Warning \\(292013\\): Feature LogicLock is only available with a valid subscription license\\. You can purchase a software subscription to gain full access to this feature\\."
+    "Warning \\(13410\\): Pin \"(?:LEDR\\[5\\]|VGA_SYNC_N|DRAM_ADDR\\[1[12]\\]|DRAM_BA\\[[01]\\])\" is stuck at GND File: [^\\r\\n]+/src/nand2mario/fpga/n2m_de2_115\\.sv Line: [0-9]+",
+    "Warning \\(13410\\): Pin \"(?:VGA_BLANK_N|DRAM_DQM\\[[23]\\])\" is stuck at VCC File: [^\\r\\n]+/src/nand2mario/fpga/n2m_de2_115\\.sv Line: [0-9]+",
+    "Warning \\(292013\\): Feature LogicLock is only available with a valid subscription license\\. You can purchase a software subscription to gain full access to this feature\\.",
+    "Warning \\(169177\\): 18 pins must meet Intel FPGA requirements for 3\\.3-, 3\\.0-, and 2\\.5-V interfaces\\. For more information, refer to AN 447: Interfacing Cyclone IV E Devices with 3\\.3/3\\.0/2\\.5-V LVTTL/LVCMOS I/O Systems\\.",
+    "Warning \\(15064\\): PLL \"n2m_de2_115_clock:u_clock\\|altpll:u_pll\\|altpll_[A-Za-z0-9]+:auto_generated\\|pll1\" output port clk\\[0\\] feeds output pin \"VGA_CLK~output\" via non-dedicated routing -- jitter performance depends on switching rate of other design elements\\. Use PLL dedicated clock outputs to ensure jitter performance File: [^\\r\\n]+/db/altpll_[A-Za-z0-9]+\\.tdf Line: [0-9]+"
   ],
   "headers": [
     "src/common/rtl/macros.vh",

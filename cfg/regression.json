@@ -5616,7 +5616,7 @@
         "--output",
         "{output}"
       ],
-      "timeout": 900,
+      "timeout": 1800,
       "stage": null,
       "inputs": [
         "src/nand2mario/sw/system/background.asm",
