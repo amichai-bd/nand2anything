@@ -1,5 +1,7 @@
 # nand2anything
 
+**Live n2l performance dashboard:** [https://amichai-bd.github.io/nand2anything/n2l-perf/](https://amichai-bd.github.io/nand2anything/n2l-perf/)
+
 **Build the computer. Run the game. Boot Linux.**
 
 nand2anything explores complete computer systems in SystemVerilog: a Hack

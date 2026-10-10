@@ -26,7 +26,7 @@ stays at 25 MHz until its implementation issues land.
 The [hardware performance roadmap](performance-roadmap.md) records selected
 measurement and optimization directions without changing the current contract;
 the [simulation performance-analysis regression](perf/HAS.md) is their evidence
-source. The [simulated IPC history](perf-history.md) tracks donut and VIPT IPC per merged PR.
+source. The [simulated IPC history](perf-history.md) tracks core-kernel, donut, store-miss and VIPT IPC per merged PR; explore it in the [interactive n2l performance dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/).
 
 The [exact image003 qualification](../../tools/n2l-linux/IMAGE003_QUALIFICATION.md)
 records the supervisor FAIL separately from accepted source/artifact
