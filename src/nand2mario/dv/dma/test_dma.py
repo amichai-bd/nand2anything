@@ -40,6 +40,7 @@ class Bench:
         self.dma = dm.DmaModel()
         self.writes = []                # (tick, offset, data) per observed OAM write
         self.active_log = []            # (tick, active after the tick)
+        self.monitor_active = True      # model-checked ticks (off for stall scenarios)
 
     def idle(self):
         d = self.dut
@@ -47,6 +48,7 @@ class Bench:
         d.rom_load_write_i.value = 0
         d.rom_load_address_i.value = 0
         d.rom_load_data_i.value = 0
+        d.backing_stall_i.value = 0
         d.vram_blocked_i.value = 0
         d.oam_blocked_i.value = 0
         d.ppu_oam_read_i.value = 0
@@ -73,6 +75,10 @@ class Bench:
             if int(d.oam_write_o.value):
                 self.writes.append((self.ticks, int(d.oam_address_o.value), int(d.oam_data_o.value)))
                 self.memory[0xFE00 + int(d.oam_address_o.value)] = int(d.oam_data_o.value)
+            if int(d.machine_cycle_enable_o.value) and not self.monitor_active:
+                self.ticks += 1
+                self.last_tick_cycle = self.cycles
+                continue
             if int(d.machine_cycle_enable_o.value):
                 # The enable is sampled on this edge: the tick's effects show
                 # from the next cycle on.
@@ -399,6 +405,40 @@ async def dma_contract(dut):
     assert active_span == list(range(first_tick + 2, first_tick + 2 + 161)), (active_span[0], active_span[-1], first_tick)
     compare_bytes(await b.oam_image(), dm.transfer_image(b.memory, 0xC3), 'OAM after a restart while armed')
     assert await b.read(dm.DMA) == 0xC3
+
+    # Slow backing (#442): stalls longer than a machine cycle on ROM bytes
+    # stretch the transfer by the late cycles instead of dropping or
+    # repeating a byte; OAM ends up an exact copy and the register, level
+    # and CPU restriction behave as usual afterwards.
+    await b.settle_after_tick(5)
+    b.writes.clear()
+    b.monitor_active = False
+    await b.write(dm.DMA, 0x23)
+    late = 0
+    for _ in range(6):
+        await b.wait_ticks(b.rng.randrange(8, 20))
+        await FallingEdge(dut.clk_i)
+        dut.backing_stall_i.value = 1
+        stall = b.rng.randrange(30, 80)          # more than one machine cycle
+        for _ in range(stall):
+            await b.edge()
+        await FallingEdge(dut.clk_i)
+        dut.backing_stall_i.value = 0
+        late += 1
+    start = b.ticks
+    while int(dut.dma_active_o.value) or len(b.writes) < 160:
+        await b.edge()
+        assert b.ticks - start < 400, 'stretched transfer never ended'
+    offsets = [offset for _, offset, _ in b.writes]
+    assert offsets == list(range(160)), ('each byte exactly once, in order', offsets[:8])
+    ticks = [tick for tick, _, _ in b.writes]
+    assert ticks[-1] - ticks[0] > 159, 'stalls longer than a cycle must stretch the transfer'
+    b.monitor_active = True
+    await b.wait_ticks(2)
+    b.dma.reset()
+    b.dma.page = 0x23
+    compare_bytes(await b.oam_image(), image[0x2300:0x23A0], 'OAM after a stalled-backing transfer')
+    assert await b.read(dm.DMA) == 0x23
 
     # Reset in the middle of a transfer clears the register and the level;
     # OAM keeps the bytes copied so far.

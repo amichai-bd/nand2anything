@@ -3,7 +3,8 @@
 // Simulation-only composition for the focused DMA target: the real timebase
 // supplies the machine-cycle enable, the DMA block sits between the test's
 // CPU request port and the real memory map with the real cartridge mapper
-// and a 32 KiB on-chip backing on its cartridge port, the memory's
+// and a 32 KiB on-chip backing on its cartridge port (which the test can
+// stall to model a slow backing), the memory's
 // peripheral port fans out to the DMA register (every other address answers
 // open bus), and the PPU-side ports of the memory (blocking levels, OAM read
 // port) and the DMA observation (active level, OAM writes) are exposed.
@@ -17,6 +18,8 @@ module n2m_dma_fixture (
   input  logic                                rom_load_write_i,
   input  n2m_cartridge_pkg::rom_address_t     rom_load_address_i,
   input  logic [7:0]                          rom_load_data_i,
+  // Holds the backing not ready (a slow backing such as SDRAM under load).
+  input  logic                                backing_stall_i,
   // PPU side of the memory map.
   input  logic                                vram_blocked_i,
   input  logic                                oam_blocked_i,
@@ -107,7 +110,7 @@ module n2m_dma_fixture (
     .ready_o            (cart_ready),
     .response_o         (cart_response),
     .backing_request_o  (backing_request),
-    .backing_ready_i    (backing_ready),
+    .backing_ready_i    (backing_ready && !backing_stall_i),
     .backing_response_i (backing_response),
     .load_write_i       (rom_load_write_i),
     .load_address_i     (rom_load_address_i),
@@ -117,6 +120,13 @@ module n2m_dma_fixture (
   // The bench's one-byte-per-edge preload becomes ROM writes on the backing's
   // load port (always ready on the on-chip backing); its responses and the
   // constant initialization status are not observed here.
+  // While stalled the backing sees no cartridge request.
+  n2m_cartridge_pkg::backing_request_t backing_gated;
+  always_comb begin
+    backing_gated = backing_request;
+    backing_gated.valid = backing_request.valid && !backing_stall_i;
+  end
+
   n2m_cartridge_pkg::backing_request_t rom_load_request;
   always_comb begin
     rom_load_request.valid = rom_load_write_i;
@@ -132,7 +142,7 @@ module n2m_dma_fixture (
   ) u_backing (
     .clk_i           (clk_i),
     .reset_i         (reset_i),
-    .request_i       (backing_request),
+    .request_i       (backing_gated),
     .ready_o         (backing_ready),
     .response_o      (backing_response),
     .load_request_i  (rom_load_request),
