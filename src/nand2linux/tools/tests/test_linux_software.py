@@ -29,6 +29,22 @@ class SoftwareTests(unittest.TestCase):
                 'artifacts':{k:{'bytes':7,'sha256':sw.sha(self.path/n)} for k,n in files.items()}}
         (self.path/'build.json').write_text(json.dumps(record));return record
 
+    def test_firmware_staging_omits_git_without_mutating_tagged_source(self):
+        source = self.path/'opensbi-source'; source.mkdir()
+        (source/'.git').mkdir(); (source/'.git/HEAD').write_text('tagged-source-metadata')
+        (source/'Makefile').write_text('all:\n')
+        patches = self.path/'patches'; patches.mkdir()
+        (patches/'0001-test.patch').write_text(
+            '--- a/Makefile\n+++ b/Makefile\n@@ -1 +1 @@\n-all:\n+all: patched\n')
+        cfg = dict(opensbi=dict(inputs_sha256=sw.tree_hash(patches)))
+        with mock.patch.object(sw, 'FIRMWARE_PATCHES', patches):
+            staged, identity = sw.stage_firmware(self.path, source, cfg)
+        self.assertFalse((staged/'.git').exists())
+        self.assertEqual((source/'.git/HEAD').read_text(), 'tagged-source-metadata')
+        self.assertEqual((source/'Makefile').read_text(), 'all:\n')
+        self.assertEqual((staged/'Makefile').read_text(), 'all: patched\n')
+        self.assertEqual(identity, {'0001-test.patch': sw.sha(patches/'0001-test.patch')})
+
     def test_resolved_config_must_match_recipe(self):
         recipe=self.path/'recipe';resolved=self.path/'resolved'
         recipe.write_text('CONFIG_MMU=y\n# CONFIG_FPU is not set\n')
