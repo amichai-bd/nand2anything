@@ -15,7 +15,7 @@ PINS = {
     'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053',
     'src/nand2linux/rtl/other/n2l_uart16550.sv': '0573e768ae5689866c328e5b9d7ab08a34ed2a4638db67097647fb11769fae3c',
     'src/nand2linux/dv/loader_host/n2l_uart_oe_fixture.sv': '2c4fb12d9a76862080161940df57029c50ec67b918494ccee4a396eda97cecc8',
-    'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
+    'src/common/rtl/macros.vh': '6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd',
     'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',
 }
 SOURCES = [CONTROL, *list(PINS)[:3]]

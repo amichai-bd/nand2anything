@@ -25,7 +25,7 @@ PINS = {
     "src/nand2linux/rtl/other/n2l_vga.sv": "af465c8178f7a5aa255ed9b14ce4a331cbf531ad09f174512ab85eea51ab231d",
     "src/nand2linux/rtl/other/n2l_bus.sv": "0d0afda866c615e668d391ac0729854429ade7909af95d123d27bbc842fd1150",
     "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv": "4f97584c1bd0c81a651194f44e8fe01d49fb7268681e30102257b00a96255ff3",
-    "src/common/rtl/macros.vh": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105",
+    "src/common/rtl/macros.vh": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd",
     "src/common/rtl/assertion_macros.vh": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
 }
 ALIASES = ('vga_req','warm_req','plic_req','clint_req','host_warm',
