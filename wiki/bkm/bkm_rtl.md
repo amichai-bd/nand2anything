@@ -79,6 +79,10 @@ project timing policy, and board policy remain in thin project wrappers.
   - `src/common/rtl/*_pkg.sv` only for a genuinely shared, project-neutral
     contract with a real consumer, under the [reuse rules](#source-and-specification-shape)
     and `AGENTS.md`.
+- A package cannot see a module parameter. A struct field whose width
+  follows one (for example a slot vector sized by `SLOT_COUNT`) leaves the
+  packaged struct and becomes its own register beside it in the module, with
+  the same reset value; the rest of the state stays one packaged struct.
 - A subsystem may add a small type-only package (types, no constants or
   functions) for blocks compiled in closures that do not otherwise list its
   main package. Pulling the main package in would add unused-parameter lint

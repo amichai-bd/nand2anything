@@ -10,6 +10,8 @@ The **12.5 MHz** clock is an explicit comparison profile matching the nand2linux
 
 The slot count is a power-of-two design parameter: two 256-byte slots in the compatibility fixture, 32 slots (8 KiB total) in the bandwidth board. One simple dual-port RAM supports simultaneous receive-byte write and commit-byte read. A credit reserves one slot before the `W` header is accepted. Allocation, SDRAM commit, and replies advance through independent ring pointers in arrival order. The receive parser checks sequential `seq` values and CRC32 over header fields and data. Only a complete valid frame becomes pending for commit. A bad CRC or invalid address returns `N` and one credit without a memory request; skipped sequence or unauthorized traffic sets a sticky fault.
 
+The receive, commit and transmit phases and the slot-independent state are one packed register of type `n2p_dma_pkg::dma_state_t`. The per-slot fields (slot index pointers and the free, pending, reply, sequence and address vectors) are separate registers in `n2p_dma`, because their widths follow `SLOT_COUNT`; only the free vector resets to all ones.
+
 The commit engine reads one byte per two clocks from the synchronous RAM, assembles 16 bytes into a 128-bit line, offers it through valid/ready, and waits for the SDRAM command engine to return idle before the next line. Completion after all sixteen lines raises `A seq 01` and releases the slot. The UART output engine paces response bytes one character apart. The host may keep later slots filling during commit.
 
 ## Readout and counters

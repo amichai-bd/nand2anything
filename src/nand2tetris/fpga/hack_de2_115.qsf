@@ -47,6 +47,7 @@ set_parameter -name INTEL_DEVICE_FAMILY "Cyclone IV E" -to "hack_computer:u_hack
 # Hack computer
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/hack_alu.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/core/hack_cpu.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_system_pkg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_ps2_keys.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_uart_mmio.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_uart_bridge.sv

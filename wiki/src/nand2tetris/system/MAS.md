@@ -18,6 +18,9 @@ four small project modules in
 
 Address-map, timing and I/O policy stay in these wrappers; no common block
 is parameterised into a Hack-specific design.
+Their state types (`computer_read_source_t`, `ps2_keys_decoder_t`,
+`uart_bridge_state_t`, `uart_bridge_t`) live in the type-only package
+`hack_system_pkg`, which every source list names before these modules.
 
 ## Phase and stall
 
@@ -100,8 +103,9 @@ and `dbg_tx_ready_o` is the transmitter's ready.
 
 One packed struct register holds the state, the command kind (`is_write`,
 `is_block`), the 15-bit address, one 16-bit `word` that carries the poke
-data and then, for a read, the read word, a 16-bit block `count` and an
-`idle` clock counter. The receiver is the common `n2a_uart_rx`; its
+data and then, for a read, the read word, and a 16-bit block `count`. A
+separate `idle` clock counter sits beside it, because its width follows the
+`CLKS_PER_BIT` and `IDLE_LIMIT_BITS` parameters. The receiver is the common `n2a_uart_rx`; its
 `byte_valid_o` pulse advances the state machine through `IDLE` (only
 `'R'`, `'W'` or `'B'` leave it), `ADDR_HI`, `ADDR_LO`, and for a write or a
 block `DATA_HI`, `DATA_LO`, which load the poke data into `word` or the

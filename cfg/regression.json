@@ -4098,7 +4098,7 @@
         "registry.json"
       ],
       "tools": {},
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_tetris:test",
         "run_id": "2706e3fe909e46e188df29bfc7f51f2b",
@@ -4163,7 +4163,7 @@
       }
     },
     "registry:hack_jtag_keys:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_jtag_keys:test",
         "run_id": "4ef1d0fe92f140218a8ba3d2dc891403",
@@ -4189,7 +4189,7 @@
       }
     },
     "registry:hack_system_smoke:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_system_smoke:test",
         "run_id": "ddcb751342aa4133ac3103994eb4e100",
@@ -4215,7 +4215,7 @@
       }
     },
     "registry:hack_ps2_keys:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_ps2_keys:test",
         "run_id": "71d2a82d9d404ecfadd122fac91ff3aa",
@@ -4254,7 +4254,7 @@
       }
     },
     "registry:hack_uart_bridge:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_uart_bridge:test",
         "run_id": "96d475f6ce47416fa6bfbe9f3e290f20",
