@@ -164,6 +164,9 @@ async def system_smoke(dut):
     dut.rom_load_write_i.value = 0
     await RisingEdge(dut.clk_i)
     await FallingEdge(dut.clk_i)
+    # Boot VRAM clear: the reset held over the 32 KiB load swept the
+    # garbage-filled VRAM to zero, as the DMG boot ROM leaves it.
+    assert store_bytes(dut.u_memory.u_vram.memory) == bytes(8192), 'VRAM not cleared during reset'
     dut.reset_i.value = 0
     release_edge = cycles
 

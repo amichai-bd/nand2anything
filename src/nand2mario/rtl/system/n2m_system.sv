@@ -155,6 +155,14 @@ module n2m_system #(
   assign core_reset = reset_i || loader_hold || !backing_initialized;
   assign core_reset_o = core_reset;
 
+  // Boot VRAM clear (no boot ROM): while the core is held in reset (system
+  // reset, cartridge load or backing initialization) the sweep writes $00
+  // to one VRAM byte per edge, so a hold of at least 8192 edges leaves VRAM
+  // zeroed as the DMG boot ROM does.
+  logic [12:0] vram_clear_q, vram_clear_d;
+  assign vram_clear_d = core_reset ? vram_clear_q + 13'd1 : 13'd0;
+  `N2A_DFF(vram_clear_q, vram_clear_d, clk_i)
+
   n2m_timebase u_timebase (
     .clk_i                  (clk_i),
     .reset_i                (core_reset),
@@ -205,6 +213,8 @@ module n2m_system #(
   n2m_memory u_memory (
     .clk_i              (clk_i),
     .reset_i            (core_reset),
+    .vram_clear_i       (core_reset),
+    .vram_clear_address_i (vram_clear_q),
     .request_i          (request),
     .response_o         (response),
     .io_request_o       (io_request),

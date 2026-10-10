@@ -184,17 +184,18 @@ package n2m_cpu_pkg;
         logic ime_delay;
     } cpu_control_t;
 
-    // Architectural reset values (DMG entry): consumed by n2m_cpu_control.
+    // Architectural reset values: the DMG ABC post-boot state (Pan Docs),
+    // since there is no boot ROM. Consumed by n2m_cpu_control.
     function automatic cpu_registers_t reset_registers;
         cpu_registers_t r;
-        r.a = 8'h00;
-        r.f = 8'h00;
+        r.a = 8'h01;
+        r.f = 8'hb0;
         r.b = 8'h00;
-        r.c = 8'h00;
+        r.c = 8'h13;
         r.d = 8'h00;
-        r.e = 8'h00;
-        r.h = 8'h00;
-        r.l = 8'h00;
+        r.e = 8'hd8;
+        r.h = 8'h01;
+        r.l = 8'h4d;
         r.sp = 16'hfffe;
         return r;
     endfunction

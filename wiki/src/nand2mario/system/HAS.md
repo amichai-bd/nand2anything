@@ -90,7 +90,16 @@ Inside: the joypad's selected-active level and wake pulse drive the CPU's
 STOP policy and release, so a selected button press ends STOP. No boot ROM
 exists: the CPU starts at `$0100` and the loaded image's header entry stub
 reaches the program; the LCD is off after reset until the program enables
-it.
+it. In place of the boot ROM, the CPU starts with the DMG post-boot
+registers ([core HAS](../core/HAS.md)), the APU in its post-boot state
+([audio HAS](../audio/HAS.md)), and VRAM zeroed: while the core is held in reset (system reset, cartridge
+load, backing initialization) a 13-bit sweep writes `$00` to one VRAM byte
+per edge, so a hold of at least 8192 edges clears all of it (a simulation
+direct load of 32 KiB and a board UART cartridge load both hold far longer; a
+bare KEY0 press shorter than 0.33 ms may leave VRAM partly uncleared), as the DMG boot ROM does. Software such as Libbet relies
+on that (#453). The boot logo tiles are not reproduced, and LCDC/BGP and
+the other PPU/timer registers still reset to zero rather than their post-boot
+values (#452).
 
 Reset enters the CPU at `$0100` with the memory map's stores and the
 cartridge backing unchanged and the MBC1 registers at their reset values;
