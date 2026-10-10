@@ -1,6 +1,6 @@
 # c2c bridge verification
 
-Two Verilator cocotb targets check the [c2c HAS](HAS.md). Both join two
+The existing link/node Verilator targets check the [c2c HAS](HAS.md). Both join two
 instances through `n2p_c2c_wires`, a jumper model that crosses each output to
 the peer's matching input, delays the data wires 15 ns behind the request
 wire, and can make one side absent (every pin at the pull-up level). The two
@@ -46,5 +46,57 @@ python3 tools/build/build.py test n2p_c2c_pair --verilator /path/to/verilator
 python3 -m unittest src.nand2playground.tools.test_c2c_frames
 ```
 
-These targets prove the modeled RTL composition only. Board pins, pull-ups,
-real jumper behavior and Quartus fit are the board follow-up's gates.
+## Board wrapper and host qualification
+
+`n2p_c2c_board` instantiates both actual board tops with their default
+217-cycle UART and 2^20-cycle timeout, common portable RAM and the same
+jumper component. Its two reference clocks have a phase offset and run at
+50 MHz and about 48.39 MHz, so the wrappers produce independent 25 MHz and
+about 24.19 MHz node clocks. It uses the existing pin-level host with an
+explicit bit-period argument instead of copying that driver.
+
+The bounded, seedable test checks full remote ID `0xc2c00002`, local ID,
+LED CR readback and physical-output mapping (including the independent
+link-up LED), three distinct 256-word writes/readbacks at addresses 0, 768
+and 0, and counts 768 words/3072 bytes each direction. Disconnect floats
+both directions to pulled-up levels while the remote node keeps running.
+Read and full 256-word write return NO_ROUTE, local access continues, and
+reconnection preserves the earlier memory. A remote logical reset also
+drops the link, returns NO_ROUTE while held, clears the LED state and
+recovers, while portable RAM survives reset. The existing node/link tests
+retain their mid-transaction abort and adversarial skew coverage.
+
+Host unit tests cover fragmented serial reads, every response status, unknown
+status, partial response timeout, short writes, no automatic retry, explicit
+recovery (including a 10 ms host timeout during an 89 ms response and a
+transport that never drains), word-by-word verification and file/frame bounds. Dry-run never
+opens a port or creates a readback file. Board structural tests verify all
+pins, direction-dependent pull-ups/current strength, target families, source
+existence, exact staging (including the existing DMA project), and clean
+Verilator lint of both QSF source closures with portable RAM.
+
+```sh
+python3 tools/build/build.py test n2p_c2c_board
+python3 -m unittest src.nand2playground.tools.test_c2c_frames \
+  src.nand2playground.tools.test_c2c_host src.nand2playground.tools.test_c2c_board
+python3 src/nand2playground/tools/stage_quartus.py --project n2p_c2c_de2_115 \
+  --output workdir/quartus/c2c_de2
+python3 src/nand2playground/tools/stage_quartus.py --project n2p_c2c_de10_lite \
+  --output workdir/quartus/c2c_de10
+# In each printed staged fpga directory:
+quartus_sh --flow compile n2p_c2c_de2_115
+quartus_sh --flow compile n2p_c2c_de10_lite
+```
+
+Each project must pass fit and all-corner setup/hold timing at 25 MHz, with
+no unconstrained timing endpoints, verified fitted pins, M9K use and an
+explicit warning inventory. Sources and source SHA are recorded with the
+results. The sole Verilator composition waiver matches this board's reset
+synchronizer output, whose asynchronous assertion and synchronous release
+serve the synchronous node and asynchronous common UART/CDC contracts.
+
+These targets prove modeled RTL composition only; Quartus proves synthesis,
+fitting and the stated internal timing assumptions. Neither establishes
+physical electrical behavior, actual jumpers, LED visibility or recovery on
+real boards. The [acceptance amendment](https://github.com/amichai-bd/nand2anything/issues/134#issuecomment-6100758804)
+explicitly substitutes simulation/fit qualification for physical bring-up.
