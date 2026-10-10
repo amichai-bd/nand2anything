@@ -10,6 +10,19 @@ from .reset_reservation_program import BASE,DATA,images
 from .reset_reservation_oracle import check_boundary,check_records
 from . import test_reset_reservation as observer
 
+def check_registry_sources(sources, cache_sources):
+    own = 'src/nand2linux/dv/platform/n2l_reset_reservation_lint.v'
+    halt = 'src/nand2linux/dv/platform/n2l_halt_lint.v'
+    jtag = 'src/nand2linux/dv/input/n2l_jtag_soc_lint.v'
+    assert [p for p in sources if p.endswith('_lint.v')] == [own, jtag]
+    assert [p for p in cache_sources if p.endswith('_lint.v')] == [halt, jtag]
+    assert sources[0] == own and cache_sources[0] == halt
+    # Replace only the target-specific control, retaining the shared JTAG control
+    # and every source in order. Stripping all *_lint.v loses that contract.
+    assert sources[1:] == cache_sources[1:]
+    assert sources[sources.index(jtag) - 1] == 'src/common/rtl/n2a_jtag_keyboard.sv'
+
+
 def positive():
     pair,n=images();out=[]
     for words,count in zip(pair,(3,8)):
@@ -70,9 +83,24 @@ class Oracle(unittest.TestCase):
         }.items():self.assertEqual(hashlib.sha256((root/p).read_bytes()).hexdigest(),digest)
         targets=json.loads((root/'src/nand2linux/cfg/targets.json').read_text())['targets']
         target=targets['n2l_reset_reservation']
-        self.assertEqual(target['sources'][0], 'src/nand2linux/dv/platform/n2l_reset_reservation_lint.v')
-        self.assertEqual(target['sources'][1:],[p for p in targets['n2l_g2_cache_events']['sources'] if not p.endswith('_lint.v')])
+        check_registry_sources(target['sources'], targets['n2l_g2_cache_events']['sources'])
         self.assertEqual((target['top'],target['clock_hz'],target['max_cycles'],target['timeout_seconds'],target['default_seed']),('n2l_halt_fixture',25000000,53000,120,85))
+
+    def test_registry_rejects_control_and_closure_drift(self):
+        root=Path(__file__).resolve().parents[4]
+        targets=json.loads((root/'src/nand2linux/cfg/targets.json').read_text())['targets']
+        sources=targets['n2l_reset_reservation']['sources']
+        cache=targets['n2l_g2_cache_events']['sources']
+        for original, other, baseline in ((sources,cache,False),(cache,sources,True)):
+            for index in range(len(original)):
+                bad=original[:index]+original[index+1:]
+                args=(other,bad) if baseline else (bad,other)
+                with self.subTest(baseline=baseline,removed=original[index]),self.assertRaises(AssertionError):
+                    check_registry_sources(*args)
+            for bad in (original+[original[0]],original+['foreign_lint.v'],
+                        original[:1]+list(reversed(original[1:]))):
+                args=(other,bad) if baseline else (bad,other)
+                with self.assertRaises(AssertionError):check_registry_sources(*args)
 
 class Sampling(unittest.IsolatedAsyncioTestCase):
     async def test_actual_retirement_coroutine_samples_preedge_not_new_offer(self):

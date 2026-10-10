@@ -8,6 +8,16 @@ import unittest
 from .g2_composed_program import BASE,DATA,STORES,SIGNATURE,STORE_VALUE,program
 from .g2_composed_oracle import FIELDS,check
 
+def check_registry_sources(sources):
+    # The idle product JTAG endpoint retains its shared, exact reset diagnostics.
+    own = 'src/nand2linux/dv/platform/n2l_g2_composed_lint.v'
+    jtag = 'src/nand2linux/dv/input/n2l_jtag_soc_lint.v'
+    assert [p for p in sources if p.endswith('_lint.v')] == [own, jtag]
+    assert sources[0] == own
+    assert sources[sources.index(jtag) - 1] == 'src/common/rtl/n2a_jtag_keyboard.sv'
+    assert sources[-1] == 'src/nand2linux/dv/platform/n2l_g2_composed_fixture.sv'
+
+
 def positive():
     words,n=program()
     timing={pc:20+10*((pc-BASE)//4) for pc in range(BASE,n['stop']+4,4)}
@@ -134,9 +144,20 @@ class Composed(unittest.TestCase):
         self.assertNotIn('backend_wait',fixture)
         t=json.loads((root/'src/nand2linux/cfg/targets.json').read_text())['targets']['n2l_g2_composed']
         self.assertEqual((t['clock_hz'],t['max_cycles'],t['timeout_seconds'],t['default_seed']),(25000000,26500,120,85))
-        self.assertEqual([p for p in t['sources'] if p.endswith('_lint.v')],
-                         ['src/nand2linux/dv/platform/n2l_g2_composed_lint.v'])
-        self.assertEqual(t['sources'][-1],'src/nand2linux/dv/platform/n2l_g2_composed_fixture.sv')
+        check_registry_sources(t['sources'])
+
+    def test_registry_rejects_missing_duplicate_extra_or_moved_controls(self):
+        root=Path(__file__).resolve().parents[4]
+        sources=json.loads((root/'src/nand2linux/cfg/targets.json').read_text())['targets']['n2l_g2_composed']['sources']
+        controls=[p for p in sources if p.endswith('_lint.v')]
+        for control in controls:
+            for bad in ([p for p in sources if p != control], sources+[control],
+                        sources+['foreign_lint.v']):
+                with self.subTest(control=control),self.assertRaises(AssertionError):
+                    check_registry_sources(bad)
+        moved=sources.copy(); moved.insert(1,moved.pop(moved.index(controls[1])))
+        with self.assertRaises(AssertionError):check_registry_sources(moved)
+        with self.assertRaises(AssertionError):check_registry_sources(sources[1:]+sources[:1])
 
     def test_passive_child_sinks_have_exact_port_types(self):
         root=Path(__file__).resolve().parents[4]
