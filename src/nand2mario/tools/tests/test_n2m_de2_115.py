@@ -11,6 +11,7 @@ import unittest
 
 from src.nand2mario.tools import n2m_board as board, n2m_quartus as quartus
 from src.nand2mario.tools.tests.test_n2m_board import ROOT, top_ports, Args, CLOCKS, SYSTEM_CLOCK, sdram_report
+from src.nand2mario.tools.tests.test_n2m_board import setUpModule  # noqa: F401 (creates workdir/)
 
 
 from src.nand2mario.tools.tests.sof_identity_fixture import companion_bytes, passing_evidence

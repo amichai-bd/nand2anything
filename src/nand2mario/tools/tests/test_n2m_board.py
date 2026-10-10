@@ -25,6 +25,11 @@ PAIRS = (("src/nand2mario/fpga/n2m_de10_lite_clock_portable.sv", "src/nand2mario
          ("src/common/rtl/n2a_sdp_ram_portable.sv", "src/common/rtl/n2a_sdp_ram_intel.sv"))
 
 
+def setUpModule():
+    """Temporary directories live below workdir/, which a fresh checkout lacks."""
+    (ROOT / "workdir").mkdir(exist_ok=True)
+
+
 def top_ports(path):
     """Every bit of the board top's port list, as the pin map names them."""
     source = re.sub(r"//[^\n]*", "", path.read_text())

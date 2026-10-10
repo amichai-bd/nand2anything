@@ -118,7 +118,10 @@ module n2m_de2_115 #(
   );
 
   // Host joypad: the endpoint offers one Set-2 byte at a time and the
-  // decoder always takes it (inject_ready high).
+  // decoder always takes it (inject_ready high). The Virtual JTAG scan
+  // wrapper (n2a_jtag_virtual inside) is board-neutral despite its DE10-Lite
+  // name; both board tops share it, and n2m_de2_115_quartus.json names this
+  // hierarchy.
   n2m_de10_lite_jtag u_jtag (
     .tck_o       (jtag_tck),
     .tdi_o       (jtag_tdi),
