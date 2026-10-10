@@ -210,6 +210,100 @@ Records made with different calibration snapshots (for example #253 against
 #266) differ in the work they measure. Compare them only through each record's
 own delta.
 
+## FPGA (DE2-115)
+
+Each row's merge commit fitted fresh on the DE2-115 (EP4CE115F29C7) with that
+commit's own flow, QSF, SDC and seed, all with Quartus Prime Lite 25.1std.0
+Build 1129 ([#428](https://github.com/amichai-bd/nand2anything/issues/428)).
+These are not the per-PR record `quartus` sections, which their authors measured
+at PR heads. Slack is the worst over all clocks at each corner; a negative
+value fails timing. "Unconstrained" sums the setup column of Quartus's
+Unconstrained Paths Summary.
+
+<!-- gen:FPGA -->
+| PR | Fitted | LE | Registers | M9K | Memory bits | Mult 9-bit | PLLs | Setup Slow 85C | Slow 0C | Fast 0C | Hold (min) | Errors / warnings / critical | Unconstrained | Compile |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | [`6967763`](https://github.com/amichai-bd/nand2anything/commit/69677639e642ed9057f63f6b751208f147c87777) | 45,920 (40.1%) | 18,671 (16.3%) | 113 (26.2%) | 844,544 (21.2%) | 8 (1.5%) | 1 (25%) | 4.443 | 9.327 | 14.128 | 0.099 | 0 / 176 / 0 | 0 | 36 min |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | [`c21dcf7`](https://github.com/amichai-bd/nand2anything/commit/c21dcf7b133fa59d35c9c4e8d22561cf0b2f6864) | 46,681 (40.8%) | 18,533 (16.2%) | 113 (26.2%) | 844,544 (21.2%) | 8 (1.5%) | 1 (25%) | 8.647 | 9.545 | 14.080 | 0.092 | 0 / 175 / 0 | 0 | 31 min |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | [`388b84f`](https://github.com/amichai-bd/nand2anything/commit/388b84f7e55ffc1a897f47578fdd2cd2847673bf) | 46,263 (40.4%) | 18,517 (16.2%) | 135 (31.2%) | 1,074,688 (27%) | 8 (1.5%) | 1 (25%) | 7.664 | 8.565 | 13.520 | 0.114 | 0 / 175 / 0 | 0 | 31 min |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | [`d4c93be`](https://github.com/amichai-bd/nand2anything/commit/d4c93bec0985859b79a48820339881ca5c13a920) | 44,792 (39.1%) | 18,547 (16.2%) | 135 (31.2%) | 1,074,688 (27%) | 8 (1.5%) | 1 (25%) | 8.957 | 9.747 | 14.330 | 0.102 | 0 / 175 / 0 | 0 | 26 min |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | [`cdd79c9`](https://github.com/amichai-bd/nand2anything/commit/cdd79c998323785f0645e777ac5e080e73c60be9) | 45,214 (39.5%) | 18,715 (16.3%) | 135 (31.2%) | 1,074,688 (27%) | 8 (1.5%) | 1 (25%) | 9.255 | 10.100 | 14.496 | 0.141 | 0 / 173 / 0 | 0 | 25 min |
+<!-- /gen:FPGA -->
+
+### Slack and Fmax per clock
+
+<!-- gen:FPGACLOCKS -->
+| PR | Clock | Setup Slow 85C | Slow 0C | Fast 0C | Hold Slow 85C | Slow 0C | Fast 0C | Fmax Slow 85C (MHz) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `clk_50` | 19.129 | 19.218 | 19.573 | 0.428 | 0.395 | 0.187 | 1148.11 |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `jtag_tck` | 25.190 | 26.351 | 31.848 | 0.388 | 0.340 | 0.175 | 20.15 |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `sdram_clk` | 26.017 | 26.884 | 31.295 | 42.539 | 41.962 | 40.322 | n/a |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.443 | 10.764 | 29.805 | 0.285 | 0.297 | 0.099 | 13.24 |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 29.169 | 30.219 | 34.091 | 0.408 | 0.365 | 0.185 | 92.33 |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `vga_dac_clk` | 8.441 | 9.327 | 14.128 | 19.353 | 19.188 | 18.611 | n/a |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `clk_50` | 19.130 | 19.219 | 19.575 | 0.431 | 0.398 | 0.190 | 1149.43 |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `jtag_tck` | 27.921 | 28.834 | 33.313 | 0.402 | 0.354 | 0.180 | 22.65 |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `sdram_clk` | 25.798 | 26.827 | 31.372 | 42.429 | 41.871 | 40.289 | n/a |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 14.260 | 19.546 | 29.812 | 0.274 | 0.284 | 0.092 | 15.21 |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 29.610 | 30.634 | 34.315 | 0.429 | 0.394 | 0.188 | 96.25 |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `vga_dac_clk` | 8.647 | 9.545 | 14.080 | 19.098 | 18.955 | 18.487 | n/a |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `clk_50` | 19.128 | 19.217 | 19.573 | 0.429 | 0.396 | 0.188 | 1146.79 |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `jtag_tck` | 24.696 | 25.939 | 31.556 | 0.387 | 0.339 | 0.175 | 19.76 |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `sdram_clk` | 23.685 | 24.794 | 29.917 | 42.704 | 42.195 | 40.432 | n/a |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 13.416 | 18.738 | 28.668 | 0.315 | 0.323 | 0.114 | 15.02 |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 28.401 | 29.485 | 33.615 | 0.430 | 0.395 | 0.189 | 86.21 |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `vga_dac_clk` | 7.664 | 8.565 | 13.520 | 19.929 | 19.709 | 18.877 | n/a |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `clk_50` | 19.129 | 19.218 | 19.573 | 0.428 | 0.395 | 0.187 | 1148.11 |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `jtag_tck` | 26.180 | 27.265 | 32.322 | 0.386 | 0.339 | 0.173 | 20.99 |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `sdram_clk` | 26.338 | 27.256 | 31.574 | 42.533 | 42.011 | 40.321 | n/a |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 19.428 | 23.909 | 29.701 | 0.281 | 0.289 | 0.102 | 16.51 |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 29.035 | 30.094 | 34.002 | 0.429 | 0.396 | 0.189 | 91.2 |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `vga_dac_clk` | 8.957 | 9.747 | 14.330 | 19.489 | 19.304 | 18.647 | n/a |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `clk_50` | 19.128 | 19.217 | 19.572 | 0.429 | 0.397 | 0.188 | 1146.79 |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `jtag_tck` | 26.584 | 27.640 | 32.578 | 0.403 | 0.355 | 0.182 | 21.35 |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `sdram_clk` | 25.128 | 26.133 | 30.828 | 42.890 | 42.341 | 40.532 | n/a |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 27.549 | 28.036 | 29.545 | 0.349 | 0.338 | 0.141 | 19.47 |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 30.431 | 31.383 | 34.835 | 0.430 | 0.396 | 0.190 | 104.5 |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `vga_dac_clk` | 9.255 | 10.100 | 14.496 | 19.242 | 19.091 | 18.549 | n/a |
+<!-- /gen:FPGACLOCKS -->
+
+### Worst setup path per clock (Slow 1200mV 85C)
+
+<!-- gen:FPGAPATHS -->
+| PR | Clock | Slack (ns) | Levels | Data delay (ns) | From | To |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 4.443 | 113 | 75.454 | `...ram:u_ram/altsyncram_9nb1:auto_generated/ram_block1a0~porta_address_reg0` | `n2l_soc:u_n2l_soc/n2l_icache:u_rv_icache/buf_rank_Q1H[3][0]` |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `vga_dac_clk` | 8.441 | 6 | 12.766 | `...ram:u_ram/altsyncram_vpu1:auto_generated/ram_block1a0~portb_address_reg0` | `VGA_B[1]` |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `clk_50` | 19.129 | 1 | 0.788 | `n2l_reset_sync:u_n2l_reset_sync_ref/reset_meta` | `n2l_reset_sync:u_n2l_reset_sync_ref/rst` |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `jtag_tck` | 25.190 | 1 | 8.569 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `sdram_clk` | 26.017 | 3 | 11.620 | `n2l_soc:u_n2l_soc/n2l_sdram_ctrl:u_n2l_sdram_ctrl/state_Q1H.count[0]` | `DRAM_DQ[0]` |
+| [#33](https://github.com/amichai-bd/nand2anything/pull/33) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 29.169 | 1 | 6.435 | `n2l_soc:u_n2l_soc/n2l_vga:u_n2l_vga/pix_rst_sync_Q2H` | `VGA_VS` |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `vga_dac_clk` | 8.647 | 6 | 12.547 | `...ram:u_ram/altsyncram_vpu1:auto_generated/ram_block1a0~portb_address_reg0` | `VGA_G[5]` |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 14.260 | 95 | 65.192 | `..._pipe_wrap/n2l_cache_pipe:u_rv_cache_pipe/pre_cache_pipe_lu_Q3H.lu_op[0]` | `n2l_soc:u_n2l_soc/n2l_icache:u_rv_icache/buf_rank_Q1H[3][1]` |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `clk_50` | 19.130 | 1 | 0.789 | `n2l_reset_sync:u_n2l_reset_sync_ref/reset_meta` | `n2l_reset_sync:u_n2l_reset_sync_ref/rst` |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `sdram_clk` | 25.798 | 5 | 11.863 | `n2l_soc:u_n2l_soc/n2l_sdram_ctrl:u_n2l_sdram_ctrl/state_Q1H.phase[2]` | `DRAM_CAS_N` |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `jtag_tck` | 27.921 | 1 | 7.541 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
+| [#60](https://github.com/amichai-bd/nand2anything/pull/60) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 29.610 | 1 | 5.979 | `n2l_soc:u_n2l_soc/n2l_vga:u_n2l_vga/pix_rst_sync_Q2H` | `VGA_HS` |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `vga_dac_clk` | 7.664 | 6 | 13.541 | `...ram:u_ram/altsyncram_vpu1:auto_generated/ram_block1a0~portb_address_reg0` | `VGA_G[5]` |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 13.416 | 98 | 66.488 | `...ache_pipe_wrap/n2l_cache_pipe:u_rv_cache_pipe/pre_cache_pipe_lu_Q3H.miss` | `n2l_soc:u_n2l_soc/n2l_icache:u_rv_icache/buf_rank_Q1H[3][1]` |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `clk_50` | 19.128 | 1 | 0.789 | `n2l_reset_sync:u_n2l_reset_sync_ref/reset_meta` | `n2l_reset_sync:u_n2l_reset_sync_ref/rst` |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `sdram_clk` | 23.685 | 2 | 13.952 | `n2l_soc:u_n2l_soc/n2l_sdram_ctrl:u_n2l_sdram_ctrl/state_Q1H.phase[3]` | `DRAM_ADDR[7]` |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `jtag_tck` | 24.696 | 1 | 9.733 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
+| [#61](https://github.com/amichai-bd/nand2anything/pull/61) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 28.401 | 1 | 7.200 | `n2l_soc:u_n2l_soc/n2l_vga:u_n2l_vga/pix_rst_sync_Q2H` | `VGA_HS` |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `vga_dac_clk` | 8.957 | 6 | 12.245 | `...ram:u_ram/altsyncram_vpu1:auto_generated/ram_block1a0~portb_address_reg0` | `VGA_G[2]` |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `clk_50` | 19.129 | 1 | 0.788 | `n2l_reset_sync:u_n2l_reset_sync_ref/reset_meta` | `n2l_reset_sync:u_n2l_reset_sync_ref/rst` |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 19.428 | 60 | 59.970 | `..._pipe_wrap/n2l_cache_pipe:u_rv_cache_pipe/pre_cache_pipe_lu_Q3H.lu_op[1]` | `...q_entry:gen_tq_entries[1].u_rv_dcache_tq_entry/merge_buffer_data_Q1H[19]` |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `jtag_tck` | 26.180 | 1 | 9.263 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `sdram_clk` | 26.338 | 3 | 11.311 | `n2l_soc:u_n2l_soc/n2l_sdram_ctrl:u_n2l_sdram_ctrl/state_Q1H.count[1]` | `DRAM_DQ[11]` |
+| [#62](https://github.com/amichai-bd/nand2anything/pull/62) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 29.035 | 1 | 6.569 | `n2l_soc:u_n2l_soc/n2l_vga:u_n2l_vga/pix_rst_sync_Q2H` | `VGA_HS` |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `vga_dac_clk` | 9.255 | 6 | 11.975 | `...ram:u_ram/altsyncram_vpu1:auto_generated/ram_block1a0~portb_address_reg0` | `VGA_G[1]` |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `clk_50` | 19.128 | 1 | 0.789 | `n2l_reset_sync:u_n2l_reset_sync_ref/reset_meta` | `n2l_reset_sync:u_n2l_reset_sync_ref/rst` |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `sdram_clk` | 25.128 | 3 | 12.471 | `n2l_soc:u_n2l_soc/n2l_sdram_ctrl:u_n2l_sdram_ctrl/state_Q1H.count[1]` | `DRAM_DQ[0]` |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `jtag_tck` | 26.584 | 1 | 8.949 | `...fab_sldfabric:sldfabric/sld_jtag_hub:\jtag_hub_gen:real_sld_jtag_hub/tdo` | `altera_reserved_tdo` |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[0]` | 27.549 | 2 | 4.779 | `DRAM_DQ[0]` | `...2l_soc:u_n2l_soc/n2l_sdram_ctrl:u_n2l_sdram_ctrl/state_Q1H.read_data[16]` |
+| [#63](https://github.com/amichai-bd/nand2anything/pull/63) | `u_n2l_de2_115_pll\|u_altpll\|auto_generated\|pll1\|clk[2]` | 30.431 | 1 | 5.168 | `n2l_soc:u_n2l_soc/n2l_vga:u_n2l_vga/pix_rst_sync_Q2H` | `VGA_HS` |
+<!-- /gen:FPGAPATHS -->
+
 ## Not measured
 
 <!-- gen:NA -->
@@ -238,6 +332,20 @@ and regenerates these tables and `docs/n2l-perf/index.html`. Categories are
 The Pages copy loads plotly.js 4.1.1 from `cdn.plot.ly` with SRI;
 `... dashboard --standalone workdir/n2l-perf.html` writes an offline copy with
 plotly inlined (needs `pip install plotly==7.1.0`).
+
+To add the row's DE2-115 fit, with Quartus Prime Lite 25.1std on `PATH` (or
+`QUARTUS_BIN` set) and the pinned DTC:
+
+```text
+python3 src/nand2linux/tools/n2l_perf_update.py fpga --pr <N>
+```
+
+It fits the row's merge commit in a detached `worktrees/fpga-<sha7>`, stores
+the row's `fpga` section, regenerates the FPGA tables and the dashboard's FPGA
+tab, and removes the worktree. A failed fit is stored as `n/a` with the reason;
+a parser failure keeps the worktree for a re-parse. A result produced by a
+parallel run of the same commit is stored with `--result <fpga-<sha7>.json>`.
+The fit takes about 40 minutes on a 4-vCPU host.
 
 ## Method
 
@@ -277,10 +385,25 @@ plotly inlined (needs `pip install plotly==7.1.0`).
   are merged by the author under owner authorization, without an independent
   reviewer.
 
+- **FPGA fits.** Each row's merge commit is checked out as a detached
+  worktree and built with that commit's own documented DE2-115 flow and no
+  changes: `n2l_boot_build.py --output B` (with `--dtc` when the commit takes
+  it), `n2l_quartus.py --stage --boot B --board de2_115 --quartus-root Q` (the
+  flags the commit accepts; before #237 `--board` defaulted to the DE10-Lite),
+  then `quartus_sh --flow compile n2l_de2_115` in the staged project. The QSF,
+  SDC and fitter seed are the commit's own. Quartus Prime Lite 25.1std.0 Build
+  1129 on native Linux. A `quartus_sta` query then takes the worst setup path to
+  each clock at Slow 1200mV 85C. Utilization comes from the fit summary (M9K
+  from the fit report; registers as a share of the LEs, one register each),
+  slack, TNS and Fmax per clock and corner from the timing report, and errors,
+  warnings and critical warnings from the compile log. Compile time and host
+  are recorded per row, because they depend on the machine.
+
 ## Reproduce
 
 ```text
 git worktree add --detach worktrees/overlay-main 84eed81   # pinned harness
 # PATH: Verilator 5.052 and riscv64-unknown-elf 13.2.0; CPU_BENCH_TOOL_PREFIX=<riscv32 musl prefix>
 python3 src/nand2linux/tools/n2l_perf_suite.py --sha <merge sha> --pr <N>
+python3 src/nand2linux/tools/n2l_perf_update.py fpga --pr <N>   # DE2-115 fit
 ```

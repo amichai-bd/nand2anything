@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><title>n2l IPC history</title>
+<!doctype html><html><head><meta charset="utf-8"><title>n2l performance and FPGA history</title>
 <!--PLOTLY-->
 <style>
 :root{--bg:#0f1420;--panel:#171d2b;--ink:#e6e9ef;--mut:#8a93a6;--acc:#5aa9ff}
@@ -25,9 +25,17 @@ td a{color:var(--acc);text-decoration:none}.tbl{max-height:420px;overflow:auto;m
 .chip{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:9px;background:#263047;margin-right:3px}
 .note{color:var(--mut);font-size:11.5px;margin-top:8px}
 tr.hl td{background:#1f2a40}
+.tabs{display:flex;gap:4px;padding:0 22px;border-bottom:1px solid #263047}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mut);padding:10px 14px;cursor:pointer;font-size:13.5px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+.tab[hidden]{display:none}
+#fchart{height:520px}.paths th,.paths td{text-align:left;font-family:ui-monospace,monospace;font-size:11.5px}
+.bad{color:#ff7b7b}.ok{color:#6fdc8c}
 </style></head><body>
 <header><h1>nand2linux (n2l) performance history</h1>
 <p id="sub"></p></header>
+<nav class="tabs" id="tabs"><button data-t="ipc">Performance (IPC)</button><button data-t="fpga">FPGA (DE2-115)</button></nav>
+<div class="tab" id="tab-ipc">
 <div class="wrap">
 <div class="panel side">
 <h3>View</h3><div class="views" id="views"></div>
@@ -48,9 +56,26 @@ tr.hl td{background:#1f2a40}
 <div class="panel"><div id="chart"></div></div>
 <div class="panel tbl"><table id="tbl"></table></div>
 </div></div>
+</div>
+<div class="tab" id="tab-fpga" hidden>
+<div class="wrap">
+<div class="panel side">
+<h3>View</h3><div class="views" id="fviews"></div>
+<h3>Corner</h3><select id="fcorner"><option value="slow_1200mv_85c">Slow 1200mV 85C</option><option value="slow_1200mv_0c">Slow 1200mV 0C</option><option value="fast_1200mv_0c">Fast 1200mV 0C</option></select>
+<h3>Options</h3>
+<label><input type="checkbox" id="fannot" checked> Annotate key changes</label>
+<p class="note">Each row's merge commit fitted fresh with its own QSF, SDC and seed (Quartus Prime Lite 25.1std.0 Build 1129, EP4CE115F29C7). Slack is in ns; below 0 fails timing. Rows not yet fitted are skipped. Click a table row to see its worst paths.</p>
+</div>
+<div>
+<div class="kpis" id="fkpis"></div>
+<div class="panel"><div id="fchart"></div></div>
+<div class="panel tbl"><table id="ftbl"></table></div>
+<div class="panel tbl"><h3 id="fpath-title" style="margin:0 0 8px;font-size:13px"></h3><table id="fpaths" class="paths"></table></div>
+</div></div>
+</div>
 <script>
 const R=/*DATA*/;
-document.getElementById('sub').innerHTML=`${R.length} merged RTL changes (#${R[0].pr} → #${R[R.length-1].pr}, ${R[0].date} to ${R[R.length-1].date}). The same frozen workloads run on each historical core (Verilator 5.052, cycle-deterministic). Source: <code>wiki/src/nand2linux/perf-history.json</code>; update with <code>n2l_perf_update.py add --pr N</code>.`;
+document.getElementById('sub').innerHTML=`${R.length} merged RTL changes (#${R[0].pr} → #${R[R.length-1].pr}, ${R[0].date} to ${R[R.length-1].date}). The same frozen workloads run on each historical core (Verilator 5.052, cycle-deterministic). Source: <code>wiki/src/nand2linux/perf-history.json</code>; update with <code>n2l_perf_update.py add --pr N</code> and, for the FPGA tab, <code>fpga --pr N</code>.`;
 const M={
  core:{n:'Core kernels IPC (geomean)',f:r=>r.kernels?.geomean,c:'#5aa9ff',k:'ipc'},
  donut_ideal:{n:'Donut IPC, ideal memory',f:r=>r.donut_ideal?.ipc,c:'#b48cff',k:'ipc'},
@@ -139,4 +164,49 @@ function table(rs){const cols=[['pr','PR'],['date','Date'],['sha','Merge'],['cha
  $('tbl').querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortD=sortK==k?-sortD:1;sortK=k;draw()});
  $('tbl').querySelectorAll('tr[data-i]').forEach(tr=>tr.onclick=()=>{hl=R[+tr.dataset.i];draw()});}
 draw();
+// ---------------------------------------------------------------- FPGA tab
+const F=R.filter(r=>r.fpga&&r.fpga.utilization);
+const UK={le:'Logic elements',registers:'Registers',m9k:'M9K blocks',memory_bits:'Memory bits',multipliers:'9-bit multipliers',plls:'PLLs'};
+const UC={le:'#5aa9ff',registers:'#b48cff',m9k:'#6fdc8c',memory_bits:'#3fd0c9',multipliers:'#ffb35a',plls:'#d9a074'};
+const FV={util:'Utilization %',count:'Resource counts',slack:'Worst slack by corner',clock:'Setup slack per clock',fmax:'Fmax per clock',health:'Build health'};
+const CN={slow_1200mv_85c:'Slow 85C',slow_1200mv_0c:'Slow 0C',fast_1200mv_0c:'Fast 0C'};
+let fview='util',fhl=F.length?F[F.length-1]:null;
+$('fviews').innerHTML=Object.entries(FV).map(([k,v])=>`<button data-v="${k}">${v}</button>`).join('');
+$('fviews').onclick=e=>{if(e.target.dataset.v){fview=e.target.dataset.v;fdraw()}};
+['fcorner','fannot'].forEach(id=>$(id).onchange=fdraw);
+const ns=v=>v==null?'—':v.toFixed(3);
+const cls=v=>v==null?'':(v<0?'bad':'ok');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fclocks(){return [...new Set(F.flatMap(r=>Object.keys(r.fpga.timing.corners.slow_1200mv_85c.setup)))]}
+function fshapes(){if(!$('fannot').checked)return{shapes:[],annotations:[]};const sh=[],an=[];F.forEach(r=>{if(KEY[r.pr]){sh.push({type:'line',x0:'#'+r.pr,x1:'#'+r.pr,yref:'paper',y0:0,y1:1,line:{color:'#ffe9a8',width:1,dash:'dot'}});an.push({x:'#'+r.pr,yref:'paper',y:1.02,text:KEY[r.pr],showarrow:false,font:{size:10,color:'#ffe9a8'},textangle:-20})}});return{shapes:sh,annotations:an}}
+function fdraw(){document.querySelectorAll('#fviews button').forEach(b=>b.classList.toggle('on',b.dataset.v==fview));
+ const c=$('fcorner').value,cname=CN[c],lay=JSON.parse(JSON.stringify(L));let T=[];const x=F.map(r=>'#'+r.pr);
+ if(!F.length){$('fkpis').innerHTML='';$('ftbl').innerHTML='<tr><td style="text-align:left">No rows fitted yet.</td></tr>';$('fpaths').innerHTML='';$('fpath-title').textContent='';Plotly.react('fchart',[],Object.assign(lay,{title:'No FPGA rows yet'}),{responsive:true,displaylogo:false});return}
+ const l=F[F.length-1],f=F[0];
+ $('fkpis').innerHTML=[['le','Logic elements'],['m9k','M9K blocks']].map(([k,n])=>{const a=f.fpga.utilization[k],b=l.fpga.utilization[k];return `<div class="kpi"><span>${n}, #${l.pr}</span><b>${b?b.used.toLocaleString():'n/a'}</b><span>${b&&b.pct!=null?b.pct+'% of device':''}${a&&b&&f!==l?` · ${b.used>=a.used?'+':''}${((b.used/a.used-1)*100).toFixed(0)}% since #${f.pr}`:''}</span></div>`}).join('')
+  +[['setup','Worst setup'],['hold','Worst hold']].map(([k,n])=>{const v=l.fpga.timing.worst.by_corner[c][k];return `<div class="kpi"><span>${n} slack, ${cname}</span><b class="${cls(v)}">${ns(v)} ns</b><span>#${l.pr}</span></div>`}).join('')
+  +`<div class="kpi"><span>Warnings / critical, #${l.pr}</span><b>${l.fpga.health.warnings} / ${l.fpga.health.critical_warnings}</b><span>compile ${Math.round(l.fpga.health.compile_s/60)} min</span></div>`;
+ const sh=fshapes();
+ if(fview=='util'||fview=='count'){Object.keys(UK).forEach(k=>T.push({x,y:F.map(r=>{const u=r.fpga.utilization[k];return u?(fview=='util'?u.pct:u.used):null}),name:UK[k],mode:'lines+markers',line:{color:UC[k],width:2.4,shape:'hv'},visible:fview=='count'&&k=='memory_bits'?'legendonly':true}));
+  lay.yaxis.title=fview=='util'?'% of EP4CE115':'count';lay.title=fview=='util'?'Device utilization across merged changes':'Resource counts';Object.assign(lay,sh)}
+ else if(fview=='slack'){[['setup','#5aa9ff'],['hold','#6fdc8c']].forEach(([k,col])=>Object.keys(CN).forEach((cc,i)=>T.push({x,y:F.map(r=>r.fpga.timing.worst.by_corner[cc][k]),name:k+', '+CN[cc],mode:'lines+markers',line:{color:col,width:2.2,dash:['solid','dash','dot'][i],shape:'hv'}})));
+  lay.yaxis.title='worst slack (ns)';lay.title='Worst setup and hold slack per corner (below 0 fails timing)';lay.shapes=[{type:'line',xref:'paper',x0:0,x1:1,y0:0,y1:0,line:{color:'#ff7b7b',width:1}}].concat(sh.shapes);lay.annotations=sh.annotations}
+ else if(fview=='clock'||fview=='fmax'){const pal=['#5aa9ff','#b48cff','#6fdc8c','#ff7b7b','#ffb35a','#3fd0c9','#d9a074','#f78fb3'];fclocks().forEach((k,i)=>T.push({x,y:F.map(r=>{const e=r.fpga.timing.corners[c];return fview=='clock'?(e.setup[k]?.slack??null):(e.fmax_mhz[k]??null)}),name:k,mode:'lines+markers',line:{color:pal[i%8],width:2.2,shape:'hv'}}));
+  lay.yaxis.title=fview=='clock'?'setup slack (ns)':'Fmax (MHz)';lay.title=(fview=='clock'?'Setup slack':'Fmax')+' per clock, '+cname;Object.assign(lay,sh)}
+ else{T=[{type:'bar',x,y:F.map(r=>r.fpga.health.warnings),name:'warnings',marker:{color:'#ffb35a'}},{type:'bar',x,y:F.map(r=>r.fpga.health.critical_warnings),name:'critical warnings',marker:{color:'#ff7b7b'}},
+  {x,y:F.map(r=>Math.round(r.fpga.health.compile_s/60)),name:'compile (min)',mode:'lines+markers',yaxis:'y2',line:{color:'#e6e9ef',dash:'dot'}}];lay.barmode='group';lay.yaxis.title='count';lay.yaxis2={title:'minutes',overlaying:'y',side:'right',gridcolor:'#263047'};lay.title='Build health'}
+ Plotly.react('fchart',T,lay,{responsive:true,displaylogo:false,toImageButtonOptions:{format:'png',filename:'n2l_fpga_'+fview,scale:2}});
+ ftable(c);fpaths()}
+function ftable(c){const u=(r,k)=>{const v=r.fpga.utilization[k];return v?v.used.toLocaleString()+(v.pct!=null?` <span style="color:#8a93a6;font-size:10.5px">${v.pct}%</span>`:''):'—'};
+ $('ftbl').innerHTML='<tr><th>PR</th><th>Date</th><th>Fitted</th><th>Change</th>'+Object.values(UK).map(n=>`<th>${n}</th>`).join('')+`<th>Setup ${CN[c]}</th><th>Hold ${CN[c]}</th><th>Warn / crit</th><th>Compile</th></tr>`+F.map((r,i)=>{const w=r.fpga.timing.worst.by_corner[c];
+  return `<tr class="${fhl===r?'hl':''}" data-i="${i}"><td><a href="https://github.com/amichai-bd/nand2anything/pull/${r.pr}" target="_blank">#${r.pr}</a></td><td>${r.date}</td><td><a href="https://github.com/amichai-bd/nand2anything/commit/${r.fpga.measured}" target="_blank"><code>${r.fpga.measured.slice(0,7)}</code></a></td><td>${r.change}</td>`
+  +Object.keys(UK).map(k=>`<td>${u(r,k)}</td>`).join('')+`<td class="${cls(w.setup)}">${ns(w.setup)}</td><td class="${cls(w.hold)}">${ns(w.hold)}</td><td>${r.fpga.health.warnings} / ${r.fpga.health.critical_warnings}</td><td>${Math.round(r.fpga.health.compile_s/60)} min</td></tr>`}).join('');
+ $('ftbl').querySelectorAll('tr[data-i]').forEach(tr=>tr.onclick=()=>{fhl=F[+tr.dataset.i];fdraw()})}
+function fpaths(){const r=fhl;if(!r){$('fpaths').innerHTML='';return}$('fpath-title').textContent=`Worst setup path per clock, Slow 1200mV 85C, #${r.pr}`;
+ const cut=s=>s.length>70?'…'+s.slice(-70):s;
+ $('fpaths').innerHTML='<tr><th>Clock</th><th>Slack</th><th>Levels</th><th>Data delay</th><th>From</th><th>To</th></tr>'+r.fpga.worst_paths.slice().sort((a,b)=>a.slack-b.slack).map(p=>`<tr><td>${esc(p.to_clock)}</td><td class="${cls(p.slack)}">${ns(p.slack)}</td><td>${p.levels}</td><td>${ns(p.data_delay)}</td><td title="${esc(p.from)}">${esc(cut(p.from))}</td><td title="${esc(p.to)}">${esc(cut(p.to))}</td></tr>`).join('')}
+function tab(t){document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));$('tab-ipc').hidden=t!='ipc';$('tab-fpga').hidden=t!='fpga';
+ if(t=='fpga')fdraw();else Plotly.Plots.resize('chart');try{history.replaceState(null,'','#'+t)}catch(e){}}
+$('tabs').onclick=e=>{if(e.target.dataset.t)tab(e.target.dataset.t)};
+tab(location.hash=='#fpga'?'fpga':'ipc');
 </script></body></html>
