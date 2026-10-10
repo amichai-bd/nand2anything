@@ -27,9 +27,9 @@ INSTRUCTION_BOUND = 30000
 DOTS_PER_FRAME = m.DOTS_PER_FRAME
 DOT_EDGES = 390625 / 65536      # exact 25 MHz / 4,194,304 Hz ratio
 # Machine cycles from the boundary at which the VBlank flag is visible to the
-# interrupt-entry retirement of a CPU sleeping in HALT: the wake fetch
-# completes at the next boundary, then the five-cycle entry.
-HALT_WAKE_CYCLES = 6
+# interrupt-entry retirement of a CPU sleeping in HALT: dispatch starts on
+# that boundary, with no discarded opcode read before its five cycles.
+HALT_WAKE_CYCLES = 5
 
 
 def dots_at(edges):

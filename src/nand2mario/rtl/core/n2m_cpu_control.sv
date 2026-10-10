@@ -35,7 +35,6 @@ module n2m_cpu_control (
     n2m_cpu_pkg::cpu_registers_t registers;
     n2m_cpu_pkg::cpu_registers_t registers_next;
     logic [4:0] dispatch;
-    logic [4:0] selected_irq;
     logic [15:0] selected_vector;
 
     always_comb begin
@@ -66,7 +65,11 @@ module n2m_cpu_control (
         bus_plan.write_data = 0;
         bus_plan.write_enable = 0;
         bus_plan.access_kind = n2m_cpu_pkg::ACCESS_IDLE;
-        if (control.mode == n2m_cpu_pkg::MODE_FETCH || control.mode == n2m_cpu_pkg::MODE_HALT) bus_plan.access_kind = n2m_cpu_pkg::ACCESS_OPCODE;
+        // An IME-enabled HALT wake dispatches at the sampling boundary;
+        // a discarded opcode read must not add a responder-dependent cycle.
+        if (control.mode == n2m_cpu_pkg::MODE_FETCH ||
+            (control.mode == n2m_cpu_pkg::MODE_HALT && !control.ime))
+            bus_plan.access_kind = n2m_cpu_pkg::ACCESS_OPCODE;
         else if (control.mode == n2m_cpu_pkg::MODE_EXECUTE) begin
             bus_plan.address = execute_result.plan.address;
             bus_plan.write_data = execute_result.plan.write_data;
@@ -83,13 +86,12 @@ module n2m_cpu_control (
     end
 
     always_comb begin
-        selected_irq = 0;
         selected_vector = 0;
-        if (dispatch[0]) begin selected_irq = 5'b00001; selected_vector = 16'h0040; end
-        else if (dispatch[1]) begin selected_irq = 5'b00010; selected_vector = 16'h0048; end
-        else if (dispatch[2]) begin selected_irq = 5'b00100; selected_vector = 16'h0050; end
-        else if (dispatch[3]) begin selected_irq = 5'b01000; selected_vector = 16'h0058; end
-        else if (dispatch[4]) begin selected_irq = 5'b10000; selected_vector = 16'h0060; end
+        if (dispatch[0]) selected_vector = 16'h0040;
+        else if (dispatch[1]) selected_vector = 16'h0048;
+        else if (dispatch[2]) selected_vector = 16'h0050;
+        else if (dispatch[3]) selected_vector = 16'h0058;
+        else if (dispatch[4]) selected_vector = 16'h0060;
     end
 
     always_comb begin
@@ -105,6 +107,13 @@ module n2m_cpu_control (
         retire_capture.halted_after = halted;
         retire_capture.stopped_after = stopped;
         irq_ack = 0;
+        // Select on the first system edge after the upper-byte push completes.
+        // Its synchronous IE write is now visible, while the lower-byte push
+        // cannot have changed IE yet. Retain this selection through bus waits.
+        if (control.mode == n2m_cpu_pkg::MODE_INTERRUPT && control.irq_select_pending) begin
+            control_next.pc = selected_vector;
+            control_next.irq_select_pending = 0;
+        end
         if (control.mode == n2m_cpu_pkg::MODE_STOP && wake_request) begin
             control_next.mode = n2m_cpu_pkg::MODE_FETCH;
         end
@@ -202,9 +211,19 @@ module n2m_cpu_control (
                     if (control.step == 0) control_next.pc = control.irq_pc;
                     if (control.step == 1 || control.step == 2)
                         registers_next.sp = registers.sp - 16'd1;
+                    if (control.step == 2) control_next.irq_select_pending = 1;
                     if (control.step == 3) begin
-                        control_next.pc = selected_vector;
-                        irq_ack = selected_irq;
+                        // The held vector PC already owns the selection; do
+                        // not duplicate it in another five state bits. Use
+                        // next PC when selection and completion share an edge.
+                        case (control_next.pc)
+                            16'h0040: irq_ack = 5'b00001;
+                            16'h0048: irq_ack = 5'b00010;
+                            16'h0050: irq_ack = 5'b00100;
+                            16'h0058: irq_ack = 5'b01000;
+                            16'h0060: irq_ack = 5'b10000;
+                            default: irq_ack = 0;
+                        endcase
                     end
                     if (control.step == 4) begin
                         retire_capture.valid = 1;

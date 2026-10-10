@@ -92,14 +92,14 @@ Sequence and checks:
    memory and peripheral latency causes no stall.
 4. Interrupt timing: every interrupt retirement is a timer (bit 2, vector
    `$50`), joypad (bit 4, `$60`) or serial (bit 3, `$58`) entry taken from
-   HALT exactly seven machine cycles after its source tick: the flag becomes
-   visible at the next machine boundary, the HALT wake fetch completes at
-   the one after, then the five-cycle entry
+   HALT exactly six machine cycles after its source tick: the flag becomes
+   visible at the next machine boundary, which directly starts five-cycle
+   dispatch without an extra opcode fetch
    ([core HAS](../core/HAS.md#complete-cpu-interface)). Exactly one timer
-   entry at the oracle's TIMA reload tick plus seven; exactly one joypad
-   entry at the scheduled press tick plus six (the press edge is one tick
-   earlier than a source tick); one serial entry per oracle completion at
-   its tick plus seven, four in all. The oracle must have scheduled exactly
+   entry at the oracle's TIMA reload tick plus six; exactly one joypad
+   entry five ticks after the first boundary that sees its scheduled flag;
+   one serial entry per oracle completion at its tick plus six, four in all.
+   The oracle must have scheduled exactly
    two selected-line falls from the bench (the first press and the wake).
    Serial observation: the bytes seen on `serial_tx_valid_o`/
    `serial_tx_data_o` are exactly `"N2M"` + `$E7` and each is presented on
@@ -180,7 +180,7 @@ Sequence and checks:
    rule. No pixel may appear while the oracle's LCDC.7 is clear.
 1. Interrupt timing: exactly one interrupt retirement occurs, for bit 0
    (vector `$40`), and its tick equals the predicted visibility boundary plus
-   six (wake fetch at the next boundary, then the five-cycle entry).
+   five (dispatch starts at that boundary, with no extra wake fetch).
 2. After the final HALT: every program-defined VRAM byte (48 + 16 + 1024)
    and WRAM byte matches the oracle; `$C000-$C003` equal the LCDC/SCY/SCX/BGP
    values written; `$C004-$C006` equal 1, 144 and `$E0` (one entry, LY read

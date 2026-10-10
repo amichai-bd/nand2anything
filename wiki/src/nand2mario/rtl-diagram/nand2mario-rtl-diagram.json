@@ -215,7 +215,7 @@
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu.sv",
-    "sha256": "4020f20b7df713fd8c41e539805c902131aba70321c8336f630200eb26e8033d"
+    "sha256": "21cce3df95552d7b1b3e297eac509b846123b8453abb08ede7f6f5a116c96ce5"
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
@@ -223,11 +223,11 @@
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_bus.sv",
-    "sha256": "69bb04ecebcba6bdfa35135984d64982d3472e39ab035d90dc3f4a7c4dc0ab97"
+    "sha256": "0559eaf7337acfc60ea473351d529ff56348b8c9618faeecd1a331ac0dc4ecfb"
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_control.sv",
-    "sha256": "792d86a574a27e8b0dba12b2f5d8b1d5d86378b81a58e45134b2f4dd5abb0486"
+    "sha256": "7f8dc35d83019431c113be431544600b9f9390bbc3940b7a1d8ec90dd5743642"
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_execute.sv",
@@ -235,7 +235,7 @@
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
-    "sha256": "0aaa98b2bfcb7741393376658132867fea3ddb34f3f8c0fd05aabe2f3b94e695"
+    "sha256": "8bc1a0291e95806dab9d20ff2a0fa59c02f2bb104a63c3c2661ebaced7052f92"
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu_retire.sv",
@@ -414,13 +414,13 @@
     "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
    },
    {
-    "end_line": 57,
+    "end_line": 63,
     "line": 5,
     "name": "n2m_cpu_bus",
     "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
    },
    {
-    "end_line": 238,
+    "end_line": 257,
     "line": 6,
     "name": "n2m_cpu_control",
     "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
@@ -595,7 +595,7 @@
    }
   ]
  },
- "inventory_sha256": "c266ee60f5908205b8cdac03ba686927ce96ac8a4ca5a98761f5325cab0d9c4a",
+ "inventory_sha256": "9ecd49c832026bdb8efa0e0ddef54751486fc916123b9065d4f21f8795577a90",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -742,6 +742,7 @@
       "clk_i",
       "complete_enable",
       "cycle_end",
+      "halted_o",
       "machine_cycle_enable_i",
       "read_data",
       "request_o",
@@ -798,37 +799,37 @@
      "0": {
       "h": 47.48,
       "w": 94.97,
-      "x": 357.82,
+      "x": 361.28,
       "y": 40.0
      },
      "1": {
-      "h": 78.87,
-      "w": 157.74,
+      "h": 80.93,
+      "w": 161.87,
       "x": 148.26,
       "y": 159.48
      },
      "2": {
       "h": 95.28,
       "w": 190.57,
-      "x": 580.05,
+      "x": 586.97,
       "y": 159.48
      },
      "3": {
       "h": 62.27,
       "w": 124.55,
-      "x": 613.06,
+      "x": 619.98,
       "y": 326.76
      },
      "4": {
-      "h": 50.19,
-      "w": 100.38,
-      "x": 334.0,
+      "h": 51.58,
+      "w": 103.17,
+      "x": 338.13,
       "y": 159.48
      },
      "5": {
       "h": 44.84,
       "w": 89.67,
-      "x": 462.38,
+      "x": 469.3,
       "y": 159.48
      },
      "6": {
@@ -873,7 +874,7 @@
      [
       1,
       4,
-      9
+      10
      ],
      [
       1,
@@ -891,7 +892,7 @@
       2
      ]
     ],
-    "width": 810.62
+    "width": 817.54
    },
    "modules": {
     "n2m_cpu": {
@@ -922,10 +923,10 @@
     },
     "n2m_cpu_bus": {
      "category": "product",
-     "end_line": 57,
+     "end_line": 63,
      "instance_count": 1,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "opaque": false,
      "orig_name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv",
@@ -935,10 +936,10 @@
     },
     "n2m_cpu_control": {
      "category": "product",
-     "end_line": 238,
+     "end_line": 257,
      "instance_count": 1,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "opaque": false,
      "orig_name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv",
@@ -992,9 +993,9 @@
    "packages": [
     {
      "category": "product",
-     "end_line": 211,
+     "end_line": 212,
      "line": 3,
-     "loc": 209,
+     "loc": 210,
      "name": "n2m_cpu_pkg",
      "source": "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
      "tldr": "CPU-internal record types: execute request/result, bus plan, retire capture and stop action encodings shared by the CPU submodules."
@@ -1018,10 +1019,10 @@
      "sha256": "2a1448ec9767f6749cf7688f9d5c1957842e907729b309285094342dd204d6cf"
     },
     {
-     "lines": 211,
+     "lines": 212,
      "path": "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
      "role": "design",
-     "sha256": "0aaa98b2bfcb7741393376658132867fea3ddb34f3f8c0fd05aabe2f3b94e695"
+     "sha256": "8bc1a0291e95806dab9d20ff2a0fa59c02f2bb104a63c3c2661ebaced7052f92"
     },
     {
      "lines": 113,
@@ -1030,16 +1031,16 @@
      "sha256": "0eb314a29a94c5e84fd71e793a9efe2ba97026b83339fddf43ea94bde8b39942"
     },
     {
-     "lines": 57,
+     "lines": 63,
      "path": "src/nand2mario/rtl/core/n2m_cpu_bus.sv",
      "role": "design",
-     "sha256": "69bb04ecebcba6bdfa35135984d64982d3472e39ab035d90dc3f4a7c4dc0ab97"
+     "sha256": "0559eaf7337acfc60ea473351d529ff56348b8c9618faeecd1a331ac0dc4ecfb"
     },
     {
-     "lines": 238,
+     "lines": 257,
      "path": "src/nand2mario/rtl/core/n2m_cpu_control.sv",
      "role": "design",
-     "sha256": "792d86a574a27e8b0dba12b2f5d8b1d5d86378b81a58e45134b2f4dd5abb0486"
+     "sha256": "7f8dc35d83019431c113be431544600b9f9390bbc3940b7a1d8ec90dd5743642"
     },
     {
      "lines": 426,
@@ -1063,7 +1064,7 @@
      "lines": 45,
      "path": "src/nand2mario/rtl/core/n2m_cpu.sv",
      "role": "design",
-     "sha256": "4020f20b7df713fd8c41e539805c902131aba70321c8336f630200eb26e8033d"
+     "sha256": "21cce3df95552d7b1b3e297eac509b846123b8453abb08ede7f6f5a116c96ce5"
     },
     {
      "lines": 276,
@@ -1469,16 +1470,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -1841,16 +1842,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -2699,16 +2700,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -3357,16 +3358,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -3834,16 +3835,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -4318,6 +4319,7 @@
       "clk_i",
       "complete_enable",
       "cycle_end",
+      "halted_o",
       "machine_cycle_enable_i",
       "read_data",
       "request_o",
@@ -5458,7 +5460,7 @@
      "0": {
       "h": 100.6,
       "w": 201.21,
-      "x": 2619.57,
+      "x": 2623.03,
       "y": 40.0
      },
      "1": {
@@ -5470,103 +5472,103 @@
      "10": {
       "h": 84.73,
       "w": 169.46,
-      "x": 1742.66,
+      "x": 1749.58,
       "y": 212.6
      },
      "11": {
       "h": 51.81,
       "w": 103.63,
-      "x": 1405.36,
+      "x": 1412.28,
       "y": 376.6
      },
      "12": {
       "h": 51.81,
       "w": 103.63,
-      "x": 1536.99,
+      "x": 1543.91,
       "y": 376.6
      },
      "13": {
       "h": 62.1,
       "w": 124.2,
-      "x": 1668.62,
+      "x": 1675.54,
       "y": 376.6
      },
      "14": {
       "h": 62.1,
       "w": 124.2,
-      "x": 1820.82,
+      "x": 1827.74,
       "y": 376.6
      },
      "15": {
       "h": 62.1,
       "w": 124.2,
-      "x": 2125.22,
+      "x": 2132.14,
       "y": 376.6
      },
      "16": {
       "h": 62.1,
       "w": 124.2,
-      "x": 1973.02,
+      "x": 1979.94,
       "y": 376.6
      },
      "17": {
       "h": 66.84,
       "w": 133.67,
-      "x": 4819.5,
+      "x": 4826.42,
       "y": 212.6
      },
      "18": {
       "h": 68.93,
       "w": 137.86,
-      "x": 4584.37,
+      "x": 4591.29,
       "y": 212.6
      },
      "19": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4515.1,
+      "x": 4522.02,
       "y": 376.6
      },
      "2": {
       "h": 47.48,
       "w": 94.97,
-      "x": 800.17,
+      "x": 803.63,
       "y": 212.6
      },
      "20": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4667.3,
+      "x": 4674.22,
       "y": 376.6
      },
      "21": {
       "h": 92.0,
       "w": 184.0,
-      "x": 4168.11,
+      "x": 4175.03,
       "y": 212.6
      },
      "22": {
       "h": 70.36,
       "w": 140.72,
-      "x": 4033.12,
+      "x": 4040.04,
       "y": 376.6
      },
      "23": {
       "h": 43.43,
       "w": 86.87,
-      "x": 4060.05,
+      "x": 4066.97,
       "y": 543.88
      },
      "24": {
       "h": 66.53,
       "w": 133.06,
-      "x": 4354.04,
+      "x": 4360.96,
       "y": 376.6
      },
      "25": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4201.84,
+      "x": 4208.76,
       "y": 376.6
      },
      "26": {
@@ -5578,7 +5580,7 @@
      "27": {
       "h": 54.23,
       "w": 108.46,
-      "x": 4981.17,
+      "x": 4988.09,
       "y": 212.6
      },
      "28": {
@@ -5590,157 +5592,157 @@
      "29": {
       "h": 78.87,
       "w": 157.74,
-      "x": 5117.63,
+      "x": 5124.55,
       "y": 212.6
      },
      "3": {
-      "h": 78.87,
-      "w": 157.74,
+      "h": 80.93,
+      "w": 161.87,
       "x": 590.61,
       "y": 376.6
      },
      "30": {
       "h": 48.49,
       "w": 96.98,
-      "x": 5303.37,
+      "x": 5310.29,
       "y": 212.6
      },
      "31": {
       "h": 76.08,
       "w": 152.16,
-      "x": 2651.57,
+      "x": 2658.48,
       "y": 212.6
      },
      "32": {
       "h": 61.93,
       "w": 123.85,
-      "x": 2277.42,
+      "x": 2284.34,
       "y": 376.6
      },
      "33": {
       "h": 63.96,
       "w": 127.93,
-      "x": 2429.27,
+      "x": 2436.19,
       "y": 376.6
      },
      "34": {
       "h": 55.9,
       "w": 111.79,
-      "x": 2759.6,
+      "x": 2766.52,
       "y": 376.6
      },
      "35": {
       "h": 77.5,
       "w": 155.0,
-      "x": 2899.39,
+      "x": 2906.31,
       "y": 376.6
      },
      "36": {
       "h": 73.2,
       "w": 146.4,
-      "x": 2585.2,
+      "x": 2592.12,
       "y": 376.6
      },
      "37": {
       "h": 47.74,
       "w": 95.48,
-      "x": 3082.39,
+      "x": 3089.31,
       "y": 376.6
      },
      "38": {
       "h": 63.46,
       "w": 126.93,
-      "x": 3542.03,
+      "x": 3548.95,
       "y": 212.6
      },
      "39": {
       "h": 62.27,
       "w": 124.55,
-      "x": 3507.13,
+      "x": 3514.05,
       "y": 376.6
      },
      "4": {
       "h": 95.28,
       "w": 190.57,
-      "x": 1022.4,
+      "x": 1029.32,
       "y": 376.6
      },
      "40": {
       "h": 49.23,
       "w": 98.46,
-      "x": 3783.17,
+      "x": 3790.09,
       "y": 376.6
      },
      "41": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3666.25,
+      "x": 3673.17,
       "y": 543.88
      },
      "42": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3659.68,
+      "x": 3666.6,
       "y": 678.15
      },
      "43": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3790.73,
+      "x": 3797.65,
       "y": 543.88
      },
      "44": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3784.16,
+      "x": 3791.08,
       "y": 678.15
      },
      "45": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3915.21,
+      "x": 3922.13,
       "y": 543.88
      },
      "46": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3908.64,
+      "x": 3915.56,
       "y": 678.15
      },
      "47": {
       "h": 67.14,
       "w": 134.29,
-      "x": 3205.87,
+      "x": 3212.79,
       "y": 376.6
      },
      "48": {
       "h": 62.1,
       "w": 124.2,
-      "x": 3210.91,
+      "x": 3217.84,
       "y": 543.88
      },
      "49": {
       "h": 55.49,
       "w": 110.97,
-      "x": 3368.16,
+      "x": 3375.08,
       "y": 376.6
      },
      "5": {
       "h": 62.27,
       "w": 124.55,
-      "x": 1055.41,
+      "x": 1062.33,
       "y": 543.88
      },
      "6": {
-      "h": 50.19,
-      "w": 100.38,
-      "x": 776.35,
+      "h": 51.58,
+      "w": 103.17,
+      "x": 780.48,
       "y": 376.6
      },
      "7": {
       "h": 44.84,
       "w": 89.67,
-      "x": 904.73,
+      "x": 911.65,
       "y": 376.6
      },
      "8": {
@@ -5752,7 +5754,7 @@
      "9": {
       "h": 68.2,
       "w": 136.39,
-      "x": 1240.97,
+      "x": 1247.89,
       "y": 212.6
      }
     },
@@ -5911,7 +5913,7 @@
      [
       3,
       6,
-      9
+      10
      ],
      [
       3,
@@ -6134,7 +6136,7 @@
       6
      ]
     ],
-    "width": 5440.35
+    "width": 5447.27
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -6282,10 +6284,10 @@
     },
     "n2m_cpu_bus": {
      "category": "product",
-     "end_line": 57,
+     "end_line": 63,
      "instance_count": 1,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "opaque": false,
      "orig_name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv",
@@ -6295,10 +6297,10 @@
     },
     "n2m_cpu_control": {
      "category": "product",
-     "end_line": 238,
+     "end_line": 257,
      "instance_count": 1,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "opaque": false,
      "orig_name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv",
@@ -6712,9 +6714,9 @@
     },
     {
      "category": "product",
-     "end_line": 211,
+     "end_line": 212,
      "line": 3,
-     "loc": 209,
+     "loc": 210,
      "name": "n2m_cpu_pkg",
      "source": "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
      "tldr": "CPU-internal record types: execute request/result, bus plan, retire capture and stop action encodings shared by the CPU submodules."
@@ -6810,10 +6812,10 @@
      "sha256": "2a1448ec9767f6749cf7688f9d5c1957842e907729b309285094342dd204d6cf"
     },
     {
-     "lines": 211,
+     "lines": 212,
      "path": "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
      "role": "design",
-     "sha256": "0aaa98b2bfcb7741393376658132867fea3ddb34f3f8c0fd05aabe2f3b94e695"
+     "sha256": "8bc1a0291e95806dab9d20ff2a0fa59c02f2bb104a63c3c2661ebaced7052f92"
     },
     {
      "lines": 113,
@@ -6822,16 +6824,16 @@
      "sha256": "0eb314a29a94c5e84fd71e793a9efe2ba97026b83339fddf43ea94bde8b39942"
     },
     {
-     "lines": 57,
+     "lines": 63,
      "path": "src/nand2mario/rtl/core/n2m_cpu_bus.sv",
      "role": "design",
-     "sha256": "69bb04ecebcba6bdfa35135984d64982d3472e39ab035d90dc3f4a7c4dc0ab97"
+     "sha256": "0559eaf7337acfc60ea473351d529ff56348b8c9618faeecd1a331ac0dc4ecfb"
     },
     {
-     "lines": 238,
+     "lines": 257,
      "path": "src/nand2mario/rtl/core/n2m_cpu_control.sv",
      "role": "design",
-     "sha256": "792d86a574a27e8b0dba12b2f5d8b1d5d86378b81a58e45134b2f4dd5abb0486"
+     "sha256": "7f8dc35d83019431c113be431544600b9f9390bbc3940b7a1d8ec90dd5743642"
     },
     {
      "lines": 426,
@@ -6855,7 +6857,7 @@
      "lines": 45,
      "path": "src/nand2mario/rtl/core/n2m_cpu.sv",
      "role": "design",
-     "sha256": "4020f20b7df713fd8c41e539805c902131aba70321c8336f630200eb26e8033d"
+     "sha256": "21cce3df95552d7b1b3e297eac509b846123b8453abb08ede7f6f5a116c96ce5"
     },
     {
      "lines": 53,
@@ -7411,16 +7413,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -7801,16 +7803,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -8190,16 +8192,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -8579,16 +8581,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -8963,16 +8965,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -9370,16 +9372,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -10346,16 +10348,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -10822,16 +10824,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -11470,16 +11472,16 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv"
     },
     {
-     "end_line": 57,
+     "end_line": 63,
      "line": 5,
-     "loc": 53,
+     "loc": 59,
      "name": "n2m_cpu_bus",
      "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv"
     },
     {
-     "end_line": 238,
+     "end_line": 257,
      "line": 6,
-     "loc": 233,
+     "loc": 252,
      "name": "n2m_cpu_control",
      "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv"
     },
@@ -11716,7 +11718,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "f3732c9e70c5b4da329b40c925ab555a1522f559",
+ "repository_head": "58334368beb8651f98ef3fdaafa4265b72d6b5df",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],

@@ -121,12 +121,32 @@ measured between retirements, excluding initial pipeline fill. Bus wait cycles
 extend timing without duplicating memory effects or changing a held request.
 An early response buffer decouples system-edge service from machine enables.
 HALT does not issue speculative memory requests while no interrupt is pending.
-HALT request admission is gated by the machine enable as well as the pending
-mask; the bus's outstanding/accepted state owns retention after admission.
+With IME=0, HALT request admission is gated by the machine enable as well as the
+pending mask; the bus's outstanding/accepted state owns retention after
+admission. An outstanding HALT opcode transaction may complete on its response
+system edge, consuming the fresh byte into the decode pipeline; this does not
+retire an instruction. The next executing phase still waits for a machine
+enable. Early, boundary-coincident and late responses therefore resume at the
+first machine boundary strictly after the opcode response, subject to the
+next phase's own bus readiness. No pre-HALT byte is reused. With IME=1, HALT supplies an idle bus plan and enters interrupt
+dispatch on the qualified boundary without waiting for an unused opcode read.
 STOP wake updates the mode on any qualified system edge, independent of the
 machine enable, so a one-edge coincident wake cannot be lost.
 IRQ sampling uses the machine boundary, not the donor T3 physical phase; this
 CPU contract does not expose sub-machine-cycle PPU/DMA/address corruption timing.
+
+Interrupt dispatch retains its five machine-cycle sequence. Completion of the
+upper-byte push arms one selection edge: on the next system edge, the control
+owner samples IE/IF and retains the selection in the vector PC. A second
+one-hot register is unnecessary: exact vector decoding produces the ACK mask.
+This edge sees even an IE write acknowledged exactly at the preceding machine
+boundary, but precedes any synchronous effect of the lower-byte push. The
+selection is not recomputed during lower-byte waits. Its acknowledgement is
+issued only when that lower-byte transaction completes; a zero vector
+preserves IF. Selection and lower completion can share the same system edge
+with adjacent machine enables, so ACK decodes the next PC rather than the
+previous PC. The vector remains held until the following opcode-fetch phase.
+Reset clears the selection-pending state.
 
 The retirement adapter publishes the architectural capture directly into the
 compact record with no donor B-phase peripheral snapshots or host metadata.
