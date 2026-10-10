@@ -88,6 +88,10 @@ commit after the measured source may only add or change files under
 
 3. Put `perf_tldr` and the headline weighted-IPC delta in the PR body.
 
+4. After the PR merges, add its frozen-suite row and refresh the dashboard with
+   one command, as in
+   [How to add a new commit](../src/nand2linux/perf-history.md#how-to-add-a-new-commit).
+
 `record` refuses a run from a dirty tree, a failed run, runs that disagree on
 the measured commit, anything but one Fast run (optionally followed by one
 Standard run), a base run of different work (the `compare` same-work guard:

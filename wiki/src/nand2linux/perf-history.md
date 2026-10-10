@@ -12,12 +12,15 @@ Only the RTL under test differs, so rows compare directly. The per-PR Fast-tier
 Linux boot-phase records in [`wiki/perf-history/`](../../perf-history/README.md)
 are linked here, not re-run (column "Boot IPC").
 
-This page is generated from `workdir/perf-history/results2.json`.
+Tables between `gen:` markers are generated from `perf-history.json`; an
+[interactive dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/)
+(GitHub Pages, `docs/n2l-perf/`) is generated from the same file.
 
 ## Summary
 
 Deltas compare each row with the previous row that has a value.
 
+<!-- gen:SUMMARY -->
 | Date | Merge | PR | Change | Core IPC (geomean) | Δ | Donut IPC, ideal mem | Donut IPC, cached SoC (warm) | Δ | Donut slice FPS @25 MHz | @12.5 MHz | Store-miss SoC IPC | VIPT IPC | Boot IPC (Fast) |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 2026-10-02 | [`6967763`](https://github.com/amichai-bd/nand2anything/commit/69677639e642ed9057f63f6b751208f147c87777) | [#33](https://github.com/amichai-bd/nand2anything/pull/33) | First DE2-115 Linux boot (baseline) | 0.4674 |  | 0.4616 | 0.4374 |  | 45.09 | 22.54 | 0.3397 | n/a | - |
@@ -45,6 +48,7 @@ Deltas compare each row with the previous row that has a value.
 | 2026-10-08 | [`549e48a`](https://github.com/amichai-bd/nand2anything/commit/549e48a76b68ab4e793ee8a7e84ea80d79500228) | [#360](https://github.com/amichai-bd/nand2anything/pull/360) | x32 SDRAM, four-beat lines | 0.6247 | +0.0% | 0.5275 | 0.5118 | +0.0% | 52.76 | 26.38 | 0.7824 | 0.2703 | [0.5253](../../perf-history/n2l/records/2026-10-07-pr0360.json) |
 | 2026-10-08 | [`2c4606d`](https://github.com/amichai-bd/nand2anything/commit/2c4606dc2d3ccc39e4ea9bb130193d1dbd09783d) | [#367](https://github.com/amichai-bd/nand2anything/pull/367) | SDRAM ctrl and IO at 100 MHz, MC at 25 MHz | 0.6247 | +0.0% | 0.5275 | 0.5118 | +0.0% | 52.76 | 26.38 | 0.7824 | 0.2703 | [0.5596](../../perf-history/n2l/records/2026-10-08-pr0367.json) |
 | 2026-10-09 | [`d7bdc37`](https://github.com/amichai-bd/nand2anything/commit/d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6) | [#384](https://github.com/amichai-bd/nand2anything/pull/384) | Eight fetch lines, two sequential ahead slots | 0.6247 | +0.0% | 0.5275 | 0.5173 | +1.1% | 53.33 | 26.66 | 0.7824 | 0.2723 | [0.5694](../../perf-history/n2l/records/2026-10-08-pr0384.json) |
+<!-- /gen:SUMMARY -->
 
 ## Core kernels (`n2l_cpu_profile`, ideal memory)
 
@@ -52,6 +56,7 @@ Steady-state IPC per kernel = (instret(n=7) - instret(n=1)) / (cycles(n=7) - cyc
 This removes the fixed measurement overhead. The geomean is over these 13 kernels
 (the `empty` kernel has no loop body and is left out).
 
+<!-- gen:KERNELS -->
 | PR | alu_ind | alu_dep | load0 | load1 | load3 | taken | untaken | direct | indirect | multiply | divide | remain_op | alternating | geomean |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [#33](https://github.com/amichai-bd/nand2anything/pull/33) | 0.9 | 0.9 | 0.6364 | 0.7 | 0.7778 | 0.4545 | 0.5556 | 0.5 | 0.5 | 0.5 | 0.1026 | 0.1026 | 0.5455 | 0.4674 |
@@ -79,9 +84,11 @@ This removes the fixed measurement overhead. The geomean is over these 13 kernel
 | [#360](https://github.com/amichai-bd/nand2anything/pull/360) | 1.0093 | 0.973 | 0.7368 | 0.8077 | 0.913 | 0.9677 | 0.9091 | 0.9231 | 0.8889 | 0.6154 | 0.1067 | 0.1067 | 0.8182 | 0.6247 |
 | [#367](https://github.com/amichai-bd/nand2anything/pull/367) | 1.0093 | 0.973 | 0.7368 | 0.8077 | 0.913 | 0.9677 | 0.9091 | 0.9231 | 0.8889 | 0.6154 | 0.1067 | 0.1067 | 0.8182 | 0.6247 |
 | [#384](https://github.com/amichai-bd/nand2anything/pull/384) | 1.0093 | 0.973 | 0.7368 | 0.8077 | 0.913 | 0.9677 | 0.9091 | 0.9231 | 0.8889 | 0.6154 | 0.1067 | 0.1067 | 0.8182 | 0.6247 |
+<!-- /gen:KERNELS -->
 
 ## Donut
 
+<!-- gen:DONUT -->
 | PR | Ideal cycles | Ideal IPC | Cached SoC cold cycles | Warm cycles | Warm IPC | Warm ms @25 MHz | Slice FPS @25 MHz | Slice FPS @12.5 MHz |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [#33](https://github.com/amichai-bd/nand2anything/pull/33) | 522896 | 0.4616 | 556622 | 554480 | 0.4374 | 22.18 | 45.09 | 22.54 |
@@ -109,6 +116,7 @@ This removes the fixed measurement overhead. The geomean is over these 13 kernel
 | [#360](https://github.com/amichai-bd/nand2anything/pull/360) | 457567 | 0.5275 | 474944 | 473850 | 0.5118 | 18.95 | 52.76 | 26.38 |
 | [#367](https://github.com/amichai-bd/nand2anything/pull/367) | 457567 | 0.5275 | 474944 | 473850 | 0.5118 | 18.95 | 52.76 | 26.38 |
 | [#384](https://github.com/amichai-bd/nand2anything/pull/384) | 457567 | 0.5275 | 469897 | 468784 | 0.5173 | 18.75 | 53.33 | 26.66 |
+<!-- /gen:DONUT -->
 
 A "slice" is the frozen 768-point donut workload used by `n2l_donut_cpu`. It is
 not a full 80x30 frame, so slice FPS = clock / slice cycles is not the board's
@@ -116,6 +124,7 @@ frame rate. The board's donut FPS is listed under the Fast records below.
 
 ## Cached-SoC memory kernels (`n2l_store_miss_soc`)
 
+<!-- gen:STOREMISS -->
 | PR | cold_zero | mixed_store | forward_load | cold_copy | hot_control | total IPC |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [#33](https://github.com/amichai-bd/nand2anything/pull/33) | 0.3689 | 0.3448 | 0.1509 | 0.4017 | 0.4396 | 0.3397 |
@@ -143,9 +152,11 @@ frame rate. The board's donut FPS is listed under the Fast records below.
 | [#360](https://github.com/amichai-bd/nand2anything/pull/360) | 0.9481 | 0.7767 | 0.5298 | 0.7442 | 0.9524 | 0.7824 |
 | [#367](https://github.com/amichai-bd/nand2anything/pull/367) | 0.9481 | 0.7767 | 0.5298 | 0.7442 | 0.9524 | 0.7824 |
 | [#384](https://github.com/amichai-bd/nand2anything/pull/384) | 0.9481 | 0.7767 | 0.5298 | 0.7442 | 0.9524 | 0.7824 |
+<!-- /gen:STOREMISS -->
 
 ## VIPT sections (`n2l_vipt_ipc`)
 
+<!-- gen:VIPT -->
 | PR | Cycles | Retired | IPC |
 | --- | ---: | ---: | ---: |
 | [#33](https://github.com/amichai-bd/nand2anything/pull/33) | n/a | n/a | n/a |
@@ -173,9 +184,11 @@ frame rate. The board's donut FPS is listed under the Fast records below.
 | [#360](https://github.com/amichai-bd/nand2anything/pull/360) | 10682 | 2887 | 0.2703 |
 | [#367](https://github.com/amichai-bd/nand2anything/pull/367) | 10682 | 2887 | 0.2703 |
 | [#384](https://github.com/amichai-bd/nand2anything/pull/384) | 10601 | 2887 | 0.2723 |
+<!-- /gen:VIPT -->
 
 ## Linux boot-phase and board numbers (existing records, linked)
 
+<!-- gen:FAST -->
 | PR | Record | Fast weighted IPC | Board donut FPS |
 | --- | --- | ---: | ---: |
 | [#224](https://github.com/amichai-bd/nand2anything/pull/224) | [2026-10-06-pr0224.json](../../perf-history/n2l/records/2026-10-06-pr0224.json) | - | 1.74 |
@@ -191,6 +204,7 @@ frame rate. The board's donut FPS is listed under the Fast records below.
 | [#360](https://github.com/amichai-bd/nand2anything/pull/360) | [2026-10-07-pr0360.json](../../perf-history/n2l/records/2026-10-07-pr0360.json) | 0.5253 | 2.539 |
 | [#367](https://github.com/amichai-bd/nand2anything/pull/367) | [2026-10-08-pr0367.json](../../perf-history/n2l/records/2026-10-08-pr0367.json) | 0.5596 | 2.551 |
 | [#384](https://github.com/amichai-bd/nand2anything/pull/384) | [2026-10-08-pr0384.json](../../perf-history/n2l/records/2026-10-08-pr0384.json) | 0.5694 | 2.624 |
+<!-- /gen:FAST -->
 
 Records made with different calibration snapshots (for example #253 against
 #266) differ in the work they measure. Compare them only through each record's
@@ -198,10 +212,32 @@ own delta.
 
 ## Not measured
 
+<!-- gen:NA -->
 - [#33](https://github.com/amichai-bd/nand2anything/pull/33) vipt: no such target/fixture at this commit
 - [#60](https://github.com/amichai-bd/nand2anything/pull/60) vipt: no such target/fixture at this commit
 - [#61](https://github.com/amichai-bd/nand2anything/pull/61) vipt: no such target/fixture at this commit
 - [#62](https://github.com/amichai-bd/nand2anything/pull/62) vipt: no such target/fixture at this commit
+<!-- /gen:NA -->
+
+## How to add a new commit
+
+After a PR that changes n2l RTL merges, from a fresh worktree of `main`
+(Verilator 5.052, pinned riscv64-unknown-elf 13.2.0 on `PATH`, and
+`CPU_BENCH_TOOL_PREFIX` set to a riscv32 libc toolchain prefix):
+
+```text
+python3 src/nand2linux/tools/n2l_perf_update.py add --pr <N> --category <C> [--category <C2>]
+```
+
+It measures the PR merge commit in a detached `worktrees/perf-<sha7>` with that
+commit's own targets (about 2 minutes), appends the row to `perf-history.json`,
+and regenerates these tables and `docs/n2l-perf/index.html`. Categories are
+`Branch/fetch`, `I-cache`, `D-cache`, `TLB/MMU`, `SDRAM/memory`, `Platform`,
+`Other`. Commit the three files in a small PR. After a hand edit of the JSON,
+`python3 src/nand2linux/tools/n2l_perf_update.py rebuild` regenerates only.
+The Pages copy loads plotly.js 4.1.1 from `cdn.plot.ly` with SRI;
+`... dashboard --standalone workdir/n2l-perf.html` writes an offline copy with
+plotly inlined (needs `pip install plotly==7.1.0`).
 
 ## Method
 
