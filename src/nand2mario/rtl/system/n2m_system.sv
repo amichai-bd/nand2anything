@@ -6,7 +6,8 @@
 // memory map, the cartridge mapper with its backing store on the memory's
 // cartridge port and, on the memory's peripheral port, the timer, the
 // interrupt-flag register, the PPU's LCD registers, the DMA register, the
-// joypad and the serial port. A small I/O fan-out answers each forwarded
+// joypad, the serial port and the powered-off APU (audio masks, wave RAM).
+// A small I/O fan-out answers each forwarded
 // $FF00-$FF7F request from the block that claims its address and returns
 // open-bus $FF for unclaimed addresses. The PPU (VBlank, STAT), timer,
 // serial and joypad blocks request their interrupt flags; the joypad also
@@ -112,6 +113,7 @@ module n2m_system #(
   logic                                serial_interrupt, joypad_interrupt;
   logic                                timer_selected, interrupts_selected, ppu_selected;
   logic                                joypad_selected, serial_selected, dma_selected;
+  logic                                apu_selected;
   logic                                joyp_selected_active, wake;
   n2m_interfaces_pkg::bus_request_t    cpu_request, request;
   n2m_interfaces_pkg::bus_response_t   cpu_response, response;
@@ -119,6 +121,7 @@ module n2m_system #(
   n2m_interfaces_pkg::bus_response_t   io_response;
   n2m_interfaces_pkg::bus_response_t   timer_response, interrupts_response, ppu_response;
   n2m_interfaces_pkg::bus_response_t   joypad_response, serial_response, dma_response;
+  n2m_interfaces_pkg::bus_response_t   apu_response;
   logic                                ppu_vram_read, ppu_vram_valid;
   logic [12:0]                         ppu_vram_address;
   logic [7:0]                          ppu_vram_data;
@@ -406,6 +409,15 @@ module n2m_system #(
   assign interrupt_sources = {joypad_interrupt, serial_interrupt, timer_interrupt,
                               stat_interrupt, vblank_interrupt};
 
+  // Powered-off APU: audio register read masks and wave RAM ($FF10-$FF3F).
+  n2m_apu u_apu (
+    .clk_i         (clk_i),
+    .reset_i       (core_reset),
+    .io_request_i  (io_request),
+    .io_response_o (apu_response),
+    .io_selected_o (apu_selected)
+  );
+
   n2m_interrupts u_interrupts (
     .clk_i             (clk_i),
     .reset_i           (core_reset),
@@ -494,6 +506,7 @@ module n2m_system #(
     else if (joypad_selected) io_response = joypad_response;
     else if (serial_selected) io_response = serial_response;
     else if (dma_selected) io_response = dma_response;
+    else if (apu_selected) io_response = apu_response;
   end
 
   // The transfer level is observed by the system tests only.
@@ -502,7 +515,7 @@ module n2m_system #(
 
   `N2A_ASSERT(system_io_claim_exclusive, clk_i, core_reset,
       $onehot0({timer_selected, interrupts_selected, ppu_selected, joypad_selected,
-                serial_selected, dma_selected}))
+                serial_selected, dma_selected, apu_selected}))
   // The direct preload port and the loader never use the load port together,
   // no load response arrives without an accepted load request, and no load
   // request is accepted while one is outstanding.

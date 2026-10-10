@@ -151,6 +151,7 @@
     "src/nand2mario/rtl/video/n2m_display.sv",
     "src/nand2mario/rtl/joypad/n2m_joypad.sv",
     "src/nand2mario/rtl/serial/n2m_serial.sv",
+    "src/nand2mario/rtl/audio/n2m_apu.sv",
     "src/common/rtl/n2a_cdc_bit_sync.sv",
     "src/common/rtl/n2a_uart_rx.sv",
     "src/common/rtl/n2a_uart_tx.sv",
