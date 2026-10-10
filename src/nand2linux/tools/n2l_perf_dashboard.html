@@ -27,7 +27,7 @@ td a{color:var(--acc);text-decoration:none}.tbl{max-height:420px;overflow:auto;m
 tr.hl td{background:#1f2a40}
 </style></head><body>
 <header><h1>nand2linux (n2l) performance history</h1>
-<p>25 merged RTL changes (#33 → #384, Oct 2–9 2026). Every workload is built once from main <code>84eed81</code> and run unchanged on each historical core (Verilator 5.052, cycle-deterministic). Source: <code>wiki/src/nand2linux/perf-history.json</code>, issue #407.</p></header>
+<p id="sub"></p></header>
 <div class="wrap">
 <div class="panel side">
 <h3>View</h3><div class="views" id="views"></div>
@@ -50,6 +50,7 @@ tr.hl td{background:#1f2a40}
 </div></div>
 <script>
 const R=/*DATA*/;
+document.getElementById('sub').innerHTML=`${R.length} merged RTL changes (#${R[0].pr} → #${R[R.length-1].pr}, ${R[0].date} to ${R[R.length-1].date}). The same frozen workloads run on each historical core (Verilator 5.052, cycle-deterministic). Source: <code>wiki/src/nand2linux/perf-history.json</code>; update with <code>n2l_perf_update.py add --pr N</code>.`;
 const M={
  core:{n:'Core kernels IPC (geomean)',f:r=>r.kernels?.geomean,c:'#5aa9ff',k:'ipc'},
  donut_ideal:{n:'Donut IPC, ideal memory',f:r=>r.donut_ideal?.ipc,c:'#b48cff',k:'ipc'},
