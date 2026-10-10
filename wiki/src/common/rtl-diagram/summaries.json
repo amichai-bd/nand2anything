@@ -11,5 +11,8 @@
   "n2a_uart_rx": "8-N-1 UART byte receiver clocked at CLKS_PER_BIT per bit with mid-bit sampling, busy indication and framing-error report.",
   "n2a_uart_tx": "8-N-1 UART byte transmitter with valid/ready handshake and CLKS_PER_BIT bit timing.",
   "n2a_vga_timing": "VGA raster timing generator: horizontal and vertical counters, sync pulses, visible-area flag and pixel coordinates for the configured resolution and porches.",
-  "n2a_tdp_ram": "Common same-clock true-dual-port RAM: two independent read/write ports, one-edge registered old-data reads, no reset or initialization; simultaneous writes to the same address are forbidden. Source lists select portable storage or the Intel BIDIR_DUAL_PORT backend."
+  "n2a_tdp_ram": "Common same-clock true-dual-port RAM: two independent read/write ports, one-edge registered old-data reads, no reset or initialization; simultaneous writes to the same address are forbidden. Source lists select portable storage or the Intel BIDIR_DUAL_PORT backend.",
+  "n2a_sdp_ram_enabled": "Common same-clock simple-dual-port RAM with an explicit read enable: one-edge registered read-first data, holding the previous read result while disabled, and independent writes. Source lists select portable storage or the Intel altsyncram backend; no reset or initialization.",
+  "n2a_jtag_keyboard": "Held command/response mailbox crossing from Virtual JTAG scan clock to the consumer clock to inject PS/2 bytes. The consumer accepts or refuses each byte; the endpoint has no byte FIFO and synchronizes reset and request/acknowledgment levels.",
+  "n2a_jtag_virtual": "Board-only Intel Virtual JTAG wrapper with manual instance index 0 and a two-bit instruction register; exposes neutral scan ports to the keyboard endpoint. The sld_virtual_jtag primitive is an opaque vendor boundary."
 }

@@ -1,7 +1,10 @@
 from pathlib import Path
 import unittest
 
-from support import REPO_ROOT, TempRepo, diagram_config
+if __package__:
+    from .support import REPO_ROOT, TempRepo, diagram_config
+else:
+    from support import REPO_ROOT, TempRepo, diagram_config
 
 
 class ConfigTests(unittest.TestCase):
@@ -100,7 +103,7 @@ class ConfigTests(unittest.TestCase):
         # The Linux synthesis closure (the DE2-115, the only board) selects Intel memory backends,
         # so the vendor RAM is an opaque boundary that must be instantiated.
         for name in ("de2-115-synthesis",):
-            self.assertEqual(set(linux[name].opaque_modules), {"altpll", "altsyncram"}, name)
+            self.assertEqual(set(linux[name].opaque_modules), {"altpll", "altsyncram", "sld_virtual_jtag"}, name)
             intel = [s for s in linux[name].sources if s.startswith("src/common/rtl/n2a_") and s.endswith("_intel.sv")]
             self.assertTrue(intel, f"{name}: no Intel memory backend in the synthesis closure")
             self.assertFalse(any(s.endswith(("_portable.sv", "/n2a_sync_ram.sv")) for s in linux[name].sources), name)
@@ -138,6 +141,29 @@ class OpaqueStubBindingTests(unittest.TestCase):
         self.assertFalse(re.search(r"\b(always|initial|assign|\$readmemh)\b", body), "opaque stub must not model behavior")
         self.assertFalse(re.search(r"\blogic\s*\[[^\]]*\]\s*\w+\s*\[[^\]]*\]\s*;", body), "opaque stub must not declare storage")
 
+    def test_pll_stub_declares_all_selected_wrapper_bindings(self) -> None:
+        import re
+
+        stub = re.sub(r"//[^\n]*", "", (REPO_ROOT / diagram_config.STUB_FILES["altpll"]).read_text())
+        params = set(re.findall(r"parameter\s+\w+\s+(\w+)\s*=", stub))
+        ports = set(re.findall(r"^\s*(?:input|output)\s+logic\s*(?:\[[^\]]*\])?\s*(\w+)", stub, re.M))
+        cfg = diagram_config.load_config(REPO_ROOT / "cfg/rtl_diagram.json", REPO_ROOT)
+        wrappers = set()
+        for project in cfg.projects:
+            for profile in project.profiles:
+                if "altpll" not in profile.opaque_modules:
+                    continue
+                for source in profile.sources:
+                    text = re.sub(r"//[^\n]*", "", (REPO_ROOT / source).read_text())
+                    for match in re.finditer(r"\baltpll\s*#\((.*?)\)\s+\w+\s*\((.*?)\);", text, re.S):
+                        wrappers.add(source)
+                        with self.subTest(source=source):
+                            self.assertFalse(set(re.findall(r"\.(\w+)\s*\(", match[1])) - params)
+                            self.assertFalse(set(re.findall(r"\.(\w+)\s*\(", match[2])) - ports)
+        self.assertIn("src/nand2linux/rtl/other/n2l_de2_115_pll.sv", wrappers)
+        self.assertIn("src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv", wrappers)
+        self.assertFalse(re.search(r"\b(always\w*|initial|assign)\b", stub), "opaque stub must not model clocks")
+
     def test_virtual_jtag_stub_declares_exactly_the_wrapper_bindings(self) -> None:
         import re
         stub = re.sub(r"//[^\n]*", "", (REPO_ROOT / diagram_config.STUB_FILES["sld_virtual_jtag"]).read_text())
@@ -164,19 +190,23 @@ class CuratedSummaryTests(unittest.TestCase):
         cfg = diagram_config.load_config(REPO_ROOT / "cfg/rtl_diagram.json", REPO_ROOT)
         summaries = json.loads((REPO_ROOT / "wiki/src/common/rtl-diagram/summaries.json").read_text())
         needed = {"n2a_cdc_bit_sync", "n2a_ps2_rx", "n2a_rom", "n2a_sdp_ram",
-                  "n2a_sdp_ram_dc", "n2a_sync_ram", "n2a_sync_ram_held", "n2a_tdp_ram"}
+                  "n2a_sdp_ram_dc", "n2a_sync_ram", "n2a_sync_ram_held", "n2a_tdp_ram",
+                  "n2a_sdp_ram_enabled", "n2a_reset_sync", "n2a_jtag_keyboard"}
+        expected = {"loader-simulation": needed,
+                    "de2-115-synthesis": needed | {"n2a_jtag_virtual"}}
         for profile in cfg.project("nand2linux").profiles:
             names = {definition.name for source in profile.sources
                      if source.startswith("src/common/rtl/")
                      for definition in sources.scan_definitions(REPO_ROOT / source, source)}
-            self.assertEqual(names, needed, profile.name)
+            self.assertEqual(names, expected[profile.name], profile.name)
             self.assertFalse(names - summaries.keys(), profile.name)
             for name in names:
                 self.assertTrue(summaries[name].strip())
-        for missing in needed:
-            bad = dict(summaries)
-            del bad[missing]
-            self.assertEqual(needed - bad.keys(), {missing})
+        for profile_names in expected.values():
+            for missing in profile_names:
+                bad = dict(summaries)
+                del bad[missing]
+                self.assertEqual(profile_names - bad.keys(), {missing})
 
     def test_summaries_name_declared_definitions(self) -> None:
         import json
@@ -265,7 +295,7 @@ class CuratedSummaryTests(unittest.TestCase):
             self.assertEqual(sim["top"], "n2l_loader_fixture")
             self.assertEqual(board["sources"], {"qsf": "src/nand2linux/fpga/n2l_de2_115.qsf"})
             self.assertEqual(board["top"], "n2l_de2_115")
-            self.assertEqual(board["opaque_modules"], ["altpll", "altsyncram"])
+            self.assertEqual(board["opaque_modules"], ["altpll", "altsyncram", "sld_virtual_jtag"])
 
         check(profiles)
         for profile, field, replacement in (

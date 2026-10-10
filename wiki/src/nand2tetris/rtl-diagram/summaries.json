@@ -7,6 +7,5 @@
   "hack_ps2_keys": "PS/2 set-2 decoder: make/break/E0/shift tracking of the held key over the common receiver, mapped to Hack key codes.",
   "hack_uart_mmio": "Hack UART_TX register: one-byte holding register with busy, sharing the common transmitter with a priority bridge port.",
   "hack_system_fixture": "Simulation-only wrapper that loads the product hack_computer ROM from the staged smoke image.",
-  "hack_vga_fixture": "Simulation-only harness: hack_vga over a test-written screen RAM with per-frame pixel and sync statistics accumulated in simulation.",
   "hack_uart_bridge": "Hack UART debug bridge: 'R'/'W' peek and poke commands over the common receiver, one stalled data-port access per command, responses with priority on the shared transmitter."
 }

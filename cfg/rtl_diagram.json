@@ -213,7 +213,7 @@
         },
         "de10-lite-synthesis": {
           "kind": "synthesis",
-          "summary": "DE10-Lite board top from the Quartus source list in n2d_quartus.json with the SYNTHESIS=1 macro the Quartus generator (src/nand2doom/tools/quartus.py) sets, plus any VERILOG_MACRO of the settings fragment. Intended for the integrated closure whose list selects the Intel clock and memory backends and the board-only Virtual JTAG endpoint; altpll, altsyncram and sld_virtual_jtag are declared opaque boundaries and the build fails if any is not actually instantiated.",
+          "summary": "DE10-Lite board top from the Quartus source list in n2d_quartus.json with the SYNTHESIS=1 and N2A_DISABLE_ASSERTIONS=1 macros the Quartus generator (src/nand2doom/tools/quartus.py) sets, plus any VERILOG_MACRO of the settings fragment. Intended for the integrated closure whose list selects the Intel clock and memory backends and the board-only Virtual JTAG endpoint; altpll, altsyncram and sld_virtual_jtag are declared opaque boundaries and the build fails if any is not actually instantiated.",
           "sources": {
             "json": "src/nand2doom/cfg/n2d_quartus.json",
             "key": "sources"
@@ -225,7 +225,8 @@
             "sld_virtual_jtag"
           ],
           "defines": [
-            "SYNTHESIS=1"
+            "SYNTHESIS=1",
+            "N2A_DISABLE_ASSERTIONS=1"
           ]
         },
         "integrated-simulation": {
@@ -275,7 +276,7 @@
         },
         "de2-115-synthesis": {
           "kind": "synthesis",
-          "summary": "The DE2-115 board top, the only nand2linux board, from the checked-in Quartus source list and VERILOG_MACRO defines (N2A_DISABLE_ASSERTIONS). Intel clock and memory backends expose altpll and altsyncram as opaque boundaries, never simulated vendor internals. Actual elaborated boundary counts are recorded by the frontend and do not establish fit acceptance.",
+          "summary": "The DE2-115 board top, the only nand2linux board, from the checked-in Quartus source list and VERILOG_MACRO defines (N2A_DISABLE_ASSERTIONS). Intel clock, memory and Virtual JTAG backends expose altpll, altsyncram and sld_virtual_jtag as opaque boundaries, never simulated vendor internals. Actual elaborated boundary counts are recorded by the frontend and do not establish fit acceptance.",
           "sources": {
             "qsf": "src/nand2linux/fpga/n2l_de2_115.qsf"
           },
@@ -283,7 +284,8 @@
           "timeout_seconds": 30,
           "opaque_modules": [
             "altpll",
-            "altsyncram"
+            "altsyncram",
+            "sld_virtual_jtag"
           ]
         }
       }

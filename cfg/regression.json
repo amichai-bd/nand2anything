@@ -2155,7 +2155,6 @@
       }
     },
     "python:tools/rtl_diagram/tests/test_config.py": {
-      "level": "level0",
       "measurement": {
         "entry": "python:tools/rtl_diagram/tests/test_config.py",
         "run_id": "c57d0500f7cb4684b8019dcf15228f58",

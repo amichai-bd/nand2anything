@@ -41,7 +41,7 @@ non-empty `profiles` object keyed by `[a-z][a-z0-9-]*`. Each profile has:
 | `kind` | `simulation` or `synthesis`. |
 | `summary` | Non-empty reviewed description shown in the viewer. |
 | `top` | HDL identifier elaborated as `--top-module`. |
-| `sources` | Exactly one owner: `{"registry": PATH, "target": NAME}` takes the target's ordered `sources` and `defines`; `{"json": PATH, "key": KEY}` takes a JSON list and, when that JSON names Quartus `settings`, imports the settings file's `VERILOG_MACRO` defines; `{"qsf": PATH}` takes every `*VERILOG_FILE` assignment resolved relative to the `.qsf` plus its `VERILOG_MACRO` defines. A `synthesis` profile must use a Quartus-owned list (`json` with settings or `qsf`), never a simulation registry target, because backend selection is by source list after the Intel/portable split. The Doom and Linux settings files are fragments sourced by generated QSFs whose Python generators add `SYNTHESIS=1`; those profiles therefore declare `defines: ["SYNTHESIS=1"]` explicitly and a test compares the declared defines with the macros the real generator writes. |
+| `sources` | Exactly one owner: `{"registry": PATH, "target": NAME}` takes the target's ordered `sources` and `defines`; `{"json": PATH, "key": KEY}` takes a JSON list and, when that JSON names Quartus `settings`, imports the settings file's `VERILOG_MACRO` defines; `{"qsf": PATH}` takes every `*VERILOG_FILE` assignment resolved relative to the `.qsf` plus its `VERILOG_MACRO` defines. A `synthesis` profile must use a Quartus-owned list (`json` with settings or `qsf`), never a simulation registry target, because backend selection is by source list after the Intel/portable split. The Doom settings file is a fragment sourced by a generated QSF whose Python generator adds `SYNTHESIS=1` and `N2A_DISABLE_ASSERTIONS=1`; its synthesis profile declares both explicitly. Linux takes its `N2A_DISABLE_ASSERTIONS` macro directly from the checked-in DE2-115 QSF. Tests compare diagram defines with the macros the actual Quartus generators stage. |
 | `defines` | Optional macro identifiers or `NAME=VALUE` pairs appended to the owner's defines (each becomes `-D`). |
 | `opaque_modules` | Optional names with a reviewed stub under `tools/rtl_diagram/stubs/`: `altpll`, `altsyncram` and `sld_virtual_jtag` (the Intel Virtual JTAG behind `n2a_jtag_virtual`). The stub is appended to the sources and its module is marked opaque; the stubs declare parameter and port names only. The build fails when a declared opaque module has no elaborated instance, so a vendor boundary can never be advertised without appearing; `opaque_boundaries` records the instance count per declared name. |
 | `timeout_seconds` | Optional positive bound for one Verilator run; default `30`. |
@@ -112,7 +112,13 @@ separator-only rows are dropped, so port and body comments are never
 promoted. The source of the summary (`curated`, `source-header`, `none`,
 `opaque-boundary`) is recorded, `build` prints every module without a
 curated entry and `stats.modules_without_curated_summary` lists them.
-Opaque modules always carry the opaque-boundary text.
+Opaque modules always carry the opaque-boundary text. The Linux and Doom
+selected design definitions (including packages and simulation fixtures) must
+all have nonempty curated summaries. Linux common-definition membership is
+checked per profile: the board adds the Virtual JTAG wrapper to the shared
+simulation set. Every curated name must still be declared in the project
+inventory, selected sources or common RTL; obsolete fixture summaries are
+removed rather than exempted.
 
 The unreached inventory lexically scans every `.sv`/`.v` under `rtl_roots`
 for `module` declarations and accounts for each definition by its identity,
@@ -228,6 +234,7 @@ whether that exception applies. Verilator side outputs stay under `workdir/`.
 ## Tests
 
 ```sh
+python3 -B -m unittest tools.rtl_diagram.tests.test_config
 PYTHONPYCACHEPREFIX=workdir/pycache python3 -m unittest discover -s tools/rtl_diagram/tests -v
 ```
 
