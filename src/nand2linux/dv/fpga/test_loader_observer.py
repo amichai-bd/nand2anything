@@ -16,8 +16,9 @@ class ObserverTests(unittest.TestCase):
         helper = next(n for n in tree.body if isinstance(n,ast.AsyncFunctionDef) and n.name=='run_protocol_smoke')
         sequence = next(n for n in helper.body if isinstance(n,ast.Try))
         # Complete protocol sequence, with the initial rate selected explicitly per ROM.
-        self.assertEqual(hashlib.sha256(ast.dump(sequence).encode()).hexdigest(),
-                         '0f52b25a1fdce77f805aa456bf28f66eb10e3d54891b4dc167ce93678fdc054a')
+        # Hash ast.unparse (stable across Python 3.12/3.13), not ast.dump (#521).
+        self.assertEqual(hashlib.sha256(ast.unparse(sequence).encode()).hexdigest(),
+                         '10950085adb5039d32e3b6a04d86101778690ad4e366f0bb356663789fffb918')
         for name in ('cached_loader_smoke', 'new_rom_loader_smoke'):
             wrapper = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == name)
             self.assertEqual(ast.unparse(wrapper.body[-1]),
