@@ -10,7 +10,7 @@ from . import test_loader as driver
 
 
 class ObserverTests(unittest.TestCase):
-    def test_shared_protocol_vectors_and_old_artifact_binding_preserved(self):
+    def test_shared_protocol_vectors_and_explicit_current_rom_bindings(self):
         source = Path(driver.__file__).read_text()
         tree = ast.parse(source)
         helper = next(n for n in tree.body if isinstance(n,ast.AsyncFunctionDef) and n.name=='run_protocol_smoke')
@@ -18,8 +18,12 @@ class ObserverTests(unittest.TestCase):
         # Complete protocol sequence, with the initial rate selected explicitly per ROM.
         self.assertEqual(hashlib.sha256(ast.dump(sequence).encode()).hexdigest(),
                          '0f52b25a1fdce77f805aa456bf28f66eb10e3d54891b4dc167ce93678fdc054a')
-        self.assertIn('7f97b71e2d58dccc295c51a1c1e0bc913bd0057f473a8bc1d10e56f0149c1a77',source)
-        self.assertIn('await run_protocol_smoke(dut, ROM_SHA, initial_bit_clks=25)',source)
+        for name in ('cached_loader_smoke', 'new_rom_loader_smoke'):
+            wrapper = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == name)
+            self.assertEqual(ast.unparse(wrapper.body[-1]),
+                             'await run_protocol_smoke(dut, ROM_SHA, initial_bit_clks=25)')
+            self.assertEqual(ast.unparse(wrapper.body[-2]),
+                             'from .loader_oe_oracle import ROM_SHA')
 
     def test_preedge_valid_and_payload_survive_postedge_poison(self):
         fields = ('retire_pc','retire_mem_valid','retire_mem_write','retire_mem_addr','retire_mem_wdata')

@@ -14,7 +14,7 @@ from src.nand2linux.tools.abi_regression import ROOT, fresh_path
 from src.nand2linux.tools.n2l_boot import pinned_layout, render_linker, pack_rom
 from src.nand2linux.dv.fpga.loader_oe_oracle import check_binary, ROM_SHA
 
-TARGETS = ('n2l_loader_new_rom_smoke', 'n2l_loader_r_observed_oe',
+TARGETS = ('n2l_loader_smoke', 'n2l_loader_new_rom_smoke', 'n2l_loader_r_observed_oe',
            'n2l_loader_w_observed_oe', 'n2l_loader_late_r_observed_oe',
            'n2l_warm_consumers_refresh', 'n2l_warm_consumers_response',
            'n2l_warm_rom_handshake')
@@ -61,6 +61,22 @@ def prepare(output):
     return 0
 
 
+def validate_prepared_inputs(output):
+    """Reject missing or changed inputs before launching the RTL builder."""
+    for name in ('boot_loader.bin', 'n2l_boot_rom.hex'):
+        path = output/name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError('missing or non-regular prepared loader input: '+name)
+    binary = (output/'boot_loader.bin').read_bytes()
+    check_binary(binary)
+    rom = (output/'n2l_boot_rom.hex').read_bytes()
+    if len(rom) != 8448 or hashlib.sha256(rom).hexdigest() != ROM_SHA:
+        raise ValueError('prepared loader ROM size/SHA256 mismatch')
+    if rom != pack_rom(binary).encode():
+        raise ValueError('prepared loader ROM does not pack the checked binary')
+    return 0
+
+
 def execute(target, output, workdir):
     if target not in TARGETS:
         raise ValueError('unsupported current-loader target')
@@ -74,6 +90,7 @@ def execute(target, output, workdir):
     status = run_history.call_step('prepare', lambda: prepare(output))
     if status:
         return status
+    run_history.call_step('validate-inputs', lambda: validate_prepared_inputs(output))
     # Only add the two freshly prepared files. All RTL, clock, seed, oracle,
     # cycle limit and timeout fields are copied from the owning registry.
     prepared = dict(original, runtime_inputs=[str((output/name).relative_to(ROOT))
