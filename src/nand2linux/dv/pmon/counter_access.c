@@ -18,16 +18,17 @@ static int denied(unsigned which)
 {
     if (sigsetjmp(fault, 1)) return 1;
 #if defined(__riscv) && __riscv_xlen == 32
-    unsigned value;
+    /* Literal CSRRS t0,csr,x0 keeps this negative-test ELF within the same
+     * strict user-program attribute profile as donut. CSR mnemonics add
+     * privilege-spec attributes rejected by that adapter; do not weaken it. */
     switch (which) {
-    case 0: __asm__ volatile ("rdcycle %0" : "=r"(value)); break;
-    case 1: __asm__ volatile ("rdcycleh %0" : "=r"(value)); break;
-    case 2: __asm__ volatile ("rdinstret %0" : "=r"(value)); break;
-    case 3: __asm__ volatile ("rdinstreth %0" : "=r"(value)); break;
-    case 4: __asm__ volatile ("csrr %0, mcounteren" : "=r"(value)); break;
-    default: __asm__ volatile ("csrr %0, scounteren" : "=r"(value)); break;
+    case 0: __asm__ volatile (".word 0xc00022f3" ::: "t0"); break; /* cycle */
+    case 1: __asm__ volatile (".word 0xc80022f3" ::: "t0"); break; /* cycleh */
+    case 2: __asm__ volatile (".word 0xc02022f3" ::: "t0"); break; /* instret */
+    case 3: __asm__ volatile (".word 0xc82022f3" ::: "t0"); break; /* instreth */
+    case 4: __asm__ volatile (".word 0x306022f3" ::: "t0"); break; /* mcounteren */
+    default: __asm__ volatile (".word 0x106022f3" ::: "t0"); break; /* scounteren */
     }
-    (void)value;
 #else
     (void)which;
 #endif
@@ -42,7 +43,7 @@ int main(int argc, char **argv)
     sigemptyset(&sa.sa_mask);
     if (sigaction(SIGILL, &sa, NULL)) return 1;
     for (unsigned i = 0; i < 6; ++i) {
-        if (!denied(i)) { fprintf(stderr, "CSR %u unexpectedly readable\n", i); return 1; }
+        if (!denied(i)) { fputs("CSR unexpectedly readable\n", stderr); return 1; }
     }
     puts("N2L_CSR_DENIED:6");
     if (argc == 1) return 0;
@@ -54,7 +55,7 @@ int main(int argc, char **argv)
     a.config = PERF_COUNT_HW_CPU_CYCLES; a.disabled = 1;
     int fd = (int)syscall(SYS_perf_event_open, &a, -1, 0, -1, PERF_FLAG_FD_CLOEXEC);
     if (fd >= 0) { close(fd); fputs("unprivileged CPU perf unexpectedly allowed\n", stderr); return 1; }
-    if (errno != EACCES && errno != EPERM) { perror("unexpected perf error"); return 1; }
+    if (errno != EACCES && errno != EPERM) { fputs("unexpected perf error\n", stderr); return 1; }
     puts("N2L_UNPRIVILEGED_PERF_DENIED");
     if (fflush(stdout)) return 1;
     execl(argv[1], argv[1], "2", "0", (char *)NULL);

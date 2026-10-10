@@ -1,6 +1,7 @@
 """Input-integrity gates for the restored Linux donut check; no simulator needed."""
 import copy
 import json
+import re
 from pathlib import Path
 import tempfile
 import struct
@@ -41,6 +42,13 @@ class DonutCheckTests(unittest.TestCase):
                           instruction=0x10615073, privilege=1)])
         with self.assertRaises(struct.error):
             check.startup_writes(data + b'partial')
+
+    def test_negative_probe_encodes_the_six_read_only_csr_operations(self):
+        source = (check.ROOT / 'src/nand2linux/dv/pmon/counter_access.c').read_text()
+        words = [int(x, 16) for x in re.findall(r'\.word (0x[0-9a-f]+)', source)]
+        # Independent I-format encoding: CSRRS t0, CSR, x0 (never writes CSR).
+        csrs = [0xc00, 0xc80, 0xc02, 0xc82, 0x306, 0x106]
+        self.assertEqual(words, [(csr << 20) | (2 << 12) | (5 << 7) | 0x73 for csr in csrs])
 
     def test_valid_input_is_read_only_and_uses_original_paths(self):
         before = {p.name: p.read_bytes() for p in self.path.iterdir()}
