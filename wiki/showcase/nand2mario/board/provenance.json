@@ -1,0 +1,434 @@
+{
+  "schema": "n2m-board-capture/1",
+  "label": "BOARD: physical Terasic DE2-115 run; frames are frame-store snapshots read back over the UART loader, not electrical VGA captures; webcam stills are photographs of the board's VGA monitor",
+  "board": {
+    "name": "Terasic DE2-115",
+    "device": "EP4CE115F29C7",
+    "jtag_idcode": "0x020F70DD",
+    "uart": "FTDI TTL-232R-3V3 on JP5 GPIO[0]/GPIO[1], 3.3 V",
+    "system_clock_hz": 25000000
+  },
+  "date_utc": "2026-10-10",
+  "image": {
+    "project": "n2m_de2_115",
+    "source_commit": "132ea2b93bc38809c6123a0c28fda82ce38a397b",
+    "source_ref": "PR #397 (issue #396) branch head at fit time",
+    "sof_sha256": "e709dc42769bb3303d01fca6c746fdf4948c01be93afa0dfbfd7acb0eca601e4",
+    "receipt_schema": "n2m-sof/1",
+    "inputs_sha256": "1771c454882e2c5d258f6c0f7ff4cbe6ed38bdd246a77b70ac0cfbda46bbba74",
+    "evidence_sha256": "6e8ff0cbb32771b61dc826d0d54ade4b38120fd8b2502c404f94a7b303f97758",
+    "quartus": "Quartus Prime 25.1std.0 Build 1129 SC Lite Edition",
+    "build_host": "WSL2 build host; SOF hash and receipt verified on the board host",
+    "timing": "all corners met at 25 MHz; Slow 1200mV 85C setup slack 0.855 ns (Fmax 25.55 MHz)",
+    "programmed_utc": "2026-10-10T17:58:32Z",
+    "programmer": "src/nand2mario/tools/n2m_board.py program --board de2_115 (receipt validated before quartus_pgm)"
+  },
+  "tools": {
+    "load": "src/nand2mario/tools/n2m_board.py load --board de2_115",
+    "snapshot": "src/nand2mario/tools/n2m_board.py snapshot --board de2_115",
+    "input": "src/nand2mario/tools/n2m_board.py joypad --board de2_115 (Virtual JTAG keyboard)",
+    "gif": "src/nand2mario/tools/frame_snapshot.py gif --durations-ms 1000 1000 1000 1000 --manifests ...",
+    "webcam": ".agents/skills/board-webcam/board_cam.py still --warmup 20"
+  },
+  "input_sequence": [
+    "load the cartridge image over the UART loader (115200 baud) with full readback verification",
+    "wait about 3 s; snapshot 'title'",
+    "JTAG keyboard tap Start (0.2 s hold); wait about 3 s; snapshot 'play'",
+    "JTAG keyboard press Right; wait about 2 s; snapshot 'right'; release Right",
+    "JTAG keyboard tap A (0.2 s hold); wait about 1 s; snapshot 'after-a'"
+  ],
+  "timing_note": "Each snapshot pins the displayed frame for about 0.6 s while it is read, so the board picture freezes then; GIF frame durations (1000 ms) are editorial and not a measured frame rate.",
+  "pixel_check": "Every GIF frame equals its raw record decoded independently (bits [2j+1:2j] of byte 8+m hold pixel 4m+j) under one monotone shade-to-grey map.",
+  "games": {
+    "max-pirate": {
+      "game": {
+        "name": "Max Pirate v1.0",
+        "author": "Marcel Wehrstedt",
+        "license": "MIT",
+        "source": "https://github.com/MWehrstedt/MaxPirate",
+        "credits": "GB Oracles artwork by GibbonGL; audio by beatscribe"
+      },
+      "rom_sha256": "ade748a976cc87d382cf538daf441a3545c324c81d5fcda1f89ec0511b227d7a",
+      "load": {
+        "image": "(see game)",
+        "bytes": 32768,
+        "baud": 115200,
+        "status": "ok"
+      },
+      "frames": [
+        {
+          "step": "title",
+          "frame_id": 188,
+          "bank": 2,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T17:59:41.253124Z",
+          "utc_end": "2026-10-10T17:59:41.835480Z",
+          "record_bytes": 5768,
+          "record_sha256": "1f948f9e6803bc75aad426979dba0aff5be82b7eae4bead61bc74291f63bf383"
+        },
+        {
+          "step": "play",
+          "frame_id": 519,
+          "bank": 1,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T17:59:47.846208Z",
+          "utc_end": "2026-10-10T17:59:48.432439Z",
+          "record_bytes": 5768,
+          "record_sha256": "bd58a3cd4defc8e62dcccc56387dc41b5253cdc5e7c2da82768396cc30a3cdac"
+        },
+        {
+          "step": "right",
+          "frame_id": 825,
+          "bank": 2,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T17:59:52.964538Z",
+          "utc_end": "2026-10-10T17:59:53.550226Z",
+          "record_bytes": 5768,
+          "record_sha256": "c7effa86e2ec525d62cafda9c06148b1890cfa4e2cd587203e9427d193106de7"
+        },
+        {
+          "step": "after-a",
+          "frame_id": 1158,
+          "bank": 0,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T17:59:58.538782Z",
+          "utc_end": "2026-10-10T17:59:59.120465Z",
+          "record_bytes": 5768,
+          "record_sha256": "c1b04985a89a9ab70010965b04392153c3c5b0c74e8fa1e7dea6de6559d71468"
+        }
+      ],
+      "gif": {
+        "file": "max-pirate.gif",
+        "sha256": "e551adb1d372fad98e4b81551c1a6778697d5c6b9f8994095eeee25e44325fe6",
+        "bytes": 8593,
+        "size": "160x144",
+        "frames": 4,
+        "durations_ms": [
+          1000,
+          1000,
+          1000,
+          1000
+        ],
+        "order": "increasing frame ID"
+      }
+    },
+    "square-fall": {
+      "game": {
+        "name": "Square Fall v0.3",
+        "author": "bjorn_nah (Bjorn)",
+        "license": "MIT",
+        "source": "https://github.com/bjorn-nah/square_fall",
+        "credits": ""
+      },
+      "rom_sha256": "ef69e75e1b9bb5fa021214dae68488c17fdccd817496f7a3d93e6054b8793d9b",
+      "load": {
+        "image": "(see game)",
+        "bytes": 32768,
+        "baud": 115200,
+        "status": "ok"
+      },
+      "frames": [
+        {
+          "step": "title",
+          "frame_id": 181,
+          "bank": 0,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:00:10.292291Z",
+          "utc_end": "2026-10-10T18:00:10.877134Z",
+          "record_bytes": 5768,
+          "record_sha256": "84c2f8b12bebecbc977bfee815da6306b1edffe168d691f84f3962585ac58ccf"
+        },
+        {
+          "step": "play",
+          "frame_id": 583,
+          "bank": 1,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:00:17.109143Z",
+          "utc_end": "2026-10-10T18:00:17.698889Z",
+          "record_bytes": 5768,
+          "record_sha256": "56651650d90d58251a862e7b6b544d82ff90f76a389caaca901c355b29ff8a1c"
+        },
+        {
+          "step": "right",
+          "frame_id": 910,
+          "bank": 2,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:00:22.579254Z",
+          "utc_end": "2026-10-10T18:00:23.166261Z",
+          "record_bytes": 5768,
+          "record_sha256": "6f8cbac346632dd1f6404531a846fc135d9741b417a8187fe61ab6a16f061a58"
+        },
+        {
+          "step": "after-a",
+          "frame_id": 1280,
+          "bank": 0,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:00:28.776320Z",
+          "utc_end": "2026-10-10T18:00:29.360583Z",
+          "record_bytes": 5768,
+          "record_sha256": "5e3049e39d3aef829129ff09586a4f81f4d3e3f6b13de4ab999b6eab0eafc88b"
+        }
+      ],
+      "gif": {
+        "file": "square-fall.gif",
+        "sha256": "bce946be76afd8a33512818f430e0e2f9b007dc9f3feddb89bc660ce38e8cab8",
+        "bytes": 7709,
+        "size": "160x144",
+        "frames": 4,
+        "durations_ms": [
+          1000,
+          1000,
+          1000,
+          1000
+        ],
+        "order": "increasing frame ID"
+      },
+      "webcam_still": {
+        "file": "webcam-square-fall.jpg",
+        "step": "after-a",
+        "sha256": "1b2b89f0f52fe161ea858044f336446e52f94b77cb77fd2e5d443fd2e97ebe16",
+        "bytes": 59394,
+        "size": "1280x720",
+        "camera": "DV20 USB board webcam",
+        "file_time_utc": "2026-10-10T18:00:30Z",
+        "processing": "unchanged"
+      }
+    },
+    "unstoppable-knight": {
+      "game": {
+        "name": "Unstoppable Knight 2.2.2",
+        "author": "Rafagars (Rafael Garcia)",
+        "license": "MIT",
+        "source": "https://github.com/Rafagars/Unstoppable-Knight-GB",
+        "credits": "includes an edited Twilight Drive track"
+      },
+      "rom_sha256": "191c7fad34e643ab5f1083cd8f1a0582a4cef2bfee068bf36e18805f8bc40aaf",
+      "load": {
+        "image": "(see game)",
+        "bytes": 32768,
+        "baud": 115200,
+        "status": "ok"
+      },
+      "frames": [
+        {
+          "step": "title",
+          "frame_id": 189,
+          "bank": 0,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:00:40.591155Z",
+          "utc_end": "2026-10-10T18:00:41.177755Z",
+          "record_bytes": 5768,
+          "record_sha256": "7b228921e009696b08364889416ae59e4dde7869f65333e8b8dfc0d208957cb9"
+        },
+        {
+          "step": "play",
+          "frame_id": 595,
+          "bank": 1,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:00:47.423206Z",
+          "utc_end": "2026-10-10T18:00:48.003731Z",
+          "record_bytes": 5768,
+          "record_sha256": "168670fbfaf81ee97238359441e36cfd24df31a28524a248d9ae24f86c31475e"
+        },
+        {
+          "step": "right",
+          "frame_id": 893,
+          "bank": 2,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:00:52.420122Z",
+          "utc_end": "2026-10-10T18:00:52.998525Z",
+          "record_bytes": 5768,
+          "record_sha256": "4e7f3702a3f06bf364405030cef88ea512cb2e1b2e7fdde12a71e3a1cce3a734"
+        },
+        {
+          "step": "after-a",
+          "frame_id": 1236,
+          "bank": 0,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:00:58.137303Z",
+          "utc_end": "2026-10-10T18:00:58.726512Z",
+          "record_bytes": 5768,
+          "record_sha256": "e224fbe0d8f5fd72e89545aea2b001e71c38a842a836dc38e726ef57b6db3654"
+        }
+      ],
+      "gif": {
+        "file": "unstoppable-knight.gif",
+        "sha256": "f97f3ff7651d704c4efaa0d8060ee7fcfa6dfac1319a4ff49fd6f3a0ed3d4d6c",
+        "bytes": 7214,
+        "size": "160x144",
+        "frames": 4,
+        "durations_ms": [
+          1000,
+          1000,
+          1000,
+          1000
+        ],
+        "order": "increasing frame ID"
+      }
+    },
+    "stackdrop": {
+      "game": {
+        "name": "Stackdrop",
+        "author": "nand2mario project",
+        "license": "repository",
+        "source": "src/nand2mario/sw/games/stackdrop (built by src/nand2mario/tools/sw_games.py)",
+        "credits": ""
+      },
+      "rom_sha256": "0a675babe8ce7117e088286575a0abc80b4301f737a16871670686aa2c20e0f4",
+      "load": {
+        "image": "(see game)",
+        "bytes": 32768,
+        "baud": 115200,
+        "status": "ok"
+      },
+      "frames": [
+        {
+          "step": "title",
+          "frame_id": 192,
+          "bank": 2,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:01:10.474581Z",
+          "utc_end": "2026-10-10T18:01:11.067365Z",
+          "record_bytes": 5768,
+          "record_sha256": "c205552c485dae6832cac39d835f5160141b75dc26eae679651db6f546cacc68"
+        },
+        {
+          "step": "play",
+          "frame_id": 651,
+          "bank": 2,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:01:18.157649Z",
+          "utc_end": "2026-10-10T18:01:18.755163Z",
+          "record_bytes": 5768,
+          "record_sha256": "25fcd6fc08455317eb7a5907dd6c5c3ecf87315fbc33ac1969eb1635decf8e9b"
+        },
+        {
+          "step": "right",
+          "frame_id": 1028,
+          "bank": 0,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:01:24.477451Z",
+          "utc_end": "2026-10-10T18:01:25.070805Z",
+          "record_bytes": 5768,
+          "record_sha256": "2551b84f2107a34fa4bbf4fad8676bc82646d14ba92457940f5297df15ddeddc"
+        },
+        {
+          "step": "after-a",
+          "frame_id": 1451,
+          "bank": 0,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:01:31.550344Z",
+          "utc_end": "2026-10-10T18:01:32.149186Z",
+          "record_bytes": 5768,
+          "record_sha256": "d203b3a613f9a8ca6a611aad261754c8c69659c7ae57904f4942b89787caa4f9"
+        }
+      ],
+      "gif": {
+        "file": "stackdrop.gif",
+        "sha256": "f2b001c79642ba36eb71f243ae40dd73e9dc7cfebfa33c7fffc3088aea409fdc",
+        "bytes": 5103,
+        "size": "160x144",
+        "frames": 4,
+        "durations_ms": [
+          1000,
+          1000,
+          1000,
+          1000
+        ],
+        "order": "increasing frame ID"
+      }
+    },
+    "springtrail": {
+      "game": {
+        "name": "Springtrail",
+        "author": "nand2mario project",
+        "license": "repository",
+        "source": "src/nand2mario/sw/games/springtrail (built by src/nand2mario/tools/sw_games.py)",
+        "credits": ""
+      },
+      "rom_sha256": "12f2ee544139173a65feeff1b3e1eebfe53f77dbe03085622240ba53c3785784",
+      "load": {
+        "image": "(see game)",
+        "bytes": 32768,
+        "baud": 115200,
+        "status": "ok"
+      },
+      "frames": [
+        {
+          "step": "title",
+          "frame_id": 190,
+          "bank": 0,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:01:43.785595Z",
+          "utc_end": "2026-10-10T18:01:44.381797Z",
+          "record_bytes": 5768,
+          "record_sha256": "52f41e92f3c1b7b74bf36ce2ea4b1265c59b3def46945ab03c6e1f485641e781"
+        },
+        {
+          "step": "play",
+          "frame_id": 616,
+          "bank": 1,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:01:50.912845Z",
+          "utc_end": "2026-10-10T18:01:51.494378Z",
+          "record_bytes": 5768,
+          "record_sha256": "cfd9d1bb08a98157c78558ff91a3e806cba19244128003159b5f94efbe6aef34"
+        },
+        {
+          "step": "right",
+          "frame_id": 955,
+          "bank": 0,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:01:56.581554Z",
+          "utc_end": "2026-10-10T18:01:57.164541Z",
+          "record_bytes": 5768,
+          "record_sha256": "ec01334c9ca7824cd2fb06d928b41dd4296b47795c7bed06b54dc996f9489d72"
+        },
+        {
+          "step": "after-a",
+          "frame_id": 1322,
+          "bank": 1,
+          "on_screen_at_pin": true,
+          "on_screen_at_end": true,
+          "utc_start": "2026-10-10T18:02:02.729227Z",
+          "utc_end": "2026-10-10T18:02:03.321777Z",
+          "record_bytes": 5768,
+          "record_sha256": "3c0f506ec16c3b9b48682ea78e23256e4f318a5992afbdf6040bd6ff47fe136c"
+        }
+      ],
+      "gif": {
+        "file": "springtrail.gif",
+        "sha256": "0c4fd6237b812f1cfc5dcca7af7b34deab097d6fc8c90cd57b5b5a4e3f0d600b",
+        "bytes": 3424,
+        "size": "160x144",
+        "frames": 4,
+        "durations_ms": [
+          1000,
+          1000,
+          1000,
+          1000
+        ],
+        "order": "increasing frame ID"
+      }
+    }
+  }
+}
