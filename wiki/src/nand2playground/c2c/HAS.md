@@ -105,6 +105,38 @@ against a forwarded clock: data precedes REQ by one full sender cycle, gets
 two receive synchronizer stages against REQ's three, and remains stable until
 ACK returns. Those assumptions need real-cable validation before board use.
 
+### Native-tool diagnostic disposition
+
+The bounded Quartus qualification permits these understood diagnostics; it
+must still reject timing violations, ignored constraints, unconstrained
+endpoints, unexpected pin assignments and any unexplained new warning:
+
+- **292013 (both boards):** LogicLock requires a subscription. These small
+  projects use no LogicLock regions; native fitting completes without that
+  optional feature. This is a tool-edition notice, not a failed constraint.
+- **15714 (DE2-115 only):** the I/O-assignment detail identifies only the
+  18 red LEDs and the green link LED as missing explicit slew-rate settings.
+  Their fitted defaults are slew setting 2 and minimum 4 mA drive. These are
+  human-visible status outputs, not clocks or link timing signals; retaining
+  the board flow's default is safe for the software/synthesis qualification.
+  Link and UART outputs are not in this warning's detail.
+- **169177 (both boards):** the 3.3/3.0/2.5 V interface advisory refers to
+  Intel AN 447. The native fit does not prove overshoot, clamp-current or
+  external-voltage compliance. It remains an explicit physical validation
+  limitation; correct board voltages and electrical checks are prerequisites
+  for any later authorized cable/board experiment.
+
+`check_timing` also reports advisory rows for no virtual clock, equal zero
+minimum/maximum I/O delays, and output delays referring to a generated clock.
+Those delays only classify deliberately false-pathed asynchronous pins;
+there is no synchronous off-board launch/capture relationship or claimed
+cable timing budget. They do not waive internal paths. Clock, generated-clock,
+missing/partial-delay, loop, latch and uncertainty checks must remain clear,
+and both setup/hold unconstrained-path inventories must be zero. Report
+these advisory counts explicitly rather than describing `check_timing` as
+having no findings. Fitted global-clock routing and all available operating
+corners remain part of the acceptance checks in [DV](DV.md).
+
 ## Link (`n2p_c2c_link`)
 
 The boards share no clock. Each direction carries one 4-bit nibble per
