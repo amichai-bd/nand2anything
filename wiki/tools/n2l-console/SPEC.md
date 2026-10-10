@@ -2639,6 +2639,13 @@ The focused `test_n2l_bridge_session` regression verifies exact frame bytes and
 count/byte enable/status/CRC, keyboard no-replay and release behavior.
 `test_n2l_bridge_stream` covers fragmented/coalesced streams, auxiliary replies,
 sequence wrap, cancel/DONE races, terminal proof reset and complete-frame discard.
+Its synchronous transport uses a local modeled clock advanced by returned 8N1
+RX byte time and requested idle polls; model writes complete immediately.
+Production frame/resync deadlines stay unchanged. Scripted late frame and cancel
+replies must still fault and quarantine; host scheduler pauses do not count as
+missing modeled bytes. Separate modeled native-RPC/protocol deadlines remain in
+`test_n2l_bridge_session`; the real-clock PTY drain deadline remains in
+`test_n2l_console.test_drain_is_bounded_by_the_deadline_and_succeeds_on_a_late_drain`.
 `test_n2l_bridge_readout_loss` injects board-to-host link faults: a payload bit
 flip, dropped byte and runs (including the two owner sessions' 357-byte and
 118/258-byte runs), a duplicated byte, interleaved garbage, and a lost header,
