@@ -103,6 +103,17 @@ class NegativeOracleTests(unittest.TestCase):
                     self.assertIn('"'+rule['message']+'"', (root / 'src/common/rtl/assertion_macros.vh').read_text())
                     continue
                 self.assertIn('"'+rule['message']+'"', text)
+                if target.name == 'n2m_sdram_refresh_fail':
+                    # The timing model reports a direct fatal at its instance,
+                    # rather than a named parameter assertion inside the DUT.
+                    self.assertEqual(rule, dict(file='n2m_sdram_model.sv',
+                                               hierarchy=target.top+'.u_sdram',
+                                               message='n2m_sdram_model: refresh interval exceeded'))
+                    self.assertIn('$fatal(1, "'+rule['message']+'")', text)
+                    fixture = next(root / path for path in target.sources if Path(path).stem == target.top)
+                    self.assertRegex(fixture.read_text(),
+                                     r'n2m_sdram_model\s*#\([^;]*\)\s+u_sdram\s*\(')
+                    continue
                 if target.name in ('common_clocked_assertion_fail', 'common_sim_init', 'common_rom_missing_plusarg'):
                     scope = target.top + ('.dut.g_init_plusarg' if target.name == 'common_rom_missing_plusarg' else '')
                     self.assertEqual(rule['hierarchy'], scope)
