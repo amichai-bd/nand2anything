@@ -77,6 +77,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_dcache.sv
 # device model are simulation-only and not listed)
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_crossing.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_ctrl.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mc_types_pkg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mc_read_queue.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mem_ctrl.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_boot_dma_manifest_check.sv

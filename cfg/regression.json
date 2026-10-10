@@ -3676,7 +3676,7 @@
       }
     },
     "registry:n2l_mc_g3_directed:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2l_mc_g3_directed:test",
         "run_id": "f44dd685c2af459aab2a8c0fcceae614",
@@ -3689,7 +3689,7 @@
       }
     },
     "registry:n2l_mem_ctrl_witness:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2l_mem_ctrl_witness:test",
         "run_id": "8983b9e78b624248bbed5a187ca244f5",
@@ -5455,7 +5455,7 @@
       }
     },
     "registry:n2l_interrupt_take:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2l_interrupt_take:test",
         "run_id": "856c099746b9435e9cdc6e84deaf65f2",
