@@ -39,7 +39,7 @@ Issues own one bounded outcome. Pull requests own delivery evidence.
 | Path | Owner |
 | --- | --- |
 | `src/common/` | Shared packages, macros, memories, UART, VGA, clock/reset, reusable RTL, DV, and FPGA adapters. |
-| `src/nand2tetris/` | n2t-specific RTL, DV, software, and integration. |
+| `src/nand2tetris/` | n2t-specific RTL, DV, software, integration, and ASIC physical-design inputs in `asic/`. |
 | `src/nand2mario/` | n2m-specific RTL, DV, software, and integration. |
 | `src/nand2doom/` | n2d-specific RISC-V platform, DV, software, and integration. |
 | `src/nand2linux/` | n2l-specific RISC-V platform, DV, software, and integration. |
@@ -61,6 +61,12 @@ fixtures and simulation-only tops in `dv/<block>/`, software in `sw/`, board
 constraints in `fpga/` (and wrappers there for projects other than Linux/Doom),
 project helpers and their unit tests in
 `tools/`, and project facts in `cfg/`. Board tests belong in `dv/fpga/`.
+ASIC physical-design inputs may use `asic/<flow>/<platform>/<design>/`:
+only Make configuration (`.mk`), timing constraints (`.sdc`), and physical-flow
+Tcl scripts (`.tcl`) belong there. Product RTL and verification remain in
+`rtl/` and `dv/`; project Python helpers remain in `tools/`. Do not vendor a
+PDK or generated netlists, layouts, reports, or flow databases into `asic/`;
+all generated output stays under `workdir/`.
 This also applies to nand2Fabric when introduced. Root `tools/` and `cfg/`
 own only general/shared functionality and configuration. Common RTL is flat
 in `src/common/rtl/`, with verification in `src/common/dv/<block>/` and
