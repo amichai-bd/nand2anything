@@ -5391,6 +5391,19 @@
         "profile": "n2m-python313-cocotb210-verilator5052-gcc142-grokbox-v1",
         "cache": "clean"
       }
+    },
+    "check:diagram-build:mario:audio": {
+      "level": "level0",
+      "measurement": {
+        "entry": "check:diagram-build:mario:audio",
+        "run_id": "3f7137e772ea4a589e2a0f0895bb4c65",
+        "elapsed": 0.40419272700091824,
+        "result": "PASS",
+        "recipe_sha256": "1ac2737deee28719323dcafcb28978205b5aa361d03caa9dd049cdc998f8a55a",
+        "revision": "d62199587137db58989947d1ba6e346241000175",
+        "profile": "diagram-verilator5052-python313-grokbox-v1",
+        "cache": "clean"
+      }
     }
   }
 }
