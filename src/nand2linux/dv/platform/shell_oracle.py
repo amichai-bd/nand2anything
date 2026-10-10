@@ -13,8 +13,9 @@ BOOT_DISABLED = 'printk: legacy bootconsole [sbi0] disabled'
 ROOT_NAMES = set('bin dev etc host init lib lib32 linuxrc media mnt opt proc root run sbin sys tmp usr var'.split())
 # Derived from OpenSBI 057eb10b's BANNER and 256-byte printf buffer behavior,
 # not from an RTL response. See the owning DV plan and source-derived fixture.
-# The offline vendored checkout carries no tags, so OPENSBI_VERSION_GIT is
-# empty and the firmware prints its major.minor fallback "v1.3".
+# Vendor staging restores the release tag, but stage_firmware deliberately
+# excludes .git from the patched build copy. OPENSBI_VERSION_GIT is therefore
+# empty and the qualified firmware retains its major.minor fallback "v1.3".
 BOOT_PREFIX_BYTES = 303
 BOOT_PREFIX_SHA256 = '1e1e91f7657738661484b3dc8b4592decb2c5aab9b9d153ac6c0a8d3d0c4aebd'
 
