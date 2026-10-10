@@ -3,12 +3,13 @@
 ## Scope
 
 This page owns the host toolchain inventory and how to install it. It covers
-the two supported host kinds:
+the three supported host kinds:
 
 | Host kind | Distribution | Package manager | Role |
 | --- | --- | --- | --- |
 | WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host: the faster CPU and larger memory, for long simulations, regressions and Quartus compiles. No board is attached. |
 | Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted | Board host: an older, slower machine and the only one connected to the DE2-115. |
+| Claude Code cloud session | Ubuntu 24.04 container (claude.ai/code) | `apt`, provisioned by a [SessionStart hook](#claude-code-cloud-session) | Disposable simulation and Quartus build host. No board is attached and no physical evidence is possible. |
 
 Herdr reaches both hosts (`herdr --machine <label> ...`), so prefer the faster
 WSL2 desktop for heavy synthesis, fitting, timing analysis, long simulations
@@ -230,6 +231,29 @@ On a host without an `en_US.UTF-8` locale, Quartus prints a harmless
 `python3 tools/host/host_check.py quartus-shims --dir $HOME/tools/quartus-wsl/bin`
 on `PATH`. Known limitation: the nand2doom DE10-Lite synthesis needs the
 `altera_sld` staging tracked in #178.
+
+### Claude Code cloud session
+
+[`.claude/hooks/session-start.sh`](../../.claude/hooks/session-start.sh),
+registered in `.claude/settings.json`, provisions this inventory at session
+start and is a no-op outside a cloud session (`CLAUDE_CODE_REMOTE`). It
+installs the core, synth and software items the host check verifies, except
+clang/lld, at the canonical locations above. It adds a Python 3.12 virtual
+environment at `~/tools/n2a-py312` with cocotb, PyYAML, pytest and Pillow,
+because the image's default `python3` may be older than the 3.12 minimum. It
+exports `PATH`, `VERILATOR`, `QUARTUS_BIN`, `QUARTUS_ROOTDIR` and `LC_ALL`
+through `CLAUDE_ENV_FILE`. Every step is skipped when its tool is present, so a
+cached container starts in seconds; a fresh one takes several minutes.
+
+Altera's CDN refuses the cloud container's address, so Quartus comes from the
+owner's private Google Drive folder of the three installer files split into
+parts below 100 MB. Set its link as `N2A_QUARTUS_GDRIVE_FOLDER` in the cloud
+environment's settings; never commit it, because the files are licensed. The
+hook downloads the folder with `gdown`, joins the parts, verifies them against
+SHA-1s pinned in the hook, installs unattended and then unzips the Cyclone IV
+device file, which the installer does not pick up. Without the variable it
+skips Quartus and says so. `python3 tools/host/host_check.py check` then prints
+`READY`; `python-zstd` stays a warning because the image has no Python 3.14.
 
 ### RISC-V toolchain on Arch
 
