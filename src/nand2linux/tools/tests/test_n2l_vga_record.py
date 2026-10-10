@@ -300,3 +300,305 @@ class TranscriptTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ChunkTransport:
+    """A 2 Mbaud console that delivers scheduled byte chunks after CPU release; never written."""
+    baudrate = 2000000
+
+    def __init__(self, chunks):
+        self.chunks = list(chunks)            # (seconds after the first read, bytes)
+        self.started = None
+        self.reads = 0
+
+    def read_binary(self, count, *, deadline):
+        import time
+        self.reads += 1
+        now = time.monotonic()
+        self.started = self.started or now
+        if self.chunks and now - self.started >= self.chunks[0][0]:
+            return self.chunks.pop(0)[1]
+        return b''
+
+
+def uart_session(chunks, *, mode='boot-pending', baud=2000000):
+    transport = ChunkTransport(chunks)
+    transport.baudrate = baud
+    session = FakeSession(transport, mode=mode)
+    session._boot_transcript = bytearray()
+    session._pending = b'\r\n'
+    return transport, session
+
+
+class UartBootTests(unittest.TestCase):
+    banner = b'OpenSBI v1.5\r\n   ____\r\n  / __ \\\r\n'
+
+    def test_chunks_are_logged_with_arrival_times_until_prompt_and_quiet(self):
+        chunks = [(0.0, self.banner), (0.02, b'[    0.000000] Linux version 6.12\r\n'), (0.04, b'login done\r\n# '),
+                  (0.06, b'[    5.8] random: crng init done\r\n')]
+        transport, session = uart_session(chunks)
+        log = []
+        summary = rec.uart_boot(session, lambda data, at: log.append((data, at)), max_seconds=5, quiet_s=0.05)
+        self.assertEqual(summary['stop'], 'prompt')
+        self.assertEqual(log[0][0], b'\r\n')                       # the bytes pending at release open the log
+        self.assertEqual([d for d, _ in log[1:]], [c for _, c in chunks])
+        self.assertEqual([at for _, at in log], sorted(at for _, at in log))
+        self.assertEqual(bytes(session._boot_transcript), b'\r\n' + b''.join(c for _, c in chunks))
+        self.assertEqual(bytes(session.retained), b''.join(c for _, c in chunks))
+        self.assertGreaterEqual(summary['seconds'], 0.06 + 0.05)   # the late kernel line restarted the quiet
+        self.assertEqual(session.status.mode, 'boot-pending')       # the post-DMA sync proves the prompt
+        self.assertEqual(session.tx.getvalue(), b'')                # passive: nothing sent
+
+    def test_bound_and_admission(self):
+        transport, session = uart_session([(0.0, self.banner)])
+        self.assertEqual(rec.uart_boot(session, lambda *a: None, max_seconds=0.1, quiet_s=0.05)['stop'],
+                         'max-seconds')
+        for mode, baud in (('linux', 2000000), ('boot-pending', 115200)):
+            with self.subTest(mode=mode, baud=baud):
+                transport, session = uart_session([(0.0, self.banner)], mode=mode, baud=baud)
+                with self.assertRaises(ValueError):
+                    rec.uart_boot(session, lambda *a: None, max_seconds=1)
+                self.assertEqual(transport.reads, 0)
+
+    def test_chunk_log_round_trip_and_refusals(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'uart.jsonl'
+            log = rec.ChunkLog(path)
+            log(b'', 1.0)
+            log(b'OpenSBI\r\n', 1.5)
+            log.close()
+            self.assertEqual(rec.load_chunks(path), [(1.0, b''), (1.5, b'OpenSBI\r\n')])
+            with self.assertRaises(FileExistsError):
+                rec.ChunkLog(path)
+            lines = path.read_text().splitlines()
+            path.write_text(lines[1] + '\n')
+            with self.assertRaisesRegex(ValueError, 'chunk index'):
+                rec.load_chunks(path)
+            item = json.loads(lines[1])
+            path.write_text(lines[0].replace('1.0', '2.0') + '\n' + json.dumps(item) + '\n')
+            with self.assertRaisesRegex(ValueError, 'time reversal'):
+                rec.load_chunks(path)
+
+
+def screen_rows(terminal):
+    cells = terminal.screen()
+    return [cells[r * 80:(r + 1) * 80].decode('latin-1').rstrip() for r in range(30)]
+
+
+class TerminalTests(unittest.TestCase):
+    def test_lines_wrap_scroll_and_control_bytes(self):
+        terminal = rec.Terminal()
+        terminal.feed(b'ab\rX\r\n' + b'y' * 80 + b'z\r\n\tT\x08U\x07\x7f')
+        rows = screen_rows(terminal)
+        self.assertEqual(rows[:4], ['Xb', 'y' * 80, 'z', '        U'])
+        terminal = rec.Terminal()
+        terminal.feed(b''.join(b'line %d\r\n' % n for n in range(32)))
+        rows = screen_rows(terminal)
+        self.assertEqual((rows[0], rows[27], rows[28], rows[29]), ('line 3', 'line 30', 'line 31', ''))
+        terminal = rec.Terminal()
+        terminal.feed(b'x' * 80)                      # deferred wrap: the full line does not scroll yet
+        self.assertEqual((terminal.row, terminal.column, terminal.wrap), (0, 79, True))
+        terminal.feed(b'\r\n')
+        self.assertEqual(screen_rows(terminal)[:2], ['x' * 80, ''])
+
+    def test_escape_sequences(self):
+        terminal = rec.Terminal()
+        terminal.feed(b'top line\r\nsecond\x1b[H\x1b[2JMem:\x1b[3;5HCPU\x1b[1;2H\x1b[K\x1b(B\x1b[?25l\x1b[7mok')
+        rows = screen_rows(terminal)
+        self.assertEqual(rows[:3], ['Mok', '', '    CPU'])
+        terminal.feed(b'\x1b[1;1H\x1b[J')
+        self.assertEqual(screen_rows(terminal), [''] * 30)
+        terminal.feed(b'\x1b[' + b'1' * 40 + b'Z')    # an overlong sequence is dropped, text resumes
+        terminal.feed(b'\x1b[0mA\xb0')
+        self.assertEqual(terminal.screen()[:2], b'A\xb0')
+
+    def test_render_uart_writes_a_real_time_terminal_gif(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'uart.jsonl'
+            log = rec.ChunkLog(path)
+            for at, data in ((10.0, b''), (10.5, b'OpenSBI v1.5\r\n'), (10.505, b'Platform\r\n'), (11.5, b'# ')):
+                log(data, at)
+            log.close()
+            out = Path(directory) / 'uart.gif'
+            with mock.patch('sys.stdout', new_callable=io.StringIO) as stdout:
+                self.assertEqual(rec.main(['render-uart', str(path), '--out', str(out), '--hold', '2000']), 0)
+            summary = json.loads(stdout.getvalue())
+            self.assertEqual((summary['chunks'], summary['distinct_screens'], summary['gif_frames']), (4, 4, 3))
+            self.assertEqual(summary['color'], '0xa0')
+            with Image.open(out) as movie:
+                delays = []
+                for n in range(movie.n_frames):
+                    movie.seek(n)
+                    delays.append(movie.info['duration'])
+                last = movie.convert('RGB')
+            self.assertEqual(delays, [510, 990, 2000])   # the 5 ms screen's time went to the blank one
+            terminal = rec.Terminal()
+            terminal.feed(b'OpenSBI v1.5\r\nPlatform\r\n# ')
+            expected = media.rgb(rec.capture(terminal.screen(), rec.reference_font(), rec.UART_COLOR))
+            self.assertEqual(last.tobytes(), expected)
+            self.assertEqual(summary['gif_sha256'], hashlib.sha256(out.read_bytes()).hexdigest())
+
+
+class FakeJtag:
+    """n2a_jtag_keyboard's key_strokes/send_all, recording every delivered scan code."""
+    BATCH_SECONDS = 3.0
+
+    def __init__(self, fail_after=None):
+        self.sent = bytearray()
+        self.fail_after = fail_after
+
+    def key_strokes(self, data):
+        from tools.jtag import n2a_jtag_keyboard
+        return n2a_jtag_keyboard.key_strokes(data)
+
+    def send_all(self, session, codes, *, deadline, sleep):
+        if self.fail_after is not None and len(self.sent) >= self.fail_after:
+            raise RuntimeError('JTAG delivery uncertain')
+        self.sent += codes
+        return len(codes)
+
+
+class ScriptTests(unittest.TestCase):
+    def test_parse_script(self):
+        steps = rec.parse_script('# demo\n\ntype ls /\npress q\nwait 2.5\n')
+        self.assertEqual(steps, [('type', 'ls /'), ('press', 'q'), ('wait', 2.5)])
+        demo = rec.parse_script((rec.ROOT / 'src/nand2linux/tools/n2l_vga_shell_demo.txt').read_text())
+        typed = [a for v, a in demo if v == 'type']
+        self.assertEqual(typed, ['pwd', 'ls', 'ls /', 'uname -a', 'cat /proc/cpuinfo', 'free', 'top'])
+        self.assertIn(('press', 'q'), demo)
+        for bad in ('run ls', 'type', 'wait x', 'wait 0', 'wait 61', 'type caf\xe9', '# only a comment',
+                    'type \x01', 'wait 1\n' * 65):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                rec.parse_script(bad)
+
+    def typist(self, steps, prompted, jtag=None, seed=7):
+        log = []
+        typist = rec.Typist(object(), steps, seed=seed, log=log.append, jtag=jtag or FakeJtag(),
+                            sleep=lambda s: None)
+        typist.start(prompted)
+        self.assertTrue(typist.done.wait(5))
+        return typist, log
+
+    def test_typist_waits_for_the_prompt_and_types_every_key(self):
+        from tools.jtag import n2a_jtag_keyboard
+        polls = []
+        jtag = FakeJtag()
+        with mock.patch.object(rec, 'THINK_SECONDS', 0):
+            typist, log = self.typist([('type', 'ls /'), ('press', 'q'), ('wait', 0.01)],
+                                      lambda: polls.append(1) or len(polls) > 3, jtag)
+        self.assertIsNone(typist.error)
+        self.assertEqual(len(polls), 4)                          # typing started only once prompted
+        self.assertEqual(bytes(jtag.sent), n2a_jtag_keyboard.keys_to_scancodes(b'ls /\nq')[0])
+        self.assertEqual(typist.keys, 6)
+        keys = [item for item in log if 'key' in item]
+        self.assertEqual([item['key'] for item in keys], list(range(6)))
+        self.assertEqual([item['verb'] for item in log if 'verb' in item], ['type', 'press', 'wait'])
+        self.assertTrue(all('utc' in item and 'at' in item for item in log))
+
+    def test_typing_intervals_are_seeded(self):
+        def intervals(seed):
+            clock = iter(range(10 ** 6))
+            slept = []
+            typist = rec.Typist(object(), [('press', 'abc')], seed=seed, log=lambda item: None,
+                                jtag=FakeJtag(), clock=lambda: 0.0, sleep=slept.append)
+            typist.start(lambda: True)
+            typist.done.wait(5)
+            return [s for s in slept if s != rec.KEY_HOLD_SECONDS]
+        self.assertEqual(intervals(1), intervals(1))
+        self.assertNotEqual(intervals(1), intervals(2))
+        self.assertTrue(all(rec.KEY_GAP_SECONDS[0] <= s <= rec.KEY_GAP_SECONDS[1] for s in intervals(3)))
+
+    def test_typist_errors_end_the_script(self):
+        with mock.patch.object(rec, 'PROMPT_WAIT_SECONDS', 0.0):
+            typist, log = self.typist([('type', 'pwd'), ('type', 'ls')], lambda: False)
+        self.assertIn('no prompt', typist.error)
+        self.assertEqual(typist.keys, 0)
+        with mock.patch.object(rec, 'THINK_SECONDS', 0):
+            typist, log = self.typist([('type', 'pwd')], lambda: True, FakeJtag(fail_after=4))
+        self.assertIn('uncertain', typist.error)
+        self.assertEqual(log[-1]['error'], typist.error)
+        typist = rec.Typist(object(), [('wait', 30)], seed=1, log=lambda item: None, jtag=FakeJtag())
+        typist.start(lambda: True)
+        typist.stop()
+        self.assertTrue(typist.finished())
+        self.assertIn('stopped', typist.error)
+
+
+class ScriptPhaseTests(unittest.TestCase):
+    image = image_text('# ')
+
+    def test_script_phase_ends_after_the_script_and_a_trailing_prompt(self):
+        transport, session = boot_session(self.image, mode='linux')
+        state = {}
+        transport.on_chunk = lambda offset: (offset == 0 and 'started' in state and not state.get('sent') and
+                                             (state.update(sent=1), transport.emit_text(b'pwd\r\n/root\r\n# ')))
+
+        def on_claim(prompted):
+            state['prompted'] = prompted
+            state['started'] = 1
+        finished = mock.Mock(side_effect=lambda: state.get('sent') == 1 and state.setdefault('finish', 0) or
+                             state.update(finish=state.get('finish', 0) + 1) or state['finish'] > 3)
+        summary = rec.record(session, lambda *a: None, phase='script', interval_s=0.01, max_seconds=5,
+                             quiet_s=0.05, on_claim=on_claim, finished=finished)
+        self.assertEqual(summary['stop'], 'prompt')
+        self.assertTrue(state['prompted']())
+        self.assertTrue(summary['console'].endswith(b'/root\r\n# '))
+        self.assertEqual(session.status.mode, 'unknown')         # a final sync proves the shell
+        self.assertEqual(transport.token, 0)
+        transport, session = boot_session(self.image, mode='linux')
+        summary = rec.record(session, lambda *a: None, phase='script', interval_s=0.01, max_seconds=0.3,
+                             quiet_s=0.05, on_claim=lambda prompted: None, finished=lambda: False)
+        self.assertEqual(summary['stop'], 'max-seconds')
+
+    def test_script_admission(self):
+        for mode in ('boot-pending', 'unknown'):
+            transport, session = boot_session(self.image, mode=mode)
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                rec.record(session, lambda *a: None, phase='script', interval_s=0.01, max_seconds=1,
+                           on_claim=lambda p: None, finished=lambda: True)
+            self.assertEqual(transport.requests, [])
+        transport, session = boot_session(self.image, mode='linux')
+        for kwargs in ({}, {'on_claim': lambda p: None}, {'finished': lambda: True}):
+            with self.assertRaises(ValueError):
+                rec.record(session, lambda *a: None, phase='script', **kwargs)
+        with self.assertRaises(ValueError):
+            rec.record(session, lambda *a: None, phase='run', on_claim=lambda p: None, finished=lambda: True)
+
+    def test_publication_needs_the_uart_boot_and_a_clean_script(self):
+        good = {'font_check': {'font_match': True, 'color_match': True, 'ctrl_match': True},
+                'boot_record': 'uart', 'uart_boot': {'stop': 'prompt'}, 'script': {'error': None},
+                'run': {'stop': 'prompt'}}
+        self.assertTrue(rec.publishable(good))
+        self.assertFalse(rec.publishable(dict(good, uart_boot={'stop': 'max-seconds'})))
+        self.assertFalse(rec.publishable(dict(good, script={'error': 'TransferError: x'})))
+        self.assertFalse(rec.publishable(dict(good, run={'stop': 'max-seconds'})))
+
+    def test_script_session_without_yes_opens_neither_board_nor_keyboard(self):
+        with tempfile.TemporaryDirectory() as directory:
+            names = []
+            for name, data in (('fw.bin', b'\x6f' * 64), ('Image', b'\x13' * 256), ('n2l.dtb', b'\xd0\x0d' * 32)):
+                (Path(directory) / name).write_bytes(data)
+                names.append(str(Path(directory) / name))
+            out = Path(directory) / 'record'
+            refuse = mock.Mock(side_effect=AssertionError('device touched'))
+            development = functools.partial(dma.read_plan, production=False)
+            script = rec.ROOT / 'src/nand2linux/tools/n2l_vga_shell_demo.txt'
+            with mock.patch.object(core, 'open_port', refuse), mock.patch.object(dma, 'read_plan', development), \
+                    mock.patch('src.nand2linux.tools.n2l_headless.hardware_free', refuse), \
+                    mock.patch.object(rec, 'open_keyboard', refuse), \
+                    mock.patch('sys.stdout', new_callable=io.StringIO) as stdout:
+                code = rec.main(['session', '--firmware', names[0], '--kernel', names[1], '--dtb', names[2],
+                                 '--boot-record', 'uart', '--script', str(script), '--seed', '9',
+                                 '--out', str(out)], settings={'port': '/dev/ttyUSB-test'})
+                self.assertEqual(code, 0)
+                result = json.loads(stdout.getvalue())
+                self.assertEqual((result['status'], result['boot_record']), ('plan', 'uart'))
+                self.assertEqual((result['script']['steps'], result['script']['seed']), (11, 9))
+                stdout.truncate(0)
+                stdout.seek(0)
+                code = rec.main(['session', '--firmware', names[0], '--kernel', names[1], '--dtb', names[2],
+                                 '--script', str(script), '--program', names[0], '--out', str(out)],
+                                settings={'port': '/dev/ttyUSB-test'})
+            self.assertEqual(code, 2)
+            self.assertFalse(out.exists())
+            refuse.assert_not_called()

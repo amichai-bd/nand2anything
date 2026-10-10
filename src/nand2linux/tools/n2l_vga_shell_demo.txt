@@ -1,0 +1,16 @@
+# The live VGA shell session of the DE2-115 showcase, typed through the JTAG
+# keyboard by `n2l_vga_record session --script` while the VGA text memory is
+# read out. `type` waits for the shell prompt, pauses briefly, then types the
+# command and Enter at human speed; `press` types keys at once; `wait` holds.
+type pwd
+type ls
+type ls /
+type uname -a
+type cat /proc/cpuinfo
+type free
+# The webcam still of the monitor is taken during this hold.
+wait 10
+type top
+wait 8
+press q
+wait 3
