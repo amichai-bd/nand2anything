@@ -5,8 +5,9 @@
 ![Linux booting on the DE2-115: VGA text memory read out live from the moment the Linux console takes over to the shell prompt](de2-115-boot.gif)
 
 **Boot, real time.** The DE2-115 runs main `c9c2fa59` SOF `e79cf4d0…3946f9f` and
-Linux 6.12.109. The recording starts 1.0 s after CPU release, while OpenSBI is
-still running, and ends after the prompt. The first frame is the screen just
+Linux 6.12.109. The recording starts 1.0 s after CPU release, in the early
+kernel boot (OpenSBI hands over at about 0.3 s; the bridge did not answer the
+claim sent at release, cause not investigated), and ends after the prompt. The first frame is the screen just
 before the Linux VGA console takes over; the console then redraws the kernel log
 and the boot continues to the `#` prompt. The loop has 16 distinct screens from
 514 readouts. Delays are the real intervals between the readouts that saw each
@@ -24,7 +25,7 @@ a redraw. That is the actual memory state at that moment.
 How they were made: the
 [readout recorder](../../tools/n2l-capture/SPEC.md#live-readout-recording) read
 the 2400 character cells with the hardware bridge's FRAME readout over the
-2 Mbaud console UART while Linux kept running, one readout at least every 30 ms.
+2 Mbaud console UART while Linux kept running, at most one readout every 30 ms.
 None was lost (0 lost readouts, 0 resync bytes). The bridge cannot read the font
 RAM or the color register. The frames are therefore drawn with the kernel
 VGA8x16 font and color `0x70` that the Linux driver loads. After the boot, the
@@ -34,12 +35,15 @@ about 14 ms and reads memory in address order. It is not an atomic raster
 capture, a measured refresh rate or a photograph, and the palette is the exact
 digital IRGB mapping.
 
-The readout does not disturb the boot. Two recorded boots and two unrecorded
+The readout does not disturb the boot. Three recorded boots and two unrecorded
 boots reach the prompt 4.008 to 4.023 s after CPU release. Kernel printk times
-match within 3 ms (`Run /init` at 2.3466 s unrecorded and 2.3491 s recorded).
-The recorded console transcript matches an unrecorded boot line for line, with
-timestamps removed. The one exception is the VGA STATUS value the driver prints
-at probe, which also varies between two recorded boots.
+of recorded and unrecorded boots interleave within the normal boot-to-boot
+spread (`Run /init` at 2.3466 and 2.3496 s unrecorded, 2.3465, 2.3491 and
+2.3465 s recorded). The recorded console transcript matches an unrecorded boot
+line for line, with timestamps removed. The one exception is the VGA STATUS
+value the driver prints at probe: a raster level (visible, hblank, vblank)
+sampled at that moment, not console text. It read `0x4` in both unrecorded
+boots and `0x1`, `0x2` and `0x1` in the recorded ones.
 
 | Monitor (DV20 USB webcam, unchanged) | Readout at that moment |
 |---|---|

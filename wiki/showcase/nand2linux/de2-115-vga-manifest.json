@@ -73,7 +73,7 @@
     "-n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, status 0x4",
     "+n2l-vga-console 30000000.vga: 80x30 text console, 8x16 glyphs, status 0x2"
    ],
-   "note": "printk timestamps removed; the only differing line is the VGA STATUS register value the driver prints at probe, which varies between boots (also between two recorded boots); no console byte lost or garbled"
+   "note": "printk timestamps removed; the only differing line is the VGA STATUS register value the driver prints at probe, a raster level ({visible, hblank, vblank}, n2l_pkg t_vga_status) sampled at the probe moment, not a console byte: 0x4 in both unrecorded boots, 0x1, 0x2 and 0x1 in the three recorded boots; no console byte lost or garbled"
   },
   "kernel_printk_seconds": {
    "Console: switching to mono n2l-vga 80x30": {

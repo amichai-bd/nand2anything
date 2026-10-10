@@ -1,15 +1,20 @@
 """VGA readout recording and GIF rendering on synthetic input; no device."""
+import base64
+import functools
 import hashlib
 import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image
 
+from src.nand2linux.tools import n2l_build_run as build_run
 from src.nand2linux.tools import n2l_capture_media as media
 from src.nand2linux.tools import n2l_console as core
+from src.nand2linux.tools import n2l_console_dma as dma
 from src.nand2linux.tools import n2l_vga_record as rec
 from .test_n2l_bridge_session import FakeSession, image_text
 from .test_n2l_bridge_stream import FrameTransport
@@ -174,6 +179,105 @@ class RenderTests(unittest.TestCase):
             self.assertEqual(summary['start_index'], 1)
             self.assertEqual(summary['distinct_grids'], 3)
             self.assertEqual(summary['gif_sha256'], hashlib.sha256(out.read_bytes()).hexdigest())
+
+
+class ShellSession:
+    """Answers checked shell lines like a booted guest; records every typed command."""
+    def __init__(self, font, *, color=0x70, ctrl=1):
+        self.font, self.color, self.ctrl = font, color, ctrl
+        self.prompt, self.nonce = b'# ', 'a5c0de00'
+        self.commands = []
+        self.answers = {}
+
+    def exec(self, cmd, budget=5.0, *, echo_credit=False):
+        self.commands.append(cmd)
+        if cmd in self.answers:
+            return self.answers[cmd]
+        for quarter in range(4):
+            if cmd == rec.font_quarter_command(quarter):
+                return (rec.font_quarter_expected(self.font, quarter) + '  -\n').encode()
+        if cmd.startswith('devmem '):
+            value = self.color if int(cmd.split()[1], 16) == rec.VGA_BASE + 4 else self.ctrl
+            return rec.devmem_text([value])
+        return b''
+
+    def wire_line(self, cmd):
+        """The line Session._command types: the command plus its status-marker wrapper."""
+        return cmd + "; printf '\\n" + f'R{self.nonce}_x' + ":%s\\n' \"$?\""
+
+
+class BoardShellTests(unittest.TestCase):
+    font = rec.reference_font()
+
+    def test_staged_lines_fit_the_busybox_edit_buffer(self):
+        data = bytes(range(256)) * 140            # larger than the donut, several chunks
+        path = build_run.FPGA_INBOX + '/donut'
+        digest = hashlib.sha256(data).hexdigest()
+        session = ShellSession(self.font)
+        (command, expected), = build_run.preparation(path, digest)
+        session.answers[command] = expected
+        self.assertEqual(rec.stage_program(session, data, path), digest)
+        longest = max(len(session.wire_line(c)) + len(session.prompt) for c in session.commands)
+        self.assertLess(longest, 1024)
+        chunks = [c for c in session.commands if c.startswith("printf '%s'")]
+        self.assertEqual(len(chunks), -(-len(data) // rec.UPLOAD_CHUNK))
+        staged = b''.join(base64.b64decode(c.split("'")[3]) for c in chunks)
+        self.assertEqual(staged, data)
+
+    def test_staging_refuses_unexpected_output_and_a_failed_check(self):
+        data = b'\x7fELF' + bytes(100)
+        path = build_run.FPGA_INBOX + '/demo'
+        session = ShellSession(self.font)
+        session.answers[f"printf '%s' '{base64.b64encode(data).decode()}' >> {path}.b64"] = b'sh: no space\n'
+        with self.assertRaisesRegex(RuntimeError, 'unexpected output'):
+            rec.stage_program(session, data, path)
+        with self.assertRaisesRegex(RuntimeError, 'staged program check failed'):
+            rec.stage_program(ShellSession(self.font), data, path)
+
+    def test_font_check_matches_and_reports_a_mismatch(self):
+        result = rec.font_check(ShellSession(self.font), self.font)
+        self.assertTrue(result['font_match'] and result['color_match'] and result['ctrl_match'])
+        self.assertEqual(result['color'], '0x00000070')
+        board = bytearray(self.font)
+        board[ord('A') * 16 + 2] ^= 0xff                 # one glyph row differs in quarter 1
+        result = rec.font_check(ShellSession(bytes(board), color=0x07), self.font)
+        self.assertFalse(result['font_match'])
+        self.assertEqual([q['match'] for q in result['font_quarters']], [True, False, True, True])
+        self.assertFalse(result['color_match'])
+        self.assertTrue(result['ctrl_match'])
+        empty = ShellSession(self.font)
+        empty.answers[rec.font_quarter_command(0)] = b''
+        self.assertFalse(rec.font_check(empty, self.font)['font_quarters'][0]['match'])
+
+    def test_publication_needs_the_font_registers_and_prompt_stops(self):
+        good = {'font_check': {'font_match': True, 'color_match': True, 'ctrl_match': True},
+                'boot': {'stop': 'prompt'}}
+        self.assertTrue(rec.publishable(good))
+        self.assertFalse(rec.publishable(dict(good, font_check=dict(good['font_check'], font_match=False))))
+        self.assertFalse(rec.publishable(dict(good, boot={'stop': 'max-seconds'})))
+        self.assertFalse(rec.publishable(dict(good, program={}, run={'stop': 'max-frames'})))
+        self.assertTrue(rec.publishable(dict(good, program={}, run={'stop': 'prompt'})))
+
+    def test_session_without_yes_prints_the_plan_and_opens_nothing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            names = []
+            for name, data in (('fw.bin', b'\x6f' * 64), ('Image', b'\x13' * 256), ('n2l.dtb', b'\xd0\x0d' * 32)):
+                (Path(directory) / name).write_bytes(data)
+                names.append(str(Path(directory) / name))
+            out = Path(directory) / 'record'
+            refuse = mock.Mock(side_effect=AssertionError('device touched'))
+            development = functools.partial(dma.read_plan, production=False)   # synthetic images
+            with mock.patch.object(core, 'open_port', refuse), mock.patch.object(dma, 'read_plan', development), \
+                    mock.patch('src.nand2linux.tools.n2l_headless.hardware_free', refuse), \
+                    mock.patch('sys.stdout', new_callable=io.StringIO) as stdout:
+                code = rec.main(['session', '--firmware', names[0], '--kernel', names[1], '--dtb', names[2],
+                                 '--out', str(out)], settings={'port': '/dev/ttyUSB-test'})
+            self.assertEqual(code, 0)
+            result = json.loads(stdout.getvalue())
+            self.assertEqual(result['status'], 'plan')
+            self.assertEqual(result['images']['Image'], hashlib.sha256(b'\x13' * 256).hexdigest())
+            self.assertFalse(out.exists())
+            refuse.assert_not_called()
 
 
 class TranscriptTests(unittest.TestCase):

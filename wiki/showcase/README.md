@@ -81,9 +81,10 @@ at most 384 KiB (324,257 bytes). Both sets preserve historical README references
 and fresh source attribution; this grants no general dated-media exception.
 It additionally permits only the `doom/webcam-vga.png` photograph
 and its provenance, under the separate authorization and limits documented there.
-For Linux it permits only `nand2linux/linux-vga-camera-004.png` and
-`nand2linux/nand2linux-uart-replay.gif`, with sanitized provenance and the DejaVu
-notice. The [Linux entry](nand2linux/README.md) binds exact bytes, captions and
+For Linux it permits only `nand2linux/linux-vga-camera-004.png`,
+`nand2linux/nand2linux-uart-replay.gif` and the two DE2-115 webcam stills
+`nand2linux/de2-115-webcam-boot.jpg` and `nand2linux/de2-115-webcam-donut.jpg`,
+with sanitized provenance and the DejaVu notice. The [Linux entry](nand2linux/README.md) binds exact bytes, captions and
 limits. No replay PNG/contact sheet/raw UART log is promoted by this exception.
 The [capture publication contract](../tools/n2l-capture/SPEC.md#publication)
 and the owning DevOps policy permit the Linux digital PNG/GIF, the DE2-115

@@ -106,6 +106,8 @@ def record(session, sink, *, phase, interval_s=0.1, max_seconds=180.0, quiet_s=Q
         session.event('record-entry', phase=phase, token=f'{token:08x}')
         claim = exchange.transact(hb.ping(exchange.next_seq(), token))
         if not claim.ok or not claim.data & 0x10000 or not claim.data & hb.FRAME_CAPABILITY:
+            if claim.ok and claim.data & 0x10000:
+                _release(session, exchange, token)      # best effort; the fault below is sticky anyway
             session.fault(f'bridge claim refused or no FRAME streaming: {claim.status_name}')
         session.status.mode = 'bridge'
         exchange.splitter.strict = True
@@ -476,6 +478,7 @@ def run_session(args, settings, *, out):
                 result['run'] = {k: v for k, v in run.items() if k != 'console'}
                 result['final_sync'] = s.sync_linux()
             result['status'] = 'ok'
+            result['publishable'] = publishable(result)
         except Exception as exc:
             result['error'] = f'{type(exc).__name__}: {exc}'
         finally:
@@ -485,7 +488,16 @@ def run_session(args, settings, *, out):
                 result['disconnect'] = f'{type(exc).__name__}: {exc}'
                 result['status'] = 'error'
     (out / 'result.json').write_text(json.dumps(result, indent=2, default=str))
-    return (0 if result['status'] == 'ok' else 1), dict(result, out=str(out))
+    return (0 if result['status'] == 'ok' and result.get('publishable') else 1), dict(result, out=str(out))
+
+
+def publishable(result):
+    """Publication needs the board font and registers to match the render assumption and every
+    recorded phase to have ended at the prompt; the recordings are kept either way."""
+    check = result.get('font_check', {})
+    phases = [result.get('boot')] + ([result.get('run')] if 'program' in result else [])
+    return bool(check.get('font_match') and check.get('color_match') and check.get('ctrl_match') and
+                all(phase and phase.get('stop') == 'prompt' for phase in phases))
 
 
 def _utc():

@@ -20,7 +20,7 @@ empty scaffolding.
 | `tools/<tool>/` | General/shared Python developer/build tool implementation. |
 | `wiki/bkm/` | Repository-wide engineering methods. |
 | `wiki/project/` | Repository and cross-project architecture. |
-| `wiki/showcase/` | README PNG/GIF gallery documentation and the exact curated placeholder, Doom, Linux and Tetris assets with provenance/notices listed by the [DevOps policy](../bkm/bkm_devops.md#output-and-evidence), including the gated Linux digital text-memory reconstructions and Tetris emulator-simulation stills/GIF. Other generated-media publication requires a DevOps policy change first. |
+| `wiki/showcase/` | README PNG/GIF gallery documentation and the exact curated placeholder, Doom, Linux and Tetris assets with provenance/notices listed by the [DevOps policy](../bkm/bkm_devops.md#output-and-evidence), including the gated Linux digital text-memory reconstructions, the DE2-115 Linux boot and donut readout GIFs with their webcam stills and manifest, and Tetris emulator-simulation stills/GIF. Other generated-media publication requires a DevOps policy change first. |
 | `wiki/src/<project>/<block>/` | RTL block HAS, MAS, and associated plans. |
 | `wiki/tools/<tool>/` | Mandatory PRD and SPEC for a tool. |
 | `wiki/decisions/` | Rationale for accepted cross-cutting decisions. |

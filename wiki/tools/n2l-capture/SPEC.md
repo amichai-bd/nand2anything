@@ -140,7 +140,8 @@ It needs no guest helper and does not stop Linux. Unlike the fixed artifact
 above, each readout is one progressive pass, so it suits animation.
 
 `session --firmware FW --kernel IMAGE --dtb DTB [--program ELF --arguments A]
-[--interval S] [--yes]` refuses like the
+[--interval S] [--quiet S] [--boot-seconds S] [--run-seconds S] [--yes]`
+without `--yes` prints the plan and opens no port. With it, it refuses like the
 [headless boot](../n2l-console/SPEC.md#headless-board-actions). It then runs
 the same DMA plan and Session, and records in two phases:
 
@@ -148,15 +149,22 @@ the same DMA plan and Session, and records in two phases:
   returns at CPU release instead of draining the boot log), while the Session is
   `boot-pending` at 2 Mbaud, it claims the bridge. This is the only bridge
   claim before a checked prompt, and only this explicit phase makes it.
-  It streams FRAME readouts through OpenSBI and the kernel boot. The
-  splitter's console bytes extend the Session's boot transcript. The phase ends
-  when that text ends with the prompt and stays quiet for 2 s. The recorder then
+  It sends PING at CPU release and retries until the bridge answers. On the
+  board the PING sent at release is not answered (the cause was not
+  investigated) and the claim succeeds about 1.0 s after release, during the
+  early kernel boot, before the Linux VGA console takes over (about 1.5 s).
+  FRAME readouts then stream to the end of the boot. The splitter's console
+  bytes extend the Session's boot transcript. The phase ends once a prompt has
+  appeared at the start of a line, anywhere in that text, and the console has
+  then stayed quiet for `--quiet` seconds (default 2). Kernel messages such as
+  `random: crng init done` may follow the prompt. The recorder then
   releases the token, and the ordinary post-DMA `sync_linux` proves the prompt.
 - **run** (with `--program`). The ELF is staged into the FPGA Inbox by checked
   base64 shell lines, decoded and hashed on the guest, then checked by the
   image's Run preparation (`n2l_build_run`). A bridge probe and an approved
   foreground Run start it. The console's normal admission then lets the
-  recorder stream until the program's prompt returns and stays quiet.
+  recorder stream until the console text ends with the prompt and stays quiet
+  for `--quiet` seconds.
   A final `sync_linux` proves the shell.
 
 Each readout starts at least `--interval` (default 0.1 s) after the previous
@@ -182,11 +190,15 @@ assumes the
 loaded state: the kernel VGA8x16 font
 ([reference source](../../showcase/nand2linux/linux-font-8x16.c), rows
 bit-reversed; `linux_software.font_reference`), color `0x70` and enable `1`.
-After the boot sync, `font_check` tests that assumption on the board. Checked
-shell lines hash the 4096-byte font RAM with BusyBox `dd` on `/dev/mem`, as
-`vga-dump` does, and read CTRL and COLOR with `devmem`. The result records
-board and reference hashes and both registers. A mismatch is recorded, and
-publication requires a match. Nothing is written to the VGA windows.
+After the boot sync, `font_check` tests that assumption on the board. BusyBox
+`dd` on `/dev/mem` returns no bytes for this window, so four checked shell lines
+each read one 1 KiB quarter of the font RAM with 256 BusyBox `devmem` word
+reads and hash the printed words with `sha256sum`. The reference quarters are
+hashed in the same text form. Two more lines read CTRL and COLOR with `devmem`.
+The result records each quarter's board and reference hash and both registers.
+A mismatch, a wrong register or a run phase that did not end at the prompt
+sets `publishable: false` and the exit status 1; the recordings are still
+kept. Nothing is written to the VGA windows.
 
 `render FRAMES --out GIF [--start N] [--end N] [--speed X] [--min-delay MS]
 [--hold MS]` is offline and deterministic. It merges consecutive identical
