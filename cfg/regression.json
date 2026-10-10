@@ -5459,11 +5459,11 @@
       "level": "level0",
       "measurement": {
         "entry": "python:src/nand2mario/tools/tests/test_sim_showcase_render.py",
-        "run_id": "e832ea6850c6485da658a29e6e75e497",
-        "elapsed": 0.5305480309980339,
+        "run_id": "d40f3d590dc0416dbefca14f634c6974",
+        "elapsed": 0.8186099530066713,
         "result": "PASS",
         "recipe_sha256": "a42a707a603e7f20cb03e62407038403205c32bdb25bca68c8e074a34116efe2",
-        "revision": "bcd4355fc27e6cbd5bf56f1672af4974feca99fd",
+        "revision": "5318c2a64086a0d39a7776230b283867f4b0d62d",
         "profile": "n2m-python313-cocotb210-verilator5052-gcc142-grokbox-v1",
         "cache": "clean"
       }

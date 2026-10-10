@@ -34,7 +34,7 @@ by RTL directory; no connections are drawn.
 
 `build-and-tests.svg` replays [regress-level0-summary.json](regress-level0-summary.json),
 the summary of one real `python3 tools/build/regress.py run --area mario --level level0`
-on the agent box (43/43 PASS, 36.3 s wall), via `src/nand2mario/tools/regress_svg.py`.
+on the agent box at commit `5318c2a` (44/44 PASS, 51.4 s wall), via `src/nand2mario/tools/regress_svg.py`.
 Entries are ordered by recorded duration on a compressed timeline.
 
 ## Games gallery (all pinned ROM-only homebrew)
@@ -55,7 +55,8 @@ play, Right, release) with the independent title-hash check skipped; that is
 | Alien Invasion | yes | PASS | play |
 | Airaki | yes | renders intro; generic scenario FAIL (title/play/right identical: still on intro) | release |
 | GB Wordyl | yes | renders title; generic scenario FAIL (no Start read in the window) | release |
-| Wyrmhole, Rex Run | pending | sims still running at push time; expected LCD-off failure per nand2mario | — |
+| Wyrmhole 1.1 | **no** | FAIL: no completed frame in 320 periods; CPU ran (2.1 M retirements), hot loop at PC 0x6370, LCD never on (expected per nand2mario) | — |
+| Rex Run v1.0 | **no** | FAIL: no completed frame in 320 periods; CPU ran (2.25 M retirements), hot loop at PC 0x117A, LCD never on (expected per nand2mario) | — |
 
 PostBot (MBC1, 64 KiB) is outside this ROM-only runner and was not run.
 
