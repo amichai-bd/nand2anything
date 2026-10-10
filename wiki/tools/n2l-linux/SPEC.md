@@ -180,6 +180,10 @@ the result against the [shell contract](../../../src/nand2linux/cfg/shell_image.
 and writes `memory.hex`, `nand2linux.dtb` and a component manifest. Changing
 the contract's pins is a separate, reviewed qualification step.
 
+The [issue 290 same-recipe image qualification](PERF_IMAGE_QUALIFICATION.md)
+records its exact fresh-build diagnostic, boot and performance-input evidence,
+scope limits and private owner artifact-recovery route.
+
 A repository-owned userspace binary (for example `n2l-hostd`) may be refreshed in
 a qualified payload by a kernel-only rebuild instead of a cold Buildroot build.
 The recipe starts from the payload's hash-verified manifest, compiles the binary
