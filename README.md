@@ -92,14 +92,15 @@ is a different evidence class.
 
 ### Super Mario Land · BOARD: DE2-115, frame-store snapshots
 
-<img src="src/nand2mario/sw/roms/private/media/sml-board-de2-115.gif" width="480" alt="Super Mario Land on a physical DE2-115: title screen, World 1-1 after Start, Mario jumping a Goomba while Right is held, and the hit question block after A"> <img src="src/nand2mario/sw/roms/private/media/sml-board-de2-115-webcam.jpg" width="480" alt="Webcam photograph of the DE2-115 and its VGA monitor showing Super Mario Land World 1-1">
+<img src="src/nand2mario/sw/roms/private/media/sml-board-de2-115.gif" width="480" alt="Super Mario Land on a physical DE2-115: title screen, World 1-1 after Start, Mario jumping a Goomba while Right is held, and after a lost life the hit question block after A"> <img src="src/nand2mario/sw/roms/private/media/sml-board-de2-115-webcam.jpg" width="480" alt="Webcam photograph of the DE2-115 and its VGA monitor showing Super Mario Land World 1-1">
 
 **BOARD: physical Terasic DE2-115, 2026-10-10.** The board ran SOF
 `e709dc42…a601e4` (25 MHz, all corners met), built from source commit
 `132ea2b9` ([#397](https://github.com/amichai-bd/nand2anything/pull/397)). The cartridge was loaded over the UART and
 played with the JTAG keyboard. The four frames are snapshots of the displayed
 160x144 frame, read back over the UART (not an electrical VGA capture), at
-1000 ms editorial spacing: title, Start, Right held, A. The photograph is an
+1000 ms editorial spacing: title, Start, Right held, A. Mario lost a life to
+the Goomba before the A frame, which shows the restart (MARIO×01). The photograph is an
 unchanged board-webcam still. [Provenance](src/nand2mario/sw/roms/private/media/sml-board-de2-115-provenance.json).
 
 ### Super Mario Land · Verilator RTL simulation, framebuffer extracted
@@ -123,8 +124,9 @@ needs the owner's private ROM and is not reproducible from a public checkout.
 
 > **Private repository only.** Super Mario Land is proprietary Nintendo
 > content from the owner's own cartridge
-> ([notice](src/nand2mario/sw/roms/private/README.md)). Remove this section,
-> its media and the ROM, and purge them from history, before any public release.
+> ([notice](src/nand2mario/sw/roms/private/README.md)). Remove both Super Mario
+> Land sections above (BOARD and simulation), their media and the ROM, and purge
+> them from history, before any public release.
 
 ### Mario · homebrew games, BOARD: DE2-115, frame-store snapshots
 

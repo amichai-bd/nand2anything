@@ -38,7 +38,7 @@
     "JTAG keyboard tap A (0.2 s hold); wait about 1 s; snapshot 'after-a'"
   ],
   "timing_note": "Each snapshot pins the displayed frame for about 0.6 s while it is read, so the board picture freezes then; GIF frame durations (1000 ms) are editorial and not a measured frame rate.",
-  "pixel_check": "Every GIF frame equals its raw record decoded independently (bits [2j+1:2j] of byte 8+m hold pixel 4m+j) under one monotone shade-to-grey map.",
+  "pixel_check": "Every GIF frame equals its raw record decoded independently (bits [2j+1:2j] of byte 8+m hold pixel 4m+j) under the fixed DMG grey map shade 0->255, 1->170, 2->85, 3->0.",
   "games": {
     "sml": {
       "game": {
