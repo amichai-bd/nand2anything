@@ -49,8 +49,9 @@ and read-only acquisition behavior.
 
 ## Pinned local toolchain and bounded command
 
-Use the already-installed **Clang 18.1.8 / LLD 18.1.8**, not a download or the
-Buildroot cross compiler. Set `N2L_CLANG`
+Use the exact **Clang 18.1.8 / LLD 18.1.8** binaries from the
+[host setup procedure](../../../../wiki/bkm/bkm_host.md#clang-and-lld).
+The upstream Ubuntu 18.04 release matches these existing pins. Set `N2L_CLANG`
 and `N2L_LLD` to the reviewed absolute executable paths. Require SHA256:
 
 | File | SHA256 |

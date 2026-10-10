@@ -145,7 +145,35 @@ async def exact_2m_phy(dut):
         await ClockCycles(dut.clk, 90)
         assert len(edges) == 10
         assert [b - a for a, b in zip(edges, edges[1:])] == [6, 6, 6, 7, 6, 6, 6, 7, 6]
-        dut._log.info('exact 2 Mbaud PHY PASS tx_bits=160 rx_bytes=512 phases=2 cycles=%d', cycles)
+        # Loader negative stimulus uses the unchanged integer PHY at four
+        # clocks per bit. Qualify every byte value at four start phases through
+        # public rx/rx_valid/rx_byte, independently of firmware FIFO service.
+        # Two synchronizer clocks delay all samples equally; two-clock half
+        # start and four-clock subsequent samples remain within each bit.
+        await FallingEdge(dut.clk)
+        dut.rst.value = 1
+        dut.bit_clks.value = 4
+        dut.rx.value = 1
+        await ClockCycles(dut.clk, 4)
+        await FallingEdge(dut.clk)
+        dut.rst.value = 0
+        await ClockCycles(dut.clk, 8)
+        received.clear()
+        stress_expected = []
+        for phase, offset in zip((0, 1, 39, 79), range(0, 256, 64)):
+            await FallingEdge(dut.clk)
+            if phase:
+                await Timer(phase, unit='ns')
+            burst = [(i * 73 + 19) & 255 for i in range(offset, offset+64)]
+            for value in burst:
+                await send_host_frame(value, bit_ns=4*CLK_NS)
+            stress_expected.extend(burst)
+            await ClockCycles(dut.clk, 12)
+            await ReadOnly()
+            assert received == stress_expected, ('four-clock public RX bytes', phase, received, stress_expected)
+            assert int(dut.rx_frame_errors.value) == 0
+        assert len(set(received)) == len(received) == 256
+        dut._log.info('exact 2 Mbaud PHY and integer4 RX PASS tx_bits=160 rx_bytes=512 stress_rx_bytes=256 stress_phases=4 cycles=%d', cycles)
     finally:
         observer.cancel()
         clock.cancel()

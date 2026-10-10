@@ -37,20 +37,23 @@ class EpochOracle(unittest.TestCase):
             for sample in ({'request_valid': 0, 'request_address': address},
                            {'request_valid': 1, 'request_address': address ^ 4}):
                 with self.assertRaises(AssertionError): request(sample, address)
-        self.assertEqual(len(CASES), 28)
-        self.assertEqual(len(set(CASES)), 28)
+        self.assertEqual(len(CASES), 36)
+        self.assertEqual(len(set(CASES)), 36)
         for fetch in (False, True):
             for level in (0, 1):
                 self.assertEqual({c for f, l, c, _ in CASES if f == fetch and l == level},
-                                 {'retry', 'flush', 'rst', 'redirect'} if fetch else {'retry', 'flush', 'rst'})
-        # a decode cycle after each registered PTE: +1 per pointer, +1 per fresh leaf
-        self.assertEqual(sum(16 + 2 * (level == 0) for _, level, _, _ in CASES), 476)
+                                 {'retry', 'flush', 'flush_fill', 'rst', 'redirect'} if fetch
+                                 else {'retry', 'flush', 'flush_fill', 'rst'})
+        # a decode cycle after each registered PTE: +1 per pointer, +1 per fresh leaf;
+        # flush_fill waits one more cycle for the stale PTE's decode
+        self.assertEqual(sum(16 + 2 * (level == 0) + (cancel == 'flush_fill')
+                             for _, level, cancel, _ in CASES), 620)
 
     def test_registry_and_passive_fixture_boundary(self):
         targets = json.loads((ROOT/'src/nand2linux/cfg/targets.json').read_text())['targets']
         t = targets['n2l_mmu_epoch']
         self.assertEqual((t['clock_hz'], t['max_cycles'], t['timeout_seconds'], t['default_seed']),
-                         (25000000, 640, 60, 102))
+                         (25000000, 800, 60, 102))
         self.assertEqual(t['sources'], ['src/nand2linux/dv/memory/n2l_mmu_epoch_lint.v',
             'src/nand2linux/rtl/core/n2l_pkg.sv',
             'src/nand2linux/rtl/ls/n2l_tlb.sv', 'src/nand2linux/rtl/ls/n2l_mmu.sv',

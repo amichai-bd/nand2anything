@@ -13,7 +13,7 @@ CONTROL_SHA = 'bfaaea5e4d240c40ae377d0e774473e6ad93a64ead91c3089e5800599dbf2a26'
 # These pins bind the lint input, not a behavioral PASS.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    'src/nand2linux/rtl/core/n2l_pkg.sv': '087cce1082c241ddeb62a7ab2fded36f7b93ccc088fcdd6f2581314c448b5486',
+    'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053',
     'src/nand2linux/rtl/ls/n2l_atomic.sv': 'f8c94213d5765596a822474254419965bdd3cd98b1dda3a3722c3396e19041b4',
     'src/nand2linux/dv/memory/n2l_atomic_boundary_fixture.sv': '9793a5afe479c84b62927b21c7de629fc454d5c93b5fa4e69bc4ba31ba8566de',
     'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
@@ -78,8 +78,9 @@ class AtomicBoundaryLint(unittest.TestCase):
         mailbox = {'N2L_MAILBOX_CAPABILITY_OFFSET', 'N2L_MAILBOX_OFFSET_OFFSET', 'N2L_MAILBOX_SHA256_OFFSET', 'N2L_MAILBOX_NAME_OFFSET', 'N2L_MAILBOX_ACK_OFFSET', 'N2L_MAILBOX_PLIC_SOURCE', 'N2L_MAILBOX_STATUS_OFFSET', 'N2L_MAILBOX_SIZE_OFFSET', 'N2L_MAILBOX_SEQ_OFFSET', 'N2L_MAILBOX_CAPABILITY_VALUE'}
         extra = {('UNUSEDPARAM',list(PINS)[0],f"*Parameter is not used: '{name}'*") for name in mailbox}
         self.assertTrue(extra <= current & old)
-        self.assertEqual(len(removed),5)
-        self.assertEqual(sum(path.endswith(('n2l_mmu.sv','n2l_tlb.sv')) for _,path,_ in removed),4)
+        # #301 pruned the dead csr_mmu_Q102H[28] pair from the MMU control (5 -> 4, 4 -> 3)
+        self.assertEqual(len(removed),4)
+        self.assertEqual(sum(path.endswith(('n2l_mmu.sv','n2l_tlb.sv')) for _,path,_ in removed),3)
 
     def test_changed_missing_duplicate_widened_wrong_path_rejected(self):
         text = self.reader(CONTROL).decode()

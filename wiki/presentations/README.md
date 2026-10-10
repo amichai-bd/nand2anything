@@ -3,6 +3,12 @@
 Open these standalone HTML presentations in a browser. They work offline;
 linked specifications remain the source of truth.
 
+- [nand2linux field guide](n2l-explorer.html): responsive phone/desktop landing
+  page for architecture, performance evidence, LOC/source files and delivery.
+  Dated source snapshot with pinned references and clearly marked current
+  GitHub navigation. No scripts or remote assets. See [private Lavish phone
+  access](../tools/lavish/SPEC.md) for the retained review surface.
+
 - [nand2linux UART](uart-tour.html): software, FPGA routing, operating modes,
   VGA/keyboard and file transfers. Use the arrow keys or slide menu to navigate.
 - [nand2linux hardware — simple view](n2l-hardware-simple.html): static block

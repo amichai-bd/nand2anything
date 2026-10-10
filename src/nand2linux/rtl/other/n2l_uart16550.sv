@@ -36,9 +36,11 @@
 // uart_irq is registered from the state accepted at the edge, cutting the
 // console/MMIO-to-PLIC-to-fetch path. The bit-serial line is outside this
 // module: the board top pairs it with n2l_uart_phy, which shifts at
-// `divisor` clocks per bit (DIVISOR_PRESCALE = 1 there, so the device tree announces 16 x the SoC
-// clock as the UART clock and the standard divisor formula yields clocks per
-// bit); the simulation harness keeps the byte-level console.
+// DIVISOR_PRESCALE x `divisor` clocks per bit (the board prescale is the SoC
+// clock over 12.5 MHz: 2 on the 25 MHz DE2-115, so the
+// device tree announces 16 x 12.5 MHz as the UART clock and the standard
+// divisor formula yields the same baud on both); the simulation harness
+// keeps the byte-level console.
 //----------------------------------------------------------
 
 `include "src/common/rtl/macros.vh"
@@ -50,10 +52,14 @@ module n2l_uart16550 #(
     // clocks per bit)
     parameter bit SIM_FAST_TX = 1'b1,
     // Clocks per bit per divisor unit: 16 is the 16550's reference-clock
-    // convention (simulation, clock_hz = the SoC clock); the board uses 1 so
-    // a 25 MHz SoC clock reaches 1 Mbaud with an exact divisor
+    // convention (simulation, clock_hz = the SoC clock); the board uses the
+    // SoC clock over the 12.5 MHz timebase unit (2 on the 25 MHz DE2-115),
+    // so every divisor keeps its baud
     parameter int DIVISOR_PRESCALE = 16,
-    parameter bit EXACT_2M_DIVISOR6 = 1'b0
+    parameter bit EXACT_2M_DIVISOR6 = 1'b0,
+    // Quarter-clocks per exact 2 Mbaud bit (n2l_uart_phy): 25 at 12.5 MHz
+    // (divisor 6 x prescale 1), 50 at 25 MHz (divisor 6 x prescale 2)
+    parameter int EXACT_2M_QUARTERS = 25
 )
 (
     input  logic                         clk,
@@ -164,6 +170,10 @@ module n2l_uart16550 #(
     logic [31:0] next_timeout_clks;
     logic        fast_tx;
     logic        exact_2m;
+    localparam int N_2M       = EXACT_2M_QUARTERS / 4;
+    localparam int CHAR_LO_2M = (10 * EXACT_2M_QUARTERS) / 4;
+    localparam int CHAR_HI_2M = ((20 * EXACT_2M_QUARTERS) / 4) - CHAR_LO_2M;
+    localparam int TIMEOUT_2M = 10 * EXACT_2M_QUARTERS;
     logic        tx_half_Q1H;
 
     // Status views of the current state
@@ -197,14 +207,16 @@ module n2l_uart16550 #(
     // Character and timeout clocks: n2l_pkg::uart16550_*_of (DIVISOR_PRESCALE clocks
     // per bit per divisor unit; a divisor of 0 disables the baud generator)
     assign divisor           = {dlm_q, dll_q};
-    assign exact_2m          = EXACT_2M_DIVISOR6 && (DIVISOR_PRESCALE == 1) &&
-                               (divisor == 16'd6) && (lcr_q[3:0] == 4'h3);
-    assign char_clks         = exact_2m ? (tx_half_Q1H ? 32'd63 : 32'd62) :
+    // Exact 2 Mbaud (8N1 at divisor x prescale = Q / 4 clocks): characters
+    // alternate floor/ceil of 2.5 Q clocks, the timeout is four characters
+    assign exact_2m          = EXACT_2M_DIVISOR6 && (32'(divisor) * 32'(DIVISOR_PRESCALE) == 32'(N_2M)) &&
+                               (lcr_q[3:0] == 4'h3);
+    assign char_clks         = exact_2m ? (tx_half_Q1H ? 32'(CHAR_HI_2M) : 32'(CHAR_LO_2M)) :
                                n2l_pkg::uart16550_char_clks_of(divisor, lcr_q[3:0], DIVISOR_PRESCALE);
-    assign timeout_clks      = exact_2m ? 32'd250 :
+    assign timeout_clks      = exact_2m ? 32'(TIMEOUT_2M) :
                                n2l_pkg::uart16550_timeout_clks_of(divisor, lcr_q[3:0], DIVISOR_PRESCALE);
-    assign next_timeout_clks = EXACT_2M_DIVISOR6 && (DIVISOR_PRESCALE == 1) &&
-                                ({next_dlm, next_dll} == 16'd6) && (next_lcr[3:0] == 4'h3) ? 32'd250 :
+    assign next_timeout_clks = EXACT_2M_DIVISOR6 && (32'({next_dlm, next_dll}) * 32'(DIVISOR_PRESCALE) == 32'(N_2M)) &&
+                                (next_lcr[3:0] == 4'h3) ? 32'(TIMEOUT_2M) :
                                 n2l_pkg::uart16550_timeout_clks_of({next_dlm, next_dll}, next_lcr[3:0], DIVISOR_PRESCALE);
     assign fast_tx           = SIM_FAST_TX || (divisor == '0);
 

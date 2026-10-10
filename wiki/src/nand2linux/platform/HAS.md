@@ -1,4 +1,4 @@
-# nand2linux platform high-level architecture (DE10-Lite)
+# nand2linux platform high-level architecture (DE2-115)
 
 This page owns the architecture of the one canonical `n2l_` implementation.
 Its source reference is owner-authored Linux baseline commit
@@ -12,24 +12,41 @@ required; reference physical success is not destination evidence.
 The product RTL is the single `n2l_` implementation
 under `src/nand2linux/rtl/{core,ls,other}/` (CPU, MMU/TLB, I/D caches,
 `n2l_mem_ctrl`/`n2l_sdram_ctrl`, boot ROM, UART, CLINT/PLIC, VGA, `n2l_soc`,
-board top `n2l_de10_lite`), with board constraints under `src/nand2linux/fpga/`
-and software under `src/nand2linux/sw/`. The [DE2-115 port](../fpga/DE2-115.md)
-wraps the same composition in board top `n2l_de2_115` with the same clocks. The [layout map](../rtl-layout.md)
+board top `n2l_de2_115`), with board constraints under `src/nand2linux/fpga/`
+and software under `src/nand2linux/sw/`. The [layout map](../rtl-layout.md)
 records the groups and exact source identities.
 
-The board uses a 12.5 MHz CPU/CLINT/controller clock, a 12.5 MHz SDRAM clock
-shifted 180 degrees (40 ns), and a 25 MHz pixel clock. This is the explicit
-board exception to the repository's 25 MHz default. The board composition enables
-caches, SDRAM and the boot ROM and ties off the external DV host inputs.
-The SoC has no selectable flat-RAM or packet-host implementation; see
-[canonical composition](MAS.md#canonical-composition).
+**Board (owner decision):** nand2linux supports the Terasic
+[DE2-115](../fpga/DE2-115.md) only. The DE10-Lite is not a nand2linux target:
+its capacity and utilization are already exhausted, and the planned
+nand2linux logic will not fit it
+([project architecture](../../../project/architecture.md#nand2linux-board)).
+
+The source composition keeps the CPU, memory controller, caches/TQs,
+MMU/TLB and peripherals at 25 MHz. The x32 SDRAM controller and I/O run at
+100 MHz through the synchronous controller-side crossing; the approved
+[memory-clock target](memory-clock-domain.md) moves the MC only in successor
+[#362](https://github.com/amichai-bd/nand2anything/issues/362). Pixel/DAC
+remain 25 MHz. Exact-source synthesis/timing and board qualification remain
+separate from this source contract and are recorded in
+[performance history](../../../perf-history/README.md).
+
+The software-visible timebase remains 12.5 MHz: board `CLK_SCALE=2`
+retains UART baud, CLINT time and boot-DMA limits. The PLL controller clock
+is exactly four times the CPU clock with aligned rising edges; its device
+clock has the same frequency at nominal -3000 ps. The
+[MAS](MAS.md#100-mhz-controller-side-crossing) owns the registered mailbox,
+I/O capture and reset timing. The board enables caches, SDRAM and the boot
+ROM and ties off external DV host inputs. The SoC has no selectable flat-RAM
+or packet-host implementation; see [composition](MAS.md#canonical-composition).
 Font preload,
 N2L2 and cache performance comparisons are not dependencies.
 
 The receive-only PS/2 keyboard window is owned by
 the [input HAS](../input/HAS.md): `0x2000_0000/0x100`, word-only accesses
-faulting precisely before issue, PLIC source 2, board pins GPIO[0]/GPIO[1],
-receiver timeout 2500 clocks at the 12.5 MHz SoC clock, host port ERROR, and a
+faulting precisely before issue, PLIC source 2, the on-board PS/2 connector,
+receiver timeout 200 us (5000 clocks at the DE2-115's 25 MHz), host port
+ERROR, and a
 receive-only Set 2 Linux driver. The memory map assigns
 `0x2000_0100/0x100` to the integrated warm-reset supervisor;
 the [reset HAS](../reset/HAS.md) owns its decoded register contract and
@@ -119,8 +136,8 @@ loader into a sticky fault (see the control exchange below).
 ### N2L1 UART-loader and PMON UART build policy
 
 The N2L1 UART-loader ROM reset/banner, monitor and base board DTS select 500000
-baud at the 12.5 MHz SoC / 25 MHz VGA board clocks. The 200 MHz
-16550 reference gives divisor 25, hence 25 SoC clocks per bit. OpenSBI reads
+baud. The 200 MHz 16550 reference gives divisor 25, hence
+25 clocks per bit in 12.5 MHz units (50 at the DE2-115's 25 MHz, prescale 2). OpenSBI reads
 `current-speed` from the DTB; Linux uses `stdout-path` and serial bootargs;
 the boot PTY and relay preserve termios. The
 [boot build policy](../../../tools/n2l-boot/SPEC.md#uart-build-policy) owns
@@ -131,9 +148,10 @@ only explicitly (`--baud 500000` or `115200`).
 
 ### Exact 2 Mbaud mode and DTB
 
-The board RTL has an explicit divisor-6 exact-average 2 Mbaud timing mode
-at the same 12.5 MHz SoC clock: bit periods of 6, 6, 6 and 7 clocks average
-6.25 clocks (500 ns). The 16550 and the runtime and boot PHYs share it.
+The board RTL has an explicit divisor-6 exact-average 2 Mbaud timing mode:
+at the DE2-115's 25 MHz, bit periods of 12 and 13 clocks average 12.5
+clocks (500 ns); at the 12.5 MHz simulation timebase (`CLK_SCALE` 1), 6, 6, 6
+and 7 clocks average 6.25. The 16550 and the runtime and boot PHYs share it.
 
 [`nand2linux_2m.dts`](../../../../src/nand2linux/sw/platform/nand2linux_2m.dts)
 includes the 500 kbaud base tree and overrides only `current-speed`,
@@ -160,8 +178,8 @@ answers `I` with the exact eight bytes `N2DMA\x01\x02\n` (version 1, two
 receive credits). After receiving all eight bytes, the host sends ASCII `B`;
 hardware answers ASCII `b`. `B` hands the link to the DMA engine; it does
 not change rate. The FPGA waits for that byte's stop bit and FIFO to drain,
-an idle RX shifter, and 250 quiet 12.5 MHz clocks (20 us, four characters)
-before the engine owns the link.
+an idle RX shifter, and 20 us of quiet (four characters: 250 clocks at
+12.5 MHz, 500 at 25 MHz) before the engine owns the link.
 
 The host adds its own quiet guard of at least 20 ms, measured from the
 receipt of the last byte, after the complete hello and before `B`, and
@@ -296,8 +314,9 @@ writes and replies. It reads the existing 16-byte SDRAM lines through the DMA
 mux, buffers one line, and streams at most 4 KiB back with CRC32. It leaves the
 verified epoch unchanged. A malformed request, SDRAM wait timeout, UART fault
 or extra byte faults the epoch; a diagnostic read never substitutes for `V`.
-At 12.5 MHz a 2 Mbaud 8N1 byte spans 62.5 SoC cycles. Product receive gaps
-allow at least one whole second; the short fixture limits are simulation-only.
+At 12.5 MHz a 2 Mbaud 8N1 byte spans 62.5 SoC cycles (125 at 25 MHz). Product
+receive gaps allow at least one whole second on the board (the engine's
+`CLK_SCALE` scales every limit); the short fixture limits are simulation-only.
 
 ### Verified CPU release
 
@@ -360,9 +379,14 @@ The [PMON contract](../pmon/HAS.md), [implementation](../pmon/MAS.md) and
 The CPU registers Fetch Q100, Decode Q101, Execute Q102, memory/tag Q103,
 memory/data Q104 and architectural Writeback Q105. A ready buffer hit delivers
 one instruction from Fetch to Decode per edge; holds preserve PC, word and
-faults together. Each cache keeps four ways/16-byte lines with 256 sets
-(16 KiB, tag = Sv32 physical page number) on the DE2-115 and 64 sets (4 KiB)
-on the DE10-Lite ([cache geometry](MAS.md#cache-geometry)), with one line-wide
+faults together. On the DE2-115 both caches use 16-byte lines:
+- **I-cache:** 64 KiB, 8 ways, 512 sets (8 KiB per way), physically indexed
+  and tagged, tree-PLRU, with valid flops cleared in one cycle by fence.i.
+- **D-cache:** 16 KiB, 4 ways, 256 sets, with tag = Sv32 physical page number.
+
+The two geometries are separate parameters: the D-cache keeps one way within
+the 4 KiB page, and the physically indexed I-cache has no page rule
+([cache geometry](MAS.md#cache-geometry)). Each has one line-wide
 logical data RAM selected by the preceding synchronous tag read.
 No data read occurs on a demand miss or idle cycle. RAM writes remain full-line;
 byte masks and merge ordering belong to cache/TQ logic. The
@@ -370,12 +394,18 @@ byte masks and merge ordering belong to cache/TQ logic. The
 distinguishes two read edges, admission waits, data response and the ending
 WB retirement edge.
 
-The instruction fetch buffer retains four physical cache lines across branches,
+The instruction fetch buffer retains eight physical cache lines across branches,
 with exact consumption-based LRU and protection for the current qualified line.
-Prefetch is limited to one sequential line ahead of consumed instructions, within
-the same page/RAM window. Demand precedes new speculative work; accepted memory
+Two separate registered sequential ahead slots hide the unchanged two-cycle
+L1 lookup. Additional offers stay in the same translated page/RAM window and
+are L1-hit-only: an unpromoted miss returns its owner and I-TQ credit without
+memory traffic. A matching qualified demand takes priority over cancellation.
+The original consumption-triggered next-line memory-prefetch policy remains
+limited to one sequential line, within the same page/RAM window. Demand precedes new speculative work; accepted memory
 transactions finish without preemption. The [platform MAS](MAS.md#retained-instruction-lines-and-refill-ownership)
-owns reservation, probe acceptance, response and invalidation timing.
+owns reservation, RAM admission, response and invalidation timing. A miss
+refills from RAM without probing the D-cache; `fence.i` cleans the D-cache
+first, so self-modifying code follows the RISC-V Zifencei contract.
 
 Interrupts are accepted between instructions from registered state only: the
 CPU samples the CLINT/PLIC lines into `mip` every edge and never consults the

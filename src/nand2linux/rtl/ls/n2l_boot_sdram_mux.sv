@@ -43,14 +43,9 @@ module n2l_boot_sdram_mux (
     input  logic                                      ctrl_idle,
     input  logic                                      ctrl_initialized
 );
-    typedef enum logic [1:0] {
-        BOOT_DMA,
-        BOOT_DRAIN,
-        BOOT_CPU,
-        BOOT_FAULT
-    } t_boot_owner;
+    import n2l_boot_types_pkg::*;
 
-    t_boot_owner owner_Q1H, next_owner;
+    t_boot_sdram_owner owner_Q1H, next_owner;
     logic pending_Q1H, next_pending;
     logic pending_read_Q1H, next_pending_read;
     logic post_release_fault_Q1H, next_post_release_fault;
@@ -146,4 +141,8 @@ module n2l_boot_sdram_mux (
                       (owner_Q1H == BOOT_FAULT) |-> !cpu_run)
     `N2A_ASSERT_ERROR(boot_mux_dma_address_aligned, clk, rst,
                       dma_accept |-> (dma_req_address[3:0] == 4'b0))
+    // DMA never chains: it is admitted only with nothing pending, so every
+    // DMA operation starts from an idle controller and a write completes on
+    // ctrl_idle (the controller's other capture points serve the CPU side)
+    `N2A_ASSERT_ERROR(boot_mux_dma_from_idle, clk, rst, dma_accept |-> ctrl_idle)
 endmodule

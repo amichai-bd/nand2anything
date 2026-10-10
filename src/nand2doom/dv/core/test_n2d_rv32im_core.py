@@ -32,6 +32,8 @@ from .rv32im_model import (
 
 CLOCK_HZ = 25_000_000
 CLOCK_PERIOD_NS = 40
+# Signature of programs/doom_math.c, computed on the host from the C source.
+DOOM_MATH_SIGNATURE = 0xA174_19B9
 
 
 async def _run(
@@ -418,7 +420,8 @@ async def _check_pmon(dut) -> None:
     steps = [(write(0x320, MASK32), None), (read(0x320), 0x7D),
              (write(0x320, 0), None), (read(0x320), 0)]
     for value, legal in ((2, 2), (7, 0), (11, 0), (35, 0), (64, 64), (69, 69),
-                         (70, 0), (75, 0), (76, 76), (77, 77), (78, 0), (130, 0),
+                         (70, 0), (75, 0), (76, 76), (77, 77), (78, 78), (79, 79),
+                         (80, 80), (82, 82), (83, 83), (86, 86), (91, 91), (92, 92), (93, 93), (94, 94), (95, 95), (96, 96), (97, 97), (98, 0), (130, 0),
                          (0x8000_0002, 0)):
         steps += [(write(0x323, value), None), (read(0x323), legal)]
     for index in range(4):
@@ -497,8 +500,9 @@ async def _check_pmon(dut) -> None:
     ])
     words = words[:-1]
     words += [
+        encode_u(0x8000_1000, 5, 0x37),       # lui x5, 0x80001
         encode_i(0, 0, 2, 2, opcode=0x03),    # lw x2, 0(x0)
-        encode_r(1, 1, 1, 4, 3),              # div x3, x1, x1
+        encode_r(1, 1, 5, 5, 3),              # divu x3, x5, x1 (x1 = 9)
         encode_b(8, 0, 0, 0),                 # beq x0, x0, +8
         nop,                                  # skipped
         encode_j(4, 0),                       # jal x0, +4
@@ -516,21 +520,23 @@ async def _check_pmon(dut) -> None:
     # instruction outside the divide and the serialized CSR writers.
     straight_line = len(words) - 1
     assert straight_line <= reads[10] <= 3 * straight_line, reads
-    assert reads[11] == 3 and reads[12] == 32 and reads[13] == 2, reads
+    # 0x80001000 / 9: setup plus msb(31) - msb(3) + 1 = 29 iterations.
+    assert reads[11] == 3 and reads[12] == 30 and reads[13] == 2, reads
 
     # Platform events are counted from the input vector; unsupported IDs are
     # neither selectable nor visible on the registered pmon_events_o vector.
-    words, _ = _pmon_program([(write(0x325, 12), None), (write(0x326, 70), None),
-                              ([nop] * 80, None), (read(0xB05, 3), None),
-                              (read(0x326, 4), None), (read(0xB06, 5), None)])
-    pulses = {cycle: (1 << 12) | (1 << 70) for cycle in range(40, 50)}
-    pulses.update({cycle: 1 << 70 for cycle in range(50, 54)})
-    result = await _run(dut, words, stop_trap=True, max_cycles=256,
-                        platform_events=pulses,
-                        platform_observe_mask=(1 << 12) | (1 << 70),
-                        platform_observe_legal=1 << 12)
-    reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
-    assert reads == {1: 70, 3: 10, 4: 0, 5: 0}, reads
+    for event in (12, 94, 95, 96, 97):
+        words, _ = _pmon_program([(write(0x325, event), None), (write(0x326, 70), None),
+                                  ([nop] * 80, None), (read(0xB05, 3), None),
+                                  (read(0x326, 4), None), (read(0xB06, 5), None)])
+        pulses = {cycle: (1 << event) | (1 << 70) for cycle in range(40, 50)}
+        pulses.update({cycle: 1 << 70 for cycle in range(50, 54)})
+        result = await _run(dut, words, stop_trap=True, max_cycles=256,
+                            platform_events=pulses,
+                            platform_observe_mask=(1 << event) | (1 << 70),
+                            platform_observe_legal=1 << event)
+        reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
+        assert reads == {1: 70, 3: 10, 4: 0, 5: 0}, reads
 
 
 async def _check_pmon_pipeline_events(dut) -> None:
@@ -567,6 +573,251 @@ async def _check_pmon_pipeline_events(dut) -> None:
     assert reads[11] == 1 and reads[12] == 1 and reads[13] == 1, reads
     # Each serialized reader waits for the stages behind it to drain.
     assert reads[14] >= 6, reads
+
+
+async def _count_events(dut, body: list[int], events: tuple[int, int, int, int],
+                       latency: int) -> tuple[int, ...]:
+    """Run ``body`` behind selector writes for four events (the same number
+    of instructions for every selection, so the timing is identical) and
+    return the four counter reads (x11..x14) the body ends with."""
+    csrrw = 1
+    words: list[int] = []
+    for index, event in enumerate(events):
+        words += load_immediate(1, event) + [encode_csr(0x323 + index, 1, csrrw, 0)]
+    result = await _run(dut, words + body, stop_cause=3, max_cycles=600,
+                        instruction_latency=latency)
+    reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
+    return reads[11], reads[12], reads[13], reads[14]
+
+
+def _read_counters() -> list[int]:
+    csrrs = 2
+    return [encode_csr(0xB03 + index, 0, csrrs, 11 + index) for index in range(4)] + [pipeline_cases.EBREAK]
+
+
+async def _check_prediction_counts(dut, name: str, body: list[int],
+                                   transfers: tuple[int, int, int],
+                                   bubbles: dict[int, tuple[int, int, int, int, int]]) -> None:
+    """Exact prediction counts for ``body`` (ending in the counter reads):
+    ``transfers`` is (BRANCH_PREDICT_TAKEN 78, BRANCH_MISPREDICT 79,
+    BRANCH_REDIRECT 9) under every latency; ``bubbles[latency]`` is
+    (IFETCH_PREDICT_BUBBLE 83, IFETCH_MISPREDICT_REFILL 84,
+    IFETCH_REDIRECT_REFILL 85, FETCH_PREDICT_TAKEN 92, FETCH_PREDICT_STALE
+    93). The IFETCH_WAIT causes sum to IFETCH_WAIT (3); under one-cycle
+    responses there is no supply wait, so IFETCH_WAIT is exactly the refill
+    clocks, and under three-cycle responses some supply waits remain."""
+    for latency, expected in bubbles.items():
+        predicted, mispredicted, taken, ifetch_wait = await _count_events(
+            dut, body, (78, 79, 9, 3), latency)
+        assert (predicted, mispredicted, taken) == transfers, (name, latency, predicted,
+                                                                mispredicted, taken)
+        causes = await _count_events(dut, body, (83, 84, 85, 86), latency)
+        fetch = await _count_events(dut, body, (92, 93, 78, 79), latency)
+        cocotb.log.info("%s latency=%d IFETCH_WAIT=%d causes=%s fetch_taken/stale=%s",
+                        name, latency, ifetch_wait, causes, fetch[:2])
+        assert causes[:3] + fetch[:2] == expected, (name, latency, causes, fetch)
+        assert fetch[2:] == (predicted, mispredicted), (name, latency, fetch)
+        assert sum(causes) == ifetch_wait, (name, latency, causes, ifetch_wait)
+        assert (causes[3] == 0) == (latency == 1), (name, latency, causes)
+
+
+async def _check_pmon_prediction_events(dut) -> None:
+    """A three-iteration two-instruction loop, a forward taken branch, a
+    JAL and a never-taken backward branch. Static prediction covers the
+    first loop iteration and the JAL; the loop's second fetch of its branch
+    under one-cycle responses comes on the edge its first commit trains the
+    fetch BTB, which the read-first table does not show yet, so only the
+    third iteration is predicted at fetch (and falls through); under
+    three-cycle responses the second already is."""
+    nop = encode_i(0, 0, 0, 0)
+    body = [
+        encode_i(3, 0, 0, 2),                 # x2 = 3
+        encode_i(-1, 2, 0, 2),                # loop: x2 -= 1
+        encode_b(-4, 0, 2, 1),                # bne x2, x0, loop: taken twice
+        encode_b(8, 0, 0, 0),                 # beq x0, x0, +8: forward taken, not predicted
+        nop,                                  # skipped
+        encode_j(8, 0),                       # jal +8: predicted, taken
+        nop,                                  # skipped
+        encode_b(-8, 0, 2, 1),                # bne x2, x0, -8: predicted, never taken
+    ] + _read_counters()
+    # Predicted: three loop branches, the JAL and the last branch; wrong:
+    # the forward branch, the loop exit and the last branch.
+    await _check_prediction_counts(dut, "prediction", body, (5, 3, 4), {
+        1: (3, 6, 0, 1, 0),
+        3: (2, 6, 0, 2, 0),
+    })
+
+
+async def _check_pmon_fetch_btb_events(dut) -> None:
+    """Back-to-back taken JALs and a loop branch, trained on the first of
+    three iterations and predicted at fetch (no refill clock) on the
+    others; the loop exit is the only mispredict."""
+    nop = encode_i(0, 0, 0, 0)
+    body = [
+        encode_i(3, 0, 0, 2),                 # x2 = 3
+        encode_j(4, 0),                       # loop: jal x0, +4
+        encode_j(4, 0),                       # jal x0, +4
+        encode_i(-1, 2, 0, 2),                # x2 -= 1
+        nop,
+        nop,
+        encode_b(-20, 0, 2, 1),               # bne x2, x0, loop
+    ] + _read_counters()
+    # Iteration one: three static predictions (one refill clock each);
+    # iterations two and three: six JALs and two branches predicted at
+    # fetch, the last branch falling through (two refill clocks).
+    await _check_prediction_counts(dut, "fetch_btb", body, (9, 1, 8), {
+        1: (3, 2, 0, 6, 0),
+        3: (3, 2, 0, 6, 0),
+    })
+
+
+async def _check_pmon_counter_btb_events(dut) -> None:
+    """Two-bit counter hysteresis: a forward branch taken on the first two
+    of five loop iterations and not taken on the last three is unpredicted
+    (trained) on the first, predicted taken at fetch on the next three, so
+    the third and fourth mispredict while each decrements the counter, and
+    not predicted on the fifth, which is correct."""
+    nop = encode_i(0, 0, 0, 0)
+    body = [
+        encode_i(5, 0, 0, 2),                 # x2 = 5
+        encode_i(4, 0, 0, 3),                 # x3 = 4
+        encode_b(8, 3, 2, 5),                 # loop: bge x2, x3, +8 (taken while x2 >= 4)
+        nop,                                  # skipped when taken
+        encode_i(-1, 2, 0, 2),                # x2 -= 1
+        nop,
+        nop,
+        encode_b(-20, 0, 2, 1),               # bne x2, x0, loop
+    ] + _read_counters()
+    # Predicted: the forward branch on iterations 2..4 (fetch) and the loop
+    # branch on all five (static once, then fetch); wrong: the forward
+    # branch's first iteration and its two predicted not-taken ones, and
+    # the loop exit.
+    await _check_prediction_counts(dut, "counter_btb", body, (8, 4, 6), {
+        1: (1, 8, 0, 7, 0),
+        3: (1, 8, 0, 7, 0),
+    })
+
+
+async def _check_pmon_stale_btb_events(dut) -> None:
+    """Fetch-BTB entries that do not match their word. A branch at B is
+    trained by three calls (JAL x9, so the stack is untouched; its return
+    JALR changes target every call and mispredicts). Words 256, 512 and
+    768 KiB above B share its index and partial tag: a non-transfer, a
+    never-taken branch with another target and a JAL with another target.
+    Each is predicted at fetch and rejected in Q101H (FETCH_PREDICT_STALE,
+    one refill clock), retiring only the architectural path; a rejected
+    entry trains as a miss, so the never-taken alias leaves B's entry
+    intact and a fourth call to B is still predicted at fetch."""
+    nop = encode_i(0, 0, 0, 0)
+    selectors = 4 * 2  # four load_immediate + csrrw pairs precede the body
+    main, second, b_word, report = selectors, 0x30, 0x40, 0x50
+    aliases = [b_word + k * 0x10000 for k in (1, 2, 3)]
+    layout: dict[int, list[int]] = {
+        main: [encode_j(4 * (b_word - main), 9),            # three calls to B
+               encode_j(4 * (b_word - main - 1), 9),
+               encode_j(4 * (b_word - main - 2), 9),
+               encode_j(4 * (aliases[0] - main - 3), 0)],
+        second: [encode_j(4 * (b_word - second), 9),        # a fourth call to B
+                 encode_j(4 * (aliases[2] - second - 1), 0)],
+        b_word: [encode_b(8, 0, 0, 0),                      # B: beq x0, x0, +8
+                 nop,
+                 encode_i(0, 9, 0, 0, 0x67)],               # jalr x0, 0(x9)
+        report: _read_counters(),
+        aliases[0]: [encode_i(5, 3, 0, 3),                  # non-transfer alias
+                     encode_j(4 * (aliases[1] - aliases[0] - 1), 0)],
+        aliases[1]: [encode_b(8, 0, 0, 1),                  # bne x0, x0, +8: never taken
+                     encode_j(4 * (second - aliases[1] - 1), 0)],
+        aliases[2]: [encode_j(4 * (report - aliases[2]), 0)],  # JAL alias
+    }
+    body = [nop] * (aliases[2] + 1 - selectors)
+    for word_index, words in layout.items():
+        body[word_index - selectors: word_index - selectors + len(words)] = words
+    # Predicted taken: 9 JALs (static, the JAL alias after its rejection),
+    # the last 3 B branches and the last 3 return JALRs (fetch). Wrong: B's
+    # first (unpredicted) and all 4 return JALRs (unpredicted, then a stale
+    # target each call). Refill clocks: the 9 static JALs and the two
+    # rejected fetch redirects to pc + 4. Four rejections: the three aliases
+    # of B, and the hop JAL after the never-taken alias, which aliases the
+    # hop after the non-transfer (trained, another target).
+    await _check_prediction_counts(dut, "stale_btb", body, (15, 5, 17), {
+        1: (11, 10, 0, 6, 4),
+    })
+
+
+async def _check_pmon_trap_refill_events(dut) -> None:
+    """An ECALL and its MRET are late redirects: two IFETCH_REDIRECT_REFILL
+    (85) clocks each, never a mispredict; the only transfer, a JAL, is
+    predicted statically once."""
+    csrrw, csrrs = 1, 2
+    nop = encode_i(0, 0, 0, 0)
+    selectors = 4 * 2
+    # Words: li x5 (padded to two), csrrw, ecall, j, then the handler,
+    # which advances mepc past the ECALL and returns to the JAL.
+    li_handler = load_immediate(5, 4 * (selectors + 5))
+    body = li_handler + [nop] * (2 - len(li_handler)) + [
+        encode_csr(0x305, 5, csrrw, 0),       # mtvec = handler
+        0x0000_0073,                          # ecall
+        encode_j(4 * 5, 0),                   # after MRET: jump to the reads
+        encode_csr(0x341, 0, csrrs, 6),       # handler: x6 = mepc
+        encode_i(4, 6, 0, 6),                 # x6 += 4
+        encode_csr(0x341, 6, csrrw, 0),       # mepc = x6
+        0x3020_0073,                          # mret
+        nop,
+    ] + _read_counters()
+    await _check_prediction_counts(dut, "trap_refill", body, (1, 0, 1), {
+        1: (1, 0, 4, 0, 0),
+        3: (1, 0, 4, 0, 0),
+    })
+
+
+async def _check_pmon_return_events(dut) -> None:
+    """A loop calling a leaf that only returns. The first iteration predicts
+    the call, the return (stack) and the loop branch statically; later
+    calls and loop branches are predicted at fetch. Each return is fetched
+    on the edge its call pushes the stack, so it is predicted statically
+    (one refill clock). The loop exit is the only mispredict."""
+    body = [
+        encode_i(4, 0, 0, 2),                 # x2 = 4
+        encode_j(16, 1),                      # loop: jal ra, leaf
+        encode_i(-1, 2, 0, 2),                # x2 -= 1
+        encode_b(-8, 0, 2, 1),                # bne x2, x0, loop: exits by mispredict
+        encode_j(8, 0),                       # jal x0, +8
+        pipeline_cases.RET,                   # leaf: ret
+    ] + _read_counters()
+    # 4 calls + 4 returns + 4 loop branches + 1 jump predicted; the last loop
+    # branch falls through; every transfer but that one is taken.
+    await _check_prediction_counts(dut, "return", body, (13, 1, 12), {
+        1: (7, 2, 0, 6, 0),
+        3: (7, 2, 0, 6, 0),
+    })
+
+
+async def _check_pmon_btb_events(dut) -> None:
+    """A four-iteration loop around an always-taken forward branch and an
+    indirect call (JALR ra, 4(x7)) to a leaf that returns: the first
+    iteration's forward branch and call are unpredicted (mispredicts) and
+    train the fetch BTB; later iterations predict both, and the loop branch,
+    at fetch. Returns follow their call's push too closely to be predicted
+    at fetch and are predicted from the stack in Q101H."""
+    body = [
+        encode_i(4, 0, 0, 2),                 # 0: x2 = 4
+        encode_u(0, 7, 0x17),                 # 1: x7 = pc of word 1
+        encode_i(4 * 9 - 4 - 4, 7, 0, 7),     # 2: x7 = leaf (word 9) - 4
+        encode_b(8, 0, 0, 0),                 # 3: loop: beq x0, x0, +8
+        encode_i(0, 0, 0, 0),                 # 4: skipped
+        encode_i(4, 7, 0, 1, 0x67),           # 5: jalr ra, 4(x7) (pushes)
+        encode_i(-1, 2, 0, 2),                # 6: x2 -= 1
+        encode_b(-16, 0, 2, 1),               # 7: bne x2, x0, loop: exits by mispredict
+        encode_j(8, 0),                       # 8: jal x0, +8
+        pipeline_cases.RET,                   # 9: leaf: ret
+    ] + _read_counters()
+    # Predicted: 4 returns, 4 loop branches, 3 + 3 fetch-predicted forward
+    # branches and calls, 1 jump. Wrong path: the two first-iteration
+    # transfers and the loop exit.
+    await _check_prediction_counts(dut, "btb", body, (15, 3, 16), {
+        1: (6, 6, 0, 9, 0),
+        3: (6, 6, 0, 9, 0),
+    })
 
 
 def _configure_window(elf_path: Path) -> tuple[int, int]:
@@ -651,6 +902,13 @@ async def rv32im_architecture_contract(dut) -> None:
     await _check_pmon(dut)
     await _check_pmon_accessor(dut)
     await _check_pmon_pipeline_events(dut)
+    await _check_pmon_prediction_events(dut)
+    await _check_pmon_fetch_btb_events(dut)
+    await _check_pmon_counter_btb_events(dut)
+    await _check_pmon_stale_btb_events(dut)
+    await _check_pmon_trap_refill_events(dut)
+    await _check_pmon_return_events(dut)
+    await _check_pmon_btb_events(dut)
     await _check_generated_signature(dut)
     await _check_compiled_c_signature(dut)
     await _check_variable_latency_halt_drain(dut)
@@ -658,9 +916,16 @@ async def rv32im_architecture_contract(dut) -> None:
     await pipeline_cases.check_divide_halt_and_reset(dut, rng)
     await pipeline_cases.check_raw_distances(dut, rng)
     await pipeline_cases.check_divide_under_hold(dut, rng)
+    await pipeline_cases.check_multiply_under_memory_hold(dut, rng)
+    await pipeline_cases.check_m_corners(dut, rng)
+    await pipeline_cases.check_divide_pairs(dut, rng)
+    await pipeline_cases.check_divide_killed_by_older_trap(dut, rng)
     await pipeline_cases.check_flush_suppresses_younger_store(dut, rng)
     await pipeline_cases.check_system_serialization(dut, rng)
     await pipeline_cases.check_data_error_precedes_younger_work(dut, rng)
+    await pipeline_cases.check_static_prediction(dut, rng)
+    await pipeline_cases.check_return_prediction(dut, rng)
+    await pipeline_cases.check_btb_aliasing(dut, rng)
     await pipeline_cases.check_halt_sweep(dut, rng, stride=1)
     await pipeline_cases.check_reset_pc(dut, rng)
     await pipeline_cases.check_random_streams(dut, seed, 12)
@@ -679,5 +944,22 @@ async def _report_ipc(dut) -> None:
         dut, "doom_like_kernels", pipeline_cases.kernel_program(), stop_cause=3,
         initial_memory=kernel_memory, max_cycles=8000,
     )
+    await _measure_doom_math(dut)
     program, _, _ = pipeline_cases.random_program(random.Random(0x1D0), length=200)
     await pipeline_cases.measure_ipc(dut, "random_stream", program, stop_cause=3, max_cycles=8000)
+
+
+async def _measure_doom_math(dut) -> None:
+    """Compiled Doom fixed-point kernel (FixedMul, FixedDiv through libgcc's
+    64-bit divide, SlopeDiv), model-checked, with its IPC reported."""
+    words, provenance, _ = compile_c_program(
+        "doom_math", "doom_math", start="doom_math_start", optimization="-Os", libgcc=True,
+    )
+    cocotb.log.info("Doom fixed-point image words=%d provenance=%s", len(words), provenance)
+    image = b"".join(item.to_bytes(4, "little") for item in words)
+    result = await pipeline_cases.measure_ipc(
+        dut, "doom_fixed_math", words, stop_cause=3,
+        initial_memory=image + bytes(0x2000 - len(image)), max_cycles=40000,
+    )
+    signature = _word(result.memory, 0x80)
+    assert signature == DOOM_MATH_SIGNATURE, f"doom_math signature 0x{signature:08x}"

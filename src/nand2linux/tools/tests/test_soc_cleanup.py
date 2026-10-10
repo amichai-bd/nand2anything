@@ -17,11 +17,13 @@ CANONICAL = {'n2l_boot_dma_soc', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_rom', 'n
              'n2l_linux_extensions', 'n2l_platform_registers', 'n2l_linux_shell',
              'n2l_g2_cache_events', 'n2l_ps2_soc_fault', 'n2l_host_write_rejection',
              'n2l_g2_composed', 'n2l_reset_reservation', 'n2l_warm_rom_handshake',
-             'n2l_pipeline_composed', 'n2l_pipeline_composed_4k', 'n2l_pipeline_trap',
+             'n2l_pipeline_composed', 'n2l_pipeline_trap',
              'n2l_pipeline_warm_permission', 'n2l_pipeline_dirty_fence',
+             'n2l_pipeline_sfence_forms',
              'n2l_hostwin_soc',  # shared host window oracle over the halt closure
              'n2l_monitor_smoke',  # bring-up monitor over the halt closure (own control file first)
              'n2l_canonical_trap_vectors', 'n2l_canonical_baremetal', 'n2l_software_console',
+             'n2l_branch_predict',  # branch prediction oracle over the halt closure
              'n2l_canonical_m_vectors',
              'n2l_warm_consumers_response', 'n2l_warm_consumers_refresh',
              'n2l_canonical_csr_vectors',
@@ -30,7 +32,13 @@ CANONICAL = {'n2l_boot_dma_soc', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_rom', 'n
              'n2l_vipt_ipc',  # data-side cycle measurement over the halt closure
              'n2l_loader_w_observed_oe', 'n2l_loader_late_r_observed_oe',
              # composed warm-reset targets share the halt closure
-             'n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls'}
+             'n2l_warm_reset_soc', 'n2l_warm_reset_soc_stalls',
+             # issue-175 pending-store witnesses over the halt/G2 closures
+             'n2l_store_miss_soc', 'n2l_donut_soc', 'n2l_pending_stores_fault', 'n2l_pending_stores_maint',
+             # issue-221 performance-analysis compositions wrap the halt closure
+             'n2l_perf_linux', 'n2l_perf_linux_4k', 'n2l_perf_linux_off', 'n2l_perf_directed',
+             'n2l_warm_reset_soc_fast', 'n2l_warm_reset_soc_stalls_fast',
+             'n2l_linux_extensions_fast', 'n2l_linux_shell_fast', 'n2l_boot_dma_fast_soc'}
 
 
 def tokens(source):
@@ -57,11 +65,11 @@ class SocCleanupTests(unittest.TestCase):
         self.assertEqual({name for name, target in self.targets.items()
                           if SOC in target.get('sources', [])}, CANONICAL)
         sources = {path for name in CANONICAL for path in self.targets[name]['sources']}
-        sources.add('src/nand2linux/rtl/other/n2l_de10_lite.sv')
+        sources.add('src/nand2linux/rtl/other/n2l_de2_115.sv')
         callers = [path for path in sources if path != SOC and
                    re.search(r'\bn2l_soc\s*#\s*\(', (ROOT / path).read_text())]
         self.assertEqual(set(callers), {
-            'src/nand2linux/rtl/other/n2l_de10_lite.sv',
+            'src/nand2linux/rtl/other/n2l_de2_115.sv',
             'src/nand2linux/dv/fpga/n2l_loader_fixture.sv',
             'src/nand2linux/dv/platform/n2l_halt_fixture.sv',
             'src/nand2linux/dv/memory/n2l_boot_dma_soc_fixture.sv',
@@ -85,7 +93,7 @@ class SocCleanupTests(unittest.TestCase):
         for target in self.targets.values():
             self.assertNotIn(PKG, target.get('sources', []))
             self.assertNotIn(ARCHIVE, target.get('sources', []))
-        qsf = (ROOT / 'src/nand2linux/fpga/n2l_de10_lite.qsf').read_text()
+        qsf = (ROOT / 'src/nand2linux/fpga/n2l_de2_115.qsf').read_text()
         self.assertNotIn('uart_ctrl_pkg', qsf)
 
     def test_four_state_coercion_and_complete_aliases(self):

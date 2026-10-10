@@ -9,7 +9,16 @@ module n2d_system
 #(
     // Debug/load UART rate; a board top selects N2D_UART_LOAD_BAUD for fast
     // streaming loads (io/MAS.md "Link rate").
-    parameter int unsigned UART_BAUD = N2D_UART_BAUD
+    parameter int unsigned UART_BAUD = N2D_UART_BAUD,
+    // Framebuffer bank geometry: 320x200 banks, or 160x200 half-width banks
+    // (video/HAS.md). Board tops select it.
+    parameter bit FRAMEBUFFER_FULL_WIDTH = 1'b1,
+    // D-cache ways over 512 sets of 16-byte lines: 4 (32 KiB) on the DE2-115,
+    // 2 (16 KiB) on the DE10-Lite (memory/HAS.md). Board tops select it.
+    parameter int unsigned DCACHE_WAYS = 4,
+    // D-cache next-line prefetch buffer lines (memory/MAS.md); 0 disables
+    // the prefetch. Board tops select it.
+    parameter int unsigned DCACHE_PREFETCH_LINES = 2
 ) (
     input  logic        clk_i,
     input  logic        reset_i,
@@ -42,6 +51,8 @@ module n2d_system
     output logic [15:0] framebuffer_write_address_o,
     output logic [31:0] framebuffer_write_data_o,
     output logic [3:0]  framebuffer_write_strobe_o,
+    output logic        framebuffer_front_bank_o,
+    output logic        framebuffer_swap_pending_o,
     output logic        instruction_hit_event_o,
     output logic        instruction_miss_event_o,
     output logic        data_hit_event_o,
@@ -63,6 +74,8 @@ module n2d_system
     output logic [31:0] frame_sequence_o,
 
     output logic [2:0]   memory_request_valid_o,
+    // Per-master low-priority prefetch marker (only the D-cache sets it).
+    output logic [2:0]   memory_request_prefetch_o,
     input  logic [2:0]   memory_request_ready_i,
     output logic [2:0]   memory_request_write_o,
     output logic [77:0]  memory_request_address_o,
@@ -161,6 +174,11 @@ module n2d_system
     logic [127:0] dcache_line_write_data, dcache_line_response_data;
     logic [15:0] dcache_line_byte_enable;
     logic dcache_line_response_valid, dcache_line_response_error;
+    logic dcache_line_prefetch, dcache_line_background;
+    logic dcache_prefetch_issue_event, dcache_prefetch_useful_event;
+    logic dcache_prefetch_drop_event;
+    logic dcache_prefetch_deferred_event, dcache_prefetch_cancel_event;
+    logic dcache_write_buffer_pending, dcache_write_buffer_wait;
     /* verilator lint_off UNUSEDSIGNAL */
     logic dcache_maintenance_ready;
     /* verilator lint_on UNUSEDSIGNAL */
@@ -218,15 +236,23 @@ module n2d_system
     logic [31:0] palette_request_write_data_mux;
     logic [3:0] palette_request_write_strobe_mux;
     logic framebuffer_address_selected, palette_address_selected;
+    logic framebuffer_back_address_selected, framebuffer_front_address_selected;
+    logic framebuffer_swap_request;
     logic system_address_selected, video_control_address_selected;
     logic ps2_address_selected, sdram_address_selected;
     logic invalid_response_q, invalid_response_d;
     data_owner_t data_owner_q, data_owner_d;
 
     assign sdram_address_selected = data_request_address < 32'h0400_0000;
-    assign framebuffer_address_selected =
+    assign framebuffer_back_address_selected =
         (data_request_address >= 32'h1000_0000) &&
         (data_request_address < 32'h1001_0000);
+    // The front-bank view is read-only; a write there is unmapped.
+    assign framebuffer_front_address_selected =
+        (data_request_address >= 32'h1002_0000) &&
+        (data_request_address < 32'h1003_0000) && !data_request_write;
+    assign framebuffer_address_selected = framebuffer_back_address_selected ||
+        framebuffer_front_address_selected;
     assign palette_address_selected =
         (data_request_address >= 32'h1001_0000) &&
         (data_request_address < 32'h1001_1000);
@@ -368,9 +394,17 @@ module n2d_system
         .instruction_hit_event_i(instruction_hit_event_o),
         .instruction_miss_event_i(instruction_miss_event_o),
         .data_hit_event_i(data_hit_event_o),
+        .data_prefetch_issue_event_i(dcache_prefetch_issue_event),
+        .data_prefetch_useful_event_i(dcache_prefetch_useful_event),
+        .data_prefetch_drop_event_i(dcache_prefetch_drop_event),
+        .data_prefetch_deferred_event_i(dcache_prefetch_deferred_event),
+        .data_prefetch_cancel_event_i(dcache_prefetch_cancel_event),
+        .data_write_buffer_pending_i(dcache_write_buffer_pending),
+        .data_write_buffer_wait_i(dcache_write_buffer_wait),
         .data_miss_event_i(data_miss_event_o),
         .line_request_valid_i(memory_request_valid_o),
         .line_request_ready_i(memory_request_ready_i),
+        .line_request_prefetch_i(dcache_line_prefetch),
         .line_request_write_i(memory_request_write_o),
         .line_response_valid_i(memory_response_valid_i),
         .line_response_error_i(memory_response_error_i),
@@ -439,7 +473,7 @@ module n2d_system
         .miss_event_o(instruction_miss_event_o)
     );
 
-    n2d_dcache u_dcache (
+    n2d_dcache #(.WAYS(DCACHE_WAYS), .PREFETCH_LINES(DCACHE_PREFETCH_LINES)) u_dcache (
         .clk_i, .rst_i(reset_i),
         .cpu_request_valid_i(dcache_cpu_valid),
         .cpu_request_ready_o(dcache_cpu_ready),
@@ -456,6 +490,8 @@ module n2d_system
         .line_request_address_o(dcache_line_address),
         .line_request_write_data_o(dcache_line_write_data),
         .line_request_byte_enable_o(dcache_line_byte_enable),
+        .line_request_prefetch_o(dcache_line_prefetch),
+        .line_request_background_o(dcache_line_background),
         .line_response_valid_i(dcache_line_response_valid),
         .line_response_data_i(dcache_line_response_data),
         .line_response_error_i(dcache_line_response_error),
@@ -463,7 +499,14 @@ module n2d_system
         .maintenance_ready_o(dcache_maintenance_ready),
         .maintenance_done_o(dcache_maintenance_done),
         .maintenance_error_o(dcache_maintenance_error),
-        .hit_event_o(data_hit_event_o), .miss_event_o(data_miss_event_o)
+        .hit_event_o(data_hit_event_o), .miss_event_o(data_miss_event_o),
+        .prefetch_issue_event_o(dcache_prefetch_issue_event),
+        .prefetch_useful_event_o(dcache_prefetch_useful_event),
+        .prefetch_drop_event_o(dcache_prefetch_drop_event),
+        .prefetch_deferred_event_o(dcache_prefetch_deferred_event),
+        .prefetch_cancel_event_o(dcache_prefetch_cancel_event),
+        .write_buffer_pending_o(dcache_write_buffer_pending),
+        .write_buffer_wait_o(dcache_write_buffer_wait)
     );
 
     assign framebuffer_write_valid_o = framebuffer_request_valid &&
@@ -472,11 +515,16 @@ module n2d_system
     assign framebuffer_write_data_o = framebuffer_request_write_data_mux;
     assign framebuffer_write_strobe_o = framebuffer_request_write_strobe_mux;
 
-    n2d_framebuffer_vga u_framebuffer (
+    n2d_framebuffer_vga #(.FULL_WIDTH(FRAMEBUFFER_FULL_WIDTH)) u_framebuffer (
         .clk_i, .reset_i,
         .framebuffer_request_valid_i(framebuffer_request_valid),
         .framebuffer_request_ready_o(framebuffer_request_ready),
         .framebuffer_request_write_i(framebuffer_request_write_mux),
+        .framebuffer_request_front_i(!debug_framebuffer_request_valid &&
+            framebuffer_front_address_selected),
+        .swap_request_i(framebuffer_swap_request),
+        .swap_pending_o(framebuffer_swap_pending_o),
+        .front_bank_o(framebuffer_front_bank_o),
         .framebuffer_request_address_i(framebuffer_request_address_mux),
         .framebuffer_request_write_data_i(framebuffer_request_write_data_mux),
         .framebuffer_request_write_strobe_i(framebuffer_request_write_strobe_mux),
@@ -537,10 +585,19 @@ module n2d_system
     // Small system and video-control registers stay uncached. The completion
     // marker is an observable software handshake; the durable result signature
     // remains in SDRAM and is checked after a precise UART halt.
-    assign palette_commit = system_request_valid && data_request_ready &&
+    // Offset 0x000 bit 0 commits the palette alone. Offset 0x008 bit 0
+    // requests a framebuffer swap and bit 1 commits the palette with it: one
+    // write arms both on the same clock, so they flip at the same vertical
+    // blank (video/HAS.md).
+    logic video_control_write_lane0;
+    assign video_control_write_lane0 = system_request_valid && data_request_ready &&
         data_request_write && video_control_address_selected &&
-        (data_request_address[11:0] == 12'h000) && data_request_byte_enable[0] &&
-        data_request_write_data[0];
+        data_request_byte_enable[0];
+    assign palette_commit = video_control_write_lane0 &&
+        (((data_request_address[11:0] == 12'h000) && data_request_write_data[0]) ||
+         ((data_request_address[11:0] == 12'h008) && data_request_write_data[1]));
+    assign framebuffer_swap_request = video_control_write_lane0 &&
+        (data_request_address[11:0] == 12'h008) && data_request_write_data[0];
     assign system_completion_o = sys_q.completion;
     assign system_tick_o = sys_q.tick;
     assign ps2_event_consumed_o = ps2_response_valid &&
@@ -592,6 +649,12 @@ module n2d_system
                         sys_d.response_data = {frame_sequence_o[29:0],
                             palette_commit_pending, active_palette_bank};
                         sys_d.response_error = data_request_write;
+                    end
+                    12'h008: begin
+                        sys_d.response_data = {30'b0, framebuffer_swap_pending_o,
+                            framebuffer_front_bank_o};
+                        sys_d.response_error = data_request_write &&
+                            !data_request_byte_enable[0];
                     end
                     default: sys_d.response_error = 1'b1;
                 endcase
@@ -802,6 +865,7 @@ module n2d_system
 
     assign memory_request_valid_o = {debug_line_valid, dcache_line_valid,
                                    icache_line_valid};
+    assign memory_request_prefetch_o = {1'b0, dcache_line_prefetch || dcache_line_background, 1'b0};
     assign memory_request_write_o = {debug_line_write, dcache_line_write,
                                    icache_line_write};
     assign memory_request_address_o = {debug_line_address, dcache_line_address,
@@ -827,7 +891,8 @@ module n2d_system
 
     `N2A_ASSERT_CLOCKED(clk_i, reset_i, !(framebuffer_request_valid && dcache_cpu_valid))
     `N2A_ASSERT_CLOCKED(clk_i, reset_i, ($onehot0({sdram_address_selected,
-                              framebuffer_address_selected,
+                              framebuffer_back_address_selected,
+                              framebuffer_front_address_selected,
                               palette_address_selected,
                               system_address_selected,
                               video_control_address_selected,

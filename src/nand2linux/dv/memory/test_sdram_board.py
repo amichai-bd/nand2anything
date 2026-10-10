@@ -17,6 +17,7 @@ class Driver:
         self.cycle = 0
         self.responses = []
         self.model = None
+        self.first_pre = None
 
     async def step(self, op=None, valid=False, reset=False):
         d = self.d
@@ -46,9 +47,10 @@ class Driver:
         if not reset:
             assert int(d.dram_clk.value) == 1
             assert int(d.dram_cke.value) == 1 and int(d.dram_cs_n.value) == 0
+            if cmd == 2 and self.first_pre is None: self.first_pre = self.cycle
             data = self.model.pins(self.cycle, cmd, int(d.dram_addr.value),
                                    int(d.dram_bank.value), int(d.dram_data.value),
-                                   int(d.dram_dqml.value) | (int(d.dram_dqmh.value) << 1))
+                                   int(d.dram_dqm.value))
             # Four ns after device edge, well before next controller edge.
             await Timer(3, unit='ns')
             d.device_data.value = data
@@ -60,6 +62,7 @@ class Driver:
 
     async def reset(self, delay):
         self.model = Device(delay)
+        self.first_pre = None
         self.cycle = 0
         self.responses = []
         self.d.clk.value = 0
@@ -72,6 +75,7 @@ class Driver:
         while not int(self.d.request_ready.value):
             await self.step()
             assert self.cycle < 5100
+        assert self.first_pre == 5000, 'legacy programmed power-up wait'
         assert self.model.init == [2] + [1] * 8 + [0]
 
     async def operation(self, op):
@@ -123,7 +127,7 @@ async def campaign(dut, capture):
         for _ in range(300):
             await driver.step()
         assert len(driver.model.refresh) >= 3
-        assert driver.model.write_beats == driver.model.write_commands * 8
+        assert driver.model.write_beats == driver.model.write_commands * 4
         assert len(driver.responses) == driver.model.read_commands
         assert not driver.model.reads and driver.model.write is None
     assert matches == mismatches == 1

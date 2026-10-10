@@ -20,9 +20,11 @@ python3 tools/style/rtl_style.py inventory [--json]
 files, classified by path unless `--as` forces a class for a fixture outside
 `src/`), restricted to the named `src/<project>` trees when `--project` is
 given, prints every finding as `path:line: rule: text` followed by a summary
-line, prints the resolved-net inventory when it is non-empty, and exits 1 on
-any finding. `inventory` prints `project/class: rule=count, ...` for every
-project and always exits 0. Neither command writes files.
+line, prints the resolved-net inventory when it is non-empty and the per-project
+typedef inventory counts, and exits 1 on any finding. `inventory` prints
+`project/class: rule=count, ...` for every project, then
+`typedef inventory <project>: typedefs=N files=M`, and always exits 0. Neither
+command writes files.
 
 ## File classes
 
@@ -49,17 +51,29 @@ numbers.
 | `net-declaration` | `wire`, `reg`, `tri`, `tri0`, `tri1`, `inout` declarations or ports | a `tri`/`inout` net named in `RESOLVED_NET_INVENTORY` for that file |
 | `synthesis-guard` | `` `ifdef``/`` `ifndef``/`` `elsif SYNTHESIS`` | macro files, DV files |
 | `module-function` | `function` or `task` outside `package ... endpackage` | package functions |
+| `module-typedef` | `typedef` outside `package ... endpackage` whose declared name is not listed for that file in `TYPEDEF_INVENTORY` | package typedefs; inventoried pre-rule typedefs |
 | `raw-initial` | `initial` | `N2A_ASSERT_PARAM`, `N2A_ASSERT_INITIAL`, `N2A_MEM_INIT_FILE` call sites (no `initial` token) |
 | `raw-assert` | `assert` | canonical macro call sites |
 | `transition-macro` | `` `N2A_NBA`` or `` `N2A_COMPAT_*`` call sites | canonical `N2A_DFF*`, `N2A_MEM_*`, `N2A_ASSERT*` |
 | `pragma-prose` (all classes, raw comments) | a comment whose first word is `synthesis`, `synopsys`, `pragma`, `altera`, or `verilator` and whose second word is not a known directive (Quartus reads it as a malformed pragma; Verilator reports BADVLTPRAGMA) | `// synthesis translate_off`, `// synopsys full_case`, `/* verilator lint_off X */`, `// verilator public_flat_rw`, prose that does not start with the keyword |
 
 The resolved-net inventory is a Python mapping from file path to net names in
-`rtl_style.py`. It lists only the DE10-Lite SDRAM data bus (`DRAM_DQ`
-and its pin-level DV model nets) in the Linux and Doom board tops, SoC, SDRAM
+`rtl_style.py`. It lists only the board SDRAM data buses (`DRAM_DQ`
+and their pin-level DV model nets) in the Linux and Doom board tops, SoC, SDRAM
 controller, and board fixtures. Adding an entry is a reviewed change owned by
 the project that owns the bus; ordinary `wire` is never inventoried. Every
 `check` report prints the inventory.
+
+The typedef inventory (`TYPEDEF_INVENTORY`) maps each product file to the
+names of the module-local typedefs that predate the
+[types-in-packages rule](../../bkm/bkm_rtl.md#types-and-shared-constants-live-in-packages).
+It covers 108 typedefs in 55 files at introduction: common 9 (5 files),
+nand2doom 45 (19), nand2linux 38 (20), nand2mario 6 (5), nand2playground 6
+(3) and nand2tetris 4 (3). It only shrinks: a migration PR (#273 for nand2linux,
+#274 for the other projects) moves a typedef into
+its project or subsystem package and deletes the entry, and a unit test pins
+the per-project counts and requires every entry to still name a live
+out-of-package typedef. A new name, or a listed name in another file, fails.
 
 ## Named macro operand coverage
 
@@ -83,5 +97,6 @@ about one second. It asserts each rule fires on an adverse snippet and stays
 silent on the positive forms, that comments and strings are ignored, that
 macro bodies are exempt while the macro file's top level is not, that DV
 allows processes but not legacy names, that the resolved-net inventory gates
-`tri`, and that `common`, `nand2tetris`, and `nand2mario` are violation-free
-in this checkout.
+`tri`, that typedefs pass only in packages or by inventoried file and name,
+that the typedef inventory counts are pinned and every entry is live, and that
+`common`, `nand2tetris`, and `nand2mario` are violation-free in this checkout.

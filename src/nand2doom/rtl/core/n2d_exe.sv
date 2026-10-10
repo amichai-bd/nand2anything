@@ -4,11 +4,17 @@
 //    in-flight value: Q103H (results already formed in Q102H), then Q104H,
 //    then Q105H. Q105H forwarding is required because the common register
 //    file has no write-through. A Q103H load or multiply result is not
-//    forwardable; n2d_ctrl stalls its consumer for one cycle instead.
+//    forwardable; n2d_ctrl stalls its consumer for one cycle instead. The
+//    Q104H record arrives with a multiply's product already substituted
+//    from the n2d_muldiv product register.
 // 2. Form the Q102H result: base OP/OP-IMM through n2d_rv32i_decode_alu,
 //    upper immediates, link value, CSR read value or divide result.
-// 3. Resolve branches, JAL, JALR and MRET (predict not-taken) and report a
-//    redirect with its target.
+// 3. Resolve branches, JAL, JALR and MRET and report the architectural
+//    next PC. Fetch followed the slot's prediction (predicted_taken: JAL,
+//    backward branches and returns with a stacked address taken, everything
+//    else sequential; forward branches and other JALRs taken on a BTB hit),
+//    so a redirect is reported only when the resolved direction differs or
+//    a predicted transfer resolves to another target.
 // 4. Form the effective address, byte lanes and aligned store word.
 // 5. Report the precise synchronous exception of the Q102H slot, if any.
 //----------------------------------------------------------
@@ -40,6 +46,7 @@ module n2d_exe (
     output logic [31:0]              rs2_value_o,
     output logic [31:0]              csr_operand_o,
     output logic [31:0]              result_o,
+    output logic                     taken_o,
     output logic                     redirect_o,
     output logic [31:0]              next_pc_o,
     output logic [31:0]              mem_address_o,
@@ -138,10 +145,18 @@ module n2d_exe (
             control_target = (rs1_value_o + dec_Q102H_i.imm_i) & 32'hFFFF_FFFE;
         else if (dec_Q102H_i.is_mret) control_target = mepc_i;
 
-        redirect_o = dec_Q102H_i.is_jal || dec_Q102H_i.is_jalr || dec_Q102H_i.is_mret ||
+        taken_o = dec_Q102H_i.is_jal || dec_Q102H_i.is_jalr || dec_Q102H_i.is_mret ||
             (dec_Q102H_i.is_branch && taken);
-        next_pc_o = redirect_o ? control_target : pc_plus4;
-        target_misaligned = redirect_o && (control_target[1:0] != 2'b00);
+        next_pc_o = taken_o ? control_target : pc_plus4;
+        target_misaligned = taken_o && (control_target[1:0] != 2'b00);
+        // Fetch is on the wrong path: an unpredicted transfer, a
+        // predicted-taken branch that falls through (next_pc_o = pc + 4), or
+        // a predicted transfer whose stacked or buffered target differs
+        // (a stale entry, a BTB partial-tag alias, or a JALR whose rs1
+        // changed). Static JAL and branch targets always match.
+        redirect_o = (taken_o != slot_Q102H_i.predicted_taken) ||
+            (slot_Q102H_i.predicted_taken && taken_o &&
+             (control_target[31:1] != slot_Q102H_i.predicted_target[31:1]));
 
         mem_address_o = rs1_value_o + (dec_Q102H_i.is_store ? dec_Q102H_i.imm_s : dec_Q102H_i.imm_i);
         mem_write_data_o = rs2_value_o << {mem_address_o[1:0], 3'b000};

@@ -19,7 +19,7 @@ class ContractTests(unittest.TestCase):
                       request_address=16, request_data=0, request_mask=65535,
                       response_valid=1, response_data=123, data_late=1,
                       data_line=123, data_resp=(1 << 128) | 123,
-                      wr_ready=1, dram_cke=1, dram_ras_n=1, dram_cas_n=1, dram_we_n=1)
+                      wr_ready=1, pmon_events=34, dram_cke=1, dram_ras_n=1, dram_cas_n=1, dram_we_n=1)
 
         class Signal:
             def __init__(self, name):
@@ -43,12 +43,12 @@ class ContractTests(unittest.TestCase):
 
         names = ('clk mc_reset line_req word_req request_valid request_ready request_write request_address '
                  'request_data request_mask response_valid response_data idle initialized wr_ready '
-                 'resp_same_cycle dram_ras_n dram_cas_n dram_we_n dram_cke dram_cs_n dram_addr '
-                 'dram_bank dram_data dram_dqml dram_dqmh').split()
+                 'pmon_events resp_same_cycle dram_ras_n dram_cas_n dram_we_n dram_cke dram_cs_n dram_addr '
+                 'dram_bank dram_data dram_dqm').split()
         names += [c+s for c in CHANNELS for s in ('_req', '_resp', '_late', '_line')]
         dut = SimpleNamespace(**{n: Signal(n) for n in names})
         d = driver.Driver(dut)
-        d.contract = SimpleNamespace(edge=lambda cycle, **kw: observations.append((elapsed, cycle, kw)))
+        d.contract = SimpleNamespace(choice=lambda: ('data', 16), choice_at=lambda *a: ('data', 16), busy=('data', 16), buffer=[], edge=lambda cycle, **kw: observations.append((elapsed, cycle, kw)))
         d.pins = SimpleNamespace(response=lambda raw: responses.append((elapsed, raw)),
                                  accept=lambda op: accepted.append((elapsed, op)),
                                  pins=lambda *args: None, mode_cycle=None, last_refresh=None)
@@ -77,10 +77,16 @@ class ContractTests(unittest.TestCase):
     def test_exact_priority_and_owner(self):
         c = self.primed()
         c.edge(1, reads={'fetch': 0, 'data': 16, 'fill': 32})
-        for cycle, channel, address in ((2, 'fill', 32), (4, 'data', 16), (6, 'fetch', 0)):
-            c.edge(cycle, op=Operation(address), ready=True)
-            data = int.from_bytes(bytes(c.memory[address+i] for i in range(16)), 'little')
-            c.edge(cycle+1, raw=data, replies={channel: data})
+        line = lambda a: int.from_bytes(bytes(c.memory[a+i] for i in range(16)), 'little')
+        c.edge(2, op=Operation(32), ready=True)
+        # Each response cycle is also the next grant (capture point)
+        c.edge(3, raw=line(32), op=Operation(16), ready=True)
+        c.edge(4, replies={'fill': line(32)})
+        c.edge(5, raw=line(16), op=Operation(0), ready=True)
+        c.edge(6, replies={'data': line(16)})
+        c.edge(7, raw=line(0))
+        c.edge(8, replies={'fetch': line(0)})
+        self.assertEqual([a[0] for a in c.accepts], [2, 3, 5])
         c.finish()
 
     def test_bad_priority_and_duplicated_or_dropped_response(self):
@@ -119,7 +125,8 @@ class ContractTests(unittest.TestCase):
         want = merge(merge(original, 0xbbaa, 3), 0xddcc00, 6)
         with self.assertRaises(AssertionError):
             c.edge(5, raw=original, replies={'data': original})
-        c.edge(5, raw=original, replies={'data': want}, post=Operation(0, True, 0xee, 1))
+        c.edge(5, raw=original, post=Operation(0, True, 0xee, 1), op=c.buffer[0])
+        c.edge(6, replies={'data': want}, op=c.buffer[0])
         self.assertEqual(c.forwarded, 1)
         self.assertEqual(c.memory[0], 0xee)
         self.assertEqual(c.responses[-1][4], want)
@@ -127,16 +134,17 @@ class ContractTests(unittest.TestCase):
     def test_urgent_threshold_and_ready_headroom(self):
         c = self.primed()
         c.edge(1, post=Operation(0, True, pattern(1)), reads={'fetch': 32})
-        self.assertEqual(c.choice(), ('fetch', 32))
-        c.edge(2, op=Operation(32), ready=True, post=Operation(16, True, pattern(2)))
-        raw = int.from_bytes(bytes(c.memory[32+i] for i in range(16)), 'little')
-        c.edge(3, raw=raw, replies={'fetch': raw}, reads={'data': 48})
         self.assertEqual(c.choice(), ('write', 0))
+        c.edge(2, op=c.buffer[0], post=Operation(16, True, pattern(2)))
+        c.edge(3, op=c.buffer[0], post=Operation(64, True, pattern(3)))
         with self.assertRaises(AssertionError):
-            c.edge(4, op=Operation(48), ready=True)
-        c.edge(4, op=c.buffer[0], post=Operation(64, True, pattern(3)))
-        with self.assertRaises(AssertionError):
-            c.edge(5, op=c.buffer[0], wr_ready=True)
+            c.edge(4, op=c.buffer[0], wr_ready=True)
+        c.edge(4, op=c.buffer[0], ready=True, wr_ready=False)
+        c.edge(5, idle=True, op=c.buffer[0])
+        self.assertEqual(c.choice(), ('write', 16))
+        c.edge(6, op=c.buffer[0], ready=True)
+        c.edge(7, idle=True, op=Operation(32))
+        self.assertEqual(c.choice(), ('fetch', 32))
 
     def test_no_same_cycle_admission_or_duplicate_channel(self):
         c = self.primed()
@@ -151,7 +159,7 @@ class ContractTests(unittest.TestCase):
         c.edge(1, reads={'data': 0})
         c.edge(2, op=Operation(0), ready=True)
         with self.assertRaises(KeyError):
-            c.edge(3, raw=0, replies={'data': 0})
+            c.edge(3, raw=0)
 
     def test_registry_controlled_closure_and_unchanged_children(self):
         root = Path(__file__).resolve().parents[4]
@@ -161,21 +169,21 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(t['sources'], [
             'src/nand2linux/dv/memory/n2l_mc_g3_lint.v',
             'src/nand2linux/rtl/core/n2l_pkg.sv', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv',
+            'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv',
             'src/nand2linux/rtl/ls/n2l_mem_ctrl.sv', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv',
             'src/nand2linux/dv/memory/n2l_sdram_model.sv',
             'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv',
             'src/nand2linux/dv/memory/n2l_mc_g3_fixture.sv'])
-        # Current canonical45db child: warm-engine inputs explicitly tied low;
-        # unchanged by this MC-only fixture extension. Not lint requalification.
+        # Current x32 child: warm-engine inputs explicitly tied low.
         self.assertEqual(hashlib.sha256((root/t['sources'][-2]).read_bytes()).hexdigest(),
-                         '5edb62cf4dd49dc380e182941e9b0f4237e16168e72e3e15a18ee7b9e75cde08')
+                         '36a293a64b6e7a96dec2ff77bfe742bfbb493d55a2db51ce6d37ad1ee5b5fe77')
         self.assertEqual(t['public_depth'], 1)
 
     def test_reset_requires_pending_unaccepted_read_and_buffer(self):
         c = self.primed()
         with self.assertRaises(AssertionError): c.cancel_held_epoch()
-        c.edge(1, reads={'fetch': 160}, post=Operation(160, True, pattern(50)))
-        c.edge(2, op=Operation(160), ready=False)
+        c.edge(1, reads={'fetch': 160})
+        c.edge(2, op=Operation(160), ready=False, post=Operation(160, True, pattern(50)))
         witness = c.cancel_held_epoch()
         self.assertEqual(witness['held'], ('fetch', 160))
         self.assertEqual(c.cancelled, {'fetch': 1})
@@ -189,11 +197,51 @@ class ContractTests(unittest.TestCase):
         c.edge(7, op=Operation(160), ready=True)
         for replies in ({'fetch': pattern(51)}, {'data': pattern(50)}):
             with self.assertRaises(AssertionError): c.edge(8, raw=pattern(51), replies=replies)
-        c.edge(8, raw=pattern(51), replies={'data': pattern(51)})
+        c.edge(8, raw=pattern(51))
+        c.edge(9, replies={'data': pattern(51)})
         self.assertEqual(c.admitted, c.completed + c.cancelled)
-        busy = self.primed();busy.edge(1, reads={'fetch': 0}, post=Operation(16,True,pattern(1)))
-        busy.edge(2, op=Operation(0), ready=True)
+        busy = self.primed();busy.edge(1, reads={'fetch': 0})
+        busy.edge(2, op=Operation(0), ready=True, post=Operation(16,True,pattern(1)))
         with self.assertRaises(AssertionError): busy.cancel_held_epoch()
+
+    def test_full_forward_snapshot_and_once_only_response(self):
+        c = self.primed()
+        old = Operation(0, True, pattern(60))
+        new = Operation(0, True, pattern(61))
+        c.edge(1, post=old)
+        c.edge(2, op=old, reads={'fill': 0})
+        # Held write cannot accept yet. Snapshot the older registered bytes;
+        # the younger same-edge post must not modify the queued response.
+        c.edge(3, op=old, post=new)
+        self.assertEqual(c.full_forwards, 1)
+        self.assertFalse(c.accepts)
+        with self.assertRaises(AssertionError):
+            c.edge(4, op=new, replies={'fill': new.data})
+        c.edge(4, op=new, replies={'fill': old.data})
+        with self.assertRaises(AssertionError):
+            c.edge(5, op=new, replies={'fill': old.data})
+        c.edge(5, op=new, ready=True)
+        c.edge(6, idle=True)
+        self.assertEqual(c.admitted, c.completed)
+        self.assertIsNone(c.reply_due)
+
+    def test_accepted_write_blocks_full_forward_until_completion(self):
+        c = self.primed()
+        old = Operation(0, True, pattern(62))
+        c.edge(1, post=old, reads={'data': 0})
+        c.edge(2, op=old, ready=True)
+        self.assertEqual(c.full_forwards, 0)
+        with self.assertRaises(AssertionError):
+            c.edge(3, replies={'data': old.data})
+        c.edge(3)
+        self.assertEqual(c.busy, ('write', 0))
+        # The write's completion cycle grants the read, which must use the
+        # device: the popped write is no longer forwardable
+        c.edge(4, idle=True, op=Operation(0), ready=True)
+        self.assertEqual(c.full_forwards, 0)
+        c.edge(5, raw=old.data)
+        c.edge(6, replies={'data': old.data})
+        self.assertEqual(c.admitted, c.completed)
 
     def test_exact_edge_pop_alloc_same_line_replacement(self):
         for old_address, new_address in ((0, 0), (0, 16)):
@@ -203,12 +251,13 @@ class ContractTests(unittest.TestCase):
             self.assertEqual(c.concurrent,1)
             self.assertEqual(c.buffer,[new])
             self.assertEqual(c.concurrent_events[0][1:3],(old_address,new_address))
-            c.edge(3,idle=True)
+            c.edge(3,idle=True,op=new)
             with self.assertRaises(AssertionError):c.edge(4,op=old,ready=True)
             c.edge(4,op=new,ready=True);c.edge(5,idle=True)
             c.edge(6,reads={'data':new_address});c.edge(7,op=Operation(new_address),ready=True)
             with self.assertRaises(AssertionError):c.edge(8,raw=pattern(40),replies={'data':pattern(40)})
-            c.edge(8,raw=pattern(41),replies={'data':pattern(41)})
+            c.edge(8,raw=pattern(41))
+            c.edge(9,replies={'data':pattern(41)})
 
 
 if __name__ == '__main__':

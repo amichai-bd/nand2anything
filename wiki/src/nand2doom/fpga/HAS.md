@@ -26,7 +26,10 @@ completes. UART loading starts with the CPU halted at PC zero.
 LEDR bits are: 0 PLL locked, 1 SDRAM initialized, 2 CPU halted, 3 platform
 reset. VGA retains RGB444 and the existing 800x525 raster. Cache geometry,
 address map, palette semantics, serial protocol, and unified Set-2 FIFO retain
-their subsystem contracts. There is one framebuffer.
+their subsystem contracts. The framebuffer is double-buffered: at half
+horizontal resolution on the DE10-Lite (`FRAMEBUFFER_FULL_WIDTH=0`), within
+the embedded memory of one full-width image, and at full width on the
+DE2-115 (`FRAMEBUFFER_FULL_WIDTH=1`).
 
 ## DE10-Lite electrical interfaces
 
@@ -114,7 +117,12 @@ The [play command](../../../tools/n2d-play/SPEC.md) automates the bring-up
 sequence; each step is also available on its own:
 
 1. `jtagconfig` lists exactly one cable, `USB-Blaster [1-1]`, whose chain is
-   the one device `020F70DD` (EP4CE115).
+   the one device `020F70DD` (EP4CE115). `quartus_stp` names that device
+   after its install's part list for the IDCODE, for example
+   `@1: EP4CE115 (0x020F70DD)` or `@1: 10CL120(Y|Z)/EP3C120/.. (0x020F70DD)`,
+   so the JTAG keyboard tools
+   [resolve the name by IDCODE](../../../tools/n2d-jtag-keyboard/SPEC.md#device-resolution)
+   rather than assume one.
 2. `quartus_pgm -c "USB-Blaster [1-1]" -m jtag -o "p;n2d_de2_115.sof@1"`
    configures the FPGA from the
    [Quartus build](../../../tools/build/SPEC.md#quartus-hardware-build). The
@@ -140,17 +148,25 @@ session.
 
 ## Embedded-memory budget
 
-Both boards hold the same arrays. The M9K block is identical on MAX 10 and
-Cyclone IV E, so the required allocation is the same 168 blocks
-([packing](MAS.md#memory-implementation)):
+Both boards hold the same I-cache, staging and loader arrays. The M9K block
+is identical on MAX 10 and Cyclone IV E. The framebuffer differs by geometry:
+the DE10-Lite's two half-width banks are four CPU and four scan lane copies
+(128 M9Ks), the DE2-115's two full-width banks eight of each (256 M9Ks)
+([packing](MAS.md#memory-implementation)). The
+[D-cache geometry](../memory/HAS.md#cache-and-line-contracts) differs too:
+two ways (18 M9Ks) on the DE10-Lite, four ways (36 M9Ks) on the DE2-115:
 
-| Board | Device | M9K blocks | Embedded bits | Required | Used | Remaining |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| DE10-Lite | 10M50DAF484C7G | 182 | 1,638 Kbit | 168 | 92.3% | 14 |
-| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 168 | 38.9% | 264 |
+| Board | Device | M9K blocks | Embedded bits | Required | Fitted | Fitted use | Remaining |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DE10-Lite | 10M50DAF484C7G | 182 | 1,638 Kbit | 171 | 171 | 94.0% | 11 |
+| DE2-115 | EP4CE115F29C7 | 432 | 3,888 Kbit | 317 | 317 | 73.4% | 115 |
 
-The DE2-115 removes the DE10-Lite memory-block pressure. Any capacity change
-updates both boards' fitted RAM requirements, which are written once.
+The fitted RAM requirements are written once for the DE10-Lite; the DE2-115
+board entry overrides them with its eight-plus-eight framebuffer arrays and
+four D-cache data and tag arrays. The required counts include the two
+palette arrays and the core's 256x36 fetch BTB table (one block each board).
+The fitted columns are the fetch-BTB fits ([BTB storage](MAS.md#btb-storage)),
+which allocate exactly the required blocks.
 
 ## Acceptance
 

@@ -1,13 +1,13 @@
-// nand2linux SDRAM stack package (MAS_memory_controller.md)
+// nand2linux SDRAM stack package (platform/MAS.md "SDRAM command sequencer")
 //----------------------------------------------------------
-// 1. The SDR SDRAM timing profile of the DE10-Lite part (ISSI IS42S16320D,
-//    64 MB, 16-bit): conservative 25 MHz / CL2 / BL8 timings, kept as cycle
+// 1. The SDR SDRAM timing profile of the board part (ISSI IS42S16320D,
+//    64 MB mapped, 32-bit): conservative 25 MHz / CL2 / BL4 timings, kept as cycle
 //    counts (run at 25 MHz).
-// 2. The 26-bit device geometry: bank[25:24], row[23:11], column[10:1].
+// 2. The 26-bit device geometry: bank[25:24], row[23:12] (pin A12=0), column[11:2].
 // 3. The command, phase, and state records of n2l_sdram_ctrl.
 // 4. The write-buffer depth and records of n2l_mem_ctrl.
 //----------------------------------------------------------
-// Constants use the SDRAM_ prefix; see MAS_memory_controller.md.
+// Constants use the SDRAM_ prefix; see platform/MAS.md "SDRAM command sequencer".
 //----------------------------------------------------------
 
 package n2l_sdram_pkg;
@@ -20,29 +20,43 @@ package n2l_sdram_pkg;
     // (8192 rows in 64 ms at 25 MHz is 195 cycles)
     localparam int SDRAM_REFRESH_INTERVAL = 160;
     localparam int SDRAM_REFRESH_DEADLINE = 195;
+    // An idle engine refreshes once the age reaches the interval minus this
+    // margin, so a refresh rarely has to be forced in front of a request
+    localparam int SDRAM_REFRESH_EARLY_MARGIN = 32;
     localparam int SDRAM_CAS_LATENCY      = 2;
     // Beats after the READ command at which the controller samples the first
-    // data beat. Settled by -mem_ctrl_smoke (mc-read-word-*): the device
-    // samples the command half a cycle after the controller's edge and drives
-    // beat 0 two device edges later, which is 1.5 controller cycles after the
-    // command, so the controller's edge CL cycles after the command sees it
-    // (CL + 1 captures the burst shifted by one beat).
-    localparam int SDRAM_READ_CAPTURE     = SDRAM_CAS_LATENCY;
-    localparam int SDRAM_BURST_BEATS      = 8;
+    // data beat, the one rule for simulation and boards (platform/MAS.md
+    // "SDRAM device clock and read capture"): the device samples the command half a cycle
+    // after the controller's edge (DRAM_CLK = ~clk) and drives beat 0 after
+    // its edge CL - 1 later, so the controller's edge CL - 1 cycles after the
+    // command samples it (CL captures the burst shifted by one beat).
+    localparam int SDRAM_READ_CAPTURE     = SDRAM_CAS_LATENCY - 1;
+    localparam int SDRAM_BURST_BEATS      = 4;
     localparam int SDRAM_TRP              = 2;
     localparam int SDRAM_TRCD             = 2;
     localparam int SDRAM_TRC              = 3;
     localparam int SDRAM_TWR              = 2;
     localparam int SDRAM_TMRD             = 2;
-    // Mode register: CL2, sequential, burst length 8
-    localparam logic [12:0] SDRAM_MODE_VALUE = 13'h023;
+    // Mode register: CL2, sequential, burst length 4
+    localparam logic [12:0] SDRAM_MODE_VALUE = 13'h022;
 
-    // Geometry: 4 banks x 8192 rows x 1024 columns x 16 bits = 64 MiB
+    // The approved device-interface exception to the 25 MHz system clock.
+    // Flat constants retain Quartus constant-expression compatibility.
+    localparam int SDRAM_FAST_CLOCK_HZ = 100000000;
+    localparam int SDRAM_FAST_POWERUP_CYCLES = 20000;
+    localparam int SDRAM_FAST_REFRESH_INTERVAL = 640;
+    localparam int SDRAM_FAST_REFRESH_DEADLINE = 781;
+    localparam int SDRAM_FAST_EARLY_MARGIN = 128;
+    localparam int SDRAM_FAST_TRC = 7;
+    localparam int SDRAM_FAST_READ_CAPTURE = SDRAM_CAS_LATENCY + 1;
+
+    // Geometry: 4 banks x 4096 mapped rows x 1024 columns x 32 bits = 64 MiB;
+    // the devices have 8192 rows, but their row pin A12 stays zero
     localparam int SDRAM_ADDR_W = 26;
     localparam int SDRAM_BANK_W = 2;
-    localparam int SDRAM_ROW_W  = 13;
+    localparam int SDRAM_ROW_W  = 12;
     localparam int SDRAM_COL_W  = 10;
-    localparam int SDRAM_DATA_W = 16;
+    localparam int SDRAM_DATA_W = 32;
     localparam int SDRAM_LINE_W = SDRAM_DATA_W * SDRAM_BURST_BEATS;   // 128
     localparam int SDRAM_MASK_W = SDRAM_LINE_W / 8;                    // 16 bytes
     localparam int SDRAM_HALF_ADDR_W = SDRAM_ADDR_W - 1;               // halfword index
@@ -71,8 +85,8 @@ package n2l_sdram_pkg;
     typedef struct packed {
         t_sdram_phase             phase;
         t_sdram_phase             after_wait;
-        logic [12:0]              count;
-        logic [7:0]               refresh_age;
+        logic [15:0]              count;
+        logic [10:0]              refresh_age;
         logic [3:0]               init_refreshes;
         logic                     initialized;
         // Warm reset: parked in SAFE_HOLD (a refresh returns there), the
@@ -87,6 +101,86 @@ package n2l_sdram_pkg;
         logic [SDRAM_LINE_W-1:0]  write_data;
         logic [SDRAM_LINE_W-1:0]  read_data;
     } t_sdram_state;
+
+    typedef struct packed {
+        logic valid, sequence_bit, write;
+        logic [25:0] address;
+        logic [127:0] data;
+        logic [15:0] mask;
+    } t_sdram_cross_request;
+
+    typedef struct packed {
+        logic credit, done, response, reinit_done, idle, initialized, safe, ready;
+        logic [127:0] line;
+        logic [31:0] refresh_count;
+    } t_sdram_cross_view;
+
+    // Physical outputs decoded from the state installed at this edge. The
+    // 100 MHz profile flops this record into the output I/O elements.
+    typedef struct packed {
+        logic [12:0] address;
+        logic [1:0] bank;
+        t_sdram_command command;
+        logic [3:0] mask;
+        logic [31:0] data;
+        logic drive;
+    } t_sdram_pins;
+
+    function automatic t_sdram_pins sdram_decode_pins(
+        input t_sdram_phase phase,
+        input logic [15:0] count,
+        input logic [10:0] refresh_age,
+        input logic initialized,
+        input logic [SDRAM_ADDR_W-1:2] address,
+        input logic [SDRAM_LINE_W-1:0] write_data,
+        input logic [SDRAM_MASK_W-1:0] mask,
+        input logic pending,
+        input logic commit,
+        input int interval_cycles,
+        input int safe_threshold
+    );
+        t_sdram_pins pins;
+        pins = '0;
+        pins.command = SDRAM_NOP_CMD;
+        pins.bank = address[SDRAM_ADDR_W-1 -: SDRAM_BANK_W];
+        pins.mask = initialized ? 4'b0000 : 4'b1111;
+        case (phase)
+            SDRAM_INIT_PRECHARGE, SDRAM_PRECHARGE: begin
+                pins.command = SDRAM_PRECHARGE_CMD;
+                pins.address[10] = 1'b1;
+            end
+            SDRAM_INIT_REFRESH, SDRAM_REFRESH: pins.command = SDRAM_REFRESH_CMD;
+            SDRAM_MODE: begin
+                pins.command = SDRAM_MODE_CMD;
+                pins.address = SDRAM_MODE_VALUE;
+                pins.bank = '0;
+            end
+            SDRAM_ACTIVATE: pins.command = SDRAM_ACTIVATE_CMD;
+            SDRAM_READ: begin
+                pins.address[SDRAM_COL_W-1:0] = address[11:2];
+                if (count == '0) pins.command = SDRAM_READ_CMD;
+                if (count == 16'(SDRAM_BURST_BEATS)) begin
+                    pins.command = SDRAM_PRECHARGE_CMD;
+                    pins.address[10] = 1'b1;
+                end
+            end
+            SDRAM_WRITE: begin
+                pins.address[SDRAM_COL_W-1:0] = address[11:2];
+                if (count == '0) pins.command = SDRAM_WRITE_CMD;
+                pins.drive = 1'b1;
+                pins.data = write_data[{count[1:0], 5'b00000} +: 32];
+                pins.mask = ~mask[{count[1:0], 2'b00} +: 4];
+            end
+            SDRAM_SAFE_HOLD: begin
+                if (!commit && ((int'(refresh_age) >= safe_threshold) ||
+                    ((int'(refresh_age) >= interval_cycles) && !pending)))
+                    pins.command = SDRAM_REFRESH_CMD;
+            end
+            default: begin end
+        endcase
+        if (phase == SDRAM_ACTIVATE) pins.address[SDRAM_ROW_W-1:0] = address[23:12];
+        return pins;
+    endfunction
 
     //----------------------------------------------------------
     // Memory controller (n2l_mem_ctrl)

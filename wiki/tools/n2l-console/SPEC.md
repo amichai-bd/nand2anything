@@ -131,7 +131,7 @@ any error while looking. A running TUI is driven through its own
 
 Both commands default the port, JTAG cable/device and Quartus directory to the
 console Settings (`workdir/launchers/n2l_tui.json` of the main repository), so
-the same command serves the DE10-Lite and the DE2-115. Neither discovers a
+the same command serves the DE2-115, the only nand2linux board. Neither discovers a
 device. Blank JTAG names refuse with exit 2, with or without `--yes`. An
 explicitly empty `--cable` or `--device` also refuses; it never falls back to
 the saved name. A dry
@@ -671,8 +671,7 @@ mkdir/staging/ln-no-replace capability check, chunks, decode, wc, SHA, publish:
 **chunks+9 commands**, maximum180 (plus separate CLI Linux sync). Every command
 has30s including paced input, echo and the guest reply, and the whole upload2700s.
 The longer per-command bound covers the final publication command, whose full
-terminal echo left too little reply time under the earlier 15s bound on the
-12.5 MHz board. A missing status/prompt still faults without replay. Plan derives
+terminal echo left too little reply time under the earlier 15s bound. A missing status/prompt still faults without replay. Plan derives
 command count and maximum paced line length from that exact sequence;
 impossible count/time plans fail before
 port open. Probe ln no-replace behavior in the newly created directory before
@@ -2350,15 +2349,16 @@ copies under the same run tree, and the retained `workdir/*/project/output_files
 locations, rescanned every 5 s; the stale check reads the run's `stage/inputs.json` and
 ignores the entries the staging generates itself — the rewritten QSF, the QPF, `audit.tcl`
 and the ROM MIF) with its age, and a **stale** flag when any `src/` input hash recorded in
-the staged snapshot's `inputs.json` differs from the working tree (a SOF without
+the staged snapshot's `inputs.json` differs from the console's own working tree, a
+worktree checkout included (a SOF without
 a recorded snapshot is reported as unverifiable, not stale); its action
 **Synthesize** first builds the boot ROM directory from the current sources
 ([n2l_boot_build.py](../n2l-boot/SPEC.md), into `<run>/boot`, ≈1 s) unless a
 boot ROM directory is configured, then stages the canonical project from it
 (`n2l_quartus.py --stage --boot DIR --output workdir/console/quartus/<run>/stage`)
 and runs `quartus_sh --flow compile <board project>` in the staged QSF
-directory with the log streaming into the chip modal (a per-board cap,
-`SYNTH_TIMEOUTS`: 1800 s for the DE10-Lite, 5400 s for the DE2-115 whose compile
+directory with the log streaming into the chip modal (a cap,
+`SYNTH_TIMEOUTS`: 5400 s for the DE2-115, whose compile
 takes about 45–60 min on a 4-core host; the log and
 `result.json` stay under that run directory and a failure names the log path).
 A configured boot ROM directory is checked against the checkout with the SOF
@@ -2408,7 +2408,7 @@ cap); success needs exit 0 and the programmer's own success line. Every runner
 kills its whole (WSL-side) process group on cancel or deadline and never
 retries; a Windows tool started through the interop stub may outlive that kill,
 which the log records and the next Detect/Synthesize/Program reports. Only
-`n2l_de10_lite.sof` is ever a candidate: other projects' bitstreams below
+`n2l_de2_115.sof` is ever a candidate: other projects' bitstreams below
 `workdir/` are ignored. Nothing
 in this module touches the UART. The Quartus bin directory, the WSL
 distribution used for `\\wsl.localhost` paths and the boot ROM directory are
@@ -2424,27 +2424,28 @@ On a native Linux host the runners use the Quartus binaries without `.exe`
 configured directory holds the Windows tools. The machine default directory is
 `~/intelFPGA_lite/25.1/quartus/bin` when it exists, else the WSL install. The
 board is the persisted setting `board` (Settings → Advanced): `auto` (the
-default) takes it from the last successful FPGA detection, the device's IDCODE
-(`031050DD` MAX 10 10M50 = `de10_lite`, `020F70DD` EP4CE115 = `de2_115`).
+default) takes it from the last successful FPGA detection, the device's IDCODE,
+which must be `020F70DD` (EP4CE115, `de2_115`): nand2linux supports the DE2-115
+only ([owner decision](../../project/architecture.md#nand2linux-board)), so any
+other IDCODE, a DE10-Lite's MAX 10 included, leaves the board unresolved.
 A detection succeeds only for exactly one cable with exactly one device; more
 cables (including duplicate adapter names) or a multi-device chain are refused
 as an ambiguous JTAG target, and enumeration order never chooses the board.
 Starting a detection invalidates the remembered cable and IDCODE, so a failed or
 ambiguous one leaves the board unknown rather than an older identity in force;
-`de10_lite` or `de2_115` fixes it. The environment variable `N2L_BOARD`, when
-set, is an explicit per-process override of the setting. With `auto` and no
+`de2_115` fixes it; a `de10_lite` setting or `N2L_BOARD` value is refused.
+The environment variable `N2L_BOARD`, when set, is an explicit per-process override of the setting. With `auto` and no
 detection yet (or another device), the SOF chip says the board is unknown and
-Synthesize and Program refuse, naming the fix. Synthesize stages with `--board`
-and compiles that board's project; only that project's SOF
-(`n2l_de2_115.sof` for the DE2-115) is a candidate. Program refuses, before
+Synthesize and Program refuse, naming the fix. Synthesize stages with `--board de2_115`
+and compiles that project; only its SOF (`n2l_de2_115.sof`) is a candidate. Program refuses, before
 its confirmation and again before `quartus_pgm` runs, unless the last detected
 IDCODE is the selected board's FPGA and the SOF is that board's project
 bitstream. Immediately before `quartus_pgm`, Program runs `jtagconfig` again
 and requires the same single cable, its one device at the programmed position
 and the confirmed IDCODE; a failed or changed detection (board swapped, cable
 replugged, a second board added) refuses without running the programmer. A
-fixed `de10_lite` setting on a cable that reports the EP4CE115 is therefore
-never programmed, and the result records the board and IDCODE.
+`de2_115` setting on a cable that reports any other device is therefore never
+programmed, and the result records the board and IDCODE.
 
 **Monitor** ([monitor HAS](../../src/nand2linux/monitor/HAS.md)) sits
 between UART and Linux because that is where it runs: through the boot ROM,
@@ -2906,7 +2907,7 @@ three things in order and reports each in the transcript:
    available shell`. Then
    `herdr agent start doctor-<stamp> --kind codex --pane <pane> --timeout 30000
    -- --yolo` (or, with Settings → Advanced **Doctor crewmate harness** =
-   `claude`, `--kind claude … -- --model claude-fable-5-1 --permission-mode
+   `claude`, `--kind claude … -- --model claude-opus-5-5 --permission-mode
    auto`), retried after an `agent_pane_busy` answer until the same deadline,
    and `herdr agent prompt doctor-<stamp> '<prompt>'`. The tab label and
    agent name `doctor-<stamp>` (`agent_name`) obey herdr's agent-name rule — a

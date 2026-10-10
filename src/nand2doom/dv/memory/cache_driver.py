@@ -16,8 +16,10 @@ class LineResponder:
     latency: int = 2
     cycle: int = 0
     pending: tuple[bool, int, int, int, int] | None = None
-    held: tuple[int, int, int, int] | None = None
+    held: tuple[int, int, int, int, bool] | None = None
     transactions: list[tuple[bool, int, int, int]] = field(default_factory=list)
+    # Per transaction: the cache marked it a prefetch (line_request_prefetch_o).
+    prefetches: list[bool] = field(default_factory=list)
     fail_read_addresses: set[int] = field(default_factory=set)
     fail_write_addresses: set[int] = field(default_factory=set)
     # When set, request readiness and response latency (two edges minimum,
@@ -25,8 +27,14 @@ class LineResponder:
     # seeded generator instead of the fixed pattern.
     rng: random.Random | None = None
     max_latency: int = 6
+    block_writes: bool = False
+    block_prefetches: bool = False
 
     def _ready(self) -> bool:
+        if self.block_prefetches and int(self.dut.line_request_valid_o.value) and int(self.dut.line_request_prefetch_o.value):
+            return False
+        if self.block_writes and int(self.dut.line_request_valid_o.value) and int(self.dut.line_request_write_o.value):
+            return False
         if self.pending is not None:
             return False
         if self.rng is None:
@@ -63,15 +71,19 @@ class LineResponder:
                     int(self.dut.line_request_write_data_o.value),
                     int(self.dut.line_request_byte_enable_o.value),
                 )
+                prefetch = bool(int(self.dut.line_request_prefetch_o.value)) if hasattr(
+                    self.dut, "line_request_prefetch_o") else False
                 if self.held is not None:
-                    assert payload == self.held, f"line request changed under backpressure: {self.held} -> {payload}"
+                    assert (*payload, prefetch) == self.held, (
+                        f"line request changed under backpressure: {self.held} -> {payload}")
                 if ready:
                     assert self.pending is None
                     self.transactions.append((bool(payload[0]), payload[1], payload[2], payload[3]))
+                    self.prefetches.append(prefetch)
                     self.pending = (*payload, self._latency() - 1)
                     self.held = None
                 else:
-                    self.held = payload
+                    self.held = (*payload, prefetch)
             else:
                 self.held = None
             await RisingEdge(self.dut.clk_i)
@@ -233,7 +245,8 @@ async def run_stream(
     return completions
 
 
-async def maintain(dut, *, limit: int = 1400) -> bool:
+async def maintain(dut, *, limit: int = 4096) -> bool:
+    # The bound covers a clean four-way walk (2,048 entries) with margin.
     await FallingEdge(dut.clk_i)
     dut.maintenance_valid_i.value = 1
     while True:

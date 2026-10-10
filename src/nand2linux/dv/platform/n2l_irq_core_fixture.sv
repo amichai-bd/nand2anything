@@ -161,7 +161,7 @@ module n2l_irq_core_fixture (
         .imem_access_fault_Q101H(1'b0), .dmem_access_fault_Q102H(data_fault),
         .dmem_pte_access_fault_Q102H(pte_fault), .dmem_pte_check_addr_Q102H(pte_address),
         .dmem_rd_data_Q105H(response_Q105H ^ rdata_flip), .imem_ready_Q101H(1'b1), .dmem_ready_Q102H(data_ready),
-        .dmem_busy_Q102H(1'b0), .mem_hold_Q105H(1'b0), .dmem_pte_retry_Q105H(1'b0),
+        .dmem_busy_Q102H(1'b0), .mem_hold_Q105H(1'b0), .dmem_pte_retry_Q105H(1'b0), .dmem_retry_Q103H(1'b0),
         .imem_word_addr_Q100H(iaddr), .imem_rd_en_Q100H(rd), .imem_lookup_Q100H(unused_ilookup),
         .dmem_lookup_Q102H(data_lookup), .dmem_lookup_write_Q102H(unused_dwrite),
         .dmem_lookup_pte_Q102H(unused_dpte), .dmem_lookup_atomic_Q102H(unused_datomic),

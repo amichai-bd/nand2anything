@@ -36,6 +36,7 @@ module n2d_de2_115
     logic init_done, halt_ack;
     // Instruction line traffic is read-only; its write payload is unused.
     /* verilator lint_off UNUSEDSIGNAL */
+    logic [2:0] memory_request_prefetch;
     logic [2:0] memory_request_valid, memory_request_ready, memory_request_write;
     logic [77:0] memory_request_address;
     logic [383:0] memory_request_write_data, memory_response_data;
@@ -68,8 +69,13 @@ module n2d_de2_115
 
     // Architectural observation ports are simulation/debug monitors, not pins.
     /* verilator lint_off PINCONNECTEMPTY */
-    // The whole debug link runs at the 3 Mbaud load rate (io/MAS.md "Link rate").
-    n2d_system #(.UART_BAUD(N2D_UART_LOAD_BAUD)) u_system (
+    // The whole debug link runs at the 3 Mbaud load rate (io/MAS.md "Link
+    // rate"); two full-width 320x200 framebuffer banks fit the DE2-115 M9K
+    // budget (video/HAS.md), as does the 32 KiB four-way D-cache
+    // (memory/HAS.md).
+    n2d_system #(.UART_BAUD(N2D_UART_LOAD_BAUD),
+                 .FRAMEBUFFER_FULL_WIDTH(1'b1), .DCACHE_WAYS(4),
+                 .DCACHE_PREFETCH_LINES(2)) u_system (
         .clk_i(clk_25),
         .reset_i(system_reset),
         .uart_rx_i(UART_RX),
@@ -99,6 +105,8 @@ module n2d_de2_115
         .framebuffer_write_address_o(),
         .framebuffer_write_data_o(),
         .framebuffer_write_strobe_o(),
+        .framebuffer_front_bank_o(),
+        .framebuffer_swap_pending_o(),
         .instruction_hit_event_o(),
         .instruction_miss_event_o(),
         .data_hit_event_o(),
@@ -119,6 +127,7 @@ module n2d_de2_115
         .frame_end_o(),
         .frame_sequence_o(),
         .memory_request_valid_o(memory_request_valid),
+        .memory_request_prefetch_o(memory_request_prefetch),
         .memory_request_ready_i(memory_request_ready),
         .memory_request_write_o(memory_request_write),
         .memory_request_address_o(memory_request_address),
@@ -132,6 +141,7 @@ module n2d_de2_115
     n2d_memory_controller u_memory (
         .clk_i(clk_25), .reset_i(reset),
         .instruction_request_valid_i(memory_request_valid[0]),
+        .data_request_prefetch_i(memory_request_prefetch[1]),
         .instruction_request_ready_o(memory_request_ready[0]),
         .instruction_request_address_i(memory_request_address[0 +: 26]),
         .instruction_response_valid_o(memory_response_valid[0]),

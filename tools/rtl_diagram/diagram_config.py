@@ -29,6 +29,7 @@ KINDS = ("simulation", "synthesis")
 STUB_FILES = {
     "altpll": "tools/rtl_diagram/stubs/altpll_opaque.sv",
     "altsyncram": "tools/rtl_diagram/stubs/altsyncram_opaque.sv",
+    "sld_virtual_jtag": "tools/rtl_diagram/stubs/sld_virtual_jtag_opaque.sv",
 }
 
 

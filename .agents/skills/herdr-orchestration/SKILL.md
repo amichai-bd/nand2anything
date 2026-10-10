@@ -46,8 +46,8 @@ Do not place two independently writing crewmates in the same git worktree.
 
 Use the active-crewmate ceiling in `AGENTS.md` (ten, excluding the firstmate).
 Count authors, reviewers and babysitters across the orchestration tree; a
-different harness does not create an additional crew allowance. Keep the
-three-open-PR limit unchanged. Crew capacity is not a compute budget: schedule
+different harness does not create an additional crew allowance. Open PRs are
+not limited. Crew capacity is not a compute budget: schedule
 compiler, simulator and native-tool slots separately. Respect each harness's
 runtime limits; the repository ceiling does not override them.
 
@@ -59,14 +59,14 @@ requires. Harness arguments follow the `--` separator:
 
 ```text
 herdr agent start <crewmate-name> --kind codex --pane <pane-id> --timeout 30000 -- --yolo
-herdr agent start <crewmate-name> --kind claude --pane <pane-id> --timeout 30000 -- --model claude-fable-5-1 --permission-mode auto
+herdr agent start <crewmate-name> --kind claude --pane <pane-id> --timeout 30000 -- --model claude-opus-5-5 --permission-mode auto
 ```
 
 The flags are harness-specific and not interchangeable:
 
 - Codex: `--yolo` skips approval and sandbox prompts. It is a hidden alias that
   `codex --help` does not list; the installed binary accepts it.
-- Claude Code: `--model claude-fable-5-1` pins Fable 5.1 and
+- Claude Code: `--model claude-opus-5-5` pins Opus 5.5 and
   `--permission-mode auto` enables auto mode. Literal `--yolo` is **not** a
   Claude Code option; `claude --yolo` fails with
   `error: unknown option '--yolo'` and no session starts.
@@ -81,7 +81,7 @@ installed binaries accept the flags without starting a session:
 
 ```text
 codex --version && codex --yolo --version
-claude --version && claude --permission-mode auto --model claude-fable-5-1 --version
+claude --version && claude --permission-mode auto --model claude-opus-5-5 --version
 claude --yolo </dev/null
 ```
 
@@ -92,9 +92,15 @@ with `unknown option '--yolo'` to confirm the boundary. Verified baseline:
 Herdr 0.8.2, Codex CLI 0.159.3, Claude Code 2.1.287.
 
 After launch, read the rendered session before sending work. A Codex pane shows
-`permissions: YOLO mode`; a Claude pane header names `Fable 5.1` and its
+`permissions: YOLO mode`; a Claude pane header names `Opus 5.5` and its
 footer shows `auto mode on`. If either is missing, stop the session and relaunch
 with the correct arguments rather than prompting through approvals.
+
+A shell alias can silently add arguments: the board host's shell aliases
+`claude` to add `--dangerously-skip-permissions`, which replaces auto mode.
+Launch Claude crewmates from a pane where `claude` is not aliased (check with
+`type claude`; run `unalias claude` in that pane first), then re-check the
+footer for `auto mode on`.
 
 ```text
 herdr agent read <crewmate-name> --source visible
@@ -137,6 +143,32 @@ To pair a Claude Code author with an adjacent monitor-only Codex babysitter
 that keeps the author moving through routine in-scope prompts, follow
 `../herdr-babysit/SKILL.md`. It builds on the launch and communication
 commands above and adds the babysitter's decision boundary and handoff.
+
+## Multiple machines
+
+Herdr 0.9.3 reaches every saved SSH machine, so one firstmate can observe and
+direct agents on any of them. A machine's label comes from `herdr machine
+list`. Any command takes `--machine <label>` to run there:
+
+```text
+herdr machine list
+herdr machine status
+herdr --machine <label> agent list
+herdr --machine <label> agent read <agent-name> --source visible
+herdr --machine <label> agent prompt <agent-name> '<task>'
+```
+
+Address remote agents by name: pane IDs change as the remote layout changes.
+Reading is always safe. Before prompting another machine's agent, check that
+it is not mid-task for its own firstmate. Each machine keeps its own clone,
+worktrees, `workdir/` and host locks; GitHub branches, PRs and issues are the
+only state they share. Route work by the host roles in the
+[host setup BKM](../../../wiki/bkm/bkm_host.md#scope): compute to the build
+host, and physical actions to an agent on the board host. Prefer heavy Quartus
+synthesis, fitting and timing analysis on WSL2; transfer the SOF with verified
+source/input/tool identity and timing/warning evidence for Omarchy programming.
+Smaller simulations and useful Quartus builds on Omarchy remain allowed;
+preserve an already progressing fit rather than restarting it solely to move.
 
 ## Close safely
 

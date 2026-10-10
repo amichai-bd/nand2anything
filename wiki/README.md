@@ -7,6 +7,10 @@ implementation details.
 
 Start with the canonical indexes:
 
+- [Lavish phone access](tools/lavish/SPEC.md) serves the
+  [n2l field guide](presentations/n2l-explorer.html) privately through Tailscale,
+  with explicit session ownership and optional feedback listening.
+
 - [Presentations](presentations/README.md) includes the
   [nand2linux UART presentation](presentations/uart-tour.html), covering
   host software, FPGA routing, the five operating modes and file transfers.
@@ -32,7 +36,8 @@ Start with the canonical indexes:
   verification milestones.
 - [nand2linux architecture](src/nand2linux) defines the single `n2l_`
   RV32IMA Linux implementation (12.5 MHz DE10-Lite board profile), its
-  composition and verification.
+  composition and verification. Per-commit IPC/FPS history:
+  [interactive n2l performance dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/).
 - [nand2fabric architecture](src/nand2fabric/README.md) owns the RISC-V
   processor/router mesh destination and unresolved distributed-demo choices;
   shared common composition is infrastructure, not mesh delivery.

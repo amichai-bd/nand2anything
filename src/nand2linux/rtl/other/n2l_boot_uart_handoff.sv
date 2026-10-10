@@ -3,10 +3,15 @@
 // Cold-boot UART ownership transition. The PHY runs at exact 2 Mbaud from
 // reset. I requests the fixed eight-byte identification; B requests one b
 // acknowledgment. The engine owns the link only after that acknowledgment
-// drains and 250 clocks of RX/TX quiet (four 2-Mbaud characters). The host
+// drains and four 2-Mbaud characters of RX/TX quiet (10 x EXACT_2M_QUARTERS
+// clocks: 250 at 12.5 MHz, 500 at 25 MHz). The host
 // waits at least that guard before M. Any pre-handoff framing error or
 // unexpected byte, including a byte at another rate, requires cold reset.
-module n2l_boot_uart_handoff (
+module n2l_boot_uart_handoff #(
+    // Quarter-clocks per exact 2 Mbaud bit (n2l_uart_phy): 25 at 12.5 MHz,
+    // 50 at 25 MHz; the PHY runs bit_clks = EXACT_2M_QUARTERS / 4
+    parameter int EXACT_2M_QUARTERS = 25
+) (
     input  logic        clk,
     input  logic        rst,
     input  logic        rx_valid,
@@ -25,12 +30,11 @@ module n2l_boot_uart_handoff (
     output logic        high_rate,
     output logic        fault
 );
-    typedef enum logic [2:0] {
-        WAIT_I, SEND_ID, WAIT_B, SEND_ACK, WAIT_DRAIN, FAST, FAILED
-    } t_state;
-    t_state state_Q1H, state_next;
+    import n2l_boot_types_pkg::*;
+    t_boot_uart_handoff_state state_Q1H, state_next;
     logic [2:0] id_index_Q1H, id_index_next;
-    logic [8:0] quiet_Q1H, quiet_next;
+    localparam int QUIET_2M = 10 * EXACT_2M_QUARTERS;
+    logic [11:0] quiet_Q1H, quiet_next;
     logic [7:0] id_byte;
 
     always_comb begin
@@ -48,7 +52,7 @@ module n2l_boot_uart_handoff (
 
     assign high_rate = state_Q1H == FAST;
     assign fault = state_Q1H == FAILED;
-    assign phy_bit_clks = 20'd6;
+    assign phy_bit_clks = 20'(EXACT_2M_QUARTERS / 4);
     assign engine_rx_valid = high_rate && rx_valid;
     assign engine_tx_ready = high_rate && tx_ready;
     assign phy_tx_valid = (state_Q1H == SEND_ID || state_Q1H == SEND_ACK) ||
@@ -93,8 +97,8 @@ module n2l_boot_uart_handoff (
                 WAIT_DRAIN: begin
                     if (rx_valid) state_next = FAILED;
                     else if (!tx_drained || !rx_idle) quiet_next = '0;
-                    else if (quiet_Q1H == 9'd250) state_next = FAST;
-                    else quiet_next = quiet_Q1H + 9'd1;
+                    else if (quiet_Q1H == 12'(QUIET_2M)) state_next = FAST;
+                    else quiet_next = quiet_Q1H + 12'd1;
                 end
                 FAST: state_next = FAST;
                 default: state_next = FAILED;
@@ -105,6 +109,8 @@ module n2l_boot_uart_handoff (
     `N2A_DFF_RST(id_index_Q1H, id_index_next, clk, rst)
     `N2A_DFF_RST(quiet_Q1H, quiet_next, clk, rst)
 
+    `N2A_ASSERT_PARAM(g_boot_handoff_quiet, (EXACT_2M_QUARTERS >= 8) && (QUIET_2M < 4096),
+                      "n2l_boot_uart_handoff: the quiet guard must fit its 12-bit counter")
     `N2A_ASSERT_ERROR_NEVER(boot_handoff_no_engine_before_fast, clk, rst,
         !high_rate && (engine_rx_valid || engine_tx_ready))
     `N2A_ASSERT_ERROR_NEVER(boot_handoff_no_tx_after_fault, clk, rst,

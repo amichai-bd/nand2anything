@@ -1733,14 +1733,14 @@ class ConsoleAppTests(unittest.TestCase):
             built.append(Path(out)); boot_dir(Path(out).name, current); step.note('fake build'); return Path(out)
         def fake_synth(step, *, boot_dir='', quartus_bin=None, **kw):
             synth_calls.append(boot_dir)
-            return {'sof': str(self.root / 'n2l_de10_lite.sof'), 'seconds': 1.5, 'warnings': 3}
+            return {'sof': str(self.root / 'n2l_de2_115.sof'), 'seconds': 1.5, 'warnings': 3}
         async def settle(app, pilot):
             await until(pilot, lambda: app.step is None, 'the background step to finish', lambda: app.step)
         async def scenario():
             controller = Controller(port='COM9', output=str(self.root / 'out'))
             workbench = Workbench(self.root)
             settings_root = self.root / 'settings-stale'; (settings_root / 'workdir').mkdir(parents=True)
-            no_sof = {'path': None, 'stale': None, 'detail': 'no n2l_de10_lite.sof found below workdir/ — Synthesize'}
+            no_sof = {'path': None, 'stale': None, 'detail': 'no n2l_de2_115.sof found below workdir/ — Synthesize'}
             with patch.object(app_module.setup, 'ROOT', settings_root), patch.object(q, 'build_boot_dir', side_effect=fake_build), \
                  patch.object(q, 'synthesize', side_effect=fake_synth), patch.object(q, 'sof_status', return_value=no_sof):
                 app = app_module.build_app(controller, workbench)
@@ -1749,7 +1749,7 @@ class ConsoleAppTests(unittest.TestCase):
                     await until(pilot, lambda: app._mounted_ok, 'the app to mount')
                     def configure(directory):
                         app.settings_done(dict(app_module.setup.DEFAULTS, transport='Direct serial (/dev/tty...)', port='COM9',
-                                               host_directory=str(self.root), boot_dir=str(directory), board='de10_lite'), False)
+                                               host_directory=str(self.root), boot_dir=str(directory), board='de2_115'), False)
                         app._settings_cache = (0.0, {}); app._sof_checked = 0.0          # drop the 2 s / 5 s caches
                     boot_name = lambda: (app._boot or {}).get('name')
                     configure(stale_dir)
@@ -1794,7 +1794,7 @@ class ConsoleAppTests(unittest.TestCase):
         self.assertTrue((new / 'boot_loader.bin').is_file() and (stale_dir / 'manifest.json').is_file())
         self.assertEqual(synth_calls, [str(new), str(fresh_dir)])                              # synthesized from the new dir, then the fresh one
         self.assertEqual(saved['boot_dir'], str(new))                                            # the setting moved through the settings writer
-        self.assertTrue(recorded and recorded['ok']); self.assertIn('n2l_de10_lite.sof built in 1.5 s', recorded['detail'])
+        self.assertTrue(recorded and recorded['ok']); self.assertIn('n2l_de2_115.sof built in 1.5 s', recorded['detail'])
         self.assertEqual((after_boot.get('name'), after_boot.get('stale'), after_screen), (new.name, [], 'Screen'))
         self.assertEqual((fresh_label, fresh_screen), ('Synthesize', 'Screen'))              # fresh: no dialog, plain Synthesize
         after = (real_settings.exists(), real_settings.stat().st_mtime_ns if real_settings.exists() else None)
@@ -1953,7 +1953,7 @@ class ConsoleAppTests(unittest.TestCase):
         from src.nand2linux.tools import n2l_console_doctor_cli as cli
         owners = self.root / 'workdir/n2l-console-owners'
         owners.mkdir(parents=True)
-        sof = {'path': str(self.root / 'n2l_de10_lite.sof'), 'name': 'n2l_de10_lite.sof', 'mtime': 1.0, 'sha256': 'ab' * 32,
+        sof = {'path': str(self.root / 'n2l_de2_115.sof'), 'name': 'n2l_de2_115.sof', 'mtime': 1.0, 'sha256': 'ab' * 32,
                'stale': True, 'detail': 'STALE: 1 of 3 recorded sources changed'}
         calls = []
         def synthesize(step, boot_dir='', quartus_bin='', **board):
@@ -1977,7 +1977,7 @@ class ConsoleAppTests(unittest.TestCase):
                  patch.object(cli.Env, '_windows', lambda self, *a, **k: {}), \
                  patch.object(q, 'sof_status', lambda *a, **k: dict(sof)), \
                  patch.object(q, 'boot_dir_status', lambda *a, **k: {'path': '', 'stale': False, 'detail': ''}), \
-                 patch.object(q, 'detect_fpga', lambda *a, **k: {'cable': 'USB-Blaster [1-1]', 'device': '10M50DA', 'idcode': '0x031050DD'}), \
+                 patch.object(q, 'detect_fpga', lambda *a, **k: {'cable': 'USB-Blaster [1-1]', 'device': 'EP4CE115', 'idcode': '0x020F70DD'}), \
                  patch.object(q, 'synthesize', synthesize), patch.object(q, 'program', program), \
                  patch('subprocess.run', no_spawn):
                 async with app.run_test(size=(120, 40)) as pilot:

@@ -32,7 +32,7 @@ ACTIONS = {
     'probe-payload': ('probe', 'Check the production Linux payload against console_dma.json'),
     'release-native': ('software', 'Move the proven-stale native owner record to workdir/console/doctor/<stamp>/retired-native-owner/'),
     'detect': ('probe', 'Detect the USB-Blaster (jtagconfig, ~2 s)'),
-    'synth': ('board', 'Re-synthesize the SOF (Quartus; DE10-Lite minutes, DE2-115 ~45-60 min)'),
+    'synth': ('board', 'Re-synthesize the SOF (Quartus; DE2-115 ~45-60 min)'),
     'disconnect': ('software', 'Disconnect the UART before programming'),
     'program': ('board', 'Program the SOF over the USB-Blaster (~40 s); this resets the CPU, so Linux is loaded again afterwards'),
     'connect': ('software', 'Connect & sync'),

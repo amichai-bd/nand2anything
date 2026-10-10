@@ -11,7 +11,7 @@ three groups. No second product implementation exists under `rtl/`.
 | --- | --- | --- |
 | `rtl/core/` | CPU pipeline, decode, execute, register file, M unit, CSR/privilege, core control, and the core package. | `n2l_{pkg,cpu,ctrl,dec,exe,if,wb,csr,regfile,muldiv}.sv` |
 | `rtl/ls/` | All load/store logic: memory-access stage, atomics, MMU, TLB, caches, memory controller, boot DMA into SDRAM and SDRAM controller/packages. | `n2l_{ma,atomic,mmu,tlb,icache,icache_tq,dcache,dcache_tq,dcache_tq_entry,cache_array,cache_pipe,cache_pipe_wrap,cache_pkg,cache_top,mem_ctrl,sdram_ctrl,sdram_pkg,boot_sdram_mux}.sv` and the `n2l_boot_dma_*.sv` engine, checker and package files |
-| `rtl/other/` | Peripherals, boot ROM, SoC interconnect/address decode, board integration and other compositions without a clearer owner. | `n2l_{soc,bus,clint,plic,uart16550,uart_phy,uart_mux,hostbridge,hostbridge_pkg,hostwin,jtag_keyboard,jtag_virtual,vga,vga_engine,vga_ram,vga_sync_gen,ps2,boot_rom,boot_uart_handoff,boot_dma_board,reset_sync,warm_reset,de10_lite,de10_pll,de2_115,de2_115_pll}.sv` (`n2l_ps2` composes the common `n2a_ps2_rx`; `n2l_uart_mux`/`n2l_hostbridge` are the UART host bridge and `n2l_hostwin` its shared window and mailbox) |
+| `rtl/other/` | Peripherals, boot ROM, SoC interconnect/address decode, board integration and other compositions without a clearer owner. | `n2l_{soc,bus,clint,plic,uart16550,uart_phy,uart_mux,hostbridge,hostbridge_pkg,hostwin,jtag_keyboard,jtag_virtual,vga,vga_engine,vga_ram,vga_sync_gen,ps2,boot_rom,boot_uart_handoff,boot_dma_board,reset_sync,warm_reset,de2_115,de2_115_pll}.sv` (`n2l_ps2` composes the common `n2a_ps2_rx`; `n2l_uart_mux`/`n2l_hostbridge` are the UART host bridge and `n2l_hostwin` its shared window and mailbox) |
 
 The memory-access stage and atomic unit are load/store logic and therefore
 `ls`; adapters and buses that carry only memory traffic sit beside the memory
@@ -69,7 +69,7 @@ conditional, or an ordinary `wire`, with the exceptions listed below.
   register state arrive as explicit arguments; word indexes and IIR codes are
   package parameters.
 - **Nets.** Ordinary signals are `logic`. The only resolved bidirectional net
-  is the SDRAM data bus `DRAM_DQ` (`n2l_de10_lite`, `n2l_de2_115`, `n2l_soc`,
+  is the SDRAM data bus `DRAM_DQ` (`n2l_de2_115`, `n2l_soc`,
   `n2l_sdram_ctrl`) and its DV counterparts (`n2l_sdram_model.dq`, loader
   fixture `dram_dq`), declared `tri` and listed in the common checker's
   resolved-net inventory.
@@ -82,10 +82,12 @@ conditional, or an ordinary `wire`, with the exceptions listed below.
 
 ### Board clock backend
 
-The DE10-Lite board uses `n2l_de10_pll` and the DE2-115 board `n2l_de2_115_pll`:
-12.5 MHz SoC/SDRAM and 25 MHz VGA, with the
-specified 200 MHz UART reference parameter. Simulation targets keep their
-explicit 25 MHz contracts. The public `n2l_reset_sync` qualification proves
+The DE2-115 board, the only nand2linux board, uses `n2l_de2_115_pll`: CPU/MC/caches/peripherals
+25 MHz, SDRAM controller/IO 100 MHz and device 100 MHz nominally -3 ns relative
+to the controller, with 25 MHz VGA and the specified 200 MHz UART reference
+parameter. The [platform HAS](platform/HAS.md) and
+[DE2-115 clock table](fpga/DE2-115.md#board-facts) own these domains.
+Simulation targets explicitly select the fast or legacy clock profile. The public `n2l_reset_sync` qualification proves
 digital asynchronous assertion/two-edge release, not analog PLL or physical
 reset behavior.
 

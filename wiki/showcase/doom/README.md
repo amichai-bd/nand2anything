@@ -1,5 +1,13 @@
 # Doom: physical display evidence
 
+The [fresh DE2-115 gallery, 2026-10-08](2026-10-08/README.md) contains three
+independently verified memory-readback samples from source `206b4f7`.
+The historical DE10-Lite set below remains unchanged, including its attribution
+and existing README references. Each set is below 256 KiB; together their eight
+PNG/GIF files total 324,257 bytes under the finite
+[384 KiB memory-readback exception](../../bkm/bkm_devops.md#output-and-evidence).
+The webcam photograph retains its separate 256 KiB bound.
+
 ## UART framebuffer samples
 
 These three images were read from the running DE10-Lite on 2026-09-18 using

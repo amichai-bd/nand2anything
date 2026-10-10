@@ -4,8 +4,11 @@
 // one burst of eight x16 beats (mode register: burst length eight,
 // sequential, CAS latency two). Each bank keeps its last row open: a row hit
 // issues READ/WRITE directly, a row miss precharges only that bank and then
-// activates, and refresh precharges all banks first. Every command-to-command
-// constraint uses at least two clocks (80 ns). The byte-address map is row
+// activates, and refresh precharges all banks first. Command spacing follows
+// the IS42S16320D-7 minimums in whole 40 ns clocks (memory MAS): PRECHARGE to
+// ACTIVE (tRP 15 ns), ACTIVE to READ/WRITE (tRCD 15 ns) and precharge-all to
+// REFRESH are one clock; REFRESH to the next ACTIVE (tRFC 60 ns) and ACTIVE to
+// ACTIVE of a bank (tRC 60 ns) are at least two. The byte-address map is row
 // [25:13], x16 column [10:1] and bank [12:11] XOR [14:13]: neighbouring 2 KB
 // regions use different banks, and a cache victim and its refill (same set,
 // different tag) usually do too, so both rows can stay open.
@@ -42,9 +45,8 @@ module n2d_sdram_controller #(
     typedef enum logic [4:0] {
         ST_POWERUP, ST_INIT_PRE, ST_INIT_PRE_WAIT, ST_INIT_REF1,
         ST_INIT_REF1_WAIT, ST_INIT_REF2, ST_INIT_REF2_WAIT, ST_INIT_MRS,
-        ST_INIT_MRS_WAIT, ST_IDLE, ST_PRECHARGE, ST_PRECHARGE_WAIT,
-        ST_ACTIVE, ST_ACTIVE_WAIT, ST_READ, ST_READ_CAPTURE,
-        ST_WRITE, ST_PRECHARGE_ALL, ST_PRECHARGE_ALL_WAIT, ST_REFRESH
+        ST_INIT_MRS_WAIT, ST_IDLE, ST_PRECHARGE, ST_ACTIVE, ST_READ,
+        ST_READ_CAPTURE, ST_WRITE, ST_PRECHARGE_ALL, ST_REFRESH
     } state_t;
     // Controller state, open-row table, captured request and registered
     // read data/response/init outputs. read_data is both the DQ capture
@@ -194,19 +196,17 @@ module n2d_sdram_controller #(
                     end
                 end
             end
-            // Row miss: close this bank, then tRP before ACTIVE.
+            // Row miss: close this bank; ACTIVE on the next clock meets tRP.
             ST_PRECHARGE: begin
                 regs_d.open[bank] = 1'b0;
-                regs_d.state = ST_PRECHARGE_WAIT;
+                regs_d.state = ST_ACTIVE;
             end
-            ST_PRECHARGE_WAIT: regs_d.state = ST_ACTIVE;
+            // The column command on the next clock meets tRCD.
             ST_ACTIVE: begin
                 regs_d.open[bank] = 1'b1;
                 regs_d.open_row[bank] = row;
-                regs_d.state = ST_ACTIVE_WAIT;
+                regs_d.state = regs_q.write ? ST_WRITE : ST_READ;
             end
-            // tRCD: one idle clock between ACTIVE and the column command.
-            ST_ACTIVE_WAIT: regs_d.state = regs_q.write ? ST_WRITE : ST_READ;
             // READ launches after controller edge C0; the inverted device
             // clock registers it at C0+20 ns. CL2 beat zero is driven
             // after C0+60 ns+tAC and captured at C0+80 ns.
@@ -220,7 +220,8 @@ module n2d_sdram_controller #(
                 end
             end
             // The final beat is written at the edge that leaves this state;
-            // IDLE then guarantees two clocks of tWR before any precharge.
+            // IDLE then leaves at least two clocks before any precharge (tWR
+            // needs one).
             ST_WRITE: begin
                 regs_d.beat = regs_q.beat + 1'b1;
                 if (regs_q.beat == 3'd7) begin
@@ -228,12 +229,13 @@ module n2d_sdram_controller #(
                     regs_d.state = ST_IDLE;
                 end
             end
+            // REFRESH on the next clock meets tRP.
             ST_PRECHARGE_ALL: begin
                 regs_d.open = '0;
-                regs_d.state = ST_PRECHARGE_ALL_WAIT;
+                regs_d.state = ST_REFRESH;
             end
-            ST_PRECHARGE_ALL_WAIT: regs_d.state = ST_REFRESH;
-            // IDLE follows, so the next command is at least two clocks later.
+            // IDLE follows, so the next ACTIVE is at least two clocks later
+            // (tRFC).
             ST_REFRESH: begin regs_d.refresh = '0; regs_d.state = ST_IDLE; end
             default: begin regs_d.state = ST_POWERUP; regs_d.init_done = 1'b0; end
         endcase
@@ -253,7 +255,7 @@ module n2d_sdram_controller #(
         (request_valid_i && $stable({request_write_i, request_address_i,
                                     request_write_data_i, request_byte_enable_i})))
     // The worst in-flight line (row-miss read), IDLE and precharge-all put
-    // the REFRESH command in the seventeenth clock after acceptance.
-    `N2A_ASSERT_INITIAL(REFRESH_RESERVE_CYCLES >= 17)
+    // the REFRESH command in the fourteenth clock after acceptance.
+    `N2A_ASSERT_INITIAL(REFRESH_RESERVE_CYCLES >= 14)
     `N2A_ASSERT_INITIAL(REFRESH_CYCLES > REFRESH_RESERVE_CYCLES)
 endmodule

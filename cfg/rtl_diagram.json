@@ -67,6 +67,114 @@
             "target": "n2m_timebase"
           },
           "top": "n2m_timebase"
+        },
+        "video": {
+          "kind": "simulation",
+          "summary": "PPU product module elaborated alone from the n2m_ppu target sources: LCD registers, raster timing, window, objects, tile renderer and mixer.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_ppu"
+          },
+          "top": "n2m_ppu"
+        },
+        "memory-map": {
+          "kind": "simulation",
+          "summary": "Game Boy memory map responder from the n2m_memory target: decode, the five inferred stores, IE register and the peripheral port.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_memory"
+          },
+          "top": "n2m_memory"
+        },
+        "dma": {
+          "kind": "simulation",
+          "summary": "OAM DMA product module elaborated alone from the n2m_dma target sources: register, transfer engine and CPU bus gate.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_dma"
+          },
+          "top": "n2m_dma"
+        },
+        "system": {
+          "kind": "simulation",
+          "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing (the SDRAM backing is the other generate branch), UART cartridge loader on the common byte PHY, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store, VGA scanout on the common raster timing and RAM, and the frame snapshot reader the loader reads through).",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_system"
+          },
+          "top": "n2m_system"
+        },
+        "timer": {
+          "kind": "simulation",
+          "summary": "Game Boy timer registers DIV/TIMA/TMA/TAC from the n2m_timer target, elaborated alone.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_timer"
+          },
+          "top": "n2m_timer"
+        },
+        "interrupts": {
+          "kind": "simulation",
+          "summary": "Interrupt-flag register IF from the n2m_interrupts target, elaborated alone.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_interrupts"
+          },
+          "top": "n2m_interrupts"
+        },
+        "joypad": {
+          "kind": "simulation",
+          "summary": "Game Boy joypad register P1 from the n2m_joypad target, elaborated alone.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_joypad"
+          },
+          "top": "n2m_joypad"
+        },
+        "serial": {
+          "kind": "simulation",
+          "summary": "Game Boy serial port SB/SC from the n2m_serial target, elaborated alone.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_serial"
+          },
+          "top": "n2m_serial"
+        },
+        "cartridge": {
+          "kind": "simulation",
+          "summary": "Cartridge mapper product module elaborated alone from the n2m_cartridge target sources: header-selected ROM-only/MBC1 translation on the memory cartridge port and the backing port.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_cartridge"
+          },
+          "top": "n2m_cartridge"
+        },
+        "display": {
+          "kind": "simulation",
+          "summary": "Display tier elaborated alone from the n2m_display target: the frame bridge with the snapshot pin and frame IDs, the three-bank frame store on the common simple-dual-port RAM, the VGA scanout on the common raster timing and the snapshot byte reader sharing the store's read port.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_display"
+          },
+          "top": "n2m_display"
+        },
+        "storage": {
+          "kind": "simulation",
+          "summary": "SDRAM cartridge backing elaborated alone from the n2m_sdram_backing target sources (the fixture and device model in that target are not the top): the two-port adapter around the adapted MIT SDRAM controller and its package.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_sdram_backing"
+          },
+          "top": "n2m_sdram_backing"
+        },
+        "uart": {
+          "kind": "simulation",
+          "summary": "UART cartridge loader elaborated alone from the n2m_uart_loader target sources (the fixture in that target is not the top): frame parser, commit and response sequencer over the common UART byte PHYs with the payload buffer on the project dual-port RAM, and the snapshot command path to the display.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_uart_loader"
+          },
+          "top": "n2m_uart_loader"
         }
       }
     },
@@ -96,7 +204,7 @@
         },
         "de10-lite-synthesis": {
           "kind": "synthesis",
-          "summary": "DE10-Lite board top from the Quartus source list in n2d_quartus.json with the SYNTHESIS=1 macro the Quartus generator (src/nand2doom/tools/quartus.py) sets, plus any VERILOG_MACRO of the settings fragment. Intended for the integrated closure whose list selects the Intel clock and memory backends; altpll and altsyncram are declared opaque boundaries and the build fails if either is not actually instantiated.",
+          "summary": "DE10-Lite board top from the Quartus source list in n2d_quartus.json with the SYNTHESIS=1 macro the Quartus generator (src/nand2doom/tools/quartus.py) sets, plus any VERILOG_MACRO of the settings fragment. Intended for the integrated closure whose list selects the Intel clock and memory backends and the board-only Virtual JTAG endpoint; altpll, altsyncram and sld_virtual_jtag are declared opaque boundaries and the build fails if any is not actually instantiated.",
           "sources": {
             "json": "src/nand2doom/cfg/n2d_quartus.json",
             "key": "sources"
@@ -104,7 +212,8 @@
           "top": "n2d_de10_lite",
           "opaque_modules": [
             "altpll",
-            "altsyncram"
+            "altsyncram",
+            "sld_virtual_jtag"
           ],
           "defines": [
             "SYNTHESIS=1"
@@ -155,13 +264,13 @@
           "top": "n2l_loader_fixture",
           "timeout_seconds": 30
         },
-        "de10-lite-synthesis": {
+        "de2-115-synthesis": {
           "kind": "synthesis",
-          "summary": "Canonical DE10-Lite top from the checked-in Quartus source list and VERILOG_MACRO defines (N2A_DISABLE_ASSERTIONS). Intel clock and memory backends expose altpll and altsyncram as opaque boundaries, never simulated vendor internals. The older base-platform fit acceptance contract expects 27 altsyncram instances; the shared host window adds four more. Actual elaborated boundary counts are recorded by the frontend and do not establish a new fit acceptance.",
+          "summary": "The DE2-115 board top, the only nand2linux board, from the checked-in Quartus source list and VERILOG_MACRO defines (N2A_DISABLE_ASSERTIONS). Intel clock and memory backends expose altpll and altsyncram as opaque boundaries, never simulated vendor internals. Actual elaborated boundary counts are recorded by the frontend and do not establish fit acceptance.",
           "sources": {
-            "qsf": "src/nand2linux/fpga/n2l_de10_lite.qsf"
+            "qsf": "src/nand2linux/fpga/n2l_de2_115.qsf"
           },
-          "top": "n2l_de10_lite",
+          "top": "n2l_de2_115",
           "timeout_seconds": 30,
           "opaque_modules": [
             "altpll",

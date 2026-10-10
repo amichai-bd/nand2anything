@@ -1,8 +1,11 @@
 // G2 passive observation adapter: unchanged canonical halt/SDRAM composition.
 // Hierarchy names are source-checked. No forces, state injection or product hooks.
 module n2l_g2_composed_fixture #(
-    // Cache geometry under test, forwarded to the halt fixture's SoC
-    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+    // Per-side cache geometry under test, forwarded to the halt fixture's SoC
+    parameter int ICACHE_SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
+    parameter int ICACHE_WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH,
+    parameter int DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
+    parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH
 ) (
     output logic clk,
     input logic rst, halt, rx_valid,
@@ -25,6 +28,7 @@ module n2l_g2_composed_fixture #(
     output logic redirect, data_busy, reservation_clear,
     output logic [31:0] execute_pc, slot_pc, request_address, request_data,
     output logic [3:0] request_mask,
+    output logic device_wait,  // a Q103H device access waits behind an unresolved RAM access (#304)
     output logic core_accept, core_write, uart_read, uart_pop, uart_push, uart_resident,
     output logic [7:0] uart_push_byte, uart_head_byte,
     output logic [31:0] core_address, core_data,
@@ -33,21 +37,24 @@ module n2l_g2_composed_fixture #(
     output logic ma2_valid, wb_valid, trap_accept,
     output logic fetch_accept, decode_valid,
     output logic [31:0] fetch_pc, decode_pc,
-    output logic [3:0] ibuffer_valid,
-    output logic [111:0] ibuffer_lines,
+    output logic [n2l_cache_pkg::FETCH_RETAINED_LINES-1:0] ibuffer_valid,
+    output logic [28*n2l_cache_pkg::FETCH_RETAINED_LINES-1:0] ibuffer_lines,
     output logic fetch_translation_ready, fetch_translation_page_fault,
     output logic instruction_lookup, instruction_read, instruction_invalidate,
-    output logic probe_valid, probe_accepted, probe_response, probe_hit,
-    output logic [27:0] probe_line,
-    output logic [127:0] probe_data,
+    output logic ic_cancel, ic_accept_ahead,
+    output logic [27:0] ic_cancel_line,
     output logic ic_accept, ic_terminal, ic_hit_terminal, ic_drained, ic_owners_drained,
     output logic ic_buffer_write, ic_array_write, ic_far_request, dc_writeback,
     output logic ic_invalidating, ic_clear_tags,
     output logic [27:0] ic_accept_line, ic_terminal_line, ic_hit_line, ic_far_line, dc_writeback_line,
     output logic [2:0] ic_accept_tag,
-    output logic [CACHE_SET_ADRS_WIDTH+1:0] ic_array_address,
+    output logic [ICACHE_SET_ADRS_WIDTH+ICACHE_WAY_WIDTH-1:0] ic_array_address,
     output logic [127:0] ic_array_data,
-    output logic [7:0] cache_set_bits
+    output logic dc_fill_accept, dc_fill_return, dc_drained, mc_drained,
+    output logic [2:0] dc_fill_id, dc_return_id,
+    output logic [27:0] dc_fill_line,
+    // The I-cache geometry, for the array-address oracle
+    output logic [7:0] ic_set_bits, ic_way_bits
 );
     timeunit 1ns;
     timeprecision 1ps;
@@ -81,8 +88,8 @@ module n2l_g2_composed_fixture #(
     logic unused_warm_busy;
     logic unused_warm_failed;
     logic unused_platform_ready;
-    logic [2:0] unused_warm_live;
-    logic [2:0] unused_warm_accept_live;
+    logic [3:0] unused_warm_live;
+    logic [3:0] unused_warm_accept_live;
     int unused_warm_accept_count;
     int unused_warm_accept_writes;
     logic unused_warm_first_seen;
@@ -100,15 +107,27 @@ module n2l_g2_composed_fixture #(
     int unused_sdram_event_offset;
     logic [12:0] unused_sdram_pin_address;
     logic [1:0] unused_sdram_pin_bank;
-    logic [1:0] unused_sdram_pin_mask;
-    logic [15:0] unused_sdram_pin_data;
+    logic [3:0] unused_sdram_pin_mask;
+    logic [31:0] unused_sdram_pin_data;
     logic [2:0] unused_sdram_pin_command;
     logic unused_sdram_pin_clock;
     logic unused_sdram_pin_cke;
     logic unused_sdram_pin_cs_n;
     logic [69:0] unused_csr_observe;
-    assign cache_set_bits = 8'(CACHE_SET_ADRS_WIDTH);
-    n2l_halt_fixture #(.CACHE_SET_ADRS_WIDTH(CACHE_SET_ADRS_WIDTH)) u_platform (
+    // Passive public cache/MC handshakes for pending-store fault coverage.
+    assign dc_fill_accept = u_platform.u_n2l_soc.fill_line_req.valid && u_platform.u_n2l_soc.d_fill_ready;
+    assign dc_fill_return = u_platform.u_n2l_soc.fill_late;
+    assign dc_fill_id = u_platform.u_n2l_soc.d_fill_id;
+    assign dc_return_id = u_platform.u_n2l_soc.d_fill_return_id;
+    assign dc_fill_line = u_platform.u_n2l_soc.fill_line_req.line_addr;
+    assign dc_drained = u_platform.u_n2l_soc.dcache_drained;
+    assign mc_drained = u_platform.u_n2l_soc.mc_drained;
+    assign ic_set_bits = 8'(ICACHE_SET_ADRS_WIDTH);
+    assign ic_way_bits = 8'(ICACHE_WAY_WIDTH);
+    logic [11:0] unused_perf_events;
+    n2l_halt_fixture #(.ICACHE_SET_ADRS_WIDTH(ICACHE_SET_ADRS_WIDTH), .ICACHE_WAY_WIDTH(ICACHE_WAY_WIDTH),
+                       .DCACHE_SET_ADRS_WIDTH(DCACHE_SET_ADRS_WIDTH), .DCACHE_WAY_WIDTH(DCACHE_WAY_WIDTH)) u_platform (
+        .perf_events(unused_perf_events),
         .dv_ps2_clk (1'b1), .dv_ps2_data (1'b1),
         .clk(clk),
         .rst(rst),
@@ -205,6 +224,7 @@ module n2l_g2_composed_fixture #(
                       u_platform.u_n2l_soc.u_rv_cpu.if_ctrl.trap_redirect_Q102H;
     assign reservation_clear = u_platform.u_n2l_soc.u_rv_cpu.u_rv_ma.ctrl.dmem_wr_en_Q103H ||
                                u_platform.u_n2l_soc.u_rv_cpu.ma_ctrl_Q102H.trap_redirect_Q102H;
+    assign device_wait = u_platform.u_n2l_soc.dmem_device_wait_Q103H;
     assign core_accept = u_platform.u_n2l_soc.core2dmem_req_valid_Q103H &&
                          u_platform.u_n2l_soc.core2dmem_ready_Q103H;
     assign core_write = u_platform.u_n2l_soc.core2dmem_req_Q103H.cmd == n2l_pkg::MEM_CMD_WRITE;
@@ -232,7 +252,7 @@ module n2l_g2_composed_fixture #(
     assign decode_valid = u_platform.u_n2l_soc.u_rv_cpu.instruction_valid_Q101H;
     assign decode_pc = u_platform.u_n2l_soc.u_rv_cpu.pc_Q101H;
     assign ibuffer_valid = u_platform.u_n2l_soc.u_rv_icache.buf_valid_Q1H;
-    for (genvar i = 0; i < 4; i++) begin : gen_fetch_buffer_observation
+    for (genvar i = 0; i < n2l_cache_pkg::FETCH_RETAINED_LINES; i++) begin : gen_fetch_buffer_observation
         assign ibuffer_lines[i*28 +: 28] = u_platform.u_n2l_soc.u_rv_icache.buf_line_Q1H[i];
     end
     assign fetch_translation_ready = u_platform.u_n2l_soc.u_rv_cpu.fetch_xlate_Q100H.ready;
@@ -240,12 +260,9 @@ module n2l_g2_composed_fixture #(
     assign instruction_lookup = u_platform.u_n2l_soc.imem_lookup_Q100H;
     assign instruction_read = u_platform.u_n2l_soc.imem_rd_en_Q100H;
     assign instruction_invalidate = u_platform.u_n2l_soc.fence_i_Q102H;
-    assign probe_valid = u_platform.u_n2l_soc.iprobe_req.valid;
-    assign probe_accepted = u_platform.u_n2l_soc.iprobe_accepted;
-    assign probe_line = u_platform.u_n2l_soc.iprobe_req.line_addr;
-    assign probe_response = u_platform.u_n2l_soc.iprobe_rsp_valid;
-    assign probe_hit = u_platform.u_n2l_soc.iprobe_rsp_hit;
-    assign probe_data = u_platform.u_n2l_soc.iprobe_rsp_line;
+    assign ic_cancel = u_platform.u_n2l_soc.u_rv_icache.ahead_cancel_Q3H;
+    assign ic_cancel_line = u_platform.u_n2l_soc.u_rv_icache.iss_line_Q3H;
+    assign ic_accept_ahead = u_platform.u_n2l_soc.u_rv_icache.ahead_issue;
     assign ic_accept = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.accepted_request.valid;
     assign ic_accept_line = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.accepted_request.address[31:4];
     assign ic_accept_tag = u_platform.u_n2l_soc.u_rv_icache.u_rv_cache_top.accepted_request.tag;

@@ -9,8 +9,9 @@
 //   Q102H  n2d_dec, n2d_exe, n2d_csr, n2d_muldiv (divide)
 //          register read and forwarding, ALU, branch resolution, data
 //          request, serialized SYSTEM work
-//   Q103H  n2d_ma    data response, load align, multiply product, data trap
-//   Q104H            registered result
+//   Q103H  n2d_ma    data response, load align, data trap;
+//                    n2d_muldiv multiply operand registers
+//   Q104H            registered result; n2d_muldiv product register
 //   Q105H  n2d_wb    register write and observation
 //
 // n2d_ctrl owns every valid, stall, flush, redirect and halt decision.
@@ -18,7 +19,11 @@
 
 `include "src/common/rtl/macros.vh"
 
-module n2d_rv32im_core (
+module n2d_rv32im_core #(
+    // Fetch predictors (core/MAS.md); 0 removes either one
+    parameter int RAS_DEPTH = n2d_core_pkg::RAS_DEPTH_DEFAULT,
+    parameter int BTB_ENTRIES = n2d_core_pkg::BTB_ENTRIES_DEFAULT
+) (
     input  logic        clk_i,
     input  logic        rst_i,
     input  logic        enable_i,
@@ -96,6 +101,10 @@ module n2d_rv32im_core (
     logic        if_redirect_valid;
     logic [31:0] if_redirect_pc;
     logic        take_Q101H;
+    logic        ras_clear;
+    logic        btb_update;
+    logic        predict_redirect_Q101H;
+    logic [31:0] predict_target_Q101H;
 
     t_dec        dec_Q102H;
     logic [4:0]  rf_rs1_index;
@@ -110,6 +119,7 @@ module n2d_rv32im_core (
     logic [31:0] rs2_value_Q102H;
     logic [31:0] csr_operand_Q102H;
     logic [31:0] result_Q102H;
+    logic        taken_Q102H;
     logic        redirect_Q102H;
     logic [31:0] next_pc_Q102H;
     logic [31:0] mem_address_Q102H;
@@ -150,13 +160,17 @@ module n2d_rv32im_core (
     logic        trap_Q103H;
     logic [31:0] trap_cause_Q103H;
     t_retire     retire_Q104H;
+    t_retire     q104_Q104H;
     t_q103       q103_next;
 
     //----------------------------------------------------------
     // Q100H/Q101H fetch and instruction queue
     //----------------------------------------------------------
 
-    n2d_if u_if (
+    n2d_if #(
+        .RAS_DEPTH(RAS_DEPTH),
+        .BTB_ENTRIES(BTB_ENTRIES)
+    ) u_if (
         .clk_i(clk_i),
         .rst_i(rst_i),
         .enable_i(enable_i),
@@ -165,6 +179,11 @@ module n2d_rv32im_core (
         .redirect_valid_i(if_redirect_valid),
         .redirect_pc_i(if_redirect_pc),
         .take_i(take_Q101H),
+        .ras_clear_i(ras_clear),
+        .btb_update_i(btb_update),
+        .btb_update_slot_i(pipe_q.slot_Q102H),
+        .btb_update_taken_i(taken_Q102H),
+        .btb_update_target_i(next_pc_Q102H),
         .instruction_request_valid_o(instruction_request_valid_o),
         .instruction_request_ready_i(instruction_request_ready_i),
         .instruction_request_address_o(instruction_request_address_o),
@@ -172,6 +191,8 @@ module n2d_rv32im_core (
         .instruction_response_data_i(instruction_response_data_i),
         .instruction_response_error_i(instruction_response_error_i),
         .slot_Q101H_o(slot_Q101H),
+        .predict_redirect_Q101H_o(predict_redirect_Q101H),
+        .predict_target_Q101H_o(predict_target_Q101H),
         .fetch_owed_o(fetch_owed)
     );
 
@@ -204,7 +225,7 @@ module n2d_rv32im_core (
         .rf_rs1_data_i(rf_rs1_data),
         .rf_rs2_data_i(rf_rs2_data),
         .q103_i(pipe_q.q103),
-        .q104_i(pipe_q.q104),
+        .q104_i(q104_Q104H),
         .q105_i(pipe_q.q105),
         .csr_read_data_i(csr_read_data),
         .csr_legal_i(csr_legal),
@@ -214,6 +235,7 @@ module n2d_rv32im_core (
         .rs2_value_o(rs2_value_Q102H),
         .csr_operand_o(csr_operand_Q102H),
         .result_o(result_Q102H),
+        .taken_o(taken_Q102H),
         .redirect_o(redirect_Q102H),
         .next_pc_o(next_pc_Q102H),
         .mem_address_o(mem_address_Q102H),
@@ -290,7 +312,6 @@ module n2d_rv32im_core (
         .data_response_valid_i(data_response_valid_i),
         .data_response_read_data_i(data_response_read_data_i),
         .data_response_error_i(data_response_error_i),
-        .mul_result_i(mul_result),
         .mtvec_i(mtvec),
         .hold_Q103H_o(hold_Q103H),
         .trap_Q103H_o(trap_Q103H),
@@ -311,9 +332,11 @@ module n2d_rv32im_core (
         .resume_i(resume_i),
         .slot_Q101H_i(slot_Q101H),
         .fetch_owed_i(fetch_owed),
+        .fetch_request_stalled_i(instruction_request_valid_o && !instruction_request_ready_i),
         .slot_Q102H_i(pipe_q.slot_Q102H),
         .dec_Q102H_i(dec_Q102H),
         .exception_Q102H_i(exception_Q102H),
+        .taken_Q102H_i(taken_Q102H),
         .redirect_Q102H_i(redirect_Q102H),
         .next_pc_Q102H_i(next_pc_Q102H),
         .q103_i(pipe_q.q103),
@@ -324,12 +347,16 @@ module n2d_rv32im_core (
         .div_busy_i(div_busy),
         .div_result_valid_i(div_result_valid),
         .mtvec_i(mtvec),
+        .predict_redirect_Q101H_i(predict_redirect_Q101H),
+        .predict_target_Q101H_i(predict_target_Q101H),
         .data_request_ready_i(data_request_ready_i),
         .fetch_allow_o(fetch_allow),
         .if_flush_o(if_flush),
         .if_redirect_valid_o(if_redirect_valid),
         .if_redirect_pc_o(if_redirect_pc),
         .take_Q101H_o(take_Q101H),
+        .ras_clear_o(ras_clear),
+        .btb_update_o(btb_update),
         .advance_Q102H_o(advance_Q102H),
         .data_request_valid_o(data_request_valid_o),
         .trap_commit_Q102H_o(trap_commit_Q102H),
@@ -353,6 +380,14 @@ module n2d_rv32im_core (
     //----------------------------------------------------------
     // Stage advance
     //----------------------------------------------------------
+
+    // Q104H record with a multiply's registered product: the source of
+    // Q104H forwarding and of the Q105H record.
+    always_comb begin
+        q104_Q104H = pipe_q.q104;
+        if (pipe_q.q104.valid && pipe_q.q104.is_mul && pipe_q.q104.rd_write)
+            q104_Q104H.rd_write_data = mul_result;
+    end
 
     always_comb begin
         // Q102H to Q103H record; a trap record carries no effect.
@@ -392,7 +427,7 @@ module n2d_rv32im_core (
 
         pipe_d.q104 = retire_Q104H;
 
-        pipe_d.q105 = pipe_q.q104;
+        pipe_d.q105 = q104_Q104H;
         pipe_d.q105.order = pipe_q.order;
         if (pipe_q.q104.valid) pipe_d.order = pipe_q.order + 64'd1;
     end
@@ -434,4 +469,9 @@ module n2d_rv32im_core (
         hold_Q103H && !(pipe_q.q103.is_load || pipe_q.q103.is_store))
     `N2A_ASSERT_NEVER(pipe_q102_advance_under_q103_trap, clk_i, rst_i,
         advance_Q102H && trap_Q103H)
+    // Only a fetched JAL, conditional branch or JALR is ever predicted taken.
+    `N2A_ASSERT(pipe_prediction_is_control_transfer, clk_i, rst_i,
+        !(pipe_q.slot_Q102H.valid && pipe_q.slot_Q102H.predicted_taken) ||
+        ((dec_Q102H.is_jal || dec_Q102H.is_branch || dec_Q102H.is_jalr) &&
+         !pipe_q.slot_Q102H.fetch_error))
 endmodule

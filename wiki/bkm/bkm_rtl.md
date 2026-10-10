@@ -47,19 +47,49 @@ project timing policy, and board policy remain in thin project wrappers.
 ## SystemVerilog rules
 
 - Use synthesizable modern SystemVerilog at the abstraction matching the
-  architecture: `logic`, `always_comb`, packages, parameters, enumerated
-  state, packed structs, arrays, and generate constructs are preferred when
-  clear.
+  architecture: `logic`, `always_comb`, parameters, enumerated state, packed
+  structs, arrays, and generate constructs are preferred when clear. Where
+  their types and shared constants live is fixed by
+  [types and shared constants](#types-and-shared-constants-live-in-packages).
 - Declare widths and signedness explicitly. Size constants and make arithmetic
   extension, truncation, and comparison intent visible.
 - Keep combinational logic total: assign defaults, cover every branch, and do
   not infer unintended latches. Sequential state has one clear owner.
-- Use explicit ports and named connections. Interfaces and packages are useful
-  only when they make a real shared contract clearer.
+- Use explicit ports and named connections. Interfaces are useful only when
+  they make a real shared contract clearer.
 - Keep modules small enough for focused tests. Comments explain protocol,
   timing, invariants, or a non-obvious tradeoff—not syntax.
 - Add local assertions when they shorten fault localization without creating a
   simulator-specific dependency.
+
+### Types and shared constants live in packages
+
+- Every `typedef` in product RTL (struct, enum, union or scalar alias) is
+  declared in a package (`*_pkg.sv`), never inside a module.
+- A constant or parameter default used by more than one module lives in a
+  package. A module-local `localparam` stays allowed for a value derived only
+  inside that module, such as a width computed from its own parameters.
+- Packages form a hierarchy:
+  - one project package for project-wide types and constants (for example
+    `n2l_pkg`);
+  - subsystem or block packages for that subsystem's contracts (for example
+    `n2l_cache_pkg`, `n2l_sdram_pkg`, `n2l_boot_dma_pkg`,
+    `n2l_hostbridge_pkg`), with a new one such as `n2l_mem_pkg` or
+    `n2l_uart_pkg` added when a block needs its own contract;
+  - `src/common/rtl/*_pkg.sv` only for a genuinely shared, project-neutral
+    contract with a real consumer, under the [reuse rules](#source-and-specification-shape)
+    and `AGENTS.md`.
+- A subsystem may add a small type-only package (types, no constants or
+  functions) for blocks compiled in closures that do not otherwise list its
+  main package. Pulling the main package in would add unused-parameter lint
+  there; a type-only package never does. Examples: `n2l_boot_types_pkg`
+  beside `n2l_boot_dma_pkg`, and `n2l_ps2_pkg`.
+
+The style checker's `module-typedef` rule rejects a typedef outside a package.
+Typedefs that predate the rule are listed by file and name in its typedef
+inventory, which only shrinks: each project's migration issue moves them into
+the right package and deletes the entry
+([checker spec](../tools/style/SPEC.md)).
 
 ### Registers: blocking next-state plus canonical macros
 

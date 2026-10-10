@@ -14,10 +14,10 @@ CONTROL_SHA = '662f9939c2f3ca61d7abfcc06e5f4a6ef7ae3ac1999529c87f13f22a723aba71'
 # n2l_hostbridge_pkg.sv has no hb_input_byte_en_legal (keyboard injection is over JTAG, not UART);
 # NAMES is the complete waived parameter set.
 PINS = {
-    'src/nand2linux/rtl/core/n2l_pkg.sv': '087cce1082c241ddeb62a7ab2fded36f7b93ccc088fcdd6f2581314c448b5486',
-    'src/nand2linux/rtl/other/n2l_hostbridge_pkg.sv': 'bfe1bf8003661fa75385bd8b3b0f5e587c329c703f2e13fb7634ab48c1476df0',
-    'src/nand2linux/rtl/other/n2l_uart_mux.sv': '398fa991e4abafd073cd93f10e26aa91981df991c71819d797a3931eb21b7f44',
-    'src/nand2linux/dv/fpga/n2l_uart_2m_mux_fixture.sv': '57c38729a59f4668b96bf0c6c9ba12911977ba5c9e853d8b3d7d677913118ad8',
+    'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053',
+    'src/nand2linux/rtl/other/n2l_hostbridge_pkg.sv': 'cd87358289bf5fe2f8ac8ed4a8ff921128f886b5eb54708e4e921a36a493b9c1',
+    'src/nand2linux/rtl/other/n2l_uart_mux.sv': '028cba7c3e1699aa71f9f973445d059a120870c41c5bb56e91f620949f81696f',
+    'src/nand2linux/dv/fpga/n2l_uart_2m_mux_fixture.sv': 'b0ad400e293664e472b0ddeb919dc8944bd015ba08b5b021ec45d114bd22f634',
 }
 NAMES = ('HB_MAX_BURST_WORDS', 'HB_B_SEQ', 'HB_B_ADDR',
          'HB_B_DATA', 'HB_B_BYTE_EN', 'HB_MODE_RUN')
@@ -44,8 +44,11 @@ class Exact2MLintTests(unittest.TestCase):
         targets = json.loads((ROOT / 'src/nand2linux/cfg/targets.json').read_text())['targets']
         names = ['n2l_uart_exact_2m_mux_stream', 'n2l_uart_exact_2m_mux',
                  'n2l_uart_reset_marker_tail']
+        # The 25 MHz pacing variant (#161) compiles the same closure and top
+        # under its own test module; it is admitted explicitly, not by pattern
+        clock25 = 'n2l_uart_exact_2m_mux_25mhz'
         self.assertEqual([name for name, target in targets.items()
-                          if CONTROL in target.get('sources', [])], names)
+                          if CONTROL in target.get('sources', [])], names + [clock25])
         sources = [CONTROL, 'src/nand2linux/dv/hostbridge/n2l_hostbridge_lint.v',
                    *list(PINS)[:3], 'src/nand2linux/rtl/other/n2l_uart_phy.sv',
                    list(PINS)[3]]
@@ -57,6 +60,11 @@ class Exact2MLintTests(unittest.TestCase):
         self.assertEqual([targets[name]['testcase'] for name in names],
                          ['sustained_early_console_mux', 'exact_2m_mux_pacing',
                           'reset_marker_drains_before_tail_bound'])
+        self.assertEqual((targets[clock25]['sources'], targets[clock25]['top'],
+                          targets[clock25]['test_module'], targets[clock25]['testcase'],
+                          targets[clock25]['clock_hz']),
+                         (sources, 'n2l_uart_2m_mux_fixture', 'src.nand2linux.dv.fpga.test_uart_2m_25mhz',
+                          'exact_2m_mux_25mhz', 25000000))
 
     def test_missing_or_widened_rule_rejected(self):
         text = (ROOT / CONTROL).read_text()

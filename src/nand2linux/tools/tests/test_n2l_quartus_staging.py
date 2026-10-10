@@ -2,7 +2,7 @@
 
 Every test uses a fresh temporary directory under workdir/ and synthetic boot
 fixtures. Retained: the production board configuration and a complete 4096 x 32
-image. Cached: the checked-in QSF bound by cfg/de10_lite.json and a
+image. Cached: the checked-in QSF bound by cfg/de2_115.json and a
 synthetic fresh-build boot directory whose manifest carries exactly the declared
 producer inputs. Adverse cases cover both/neither backend selection, wrong
 image/geometry/parameter/chain, malformed images, snapshot tampering and paths.
@@ -82,7 +82,7 @@ class StagingTests(unittest.TestCase):
             quartus.verify_snapshot(out, staged['manifest_sha256'])
 
     def test_snapshot_tampering_is_detected_against_pinned_hash(self):
-        # Snapshot layout: QSF, MIF and audit script under the QSF directory, boot outputs
+        # Snapshot layout: QSF and MIF under the QSF directory, boot outputs
         # under boot/.
         boot, _ = _cached_boot(self.root)
         owner = quartus.validate_cached(boot)
@@ -91,8 +91,8 @@ class StagingTests(unittest.TestCase):
             'modified source': lambda out: (out/'src/common/rtl/n2a_rom_intel.sv').write_bytes(b'// tampered\n' + (out/'src/common/rtl/n2a_rom_intel.sv').read_bytes()),
             'modified header': lambda out: (out/'src/common/rtl/assertion_macros.vh').write_bytes(b'x'),
             'modified mif': lambda out: (out/Q/'n2l_boot_rom.mif').write_text((out/Q/'n2l_boot_rom.mif').read_text().replace(' : ', ' : 0', 1)),
-            'modified qsf trailer': lambda out: (out/Q/'n2l_de10_lite.qsf').write_text((out/Q/'n2l_de10_lite.qsf').read_text().replace('n2l_boot_rom.mif', 'other.mif')),
-            'missing file': lambda out: (out/Q/'audit.tcl').unlink(),
+            'modified qsf trailer': lambda out: (out/Q/'n2l_de2_115.qsf').write_text((out/Q/'n2l_de2_115.qsf').read_text().replace('n2l_boot_rom.mif', 'other.mif')),
+            'missing file': lambda out: (out/Q/'n2l_boot_rom.mif').unlink(),
             'extra file': lambda out: (out/'extra.sv').write_text('module x; endmodule\n'),
             'symlinked file': lambda out: ((out/'boot/boot_loader.bin').unlink(), (out/'boot/boot_loader.bin').symlink_to(out/'boot/boot_loader.elf')),
         }
@@ -118,7 +118,7 @@ class StagingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'symlink'):
             quartus.verify_snapshot(self.root/'alias', staged['manifest_sha256'])
         (out/'inputs.json').unlink()
-        (out/'inputs.json').symlink_to(out/Q/'audit.tcl')
+        (out/'inputs.json').symlink_to(out/Q/'n2l_boot_rom.mif')
         with self.assertRaisesRegex(ValueError, 'symbolic link|symlink'):
             quartus.verify_snapshot(out, staged['manifest_sha256'])
 
@@ -129,7 +129,7 @@ class StagingTests(unittest.TestCase):
         JSON still says 128x256 / 32x4096."""
         import re
         # ---- cached: real staged closure texts from the checked-in QSF.
-        qsf = ROOT/'src/nand2linux/fpga/n2l_de10_lite.qsf'
+        qsf = ROOT/'src/nand2linux/fpga/n2l_de2_115.qsf'
         sources = quartus._qsf_rows(qsf.read_text(), qsf.parent)[0]
         texts = {name: (ROOT/name).read_text() for name in sources}
         owner = json.loads(quartus.CACHED_STAGING.read_text())
@@ -203,18 +203,18 @@ class StagingTests(unittest.TestCase):
         out = self.root/'cached'
         files = staged['files']
         # The QSF changes only the explicit vendor token plus one ROM trailer.
-        qsf = (out/'src/nand2linux/fpga/n2l_de10_lite.qsf').read_text()
-        self.assertTrue(qsf.startswith((ROOT/'src/nand2linux/fpga/n2l_de10_lite.qsf').read_text().replace('@QUARTUS_MEGAFUNCTIONS@', 'vendor/megafunctions').rstrip('\n')))
+        qsf = (out/'src/nand2linux/fpga/n2l_de2_115.qsf').read_text()
+        self.assertTrue(qsf.startswith((ROOT/'src/nand2linux/fpga/n2l_de2_115.qsf').read_text().replace('@QUARTUS_MEGAFUNCTIONS@', 'vendor/megafunctions').rstrip('\n')))
         self.assertEqual(qsf.count('set_parameter -name BOOT_ROM_HEX_NAME "n2l_boot_rom.mif"'), 1)
         self.assertEqual(qsf.count('set_parameter -name BOOT_DMA_ENABLE 1'), 1)
         self.assertIn(ROM_INTEL, files)
         self.assertNotIn(ROM_PORTABLE, files)
         # Transitive headers, SDC and settings are in the snapshot at their relative paths.
         for name in ('src/common/rtl/macros.vh', 'src/common/rtl/assertion_macros.vh',
-                     'src/nand2linux/fpga/n2l_de10_lite.sdc'):
+                     'src/nand2linux/fpga/n2l_de2_115.sdc'):
             self.assertIn(name, files)
             self.assertTrue((out/name).is_file())
-        self.assertTrue((out/'src/nand2linux/fpga/n2l_de10_lite.qpf').is_file())
+        self.assertTrue((out/'src/nand2linux/fpga/n2l_de2_115.qpf').is_file())
         mif = quartus.rom_image.parse_mif_text((out/'src/nand2linux/fpga/n2l_boot_rom.mif').read_text())
         self.assertEqual(mif, quartus.rom_image.parse_hex_text((boot/'n2l_boot_rom.hex').read_text(), 128, 256))
         self.assertEqual(quartus.verify_snapshot(out, staged['manifest_sha256'])['profile'], 'cached')
@@ -257,17 +257,17 @@ class StagingTests(unittest.TestCase):
     def test_cached_owner_and_qsf_adversaries(self):
         boot, _ = _cached_boot(self.root)
         owner_text = quartus.CACHED_STAGING.read_text()
-        real_qsf = ROOT/'src/nand2linux/fpga/n2l_de10_lite.qsf'
+        real_qsf = ROOT/'src/nand2linux/fpga/n2l_de2_115.qsf'
         qsf_dir = self.root/'fpga'
         qsf_dir.mkdir()
         # The real QSF names its SDC by bare file name beside itself; give the
         # re-rooted copy the same neighbour (a byte copy, not a link).
-        (qsf_dir/'n2l_de10_lite.sdc').write_bytes((ROOT/'src/nand2linux/fpga/n2l_de10_lite.sdc').read_bytes())
+        (qsf_dir/'n2l_de2_115.sdc').write_bytes((ROOT/'src/nand2linux/fpga/n2l_de2_115.sdc').read_bytes())
 
         def run(qsf_text, owner_mutation=None):
-            (qsf_dir/'n2l_de10_lite.qsf').write_text(qsf_text)
+            (qsf_dir/'n2l_de2_115.qsf').write_text(qsf_text)
             owner = json.loads(owner_text)
-            owner['qsf'] = (qsf_dir/'n2l_de10_lite.qsf').relative_to(ROOT).as_posix()
+            owner['qsf'] = (qsf_dir/'n2l_de2_115.qsf').relative_to(ROOT).as_posix()
             if owner_mutation:
                 owner_mutation(owner)
             path = self.root/'quartus_staging.json'
@@ -290,7 +290,7 @@ class StagingTests(unittest.TestCase):
             'both ROM backends': (rerooted_fixed + f'set_global_assignment -name SYSTEMVERILOG_FILE {rel_root}/src/common/rtl/n2a_rom_portable.sv\n', None, 'portable ROM backend'),
             'neither ROM backend': (rerooted_fixed.replace(f'set_global_assignment -name SYSTEMVERILOG_FILE {rel_root}/src/common/rtl/n2a_rom_intel.sv\n', ''), None, 'present together'),
             'escaping source reference': (rerooted_fixed + 'set_global_assignment -name SYSTEMVERILOG_FILE ../../../../../../etc/passwd.sv\n', None, 'escapes|invalid|missing'),
-            'wrong top': (rerooted_fixed, lambda o: o.__setitem__('top', 'n2l_soc'), 'top'),   # any top other than the QSF's n2l_de10_lite
+            'wrong top': (rerooted_fixed, lambda o: o.__setitem__('top', 'n2l_soc'), 'top'),   # any top other than the QSF's n2l_de2_115
             'wrong cached geometry': (rerooted_fixed, lambda o: o['rom_images']['u_n2l_soc.gen_boot_rom.u_n2l_boot_rom.u_rom'].__setitem__('depth', 128), 'geometry'),
             'wrong cached chain': (rerooted_fixed, lambda o: o.__setitem__('rom_images', {'u_n2l_soc.u_n2l_boot_rom.u_rom': o['rom_images']['u_n2l_soc.gen_boot_rom.u_n2l_boot_rom.u_rom']}), 'not found'),
         }
@@ -299,15 +299,15 @@ class StagingTests(unittest.TestCase):
                 run(qsf_text, mutation)
         # Symlinked source, SDC and settings references are refused (not followed).
         link = self.root/'linked_top.sv'
-        link.symlink_to(ROOT/'src/nand2linux/rtl/other/n2l_de10_lite.sv')
-        symlinked = rerooted_fixed.replace(f'SYSTEMVERILOG_FILE {rel_root}/src/nand2linux/rtl/other/n2l_de10_lite.sv',
+        link.symlink_to(ROOT/'src/nand2linux/rtl/other/n2l_de2_115.sv')
+        symlinked = rerooted_fixed.replace(f'SYSTEMVERILOG_FILE {rel_root}/src/nand2linux/rtl/other/n2l_de2_115.sv',
                                            f'SYSTEMVERILOG_FILE ../{link.name}')
         with self.assertRaisesRegex(ValueError, 'symlink'):
             run(symlinked)
         sdc_link = self.root/'linked.sdc'
-        sdc_link.symlink_to(ROOT/'src/nand2linux/fpga/n2l_de10_lite.sdc')
+        sdc_link.symlink_to(ROOT/'src/nand2linux/fpga/n2l_de2_115.sdc')
         with self.assertRaisesRegex(ValueError, 'symlink'):
-            run(rerooted_fixed.replace('SDC_FILE n2l_de10_lite.sdc', f'SDC_FILE ../{sdc_link.name}'))
+            run(rerooted_fixed.replace('SDC_FILE n2l_de2_115.sdc', f'SDC_FILE ../{sdc_link.name}'))
         # A source whose include is missing from the repository fails the header closure.
         broken = qsf_dir/'broken.sv'
         broken.write_text('`include "src/common/rtl/does_not_exist.vh"\nmodule broken; endmodule\n')
@@ -322,9 +322,9 @@ class StagingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'invalid'):
             quartus.header_closure(['../etc/passwd.sv'])
 
-    def test_plan_schedules_the_staged_timing_audit(self):
-        """The plan lists quartus_sta -t audit.tcl after the flow compile, matching the
-        audit.tcl the stage writes; the analysis/elaboration entry is a proposal only."""
+    def test_plan_schedules_the_flow_compile(self):
+        """The plan ends with the flow compile of the DE2-115 project (no fit-acceptance
+        audit script is staged); the analysis/elaboration entry is a proposal only."""
         import io
         from contextlib import redirect_stdout
         (self.root/'c').mkdir()
@@ -334,18 +334,18 @@ class StagingTests(unittest.TestCase):
             rc = quartus.main(['--plan', '--boot', str(cboot), '--output', str(self.root/'plan')])
         self.assertEqual(rc, 0)
         plan = json.loads(out.getvalue())
-        self.assertEqual(plan['scheduled_commands'][-2:], [['quartus_sh', '--flow', 'compile', 'n2l_de10_lite'], ['quartus_sta', '-t', 'audit.tcl']])
+        self.assertEqual(plan['scheduled_commands'][-1], ['quartus_sh', '--flow', 'compile', 'n2l_de2_115'])
+        self.assertNotIn(['quartus_sta', '-t', 'audit.tcl'], plan['scheduled_commands'])
         self.assertFalse((self.root/'plan').exists(), 'plan must not write')
 
-    def test_board_selection_stages_the_de2_115_project(self):
-        """`--board de2_115` stages the DE2-115 QSF and top through its own owner; both
-        owners declare the same boot contract and ROM chain, and the default stays DE10-Lite."""
+    def test_the_de2_115_is_the_only_board(self):
+        """`--board de2_115` (and the default) stage the DE2-115 QSF and top through its
+        owner; any other board, the retired DE10-Lite included, is refused."""
         import contextlib, io
-        de10 = json.loads(quartus.CACHED_STAGING.read_text())
-        de2 = json.loads(quartus.BOARD_STAGING['de2_115'].read_text())
+        de2 = json.loads(quartus.CACHED_STAGING.read_text())
+        self.assertEqual(sorted(quartus.BOARD_STAGING), ['de2_115'])
         self.assertEqual((de2['project'], de2['top'], de2['qsf']),
                          ('n2l_de2_115', 'n2l_de2_115', 'src/nand2linux/fpga/n2l_de2_115.qsf'))
-        self.assertEqual((de2['boot_manifest'], de2['rom_images']), (de10['boot_manifest'], de10['rom_images']))
         cboot, _ = _cached_boot(self.root)
         with contextlib.redirect_stdout(io.StringIO()) as stream:
             self.assertEqual(quartus.main(['--stage', '--board', 'de2_115', '--boot', str(cboot),
@@ -355,15 +355,17 @@ class StagingTests(unittest.TestCase):
         self.assertIn(['quartus_sh', '--flow', 'compile', 'n2l_de2_115'], result['scheduled_commands'])
         staged = self.root/'de2'
         self.assertEqual(json.loads((staged/quartus.MANIFEST).read_text())['project'], 'n2l_de2_115')
-        self.assertEqual((staged/'cached-staging.json').read_bytes(), quartus.BOARD_STAGING['de2_115'].read_bytes())
+        self.assertEqual((staged/'cached-staging.json').read_bytes(), quartus.CACHED_STAGING.read_bytes())
+        self.assertFalse((staged/'src/nand2linux/fpga/audit.tcl').exists())
         self.assertIn('set_parameter -name BOOT_ROM_HEX_NAME "n2l_boot_rom.mif"',
                       (staged/'src/nand2linux/fpga/n2l_de2_115.qsf').read_text())
         self.assertEqual(quartus.verify_snapshot(staged, result['staged']['manifest_sha256'])['profile'], 'cached')
         with contextlib.redirect_stdout(io.StringIO()) as stream:
             self.assertEqual(quartus.main(['--plan', '--boot', str(cboot), '--output', str(self.root/'p')]), 0)
-        self.assertEqual(json.loads(stream.getvalue())['qsf'], de10['qsf'])
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            quartus.main(['--plan', '--board', 'de1_soc', '--boot', str(cboot)])
+        self.assertEqual(json.loads(stream.getvalue())['qsf'], de2['qsf'])
+        for board in ('de10_lite', 'de1_soc'):
+            with self.subTest(board=board), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                quartus.main(['--plan', '--board', board, '--boot', str(cboot)])
 
     def test_cli_stage_verify_and_unsupported_selector(self):
         """The default (and `--profile cached`) is the single profile; `retained` is refused

@@ -33,7 +33,10 @@ module n2l_uart_mux #(
     parameter int RX_QUEUE_DEPTH = 64,      // console-bound bytes held back by a candidate
     parameter int RX_TIMEOUT_CHARS = 64,
     parameter int BULK_TIMEOUT_CYCLES = 25_000_000,
-    parameter bit EXACT_2M_DIVISOR6 = 1'b0
+    parameter bit EXACT_2M_DIVISOR6 = 1'b0,
+    // Quarter-clocks per exact 2 Mbaud bit (n2l_uart_phy): 25 at 12.5 MHz,
+    // 50 at 25 MHz; a character is 10 bits, 2.5 x EXACT_2M_QUARTERS clocks
+    parameter int EXACT_2M_QUARTERS = 25
 )
 (
     input  logic        clk,
@@ -79,8 +82,12 @@ module n2l_uart_mux #(
     logic        tx_slot, rx_slot;
     logic        exact_2m;
     logic        tx_half_Q1H;
-    assign exact_2m = EXACT_2M_DIVISOR6 && (bit_clks == 20'd6);
-    assign char_clks = FAST ? 24'd1 : exact_2m ? (tx_half_Q1H ? 24'd63 : 24'd62) :
+    // Exact 2 Mbaud character: alternating floor/ceil of 2.5 Q (62/63 at
+    // 12.5 MHz, 125/125 at 25 MHz)
+    localparam int CHAR_LO_2M = (10 * EXACT_2M_QUARTERS) / 4;
+    localparam int CHAR_HI_2M = ((20 * EXACT_2M_QUARTERS) / 4) - CHAR_LO_2M;
+    assign exact_2m = EXACT_2M_DIVISOR6 && (bit_clks == 20'(EXACT_2M_QUARTERS / 4));
+    assign char_clks = FAST ? 24'd1 : exact_2m ? (tx_half_Q1H ? 24'(CHAR_HI_2M) : 24'(CHAR_LO_2M)) :
                         ((bit_clks < 20'd2) ? 24'd10 : 24'(bit_clks) * 24'd10);
     assign tx_slot   = tx_pace_Q1H == 24'd0;
     assign rx_slot   = rx_pace_Q1H == 24'd0;
@@ -106,8 +113,7 @@ module n2l_uart_mux #(
     //------------------------------------------------------------------
     localparam int RX_PTR_W = $clog2(RX_QUEUE_DEPTH);
     localparam int RX_CNT_W = RX_PTR_W + 1;
-    typedef enum logic [2:0] {RX_IDLE, RX_HOLD, RX_ADMIT, RX_BULK, RX_QUARANTINE} t_rx_state;
-    t_rx_state           rx_state_Q1H, rx_state_next;
+    t_hb_mux_rx_state    rx_state_Q1H, rx_state_next;
     logic [7:0]          rx_queue_Q1H [0:RX_QUEUE_DEPTH-1];
     logic [RX_PTR_W-1:0] rx_wr_Q1H, rx_wr_next, rx_rd_Q1H, rx_rd_next;
     logic [RX_PTR_W-1:0] cand_start_Q1H, cand_start_next;

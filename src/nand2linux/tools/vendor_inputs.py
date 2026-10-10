@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -10,6 +11,39 @@ import sys
 import linux_software as software
 
 VENDOR = software.PROJECT / 'sw/third_party'
+
+
+def lfs_media(root):
+    result = subprocess.run(['git', '-C', str(root), 'lfs', 'env'],
+                            capture_output=True, text=True, timeout=10)
+    media = next((line.removeprefix('LocalMediaDir=') for line in result.stdout.splitlines()
+                  if line.startswith('LocalMediaDir=')), None)
+    if result.returncode or not media or not Path(media).is_absolute():
+        raise ValueError('cannot locate shared LFS store; run git lfs install and git lfs fetch')
+    return Path(media).resolve()
+
+
+def source_path(root, row):
+    """Resolve a checked-out input or its exact pointer in Git's shared LFS store."""
+    path = root / row['file']
+    if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+        raise ValueError('vendor source escapes project')
+    if not path.is_file() or path.stat().st_size > 1024:
+        return path
+    pointer = re.fullmatch(
+        rb'version https://git-lfs.github.com/spec/v1\n'
+        rb'oid sha256:([0-9a-f]{64})\nsize ([0-9]+)\n', path.read_bytes())
+    if pointer is None:
+        return path
+    digest, size = pointer.groups()
+    digest = digest.decode('ascii')
+    if digest != row['sha256'] or int(size) != row['bytes']:
+        raise ValueError('LFS pointer differs from vendor manifest')
+    store = lfs_media(root)
+    source = store / digest[:2] / digest[2:4] / digest
+    if any(p.is_symlink() for p in (source, source.parent, source.parent.parent)):
+        raise ValueError('shared LFS source escapes store')
+    return source
 
 
 def verify(root=VENDOR):
@@ -25,11 +59,11 @@ def verify(root=VENDOR):
         if row['output'] in seen:
             raise ValueError('duplicate output')
         seen.add(row['output'])
-        path = root / row['file']
-        if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
-            raise ValueError('vendor source escapes project')
+        path = source_path(root, row)
         if not path.is_file() or path.stat().st_size != row['bytes'] or software.sha(path) != row['sha256']:
-            raise ValueError(f'vendor bytes missing or changed: {row["file"]}; run git lfs pull')
+            raise ValueError(f'vendor bytes missing or changed: {row["file"]}; '
+                             'run git lfs fetch to populate the shared store; '
+                             'git lfs checkout src/nand2linux/sw/third_party optionally materializes this worktree')
         if row['kind'] == 'git-bundle':
             name = row['output'].removesuffix('-source')
             if name not in ('buildroot', 'opensbi') or row['output'] != name + '-source':
@@ -45,6 +79,32 @@ def verify(root=VENDOR):
     return manifest
 
 
+def tag_release(source, commit, tag, log=None):
+    """Recreate the pinned release tag the vendored bundle lacks (it carries only HEAD).
+
+    Buildroot's setlocalversion and OpenSBI's Makefile take their version from a plain
+    `git describe`, which needs an annotated tag; without it they fall back to `-g<commit>`
+    or an empty string and the rebuilt bytes differ from a tagged checkout. The tag date is
+    the commit's own, so staging stays deterministic.
+    """
+    if not re.fullmatch(r'v?[0-9][0-9A-Za-z.]*', tag):
+        raise ValueError(f'unexpected release tag: {tag!r}')
+    git = ['git', '-C', str(source)]
+    # The bundle omits the commit's parents, so read its committer stamp from the object itself.
+    committer = [line for line in software.run(git + ['cat-file', 'commit', commit]).splitlines()
+                 if line.startswith('committer ')]
+    date = ' '.join(committer[0].split()[-2:]) if committer else None
+    if not date or not re.fullmatch(r'[0-9]+ [+-][0-9]{4}', date):
+        raise ValueError('pinned commit has no readable committer date')
+    software.run(['env', f'GIT_COMMITTER_DATE={date}', *git, '-c', 'user.name=nand2anything vendor stage',
+                  '-c', 'user.email=vendor-stage@localhost', 'tag', '-a', tag, '-m',
+                  f'{tag}: recreated at the pinned commit (the vendored bundle carries no tags)', commit],
+                 log=log)
+    described = software.run(git + ['describe']).strip()
+    if described != tag:
+        raise ValueError(f'staged source describes as {described!r}, not the pinned tag {tag!r}')
+
+
 def stage(output):
     manifest = verify()
     output = software.output_path(output)
@@ -53,7 +113,7 @@ def stage(output):
     cfg = software.config()
     output.mkdir(parents=True)
     for row in manifest['files']:
-        source = VENDOR / row['file']
+        source = source_path(VENDOR, row)
         target = output / row['output']
         if row['kind'] == 'git-bundle':
             software.run(['git', 'clone', '--no-checkout', str(source), str(target)], timeout=180,
@@ -61,7 +121,9 @@ def stage(output):
             software.run(['git', '-C', str(target), 'checkout', '--detach', row['commit']], timeout=60,
                          log=output / (target.name + '-checkout.log'))
             software.run(['git', '-C', str(target), 'remote', 'remove', 'origin'])
-            software.check_pinned_source(output, target.name.removesuffix('-source'), cfg)
+            kind = target.name.removesuffix('-source')
+            tag_release(target, row['commit'], cfg[kind]['tag'], log=output / (target.name + '-tag.log'))
+            software.check_pinned_source(output, kind, cfg)
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)

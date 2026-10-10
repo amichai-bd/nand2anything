@@ -26,6 +26,11 @@ python3 src/nand2doom/tools/n2d_control.py --transport jtag --cable 'USB-Blaster
     --device '@1: EP4CE115 (0x020F70DD)' --terminal
 ```
 
+The JTAG device name is the exact `quartus_stp` name, which differs between
+Quartus installs; [n2d_play](../n2d-play/SPEC.md) passes the name it
+[resolved by IDCODE](../n2d-jtag-keyboard/SPEC.md#device-resolution), and the
+JTAG keyboard dry run with `--cable` prints it.
+
 Without `--connect` the window requires a human Connect click. Every live use
 requires exclusive bench handoff and known wiring/image. There is no default
 port, scan, automatic reconnection, Halt, Resume, reset, memory operation or

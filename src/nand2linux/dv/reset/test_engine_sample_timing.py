@@ -57,11 +57,11 @@ class EngineSampleTiming(unittest.TestCase):
         asyncio.run(scenario())
 
     def test_reinit_device_nop_then_precharge_and_wrong_address(self):
-        samples=[dict(command=cmd,address=addr,bank=0) for cmd,addr in [(7,0),(2,1024)]+[(1,0)]*8+[(0,0x23)]]
-        decoded=[driver.reinit_command(s,0x23) for s in samples]
+        samples=[dict(command=cmd,address=addr,bank=0) for cmd,addr in [(7,0),(2,1024)]+[(1,0)]*8+[(0,0x22)]]
+        decoded=[driver.reinit_command(s,0x22) for s in samples]
         self.assertEqual([x for x in decoded if x is not None],['P']+['R']*8+['M'])
-        for sample in (dict(command=2,address=0,bank=0),dict(command=0,address=0x23,bank=1)):
-            with self.assertRaises(AssertionError):driver.reinit_command(sample,0x23)
+        for sample in (dict(command=2,address=0,bank=0),dict(command=0,address=0x22,bank=1)):
+            with self.assertRaises(AssertionError):driver.reinit_command(sample,0x22)
 
     def test_pending_boundary_precedes_direct_optional_refresh(self):
         for interval in (62, 160):
@@ -95,49 +95,58 @@ class EngineSampleTiming(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 check_periodic_count(previous, periodic, count)
 
-    def check_source(self, source):
-        # Structural guard only: the pin-level oracle remains the RTL proof.
-        branch = source.split('n2l_sdram_pkg::SDRAM_SAFE_HOLD: begin', 1)[1].split(
-            '// One cycle: response_valid', 1)[0]
-        self.assertLess(branch.index('if (reset_commit)'), branch.index("32'(SAFE_HOLD_R)"))
+    def check_source(self, source, decode):
+        # Structural guard only: independent pin campaigns own behavior.
+        branch = source.split('n2l_sdram_pkg::SDRAM_SAFE_HOLD: begin',1)[1].split(
+            "// A read's response",1)[0]
+        self.assertLess(branch.index('if (reset_commit)'),branch.index('else if (command =='))
         for binding in (
-            'command                = n2l_sdram_pkg::SDRAM_REFRESH_CMD;',
+            'else if (command == n2l_sdram_pkg::SDRAM_REFRESH_CMD)',
             "next_state.refresh_age = '0;",
-            "next_state.count       = 13'(n2l_sdram_pkg::SDRAM_TRC - 1);",
+            "next_state.count       = 16'(TRC - 1);",
             'next_state.phase       = n2l_sdram_pkg::SDRAM_WAIT;',
             'next_state.after_wait  = n2l_sdram_pkg::SDRAM_SAFE_HOLD;'):
-            self.assertIn(binding, branch)
-        self.assertNotIn('next_state.phase = n2l_sdram_pkg::SDRAM_REFRESH;', branch)
-        counter = source.split('assign refresh_issued =', 1)[1].split(';', 1)[0]
+            self.assertIn(binding,branch)
+        self.assertNotIn('next_state.phase = n2l_sdram_pkg::SDRAM_REFRESH;',branch)
+        counter=source.split('assign refresh_issued =',1)[1].split(';',1)[0]
         self.assertEqual(' '.join(counter.split()),
             '(state_Q1H.phase == n2l_sdram_pkg::SDRAM_REFRESH) || '
             '((state_Q1H.phase == n2l_sdram_pkg::SDRAM_SAFE_HOLD) && '
             '(command == n2l_sdram_pkg::SDRAM_REFRESH_CMD))')
-        self.assertNotIn('SDRAM_INIT_REFRESH', counter)
-        self.assertIn("(32'(state_Q1H.refresh_age) >= 32'(SAFE_HOLD_R)) || "
-                      "((state_Q1H.refresh_age >= 8'(REFRESH_INTERVAL)) && !commit_pending)",
-                      ' '.join(branch.split()))
+        pins=decode.split('SDRAM_SAFE_HOLD: begin',1)[1].split('default:',1)[0]
+        self.assertIn("if (!commit && ((int'(refresh_age) >= safe_threshold) || "
+                      "((int'(refresh_age) >= interval_cycles) && !pending)))",' '.join(pins.split()))
+        self.assertIn('pins.command = SDRAM_REFRESH_CMD;',pins)
+        self.assertIn('sdram_decode_pins(next_state.phase',source)
+        self.assertIn('sdram_decode_pins(state_Q1H.phase',source)
 
     def test_parked_refresh_source_binding_and_adversaries(self):
-        root = Path(__file__).resolve().parents[4]
-        source = (root / 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv').read_text()
-        self.check_source(source)
-        for before, after in (
-            ('command                = n2l_sdram_pkg::SDRAM_REFRESH_CMD;',
-             'command                = n2l_sdram_pkg::SDRAM_NOP_CMD;'),
-            ("next_state.refresh_age = '0;", "next_state.refresh_age = state_Q1H.refresh_age;"),
-            ("next_state.count       = 13'(n2l_sdram_pkg::SDRAM_TRC - 1);", "next_state.count = '0;"),
+        root=Path(__file__).resolve().parents[4]
+        source=(root/'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv').read_text()
+        decode=(root/'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv').read_text()
+        self.check_source(source,decode)
+        for before,after in (
+            ('else if (command == n2l_sdram_pkg::SDRAM_REFRESH_CMD)',
+             'else if (command == n2l_sdram_pkg::SDRAM_NOP_CMD)'),
+            ("next_state.refresh_age = '0;","next_state.refresh_age = state_Q1H.refresh_age;"),
+            ("next_state.count       = 16'(TRC - 1);","next_state.count = '0;"),
             ('next_state.after_wait  = n2l_sdram_pkg::SDRAM_SAFE_HOLD;',
              'next_state.after_wait  = n2l_sdram_pkg::SDRAM_IDLE;'),
-            ("32'(SAFE_HOLD_R)) ||", "32'(SAFE_HOLD_R)) &&"),
-            ("8'(REFRESH_INTERVAL)) && !commit_pending)", "8'(REFRESH_INTERVAL)) && commit_pending)"),
-            ('if (reset_commit) begin', 'if (1\'b0) begin'),
+            ('if (reset_commit) begin',"if (1'b0) begin"),
             ('assign refresh_issued = (state_Q1H.phase == n2l_sdram_pkg::SDRAM_REFRESH)',
              'assign refresh_issued = (state_Q1H.phase == n2l_sdram_pkg::SDRAM_INIT_REFRESH)'),
-            ('(command == n2l_sdram_pkg::SDRAM_REFRESH_CMD));',
-             '(command == n2l_sdram_pkg::SDRAM_NOP_CMD));')):
-            with self.subTest(before=before), self.assertRaises((AssertionError, ValueError)):
-                self.check_source(source.replace(before, after))
+            ('sdram_decode_pins(next_state.phase','sdram_decode_pins(state_Q1H.phase')):
+            self.assertIn(before,source)
+            with self.subTest(before=before),self.assertRaises((AssertionError,ValueError)):
+                self.check_source(source.replace(before,after),decode)
+        for before,after in (
+            ('pins.command = SDRAM_REFRESH_CMD;','pins.command = SDRAM_NOP_CMD;'),
+            ('if (!commit &&','if (commit &&'),
+            ('>= safe_threshold) ||','>= safe_threshold) &&'),
+            ('&& !pending)))','&& pending)))')):
+            self.assertIn(before,decode)
+            with self.subTest(decode=before),self.assertRaises((AssertionError,ValueError)):
+                self.check_source(source,decode.replace(before,after))
 
     def test_registered_acceptance_edge_precedes_commit(self):
         async def scenario():

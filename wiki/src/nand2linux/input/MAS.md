@@ -52,9 +52,9 @@ Assertions: source 2 equals `data_pending`, a presented request is accepted
 in its cycle (`request_ready`), the peripheral's response slot equals the
 bus's `core_ps2_Q104H`. No `ps2_irq` output port (observable through the PLIC).
 
-## Board (`n2l_de10_lite`)
+## Board (`n2l_de2_115`)
 
-Passes `.SOC_CLK_HZ(SOC_CLK_HZ)` (12 500 000: timeout 2500 clocks) and the
+Passes `.SOC_CLK_HZ(SOC_CLK_HZ)` (25 000 000: timeout 5000 clocks) and the
 `PS2_CLK`/`PS2_DAT` pins; LEDs unchanged. The QSF lists `n2a_cdc_bit_sync`,
 `n2a_ps2_rx` (backend-neutral, after the memory backends) and `n2l_ps2`
 (before `n2l_soc`) in the registry's order.
@@ -80,7 +80,7 @@ sources; its regeneration is a recorded gate in [DV](DV.md).
 The common [`n2a_jtag_keyboard`](../../common/jtag/MAS.md) is instantiated
 in `n2l_soc` as `u_jtag_keyboard` on `rst_func_i`, alongside `n2l_ps2`. The
 common `n2a_jtag_virtual` is the board-only Intel primitive wrapper bound by
-`n2l_de2_115` and `n2l_de10_lite`; Verilator fixtures drive the neutral scan
+`n2l_de2_115`; Verilator fixtures drive the neutral scan
 ports directly. The two-bit IR and wire fields are owned by
 [HAS](HAS.md#jtag-keyboard-wire-contract); the paragraphs below describe the
 endpoint as this SoC uses it.

@@ -104,6 +104,13 @@ module n2l_warm_reset #(
     output logic                         warm_failed,
     output logic                         warm_busy
 );
+    import n2l_pkg::t_warm_reset_phase;
+    import n2l_pkg::PHASE_READY;
+    import n2l_pkg::PHASE_QUIESCE;
+    import n2l_pkg::PHASE_SAFE_WAIT;
+    import n2l_pkg::PHASE_RESET_HOLD;
+    import n2l_pkg::PHASE_RELEASE_WAIT;
+    import n2l_pkg::PHASE_FAULT;
 
     //----------------------------------------------------------
     // Register block layout (window-local word indexes)
@@ -124,15 +131,7 @@ module n2l_warm_reset #(
     //----------------------------------------------------------
     // Phases
     //----------------------------------------------------------
-
-    typedef enum logic [3:0] {
-        PHASE_READY        = 4'd0,
-        PHASE_QUIESCE      = 4'd1,
-        PHASE_SAFE_WAIT    = 4'd2,
-        PHASE_RESET_HOLD   = 4'd3,
-        PHASE_RELEASE_WAIT = 4'd4,
-        PHASE_FAULT        = 4'd15
-    } t_phase;
+    // n2l_pkg::t_warm_reset_phase (imported above)
 
     `N2A_ASSERT_PARAM(g_quiesce_bound, QUIESCE_BOUND_CYCLES >= 1,
         "n2l_warm_reset QUIESCE_BOUND_CYCLES must be positive")
@@ -152,8 +151,8 @@ module n2l_warm_reset #(
     // State
     //----------------------------------------------------------
 
-    t_phase       phase_q;
-    t_phase       phase_d;
+    t_warm_reset_phase phase_q;
+    t_warm_reset_phase phase_d;
     // Cycles spent in the current phase (saturating, wide enough for any bound)
     logic [31:0]  elapsed_q;
     logic [31:0]  elapsed_d;
@@ -306,9 +305,15 @@ module n2l_warm_reset #(
     // Admission stays stopped from acceptance through readiness (RELEASE_WAIT
     // included) and in every fault
     assign quiesce_req    = phase_busy;
-    assign mem_quiesce    = (phase_q == PHASE_SAFE_WAIT) ||
-                            ((phase_q == PHASE_FAULT) && fault_mem_quiesce_q);
-    assign commit_pending = (phase_q == PHASE_SAFE_WAIT) && !reset_commit_q;
+    // Decode the next phase into explicit next-edge level registers. These
+    // preserve the phase recurrence without adding a supervisor cycle, and
+    // retain single-cycle 10 ns paths into the related memory domain.
+    logic mem_quiesce_d, commit_pending_d;
+    assign mem_quiesce_d = (phase_d == PHASE_SAFE_WAIT) ||
+                           ((phase_d == PHASE_FAULT) && fault_mem_quiesce_d);
+    assign commit_pending_d = (phase_d == PHASE_SAFE_WAIT) && !reset_commit_d;
+    `N2A_DFF_RST(mem_quiesce, mem_quiesce_d, clk, rst_cold)
+    `N2A_DFF_RST(commit_pending, commit_pending_d, clk, rst_cold)
     assign reset_commit   = reset_commit_q;
     assign rst_warm       = (phase_q == PHASE_RESET_HOLD) ||
                             ((phase_q == PHASE_FAULT) && fault_rst_warm_q);

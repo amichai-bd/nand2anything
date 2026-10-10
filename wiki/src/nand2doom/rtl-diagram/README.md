@@ -19,7 +19,7 @@ or, for the synthesis profile, from the Quartus configuration.
 | --- | --- | --- | --- | --- |
 | `system-simulation` | simulation | `n2d_system` | target `n2d_system_product` | Synthesizable platform boundary with simulation guards. |
 | `system-synthesis-guards` | simulation | `n2d_system` | target `n2d_system_product_synthesis` (`SYNTHESIS`) | The portable product closure with the `SYNTHESIS` macro guards active. Not the Quartus closure; compare with `system-simulation` for guarded differences. |
-| `de10-lite-synthesis` | synthesis | `n2d_de10_lite` | [`n2d_quartus.json`](../../../../src/nand2doom/cfg/n2d_quartus.json) `sources`, `SYNTHESIS=1` as the Quartus generator writes it, opaque `altpll` and `altsyncram` | The actual Quartus source closure: board top, Intel clock backend and Intel memory backends. The vendor PLL and RAM megafunctions are opaque boundaries; the build fails if either is not instantiated. |
+| `de10-lite-synthesis` | synthesis | `n2d_de10_lite` | [`n2d_quartus.json`](../../../../src/nand2doom/cfg/n2d_quartus.json) `sources`, `SYNTHESIS=1` as the Quartus generator writes it, opaque `altpll`, `altsyncram` and `sld_virtual_jtag` | The actual Quartus source closure: board top, Intel clock backend, Intel memory backends and the Virtual JTAG endpoint. The vendor PLL, RAM and Virtual JTAG megafunctions are opaque boundaries; the build fails if any is not instantiated. |
 | `integrated-simulation` | simulation | `n2d_integrated_system` | target `n2d_integrated_system` | DV integration top with the fast preload SDRAM subsystem. |
 | `cached-core-simulation` | simulation | `n2d_cached_rv32im` | target `n2d_cached_rv32im` | Core composed with both caches. |
 | `rv32i-step-simulation` | simulation | `n2d_rv32i_core_step` | target `n2d_rv32i_core_step` | Retained RV32I step core instantiating the common RV32 register file directly. |
@@ -39,7 +39,11 @@ module; sharing a module name does not count the portable file as reached.
   provenance (repository head, Verilator version and command, per-source
   SHA-256, LOC metric and area constants).
 - [`summaries.json`](summaries.json): reviewed module summaries shown as the
-  TL;DR; common modules use the [common summaries](../../common/rtl-diagram/summaries.json).
+  TL;DR; common modules use the [common summaries](../../common/rtl-diagram/summaries.json),
+  except `n2a_jtag_keyboard`, `n2a_jtag_virtual` and `n2a_sdp_ram_enabled`,
+  which have no common entry yet and are curated here (a project entry
+  overrides a common one). A unit test requires a curated summary for every
+  definition any nand2doom profile lists.
 
 ```sh
 python3 tools/rtl_diagram/rtl_diagram.py build nand2doom

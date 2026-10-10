@@ -9,7 +9,13 @@ uint32_t capture_results[128];
 #endif
 static uint32_t now, status, uploads, commits, seen_ready, mode, cancel_at;
 static uint32_t colors[256], banks[2][256], calls, failures;
-static uint32_t replace_at;
+static uint32_t replace_at, acquired;
+
+void N2D_CaptureAcquire(void) {
+    if (n2d_capture.state != CAP_PREPARING || !n2d_capture.request
+            || n2d_capture.last != n2d_capture.request) ++failures;
+    acquired = n2d_capture.request;
+}
 
 uint32_t N2D_CaptureVideo(void) {
     ++calls;
@@ -33,9 +39,12 @@ void N2D_CaptureCommit(void) {
     if (mode == 1) status ^= 1u; else status |= 2u;
 }
 uint32_t N2D_CaptureTime(void) {
+    /* Host request arrives during scene service, after the platform seam. */
+    if (mode == 6 && n2d_capture.palette_known && !n2d_capture.last
+            && n2d_capture.state == CAP_IDLE) n2d_capture.request = 1;
     if (n2d_capture.ready && n2d_capture.request == n2d_capture.ready) {
         ++seen_ready;
-        if (n2d_capture.state != CAP_READY || (status & 3u) != (n2d_capture.video & 1u))
+        if (acquired != n2d_capture.ready || n2d_capture.state != CAP_READY || (status & 3u) != (n2d_capture.video & 1u))
             ++failures;
         for (uint32_t i = 0; i < 256; ++i)
             if (banks[status & 1u][i] != n2d_capture.palette[i]) ++failures;
@@ -45,7 +54,7 @@ uint32_t N2D_CaptureTime(void) {
 }
 static void reset(uint32_t test_mode) {
     now = status = uploads = commits = seen_ready = calls = cancel_at = failures = 0;
-    replace_at = 0;
+    replace_at = acquired = 0;
     mode = test_mode;
     for (uint32_t i = 0; i < 256; ++i) colors[i] = 0xface0000u | (i * 13u);
     N2D_CaptureInit();
@@ -96,5 +105,7 @@ void c_entry(void) {
     n2d_capture.request=3; N2D_CaptureScene(1); record(&out); /* error needs zero */
     n2d_capture.request=0; N2D_CaptureScene(1); record(&out);
     mode=1; n2d_capture.request=4; N2D_CaptureScene(1); record(&out);
+    reset(1); N2D_CaptureUpload(colors); mode=6;
+    N2D_CaptureScene(1); record(&out); /* request arriving inside the scene seam */
     capture_results[out] = out;
 }

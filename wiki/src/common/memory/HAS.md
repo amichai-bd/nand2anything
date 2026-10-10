@@ -70,15 +70,19 @@ separate owning contract.
 
 ## Backends
 
-This contract has two implementations that define the same module name:
-the portable `n2a_sync_ram.sv` used by every Verilator target and by
-inference, and `n2a_sync_ram_intel.sv`, an explicit Intel MAX 10 M9K
+This contract has three implementations that define the same module name:
+the portable `n2a_sync_ram.sv` used by Verilator product targets and by
+inference, `n2a_sync_ram_intel.sv`, an explicit Intel MAX 10 M9K
 `altsyncram` in `SINGLE_PORT` mode with port-A `OLD_DATA` and an unregistered
-output. A Quartus source list selects one; product RTL never does. The
+output, and `n2a_sync_ram_asic.sv`, a behavioral array for an ASIC source
+list that Yosys/OpenROAD can map to registers or soft memory. A source list
+selects one; product RTL never does, and no backend file contains an
+`` `ifdef ``. The
 [shared contracts page](SHARED_CONTRACTS.md#backend-selection-boundary) owns
 the selection rule, the exact vendor parameters and the synthesis evidence
-obligation. Neither backend changes any port, parameter or cycle behavior on
-this page.
+obligation. No backend changes any port, contract parameter, or cycle
+behavior on this page. The ASIC file is not an OpenRAM macro and is not a
+Quartus source.
 
 ## Sharing boundaries
 

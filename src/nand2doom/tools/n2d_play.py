@@ -7,7 +7,8 @@
     python3 src/nand2doom/tools/n2d_play.py --port PORT --skip-load --transport jtag   # reconnect controls
 
 Steps: refuse if another process holds the UART or a JTAG client is running;
-check the board with jtagconfig; program the SOF; Ping and Halt; stream-load
+check the board with jtagconfig (and, for JTAG controls, resolve the
+quartus_stp device name by IDCODE); program the SOF; Ping and Halt; stream-load
 the image at 3 Mbaud, skipping every non-program segment whose stored SDRAM
 digest already matches; verify every loaded segment's stored digest; reset the
 PC and Resume; then open the real-time controls. Contract:
@@ -28,12 +29,12 @@ import time
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parents[2]
 sys.path.insert(0, str(TOOLS))
+import n2d_jtag_device  # noqa: E402
 import n2d_uart as uart  # noqa: E402
 import n2d_uart_debug_host as wire  # noqa: E402
 
 BOARDS = {
-    "de2_115": dict(idcode="020F70DD", project="n2d_de2_115", baud="de2_115",
-                    jtag_device="@1: EP4CE115 (0x020F70DD)"),
+    "de2_115": dict(idcode="020F70DD", project="n2d_de2_115", baud="de2_115"),
 }
 # Processes that open the USB-Blaster through jtagd. jtagd itself is the shared server.
 JTAG_CLIENTS = frozenset({"quartus_pgm", "quartus_stp", "quartus_stpw", "quartus_stp_tcl",
@@ -291,7 +292,7 @@ def parser():
     p.add_argument("--transport", choices=("uart", "jtag"), default="uart",
                    help="controls transport (default uart)")
     p.add_argument("--jtag-device", help="JTAG controls: exact quartus_stp device name "
-                   "(default '@1: EP4CE115 (0x020F70DD)')")
+                   "(default: the cable's one device with the board IDCODE, from quartus_stp)")
     p.add_argument("--timeout", type=float, default=1.0, help="UART transaction seconds (0.01..1)")
     p.add_argument("--budget", type=float, default=900.0, help="whole load seconds (default 900)")
     p.add_argument("--plan", "--dry-run", dest="plan", action="store_true",
@@ -318,11 +319,26 @@ def tool_path(args, name):
     return str(Path(args.quartus_bin) / name) if args.quartus_bin else name
 
 
-def controls_argv(args, board, cable):
+def pending_device(board):
+    return f"<resolved by IDCODE 0x{board['idcode']} at the board check>"
+
+
+def resolve_device(args, board, cable, runner):
+    """The quartus_stp device name for JTAG controls: --jtag-device, else the IDCODE match."""
+    if args.jtag_device:
+        return args.jtag_device
+    try:
+        return n2d_jtag_device.resolve(cable, args.quartus_bin, int(board["idcode"], 16), runner=runner)
+    except (ValueError, RuntimeError) as error:
+        raise PlayError(f"JTAG device: {error}") from error
+
+
+def controls_argv(args, board, cable, device=None):
     argv = ["--transport", args.transport, "--baud", str(args.baud), "--connect",
             "--timeout", str(args.timeout)]
     if args.transport == "jtag":
-        argv += ["--cable", cable or "USB-Blaster [1-1]", "--device", args.jtag_device or board["jtag_device"]]
+        argv += ["--cable", cable or "USB-Blaster [1-1]",
+                 "--device", device or args.jtag_device or pending_device(board)]
         if args.quartus_bin:
             argv += ["--quartus-bin", args.quartus_bin]
     else:
@@ -359,6 +375,9 @@ def show_plan(args, board, manifest, sof):
     for index, name in enumerate(step_names(args), 1):
         print(f"  {index}. {name}")
     print(f"UART {args.port or '(none)'} at {args.baud} baud; controls {args.controls} over {args.transport}")
+    if args.transport == "jtag":
+        print("JTAG device: " + (f"{args.jtag_device} (--jtag-device)" if args.jtag_device else
+              f"the one quartus_stp device with IDCODE 0x{board['idcode']} on the checked cable"))
     if not args.skip_program:
         print(f"SOF {sof}" + (f" (modified {time.ctime(sof.stat().st_mtime)})" if sof and sof.exists() else ""))
         print(f"program: {tool_path(args, 'quartus_pgm')} -c <cable with {board['idcode']}> -m jtag -o 'p;{sof}@1'")
@@ -411,7 +430,7 @@ def validate(args, p):
 def play(args, board, manifest, sof, *, runner=run_tool, opener=uart.open_serial,
          find_holders=holders, launch_controls=None, out=print):
     steps = Steps(step_names(args), out)
-    cable = None
+    cable = device = None
     steps.begin("exclusive-use check")
     busy = find_holders(args.port, jtag=not args.skip_program or args.transport == "jtag")
     if busy:
@@ -425,7 +444,9 @@ def play(args, board, manifest, sof, *, runner=run_tool, opener=uart.open_serial
         if rc:
             raise PlayError(f"jtagconfig exited {rc}: {text.strip()[:200]}")
         cable = select_cable(parse_jtagconfig(text), board["idcode"])
-        steps.done(f"{cable}: {board['idcode']}")
+        if args.transport == "jtag":
+            device = resolve_device(args, board, cable, runner)
+        steps.done(f"{cable}: {board['idcode']}" + (f"; JTAG device {device!r}" if device else ""))
     if not args.skip_program:
         steps.begin("program FPGA")
         argv = [tool_path(args, "quartus_pgm"), "-c", cable, "-m", "jtag", "-o", f"p;{sof}@1"]
@@ -476,7 +497,7 @@ def play(args, board, manifest, sof, *, runner=run_tool, opener=uart.open_serial
         if transport is not None:
             transport.close()
     out(f"Doom is running ({time.monotonic() - steps.started:.1f} s total).", flush=True)
-    argv = controls_argv(args, board, cable)
+    argv = controls_argv(args, board, cable, device)
     if args.controls == "none":
         out("controls: " + " ".join([sys.executable, str(TOOLS / "n2d_control.py"), *argv]))
         return EXIT_OK

@@ -173,10 +173,25 @@ class QuartusTests(unittest.TestCase):
         path.write_text(CONNECTIVITY)
         self.assertEqual(len(quartus.verify_reports(self.output, self.config)["connectivity_warnings"]), 21)
 
+    def test_btb_tag_ram_inference_matches_only_the_exact_node(self):
+        warning = ('Warning (276020): Inferred RAM node "n2d_system:u_system|n2d_rv32im_core:u_core|'
+                   'n2d_if:u_if|g_btb.tag_q_rtl_0" from synchronous design logic.  Pass-through '
+                   'logic has been added to match the read-during-write behavior of the original design.')
+        for board in quartus.BOARDS:
+            config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+            matches = lambda line: any(re.fullmatch(pattern, line) for pattern in config["reviewed_warnings"])
+            self.assertTrue(matches(warning))
+            for changed in (warning.replace("tag_q_rtl_0", "target_q_rtl_0"),
+                            warning.replace("tag_q_rtl_0", "tag_q_rtl_1"),
+                            warning.replace("u_if|g_btb", "u_if|g_ras"),
+                            warning.replace("Warning", "Critical Warning", 1)):
+                self.assertFalse(matches(changed), changed)
+
     def test_unused_reduction_warning_matches_only_exact_object_and_file(self):
         for board in quartus.BOARDS:
             config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
-            for module, obj in (("exe", "unused_base"), ("wb", "unused_wb")):
+            for module, obj in (("exe", "unused_base"), ("wb", "unused_wb"),
+                                ("if", "unused_update_bits"), ("muldiv", "unused_mul_full")):
                 warning = (f'Warning (10036): Verilog HDL or VHDL warning at n2d_{module}.sv(65): '
                            f'object "{obj}" assigned a value but never read File: '
                            f'/staged/src/nand2doom/rtl/core/n2d_{module}.sv Line: 65')
@@ -201,6 +216,7 @@ class QuartusTests(unittest.TestCase):
         # additionally needs the common sld_virtual_jtag board wrapper.
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
+                     "src/common/rtl/n2a_tdp_ram_portable.sv": "src/common/rtl/n2a_tdp_ram_intel.sv",
                      "src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv":
                          "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv",
                      "src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv":
@@ -258,10 +274,22 @@ class QuartusTests(unittest.TestCase):
         swapped = {f"{other}/n2d_de10_lite_clock_intel.sv": f"{other}/n2d_de2_115_clock_intel.sv",
                    f"{other}/n2d_de10_lite.sv": f"{other}/n2d_de2_115.sv"}
         self.assertEqual(config["sources"], [swapped.get(name, name) for name in self.config["sources"]])
-        self.assertEqual(config["ram_requirements"], self.config["ram_requirements"])
+        # Two full-width framebuffer banks (eight CPU and eight scan lane
+        # copies) and a four-way D-cache (four data arrays and a 63-bit
+        # per-set metadata word in four M9Ks).
+        def de2_115_ram(r):
+            prefix = r.get("prefix", "")
+            if "u_set_ram" in r.get("name", ""):
+                return dict(r, width=63, m9ks_each=4)
+            return dict(r, count=8 if "g_framebuffer" in prefix else
+                        4 if "u_dcache" in prefix else r["count"])
+        expected = [de2_115_ram(r) for r in self.config["ram_requirements"]]
+        self.assertEqual(config["ram_requirements"], expected)
+        self.assertEqual(sum(r["count"] * r["m9ks_each"] for r in expected), 314)
         simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de2_115"]["sources"]
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
+                     "src/common/rtl/n2a_tdp_ram_portable.sv": "src/common/rtl/n2a_tdp_ram_intel.sv",
                      f"{other}/n2d_de2_115_clock_portable.sv": f"{other}/n2d_de2_115_clock_intel.sv",
                      f"{other}/n2d_jtag_tap_portable.sv": f"{other}/n2d_jtag_tap_intel.sv"}
         hardware_only = {"src/common/rtl/n2a_jtag_virtual.sv"}
@@ -346,6 +374,103 @@ class QuartusTests(unittest.TestCase):
             with self.subTest(path=path.name), self.assertRaises(RuntimeError):
                 quartus.verify_reports(self.output, config)
             path.write_text(originals[path])
+
+    def elaboration(self, config, log="", status="Successful - Wed Oct  7 07:54:33 2026"):
+        """A sanitized analysis-and-elaboration output tree for one board."""
+        reports = self.output / "output_files"
+        reports.mkdir(parents=True, exist_ok=True)
+        (reports / f'{config["project"]}.map.summary').write_text(
+            f"Analysis & Elaboration Status : {status}\nTop-level Entity Name : {config['top']}\n")
+        (reports / f'{config["project"]}.map.rpt').write_text(CONNECTIVITY)
+        (self.output / "elaborate.log").write_text(log)
+
+    def test_elaborate_only_runs_only_analysis_and_elaboration_per_board(self):
+        for board, seconds in (("de10_lite", 1800), ("de2_115", 5400)):
+            with self.subTest(board=board):
+                config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+                with patch.object(quartus, "ROOT", self.root), \
+                        patch.object(quartus, "load_config", return_value=config), \
+                        patch.object(quartus, "stage") as stage, patch.object(quartus, "run") as run, \
+                        patch.object(quartus, "verify_elaboration",
+                                     return_value={"reviewed_warnings": []}) as verify, \
+                        patch.object(quartus, "verify_reports") as full, \
+                        patch.object(quartus.shutil, "which", return_value="/tools/quartus_sh"), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(quartus.main(["--board", board, "--elaborate-only"]), 0)
+                output = self.root / "workdir" / "quartus" / f'{config["project"]}-elaborate'
+                self.assertEqual(stage.call_args.args[1], output)
+                self.assertEqual([call.args for call in run.call_args_list],
+                                 [(["/tools/quartus_map", config["project"], "--analysis_and_elaboration"],
+                                   output, "elaborate.log", seconds)])
+                verify.assert_called_once_with(output, config)
+                full.assert_not_called()
+
+    def test_elaborate_only_skips_explicitly_without_quartus(self):
+        stderr = io.StringIO()
+        with patch.object(quartus, "ROOT", self.root), patch.object(quartus, "stage") as stage, \
+                patch.object(quartus, "load_config", return_value=self.config), \
+                patch.object(quartus.shutil, "which", return_value=None), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+            self.assertEqual(quartus.main(["--elaborate-only"]), 77)
+            # The full gate never skips: a missing tool is a failure there.
+            self.assertEqual(quartus.main([]), 1)
+        stage.assert_not_called()
+        self.assertIn("SKIPPED: Quartus not found", stderr.getvalue())
+        self.assertFalse((self.root / "workdir").exists())
+
+    def test_elaborate_only_output_stays_below_workdir(self):
+        with patch.object(quartus, "ROOT", self.root), patch.object(quartus, "stage") as stage, \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(quartus.main(["--elaborate-only", "--output", str(self.root / "elsewhere")]), 1)
+        stage.assert_not_called()
+
+    def test_elaboration_gate_accepts_success_and_reviewed_warnings_on_both_boards(self):
+        reviewed = ('Warning (10036): Verilog HDL or VHDL warning at n2d_wb.sv(40): object "unused_wb" '
+                    'assigned a value but never read File: /x/src/nand2doom/rtl/core/n2d_wb.sv Line: 40')
+        for board in quartus.BOARDS:
+            config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", board)
+            self.elaboration(config, f"Info (1): ok\n{reviewed}\n{AGGREGATE}\n")
+            with self.subTest(board=board):
+                result = quartus.verify_elaboration(self.output, config)
+                self.assertEqual(result["reviewed_warnings"], sorted([reviewed, AGGREGATE]))
+                self.assertEqual(len(result["connectivity_warnings"]), 21)
+                self.assertTrue((self.output / "evidence.json").is_file())
+
+    def test_elaboration_gate_rejects_errors_failure_and_unreviewed_warnings(self):
+        config = self.config
+        # The two Quartus Std rejections that reached main at eecd1a6 (#271).
+        cases = (("Error (10170): Verilog HDL syntax error at n2d_if.sv(260) near text: \"if\";  "
+                  "expecting \"endmodule\".\n", "Successful", "elaboration errors"),
+                 ("Error (10170): Verilog HDL syntax error at n2d_dcache.sv(84) near text: \"$error\";  "
+                  "expecting \"end\".\n", "Successful", "elaboration errors"),
+                 ("", "Failed - Wed Oct  7 07:54:33 2026", "did not succeed"),
+                 ("Warning (10230): Verilog HDL assignment warning at n2d_dcache.sv(90): truncated value\n" + AGGREGATE,
+                  "Successful", "unreviewed Quartus warnings"),
+                 ("Critical Warning (12345): something\n" + AGGREGATE, "Successful", "unreviewed Quartus warnings"),
+                 (AGGREGATE + "\n" + AGGREGATE + "\n", "Successful", "connectivity"))
+        for log, status, message in cases:
+            self.elaboration(config, log, status)
+            with self.subTest(log=log, status=status), self.assertRaisesRegex(RuntimeError, message):
+                quartus.verify_elaboration(self.output, config)
+        for name in ("map.summary", "map.rpt"):
+            self.elaboration(config)
+            (self.output / "output_files" / f'{config["project"]}.{name}').unlink()
+            with self.subTest(missing=name), self.assertRaisesRegex(RuntimeError, "missing analysis"):
+                quartus.verify_elaboration(self.output, config)
+
+    def test_elaboration_failure_reports_the_quartus_error_lines(self):
+        def failing(command, output, log, timeout):
+            (output / log).write_text("Info (1): start\n  Error (10170): syntax error at n2d_if.sv(260)\n")
+            raise RuntimeError(f"Quartus exited 3; see {output / log}")
+        stderr = io.StringIO()
+        with patch.object(quartus, "ROOT", self.root), patch.object(quartus, "load_config", return_value=self.config), \
+                patch.object(quartus, "stage", side_effect=lambda root, output, config: output.mkdir(parents=True)), \
+                patch.object(quartus, "run", side_effect=failing), \
+                patch.object(quartus.shutil, "which", return_value="/tools/quartus_sh"), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+            self.assertEqual(quartus.main(["--elaborate-only"]), 1)
+        self.assertIn("Quartus exited 3", stderr.getvalue())
+        self.assertIn("Error (10170): syntax error at n2d_if.sv(260)", stderr.getvalue())
 
     def test_plan_writes_nothing_and_needs_no_tool(self):
         with patch.object(quartus, "stage") as stage, patch.object(quartus.shutil, "which") as which:
@@ -485,7 +610,9 @@ class QuartusTests(unittest.TestCase):
                         f"; From Node ; {source} ;\n; To Node ; {target} ;\n"
                         f"; Launch Clock ; {launch} ;\n; Latch Clock ; {latch} ;\n"
                         "; Slack ; 3.870 ;\n")
-        fit = ["; Total logic elements ; 12345 / 49,760 ;", "; M9Ks ; 168 / 182 ;",
+        m9ks = sum(r["count"] * r["m9ks_each"] for r in config["ram_requirements"])
+        blocks = 432 if config["board"] == "de2_115" else 182
+        fit = ["; Total logic elements ; 12345 / 49,760 ;", f"; M9Ks ; {m9ks} / {blocks} ;",
                "; Total PLLs ; 1 / 4 ;",
                "; Name ; Type ; Mode ; Clock Mode ; Port A Depth ; Port A Width ; Port B Depth ; Port B Width ; M9Ks ; Mixed Width RDW Mode ; Port A RDW Mode ; Port B RDW Mode ;"]
         for requirement in config["ram_requirements"]:
@@ -532,7 +659,7 @@ class QuartusTests(unittest.TestCase):
         report = (reports / f'{self.config["project"]}.fit.rpt').read_text()
         result = quartus.fitted_resources(report, self.config)
         self.assertEqual(result["M9Ks"]["remaining"], 14)
-        self.assertEqual(len(result["ram_summary"]), 16)
+        self.assertEqual(len(result["ram_summary"]), 15)
         for bad in (report.replace("g_framebuffer[3].u_scan_ram", "missing_bank"),
                     report.replace("Total PLLs ; 1 / 4", "Total PLLs ; 0 / 4"),
                     report.replace("168 / 182", "183 / 182"),
@@ -717,7 +844,8 @@ class QuartusTests(unittest.TestCase):
                  ("src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv",
                   "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv"),
                  ("src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv",
-                  "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv"))
+                  "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv"),
+                 ("src/common/rtl/n2a_tdp_ram_portable.sv", "src/common/rtl/n2a_tdp_ram_intel.sv"))
         sources = self.config["sources"]
         for portable, intel in pairs:
             with self.subTest(pair=intel):

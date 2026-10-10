@@ -58,7 +58,14 @@ early miss, requested, outstanding and buffered phases. It exercises qualified
 PTE and atomic-warm lookups during that backlog and checks idle, non-RAM, bypass,
 initialization and pure warm-match-only refusal as negatives. Overlapping fill
 causes count once per sampled edge. The test checks cached store data separately
-from the event count.
+from the event count. With concurrent stores, an ordinary lookup after the
+miss-response edge is an explicit ready-high/event-zero case despite the
+outstanding fill. Under [back-to-back admission](../platform/MAS.md#back-to-back-admission)
+the two edges before the fill request (the store in Q103, then its quota-safe
+miss in Q104) also admit and count nothing. PTE/atomic lookups supply the positive sustained refusal
+cases. Each 12-cycle fill episode has ten counted edges; two episodes total
+20. These expected counts come from scheduled request classes and public
+fill timing, not from reading ready-low or the event itself.
 
 The cache driver compares IFETCH_WAIT and DATA_HOLD on every active edge with
 public fetch request/ready and data-hold outputs, respectively. Cold requests

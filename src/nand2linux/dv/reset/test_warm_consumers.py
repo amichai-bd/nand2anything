@@ -20,6 +20,7 @@ UART=0x10000000
 PS2=0x20000000
 VGA=0x30000000
 CLINT=0x02000000
+TX_PHASE_CLKS=39   # refresh-case TX start phase (falling SoC edges); see reset DV.md
 PLIC=0x0c000000
 EXTRA=tuple(DEFAULTS)+('pixel_meta','pixel_reset','pixel_x','pixel_y','host_status',
     'host_read_data','host_inflight','producers_stopped','refresh_wait','halted','host_command',
@@ -244,12 +245,13 @@ async def run_case(dut,offset,kind):
                 # The paced mux exposes only a brief nonempty PHY queue. Align
                 # this directed refresh case's TX phase; acceptance below still
                 # independently requires real REFRESH, busy shifter and FIFO data.
-                # With the registered memory reply, the seed-88 trace has
-                # FIFO pre-count 1 at 210288..210289 and REFRESH at 210319.
-                # Shift the directed TX phase by that observed separation;
-                # the acceptance-edge oracle still proves both witnesses.
-                record['tx_phase_clks']=56 if kind == 'refresh' else 0
-                if kind == 'refresh':await ClockCycles(dut.clk,56,edge_type=FallingEdge)
+                # Seed-88 diagnostic at phase 56 (REFRESH every 64 edges, one
+                # occupied PHY-FIFO edge per 250-clock mux slot): FIFO pre-count 1
+                # at 210319, REFRESH at 210302/210366. TX timing moves with this
+                # phase while REFRESH does not, so 39 lands the occupied edge on
+                # REFRESH; the acceptance-edge oracle still proves both witnesses.
+                record['tx_phase_clks']=TX_PHASE_CLKS if kind == 'refresh' else 0
+                if kind == 'refresh':await ClockCycles(dut.clk,TX_PHASE_CLKS,edge_type=FallingEdge)
                 record['tx_seed_start']=cycle[0]
                 for value in range(8):await host(UART,0xa0+value,1)
                 if kind=='response':

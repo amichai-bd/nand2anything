@@ -9,12 +9,63 @@ bus, retirement and STOP-policy blocks. It reuses the accepted timebase and
 ALU. Its [architecture and verification](../../wiki/src/nand2mario/core/HAS.md)
 cover the compact bus/retirement interfaces and 25 MHz clock enables.
 
-Original smoke software is in `sw/cpu/`; the self-contained local
+Original smoke software is in `sw/cpu/` (CPU smoke) and `sw/system/` (system
+smoke with the timer, joypad and serial interrupts, the background frame
+program with the VBlank interrupt, and the objects frame program with
+window, sprites and OAM DMA); the self-contained local
 [assembler/linker commands](../../wiki/tools/n2m-sw/SPEC.md) use no sibling
 checkout, commercial ROM or external oracle.
 
 `rtl/core/n2m_interfaces_pkg.sv` publishes the system-domain CPU bus and retirement
-records. `rtl/memory/n2m_dual_port_ram.sv` supplies the project-owned byte-enabled
-dual-port RAM shape needed when the narrow common synchronous RAM is not
-sufficient. Its collision and clock-domain rules live under
-`wiki/src/nand2mario/memory/`.
+records. `rtl/memory/` holds the Game Boy memory map (`n2m_memory_pkg.sv`,
+`n2m_memory_decode.sv`, `n2m_memory.sv`) and the project-owned byte-enabled
+dual-port RAM it stores in. `rtl/cartridge/` holds the header-selected
+ROM-only/MBC1 cartridge mapper (`n2m_cartridge_pkg.sv`, `n2m_cartridge.sv`)
+on the memory map's cartridge port and the on-chip backing store behind its
+backing port (`n2m_cartridge_backing.sv`). `rtl/timer/n2m_timer.sv` (with
+`n2m_timer_pkg.sv`),
+`rtl/interrupts/n2m_interrupts.sv`, `rtl/joypad/n2m_joypad.sv` and
+`rtl/serial/n2m_serial.sv` are the DIV/TIMA/TMA/TAC, IF, P1 and SB/SC
+registers on the memory map's peripheral port. `rtl/video/` holds the PPU
+(`n2m_ppu_pkg.sv`, `n2m_ppu_registers.sv`, `n2m_ppu_timing.sv`,
+`n2m_ppu_window.sv`, `n2m_ppu_objects.sv`, `n2m_ppu_background.sv`,
+`n2m_ppu_mix.sv`, `n2m_ppu.sv`) and `rtl/dma/` the OAM DMA
+(`n2m_dma_pkg.sv`, `n2m_dma.sv`), both independent rewrites from public
+Game Boy documentation; `rtl/video/` also holds the display tier
+(`n2m_display_pkg.sv`, `n2m_frame_bridge.sv`, `n2m_frame_ram.sv`,
+`n2m_vga_scanout.sv`, `n2m_display.sv`) that stores complete frames and
+scans them out 3x scaled on 640x480 VGA through the common raster timing
+and RAM. `rtl/storage/` holds the SDRAM controller and package adapted under
+their MIT notice (`n2m_sdram_pkg.sv`, `n2m_sdram_ctrl.sv`,
+`LICENSE-sdram-controller.txt`) and the SDRAM cartridge backing
+(`n2m_sdram_backing.sv`); `rtl/uart/` the UART cartridge loader
+(`n2m_loader_pkg.sv`, `n2m_uart_loader.sv`) over the common byte PHY, with
+its host tool `tools/cart_loader.py`. `rtl/system/n2m_system.sv` is
+the single growing full-system simulation top (timebase, CPU, memory,
+DMA, cartridge with the on-chip or SDRAM backing, the UART loader, timer,
+interrupt flags, PPU, display, joypad and serial behind an I/O fan-out
+today). The
+[memory](../../wiki/src/nand2mario/memory/HAS.md),
+[cartridge](../../wiki/src/nand2mario/cartridge/HAS.md),
+[timer](../../wiki/src/nand2mario/timer/HAS.md),
+[interrupts](../../wiki/src/nand2mario/interrupts/HAS.md),
+[video](../../wiki/src/nand2mario/video/HAS.md),
+[DMA](../../wiki/src/nand2mario/dma/HAS.md),
+[storage](../../wiki/src/nand2mario/storage/HAS.md),
+[UART loader](../../wiki/src/nand2mario/uart/HAS.md),
+[display](../../wiki/src/nand2mario/display/HAS.md),
+[joypad](../../wiki/src/nand2mario/joypad/HAS.md),
+[serial](../../wiki/src/nand2mario/serial/HAS.md) and
+[system](../../wiki/src/nand2mario/system/HAS.md) specifications own their
+behavior; `dv/memory/`, `dv/cartridge/`, `dv/timer/`, `dv/interrupts/`, `dv/video/`, `dv/dma/`,
+`dv/joypad/`, `dv/serial/`, `dv/storage/`, `dv/uart/` and `dv/system/` hold the Python models and tests.
+
+`fpga/` holds the DE10-Lite board top `n2m_de10_lite.sv` (SDRAM backing and
+UART loader on the board pins), its source-list-selected clock
+(`n2m_de10_lite_clock_{intel,portable}.sv`) and Virtual JTAG
+(`n2m_de10_lite_jtag_{intel,portable}.sv`) backends, the Set-2-to-joypad
+decoder, the board-input debouncer, the seven-segment decoder, the settings
+fragment and the SDC; `cfg/n2m_quartus.json` owns the pins and the Quartus
+source list, `tools/n2m_quartus.py` and `tools/n2m_board.py` build, program,
+load images and send joypad keys, and `dv/fpga/` holds the board smoke
+([FPGA HAS](../../wiki/src/nand2mario/fpga/HAS.md)).

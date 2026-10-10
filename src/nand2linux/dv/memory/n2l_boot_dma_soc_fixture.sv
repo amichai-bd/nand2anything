@@ -1,6 +1,7 @@
 // Full SoC boundary: synthetic boot DMA writes SDRAM before first CPU retire.
 module n2l_boot_dma_soc_fixture #(
-    parameter bit ROM_BOOT = 1'b0
+    parameter bit ROM_BOOT = 1'b0,
+    parameter bit FAST_MEMORY = 1'b0
 ) (
     input  logic         clk,
     input  logic         rst,
@@ -45,11 +46,35 @@ module n2l_boot_dma_soc_fixture #(
     output int           model_writes,
     output int           model_refreshes
 );
+    timeunit 1ns;
+    timeprecision 1ps;
+    localparam int CLK_SCALE = FAST_MEMORY ? 2 : 1;
+    logic soc_rst;
+    bit mem_clk, device_clk;
+    if (FAST_MEMORY) begin : g_fast_memory_clock
+        n2l_reset_sync u_release (.clk(clk), .async_reset(rst), .rst(soc_rst));
+        // CPU cocotb Clock starts low: rising edges20+40k ns.
+        initial mem_clk = 1;
+        always #5ns mem_clk = ~mem_clk;
+        initial begin
+            device_clk = 0;
+            #7ns;
+            forever begin
+                device_clk = 1; #5ns;
+                device_clk = 0; #5ns;
+            end
+        end
+    end else begin : g_legacy_memory_clock
+        assign soc_rst = rst;
+        assign mem_clk = clk;
+        assign device_clk = ~clk;
+    end
     logic [12:0] dram_addr;
     logic [1:0] dram_ba;
     logic dram_cas_n, dram_cke, dram_clk, dram_cs_n;
-    logic dram_dqml, dram_ras_n, dram_dqmh, dram_we_n;
-    tri [15:0] dram_dq;
+    logic dram_ras_n, dram_we_n;
+    logic [3:0] dram_dqm;
+    tri [31:0] dram_dq;
     n2l_pkg::t_retire retire;
     logic unused_debug_ack, unused_uart_tx, unused_console_tx_valid;
     logic [7:0] unused_console_tx_byte;
@@ -81,7 +106,7 @@ module n2l_boot_dma_soc_fixture #(
 
     // Board-equivalent boot UART boundary: the CPU owner holds this PHY and
     // handoff in reset; the supervisor's warm reset must release it at 2M.
-    n2l_boot_uart_handoff u_boot_handoff (
+    n2l_boot_uart_handoff #(.EXACT_2M_QUARTERS(25*CLK_SCALE)) u_boot_handoff (
         .clk(clk), .rst(rst || cpu_run),
         .rx_valid(boot_rx_valid), .rx_byte(boot_rx_byte),
         .rx_errors(boot_rx_errors), .rx_idle(!boot_rx_busy),
@@ -93,7 +118,7 @@ module n2l_boot_dma_soc_fixture #(
         .phy_tx_valid(boot_tx_valid), .phy_tx_byte(boot_tx_byte),
         .high_rate(boot_link_high_rate), .fault(boot_link_fault)
     );
-    n2l_uart_phy #(.EXACT_2M_DIVISOR6(1'b1)) u_boot_phy (
+    n2l_uart_phy #(.EXACT_2M_DIVISOR6(1'b1), .EXACT_2M_QUARTERS(25*CLK_SCALE)) u_boot_phy (
         .clk(clk), .rst(rst || cpu_run), .bit_clks(boot_bit_clks),
         .tx_valid(boot_tx_valid), .tx_byte(boot_tx_byte),
         .tx_ready(boot_tx_ready), .tx_drained(boot_tx_drained),
@@ -112,17 +137,20 @@ module n2l_boot_dma_soc_fixture #(
 
     logic unused_jtag_tdo;
     n2l_soc #(
+        .SDRAM_FAST(FAST_MEMORY),
+        .UART16550_DIVISOR_PRESCALE(CLK_SCALE), .CLINT_MTIME_DIVIDE(CLK_SCALE),
         .BOOT_DMA_ENABLE              (1'b1),
         .BOOT_ROM_ENABLE              (ROM_BOOT),
         .BOOT_ROM_HEX_NAME            ("n2l_boot_rom_fixture.hex"),
         .VGA_ENABLE                   (1'b1),
-        .SOC_CLK_HZ                   (12_500_000),
-        .SDRAM_REFRESH_INTERVAL_CYCLES(62),
-        .SDRAM_REFRESH_DEADLINE_CYCLES(97),
-        .SDRAM_READ_CAPTURE_CYCLES    (2)
+        .SOC_CLK_HZ                   (12_500_000*CLK_SCALE),
+        .SDRAM_REFRESH_INTERVAL_CYCLES(FAST_MEMORY ? n2l_sdram_pkg::SDRAM_FAST_REFRESH_INTERVAL : 62),
+        .SDRAM_REFRESH_DEADLINE_CYCLES(FAST_MEMORY ? n2l_sdram_pkg::SDRAM_FAST_REFRESH_DEADLINE : 97),
+        .SDRAM_READ_CAPTURE_CYCLES    (FAST_MEMORY ? n2l_sdram_pkg::SDRAM_FAST_READ_CAPTURE : n2l_sdram_pkg::SDRAM_READ_CAPTURE)
     ) u_soc (
+        .clk_mem(mem_clk), .clk_sdram(device_clk),
         .clk                (clk),
-        .rst                (rst),
+        .rst                (soc_rst),
         .debug_halt_req     (1'b0),
         .debug_pc_rst       (1'b0),
         .debug_halt_ack     (unused_debug_ack),
@@ -175,9 +203,8 @@ module n2l_boot_dma_soc_fixture #(
         .DRAM_CLK           (dram_clk),
         .DRAM_CS_N          (dram_cs_n),
         .DRAM_DQ            (dram_dq),
-        .DRAM_DQML          (dram_dqml),
+        .DRAM_DQM          (dram_dqm),
         .DRAM_RAS_N         (dram_ras_n),
-        .DRAM_DQMH          (dram_dqmh),
         .DRAM_WE_N          (dram_we_n),
         .sdram_initialized  (sdram_initialized),
         .rst_func           (rst_func),
@@ -188,7 +215,7 @@ module n2l_boot_dma_soc_fixture #(
     assign retire_pc = retire.pc;
     assign retire_instruction = retire.instruction;
 
-    n2l_sdram_model #(.ALLOW_UNWRITTEN(1'b1)) u_device (
+    n2l_sdram_model #(.ALLOW_UNWRITTEN(1'b1), .CLOCK_HZ(FAST_MEMORY ? n2l_sdram_pkg::SDRAM_FAST_CLOCK_HZ : n2l_sdram_pkg::SDRAM_CLOCK_HZ), .IO_DELAY_PS(FAST_MEMORY ? 12000 : 0)) u_device (
         .rst              (rst),
         .dram_clk         (dram_clk),
         .addr             (dram_addr),
@@ -198,8 +225,7 @@ module n2l_boot_dma_soc_fixture #(
         .we_n             (dram_we_n),
         .cke              (dram_cke),
         .cs_n             (dram_cs_n),
-        .dqml             (dram_dqml),
-        .dqmh             (dram_dqmh),
+        .dqm             (dram_dqm),
         .dq               (dram_dq),
         .refreshes        (model_refreshes),
         .reads            (model_reads),

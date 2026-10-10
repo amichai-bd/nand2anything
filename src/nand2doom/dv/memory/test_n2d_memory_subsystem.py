@@ -22,6 +22,7 @@ async def memory_arbiter_fast_model_contract(dut):
     dut.reset_i.value = 1
     dut.force_error_i.value = 0
     dut.master_request_valid_i.value = 0
+    dut.master_request_prefetch_i.value = 0
     dut.master_request_write_i.value = 0
     dut.master_request_address_i.value = 0
     dut.master_request_write_data_i.value = 0
@@ -92,6 +93,43 @@ async def memory_arbiter_fast_model_contract(dut):
     await phase(False)
     assert write_completions == [operations] * 3
     assert completions == [operations * 2] * 3
+
+    async def grant_order(valid: list[int], prefetch: list[int]) -> list[int]:
+        """Present the masters' reads together, each held until accepted,
+        and return the acceptance order."""
+        nonlocal cycles
+        pending = list(valid)
+        order: list[int] = []
+        busy = False
+        while any(pending) or busy:
+            dut.master_request_valid_i.value = _pack(pending, 1)
+            dut.master_request_prefetch_i.value = _pack(prefetch, 1)
+            dut.master_request_write_i.value = 0
+            dut.master_request_address_i.value = _pack([0x1000, 0x1400, 0x1800], 26)
+            await RisingEdge(dut.clk_i)
+            ready = int(dut.master_request_ready_o.value)
+            for master in range(3):
+                if pending[master] and (ready >> master) & 1:
+                    order.append(master)
+                    pending[master] = 0
+                    busy = True
+            if int(dut.master_response_valid_o.value):
+                busy = False
+            cycles += 1
+            assert cycles < MAX_CYCLES
+        dut.master_request_valid_i.value = 0
+        dut.master_request_prefetch_i.value = 0
+        return order
+
+    # A prefetch-marked request loses to every demand request, whatever the
+    # round-robin pointer, and is granted once no demand is valid.
+    # The D-cache (master 1) is the only prefetching master in the product.
+    for rounds in range(3):
+        assert (await grant_order([1, 1, 0], [0, 1, 0]))[0] == 0
+        assert (await grant_order([0, 1, 1], [0, 1, 0]))[0] == 2
+        order = await grant_order([1, 1, 1], [0, 1, 0])
+        assert order[-1] == 1, order
+        assert await grant_order([0, 1, 0], [0, 1, 0]) == [1]
     cocotb.log.info("PASS cycles=%d completions=%s", cycles, completions)
 
 

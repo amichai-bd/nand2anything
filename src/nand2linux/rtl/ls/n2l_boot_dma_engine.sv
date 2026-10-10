@@ -3,7 +3,11 @@
 // Boot-only framed UART loader, stored-SDRAM verification and handoff.
 // The board supplies one existing 16-byte SDRAM controller request leg.
 module n2l_boot_dma_engine #(
-    parameter bit FAST_SIM_TIMEOUTS = 1'b0
+    parameter bit FAST_SIM_TIMEOUTS = 1'b0,
+    // SoC clock over the 12.5 MHz timebase unit (2 on the 25 MHz DE2-115):
+    // every hardware wall-clock limit (one-second UART gaps and stalls, the
+    // 20 s scan, the 10 ms line waits, the release quiet guard) keeps its time
+    parameter int CLK_SCALE = 1
 ) (
     input  logic         clk,
     input  logic         rst,
@@ -108,6 +112,10 @@ module n2l_boot_dma_engine #(
     input  logic         board_resp_valid,
     input  logic [127:0] board_resp_data
 );
+
+    localparam int SECOND_CYCLES = 12_500_000 * CLK_SCALE;
+    localparam int SCAN_CYCLES   = 250_000_000 * CLK_SCALE;
+    localparam int LINE_CYCLES   = 125_000 * CLK_SCALE;
     logic frame_valid;
     logic frame_slot;
     logic [1:0] frame_role;
@@ -230,7 +238,7 @@ module n2l_boot_dma_engine #(
         .release_rx_valid(wire_release_rx_valid), .fault(dispatch_fault)
     );
 
-    n2l_boot_dma_manifest_rx u_manifest_rx (
+    n2l_boot_dma_manifest_rx #(.RX_GAP_CYCLES(SECOND_CYCLES)) u_manifest_rx (
         .clk(clk), .rst(rst), .start(wire_attempt),
         .rx_valid(wire_manifest_rx_valid), .rx_byte(rx_byte),
         .rx_errors(use_wire_manifest ? rx_errors : 16'b0),
@@ -323,10 +331,10 @@ module n2l_boot_dma_engine #(
                             (wire_read_tx_valid ? wire_read_tx_byte :
                              release_tx_byte)));
 
-    // The short limits keep the byte-level DV bounded. Hardware uses the
-    // child modules' one-second UART limits and full-image scan limit.
+    // The short limits keep the byte-level DV bounded. Hardware uses
+    // one-second UART limits and the full-image scan limit in SoC clocks.
     n2l_boot_dma_replies #(
-        .TX_STALL_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : 12_500_000)
+        .TX_STALL_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : SECOND_CYCLES)
     ) u_replies (
         .clk(clk), .rst(rst || !use_replies),
         .manifest_result_valid(wire_manifest_done),
@@ -354,7 +362,10 @@ module n2l_boot_dma_engine #(
         .fault(reply_fault)
     );
 
-    n2l_boot_dma_status u_status (
+    n2l_boot_dma_status #(
+        .RX_GAP_CYCLES(SECOND_CYCLES), .DRAIN_TIMEOUT_CYCLES(SECOND_CYCLES),
+        .TX_STALL_CYCLES(SECOND_CYCLES)
+    ) u_status (
         .clk(clk), .rst(rst), .start(wire_status_attempt),
         .rx_valid(use_wire_manifest &&
                   (wire_status_rx_valid || (wire_status_busy && rx_valid))),
@@ -381,10 +392,10 @@ module n2l_boot_dma_engine #(
     );
 
     n2l_boot_dma_verify #(
-        .RX_GAP_CYCLES(FAST_SIM_TIMEOUTS ? 60 : 12_500_000),
-        .DRAIN_TIMEOUT_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : 12_500_000),
-        .SCAN_TIMEOUT_CYCLES(FAST_SIM_TIMEOUTS ? 90_000 : 250_000_000),
-        .TX_STALL_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : 12_500_000)
+        .RX_GAP_CYCLES(FAST_SIM_TIMEOUTS ? 60 : SECOND_CYCLES),
+        .DRAIN_TIMEOUT_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : SECOND_CYCLES),
+        .SCAN_TIMEOUT_CYCLES(FAST_SIM_TIMEOUTS ? 90_000 : SCAN_CYCLES),
+        .TX_STALL_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : SECOND_CYCLES)
     ) u_verify (
         .clk(clk), .rst(rst || !use_verify),
         .start(wire_verify_attempt),
@@ -414,7 +425,7 @@ module n2l_boot_dma_engine #(
         .busy(wire_verify_busy), .fault(verify_fault)
     );
 
-    n2l_boot_dma_readback u_readback (
+    n2l_boot_dma_readback #(.RX_GAP_CYCLES(SECOND_CYCLES), .WAIT_CYCLES(SECOND_CYCLES)) u_readback (
         .clk(clk), .rst(rst || !use_wire_manifest),
         .start(wire_read_attempt),
         .rx_valid(wire_read_rx_valid || (wire_read_busy && rx_valid)),
@@ -442,11 +453,12 @@ module n2l_boot_dma_engine #(
     );
 
     n2l_boot_dma_release #(
-        .RX_GAP_CYCLES(FAST_SIM_TIMEOUTS ? 60 : 12_500_000),
-        .DRAIN_TIMEOUT_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : 12_500_000),
-        .WAIT_COMMIT_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : 12_500_000),
-        .TX_STALL_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : 12_500_000),
-        .QUIET_CYCLES(80)
+        .RX_GAP_CYCLES(FAST_SIM_TIMEOUTS ? 60 : SECOND_CYCLES),
+        .DRAIN_TIMEOUT_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : SECOND_CYCLES),
+        .WAIT_COMMIT_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : SECOND_CYCLES),
+        .TX_STALL_CYCLES(FAST_SIM_TIMEOUTS ? 30_000 : SECOND_CYCLES),
+        .QUIET_CYCLES(80 * CLK_SCALE),
+        .QUIET_TIMEOUT_CYCLES(SECOND_CYCLES)
     ) u_release (
         .clk(clk), .rst(rst || !use_release),
         .start_g(wire_release_attempt), .start_c(wire_commit_attempt),
@@ -478,7 +490,7 @@ module n2l_boot_dma_engine #(
         .record_dtb(record_dtb)
     );
 
-    n2l_boot_dma_rx u_rx (
+    n2l_boot_dma_rx #(.RX_GAP_CYCLES(SECOND_CYCLES)) u_rx (
         .clk(clk), .rst(rst),
         .rx_valid(use_wire_manifest ? wire_write_rx_valid : rx_valid),
         .rx_byte(rx_byte),
@@ -508,7 +520,7 @@ module n2l_boot_dma_engine #(
         .reject_seq_num(reject_seq_num), .fault(rx_fault)
     );
 
-    n2l_boot_dma_writer u_writer (
+    n2l_boot_dma_writer #(.LINE_TIMEOUT_CYCLES(LINE_CYCLES)) u_writer (
         .clk(clk), .rst(rst), .rx_fault(rx_fault),
         .frame_valid(frame_valid), .frame_slot(frame_slot),
         .frame_role(frame_role), .frame_seq_num(frame_seq_num),
@@ -530,7 +542,7 @@ module n2l_boot_dma_engine #(
         .wait_cycles(wait_cycles)
     );
 
-    n2l_boot_dma_scan u_scan (
+    n2l_boot_dma_scan #(.READ_TIMEOUT_CYCLES(LINE_CYCLES)) u_scan (
         .clk(clk), .rst(rst),
         .manifest_valid(use_epoch ? epoch_manifest_valid : manifest_valid),
         .generation(use_epoch ? epoch_generation : expected_generation),
@@ -589,5 +601,9 @@ module n2l_boot_dma_engine #(
                                   !board_req_write ? scan_req_valid :
                                   read_owner_scan_Q1H;
     `N2A_DFF_RST(read_owner_scan_Q1H, next_read_owner_scan, clk, rst)
+
+    // The scaled one-second limits fit the 25-bit gap/stall counters
+    `N2A_ASSERT_PARAM(g_engine_clk_scale, (CLK_SCALE >= 1) && (CLK_SCALE <= 2),
+                      "n2l_boot_dma_engine: CLK_SCALE is the SoC clock over 12.5 MHz (1 or 2)")
 
 endmodule

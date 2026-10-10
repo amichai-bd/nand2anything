@@ -35,42 +35,14 @@ module n2l_boot_dma_replies #(
     input  logic        tx_drained,
     output logic        fault
 );
-    typedef enum logic [2:0] {
-        TX_IDLE, TX_MANIFEST, TX_WRITE, TX_DRAIN_MANIFEST,
-        TX_DRAIN_WRITE
-    } t_tx_phase;
-    typedef struct packed {
-        logic        complete;
-        logic        accepted;
-        logic        ready;
-        logic        reject_cleared;
-        logic [15:0] seq_num;
-        logic [31:0] generation;
-    } t_entry;
-    typedef struct packed {
-        t_entry [1:0] entry;
-        logic        head;
-        logic        tail;
-        logic        rx_slot;
-        logic        rx_busy;
-        logic [1:0]  count;
-        logic [1:0]  credits;
-        logic        manifest_pending;
-        logic        manifest_accepted;
-        logic [31:0] manifest_generation;
-        t_tx_phase   tx_phase;
-        logic [3:0]  tx_index;
-        logic [31:0] tx_crc;
-        logic [23:0] tx_age;
-        logic        fault;
-    } t_state;
+    import n2l_boot_dma_pkg::*;
 
-    t_state state_q, state_d;
+    t_boot_dma_replies_state state_q, state_d;
     logic [31:0] final_crc;
 
     `N2A_ASSERT_PARAM(g_reply_timeout,
-        TX_STALL_CYCLES >= 2 && TX_STALL_CYCLES <= 16_777_215,
-        "boot DMA TX timeout must fit 24 bits")
+        TX_STALL_CYCLES >= 2 && TX_STALL_CYCLES <= 33_554_431,
+        "boot DMA TX timeout must fit 25 bits")
 
     assign credits = state_q.fault ? 2'b0 : state_q.credits;
     assign fault = state_q.fault || rx_errors != 16'b0 || link_fault;
@@ -198,7 +170,7 @@ module n2l_boot_dma_replies #(
                         state_d.tx_phase = TX_MANIFEST;
                         state_d.tx_index = 4'b0;
                         state_d.tx_crc = 32'hffffffff;
-                        state_d.tx_age = 24'b0;
+                        state_d.tx_age = 25'b0;
                     end else if (state_q.count != 2'b0 &&
                                  state_q.entry[state_q.head].complete &&
                                  state_q.entry[state_q.head].ready &&
@@ -207,18 +179,18 @@ module n2l_boot_dma_replies #(
                         state_d.tx_phase = TX_WRITE;
                         state_d.tx_index = 4'b0;
                         state_d.tx_crc = 32'hffffffff;
-                        state_d.tx_age = 24'b0;
+                        state_d.tx_age = 25'b0;
                     end else if (state_q.count != 2'b0) begin
-                        if (state_q.tx_age >= 24'(TX_STALL_CYCLES - 1))
+                        if (state_q.tx_age >= 25'(TX_STALL_CYCLES - 1))
                             state_d.fault = 1'b1;
-                        else state_d.tx_age = state_q.tx_age + 24'd1;
+                        else state_d.tx_age = state_q.tx_age + 25'd1;
                     end else begin
-                        state_d.tx_age = 24'b0;
+                        state_d.tx_age = 25'b0;
                     end
                 end
                 TX_MANIFEST, TX_WRITE: begin
                     if (tx_ready) begin
-                        state_d.tx_age = 24'b0;
+                        state_d.tx_age = 25'b0;
                         if ((state_q.tx_phase == TX_MANIFEST &&
                              state_q.tx_index <= 4'd6) ||
                             (state_q.tx_phase == TX_WRITE &&
@@ -232,19 +204,19 @@ module n2l_boot_dma_replies #(
                                  state_q.tx_index == 4'd12)
                             state_d.tx_phase = TX_DRAIN_WRITE;
                         else state_d.tx_index = state_q.tx_index + 4'd1;
-                    end else if (state_q.tx_age >= 24'(TX_STALL_CYCLES - 1))
+                    end else if (state_q.tx_age >= 25'(TX_STALL_CYCLES - 1))
                         state_d.fault = 1'b1;
-                    else state_d.tx_age = state_q.tx_age + 24'd1;
+                    else state_d.tx_age = state_q.tx_age + 25'd1;
                 end
                 TX_DRAIN_MANIFEST: begin
                     if (tx_drained) begin
                         state_d.manifest_pending = 1'b0;
                         state_d.credits = state_q.manifest_accepted ? 2'd2 : 2'd0;
                         state_d.tx_phase = TX_IDLE;
-                        state_d.tx_age = 24'b0;
-                    end else if (state_q.tx_age >= 24'(TX_STALL_CYCLES - 1))
+                        state_d.tx_age = 25'b0;
+                    end else if (state_q.tx_age >= 25'(TX_STALL_CYCLES - 1))
                         state_d.fault = 1'b1;
-                    else state_d.tx_age = state_q.tx_age + 24'd1;
+                    else state_d.tx_age = state_q.tx_age + 25'd1;
                 end
                 TX_DRAIN_WRITE: begin
                     if (tx_drained) begin
@@ -253,10 +225,10 @@ module n2l_boot_dma_replies #(
                         state_d.count = state_q.count - 2'd1;
                         state_d.credits = state_q.credits + 2'd1;
                         state_d.tx_phase = TX_IDLE;
-                        state_d.tx_age = 24'b0;
-                    end else if (state_q.tx_age >= 24'(TX_STALL_CYCLES - 1))
+                        state_d.tx_age = 25'b0;
+                    end else if (state_q.tx_age >= 25'(TX_STALL_CYCLES - 1))
                         state_d.fault = 1'b1;
-                    else state_d.tx_age = state_q.tx_age + 24'd1;
+                    else state_d.tx_age = state_q.tx_age + 25'd1;
                 end
                 default: state_d.fault = 1'b1;
             endcase

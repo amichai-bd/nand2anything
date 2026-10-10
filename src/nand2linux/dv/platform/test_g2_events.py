@@ -9,12 +9,12 @@ import tempfile
 from unittest.mock import AsyncMock, patch
 
 from .g2_events import BASE, Pins, apply_store, check_write, load_value, one_retirement, read_window
-from src.nand2linux.dv.cache.cache_geometry import DE10_LITE, PRODUCT
+from src.nand2linux.dv.cache.cache_geometry import SMALLEST, PRODUCT
 from .g2_programs import ALLOCATE, ATOMIC, DIRTY, LEAF_PTE, ROOT_PTE, TRANSLATED, VIRTUAL, program_a, program_b
 
 
 class EventTests(unittest.TestCase):
-    def write(self, count=8, mask=0):
+    def write(self, count=4, mask=0):
         pins = Pins()
         pins.sample(0, 3, 2, 3, 0, 0)
         pins.sample(1, 4, 2, 16, 0x100, mask, event_count=1)
@@ -26,17 +26,17 @@ class EventTests(unittest.TestCase):
         pins = self.write()
         pins.sample(9, 2, 2, 1024, 0, 0, event_count=1)
         write = pins.writes[0]
-        self.assertEqual(write['offset'], (2 << 24) + (3 << 11) + 32)
+        self.assertEqual(write['offset'], (2 << 24) + (3 << 12) + 64)
         memory = {}
-        for i in range(8):
-            apply_store(memory, BASE + write['offset'] + i * 2, 2, 0x100 + i)
+        for i in range(4):
+            apply_store(memory, BASE + write['offset'] + i * 4, 4, 0x100 + i)
         check_write(write, memory)
         memory[BASE + write['offset'] + 15] ^= 1
         with self.assertRaises(AssertionError):
             check_write(write, memory)
 
-    def test_seven_beats_and_early_command_rejected(self):
-        pins = self.write(7)
+    def test_three_beats_and_early_command_rejected(self):
+        pins = self.write(3)
         with self.assertRaises(AssertionError):
             pins.sample(8, 2, 2, 1024, 0, 0)
 
@@ -82,7 +82,7 @@ class EventTests(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual(len(atom_names), 6)
         self.assertEqual([e[2] & 3 for e in effects if e[0].startswith('sb_')], list(range(4)))
-        for geometry in (PRODUCT, DE10_LITE):
+        for geometry in (PRODUCT, SMALLEST):
             self.assertEqual({geometry.set_of(address) for address in (*DIRTY, ALLOCATE)},
                              {geometry.set_of(ALLOCATE)})
             self.assertEqual(len({geometry.tag_of(address) for address in (*DIRTY, ALLOCATE)}), 5)
@@ -225,7 +225,7 @@ class EventTests(unittest.TestCase):
         record('scratch_store', cycle + 5, mem_addr=0x10000007, mem_write=1, mem_byte_en=1, mem_wdata=165)
         record('scratch_load', cycle + 10, mem_addr=0x10000007, mem_byte_en=1, rf_data=165)
         write = dict(cycle=fourth + 1, offset=DIRTY[0] - BASE, precharge=fourth + 9,
-                     beats=[(load_value(memory, DIRTY[0] + i * 2, 2), 0) for i in range(8)])
+                     beats=[(load_value(memory, DIRTY[0] + i * 4, 4), 0) for i in range(4)])
         pins = Pins(reads=[(5, DATA - BASE), (fourth + 15, ALLOCATE - BASE),
                           (fourth + 25, DIRTY[0] - BASE)], writes=[write])
         tx = [(31, 65), (cycle + 1, 66)]
@@ -236,7 +236,7 @@ class EventTests(unittest.TestCase):
         delayed.reads[-1] = (fourth + 31, DIRTY[0] - BASE)
         check_a(records, delayed, tx, symbols, words, effects)
         reload_cycle = next(c for c, r in records if r['pc'] == symbols['reload_0'])
-        for mutation in ('missing', 'early', 'late', 'unrelated', 'seven',
+        for mutation in ('missing', 'early', 'late', 'unrelated', 'three',
                          'wrong_data', 'masked', 'early_precharge',
                          'read_before_precharge', 'missing_read', 'wrong_read', 'late_read'):
             broken = copy.deepcopy(delayed)
@@ -249,14 +249,14 @@ class EventTests(unittest.TestCase):
                 w['cycle'] = reload_cycle
             elif mutation == 'unrelated':
                 w['offset'] = ALLOCATE - BASE
-            elif mutation == 'seven':
+            elif mutation == 'three':
                 w['beats'].pop()
             elif mutation == 'wrong_data':
                 w['beats'][-1] = (w['beats'][-1][0] ^ 1, 0)
             elif mutation == 'masked':
                 w['beats'][-1] = (w['beats'][-1][0], 1)
             elif mutation == 'early_precharge':
-                w['precharge'] = w['cycle'] + 7
+                w['precharge'] = w['cycle'] + 3
             elif mutation == 'read_before_precharge':
                 broken.reads[-1] = (w['precharge'], DIRTY[0] - BASE)
             elif mutation == 'missing_read':

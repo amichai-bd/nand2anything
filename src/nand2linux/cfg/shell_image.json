@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "purpose": "25 MHz canonical SoC preloaded shell DV only; not the N2L1 ROM/board image",
-  "provenance": "Software assembly from Buildroot d030e36bbc9669230c015be971b14b6e062cfdde and OpenSBI 057eb10b6d523540012e6947d5c9f63e95244e94; cfg/platform.json owns their pins",
+  "provenance": "dv/platform/shell_assemble.py over linux_software.py builds of Buildroot d030e36bbc9669230c015be971b14b6e062cfdde (Image ef89a0c7f08ff0f2d4ef7c89fcc06efc3c5e1d5c1aaf78c565ca2a0d54dac308) and OpenSBI 057eb10b6d523540012e6947d5c9f63e95244e94 (fw_jump.bin eac2c96b739e8d032789a759a316d3c3104359be5f50a8f23b1c825d944219d6); cfg/platform.json owns their pins",
   "clock_hz": 25000000,
   "max_cycles": 300000000,
   "timeout_seconds": 2100,
-  "manifest_sha256": "7fced4a6a6048c1f17a4228c98f55a041a679d241529a04359b3d36e68f39a4a",
-  "memory_sha256": "06ada55caafd3bf396a1fce889f2b88384ab0013df54fae7ee05f80ff63aadf6",
-  "dtb_sha256": "19928801e5be1de76208ffd4d2b90feb7f9b2904e4b257c295375b5493d82920",
+  "manifest_sha256": "e0fdebf3b6398956affdfcefbb6a4fa4ced4c6b2d0101bb80889c4d033a77c19",
+  "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889",
+  "dtb_sha256": "f712d56090a24a316831bccbe9b4b62ea0652a4c4e73cc1c90f0c301b1c4ffba",
   "dtb_properties": {
     "/#address-cells": [1],
     "/#size-cells": [1],

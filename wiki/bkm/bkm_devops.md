@@ -52,17 +52,32 @@ Quartus commands are separate synthesis, timing, assembly, or programming
 actions. They never silently invoke or require Questa. The default timing
 contract is 25 MHz. See the [FPGA BKM](bkm_fpga.md).
 
+## Host setup
+
+The [host setup BKM](bkm_host.md) owns the toolchain inventory and install
+procedures for the WSL2 desktop and the native Arch/Omarchy laptop, including
+the canonical native Quartus at `~/intelFPGA_lite/25.1/quartus`. A host is
+ready when `python3 tools/host/host_check.py check` prints `READY`. Run it on a
+new host and whenever a flow fails before it reaches the design.
+
 ## Regression evidence
 
 There is no hosted CI. The merge gate is the independent reviewer verdict plus
-local regression evidence recorded in the PR by the author and rerun
-proportionately by the reviewer at the reviewed head. `gh pr checks` normally
+local regression evidence executed and recorded in the PR by the author at the reviewed head.
+The reviewer audits the code, test selection and author evidence, and does not
+rerun regression, simulations or other tests. Missing or insufficient evidence
+is a review finding for the author to resolve, not a request for reviewer execution. `gh pr checks` normally
 reports no checks.
 
 The shared entry point is `python3 tools/build/regress.py`, whose exclusive
 levels are owned by the [build SPEC](../tools/build/SPEC.md#execution-and-bounded-calibration)
 and `cfg/regression.json`. Preview with `plan`, then run, for example
-`python3 tools/build/regress.py run --level level0 [--area <area>]`. The agent
+`python3 tools/build/regress.py run --level level0 [--area <area>]`. A run admits
+up to four entries at once; `--jobs N` (1..4), or the host-wide default
+`N2A_REGRESS_JOBS`, lowers that bound on a shared host. `--entry ID`
+(repeatable) runs exactly the named entries; given with `--level`/`--area`,
+each named entry must lie in that selection or the command exits with a usage
+error instead of running the whole campaign. The agent
 chooses levels proportionate to the change and its affected consumers: `level0`
 for documentation, configuration and tool-only changes; `level0` plus `level1`
 for the affected areas when RTL, DV or integration behavior changes; and
@@ -94,11 +109,20 @@ The [showcase recipe](../showcase/README.md#reproducing-placeholder-formats)
 owns their source, rendering, frame and size constraints. Render under
 `workdir/` first and promote only those reviewed files.
 
-The Doom showcase additionally permits exactly `wiki/showcase/doom/frame-{005,009,013}.png`
-and `wiki/showcase/doom/sampled.gif`: three lossless physical-framebuffer stills
-and their sampled animation, accompanied by sanitized provenance and the
-Freedoom redistribution notice. The [Doom capture entry](../showcase/doom/README.md)
-owns decoding, ordering, durations, hashes and the total size limit of 256 KiB.
+The Doom showcase permits exactly two memory-readback sets:
+`wiki/showcase/doom/frame-{005,009,013}.png` and
+`wiki/showcase/doom/sampled.gif`, plus
+`wiki/showcase/doom/2026-10-08/frame-{041,081,126}.png` and
+`wiki/showcase/doom/2026-10-08/sampled.gif`. Each set contains three lossless
+physical-framebuffer stills and their sampled animation, with sanitized
+provenance and the Freedoom redistribution notice. Each set must remain at or
+below 256 KiB; their combined memory-readback media must remain at or below
+384 KiB (currently 324,257 bytes). Retaining both sets preserves reviewed
+historical README references and captions while attributing the fresh samples
+to their actual source revision. This is a finite exception for these eight
+files, not permission for additional dated galleries or generated assets.
+The [Doom capture entry](../showcase/doom/README.md) owns decoding, ordering,
+durations and hashes, including the [fresh set](../showcase/doom/2026-10-08/README.md).
 It also permits exactly `wiki/showcase/doom/webcam-vga.png`, the
 owner-authorized 640x360, single-frame photograph, unchanged and below
 256 KiB, with `webcam-provenance.json` and the separate qualitative caption in
@@ -137,6 +161,20 @@ memory-derived digital reconstructions, not photographs or atomic raster
 captures. Raw captures and build/run logs remain ignored. The webcam and
 UART-replay records retain their original evidence attribution.
 
+The Tetris showcase permits exactly `wiki/showcase/tetris/frame-{001,002,003}.png`
+and `wiki/showcase/tetris/sampled.gif`: three lossless Hack-emulator screen stills
+(512x256, 1 bpp) and their sampled animation, accompanied by sanitized
+`provenance.json`. The [Tetris capture entry](../showcase/tetris/README.md)
+owns decoding, ordering, durations, hashes and the total size limit of 256 KiB.
+These images are **simulation** media from the software emulator screen memory,
+not physical VGA readback or a webcam photograph. Raw emulator build trees,
+ROMs, logs and other captures remain ignored. It separately permits exactly
+`wiki/showcase/tetris/webcam-vga.jpg`, an unmodified 1280x720 DV20 USB still
+retained from the first DE2-115 Tetris board run (63694 bytes), with sanitized
+`webcam-provenance.json`. The [physical entry](../showcase/tetris/README.md#historical-webcam-photograph)
+distinguishes that historical photograph from simulation and current software.
+No other raw captures or vendor output are allowed.
+
 Durable evidence in a PR records the exact command, version,
 seed where relevant, pass/fail result, and concise limitation; it does not
 commit logs or build databases.
@@ -144,6 +182,31 @@ After verified integration, remove obsolete generated builds/logs and completed
 worktrees under [agent-flow cleanup](../../.agents/skills/agent-flow/SKILL.md#7-verify-and-clean-up-after-merge).
 Keep needed evidence outside removed worktrees, in the PR or issue, and
 preserve unfinished work and the run-history store.
+
+### Retained evidence budget
+
+Numbers come first. A nand2linux PR's IPC, FPGA utilization, slack and board
+results live in its committed
+[performance-history record](../perf-history/README.md#fit-and-board-numbers);
+the proof text lives in the PR or issue. Local copies under the main
+checkout's `workdir/evidence/<dir>/` are only an index, capped at **50 KB per
+PR or issue** in total (50 KiB of file content, summed over every directory
+naming that PR or issue).
+
+- Keep: one `evidence.json` in the [`n2a-evidence/1` schema](evidence-schema.md)
+  (identity, checks with exact commands, seeds and results, links), plus at
+  most one small summary file.
+- Do not keep: logs of any size; traces and waves; copied run, build or
+  regression directories; snapshots; fit reports or databases; run summaries
+  whose numbers belong in the record; or any other generated tree.
+
+Before removing worktrees, run `python3 tools/evidence/evidence.py check <dir>`;
+it checks the schema, the file count and the budget of every directory naming
+the same PR or issue ([evidence tool](../tools/evidence/SPEC.md)).
+
+An artifact that exceeds the budget and is still needed for unfinished work
+is named in the PR or issue with its owner, reason and removal condition, and
+deleted when that condition is met.
 
 The owner-requested interactive RTL documentation is permitted at exactly
 `wiki/src/<project>/rtl-diagram/<project>-rtl-diagram.{html,json}`, for

@@ -21,20 +21,32 @@ module n2l_soc #(
     // CLINT mtime source; the DV harness selects the retire-indexed source for
     // Spike compare runs, everything else keeps the clock-driven default
     parameter int  CLINT_MTIME_SOURCE = n2l_pkg::CLINT_MTIME_SOURCE_CLOCK,
+    // SoC clocks per clock-driven mtime tick: the SoC clock over the
+    // 12.5 MHz timebase unit (1 in simulation, 2 on the 25 MHz DE2-115)
+    parameter int  CLINT_MTIME_DIVIDE = 1,
     // 16550 console TX: immediate drain (default) or the programmed baud
     parameter bit  UART16550_SIM_FAST_TX = 1'b1,
     // Static cache-retention control for the existing bypass contract; no
     // runtime plusarg or alternate memory backend is selected by this control.
     parameter bit  CACHES_ENABLE = 1'b1,
-    // I- and D-cache set count (n2l_cache_pkg "Geometry"): the default 8 is
-    // 256 sets x 4 ways x 16 B = 16 KiB per cache, tag = the Sv32 PPN
-    // (DE2-115); the DE10-Lite top passes 6 (64 sets, 4 KiB)
-    parameter int  CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH,
+    // Per-side cache geometry (n2l_cache_pkg "Geometry"): log2 sets and log2
+    // ways of each cache. The defaults are the product geometry: I 512 sets x
+    // 8 ways x 16 B = 64 KiB (physically indexed, no page rule), D 256 sets x
+    // 4 ways x 16 B = 16 KiB (one way within the 4 KiB page, so its set count
+    // is at most 256). A set width of 6 (64 sets) is the small
+    // eviction-pressure profile of either side
+    parameter int  ICACHE_SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
+    parameter int  ICACHE_WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH,
+    parameter int  DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
+    parameter int  DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH,
     // 16550 clocks per bit per divisor unit (MAS_uart16550.md): 16 in
-    // simulation, 1 on the board
+    // simulation; on the board the SoC clock over the 12.5 MHz timebase
+    // unit (2 on the 25 MHz DE2-115), so every divisor keeps its baud
     parameter int  UART16550_DIVISOR_PRESCALE = 16,
-    // Board-only divisor-6 meaning: 6.25 clocks/bit at the unchanged 12.5 MHz clock.
+    // Board-only exact 2 Mbaud for divisor 6: EXACT_2M_QUARTERS quarter-clocks
+    // per bit (25 = 6.25 clocks at 12.5 MHz, 50 = 12.5 clocks at 25 MHz)
     parameter bit  UART_EXACT_2M_DIVISOR6 = 1'b0,
+    parameter int  UART_EXACT_2M_QUARTERS = 25,
     // Boot ROM overlay uses only the explicitly staged fixed image.
     parameter bit  BOOT_ROM_ENABLE = 1'b0,
     // When selected, a cold-reset DMA owner loads SDRAM before CPU release.
@@ -43,26 +55,29 @@ module n2l_soc #(
     // Untyped boot image name forwarded to the cached boot ROM's common ROM;
     // the board top passes the staged vendor image name through it
     parameter      BOOT_ROM_HEX_NAME = "n2l_boot_rom.hex",
-    // SDRAM refresh scheduling in SoC clocks (the package's 25 MHz profile by
+    parameter bit SDRAM_FAST = 1'b0,
+    // SDRAM refresh scheduling in controller clocks (the package's 25 MHz profile by
     // default; the board scales them to its clock)
-    parameter int  SDRAM_REFRESH_INTERVAL_CYCLES = n2l_sdram_pkg::SDRAM_REFRESH_INTERVAL,
-    parameter int  SDRAM_REFRESH_DEADLINE_CYCLES = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE,
-    // The SDRAM read-capture beat (the package's CL for the model, CL - 1 for
-    // the real part)
-    parameter int  SDRAM_READ_CAPTURE_CYCLES     = n2l_sdram_pkg::SDRAM_READ_CAPTURE,
+    parameter int  SDRAM_REFRESH_INTERVAL_CYCLES = SDRAM_FAST ? n2l_sdram_pkg::SDRAM_FAST_REFRESH_INTERVAL : n2l_sdram_pkg::SDRAM_REFRESH_INTERVAL,
+    parameter int  SDRAM_REFRESH_DEADLINE_CYCLES = SDRAM_FAST ? n2l_sdram_pkg::SDRAM_FAST_REFRESH_DEADLINE : n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE,
+    // The SDRAM read-capture beat (the package's CL - 1, the same for the
+    // simulation model and the real part)
+    parameter int  SDRAM_READ_CAPTURE_CYCLES     = SDRAM_FAST ? n2l_sdram_pkg::SDRAM_FAST_READ_CAPTURE : n2l_sdram_pkg::SDRAM_READ_CAPTURE,
     // VGA text console scan-out (MAS_vga.md): 0 keeps the window's
     // registers and RAMs and ties the display lanes off (no pixel-domain
     // logic); the default drives the 640x480 raster from vga_pix_clk
     parameter bit  VGA_ENABLE = 1'b1,
     // The frequency of `clk`, the domain the PS/2 receiver times its 200 us
     // frame timeout in (common/ps2/MAS.md): the repository's 25 MHz
-    // default in simulation (5000 clocks), the board passes its 12.5 MHz
-    // (2500 clocks). Never the pixel or SDRAM clock.
+    // default in simulation (5000 clocks); each board passes its own clock
+    // (DE2-115 25 MHz, 5000 clocks). Never the pixel or
+    // SDRAM clock.
     parameter int  SOC_CLK_HZ = 25_000_000
 )
 (
     input  logic                     clk,
     input  logic                     rst,
+    input  logic                     clk_mem, clk_sdram,
 
     input  logic                     debug_halt_req,
     input  logic                     debug_pc_rst,
@@ -88,9 +103,8 @@ module n2l_soc #(
     // bit-serial PHY (n2l_uart_phy)
     output logic [19:0]              console_bit_clks,
 
-    // VGA text console (MAS_vga.md): the pixel clock (25.175 MHz on the
-    // DE10-Lite PLL, 25 MHz in simulation) and the board's 4-bit-per-channel
-    // DAC lanes with active-low syncs; the reset is synchronized inside
+    // VGA text console (MAS_vga.md): the 25 MHz pixel clock and the
+    // 4-bit-per-channel DAC lanes (the DE2-115 top widens them to the ADV7123) with active-low syncs; the reset is synchronized inside
     input  logic                     vga_pix_clk,
     output logic                     vga_hsync,
     output logic                     vga_vsync,
@@ -136,7 +150,7 @@ module n2l_soc #(
     output n2l_pkg::t_retire          retire_Q105H,
     output logic                     retire_valid_Q105H,
 
-    // SDR SDRAM pins (MAS_memory_controller.md; the DE10-Lite names):
+    // SDR SDRAM pins (platform/MAS.md "SDRAM command sequencer"; Terasic DRAM_* names):
     // the harness attaches n2l_sdram_model, the board the IS42S16320D
     output logic [12:0]              DRAM_ADDR,
     output logic [1:0]               DRAM_BA,
@@ -144,10 +158,10 @@ module n2l_soc #(
     output logic                     DRAM_CKE,
     output logic                     DRAM_CLK,
     output logic                     DRAM_CS_N,
-    inout  tri   [15:0]              DRAM_DQ,
-    output logic                     DRAM_DQML,
+    inout  tri   [31:0]              DRAM_DQ,
+    output logic [3:0]                 DRAM_DQM,
     output logic                     DRAM_RAS_N,
-    output logic                     DRAM_DQMH,
+
     output logic                     DRAM_WE_N,
     // The SDRAM controller finished its power-up sequence (board status LED)
     output logic                     sdram_initialized,
@@ -180,16 +194,21 @@ module n2l_soc #(
     logic                         mem_hold_Q105H;
     logic                         dmem_pte_retry_Q105H;
     n2l_pkg::t_mem_line_wr         ram_wr_line_req;
-    n2l_pkg::t_mem_line_req        iprobe_req;
-    logic                         iprobe_accepted;
-    logic                         iprobe_rsp_valid;
-    logic                         iprobe_rsp_hit;
-    logic [n2l_pkg::CACHE_LINE_W-1:0] iprobe_rsp_line;
     logic                         host_ram_rd_done;
     logic                         fence_i_Q102H;
+    // fence.i cleans the D-cache before the I-cache sweep (platform/MAS.md)
+    logic                         dclean_busy;
+    // Back-to-back admission (#304): a Q103H device access behind an
+    // unresolved older RAM access raises no device request and replays
+    logic                         dcache_older_unresolved_Q104H;
+    logic                         dmem_device_wait_Q103H;
+    logic                         icache_fetch_quiet;
     logic                         caches_enable;
     logic                         ram_resp_same_cycle;
     logic                         ram_wr_ready;
+    n2l_cache_pkg::t_cache_wr_free ram_wr_free;
+    `N2A_ASSERT_PARAM(g_soc_wr_free_width, $bits(n2l_cache_pkg::t_cache_wr_free) == n2l_sdram_pkg::MC_WB_CNT_W,
+        "n2l_soc: the D-cache's wr_free width must equal the MC write-buffer count width")
     // The SDRAM stack's side of the channels
     logic                         sdram_rst;
     n2l_pkg::t_mem_line_req        sdram_fetch_line_req;
@@ -277,11 +296,14 @@ module n2l_soc #(
     logic [n2l_pkg::RV_ADDR_W-1:0] dmem_pte_check_addr_Q102H;
     logic                         dmem_pte_access_fault_Q102H;
     n2l_pkg::t_core2mem_req        core2dmem_req_Q103H;
+    assign dmem_device_wait_Q103H = core2dmem_req_valid_Q103H && dcache_older_unresolved_Q104H &&
+                                    !n2l_pkg::bus_addr_is_ram(core2dmem_req_Q103H.address);
     logic                         core2dmem_req_valid_Q103H;
     logic                         core2dmem_ready_Q103H;
     n2l_pkg::t_core2mem_resp       mem_resp_Q105H;
 
     n2l_pkg::t_mem_word_req        ram_req_Q103H;
+    logic [3:0]                  ram_read_byte_en_Q103H;
     n2l_pkg::t_mem_word_req        host_ram_req;
     logic [n2l_pkg::RV_XLEN-1:0]   ram_rd_word_Q105H;
     logic [n2l_pkg::RV_XLEN-1:0]   host_ram_rd_word;
@@ -374,36 +396,46 @@ module n2l_soc #(
     // to validate with injected-stall tests, not proven limits.
     //----------------------------------------------------------
 
+    localparam int WARM_RATIO = SDRAM_FAST ? 4 : 1;
+    localparam int WARM_TRC = SDRAM_FAST ? n2l_sdram_pkg::SDRAM_FAST_TRC : n2l_sdram_pkg::SDRAM_TRC;
+    localparam int WARM_INTERVAL = SDRAM_REFRESH_INTERVAL_CYCLES / WARM_RATIO;
+    localparam int WARM_DEADLINE = (SDRAM_REFRESH_DEADLINE_CYCLES + WARM_RATIO - 1) / WARM_RATIO;
     localparam int WARM_T_READ    = 1 + n2l_sdram_pkg::SDRAM_TRCD + (SDRAM_READ_CAPTURE_CYCLES + n2l_sdram_pkg::SDRAM_BURST_BEATS) +
                                     1 + n2l_sdram_pkg::SDRAM_TRP + 1;
     localparam int WARM_T_WRITE   = 1 + n2l_sdram_pkg::SDRAM_TRCD + n2l_sdram_pkg::SDRAM_BURST_BEATS + n2l_sdram_pkg::SDRAM_TWR +
                                     1 + n2l_sdram_pkg::SDRAM_TRP + 1;
     // One accepted operation plus the MC handoff
-    localparam int WARM_T_OP      = ((WARM_T_READ > WARM_T_WRITE) ? WARM_T_READ : WARM_T_WRITE) + 2;
+    localparam int WARM_T_OP      = (((WARM_T_READ > WARM_T_WRITE) ? WARM_T_READ : WARM_T_WRITE) + WARM_RATIO - 1) / WARM_RATIO + (SDRAM_FAST ? 5 : 2);
     // Admitted work at the stop (v5 §2 rows): three data stages, two PTE reads
-    // of a data walk, two of a fetch walk, one fetch, D-cache TQ fills plus the
-    // fm_buf second fill, I-cache TQ fills, three MC read slots; victims of the
+    // of a data walk, two of a fetch walk, one fetch, D-cache TQ fill owners
+    // plus one conservative transient, I-cache TQ fills, MC D5/I2/aux1 slots;
+    // queued/active D fill addresses remain covered by their TQ owners. Victims of the
     // same rows, the MC write buffer and its one in-flight write
-    localparam int WARM_N_READ    = 3 + 2 + 2 + 1 + (n2l_cache_pkg::CACHE_NUM_TQ_ENTRY + 1) + n2l_cache_pkg::CACHE_NUM_TQ_ENTRY + 3;
-    localparam int WARM_N_WRITE   = 3 + 2 + 2 + (n2l_cache_pkg::CACHE_NUM_TQ_ENTRY + 1) + n2l_sdram_pkg::MC_WB_DEPTH + 1;
+    localparam int WARM_N_READ    = 3 + 2 + 2 + 1 + (n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY + 1) + n2l_cache_pkg::CACHE_NUM_TQ_ENTRY + (5 + 2 + 1);
+    localparam int WARM_N_WRITE   = 3 + 2 + 2 + (n2l_cache_pkg::DCACHE_NUM_TQ_ENTRY + 1) + n2l_sdram_pkg::MC_WB_DEPTH + 1;
     localparam int WARM_T_OPS     = (WARM_N_READ + WARM_N_WRITE) * WARM_T_OP;
-    localparam int WARM_T_REFRESH = 1 + n2l_sdram_pkg::SDRAM_TRC;
+    localparam int WARM_T_REFRESH = (1 + WARM_TRC + WARM_RATIO - 1) / WARM_RATIO;
     // Post-fixed-point bound of T = T_ops + T_ref x (1 + ceil((T + D) / I)):
     // n <= (2I + T_ops + D) / (I - T_ref), rounded up
-    localparam int WARM_N_REFRESH = (2 * SDRAM_REFRESH_INTERVAL_CYCLES + WARM_T_OPS + SDRAM_REFRESH_DEADLINE_CYCLES +
-                                     (SDRAM_REFRESH_INTERVAL_CYCLES - WARM_T_REFRESH) - 1) /
-                                    (SDRAM_REFRESH_INTERVAL_CYCLES - WARM_T_REFRESH);
+    localparam int WARM_N_REFRESH = (2 * WARM_INTERVAL + WARM_T_OPS + WARM_DEADLINE +
+                                     (WARM_INTERVAL - WARM_T_REFRESH) - 1) /
+                                    (WARM_INTERVAL - WARM_T_REFRESH);
     localparam int WARM_T_DRAIN   = WARM_T_OPS + WARM_T_REFRESH * WARM_N_REFRESH;
     // REINIT: PRECHARGE ALL, tRP, eight REFRESH/tRC, MODE, tMRD
-    localparam int WARM_T_REINIT  = 1 + n2l_sdram_pkg::SDRAM_TRP + 8 * (1 + n2l_sdram_pkg::SDRAM_TRC) + 1 + n2l_sdram_pkg::SDRAM_TMRD;
+    localparam int WARM_T_REINIT  = (1 + n2l_sdram_pkg::SDRAM_TRP + 8 * (1 + WARM_TRC) + 1 + n2l_sdram_pkg::SDRAM_TMRD + WARM_RATIO - 1) / WARM_RATIO + (SDRAM_FAST ? 2 : 0);
     localparam int WARM_RESET_PULSE = 16;
     localparam int WARM_BOUND_K   = 2;
     localparam int WARM_QUIESCE_BOUND = WARM_BOUND_K * WARM_T_DRAIN;
     // Park after the operation in flight, at most two refreshes, offer, commit
     localparam int WARM_SAFE_BOUND    = WARM_BOUND_K * (WARM_T_OP + 2 * WARM_T_REFRESH + 4);
     localparam int WARM_REINIT_BOUND  = WARM_BOUND_K * (WARM_T_REINIT + WARM_RESET_PULSE);
-    // Release readiness: both tag sweeps (one set per cycle) and the engine's IDLE
-    localparam int WARM_READY_BOUND   = WARM_BOUND_K * ((2 ** CACHE_SET_ADRS_WIDTH) + 8);
+    // Release readiness: the D-side tag sweep (one set per cycle) and the
+    // engine's IDLE. The I side clears its flop valid bits in one cycle and
+    // has no sweep, so its set count does not bound readiness
+    localparam int WARM_READY_I_SETS  = 1;
+    localparam int WARM_READY_D_SETS  = 2 ** DCACHE_SET_ADRS_WIDTH;
+    localparam int WARM_READY_BOUND   = WARM_BOUND_K *
+        (((WARM_READY_I_SETS > WARM_READY_D_SETS) ? WARM_READY_I_SETS : WARM_READY_D_SETS) + 8);
 
     //----------------------------------------------------------
     // Core
@@ -463,6 +495,7 @@ module n2l_soc #(
         .dmem_busy_Q102H            (dmem_busy_Q102H),
         .mem_hold_Q105H             (mem_hold_Q105H),
         .dmem_pte_retry_Q105H       (dmem_pte_retry_Q105H),
+        .dmem_retry_Q103H           (dmem_device_wait_Q103H),
         .imem_word_addr_Q100H       (imem_word_addr_Q100H),
         .imem_rd_en_Q100H           (imem_rd_en_Q100H),
         .imem_lookup_Q100H          (imem_lookup_Q100H),
@@ -513,6 +546,7 @@ module n2l_soc #(
         .ready_Q103H         (core2dmem_ready_Q103H),
         .mem_req_Q103H       (core2dmem_req_Q103H),
         .mem_req_valid_Q103H (core2dmem_req_valid_Q103H),
+        .device_wait_Q103H   (dmem_device_wait_Q103H),
         .ram_rd_word_Q105H   (ram_rd_word_Q105H),
         .clint_rd_word_Q104H (clint_rd_word_Q104H),
         .plic_rd_word_Q104H  (plic_rd_word_Q104H),
@@ -527,6 +561,7 @@ module n2l_soc #(
         .ps2_req_Q103H       (ps2_req_Q103H),
         .warm_reset_rd_word_Q104H (warm_reset_rd_word_Q104H),
         .ram_req_Q103H       (ram_req_Q103H),
+        .ram_read_byte_en_Q103H (ram_read_byte_en_Q103H),
         .clint_req_Q103H     (clint_req_Q103H),
         .plic_req_Q103H      (plic_req_Q103H),
         .uart_req_Q103H      (uart_req_Q103H),
@@ -565,8 +600,34 @@ module n2l_soc #(
 
     // Instruction cache (MAS_cache.md): the fetch word of the
     // translated PC through a four-line fetch buffer, refilled through the
-    // D-cache probe and the RAM's fetch line channel, swept by fence.i
-    n2l_icache #(.CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_icache (
+    // RAM's fetch line channel, swept by fence.i after the D-cache clean
+    logic i_fetch_ready, mc_fetch_ready, fetch_select_rom;
+    logic rom_fetch_pending, next_rom_fetch_pending;
+    logic [1:0] mc_fetch_pending, next_mc_fetch_pending;
+    logic [2:0] i_fetch_id, i_fetch_return_id, mc_fetch_return_id, rom_fetch_id;
+    n2l_pkg::t_mem_line_req accepted_rom_fetch_req;
+    // Preserve each I owner across the ROM overlay without sharing its
+    // response cycle with an outstanding MC fetch group.
+    assign fetch_select_rom = BOOT_ROM_ENABLE && n2l_pkg::boot_rom_line_in_window(
+        fetch_line_req.line_addr, n2l_pkg::N2L_BOOTROM_BASE_ADDR[31:4],
+        28'(n2l_pkg::N2L_BOOTROM_SIZE_BYTES / n2l_pkg::CACHE_LINE_BYTES));
+    assign i_fetch_ready = !rom_fetch_pending && (fetch_select_rom ?
+        (mc_fetch_pending == '0) : mc_fetch_ready);
+    assign accepted_rom_fetch_req.valid = fetch_line_req.valid && fetch_select_rom && i_fetch_ready;
+    assign accepted_rom_fetch_req.line_addr = fetch_line_req.line_addr;
+    assign next_rom_fetch_pending = accepted_rom_fetch_req.valid || (rom_fetch_pending && !rom_fetch_late);
+    `N2A_DFF_RST(rom_fetch_pending, next_rom_fetch_pending, clk, rst_func_i)
+    `N2A_DFF_RST_EN(rom_fetch_id, i_fetch_id, clk, accepted_rom_fetch_req.valid, rst_func_i, '0)
+    assign next_mc_fetch_pending = mc_fetch_pending + 2'(mem_fetch_line_req.valid && mc_fetch_ready) - 2'(sdram_fetch_late);
+    `N2A_DFF_RST(mc_fetch_pending, next_mc_fetch_pending, clk, rst_func_i)
+    assign i_fetch_return_id = rom_fetch_late ? rom_fetch_id : mc_fetch_return_id;
+    `N2A_ASSERT_ERROR_NEVER(soc_fetch_response_collision, clk, rst_func_i, rom_fetch_late && sdram_fetch_late)
+    `N2A_ASSERT_ERROR(soc_fetch_pending_bound, clk, rst_func_i, mc_fetch_pending <= 2'd2)
+    // fence.i: once the I-cache is quiet, no fetch reaches memory until the
+    // D-cache clean has posted its last write-back
+    `N2A_ASSERT_ERROR(soc_no_fetch_during_dclean, clk, rst_func_i,
+                 (caches_enable && dclean_busy && icache_fetch_quiet) |-> !fetch_line_req.valid)
+    n2l_icache #(.SET_ADRS_WIDTH (ICACHE_SET_ADRS_WIDTH), .WAY_WIDTH (ICACHE_WAY_WIDTH)) u_rv_icache (
         .pmon_events (icache_pmon_events),
         .clk                   (clk),
         .rst                   (rst_func_i),
@@ -575,16 +636,14 @@ module n2l_soc #(
         .fetch_lookup_Q100H    (imem_lookup_Q100H),
         .fetch_rd_en_Q100H     (imem_rd_en_Q100H),
         .invalidate            (fence_i_Q102H),
+        .dclean_busy           (dclean_busy),
+        .fetch_quiet           (icache_fetch_quiet),
         .ram_resp_same_cycle   (ram_resp_same_cycle),
+        .line_req_ready(i_fetch_ready), .line_req_id(i_fetch_id), .line_late_id(i_fetch_return_id),
         .line_req              (fetch_line_req),
         .line_resp             (fetch_line_resp),
         .line_late             (fetch_late),
         .line_late_line        (fetch_late_line),
-        .iprobe_req            (iprobe_req),
-        .iprobe_accepted       (iprobe_accepted),
-        .iprobe_rsp_valid      (iprobe_rsp_valid),
-        .iprobe_rsp_hit        (iprobe_rsp_hit),
-        .iprobe_rsp_line       (iprobe_rsp_line),
         .instruction_Q101H     (imem_instruction_Q101H),
         .ready_Q101H           (imem_ready_Q101H),
         .any_valid             (icache_any_valid),
@@ -595,7 +654,36 @@ module n2l_soc #(
     // Data cache (write-back): looked up by the bus's Q103H
     // RAM request, answering in Q105H or holding the core; the I-cache
     // refill and host reads look through it
-    n2l_dcache #(.CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH)) u_rv_dcache (
+    logic unused_rom_fill_hit;
+    assign unused_rom_fill_hit = rom_fill_hit;
+    logic d_fill_ready, d_fill_demand, d_fill_promote;
+    logic [2:0] d_fill_id, d_fill_return_id, mc_fill_return_id;
+    logic [27:0] d_fill_promote_line, d_fill_return_addr, mc_fill_return_addr;
+    logic mc_fill_ready, fill_select_rom, rom_fill_pending, next_rom_fill_pending;
+    logic [3:0] mc_fill_pending, next_mc_fill_pending;
+    logic [2:0] rom_fill_id;
+    logic [27:0] rom_fill_addr;
+    n2l_pkg::t_mem_line_req accepted_rom_fill_req;
+    // A ROM fill is admitted only between SDRAM fill groups. This preserves
+    // the single return port without discarding a coincident ROM/MC response.
+    assign fill_select_rom = BOOT_ROM_ENABLE && n2l_pkg::boot_rom_line_in_window(
+        fill_line_req.line_addr, n2l_pkg::N2L_BOOTROM_BASE_ADDR[31:4],
+        28'(n2l_pkg::N2L_BOOTROM_SIZE_BYTES / n2l_pkg::CACHE_LINE_BYTES));
+    assign d_fill_ready = !rom_fill_pending && (fill_select_rom ?
+        (mc_fill_pending == '0) : mc_fill_ready);
+    assign accepted_rom_fill_req.valid = fill_line_req.valid && fill_select_rom && d_fill_ready;
+    assign accepted_rom_fill_req.line_addr = fill_line_req.line_addr;
+    assign next_rom_fill_pending = accepted_rom_fill_req.valid || (rom_fill_pending && !rom_fill_late);
+    `N2A_DFF_RST(rom_fill_pending, next_rom_fill_pending, clk, rst_func_i)
+    `N2A_DFF_RST_EN(rom_fill_id, d_fill_id, clk, accepted_rom_fill_req.valid, rst_func_i, '0)
+    `N2A_DFF_RST_EN(rom_fill_addr, fill_line_req.line_addr, clk, accepted_rom_fill_req.valid, rst_func_i, '0)
+    assign next_mc_fill_pending = mc_fill_pending + 4'(mem_fill_line_req.valid && mc_fill_ready) - 4'(sdram_fill_late);
+    `N2A_DFF_RST(mc_fill_pending, next_mc_fill_pending, clk, rst_func_i)
+    assign d_fill_return_id = rom_fill_late ? rom_fill_id : mc_fill_return_id;
+    assign d_fill_return_addr = rom_fill_late ? rom_fill_addr : mc_fill_return_addr;
+    `N2A_ASSERT_ERROR_NEVER(soc_fill_response_collision, clk, rst_func_i, rom_fill_late && sdram_fill_late)
+    `N2A_ASSERT_ERROR(soc_fill_pending_bound, clk, rst_func_i, mc_fill_pending <= 4'd8)
+    n2l_dcache #(.SET_ADRS_WIDTH (DCACHE_SET_ADRS_WIDTH), .WAY_WIDTH (DCACHE_WAY_WIDTH)) u_rv_dcache (
         .pmon_events (dcache_pmon_events),
         .clk                   (clk),
         .rst                   (rst_func_i),
@@ -609,23 +697,23 @@ module n2l_soc #(
         .busy_Q102H            (dmem_busy_Q102H),
         .ready_Q103H           (core2dmem_ready_Q103H),
         .req_Q103H             (ram_req_Q103H),
+        .read_byte_en_Q103H    (ram_read_byte_en_Q103H),
         .rd_word_Q105H         (ram_rd_word_Q105H),
         .mem_hold_Q105H        (mem_hold_Q105H),
         .pte_retry_Q105H       (dmem_pte_retry_Q105H),
-        .iprobe_req            (iprobe_req),
-        .iprobe_accepted       (iprobe_accepted),
-        .iprobe_rsp_valid      (iprobe_rsp_valid),
-        .iprobe_rsp_hit        (iprobe_rsp_hit),
-        .iprobe_rsp_line       (iprobe_rsp_line),
         .host_rd_req           (host_ram_req),
         .host_rd_word          (host_ram_rd_word),
         .host_rd_done          (host_ram_rd_done),
         .ram_resp_same_cycle   (ram_resp_same_cycle),
         .ram_wr_ready          (ram_wr_ready),
+        .ram_wr_free           (ram_wr_free),
         .line_req              (data_line_req),
         .line_resp             (data_line_resp),
         .line_late             (data_late),
         .line_late_line        (data_late_line),
+        .fill_req_ready(d_fill_ready), .fill_req_id(d_fill_id), .fill_req_demand(d_fill_demand),
+        .fill_promote_valid(d_fill_promote), .fill_promote_line(d_fill_promote_line),
+        .fill_late_id(d_fill_return_id), .fill_late_addr(d_fill_return_addr),
         .fill_req              (fill_line_req),
         .fill_resp             (fill_line_resp),
         .fill_late             (fill_late),
@@ -634,7 +722,11 @@ module n2l_soc #(
         .wr_line_req           (ram_wr_line_req),
         .any_valid             (dcache_any_valid),
         .init_done             (dcache_init_done),
-        .drained               (dcache_drained)
+        .drained               (dcache_drained),
+        .older_unresolved_Q104H (dcache_older_unresolved_Q104H),
+        .clean_start           (fence_i_Q102H),
+        .clean_fetch_quiet     (icache_fetch_quiet),
+        .clean_busy            (dclean_busy)
     );
 
     //----------------------------------------------------------
@@ -659,9 +751,9 @@ module n2l_soc #(
                 .boot_record_generation(boot_record_generation),
                 .boot_record_entry(boot_record_entry),
                 .boot_record_dtb(boot_record_dtb),
-                .fetch_line_req  (fetch_line_req),
+                .fetch_line_req  (accepted_rom_fetch_req),
                 .data_line_req   (data_line_req),
-                .fill_line_req   (fill_line_req),
+                .fill_line_req   (accepted_rom_fill_req),
                 .fetch_hit       (rom_fetch_hit),
                 .data_hit        (rom_data_hit),
                 .fill_hit        (rom_fill_hit),
@@ -675,7 +767,7 @@ module n2l_soc #(
         end else begin : gen_no_boot_rom
             logic unused_boot_record_inputs;
             assign unused_boot_record_inputs = ^{boot_record_valid,
-                boot_record_generation, boot_record_entry, boot_record_dtb};
+                boot_record_generation, boot_record_entry, boot_record_dtb, accepted_rom_fill_req.line_addr, accepted_rom_fetch_req.line_addr};
             assign rom_fetch_hit       = 1'b0;
             assign rom_data_hit        = 1'b0;
             assign rom_fill_hit        = 1'b0;
@@ -693,9 +785,9 @@ module n2l_soc #(
         mem_fetch_line_req       = fetch_line_req;
         mem_data_line_req        = data_line_req;
         mem_fill_line_req        = fill_line_req;
-        mem_fetch_line_req.valid = fetch_line_req.valid && !rom_fetch_hit;
+        mem_fetch_line_req.valid = fetch_line_req.valid && !fetch_select_rom && !rom_fetch_pending;
         mem_data_line_req.valid  = data_line_req.valid  && !rom_data_hit;
-        mem_fill_line_req.valid  = fill_line_req.valid  && !rom_fill_hit;
+        mem_fill_line_req.valid  = fill_line_req.valid && !fill_select_rom && !rom_fill_pending;
     end
     // Mux for each channel's response: the ROM's answer or the memory's
     assign fetch_late      = mem_fetch_late | rom_fetch_late;
@@ -734,7 +826,12 @@ module n2l_soc #(
     assign ram_wr_ready        = sdram_wr_ready;
 
     // Memory controller: the same channels onto one SDRAM operation at a time
+    logic unused_mc_data_ready;
     n2l_mem_ctrl u_n2l_mem_ctrl (
+        .fetch_req_ready(mc_fetch_ready), .data_req_ready(unused_mc_data_ready), .fill_req_ready(mc_fill_ready),
+        .fetch_req_id(i_fetch_id), .fill_req_id(d_fill_id), .fill_req_demand(d_fill_demand),
+        .fill_promote_valid(d_fill_promote), .fill_promote_line(d_fill_promote_line),
+        .fetch_late_id(mc_fetch_return_id), .fill_late_id(mc_fill_return_id), .fill_late_addr(mc_fill_return_addr),
         .pmon_events (memory_pmon_events),
         .clk                   (clk),
         .rst                   (sdram_rst_func),
@@ -753,6 +850,7 @@ module n2l_soc #(
         .wr_req_Q103H          (sdram_wr_req_Q103H),
         .wr_line_req           (sdram_wr_line_req),
         .wr_ready              (sdram_wr_ready),
+        .wr_free               (ram_wr_free),
         .resp_same_cycle       (sdram_resp_same_cycle),
         .writes_pending        (sdram_writes_pending),
         .quiesce               (warm_mem_quiesce),
@@ -838,49 +936,101 @@ module n2l_soc #(
         end
     endgenerate
 
-    // SDR SDRAM controller on the DE10-Lite pin set; the device behind the
+    // SDR SDRAM controller on the DRAM_* pin set; the device behind the
     // pins is the harness's n2l_sdram_model or the board's IS42S16320D. On
     // the board the top drives DRAM_CLK from the PLL's phase-shifted output
-    // and leaves this DRAM_CLK (= ~clk) unconnected (n2l-de10-lite.md).
+    // and leaves this DRAM_CLK (= ~clk) unconnected (fpga/DE2-115.md).
+    logic controller_clk, controller_clk_unused;
+    logic ctrl_valid, ctrl_write, ctrl_ready, ctrl_response, ctrl_idle, ctrl_initialized;
+    logic [25:0] ctrl_address;
+    logic [127:0] ctrl_data, ctrl_line;
+    logic [15:0] ctrl_mask;
+    logic [31:0] ctrl_refresh_count;
+    logic ctrl_commit, ctrl_pending, ctrl_safe, ctrl_done, ctrl_engine_ready;
+    generate
+    if (SDRAM_FAST) begin : g_controller_crossing
+        logic unused_mem_last;
+        assign controller_clk = clk_mem;
+        assign DRAM_CLK = clk_sdram;
+        n2l_sdram_crossing u_crossing (
+            .clk_cpu(clk), .clk_mem(clk_mem), .rst(sdram_rst),
+            .request_valid(engine_req_valid), .request_write(engine_req_write),
+            .request_address(engine_req_address), .request_data(engine_req_data),
+            .request_mask(engine_req_mask), .request_ready(engine_req_ready),
+            .response_valid(sdram_resp_valid), .response_data(sdram_resp_data),
+            .idle(sdram_idle), .initialized(sdram_initialized), .refresh_count(sdram_refresh_count),
+            .quiesce(warm_mem_quiesce), .commit_pending(warm_commit_pending), .reset_commit(warm_reset_commit),
+            .memory_safe(warm_memory_safe), .reinit_done(warm_reinit_done), .engine_ready(sdram_engine_ready),
+            .ctrl_valid(ctrl_valid), .ctrl_write(ctrl_write), .ctrl_address(ctrl_address),
+            .ctrl_data(ctrl_data), .ctrl_mask(ctrl_mask), .ctrl_ready(ctrl_ready),
+            .ctrl_response(ctrl_response), .ctrl_line(ctrl_line), .ctrl_idle(ctrl_idle),
+            .ctrl_initialized(ctrl_initialized), .ctrl_refresh_count(ctrl_refresh_count),
+            .ctrl_safe(ctrl_safe), .ctrl_done(ctrl_done), .ctrl_engine_ready(ctrl_engine_ready),
+            .ctrl_commit(ctrl_commit), .ctrl_pending(ctrl_pending), .mem_last(unused_mem_last)
+        );
+    end else begin : g_controller_one_clock
+        logic unused_fast_clocks;
+        assign unused_fast_clocks = clk_mem ^ clk_sdram;
+        assign controller_clk = clk;
+        assign DRAM_CLK = controller_clk_unused;
+        assign ctrl_valid = engine_req_valid;
+        assign ctrl_write = engine_req_write;
+        assign ctrl_address = engine_req_address;
+        assign ctrl_data = engine_req_data;
+        assign ctrl_mask = engine_req_mask;
+        assign engine_req_ready = ctrl_ready;
+        assign sdram_resp_valid = ctrl_response;
+        assign sdram_resp_data = ctrl_line;
+        assign sdram_idle = ctrl_idle;
+        assign sdram_initialized = ctrl_initialized;
+        assign sdram_refresh_count = ctrl_refresh_count;
+        assign warm_memory_safe = ctrl_safe;
+        assign warm_reinit_done = ctrl_done;
+        assign sdram_engine_ready = ctrl_engine_ready;
+        assign ctrl_commit = warm_reset_commit;
+        assign ctrl_pending = warm_commit_pending;
+    end
+    endgenerate
+
     n2l_sdram_ctrl #(
+        .FAST_IO               (SDRAM_FAST),
         .REFRESH_INTERVAL      (SDRAM_REFRESH_INTERVAL_CYCLES),
         .REFRESH_DEADLINE      (SDRAM_REFRESH_DEADLINE_CYCLES),
         .READ_CAPTURE          (SDRAM_READ_CAPTURE_CYCLES)
     ) u_n2l_sdram_ctrl (
-        .clk                   (clk),
+        .clk                   (controller_clk),
         .rst                   (sdram_rst),
-        .request_valid         (engine_req_valid),
-        .request_write         (engine_req_write),
-        .request_address       (engine_req_address),
-        .request_data          (engine_req_data),
-        .request_mask          (engine_req_mask),
-        .request_ready         (engine_req_ready),
-        .response_valid        (sdram_resp_valid),
-        .response_data         (sdram_resp_data),
-        .idle                  (sdram_idle),
-        .initialized           (sdram_initialized),
-        .refresh_count         (sdram_refresh_count),
+        .request_valid         (ctrl_valid),
+        .request_write         (ctrl_write),
+        .request_address       (ctrl_address),
+        .request_data          (ctrl_data),
+        .request_mask          (ctrl_mask),
+        .request_ready         (ctrl_ready),
+        .response_valid        (ctrl_response),
+        .response_data         (ctrl_line),
+        .idle                  (ctrl_idle),
+        .initialized           (ctrl_initialized),
+        .refresh_count         (ctrl_refresh_count),
         .mem_quiesce           (warm_mem_quiesce),
-        .commit_pending        (warm_commit_pending),
-        .reset_commit          (warm_reset_commit),
-        .memory_safe           (warm_memory_safe),
-        .reinit_done           (warm_reinit_done),
-        .engine_ready          (sdram_engine_ready),
+        .commit_pending        (ctrl_pending),
+        .reset_commit          (ctrl_commit),
+        .memory_safe           (ctrl_safe),
+        .reinit_done           (ctrl_done),
+        .engine_ready          (ctrl_engine_ready),
         .DRAM_ADDR             (DRAM_ADDR),
         .DRAM_BA               (DRAM_BA),
         .DRAM_CAS_N            (DRAM_CAS_N),
         .DRAM_CKE              (DRAM_CKE),
-        .DRAM_CLK              (DRAM_CLK),
+        .DRAM_CLK              (controller_clk_unused),
         .DRAM_CS_N             (DRAM_CS_N),
         .DRAM_DQ               (DRAM_DQ),
-        .DRAM_DQML             (DRAM_DQML),
+        .DRAM_DQM             (DRAM_DQM),
         .DRAM_RAS_N            (DRAM_RAS_N),
-        .DRAM_DQMH             (DRAM_DQMH),
         .DRAM_WE_N             (DRAM_WE_N)
     );
 
     // SiFive-compatible CLINT at N2L_CLINT_BASE_ADDR (MAS_clint.md)
-    n2l_clint #(.MTIME_SOURCE (CLINT_MTIME_SOURCE)) u_rv_clint (
+    n2l_clint #(.MTIME_SOURCE (CLINT_MTIME_SOURCE), .MTIME_DIVIDE (CLINT_MTIME_DIVIDE)) u_rv_clint (
         .clk           (clk),
         .rst           (rst_func_i),
         .ready_Q103H   (core2dmem_ready_Q103H),
@@ -914,7 +1064,8 @@ module n2l_soc #(
     n2l_uart16550 #(
         .SIM_FAST_TX      (UART16550_SIM_FAST_TX),
         .DIVISOR_PRESCALE (UART16550_DIVISOR_PRESCALE),
-        .EXACT_2M_DIVISOR6 (UART_EXACT_2M_DIVISOR6)
+        .EXACT_2M_DIVISOR6 (UART_EXACT_2M_DIVISOR6),
+        .EXACT_2M_QUARTERS (UART_EXACT_2M_QUARTERS)
     ) u_rv_uart16550 (
         .clk           (clk),
         .rst           (rst_func_i),
@@ -939,7 +1090,8 @@ module n2l_soc #(
     // 16550 bytes and 0xA5-framed host packets; the bridge reads vga_text and
     // accesses run-mode memory through the SoC's own host port
     n2l_uart_mux #(.FAST (UART16550_SIM_FAST_TX),
-                   .EXACT_2M_DIVISOR6 (UART_EXACT_2M_DIVISOR6)) u_n2l_uart_mux (
+                   .EXACT_2M_DIVISOR6 (UART_EXACT_2M_DIVISOR6),
+                   .EXACT_2M_QUARTERS (UART_EXACT_2M_QUARTERS)) u_n2l_uart_mux (
         .clk            (clk),
         .rst            (rst_func_i),
         .bit_clks       (console_bit_clks),

@@ -46,10 +46,15 @@
 module n2l_halt_fixture #(
     // Only the separate ROM-shell composition overrides this default.
     parameter bit BOOT_ROM_ENABLE = 1'b0,
+    parameter bit SDRAM_FAST = 1'b0,
     parameter bit DV_PS2_INPUTS = 1'b0,
-    // I-/D-cache set count (n2l_soc CACHE_SET_ADRS_WIDTH): the product
-    // default 16 KiB; a 4 KiB (DE10-Lite) target overrides it with 6
-    parameter int CACHE_SET_ADRS_WIDTH = n2l_cache_pkg::CACHE_SET_ADRS_WIDTH
+    // Per-side cache geometry (n2l_soc): the product default is 16 KiB per
+    // side; a set width of 6 selects the small (4 KiB) eviction-pressure
+    // profile of that side
+    parameter int ICACHE_SET_ADRS_WIDTH = n2l_cache_pkg::ICACHE_SET_ADRS_WIDTH,
+    parameter int ICACHE_WAY_WIDTH      = n2l_cache_pkg::ICACHE_WAY_WIDTH,
+    parameter int DCACHE_SET_ADRS_WIDTH = n2l_cache_pkg::DCACHE_SET_ADRS_WIDTH,
+    parameter int DCACHE_WAY_WIDTH      = n2l_cache_pkg::DCACHE_WAY_WIDTH
 ) (
     output bit          clk,
     input  logic        rst,
@@ -70,6 +75,7 @@ module n2l_halt_fixture #(
     input  logic [4095:0] image_path,
     output logic        image_loaded,
     output int          image_words,
+    output logic [11:0] perf_events,
     output logic [63:0] cycles,
     output logic [63:0] retire_count,
     output logic        retire_valid,
@@ -99,8 +105,8 @@ module n2l_halt_fixture #(
     // Warm-reset passive phase witnesses: bit0 LR reservation, bit1 live walker,
     // bit2 queued MC writeback (not merely a write already issued on pins).
     // Acceptance snapshots use pre-NBA values.
-    output logic [2:0]  warm_live,
-    output logic [2:0]  warm_accept_live,
+    output logic [3:0]  warm_live,
+    output logic [3:0]  warm_accept_live,
     output int          warm_accept_count,
     output int          warm_accept_writes,
     output logic        warm_first_seen,
@@ -122,8 +128,9 @@ module n2l_halt_fixture #(
     output int          sdram_event_offset,
     // Read-only copies of the public SoC/device wires, for G2 burst witnesses.
     output logic [12:0] sdram_pin_address,
-    output logic [1:0] sdram_pin_bank, sdram_pin_mask,
-    output logic [15:0] sdram_pin_data,
+    output logic [1:0] sdram_pin_bank,
+    output logic [3:0] sdram_pin_mask,
+    output logic [31:0] sdram_pin_data,
     output logic [2:0] sdram_pin_command,
     output logic sdram_pin_clock, sdram_pin_cke, sdram_pin_cs_n
 );
@@ -132,6 +139,20 @@ module n2l_halt_fixture #(
     // declared here, not inherited from source order
     timeunit 1ns;
     timeprecision 1ps;
+
+    // Passive PMON events; bit mapping belongs to performance/store_miss_events.py.
+    assign perf_events[0] = u_n2l_soc.u_rv_cpu.pmon_events.ifetch_wait;
+    assign perf_events[1] = u_n2l_soc.u_rv_cpu.pmon_events.data_hold;
+    assign perf_events[2] = u_n2l_soc.u_rv_cpu.pmon_events.data_admission_hold;
+    assign perf_events[3] = u_n2l_soc.u_rv_cpu.pmon_events.icache_queue_blocked;
+    assign perf_events[4] = u_n2l_soc.u_rv_cpu.pmon_events.dcache_fill_blocked;
+    assign perf_events[5] = u_n2l_soc.u_rv_cpu.pmon_events.dcache_read_miss;
+    assign perf_events[6] = u_n2l_soc.u_rv_cpu.pmon_events.dcache_write_miss;
+    assign perf_events[7] = u_n2l_soc.u_rv_cpu.pmon_events.dcache_refill;
+    assign perf_events[8] = u_n2l_soc.u_rv_cpu.pmon_events.dcache_writeback;
+    assign perf_events[9] = u_n2l_soc.u_rv_cpu.pmon_events.mem_backpressure;
+    assign perf_events[10] = u_n2l_soc.u_rv_cpu.pmon_events.mem_read_service;
+    assign perf_events[11] = u_n2l_soc.u_rv_cpu.pmon_events.mem_write_pending;
     // Before-edge CSR association only: no counter or CSR response values.
     assign csr_observe = {u_n2l_soc.u_rv_cpu.ma_ctrl_Q103H.ready_Q103H,
         u_n2l_soc.u_rv_cpu.u_rv_csr.csr_req_valid_Q102H,
@@ -160,19 +181,49 @@ module n2l_halt_fixture #(
     initial clk = 0;
     always #20ns clk = ~clk;
 
+    logic soc_rst;
+    if (SDRAM_FAST) begin : g_memory_reset_release
+        n2l_reset_sync u_release (.clk(clk), .async_reset(rst), .rst(soc_rst));
+    end else begin : g_legacy_reset_release
+        assign soc_rst = rst;
+    end
+
+    bit clk_mem, clk_device;
+    if (SDRAM_FAST) begin : g_fast_clocks
+        // CPU rises at 20+40k ns; memory rises at 10k ns.
+        initial clk_mem = 1;
+        always #5ns clk_mem = ~clk_mem;
+        initial begin
+            clk_device = 0;
+            #7ns;
+            forever begin
+                clk_device = 1;
+                #5ns;
+                clk_device = 0;
+                #5ns;
+            end
+        end
+    end else begin : g_legacy_clocks
+        assign clk_mem = clk;
+        assign clk_device = ~clk;
+    end
+
     // SDRAM pins between the SoC and the model
     logic [12:0] dram_addr;
     logic [1:0]  dram_ba;
-    logic        dram_cas_n, dram_cke, dram_clk, dram_cs_n, dram_dqml, dram_ras_n, dram_dqmh, dram_we_n;
-    tri   [15:0] dram_dq;
+    logic        dram_cas_n, dram_cke, dram_clk, dram_cs_n, dram_ras_n, dram_we_n;
+    logic [3:0] dram_dqm;
+    tri   [31:0] dram_dq;
 
     assign sdram_pin_address = dram_addr;
     assign sdram_pin_bank = dram_ba;
-    assign sdram_pin_mask = {dram_dqmh, dram_dqml};
+    assign sdram_pin_mask = dram_dqm;
     assign sdram_pin_data = dram_dq;
     assign sdram_pin_command = {dram_ras_n, dram_cas_n, dram_we_n};
     assign sdram_pin_clock = dram_clk;
     assign sdram_pin_cke = dram_cke;
+    logic sdram_fast_profile /* verilator public_flat_rd */;
+    assign sdram_fast_profile = SDRAM_FAST;
     assign sdram_pin_cs_n = dram_cs_n;
 
     t_host_mem_req  host_req;
@@ -191,7 +242,9 @@ module n2l_halt_fixture #(
     assign boot_rom_enabled = BOOT_ROM_ENABLE;
 
     // Read-only diagnostic taps, not a product interface or control hook.
-    assign warm_live = {u_n2l_soc.u_n2l_mem_ctrl.wb_nonempty,
+    // Bit 3: an accepted D fill owner (registered) has not yet returned.
+    assign warm_live = {|u_n2l_soc.u_rv_dcache.fill_owned,
+                        u_n2l_soc.u_n2l_mem_ctrl.wb_nonempty,
                         u_n2l_soc.u_rv_cpu.mmu_Q102H.busy,
                         u_n2l_soc.u_rv_cpu.u_rv_ma.u_rv_atomic.reservation_valid};
     always @(posedge clk) begin
@@ -231,13 +284,18 @@ module n2l_halt_fixture #(
 
     logic unused_jtag_tdo;
     n2l_soc #(
+        .SDRAM_FAST        (SDRAM_FAST),
         .BOOT_ROM_ENABLE   (BOOT_ROM_ENABLE),
         .CACHES_ENABLE     (1'b1),
-        .CACHE_SET_ADRS_WIDTH (CACHE_SET_ADRS_WIDTH),
+        .ICACHE_SET_ADRS_WIDTH (ICACHE_SET_ADRS_WIDTH),
+        .ICACHE_WAY_WIDTH      (ICACHE_WAY_WIDTH),
+        .DCACHE_SET_ADRS_WIDTH (DCACHE_SET_ADRS_WIDTH),
+        .DCACHE_WAY_WIDTH      (DCACHE_WAY_WIDTH),
         .VGA_ENABLE        (1'b0)
     ) u_n2l_soc (
         .clk                (clk),
-        .rst                (rst),
+        .clk_mem(clk_mem), .clk_sdram(clk_device),
+        .rst                (soc_rst),
         .debug_halt_req     (halt),
         .debug_pc_rst       (1'b0),
         .debug_halt_ack     (halted),
@@ -292,9 +350,8 @@ module n2l_halt_fixture #(
         .DRAM_CLK           (dram_clk),
         .DRAM_CS_N          (dram_cs_n),
         .DRAM_DQ            (dram_dq),
-        .DRAM_DQML          (dram_dqml),
+        .DRAM_DQM          (dram_dqm),
         .DRAM_RAS_N         (dram_ras_n),
-        .DRAM_DQMH          (dram_dqmh),
         .DRAM_WE_N          (dram_we_n),
         .sdram_initialized  (sdram_initialized),
         .rst_func           (rst_func),
@@ -306,10 +363,10 @@ module n2l_halt_fixture #(
 
     // Never-written halfwords read the poison and are counted, not fatal: the
     // instruction fetch buffer may read the line after a short program's end
-    n2l_sdram_model #(.ALLOW_UNWRITTEN (1'b1)) u_n2l_sdram_model (
-        .rst (rst), .dram_clk (dram_clk), .addr (dram_addr), .bank (dram_ba),
+    n2l_sdram_model #(.ALLOW_UNWRITTEN (1'b1), .CLOCK_HZ(SDRAM_FAST ? n2l_sdram_pkg::SDRAM_FAST_CLOCK_HZ : n2l_sdram_pkg::SDRAM_CLOCK_HZ), .IO_DELAY_PS(SDRAM_FAST ? 12000 : 0)) u_n2l_sdram_model (
+        .rst (soc_rst), .dram_clk (dram_clk), .addr (dram_addr), .bank (dram_ba),
         .ras_n (dram_ras_n), .cas_n (dram_cas_n), .we_n (dram_we_n), .cke (dram_cke), .cs_n (dram_cs_n),
-        .dqml (dram_dqml), .dqmh (dram_dqmh), .dq (dram_dq),
+        .dqm (dram_dqm), .dq (dram_dq),
         .refreshes (model_refreshes), .reads (model_reads), .writes (model_writes),
         .unwritten_reads (model_unwritten),
         .event_count (sdram_event_count), .event_write (sdram_event_write), .event_offset (sdram_event_offset)

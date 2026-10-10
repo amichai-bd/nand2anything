@@ -12,14 +12,14 @@ CONTROL = 'src/nand2linux/dv/fpga/n2l_loader_lint.v'
 # The control carries TIMESCALEMOD waivers for the UART host bridge sources (n2l_hostbridge_pkg,
 # n2l_uart_mux, n2l_hostbridge), the shared host window (n2l_hostwin, right after n2l_hostbridge.sv)
 # and its n2a_tdp_ram byte planes (after n2a_sdp_ram_portable.sv); the companion has no such waivers.
-CONTROL_SHA = '3a4db1d6f5e167806e249fc8885ab727d089c2aaf8ec41a7832ff80f808fc56c'
+CONTROL_SHA = 'd2fc0770a89e94db829762b77ede3071497b8fcbc9c8d01a42a3742a3fc705e8'
 # The strict inventory has 219 raw subjects (192 unique) with the default-disabled consumer ports.
 # CLOSURE_SHA binds the exact loader closure (55 sources, including the three UART host bridge
 # sources, the UART timing, ROM record and default-disabled SoC boot-owner logic). Both strict
 # diagnostic controls keep their exact target membership.
-CLOSURE_SHA = 'ddb1424fbf305df90969dae0eebe3145bd42b8811c053a4e4ddf33c3e56f5f4a'
+CLOSURE_SHA = 'cbc5bc764e853a48ba74a97073200e84d72fb1a47d6ca7dc8660a163c789f52e'
 COMPANION = 'src/nand2linux/dv/fpga/n2l_loader_current_lint.v'
-COMPANION_SHA = '521a97275f155b966e712243235549faa221cb42bd220ca34fa06bef0389dfa0'
+COMPANION_SHA = '8dbea9eb4e0ebc7d1de8f4097eb9aba85c6b2911c2a59f9230e0c092dcfed154'
 # Kept import-free so the regression recipe stays `unittest discover`; test_jtag_soc_lint owns
 # this companion's hash and rules and cross-checks this path.
 JTAG_SOC_LINT = 'src/nand2linux/dv/input/n2l_jtag_soc_lint.v'
@@ -33,27 +33,25 @@ BOOT_MUX = 'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv'
 BOOT_FIXTURE = 'src/nand2linux/dv/memory/n2l_boot_dma_soc_fixture.sv'
 BOOT_PINS = {
     BOOT_CONTROL: '2860bd1b6bda207614398fbdb6592083b9d46bf9c160652b142cd1adf7915141',
-    BOOT_MUX: '7b712d18002c12a56df4efa96efc2f0ff63f6bb3038db9ce0b3b458b7757ef03',
-    BOOT_FIXTURE: '2c6f34e6fc483be7aed027dbd293d5cb278efc325d9d72e2c2206d48f4b16c70',
+    BOOT_MUX: 'b276c2e2ebf2e907b760728dc5efacdc4d6304ce1209362331a216e1d03c1cf1',
+    BOOT_FIXTURE: '8bd1a93d96e563653f878474a94d7f1616d8640cff13740a9259a9f7baf034a7',
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_fixture.sv': '8474ac367f965d38d6d193ba4f17cfcd6273623fc527a900cb363067a96d8ba9',
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_lint.v': 'ba4c149aa1d557bd1ae83490004226d76000f534e2aa5ac29b5fd058256badb0',
 }
-PIN_ROM_TARGET_SHA = '0c77bff873730f700d793f1f019a366cf3a7813467b9b5e979c1178e08792a04'
+PIN_ROM_TARGET_SHA = '746192f4bcd8b8b6b004e2b5b900396fe2f36e4338731afc3e00f7444eb08c9d'
 # The terminal sequence guard changes the product engine/receiver/epoch closure.
-PIN_ROM_CLOSURE_SHA = '6b5d6fed92335c107d57d79b06b1c0f5fdb33c542040e67cceb8237f6cea0c17'
+PIN_ROM_CLOSURE_SHA = '1d613cd0b26fd8d9a94697c6be6a55a1914622644164981534c7f8f8c21d6ee7'
 PIN_ROM_PINS = {
-    'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_fixture.sv':
-        '50c007dcefd29e94d8af51ebfa51d89790fc12fa079a39ddb2ab5cd747250730',
+    'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_fixture.sv': '50c007dcefd29e94d8af51ebfa51d89790fc12fa079a39ddb2ab5cd747250730',
     'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_lint.v':
         'a8220ea777fbc5e2ff4038ee56c16230bf2248f16595552c2db3c7c12948bb14',
 }
-ROM_UART_TARGET_SHA = '675a4baa34fb13f6edaec55aaf16903a8ffc4e5c8b9c05d46c64a9998545c89a'
-ROM_UART_CLOSURE_SHA = '6430d66a5d6a061d6000d237d5c22307224ef7fbcbacc374012e5d0dd3e2b329'
+ROM_UART_TARGET_SHA = '7a36dbad49a13590fc5b62f000b83965177ed6a7677b939728b7dcf52d2d09d4'
+ROM_UART_CLOSURE_SHA = 'd5a63aac7808a2c601232238ea102b3740d778d35f7c75f5dfa2f5c4b55349db'
 ROM_UART_PINS = {
-    'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_fixture.sv':
-        '83363305db15e8b636e6e91e4226b405f48237156540d9253baf0edb0bddafcb',
+    'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_fixture.sv': 'be859cf9b838edfe8b1ac415d5b30d7bef16ca8bba391bba523c1ba3416a8557',
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_lint.v':
-        'e7f74b4151a405dba9d265aa87ffcb4e3c0e9994cbb12e93d7a2f97eff5e3a63',
+        'd0e24e4d218cc2d85f9db0ccafc609befb41481bb0902990e52d7faab4673245',
     'src/nand2linux/dv/other/rom_images/n2l_boot_dma_rom_uart.hex':
         'c471c69a575aecf8166cc04403cb04ee57e0c994064393c0dc6e5304c2622a8c',
 }
@@ -62,7 +60,7 @@ ROM_UART_PINS = {
 def check_companion(text):
     assert hashlib.sha256(text.encode()).hexdigest() == COMPANION_SHA
     lines = [line for line in text.splitlines() if line.startswith('lint_off')]
-    assert len(lines) == len(set(lines)) == 16
+    assert len(lines) == len(set(lines)) == 6
     for a,b in zip(lines[::2],lines[1::2]):
         x,y=shlex.split(a),shlex.split(b)
         assert len(x)==7 and x[1::2]==['-rule','-file','-match']
@@ -79,7 +77,7 @@ def check_control(text):
         assert t[6].startswith('*') and t[6].endswith('*')
         assert '*' not in t[6][1:-1] and '?' not in t[6]
         rules.append((t[2], t[4], t[6]))
-    assert len(rules) == len(set(rules)) == 380
+    assert len(rules) == len(set(rules)) == 262
     for a,b in zip(rules[::2], rules[1::2]):
         assert a[1].startswith('src/') and a[1].endswith('.sv')
         assert b == (a[0], '*/' + a[1], a[2])
@@ -90,10 +88,10 @@ def inventoried_bytes(path, data):
     # normalized. Bind its complete bytes first: no arbitrary reset edit passes.
     history = {
         'src/nand2linux/rtl/ls/n2l_tlb.sv': (
-            '8ad686d880511c0f14fda4498df2fd70a11170e161fecbbd57ebbfcc8a9deb62',
+            '4ec6f0e8369c554c995e7e6f1816afbb31e479da9a77a4e75ff01e05bf4e91db',
             ('fill_lands',)),
         'src/nand2linux/rtl/ls/n2l_mmu.sv': (
-            'be4977b774cb06235ee0f5490f4b1aabe2e4bfed267c0a957602dc764161f8f9',
+            '9a2bc7e5545c3220bd3638340170649792a864c20ec82d42de70bf7904876df4',
             ('dtlb_fill_Q102H', 'itlb_fill_Q100H')),
     }
     if path in history:
@@ -106,20 +104,25 @@ def inventoried_bytes(path, data):
     return data
 
 def check_target(targets, reader):
+    # New fast consumer keeps both existing controls byte-identical; its exact
+    # source/config closure is owned by the dedicated #361 admission guard.
+    from src.nand2linux.tools.tests.test_sdram_fast_lint import check as check_fast, MANIFEST
+    check_fast(targets, reader, json.loads(MANIFEST.read_text()))
     for control in (CONTROL,COMPANION):
-        assert {n for n,t in targets.items() if control in t['sources']} == set(CASES) | {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart'}
+        assert {n for n,t in targets.items() if control in t['sources']} == set(CASES) | {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_fast_soc'}
     for name,case in CASES.items():
         t = targets[name]
-        assert t['sources'][:2] == [CONTROL,COMPANION] and len(t['sources']) == len(set(t['sources'])) == 60
+        # 60 plus n2l_mc_read_queue (#176) and n2l_ps2_pkg (#273)
+        assert t['sources'][:2] == [CONTROL,COMPANION] and len(t['sources']) == len(set(t['sources'])) == 62
         assert [p for p in t['sources'][2:] if not p.endswith('.sv')] == [JTAG_SOC_LINT]
         assert (t['kind'],t['top'],t['test_module'],t['testcase']) == (
             'cocotb','n2l_loader_fixture',
             'src.nand2linux.dv.fpga.test_loader_observed_oe' if name.endswith('_observed_oe')
             else 'src.nand2linux.dv.fpga.test_loader',case)
-        assert (t['clock_hz'],t['default_seed'],t['max_cycles'],t['timeout_seconds'],t['public_depth']) == (
-            12500000,85,6000000,300,1)
+        assert (t['clock_hz'],t['default_seed'],t['max_cycles'],t['timeout_seconds'],t['public_depth'],t['timescale']) == (
+            12500000,85,6000000,300,1,'1ns/1ps')
         assert set(t)=={'kind','description','top','sources','test_module','testcase','clock_hz',
-                        'default_seed','max_cycles','timeout_seconds','public_depth'}
+                        'default_seed','max_cycles','timeout_seconds','public_depth','timescale'}
         paths=t['sources'][2:]+['src/common/rtl/macros.vh','src/common/rtl/assertion_macros.vh']
         pins=[[p,hashlib.sha256(inventoried_bytes(p, reader(p))).hexdigest()] for p in paths]
         assert hashlib.sha256(json.dumps(pins,separators=(',',':')).encode()).hexdigest() == CLOSURE_SHA
@@ -131,6 +134,8 @@ def check_boot_dma_target(targets, reader):
     sources = base['sources']
     sources.insert(1, BOOT_CONTROL)
     sources.insert(sources.index('src/nand2linux/rtl/other/n2l_boot_rom.sv'), BOOT_MUX)
+    # The mux's type-only package precedes it (#273)
+    sources.insert(sources.index(BOOT_MUX), 'src/nand2linux/rtl/ls/n2l_boot_types_pkg.sv')
     sources[-1] = BOOT_FIXTURE
     sources.insert(-1, 'src/nand2linux/rtl/other/n2l_boot_uart_handoff.sv')
     base.update(description='Synthetic boot DMA line store, drained release, and first CPU retirement through the composed SoC and SDRAM model',
@@ -153,7 +158,7 @@ def check_boot_dma_target(targets, reader):
     rom['sources'].insert(2, 'src/nand2linux/dv/memory/n2l_boot_dma_rom_lint.v')
     rom['sources'].append('src/nand2linux/dv/memory/n2l_boot_dma_rom_fixture.sv')
     assert targets['n2l_boot_dma_rom'] == rom
-    assert {name for name, target in targets.items() if BOOT_CONTROL in target['sources']} == {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart'}
+    assert {name for name, target in targets.items() if BOOT_CONTROL in target['sources']} == {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_fast_soc'}
     for path, digest in BOOT_PINS.items():
         assert hashlib.sha256(reader(path)).hexdigest() == digest, path
     check_pin_rom_target(targets['n2l_boot_dma_pin_rom'], reader)
@@ -247,16 +252,33 @@ class LoaderLintTests(unittest.TestCase):
                 t=shlex.split(line)
                 if t[4].startswith('src/'):
                     prior.add((t[2],t[4],t[6]))
-        self.assertEqual(current-prior,{('TIMESCALEMOD','src/nand2linux/rtl/other/n2l_uart_phy.sv',
-            '*Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)*')})
+        # The loader control is a subset of the halt control (#301 pruned its only extra, the dead
+        # n2l_uart_phy TIMESCALEMOD pair).
+        self.assertEqual(current-prior,set())
         removed=prior-current
-        self.assertEqual(len(removed),9)
-        self.assertTrue(all(c=='UNUSEDSIGNAL' and p=='src/nand2linux/rtl/other/n2l_vga.sv' for c,p,_ in removed))
+        # Halt-only: nine VGA subjects; the cache-pipe geometry pair of n2l_store_miss_soc (non-default
+        # cache geometry); and the CPU-core TIMESCALEMOD and VGA-text parameter rules live only on the
+        # CPU-only performance targets (n2l_cpu_profile, n2l_donut_cpu, n2l_muldiv_fast, no timescale).
+        # No loader target compiles any of these.
+        geometry={('UNUSEDSIGNAL','src/nand2linux/rtl/ls/n2l_cache_pipe.sv',f"*Bits of signal are not used: {m}*")
+                  for m in ("'cache_pipe_lu_Q3H'[284:183,22:21]", "'wr_data_set_Q3H'[100:92]")}
+        core=('n2l_atomic','n2l_cpu','n2l_csr','n2l_ctrl','n2l_dec','n2l_exe','n2l_if','n2l_ma',
+              'n2l_mmu','n2l_muldiv','n2l_pkg','n2l_regfile','n2l_tlb','n2l_wb')
+        timescale={(c,p,m) for c,p,m in removed if c=='TIMESCALEMOD'}
+        self.assertEqual({p.rsplit('/',1)[1][:-3] for _,p,_ in timescale},set(core))
+        self.assertEqual(len(timescale),14)
+        text={('UNUSEDPARAM','src/nand2linux/rtl/core/n2l_pkg.sv',f"*Parameter is not used: '{n}'*")
+              for n in ('N2L_N2L_VGA_TEXT_BASE_ADDR','N2L_N2L_VGA_TEXT_SIZE_BYTES')}
+        self.assertEqual(removed&geometry, geometry)
+        self.assertEqual(removed&text, text)
+        vga=removed-geometry-timescale-text
+        self.assertEqual(len(vga),9)
+        self.assertTrue(all(c=='UNUSEDSIGNAL' and p=='src/nand2linux/rtl/other/n2l_vga.sv' for c,p,_ in vga))
 
     def test_control_mutations_fail(self):
         text=self.reader(CONTROL).decode()
-        for changed in (text.replace('*/src/','*src/',1),text.replace('TIMESCALEMOD','WIDTH',1),
-                        text.replace('Timescale missing','*',1),text+text.splitlines()[-1]+'\n',
+        for changed in (text.replace('*/src/','*src/',1),text.replace('UNUSEDSIGNAL','WIDTH',1),
+                        text.replace('Signal is not used','*',1),text+text.splitlines()[-1]+'\n',
                         '\n'.join(text.splitlines()[:-1])+'\n'):
             with self.assertRaises(AssertionError):check_control(changed)
 
@@ -273,18 +295,18 @@ class LoaderLintTests(unittest.TestCase):
         rules=check_control(self.reader(CONTROL).decode())
         matches=lambda c,p,m:any(c==a and re.fullmatch(re.escape(b).replace(r'\*','.*'),p)
                                  and re.fullmatch(re.escape(d).replace(r'\*','.*'),m) for a,b,d in rules)
-        message='Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)'
-        path='src/nand2linux/rtl/other/n2l_uart_phy.sv'
-        self.assertTrue(matches('TIMESCALEMOD','/tree/'+path,message))
-        for c,p,m in [('WIDTH',path,message),('TIMESCALEMOD','/tree/not'+path,message),
-                      ('TIMESCALEMOD',path,'different message'),('TIMESCALEMOD','src/other.sv',message)]:
+        # The first control rule (its TIMESCALEMOD example was pruned as dead, #301)
+        category,path,message=rules[0][0],rules[0][1],rules[0][2][1:-1]
+        self.assertTrue(matches(category,'/tree/'+path,message))
+        for c,p,m in [('WIDTH',path,message),(category,'/tree/not'+path,message),
+                      (category,path,'different message'),(category,'src/other.sv',message)]:
             self.assertFalse(matches(c,p,m))
 
     def test_companion_hierarchy_rule_path_and_membership_mutants(self):
         text=self.reader(COMPANION).decode()
         for changed in (text.replace('n2l_loader_fixture','n2l_halt_fixture'),
                         text.replace('*/src/','*src/',1),text.replace('SYNCASYNCNET','WIDTH'),
-                        text.replace('[2:1]','[1]'),text+text.splitlines()[-1]+'\n'):
+                        text.replace("'icache_any_valid'","'icache_any'"),text+text.splitlines()[-1]+'\n'):
             with self.assertRaises(AssertionError):check_companion(changed)
         for name in CASES:
             for field,value in [('testcase','wrong'),('sources',self.targets[name]['sources'][1:]),

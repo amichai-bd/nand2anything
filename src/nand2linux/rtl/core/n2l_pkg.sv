@@ -437,8 +437,9 @@ package n2l_pkg;
     // geometry of an rv_tlb entry
     parameter int SV32_VPN_W = RV_ADDR_W - SV32_PAGE_SHIFT;
     parameter int SV32_VPN0_W = SV32_VPN0_MSB - SV32_VPN0_LSB + 1;
-    // Entries of each translation cache (I-TLB and D-TLB)
-    parameter int TLB_ENTRIES = 8;
+    // Entries of each translation cache (I-TLB and D-TLB): fully
+    // associative, round-robin replacement (MAS.md "TLB invalidation")
+    parameter int TLB_ENTRIES = 16;
 
     // Geometry of the physically tagged instruction and data caches
     // (MAS_cache.md): 16-byte lines, 4-way, 4 KiB each by default; the
@@ -540,8 +541,8 @@ package n2l_pkg;
     // sfence.vma (Volume II "Supervisor Memory-Management Fence
     // Instruction"): SYSTEM, funct3 = 000, funct7 = 0001001, rd = 0; rs1
     // (address) and rs2 (ASID) are operands, so only the other fields are
-    // compared. The fence flushes both TLBs and refetches its
-    // successor (see `is_sfence_vma`)
+    // compared. The fence invalidates both TLBs (selectively, by the
+    // register indices) and refetches its successor (see `is_sfence_vma`)
     parameter logic [31:0] RV_INSN_SFENCE_VMA_MASK  = 32'hfe00_707f;
     parameter logic [31:0] RV_INSN_SFENCE_VMA_MATCH = 32'h1200_0073;
 
@@ -833,6 +834,40 @@ package n2l_pkg;
         logic kill;
     } t_pipeline_flow;
 
+    // Branch prediction (platform MAS "Branch prediction"; the RAS and BTB
+    // are adapted from nand2doom #264). Its sizes and constants are used
+    // only by n2l_if and live there: the BTB_ENTRIES (64) and RAS_DEPTH (8)
+    // parameters (0 removes either), the 14-bit partial tag, and the
+    // canonical return (jalr x0, 0(ra)), the only return the RAS predicts.
+    // As package constants they would be unused, and so Verilator
+    // UNUSEDPARAM warnings, in every closure that compiles this package
+    // without n2l_if (the memory and peripheral targets). The types below
+    // are shared by n2l_if and n2l_ctrl.
+    //
+
+    // The prediction a Q101H slot carries into Q102H: fetch already follows
+    // target (word address) when taken is set. call/ret classify the word
+    // for the RAS (a jal/jalr linking through ra; the canonical return)
+    typedef struct packed {
+        logic                 taken;
+        logic [RV_ADDR_W-3:0] target;
+        logic                 call;
+        logic                 ret;
+    } t_bp_pred;
+
+    // The training record of a Q104H slot (n2l_ctrl, after the replay point):
+    // valid on the edge the slot advances to Q105H; cti is a branch, jal or
+    // jalr and taken its resolved direction; target is its resolved target
+    typedef struct packed {
+        logic                 valid;
+        logic [RV_ADDR_W-3:0] pc;
+        logic [RV_ADDR_W-3:0] target;
+        logic                 cti;
+        logic                 taken;
+        logic                 call;
+        logic                 ret;
+    } t_bp_train;
+
     // The branch target is computed by a dedicated execute-stage adder, not by the
     // ALU, so the select names the value it actually steers into the fetch PC.
     typedef struct packed {
@@ -841,6 +876,9 @@ package n2l_pkg;
         logic sel_next_pc_branch_target_Q102H;
         logic trap_redirect_Q102H;
         logic [RV_ADDR_W-1:0] redirect_pc_Q102H;
+        // Predictor training (Q104H) and the RAS clear of a trap
+        t_bp_train bp_train;
+        logic ras_clear;
     } t_if_ctrl;
 
     typedef struct packed {
@@ -894,7 +932,7 @@ package n2l_pkg;
         // wfi waits in Q102H for an enabled pending interrupt and is never
         // the interrupted instruction itself (the trap lands on its successor)
         logic                    is_wfi;
-        // sfence.vma flushes both TLBs and refetches its successor;
+        // sfence.vma invalidates both TLBs and refetches its successor;
         // rv_csr checks its privilege
         logic                    is_sfence_vma;
     } t_dec_ctrl;
@@ -972,6 +1010,9 @@ package n2l_pkg;
         // The slot is killed by an older instruction's replay: a multi-cycle
         // multiply/divide it started is abandoned
         logic                    kill_Q102H;
+        // Fetch followed a predicted-taken target for this slot: when it
+        // resolves not taken, the branch target is its successor (pc + 4)
+        logic                    predicted_taken_Q102H;
     } t_exe_ctrl;
 
     typedef struct packed {
@@ -1023,7 +1064,10 @@ package n2l_pkg;
     // MXR), and the cycle the slot leaves Q102H (the walker returns to idle
     // with it). Fetch side: the Q100H fetch missed the I-TLB and the walker
     // may serve it (no data access in Q102H/Q103H, so the Q103H bus slot
-    // stays free), and the sfence.vma/satp flush of both TLBs.
+    // stays free), and the sfence.vma/satp-write invalidation of both TLBs
+    // (`inval_Q102H`, with its form: `inval_by_addr_Q102H` for rs1 != x0,
+    // `inval_nonglobal_Q102H` for rs2 != x0 or a satp write; MAS.md "TLB
+    // invalidation").
     // The three walker controls that depend on the data cache's same-cycle
     // handshake (`data_req_valid_Q102H`, `fetch_req_valid_Q100H` on
     // `dmem_busy_Q102H`; `pte_retry_Q102H` on `dmem_ready_Q102H`) travel as
@@ -1039,7 +1083,9 @@ package n2l_pkg;
         // held-slot translation neither captures nor steps
         logic                    hold_Q102H;
         logic                    advance_Q102H;
-        logic                    flush_Q102H;
+        logic                    inval_Q102H;
+        logic                    inval_by_addr_Q102H;
+        logic                    inval_nonglobal_Q102H;
     } t_mmu_ctrl;
 
     // Fetch translation (rv_mmu -> rv_if), combinational on the Q100H
@@ -1067,6 +1113,18 @@ package n2l_pkg;
         logic                    megapage;
         logic [7:0]              pte_flags;
     } t_tlb_entry;
+
+    // Selective invalidation of one rv_tlb (MAS.md "TLB invalidation"),
+    // registered by rv_mmu at the edge of the sfence.vma / satp write and
+    // applied at the next edge. ASIDLEN = 0, so no ASID is compared: `valid`
+    // drops entries this cycle, `by_addr` only those covering `vpn` (the
+    // lookup predicate), `nonglobal_only` only those with G = 0.
+    typedef struct packed {
+        logic                    valid;
+        logic                    by_addr;
+        logic                    nonglobal_only;
+        logic [SV32_VPN_W-1:0]   vpn;
+    } t_tlb_inval;
 
     // rv_tlb lookup answer, combinational on the lookup VPN: `match` names a
     // valid entry for the page, `ppn` is the physical page number of the
@@ -2192,4 +2250,14 @@ package n2l_pkg;
         return (line_addr >= base_line) && (line_addr < base_line + depth_lines);
     endfunction
 
+
+    // n2l_warm_reset phase (module-private; types live in packages, RTL BKM)
+    typedef enum logic [3:0] {
+        PHASE_READY        = 4'd0,
+        PHASE_QUIESCE      = 4'd1,
+        PHASE_SAFE_WAIT    = 4'd2,
+        PHASE_RESET_HOLD   = 4'd3,
+        PHASE_RELEASE_WAIT = 4'd4,
+        PHASE_FAULT        = 4'd15
+    } t_warm_reset_phase;
 endpackage

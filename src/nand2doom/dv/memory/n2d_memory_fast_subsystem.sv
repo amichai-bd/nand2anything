@@ -2,6 +2,7 @@ module n2d_memory_fast_subsystem (
     input  logic         clk_i,
     input  logic         reset_i,
     input  logic [2:0]   master_request_valid_i,
+    input  logic [2:0]   master_request_prefetch_i,
     output logic [2:0]   master_request_ready_o,
     input  logic [2:0]   master_request_write_i,
     input  logic [77:0]  master_request_address_i,

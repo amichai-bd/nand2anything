@@ -1,5 +1,5 @@
 {
-  "_comment": "DE2-115 staging owner for n2l_quartus.py --board de2_115: the same contract as de10_lite.json (the checked-in QSF is the source/constraint authority; this file binds its project and top, the ROM image geometry of the one ROM consumer, and the producer contract of a fresh current-source boot build). The boot inputs and outputs are board-independent and must equal de10_lite.json's.",
+  "_comment": "Staging owner of the DE2-115, the only nand2linux board, for n2l_quartus.py (--profile cached is a compatibility alias for the single profile, not another profile). The checked-in QSF is the source/constraint authority (sources, pins, clocks, defines, SDC); this file binds the project and top it declares, the exact ROM image geometry and top-level parameter of the one ROM consumer, and the producer contract of a fresh current-source boot build (inputs must match exactly; every output is hash-checked; the hex must be the producer packing of boot_loader.bin). No prebuilt image reuse path exists here.",
   "project": "n2l_de2_115",
   "qsf": "src/nand2linux/fpga/n2l_de2_115.qsf",
   "top": "n2l_de2_115",

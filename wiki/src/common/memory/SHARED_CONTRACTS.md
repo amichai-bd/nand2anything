@@ -82,8 +82,9 @@ Both modules reside in each existing SDP backend source file. The old module
 is an always-enabled compatibility wrapper, so Doom framebuffer/cache and common
 geometry consumers keep their port list and every-edge read behavior. Linux
 I/D caches consume the enabled module: one tag RAM and one line-wide data RAM
-per cache (1024x128 in the 16 KiB DE2-115 geometry, 256x128 in the 4 KiB
-DE10-Lite one). The cache owns selected-way addressing, writes and reset sweeps.
+per cache (1024x128 in the 16 KiB four-way DE2-115 geometry, 256x128 in the
+4 KiB DV eviction-pressure profile; each side's geometry is a separate
+parameter, see the [Linux cache geometry](../../nand2linux/platform/MAS.md#cache-geometry)). The cache owns selected-way addressing, writes and reset sweeps.
 
 The portable backend uses `N2A_MEM_READ_EN`. Intel uses one explicit `DUAL_PORT`
 `altsyncram`, with `read_enable_i` connected to `rden_b`, port-B address/read
@@ -249,25 +250,29 @@ the test verifies the staged bytes against the tracked file.
 ## Backend selection boundary
 
 Each contract has exactly one portable file and one Intel file that define
-the **same module name**. Product RTL instantiates the contract module and
+the **same module name**. `n2a_sync_ram` also has one ASIC file with that
+same module name. Product RTL instantiates the contract module and
 contains no vendor primitive, `ramstyle` attribute, or `SYNTHESIS`
 conditional for memory. The source list is the selection boundary:
 
-| Contract | Portable backend (Verilator and inference) | Intel backend (Quartus source lists only) |
-| --- | --- | --- |
-| `n2a_sync_ram` | [`src/common/rtl/n2a_sync_ram.sv`](../../../../src/common/rtl/n2a_sync_ram.sv) | [`src/common/rtl/n2a_sync_ram_intel.sv`](../../../../src/common/rtl/n2a_sync_ram_intel.sv) |
-| `n2a_sdp_ram` | [`src/common/rtl/n2a_sdp_ram_portable.sv`](../../../../src/common/rtl/n2a_sdp_ram_portable.sv) | [`src/common/rtl/n2a_sdp_ram_intel.sv`](../../../../src/common/rtl/n2a_sdp_ram_intel.sv) |
-| `n2a_sdp_ram_dc` | [`src/common/rtl/n2a_sdp_ram_dc_portable.sv`](../../../../src/common/rtl/n2a_sdp_ram_dc_portable.sv) | [`src/common/rtl/n2a_sdp_ram_dc_intel.sv`](../../../../src/common/rtl/n2a_sdp_ram_dc_intel.sv) |
-| `n2a_rom` | [`src/common/rtl/n2a_rom_portable.sv`](../../../../src/common/rtl/n2a_rom_portable.sv) | [`src/common/rtl/n2a_rom_intel.sv`](../../../../src/common/rtl/n2a_rom_intel.sv) |
-| `n2a_tdp_ram` | [`src/common/rtl/n2a_tdp_ram_portable.sv`](../../../../src/common/rtl/n2a_tdp_ram_portable.sv) | [`src/common/rtl/n2a_tdp_ram_intel.sv`](../../../../src/common/rtl/n2a_tdp_ram_intel.sv) |
-| `n2a_sync_ram_held` | [`src/common/rtl/n2a_sync_ram_held.sv`](../../../../src/common/rtl/n2a_sync_ram_held.sv) in every list; the inner `n2a_sync_ram` follows its own row | same file |
+| Contract | Portable backend (Verilator and inference) | Intel backend (Quartus source lists only) | ASIC backend (ASIC source lists only) |
+| --- | --- | --- | --- |
+| `n2a_sync_ram` | [`src/common/rtl/n2a_sync_ram.sv`](../../../../src/common/rtl/n2a_sync_ram.sv) | [`src/common/rtl/n2a_sync_ram_intel.sv`](../../../../src/common/rtl/n2a_sync_ram_intel.sv) | [`src/common/rtl/n2a_sync_ram_asic.sv`](../../../../src/common/rtl/n2a_sync_ram_asic.sv) |
+| `n2a_sdp_ram` | [`src/common/rtl/n2a_sdp_ram_portable.sv`](../../../../src/common/rtl/n2a_sdp_ram_portable.sv) | [`src/common/rtl/n2a_sdp_ram_intel.sv`](../../../../src/common/rtl/n2a_sdp_ram_intel.sv) | — |
+| `n2a_sdp_ram_dc` | [`src/common/rtl/n2a_sdp_ram_dc_portable.sv`](../../../../src/common/rtl/n2a_sdp_ram_dc_portable.sv) | [`src/common/rtl/n2a_sdp_ram_dc_intel.sv`](../../../../src/common/rtl/n2a_sdp_ram_dc_intel.sv) | — |
+| `n2a_rom` | [`src/common/rtl/n2a_rom_portable.sv`](../../../../src/common/rtl/n2a_rom_portable.sv) | [`src/common/rtl/n2a_rom_intel.sv`](../../../../src/common/rtl/n2a_rom_intel.sv) | — |
+| `n2a_tdp_ram` | [`src/common/rtl/n2a_tdp_ram_portable.sv`](../../../../src/common/rtl/n2a_tdp_ram_portable.sv) | [`src/common/rtl/n2a_tdp_ram_intel.sv`](../../../../src/common/rtl/n2a_tdp_ram_intel.sv) | — |
+| `n2a_sync_ram_held` | [`src/common/rtl/n2a_sync_ram_held.sv`](../../../../src/common/rtl/n2a_sync_ram_held.sv) in every list; the inner `n2a_sync_ram` follows its own row | same file | — |
 
 Rules enforced by
 [`test_memory_backends.py`](../../../../src/common/dv/memory/test_memory_backends.py):
 
 - No Verilator target and no Quartus configuration lists both files of a pair.
-  The checked Quartus configurations are `src/*/cfg/*quartus*.json` and the
-  Linux checked-in QSF `src/nand2linux/fpga/n2l_de10_lite.qsf`.
+  No source list lists more than one `n2a_sync_ram` backend (portable, Intel,
+  or ASIC). Quartus configurations do not list
+  `n2a_sync_ram_asic.sv`. The checked Quartus configurations are
+  `src/*/cfg/*quartus*.json` and the Linux checked-in QSF
+  `src/nand2linux/fpga/n2l_de2_115.qsf`.
 - Vendor simulation models never enter the Verilator flow. The only Verilator
   view of an Intel backend is the DV-only
   [`n2a_altsyncram_port_stub.sv`](../../../../src/common/dv/memory/n2a_altsyncram_port_stub.sv),
@@ -284,8 +289,9 @@ Rules enforced by
   connections and tie levels listed there; any other value, a wrong clock, a
   wrong tie or a changed read-during-write mode fails the unit test, which
   also checks that representative mutations are detected.
-- Because one module name lives in two differently named files, each backend
-  file and the stub waive only Verilator's `DECLFILENAME` lint for themselves.
+- Because one module name lives in differently named files, each Intel
+  backend, the ASIC `n2a_sync_ram` file, and the stub waive only Verilator's
+  `DECLFILENAME` lint for themselves.
   The only other waiver is `PINMISSING` around the `altsyncram` instance in
   each Intel file, and it covers exactly the pins that do not exist in the
   requested mode: in `SINGLE_PORT` the port-B inputs `address_b` and `data_b`
@@ -368,8 +374,8 @@ forces mixed-port `DONT_CARE` with two clocks and ROM mode takes a `.mif`,
 and inferred Linux fits were parameterized by Quartus itself as
 `DUAL_PORT`/`ADDRESS_REG_B=CLOCK1`/`OUTDATA_REG_B=UNREGISTERED` and `ROM`
 with a `.mif`. Their fitted expectation (`Simple Dual Port`, `Dual Clock`,
-`Mixed Width RDW Don't care`; `ROM`) and every M9K count are declared per
-instance in the Linux [fit acceptance contracts](../../../tools/n2l-quartus/SPEC.md#native-acceptance)
+`Mixed Width RDW Don't care`; `ROM`) and every M9K count are read from the
+Linux [DE2-115 fit and timing reports](../../nand2linux/fpga/DE2-115.md#fit-and-timing)
 and established only by a fresh fit of the explicit backends. The true-dual-port shape is grounded in the same
 rule set: `altsyncram.tdf` accepts `BIDIR_DUAL_PORT` with any `OLD_DATA` /
 `DONT_CARE` mixed-port value and no constraint on the two same-port values,
@@ -391,6 +397,7 @@ belong to the owning project issue; this table is the API guidance.
 | nand2doom D-cache way tag (x2) | 512 x 13 | `read_set` | refill | `n2a_sdp_ram` | One M9K each. |
 | nand2doom framebuffer `cpu_ram` (x4) | 16,384 x 8 | `byte_address[15:2]` (= write address) | lane write | `n2a_sync_ram` | 16 M9Ks each, `Single Port` mode preserved. Probed by `common_sync_ram_16384x8`. |
 | nand2doom framebuffer `scan_ram` (x4) | 16,384 x 8 | `scan_address[15:2]` | same lane write | `n2a_sdp_ram` | 16 M9Ks each; mixed-port `Old data`. Probed by `common_sdp_ram_16384x8`. |
+| nand2doom VGA palette (`u_palette_low`, `u_palette_high`) | 512 x 8 (bits 7:0), 512 x 4 (bits 11:8), both banks as `{bank, index}` | port A `{~active_bank, index}` (software), port B `{active_bank, scan_index}` (scan) | port A: strobe 0 / strobe 1 palette write; port B: never | `n2a_tdp_ram` ([video MAS](../../nand2doom/video/MAS.md)) | The ports always address different banks, so no collision occurs. No reset; scanout is black until the first commit. |
 | nand2doom bulk UART staging | 4096 x 8 | shared | phase-selected | `n2a_sync_ram` (already) | Follows the same Quartus file selection as the other single-port arrays. |
 | nand2linux VGA bus lanes (text and font, `g_lane[*].u_bus`, 4 lanes each) | 1024 x 8 | shared, enabled by `rd_en` | `wr_en && lane_wr_en[lane]`, no reset gating | `n2a_sync_ram_held` ([platform MAS](../../nand2linux/platform/MAS.md)) | Hold under stall and OLD data on the bus collision; `rst` qualifies assertions only. Oracle `n2l_vga_ram_contract`. |
 | nand2linux VGA pixel replicas (text and font, `g_lane[*].u_pix`, 4 lanes each) | 1024 x 8 | `pix_word_idx` on `pix_clk` | same lane write on `clk` | `n2a_sdp_ram_dc` | Explicit replication instead of an inferred three-port array; probed by `common_sdp_ram_dc_1024x8`; the checked-in QSF selects the Intel files. |
@@ -448,7 +455,7 @@ currently a common implementation.
 | Line transfer | One eight-beat READ or WRITE burst | Eight separately commanded single-beat READs or WRITEs |
 | Completion | Read response-valid; writes complete through the existing idle/busy sequencing | One completion response with error status for an accepted read or write |
 | Phase and capture | Device clock inverted relative to controller; board read capture is CL-1, distinct from the simulation package profile | Preserve its separate command/CAS capture state sequence and board adapter timing |
-| Current board profile | 12.5 MHz SoC/controller, 180-degree SDRAM phase, 25 MHz pixel clock | 25 MHz system/controller profile |
+| Current board profile | DE10-Lite 12.5 MHz and DE2-115 25 MHz SoC/controller, SDRAM clock half a period behind (picosecond PLL phase shift per board), 25 MHz pixel clock | 25 MHz system/controller profile |
 
 Linux's [platform HAS](../../nand2linux/platform/HAS.md) and
 [MAS](../../nand2linux/platform/MAS.md) own its profile, captured request channels,

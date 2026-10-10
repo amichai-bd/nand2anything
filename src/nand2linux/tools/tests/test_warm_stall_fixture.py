@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[4]
 def check_observer(text):
     compact = re.sub(r'//[^\n]*', '', text)
     compact = re.sub(r'\s+', '', compact)
-    assert ('assignwarm_live={u_n2l_soc.u_n2l_mem_ctrl.wb_nonempty,'
+    assert ('assignwarm_live={|u_n2l_soc.u_rv_dcache.fill_owned,'
+            'u_n2l_soc.u_n2l_mem_ctrl.wb_nonempty,'
             'u_n2l_soc.u_rv_cpu.mmu_Q102H.busy,'
             'u_n2l_soc.u_rv_cpu.u_rv_ma.u_rv_atomic.reservation_valid};') in compact
     expected = '''always @(posedge clk) begin

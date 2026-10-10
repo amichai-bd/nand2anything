@@ -1,5 +1,7 @@
 # nand2linux hardware performance roadmap
 
+Measured per-commit IPC and FPS: [interactive n2l performance dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/) (data: [perf-history](perf-history.md)).
+
 This page records owner-selected performance directions for the canonical
 nand2linux platform. It is a roadmap, not a claim that the proposed hardware
 exists. The [platform HAS](platform/HAS.md), [MAS](platform/MAS.md), and
@@ -22,8 +24,10 @@ counter definitions, and measurement interval. A simulation speedup is not a
 board speedup. Owner priority plus a resource estimate can select an
 implementation target; measured behavior determines whether it succeeded.
 
-The board profile uses a 12.5 MHz CPU/SoC/SDRAM-controller domain and 25 MHz
-pixels; see the [platform HAS](platform/HAS.md). Existing `mcycle` and
+The DE2-115, the only nand2linux board, uses a 25 MHz CPU/MC/cache/peripheral
+domain, 100 MHz SDRAM controller/IO and 100 MHz device clock nominally -3 ns
+relative to the controller, with 25 MHz pixels; see the
+[platform HAS](platform/HAS.md) and [DE2-115 clock table](fpga/DE2-115.md#board-facts). Existing `mcycle` and
 `minstret` permit basic IPC measurement. The selected
 [N2DMA production profile](../../tools/n2l-console/SPEC.md) is 2 Mbaud-only:
 it identifies and transfers at exact 2 Mbaud, scans stored SDRAM and releases the
@@ -41,6 +45,25 @@ The [Linux CPU benchmark](cpu-benchmark.md) provides a sequential software
 baseline with hardware-wide cycle/instret intervals and pressure probes. Its
 1/5/15-minute budgets include copying and setup; native checks do not establish
 physical timing or hardware miss/stall attribution.
+
+## Measurement methodology
+
+Simulation evidence for every runtime item below comes from the
+[performance-analysis regression](perf/HAS.md): full-fidelity passive telemetry
+(all PMON sources, an exclusive CPI stack, per-structure occupancy, latency and
+backpressure, SDRAM command behavior, TLB/walker work) per boot phase, Fast,
+Standard and Long-calibration tiers over architectural snapshots, a versioned
+`summary.json`, and A/B `compare` and tier `convergence` reports. A proposal
+names its expected metric movement; its issue cites the base and candidate
+summaries of the same work and the per-phase CPI-group deltas that explain the
+result. Board PMON intervals remain the physical counterpart. Every
+performance-relevant PR also commits a per-PR record to the
+[performance history](../../perf-history/README.md), so the measured trajectory
+accumulates with the code. The retroactive
+[simulated IPC history](perf-history.md) gives one continuous donut and VIPT
+IPC series over every performance-relevant merge since #33.
+Owner decisions, their studies (including rejected options) and their
+measured outcomes are in the [performance decision log](perf/decisions.md).
 
 ## First measurement foundation: CSR performance monitor
 
@@ -73,7 +96,7 @@ workload before using them to choose cache sizes.
 | Priority | Proposed work | Decision and acceptance evidence |
 | --- | --- | --- |
 | 1 | Make the CPU/SoC domain run at **25 MHz** as an explicit target. | Update the platform clock specification; close timing in Quartus and validate UART, SDRAM, CLINT, reset/CDC, and Linux behavior on the board. A faster clock alone does not establish higher IPC. |
-| 2 | Measure and improve SDRAM arbitration, read latency, and burst efficiency; investigate separate read and write queues. | Compare board PMON intervals and same-workload Verilator A/B runs. Preserve ordering, refresh, and write-drain correctness. |
+| 2 | Measure and improve SDRAM arbitration, read latency, and burst efficiency; investigate separate read and write queues. The selected direction is the [100 MHz memory clock domain](platform/memory-clock-domain.md) with the 32-bit bus ([D6](perf/decisions.md#d6-a-100-mhz-sdram-and-memory-controller-domain-with-a-32-bit-bus-2026-10-07)). | Compare board PMON intervals and same-workload Verilator A/B runs. Preserve ordering, refresh, and write-drain correctness. |
 | 3 | Improve hardware multiply **and** divide latency. | Compare operation latency, timing/resource cost, architectural vectors, and representative Linux workload impact. The registered multiply path takes two wait cycles; division/remainder retain 32 iterations plus admission. M-heavy tests do not represent Linux IPC. |
 | 4 | Size or reshape I/D caches and their tags only after board PMON data. | Compare miss rate, IPC, Quartus M9K use, and timing for the same workload. Allocate scarce M9Ks by measured benefit rather than a preset cache multiplier. |
 

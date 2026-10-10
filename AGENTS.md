@@ -92,7 +92,7 @@ the person who owns the mission and directs the crew. In this repository:
 - **Implementer crewmate:** changes one issue branch, updates specs, tests,
   commits, pushes, and owns fixes through approval.
 - **Reviewer crewmate:** did not author the change. It reviews the exact PR
-  commit, reruns proportionate checks, and returns
+  commit, audits the author's recorded validation evidence without rerunning tests, and returns
   `REVIEW-VERDICT: APPROVE` or `REVIEW-VERDICT: REQUEST-CHANGES`. It never
   edits or pushes the implementation branch. When the firstmate delegates
   merge to it, it marks ready and squash-merges only after its own approval
@@ -106,8 +106,9 @@ the person who owns the mission and directs the crew. In this repository:
 The firstmate may implement an issue directly, but a different crewmate must
 review it. One crewmate may hold different roles on different issues, but no
 crewmate reviews its own work. Keep at most ten active crewmates, excluding the
-firstmate, and three open PRs in one orchestration tree. These are ceilings,
-not targets; finish and merge ready work before opening more.
+firstmate, in one orchestration tree. This is a ceiling, not a target. There is
+no limit on open PRs; open as many as the work needs, and keep driving each one
+through review and merge.
 
 The owner communicates with the firstmate. Crewmates communicate inside the
 orchestration tree. A crewmate that needs an owner decision raises it to the
@@ -138,7 +139,7 @@ Every newly launched Herdr crewmate runs in its harness's autonomous permission
 mode so routine in-scope work does not stall on interactive approvals:
 
 - Codex launches with `--yolo`.
-- Claude Code launches with `--model claude-fable-5-1 --permission-mode auto`.
+- Claude Code launches with `--model claude-opus-5-5 --permission-mode auto`.
   Literal `--yolo` is not a Claude Code option; Claude rejects it as an unknown
   option and the session does not start.
 
@@ -185,8 +186,7 @@ firstmate owns the flow end to end and the normal path needs no human checkpoint
 9. For `REQUEST-CHANGES`, fix every accepted finding, retest, push, and request
    review of the new head. Repeat until approved.
 10. The firstmate, or the approving reviewer when the firstmate delegated
-    merge, confirms the approving verdict is for the current head, the author's
-    and reviewer's local regression evidence shows no new failures relative to
+    merge, confirms the approving verdict is for the current head, the author's recorded local regression evidence shows no new failures relative to
     the base commit (see
     [regression evidence](wiki/bkm/bkm_devops.md#regression-evidence)), review
     comments are resolved, and the PR is mergeable. It marks the PR ready and
@@ -223,7 +223,22 @@ Evidence demonstrates behavior, not merely command success.
    acceptance. Quartus success does not replace Verilator behavior.
 
 Treat warnings as failures unless the owning spec documents why they are safe.
-Use bounded tests and explicit timeouts. Record randomized seeds. Keep logs,
+Prefer the faster WSL2 desktop for heavy Quartus synthesis, fitting and timing
+analysis. Omarchy primarily owns FPGA programming/loading, UART and webcam
+interaction; smaller simulations and Quartus builds there remain allowed when
+resources and scheduling make them useful. The [host BKM](wiki/bkm/bkm_host.md#scope)
+owns routing and the verified SOF handoff between build and board hosts.
+There is no heavy lock on the WSL build host: agents do not acquire or wait on
+`/tmp/n2l-heavy.lock` or any other WSL-only serialization lock for
+simulations, regressions, builds or Quartus there; such work runs in parallel.
+Board-host physical and resource coordination is unchanged (see the
+[host BKM](wiki/bkm/bkm_host.md)). `n2t_quartus.py` likewise takes the heavy
+lock only on the board host; its tool-private Quartus lock, which keeps its
+own transactions from interleaving, applies on every host.
+
+Use bounded tests and explicit timeouts. Wall-clock timeouts are recommended
+safety envelopes, not acceptance limits: when one expires on a progressing run,
+rerun with a larger bound and record the measured duration. Record randomized seeds. Keep logs,
 waves, and reports below the issue worktree's `workdir/`; summarize durable
 evidence in the PR instead of committing generated output.
 
@@ -246,6 +261,11 @@ unredistributable tool output.
   the tool. Avoid historical delivery notes in current specifications.
 - Keep HTML presentations in `wiki/presentations/` and list them in its `README.md`.
 - Track deferred work in issues, not ownerless TODO prose.
+- Record run evidence in the wiki before the PR merges: performance-history
+  records in [`wiki/perf-history/`](wiki/perf-history/README.md), and n2l
+  performance studies and decisions in
+  [`wiki/src/nand2linux/perf/`](wiki/src/nand2linux/perf/decisions.md).
+  `agent-flow` owns the procedure.
 
 ## Skills
 
@@ -266,6 +286,7 @@ Read the matching skill before changing its area:
 | `.agents/skills/fpga-de10-lite/SKILL.md` | FPGA integration and physical DE10-Lite work. |
 | `.agents/skills/board-webcam/SKILL.md` | Seeing the board through the USB webcam: LEDs, 7-segment, LCD, VGA monitor; physical evidence. |
 | `.agents/skills/wiki-spec-writer/SKILL.md` | `wiki/` specifications and decisions. |
+| `.agents/skills/lavish/SKILL.md` | Portable HTML review surfaces and private phone access through Lavish. |
 | `.agents/skills/console-doctor/SKILL.md` | The Doctor crewmate the Linux console TUI starts: bundle reading, known failure modes, software-only authority, board questions. |
 
 If this contract, a skill, and an owning specification disagree, stop the

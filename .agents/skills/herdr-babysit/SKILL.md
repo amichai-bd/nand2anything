@@ -21,7 +21,7 @@ handoff.
 
 - **Author** (`issue-<n>-author`): the only agent that edits the issue
   worktree, runs validation, commits, pushes, and opens the draft PR. It is a
-  Claude Code session launched with `--model claude-fable-5-1
+  Claude Code session launched with `--model claude-opus-5-5
   --permission-mode auto`.
 - **Babysitter** (`issue-<n>-babysitter`): a Codex session launched with
   `--yolo` in an adjacent pane of the same tab. It reads the author's terminal,
@@ -52,12 +52,12 @@ herdr pane split <author-pane-id> --direction right --cwd <abs-worktree>
 Launch the author first, then the babysitter, from panes at a shell prompt:
 
 ```text
-herdr agent start issue-<n>-author --kind claude --pane <author-pane-id> --timeout 30000 -- --model claude-fable-5-1 --permission-mode auto
+herdr agent start issue-<n>-author --kind claude --pane <author-pane-id> --timeout 30000 -- --model claude-opus-5-5 --permission-mode auto
 herdr agent start issue-<n>-babysitter --kind codex --pane <babysitter-pane-id> --timeout 30000 -- --yolo
 ```
 
 Before prompting either, read each rendered session and confirm the mode
-banners described in `herdr-orchestration` (`Fable 5.1` plus `auto mode on`
+banners described in `herdr-orchestration` (`Opus 5.5` plus `auto mode on`
 for Claude; `permissions: YOLO mode` for Codex). Confirm both names with
 `herdr agent list`; each entry should report `interactive_ready: true`, the
 same `tab_id`, and different `pane_id` values.

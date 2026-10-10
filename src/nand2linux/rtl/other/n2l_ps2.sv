@@ -21,16 +21,9 @@ module n2l_ps2 #(
   input logic [7:0] inject_byte_i,
   output logic inject_ready_o
 );
-  typedef struct packed {
-    logic enable;
-    logic [2:0] rd, wr;
-    logic [3:0] count;
-    logic overflow, parity, frame, error_seen, activity;
-    logic response_valid, response_error;
-    logic [31:0] response_data;
-  } state_t;
-  state_t q, d;
-  localparam state_t RESET = '0;
+  import n2l_ps2_pkg::t_ps2_state;
+  t_ps2_state q, d;
+  localparam t_ps2_state RESET = '0;
   logic [9:0] entries [0:7];
   logic [7:0] rx_byte;
   logic rx_valid, rx_parity, rx_frame, rx_timeout, rx_activity;

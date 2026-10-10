@@ -16,6 +16,7 @@ BASE = 0x80010000
 class Transactions:
     def __init__(self, dut):
         self.d = dut
+        dut.install_ready.value = 1
         self.cycle = 0
         self.oracle = ByteMemory()
         # Stores a victim line can hold: a dirty eviction in Q3 at cycle t
@@ -77,14 +78,14 @@ class Transactions:
                     assert self.expected_writes, ('unowned/duplicate RAM write',row)
                     accepted_cycle,address,expected_line = self.expected_writes.popleft()
                     assert row['data_line'] == expected_line, (row,accepted_cycle,hex(address),expected_line)
-                    geometry = CacheGeometry.from_port(d.set_bits)
-                    assert row['data_address'] >> 2 == geometry.set_of(address), (row,address,geometry)
+                    geometry = CacheGeometry.from_port(d.set_bits, d.way_bits)
+                    assert row['data_address'] >> geometry.way_bits == geometry.set_of(address), (row,address,geometry)
             while self.inflight_stores and self.inflight_stores[0][0] <= self.cycle-2:
                 _, store_address, store_data, store_mask = self.inflight_stores.popleft()
                 self.settled.store(store_address, store_data, store_mask)
             mem = int(d.memory_request.value)
-            # t_cache_fm_req: valid, tq_id2, address32, data128, opcode2.
-            if mem >> 164:
+            # t_cache_fm_req: valid, variable-width tq_id, address32, data128, opcode2.
+            if mem >> (len(d.memory_request) - 1):
                 op, address = mem & 3, (mem >> 130) & 0xffffffff
                 line = (mem >> 2) & ((1 << 128)-1)
                 if op == 3:
@@ -121,11 +122,11 @@ class Transactions:
         quiet = 0
         for _ in range(256):
             await self.tick()
-            # TQ can release an entry when fill enters Q1, before Q3 consumes
-            # its write/eviction. Require quiet through all three pipe stages.
+            # Require quiet through every pipe stage as well as TQ ownership,
+            # including writes, evictions and responses from accepted hits.
             active = (not int(self.d.idle.value) or self.pending or
                       int(self.d.data_read.value) or int(self.d.data_write.value) or
-                      int(self.d.memory_request.value) >> 164 or int(self.d.response.value) >> 196)
+                      int(self.d.memory_request.value) >> (len(self.d.memory_request) - 1) or int(self.d.response.value) >> 196)
             quiet = 0 if active else quiet+1
             if quiet >= 3:
                 assert not self.expected_writes, ('accepted store never wrote',list(self.expected_writes))
@@ -211,9 +212,11 @@ async def pipeline_tq(dut):
             assert b.trace[-1]['merged'], ('complementary store did not merge',mask)
             await b.drain()
             await b.read(address)
-        # Fill four more conflicting lines: dirty oldest must reach far memory.
-        for index in range(1,5):
-            await b.send(BASE+4096*index,0x10203040+index,15,write=True)
+        # Fill one conflicting line per way (one way's span apart): the dirty
+        # oldest must reach far memory.
+        geometry = CacheGeometry.from_port(dut.set_bits, dut.way_bits)
+        for index in range(1,geometry.ways+1):
+            await b.send(BASE+geometry.way_bytes*index,0x10203040+index,15,write=True)
             await b.drain()
         assert b.evictions
         await b.read(BASE)

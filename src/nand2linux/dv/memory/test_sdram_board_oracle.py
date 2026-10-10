@@ -16,7 +16,7 @@ def initialized(delay=1):
     m.pins(5000, PRE, 0x400, 0, 0, 0)
     for n in range(8):
         m.pins(5003 + 4 * n, REF, 0, 0, 0, 0)
-    m.pins(5035, MRS, 0x23, 0, 0, 0)
+    m.pins(5035, MRS, 0x22, 0, 0, 0)
     return m
 
 
@@ -24,9 +24,9 @@ def written(delay=1):
     m = initialized(delay)
     m.pins(5040, ACT, 0, 0, 0, 0)
     value = pattern(17)
-    for i in range(8):
+    for i in range(4):
         m.pins(5043 + i, WRITE if i == 0 else NOP, 0, 0,
-               (value >> (16 * i)) & 0xffff, 0)
+               (value >> (32 * i)) & 0xffffffff, 0)
     m.pins(5052, PRE, 0x400, 0, 0, 0)
     return m, value
 
@@ -37,9 +37,12 @@ class BoardDeviceTests(unittest.TestCase):
             m, value = written(delay)
             m.pins(5055, ACT, 0, 0, 0, 0)
             self.assertEqual(m.pins(5058, READ, 0, 0, 0, 0), POISON)
-            samples = [m.pins(5058 + n, NOP, 0, 0, 0, 0) for n in range(1, 11)]
-            self.assertEqual(samples[delay - 1:delay + 7],
-                             [(value >> (16 * i)) & 0xffff for i in range(8)])
+            # The controller's PRECHARGE ALL at READ + BL overlaps the last
+            # beats without truncating them
+            samples = [m.pins(5058 + n, PRE if n == 4 else NOP, 0x400 if n == 4 else 0, 0, 0, 0)
+                       for n in range(1, 7)]
+            self.assertEqual(samples[delay - 1:delay + 3],
+                             [(value >> (32 * i)) & 0xffffffff for i in range(4)])
             self.assertEqual(samples[-1], POISON)
             for capture in (1, 2):
                 self.assertEqual(captured(value, delay, capture) == value, delay == capture)
@@ -47,17 +50,18 @@ class BoardDeviceTests(unittest.TestCase):
     def test_masked_write_retains_other_byte(self):
         m, value = written()
         m.pins(5055, ACT, 0, 0, 0, 0)
-        for i in range(8):
-            m.pins(5058 + i, WRITE if i == 0 else NOP, 0, 0, 0x1234, 2)
-            self.assertEqual(m.memory[(0, 0, i)], ((value >> (16 * i)) & 0xff00) | 0x34)
+        for i in range(4):
+            m.pins(5058 + i, WRITE if i == 0 else NOP, 0, 0, 0x12345678, 14)
+            self.assertEqual(m.memory[(0, 0, i)], ((value >> (32 * i)) & 0xffffff00) | 0x78)
 
     def test_unwritten_and_timing_adversaries(self):
-        for mutation in ('powerup', 'mode', 'deadline', 'unwritten', 'early_column', 'interrupted'):
+        for mutation in ('powerup', 'mode', 'deadline', 'unwritten', 'early_column', 'interrupted',
+                         'truncating_precharge'):
             with self.subTest(mutation=mutation), self.assertRaises(AssertionError):
                 if mutation == 'powerup':
                     Device(1).pins(2500, PRE, 0x400, 0, 0, 0)
                 elif mutation == 'mode':
-                    Device(1).pins(5000, MRS, 0x23, 0, 0, 0)
+                    Device(1).pins(5000, MRS, 0x22, 0, 0, 0)
                 else:
                     m = initialized()
                     if mutation == 'deadline':
@@ -68,6 +72,11 @@ class BoardDeviceTests(unittest.TestCase):
                             m.pins(5043, READ, 0, 0, 0, 0)
                         elif mutation == 'early_column':
                             m.pins(5041, WRITE, 0, 0, 0, 0)
+                        elif mutation == 'truncating_precharge':
+                            m, _ = written()
+                            m.pins(5055, ACT, 0, 0, 0, 0)
+                            m.pins(5058, READ, 0, 0, 0, 0)
+                            m.pins(5061, PRE, 0x400, 0, 0, 0)
                         else:
                             m.pins(5043, WRITE, 0, 0, 0, 0)
                             m.pins(5044, PRE, 0x400, 0, 0, 0)

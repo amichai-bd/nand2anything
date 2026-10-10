@@ -14,7 +14,9 @@ requirement to implement every gate literally from NAND primitives.
 ## Target comparison
 
 These are destinations, not assertions of delivered features. DE10-Lite is the
-initial FPGA target; mesh size and board mapping remain unselected.
+initial FPGA target of nand2tetris, nand2mario and nand2doom; nand2linux
+targets the [DE2-115 only](#nand2linux-board); mesh size and board mapping
+remain unselected.
 
 | Project | CPU/execution and memory | Display and software/tools | Complexity added |
 | --- | --- | --- | --- |
@@ -36,7 +38,7 @@ host transfer, 16-byte SDRAM line operations, and exact backing-memory readout
 from any CPU or OS. Standalone simulation results bound an architecture option;
 they do not claim nand2linux integration, fit timing, or physical throughput.
 Its first 12.5 MHz memory clock is an explicit comparison with nand2linux's
-approved SDRAM profile, not a change to the default 25 MHz rule. The
+former DE10-Lite SDRAM profile, not a change to the default 25 MHz rule. The
 [chip-to-chip bridge experiment](../src/nand2playground/c2c/HAS.md) defines a
 symmetric GPIO link and hop-routed peek/poke/burst protocol between two boards
 before any destination adopts it.
@@ -47,10 +49,24 @@ The default system clock is **25 MHz**. Different clocks require an explicit
 owning specification and validation; see the [FPGA BKM](../bkm/bkm_fpga.md).
 Mario's [Game Boy-rate enables](../src/nand2mario/core/HAS.md#initial-timebase-interface)
 stay inside that domain. Doom's [board wrapper](../src/nand2doom/fpga/HAS.md)
-owns SDRAM phase. Canonical Linux has an approved **12.5 MHz** CPU/CLINT/controller
-and phase-shifted SDRAM clock, with **25 MHz** pixels; its
-[platform owner](../src/nand2linux/platform/HAS.md) records this exception.
-Intermediate boot profiles and this exception do not redefine other destinations.
+owns SDRAM phase. Canonical Linux runs its CPU, memory controller, caches
+and peripherals at **25 MHz**, its SDRAM controller and IO at **100 MHz**, and
+its SDRAM device clock at **100 MHz**, nominally **-3 ns** relative to the
+controller clock. Pixels remain **25 MHz** on the DE2-115; software-visible
+time (CLINT `mtime`, 16550 divisor) keeps 12.5 MHz units, scaled by `CLK_SCALE`.
+The [platform owner](../src/nand2linux/platform/HAS.md) and
+[DE2-115 clock table](../src/nand2linux/fpga/DE2-115.md#board-facts)
+own the clock domains and phase contract.
+Intermediate boot profiles do not redefine other destinations.
+
+### nand2linux board
+
+Owner decision: **nand2linux supports the Terasic DE2-115 (Cyclone IV E
+EP4CE115) only.** The DE10-Lite (MAX 10 10M50) is not a nand2linux target: its
+logic and memory capacity are already exhausted by the current platform, and
+the planned nand2linux logic will not fit it. No nand2linux DE10-Lite top,
+constraints, build profile, fit contract or tool option is maintained; the
+other destinations keep their DE10-Lite flows.
 
 ## Implemented checkpoints and evidence
 
@@ -61,7 +77,7 @@ later documentation is not a rebuild or a new physical run.
 | Project | Available checkpoint/evidence | Remaining destination boundary |
 | --- | --- | --- |
 | nand2tetris | [Hack ALU/CPU and bounded RAM program smoke](../src/nand2tetris/core/HAS.md); [software toolchain and emulator](../tools/n2t-sw/SPEC.md) with unit and end-to-end Jack evidence; [complete Hack computer](../src/nand2tetris/system/HAS.md) in simulation; [minimal Jack OS and Tetris](../tools/n2t-sw/SPEC.md#tetris) playing in the emulator and on the simulated computer with PS/2 input and captured VGA frames.  [DE2-115 board top, Quartus flow, first synthesis and first physical run](../src/nand2tetris/fpga/DE2-115.md): Tetris on the VGA monitor, webcam stills and an advancing frame counter over UART, from the source the board page records as compiled. | Physical keyboard input unproven (no PS/2 keyboard attached; input on the board belongs to the JTAG keyboard and console work). Later source (the UART block read) is simulated but not yet compiled or run on the board. [Showcase pending](../showcase/README.md#replacement-ownership). |
-| nand2mario | [LR35902 core](../src/nand2mario/core/HAS.md), [local tools](../tools/n2m-sw/PRD.md), [dual-port RAM](../src/nand2mario/memory/HAS.md), scoped Python/Verilator evidence. | Subsystem checks do not establish composed gameplay/board/media acceptance; the system smoke, board top and captures are not implemented ([source lineage](../src/nand2mario/source-lineage.md)). [Showcase pending](../showcase/README.md#replacement-ownership). |
+| nand2mario | [LR35902 core](../src/nand2mario/core/HAS.md), [local tools](../tools/n2m-sw/PRD.md), [memory map and dual-port RAM](../src/nand2mario/memory/HAS.md), [timer](../src/nand2mario/timer/HAS.md), [interrupt flags](../src/nand2mario/interrupts/HAS.md), [joypad](../src/nand2mario/joypad/HAS.md) and [serial port](../src/nand2mario/serial/HAS.md), the [background PPU](../src/nand2mario/video/HAS.md), the [`n2m_system` CPU/program smoke and background frame](../src/nand2mario/system/HAS.md#composition-n2m_system) with timer, joypad, serial and VBlank interrupts, bench-pressed buttons and a serial byte string in simulation, scoped Python/Verilator evidence., the [SDRAM cartridge backing](../src/nand2mario/storage/HAS.md) (adapted MIT controller against an owned device model) and the [UART cartridge loader](../src/nand2mario/uart/HAS.md) with the [`n2m_system` SDRAM boot](../src/nand2mario/system/DV.md#n2m_system-sdram-boot) of a UART-loaded multi-bank image, all simulation evidence | Subsystem checks and the CPU/program smoke do not establish composed gameplay/board/media acceptance; the composed system smoke with audio, captures are not implemented; the [DE10-Lite board top](../src/nand2mario/fpga/HAS.md) is simulated with the SDRAM model; its Quartus fit/timing evidence is recorded with its delivery and it is not programmed ([source lineage](../src/nand2mario/source-lineage.md)). [Showcase pending](../showcase/README.md#replacement-ownership). |
 | nand2doom | Integrated cached platform, real Doom simulation, qualified native board work and [actual physical framebuffer samples/webcam evidence](../showcase/doom/README.md). | Capture-specific evidence does not prove arbitrary current-head hardware, exhaustive timing or real-time FPS. |
 | nand2linux | Canonical implementation and scoped architectural evidence; [qualified image003](../tools/n2l-linux/IMAGE003_QUALIFICATION.md), actual destination OpenSBI/Linux boot and [two actual character/font-memory captures](../showcase/nand2linux/README.md) with loaded-image provenance. | Physical keyboard→VT delivery unproven; driver build/registration is not input proof. Host TUI/Files/concurrent-input acceptance and physical reset acceptance are separate gates, not inferred from boot/media. |
 | nand2fabric | Common components exist, but no project CPU/router mesh or distributed-computation result is claimed. | Mesh choices, simulation/native/physical demonstration and [both showcase assets](../showcase/README.md#replacement-ownership) pending. |

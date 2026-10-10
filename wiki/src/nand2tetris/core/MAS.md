@@ -72,3 +72,19 @@ Project-specific decode and architectural state belong to the product
 The narrow smoke-memory policy belongs to the DV composition
 [`hack_computer_smoke.sv`](../../../../src/nand2tetris/dv/core/hack_computer_smoke.sv).
 None of this project-specific policy is promoted to common.
+
+## First sky130hd floorplan
+
+`hack_cpu` has no on-chip memory. Its first ASIC floorplan is an
+OpenROAD-flow-scripts design config, not a result database:
+
+- [`config.mk`](../../../../src/nand2tetris/asic/openroad/sky130hd/hack_cpu/config.mk)
+- [`constraint.sdc`](../../../../src/nand2tetris/asic/openroad/sky130hd/hack_cpu/constraint.sdc)
+
+Platform `sky130hd`, top `hack_cpu`, Verilog inputs `hack_alu.sv` and
+`hack_cpu.sv` only. `clk_i` is constrained at 40 ns because the
+[CPU contract](HAS.md) names that port as the 25 MHz integration clock. The
+DE2-115 oscillator is 50 MHz; the board PLL, not this SDC, produces the
+25 MHz domain. The 256x16 smoke RAM is not in this netlist. The config does
+not vendor OpenROAD or the PDK, and it does not select `n2a_sync_ram_asic.sv`.
+A GDS run is not part of this configuration.

@@ -125,16 +125,18 @@ interval managed by Linux, not application-only IPC or transaction ownership.
 Whole-CPU mode is separate. Do not equate per-task misses with refill totals.
 
 ICACHE_QUEUE_BLOCKED retains its fewer-than-two-free-TQ-entry meaning. The
-four-line fetch adapter reserves at most two lifetime owners for a four-entry
+fetch adapter with eight retained lines and two ahead slots reserves at most two lifetime owners for a four-entry
 I-TQ, so legal admission always leaves at least two TQ entries free and event27
 is zero. Refusal because both owner records are reserved is a distinct condition,
 observed by DV from owner occupancy and public request/admission edges. It does
 not redefine event27 or add a PMON selector.
 
 The catalog observes accepted SDRAM owner traffic, downstream backpressure,
-read service and pending writes. It does not yet observe per-owner arbitration
+read service and pending writes. It does not observe per-owner arbitration
 wait, occupancy integrals, refresh-only interference or useful burst length;
-these remain candidates in the [performance roadmap](../performance-roadmap.md).
+the simulation-only [performance-analysis regression](../perf/HAS.md) observes
+them in Verilator, and hardware counters for them remain candidates in the
+[performance roadmap](../performance-roadmap.md).
 
 ## Implementation and verification
 

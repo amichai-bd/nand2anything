@@ -1,5 +1,10 @@
 `ifndef SYNTHESIS
-module n2d_sdram_system (
+module n2d_sdram_system #(
+    parameter bit FRAMEBUFFER_FULL_WIDTH = 1'b1,
+    // Each board's D-cache follows its framebuffer geometry: four-way with
+    // DE2-115 full width, two-way with DE10-Lite half width.
+    parameter int unsigned DCACHE_WAYS = FRAMEBUFFER_FULL_WIDTH ? 4 : 2
+) (
     input logic clk_i, input logic reset_i, input logic uart_rx_i,
     input logic sdram_force_error_i, input logic ps2_clk_i,
     input logic ps2_data_i, input logic preload_mode_i,
@@ -28,6 +33,8 @@ module n2d_sdram_system (
     output logic [15:0] framebuffer_write_address_o,
     output logic [31:0] framebuffer_write_data_o,
     output logic [3:0] framebuffer_write_strobe_o,
+    output logic framebuffer_front_bank_o,
+    output logic framebuffer_swap_pending_o,
     output logic instruction_hit_event_o, instruction_miss_event_o,
     output logic data_hit_event_o, data_miss_event_o,
     output logic debug_memory_request_valid_o, ps2_event_consumed_o,
@@ -43,6 +50,7 @@ module n2d_sdram_system (
     // system stays in reset until SDRAM initialization completes.
     // Instruction line traffic is read-only; its write payload is unused.
     /* verilator lint_off UNUSEDSIGNAL */
+    logic [2:0] memory_request_prefetch;
     logic [2:0] memory_request_valid, memory_request_ready;
     logic [2:0] memory_request_write;
     logic [77:0] memory_request_address;
@@ -62,9 +70,11 @@ module n2d_sdram_system (
     assign preload_response_valid_o = preload_mode_i && preload_valid_i;
     assign preload_response_error_o = 1'b0;
 
-    n2d_system u_system (.*,
+    n2d_system #(.FRAMEBUFFER_FULL_WIDTH(FRAMEBUFFER_FULL_WIDTH),
+                 .DCACHE_WAYS(DCACHE_WAYS)) u_system (.*,
         .reset_i(system_reset),
         .memory_request_valid_o(memory_request_valid),
+        .memory_request_prefetch_o(memory_request_prefetch),
         .memory_request_ready_i(memory_request_ready),
         .memory_request_write_o(memory_request_write),
         .memory_request_address_o(memory_request_address),
@@ -77,6 +87,7 @@ module n2d_sdram_system (
     n2d_memory_controller u_memory (
         .clk_i, .reset_i,
         .instruction_request_valid_i(memory_request_valid[0]),
+        .data_request_prefetch_i(memory_request_prefetch[1]),
         .instruction_request_ready_o(memory_request_ready[0]),
         .instruction_request_address_i(memory_request_address[0 +: 26]),
         .instruction_response_valid_o(memory_response_valid[0]),

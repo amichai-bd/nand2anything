@@ -36,8 +36,9 @@ module n2l_loader_fixture #(
     logic [3:0] unused_r, unused_g, unused_b;
     logic [12:0] dram_addr;
     logic [1:0]  dram_ba;
-    logic        dram_cas_n, dram_cke, dram_clk, dram_cs_n, dram_dqml, dram_ras_n, dram_dqmh, dram_we_n;
-    tri   [15:0] dram_dq;
+    logic        dram_cas_n, dram_cke, dram_clk, dram_cs_n, dram_ras_n, dram_we_n;
+    logic [3:0] dram_dqm;
+    tri   [31:0] dram_dq;
     logic        console_tx_valid, console_rx_valid, unused_uart_irq, unused_debug_halt_ack, unused_uart_tx, unused_host_ready;
     logic        unused_boot_dma_ready, unused_boot_dma_valid;
     logic        unused_boot_dma_drained, unused_boot_dma_fault, unused_boot_cpu_run;
@@ -56,12 +57,13 @@ module n2l_loader_fixture #(
         .UART16550_DIVISOR_PRESCALE (1),
         .BOOT_ROM_ENABLE            (1'b1),
         .CACHES_ENABLE              (1'b1),
-        .SDRAM_READ_CAPTURE_CYCLES   (2),
+        .SDRAM_READ_CAPTURE_CYCLES   (n2l_sdram_pkg::SDRAM_READ_CAPTURE),
         .SDRAM_REFRESH_INTERVAL_CYCLES (REFRESH_INTERVAL),
         .SDRAM_REFRESH_DEADLINE_CYCLES (REFRESH_DEADLINE),
         .SOC_CLK_HZ                 (SOC_CLK_HZ)
     ) u_n2l_soc (
         .clk                (clk),
+        .clk_mem(clk), .clk_sdram(1'b0),
         .rst                (rst),
         .vga_pix_clk        (pixel_clk),
         .vga_hsync          (unused_hsync),
@@ -115,9 +117,8 @@ module n2l_loader_fixture #(
         .DRAM_CLK           (dram_clk),
         .DRAM_CS_N          (dram_cs_n),
         .DRAM_DQ            (dram_dq),
-        .DRAM_DQML          (dram_dqml),
+        .DRAM_DQM          (dram_dqm),
         .DRAM_RAS_N         (dram_ras_n),
-        .DRAM_DQMH          (dram_dqmh),
         .DRAM_WE_N          (dram_we_n),
         .sdram_initialized  (sdram_initialized),
         .rst_func           (rst_func),
@@ -129,7 +130,7 @@ module n2l_loader_fixture #(
     n2l_sdram_model #(.ALLOW_UNWRITTEN (1'b1)) u_n2l_sdram_model (
         .rst (rst), .dram_clk (dram_clk), .addr (dram_addr), .bank (dram_ba),
         .ras_n (dram_ras_n), .cas_n (dram_cas_n), .we_n (dram_we_n), .cke (dram_cke), .cs_n (dram_cs_n),
-        .dqml (dram_dqml), .dqmh (dram_dqmh), .dq (dram_dq),
+        .dqm (dram_dqm), .dq (dram_dq),
         .refreshes (model_refreshes), .reads (model_reads), .writes (model_writes), .unwritten_reads (model_unwritten),
         .event_count (unused_event_count), .event_write (unused_event_write), .event_offset (unused_event_offset)
     );

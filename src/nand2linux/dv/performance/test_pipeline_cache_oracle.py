@@ -2,7 +2,7 @@
 
 import unittest
 
-from src.nand2linux.dv.cache.cache_geometry import DE10_LITE, PRODUCT, CacheGeometry
+from src.nand2linux.dv.cache.cache_geometry import SMALLEST, PRODUCT, I_PRODUCT, CacheGeometry
 from .pipeline_cache_oracle import ByteMemory, selected_data_address
 
 
@@ -27,7 +27,7 @@ class CacheOracle(unittest.TestCase):
 
     def test_distinct_way_and_set_addresses(self):
         tags = [0x123, 0x234, 0x345, 0x456]
-        for geometry in (PRODUCT, DE10_LITE):
+        for geometry in (PRODUCT, SMALLEST):
             packed = geometry.encode_entry(tags, valid=15)
             for way, tag in enumerate(tags):
                 for index in (0, 1, geometry.sets-1):
@@ -40,20 +40,46 @@ class CacheOracle(unittest.TestCase):
         # 16 KiB: offset [3:0], set [11:4], tag [31:12] = the Sv32 PPN
         self.assertEqual((PRODUCT.sets, PRODUCT.tag_bits, PRODUCT.way_bytes, PRODUCT.size_bytes),
                          (256, 20, 4096, 16384))
-        self.assertEqual((DE10_LITE.sets, DE10_LITE.tag_bits, DE10_LITE.way_bytes, DE10_LITE.size_bytes),
+        self.assertEqual((SMALLEST.sets, SMALLEST.tag_bits, SMALLEST.way_bytes, SMALLEST.size_bytes),
                          (64, 22, 1024, 4096))
         address = 0x8123_4567
         self.assertEqual((PRODUCT.tag_of(address), PRODUCT.set_of(address)), (0x81234, 0x56))
         self.assertEqual(PRODUCT.entry_bits, 92)
-        self.assertEqual(DE10_LITE.entry_bits, 100)
+        self.assertEqual(SMALLEST.entry_bits, 100)
         # The 4 KiB tag RAM layout is unchanged: tag[way] at 12 + 22*way
-        self.assertEqual(DE10_LITE.encode_entry([0, 1, 0, 0]), 1 << 34)
+        self.assertEqual(SMALLEST.encode_entry([0, 1, 0, 0]), 1 << 34)
         # A way larger than one page is rejected (VIPT-ready bound)
         with self.assertRaises(ValueError):
             CacheGeometry(9)
 
+    def test_per_side_geometry_rule(self):
+        # The D side keeps one way within the 4 KiB page; the physically
+        # indexed I side has no page rule (64 KiB: 1024 sets x 4 ways)
+        with self.assertRaises(ValueError):
+            CacheGeometry(9, data_side=True)
+        large_i = CacheGeometry(10, data_side=False)
+        self.assertEqual((large_i.sets, large_i.ways, large_i.way_bytes, large_i.size_bytes, large_i.tag_bits),
+                         (1024, 4, 16384, 65536, 18))
+        with self.assertRaises(ValueError):
+            CacheGeometry(6, way_bits=0)
+
+    def test_product_i_geometry(self):
+        # D2: 64 KiB, 8 ways, 512 sets, 8 KiB per way; the set index uses the
+        # translated address bit 12 (physically indexed)
+        self.assertEqual((I_PRODUCT.sets, I_PRODUCT.ways, I_PRODUCT.way_bytes, I_PRODUCT.size_bytes,
+                          I_PRODUCT.tag_bits, I_PRODUCT.tag_lsb), (512, 8, 8192, 65536, 19, 13))
+
+    def test_eight_way_layout_round_trips(self):
+        geometry = CacheGeometry(9, way_bits=3, data_side=False)  # 64 KiB, 8 ways
+        self.assertEqual(geometry.entry_bits, 8 * (geometry.tag_bits + 3))
+        tags = [0x100 + way for way in range(8)]
+        packed = geometry.encode_entry(tags, valid=0xff, modified=0x0f, mru=0x81)
+        self.assertEqual(geometry.decode_entry(packed), (0xff, 0x0f, 0x81, tags))
+        address = (tags[5] << geometry.tag_lsb) | (0x1a3 << 4)
+        self.assertEqual(selected_data_address(address, 1, packed, geometry), (0x1a3 << 3) | 5)
+
     def test_fill_only_reads_dirty_victim(self):
-        for geometry in (PRODUCT, DE10_LITE):
+        for geometry in (PRODUCT, SMALLEST):
             tags = geometry.encode_entry([1, 2, 3, 4])
             self.assertIsNone(selected_data_address(0, 3, 0, geometry))
             self.assertIsNone(selected_data_address(0, 3, tags | (15 << 8), geometry))

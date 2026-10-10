@@ -16,6 +16,11 @@ class Tetris {
     static int piece, rot, mask, px, py;
     static int counter, lines, score, seed, lastKey, lastFrame;
     static boolean over;
+    static int scoreAt, linesAt;          // screen word of the first digit
+    static int shownScore, shownLines, shownNext;
+    static Array previewAt, previewOn;    // 16 cell word addresses, shown flags
+    static int upcoming;                  // piece of the generator's latest value
+    static Array blank;                   // an empty board row, the source of vacated rows
 
     /** Initialize tables and the screen, then play forever. */
     function void run() {
@@ -33,11 +38,15 @@ class Tetris {
         let shown = Array.new(200);
         let rowOff = Array.new(20);
         let rowAddr = Array.new(20);
+        let blank = Array.new(10);
         let i = 0;
         while (i < 220) {
             let board[i] = 0;
             if (i < 200) {
                 let shown[i] = 0;
+            }
+            if (i < 10) {
+                let blank[i] = 0;
             }
             let i = i + 1;
         }
@@ -56,7 +65,9 @@ class Tetris {
         if (seed = 0) {
             let seed = 12345;
         }
+        do Tetris.advance();                         // the first piece, spawned next
         do Tetris.drawFrame();
+        do Tetris.initHud();
         do Sys.putc('T');
         do Sys.putc('E');
         do Sys.putc('T');
@@ -65,6 +76,7 @@ class Tetris {
         do Sys.putc('S');
         do Sys.println();
         do Tetris.newGame();
+        do Tetris.refreshHud();                      // complete before the first frame
         let lastFrame = ram[24578];                  // first step at the next frame change
         while (true) {
             do Tetris.waitFrame();
@@ -95,6 +107,74 @@ class Tetris {
         return;
     }
 
+    /** SCORE, LINES and the next-piece cells, to the left of the board.
+        Labels are drawn once; digits and the preview wait for refreshHud. */
+    function void initHud() {
+        var int i, y, c;
+        do Output.word(Screen.wordAddress(0, 8), 0);
+        do Output.word(Screen.wordAddress(0, 28), 1);
+        let scoreAt = Screen.wordAddress(0, 16);
+        let linesAt = Screen.wordAddress(0, 36);
+        let previewAt = Array.new(16);
+        let previewOn = Array.new(16);
+        let y = Screen.wordAddress(0, 56) + 32;
+        let i = 0;
+        let c = 0;
+        while (i < 16) {
+            let previewAt[i] = y + c;
+            let i = i + 1;
+            let c = c + 1;
+            if (c = 4) {
+                let c = 0;
+                let y = y + 384;
+            }
+        }
+        let i = 0;
+        while (i < 16) {
+            let previewOn[i] = 0;
+            let i = i + 1;
+        }
+        let shownScore = -1;
+        let shownLines = -1;
+        let shownNext = -1;
+        return;
+    }
+
+    /** Rewrite a digit field or the preview only when that value changed. */
+    function void refreshHud() {
+        if (~(shownScore = score)) {
+            let shownScore = score;
+            do Output.number(scoreAt, score);
+        }
+        if (~(shownLines = lines)) {
+            let shownLines = lines;
+            do Output.number(linesAt, lines);
+        }
+        if (~(shownNext = upcoming)) {
+            let shownNext = upcoming;
+            do Tetris.paintPreview(upcoming);
+        }
+        return;
+    }
+
+    /** Step the generator once and keep its piece in upcoming. The game runs
+     *  one value ahead, so each spawn computes the sequence once and the HUD
+     *  preview reads upcoming without repeating the multiply and divide. */
+    function void advance() {
+        var int value, q;
+        let seed = (seed * 25173) + 13849;
+        let value = seed & 32767;
+        let q = value / 7;
+        let upcoming = value - (((q + q) + (q + q)) + ((q + q) + q));
+        return;
+    }
+
+    /** Draw rotation 0 of piece id in the 4x4 preview, changed cells only. */
+    function void paintPreview(int id) {
+        do Cell.preview(previewAt, previewOn, masks[id + id + id + id], bits);
+        return;
+    }
+
     /** Block until FRAME changes. */
     function void waitFrame() {
         while (ram[24578] = lastFrame) {
@@ -118,11 +198,15 @@ class Tetris {
         return period;
     }
 
-    /** Per-frame input, gravity and locking. The gravity period is read
-     *  every frame and a longer running countdown is shortened to it, so a
-     *  change of the period word takes effect within a frame. */
+    /** Per-frame HUD refresh, input, gravity and locking. The HUD shows the
+     *  state the previous step left, so a lock's new score, lines and
+     *  preview appear one frame later and never share the line clear's
+     *  frame budget. The gravity period is read every frame and a longer
+     *  running countdown is shortened to it, so a change of the period word
+     *  takes effect within a frame. */
     function void step() {
         var int key, period;
+        do Tetris.refreshHud();                      // the previous step's changes
         let key = Keyboard.keyPressed();
         if (over) {
             if ((~(key = 0)) & (lastKey = 0)) {
@@ -181,11 +265,8 @@ class Tetris {
 
     /** Next piece from the generator at the top center; game over if blocked. */
     function void spawn() {
-        var int value;
-        let seed = (seed * 25173) + 13849;
-        let value = seed & 32767;
-        let piece = value / 7;
-        let piece = value - (((piece + piece) + (piece + piece)) + ((piece + piece) + piece));
+        let piece = upcoming;
+        do Tetris.advance();
         let rot = 0;
         let mask = masks[piece + piece + piece + piece];
         let px = 3;
@@ -378,36 +459,17 @@ class Tetris {
     }
 
     /** Copy board row src (an empty row when src < 0) into row dst with its
-     *  fill count, redrawing only the destination cells that change. */
+     *  fill count, redrawing only the destination cells that change. The
+     *  cell loop is Cell.move (Cell.vm). */
     function void moveRow(int src, int dst) {
-        var int c, i, sbase, dbase, daddr, v;
+        var int dbase;
         let dbase = rowOff[dst];
-        let daddr = rowAddr[dst] + 32;
         if (src < 0) {
-            let sbase = -1;
             let board[200 + dst] = 0;
+            do Cell.move(blank, board + dbase, shown + dbase, rowAddr[dst] + 32);
         } else {
-            let sbase = rowOff[src];
             let board[200 + dst] = board[200 + src];
-        }
-        let c = 0;
-        while (c < 10) {
-            if (sbase < 0) {
-                let v = 0;
-            } else {
-                let v = board[sbase + c];
-            }
-            let i = dbase + c;
-            let board[i] = v;
-            if (~(shown[i] = v)) {
-                let shown[i] = v;
-                if (v = 0) {
-                    do Cell.fill(daddr + c, 0);
-                } else {
-                    do Cell.fill(daddr + c, 32766);
-                }
-            }
-            let c = c + 1;
+            do Cell.move(board + rowOff[src], board + dbase, shown + dbase, rowAddr[dst] + 32);
         }
         return;
     }

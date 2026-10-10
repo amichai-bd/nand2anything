@@ -34,28 +34,41 @@ module n2m_dual_port_ram #(
 
   logic [IMPLEMENTATION_DATA_WIDTH-1:0] memory [0:IMPLEMENTATION_DEPTH-1];
   logic write_a;
-  logic read_a;
-  logic read_b;
 
-  // Reset suppresses the port's request: no write, no data update, valid low.
+  // Reset suppresses the port's request: no write, no data update (the
+  // valid register below is reset, so the outputs hold), valid low.
   assign write_a = write_a_i && !reset_a_i;
-  assign read_a = read_a_i && !reset_a_i;
-  assign read_b = read_b_i && !reset_b_i;
 
-  // Port A: byte-lane write port plus a registered read that forwards the
-  // full input word on a same-port read/write (all lanes enabled by contract).
-  `N2A_DFF_RST(read_valid_a_o, read_a_i, clk_a_i, reset_a_i)
+  // The array is the conventional inferred true-dual-port template: port A
+  // writes enabled lanes and both ports read their address on every edge,
+  // with no read enable on either output. Block RAM (MAX 10 M9K) supports no
+  // per-port output enable in true-dual-port mode, so the contract's read
+  // enables, hold and same-port bypass live in the registers below instead
+  // of in the array's output register. Both array reads are read-first.
+  logic [DATA_WIDTH-1:0] array_a, array_b;
   `N2A_MEM_WRITE_LANES(memory, clk_a_i, write_a, address_a_i, write_data_a_i,
       byte_enable_a_i, 8)
-  logic [DATA_WIDTH-1:0] read_data_a_next;
-  assign read_data_a_next = (write_a_i ? write_data_a_i : memory[address_a_i]);
-  `N2A_DFF_EN(read_data_a_o, read_data_a_next, clk_a_i, read_a)
+  `N2A_MEM_READ(array_a, memory, clk_a_i, address_a_i)
 
-  // Port B: read-only valid register and read port on its own clock.
+  // Port A: the valid register, the same-port write-first bypass (the full
+  // input word; all lanes are enabled by contract) and the data hold.
+  logic                  bypass_a_q, bypass_a_d;
+  logic [DATA_WIDTH-1:0] write_data_a_q, held_a_q;
+  assign bypass_a_d = write_a_i;
+  `N2A_DFF_RST(read_valid_a_o, read_a_i, clk_a_i, reset_a_i)
+  `N2A_DFF(bypass_a_q, bypass_a_d, clk_a_i)
+  `N2A_DFF(write_data_a_q, write_data_a_i, clk_a_i)
+  assign read_data_a_o = !read_valid_a_o ? held_a_q :
+                         (bypass_a_q ? write_data_a_q : array_a);
+  `N2A_DFF(held_a_q, read_data_a_o, clk_a_i)
+
+  // Port B: read-only valid register, array read and data hold on its clock.
+  logic [DATA_WIDTH-1:0] held_b_q;
   generate
     if (DUAL_CLOCK) begin : g_dual_clock_b
       `N2A_DFF_RST(read_valid_b_o, read_b_i, clk_b_i, reset_b_i)
-      `N2A_MEM_READ_EN(read_data_b_o, memory, clk_b_i, read_b, address_b_i)
+      `N2A_MEM_READ(array_b, memory, clk_b_i, address_b_i)
+      `N2A_DFF(held_b_q, read_data_b_o, clk_b_i)
 
       // A dual-clock access to the word being written is outside the contract.
       // Checking both observation edges catches an overlapping request window;
@@ -73,12 +86,14 @@ module n2m_dual_port_ram #(
       // on clk_a_i, so a coincident same-address B read returns the pre-write
       // word (read-first).
       `N2A_DFF_RST(read_valid_b_o, read_b_i, clk_a_i, reset_b_i)
-      `N2A_MEM_READ_EN(read_data_b_o, memory, clk_a_i, read_b, address_b_i)
+      `N2A_MEM_READ(array_b, memory, clk_a_i, address_b_i)
+      `N2A_DFF(held_b_q, read_data_b_o, clk_a_i)
 
       `N2A_ASSERT_KNOWN(b_control_known, clk_a_i, reset_b_i,
           {read_b_i, address_b_i})
     end
   endgenerate
+  assign read_data_b_o = read_valid_b_o ? array_b : held_b_q;
 
   `N2A_ASSERT_PARAM(g_invalid_data_width,
       (DATA_WIDTH >= 8) && ((DATA_WIDTH % 8) == 0),

@@ -287,6 +287,50 @@ and checks that the real PLIC source 1 follows the UART line on the receive
 acceptance edge and clears after the RBR pop. All-corner Quartus timing remains
 a separate requirement.
 
+### DE2-115 25 MHz clock-derived checks
+
+The [DE2-115 board](../fpga/DE2-115.md) runs the SoC at 25 MHz and keeps every
+software- and host-visible rate in 12.5 MHz units through `CLK_SCALE`. The
+12.5 MHz (`CLK_SCALE` 1) targets above keep proving the 25-quarter
+(6.25-clock) mode; these twins run the DE2-115 parameters at a 40 ns clock against
+host models that know only wall-clock time:
+
+- `n2l_uart_exact_2m_25mhz` (seed 301, `EXACT_2M_QUARTERS` 50): sixteen
+  contiguous 0x55 frames give exactly 12, 13 alternating bit intervals and a
+  2000-clock (80 us) burst; a host at 500 ns bits from two clock phases
+  delivers 512 bytes with no frame error; a low stop bit publishes nothing;
+  bit_clks 50 is the integer 500 kbaud path (two queued frames: nineteen
+  exact 50-clock bit intervals, no inter-frame gap) and the return to 12
+  restarts the phase; a seeded 512-byte duplex stream crosses a back-to-back TX burst.
+- `n2l_uart_exact_2m_16550_25mhz` (seed 302, prescale 2): the unchanged
+  software divisor 6 paces one character every 125 clocks (5 us); divisor
+  25 hands the PHY a byte every 501 clocks.
+- `n2l_uart_16550_500k_25mhz` (seed 308) runs the cadence test: the
+  integer-mode scheduler loads the character time and pops at zero, so
+  divisor 25 gives 501 clocks per byte, 10 x 25 x prescale plus a one-clock
+  pop. The wire bits stay exact
+  (the PHY check above).
+- `n2l_uart_exact_2m_mux_25mhz` (seed 303): mux TX pacing at 125 clocks per
+  character, a bounded 64-byte RX drain and 500-clock pacing at bit_clks 50.
+- `n2l_boot_uart_handoff_25mhz` (seed 305): bit_clks 12 in every state and
+  the four-character (500-clock, 20 us) quiet guard before `FAST`.
+- `n2l_boot_dma_pin_25mhz` (seed 307): the pin-level boot path at
+  `EXACT_2M_QUARTERS` 50 and `CLK_SCALE` 2 with exact 500 ns host bits
+  (12/13 clocks) and replies sampled at 12.5 clocks per bit: identification,
+  manifest, three CRC-framed writes, verification, readback and `G`/`C`
+  release to `cpu_run`, through the board SDRAM device model whose refresh
+  deadline is derived from the clock (195 cycles, 160 earliest periodic).
+- `n2l_boot_dma_rx_gap_25m` (seed 306): an open W frame with a
+  25,000,000-cycle receive gap (one second at 25 MHz, above the former
+  24-bit counters) does not fault before the gap and faults at it.
+- `n2l_clint_divide` (seed 304, `MTIME_DIVIDE` 2): `mtime` advances once per
+  two clocks, a software write replaces the count, and a compare 50 ticks
+  ahead fires after about 100 clocks.
+
+Removing the 12/13 alternation fails the PHY interval check; removing the
+CLINT divide fails the tick check; reverting the handoff quiet guard to
+250 clocks fails the guard check.
+
 ## Unsupported host RAM write boundary
 
 `n2l_host_write_rejection` uses the existing public halt fixture at25MHz,
@@ -367,9 +411,14 @@ qualified new ROM, exact loader controls and unchanged public retirement fixture
 Each is separately bounded at seed85,12.5MHz,6Mcycles/300s. Source registration
 is not execution: both require independently reviewed, authorized behavior.
 
-The W case explicitly selects matched B5 stress baud through the public protocol
-(not the deployed board115200/500k profile), spaces every header byte by2000
-clocks, then sends1024 payload bytes, CRC and queued G+23P continuously. Positive
+The W case explicitly selects the independently qualified four-clock simulation
+stress at12.5MHz through the public protocol (not the deployed board115200/500k
+profile). The public `test_uart_2m` qualification covers256 unique byte values
+distributed over four start phases, with exact received bytes and zero framing
+errors; it is not256 bytes at every phase. The separate B5/B6 framing targets
+and their5/6-only oracle remain scoped to25MHz. W spaces every header byte by2000
+clocks, then sends1024 payload bytes, CRC and queued G+23P continuously. Original
+five-clock receipts remain historical inputs, distinct from the corrected stress. Positive
 OE must occur in a pinned W payload `rx_byte` call, not header/CRC/status handling.
 No rollback is required for stores completed before observed OE. Success is the
 positive architectural LSR OE -> sticky store -> terminal park witness; an absent
@@ -395,13 +444,13 @@ authorize silent control rebinding or claim integrated canonical execution.
 
 `n2l_sdram_board_capture` and `n2l_sdram_board_wrong_capture` compose the
 unchanged canonical controller with a resolved DQ fixture and independent
-Python device, not the existing delayed CL2 SV model. Both targets use
+Python device, not the SV model `n2l_sdram_model`. Both targets use
 12.5MHz/80ns, refresh interval62/deadline97, seed102, 20,000 aggregate cycles,
 2ms simulated-time and60s wall caps. The package power-up remains5000 cycles:
-400us at this clock, not200us. Mode remains CL2/sequential BL8 (0x023).
+400us at this clock, not200us. Mode remains CL2/sequential BL4 (0x022).
 
 The first device halfword is driven4ns after device edge n+CL-1; seven distinct
-successive halfwords follow, with0xdead poison outside the burst. The alternate
+successive 32-bit words follow, with0xdeaddead poison outside the burst. The alternate
 schedule drives first data after n+CL. Each controller capture offset must
 match exactly its corresponding schedule and demonstrably mismatch the other.
 Capture1 is the board configuration; capture2 is a deliberate negative-control
@@ -417,8 +466,7 @@ Host tests validate device timing/poison/masks, malformed schedules, wrong
 capture discrimination and the actual driver's80ns clock period. They are not
 RTL proof. Both closures use only the board-specific package control below;
 strict inventories remain mandatory before behavioral acceptance. Do not
-inherit the existing CL2 model's diagnostic exemptions. Existing retained phase tests,
-G3 CL2 oracle/model and product RTL remain unchanged. These gates do not prove
+inherit the `n2l_sdram_model` closures' diagnostic exemptions. These gates do not prove
 physical setup/hold, PCB timing, native timing closure, analog bus contention,
 composed memory-controller arbitration/forwarding or reset cancellation.
 
@@ -472,6 +520,42 @@ model-only `SDRAM_HALF_ADDR_W` addition. Both board-capture behavioral tests
 and the strict host guard require fresh execution; the raw warning
 inventories above describe the sources they were captured from.
 
+## Physically timed board-clock capture boundary
+
+`n2l_sdram_phase_capture_25mhz` and
+`n2l_sdram_phase_in_phase_negative` (`test_sdram_phase.py`, seed 222, 20,000
+aggregate cycles, 4 ms simulated-time and 60 s wall caps) compose the
+unchanged controller in `n2l_sdram_board_fixture` (capture CL-1; refresh
+160/195 at 25 MHz through the fixture parameters) with the
+independent public-pin Python device of the
+[G3 board-profile boundary](#g3-board-profile-capture-boundary), driven at
+physical times instead of a fixed device phase. The driver toggles the
+controller clock at the target clock and places the device edge at the board
+PLL's c1 phase shift modulo the period, read from the PLL source by
+`n2l_pll_facts` (20000 ps on the DE2-115); when the
+two edges coincide the device registers the pins of the period that ends
+there, as the FPGA clock-to-output exceeds the device hold time. CL2 beat k is
+driven 6 ns (tAC) after device edge n+1+k and the bus is poisoned 2.5 ns (tOH)
+after the following device edge
+([device clock and read capture](MAS.md#sdram-device-clock-and-read-capture)).
+The fixture's `dram_clk` (the controller's `~clk`) is not the board's
+`DRAM_CLK` and is ignored.
+
+The capture target writes and read back the G3 pattern, geometry and
+per-byte masks, then wait three refresh deadlines and check the device's
+refresh, burst and response counts. The read-back also proves the
+in-burst read precharge at physical times: the device accepts a PRECHARGE at
+READ + BL or later and keeps driving the remaining beats, rejects an earlier
+one as burst truncation, and the last captured beat is still the line's.
+The negative control forces a
+whole-period shift at 25 MHz (the #161 DE2-115 PLL, 40000 ps on a 40 ns
+period) and requires the first read-back to mismatch; it documents the board
+failure mode of #222 (beat 0 lost, poison captured as the last beat) and is
+not board timing. The 25 MHz capture target fails against that PLL source
+(the #222 mutation evidence) and passes with 20000 ps.
+`src/nand2linux/tools/tests/test_n2l_pll_phase.py` (level0) pins the PLL
+source to the half-period rule independently of simulation.
+
 ## Boot DMA digest primitive
 
 `n2l_boot_dma_crc` checks the CRC32 and CRC128-N2P byte updates through a
@@ -512,7 +596,7 @@ fixture models its handshake; actual SDRAM/controller timing and backing
 memory still require a separate composed board test.
 
 `n2l_boot_dma_board` runs at the 12.5 MHz board profile through the boot
-owner mux and existing controller into an independent BL8/CL2 public-pin Python device, including
+owner mux and existing controller into an independent BL4/CL2 public-pin Python device, including
 initialization and refresh. It transfers a 4096-byte frame and a 19-byte
 tail, holds commit until each real write drains, then reads all 258 stored
 16-byte lines back through the controller and compares exact bytes. The
@@ -851,7 +935,7 @@ miss is not waived by simulation.
 controller/device child `n2l_sdram_g3_fixture`. Only public request, response,
 SDRAM handshake and pin signals cross the new thin fixture. No CPU, cached
 state inspection, forced ready, unwritten-memory allowance or storage backdoor
-is used. This is the 25MHz CL2/160/195 profile, not the separate board capture
+is used. This is the 25MHz CL2/capture CL-1/160/195 profile, not the separate board capture
 profile. Seed102,20000 cycles (including5000-cycle initialization),60seconds
 bound the entire target; a wait additionally fails after400 cycles except the
 explicit5100-cycle initialization wait. The original pin oracle is reused
@@ -864,28 +948,33 @@ pending request per read channel, and an ordered list of undrained masked
 writes. It does not use product packing helpers or private implementation state.
 Every controller rising edge observes OLD public ready/request/response values;
 completion and acceptance are checked before this edge's new request pulses or
-posted writes enter the reference. A post on the response edge cannot alter
+posted writes enter the reference. A read completes on the SDRAM response
+edge and a write when the controller is ready again or idle; the next grant
+is required on that same edge, while a full-line forward requires that no
+operation was in flight at the start of the edge. A post on the response edge cannot alter
 that response's expected bytes. The independent scoreboard holds the expected
 owner and forwarded bytes for one edge after the SDRAM response, then requires
 exactly that cache response before the controller is considered drained.
 Duplicate/missing/incorrect-owner responses,
-priority violations, mutated held ownership, incorrect masks/data and requests
+rotating-service violations, mutated held ownership, incorrect masks/data and requests
 pending longer than6000 cycles fail. Word posts honor both current and preceding
 ready headroom; one read/channel is admitted only when that channel is empty.
 
-The original four discriminators remain required:
+The directed discriminators are:
 
 - Before initialization, a full-line post first establishes a held write.
-  Three younger channel pulses must survive initialization, then complete once
-  in fill/data/fetch order after the real write initializes their bytes.
-- Nonurgent posted work yields to simultaneous fill/data/fetch demand; two
-  queued entries reach the documented urgent threshold while an older read is
-  in flight and then outrank younger reads. Actual public acceptances determine
+  Three younger channel requests complete once in fill/data/fetch order from
+  the registered full writeback line before initialization, without physical
+  reads. The held write still drains to the device after initialization.
+- After a completed write, rotation serves simultaneous fill/data/fetch demand
+  before the next write. Two queued entries reach the urgent threshold while
+  an older fetch is in flight; at the next write turn both may drain before
+  the waiting reads, bounded to two consecutive write grants. Actual public acceptances determine
   whether an operation was consumed, not merely presented or later observed.
 - Two younger overlapping masked word posts during an accepted read must
   forward newest bytes into its older raw device result. Untouched bytes remain
   intact; a subsequent read after real drain independently verifies persistence.
-- Three real refresh stalls admit a fetch before a younger higher-priority
+- Three real refresh stalls admit a fetch before a younger
   fill. The already-held choice must survive not-ready and complete first;
   the unchanged independent pin oracle checks refresh age and burst ownership.
   A400-cycle idle tail still rejects extra responses or phantom pin activity.
@@ -895,7 +984,7 @@ FIFO/wrap/headroom/nonoverlap-merge/address assertions. G2 cold cache/dirty burs
 atomic and PTE effects plus halt/drain effects remain their own composed
 evidence; they do not prove the per-channel arbitration or forwarding
 provenance above. Two additional mandatory source-defined phases extend this
-same oracle; their behavior remains unexecuted until independently qualified.
+same oracle.
 On an actual public write acceptance edge, a legal full-line post replaces the
 popped head at the same address; a second case allocates a distinct address.
 Both require positive concurrent counters, exact old/new acceptance order and
@@ -918,45 +1007,35 @@ The unchanged20,000-cycle/60s watchdog includes one5000-cycle initialization,
 not a second device initialization. A conservative total is19,000cycles:
 5100initialization +32*400 bounded ordinary waits +1100 stimulus
 and idle-tail margin. No added wait exceeds400cycles and no watchdog extension
-is authorized. Failure to witness either exact edge or reset preconditions is
-a failure, not a skipped phase. Fresh strict closure qualification is required
-for the fixture's one new reset input; old diagnostic pins are not repointed.
+is authorized for this target. Failure to witness either exact edge or reset
+preconditions is a failure, not a skipped phase. The exact current closure
+and its diagnostic controls are qualified below.
 
 ### Composed memory-controller diagnostic scope
 
-The seven-source strict closure has329 warning occurrences,302 unique
-category/file/message identities. Relative to the controller-only G3 inventory,
-five consumed parameters disappear: CACHE_LINE_WORDS
-now serves posted-word replication; MC_WB_URGENT controls urgency; MC_WB_PTR_W
-and MC_WB_CNT_W size the queue pointers/count; MC_SLOT_TIMEOUT bounds the
-request-age assertion. These declarations are consumed by the added actual
-memory controller, not deleted or suppressed. Neither fixture nor product
-controller produces a new diagnostic.
+The eight-source MC/SDRAM closure includes `n2l_mc_read_queue.sv` and the
+public ready/owner metadata fixture. With Verilator 5.052, the unsuppressed
+inventory contains 338 occurrences and 312 unique category/file/message
+identities: 310 UNUSEDPARAM occurrences, 27 BLKSEQ occurrences in the device
+model, and one UNUSEDSIGNAL occurrence. Every identity matches an existing
+exact rule. The queue, MC and fixture introduce no uncovered diagnostic.
+An unsuppressed warning exit remains inventory evidence, not a lint pass.
 
-The remaining297 general-package declarations and exact helper projection are
-unused in this small closure, with the same source/meaning as the prior G3
-disposition. SDRAM_CLOCK_HZ remains metadata; the selected25MHz clock and
-160/195 counts are checked independently. The unchanged simulation device
-retains27 BLKSEQ command/storage operations, two offset[0] halfword projections
-and one index[31:25] narrowing projection under its existing timing/address
-justification. These are not product sequential-logic waivers.
+`n2l_mc_g3_lint.v` retains 626 exact directives (#301 pruned the two
+`n2l_sdram_model` function-variable pairs that no longer occur), including paired
+relative and prefixed paths and alternate supported Verilator wordings. General package
+constants have no consumer in this small closure; the model's blocking
+command/storage operations retain their existing simulation-only justification.
+No category-wide rule or product sequential-logic waiver is added.
+The control applies only to `n2l_mc_g3_directed` and `n2l_mc_queued_sdram`, which
+have the identical source closure and different public-port stimulus.
 
-Target-only `n2l_mc_g3_lint.v` contains604 exact directives (two path forms for
-302 messages). The prior598-directive MC control loses eight directives for
-the removed MMIO_PS2_{DATA_OFFSET,STATUS_OFFSET,CONTROL_OFFSET,CONTROL_WR_MASK}
-declarations and gains fourteen for N2L_PS2_PLIC_SOURCE and the six warm-reset
-base/size/capability/status/request/key constants. These platform MMIO/PLIC
-declarations have no consumer in the MC/SDRAM-only fixture; their disposition
-does not cover the bus, PLIC, PS2 or reset-supervisor consumers. All other
-control directives remain unchanged, including every non-package rule.
-The actual strict inventory at source438c4f6 remains rc1,329 warnings (subjects
-SHA256 dc0311abe695ab56545e01300b8386081adc8c2f4cb43285ffcd6e6753ef0628);
-322 records match existing rules and exactly seven require the new rules.
-No category-wide waiver, model semantic change or control sharing is introduced.
-Source/header hashes, exact target membership, prior subset identity and
-adversarial path/category/message mutations are host-gated. The original G3
-control and consumer stay unchanged; changed pinned inputs require a fresh
-strict inventory and independent review before behavioral acceptance.
+`test_mc_g3_lint.py` pins the exact source/header closure, control bytes and
+both target memberships. Its negative mutations reject missing/extra sources,
+changed hashes, wider file/message patterns, category changes and reordered
+controls. Changed inputs require a fresh strict inventory and disposition;
+exact pins alone are not behavioral evidence. The independent SDRAM pin oracle
+and both composed behavioral targets remain required.
 
 The array behavior target is `n2l_cache_array_contract`, selected
 through the project registry `src/nand2linux/cfg/targets.json` (no `--registry`) in the
@@ -1166,7 +1245,7 @@ the same NBA clock form for the same reason.
 `n2l_sdram_g3_directed` in the project registry joins the actual canonical
 `n2l_sdram_ctrl` to the unchanged strict `n2l_sdram_model` through
 [`n2l_sdram_g3_fixture.sv`](../../../../src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv).
-It is a controller-only gate: 25 MHz, CL2 capture, refresh160/deadline195,
+It is a controller-only gate: 25 MHz, CL2 with capture CL-1, refresh160/deadline195,
 seed102,20,000 cycles and60 seconds. The registry lists the two packages,
 controller, device model and fixture, preceded only by the G3-specific
 exact-message control below. No SoC or general unit waiver is inherited.
@@ -1176,12 +1255,23 @@ captures public request/ready immediately before each controller rising edge
 and observes commands/DQ after the actual device edge (controller falling
 edge). Its [oracle](../../../../src/nand2linux/dv/memory/sdram_g3_oracle.py)
 uses accepted request bytes and masks, never model storage or controller state.
-It requires the full5000-cycle power-up, PRECHARGE ALL/eight REFRESH/MODE0x023,
-all four banks and row/column boundaries, unique eight-halfword lines, all16
+It requires the full5000-cycle power-up, PRECHARGE ALL/eight REFRESH/MODE0x022,
+all four banks and row/column boundaries, unique four-word lines, all16
 individual byte enables plus zero/full/alternating masks, captured payloads
 while busy, and exactly one response per read and none per write. Every line
 is initialized by actual writes before masked readback. This20-mask matrix
 does not enumerate all65,536 masks.
+
+The oracle also owns the [command sequencer](MAS.md#sdram-command-sequencer)
+spacing from public pins alone: every column command exactly tRCD (2) after
+its ACT, a read's PRECHARGE ALL exactly at READ + BL (inside the burst), a
+write's exactly tWR after its last beat, every ACT at least tRP after the
+preceding PRECHARGE, and every response exactly READ + (CL - 1) + BL; chained
+ACTs follow a read by 8 cycles and a write by 9. A periodic
+refresh earlier than the interval is accepted only from interval - 32 and
+only in a cycle with no request presented. The continuous-valid stream
+therefore also proves capture in a read's response cycle and a write's
+precharge cycle. The host oracle tests reject each spacing mutation.
 
 Continuous-valid demand proves refresh arbitration with at least three loaded
 due-idle witnesses. Refresh age and ownership derive from public commands;
@@ -1190,6 +1280,25 @@ age check rejects always-ready behavior, and400 idle cycles detect duplicate
 responses/phantom commands. Per-operation250-cycle bounds supplement the
 global cap; only the device's initial reset epoch is exercised. Host oracle
 rejection tests do not prove HDL behavior.
+
+The same driver steps a shadow of the independent board device
+([`sdram_board_device.Device(delay=1)`](../../../../src/nand2linux/dv/memory/sdram_board_device.py),
+the [board-profile boundary](#g3-board-profile-capture-boundary)'s schedule)
+with the pins it observes after every device edge. Wherever that device drives
+a read beat, the resolved DQ must carry the same 32-bit word at the same device
+edge; at every other edge outside a write burst DQ must be released. This is the
+directed proof that the model's beat 0 leaves at device edge n + CL - 1, the
+part's edge ([read capture](MAS.md#sdram-device-clock-and-read-capture)): a
+model one edge late or early fails on the first read, independently of the
+controller's capture offset.
+
+The fixture also holds a probe `n2l_sdram_model` instance on the same device
+clock whose command pins the test scripts directly (`FATAL_TRUNCATE` 0, so a
+truncating PRECHARGE is counted instead of ending the simulation). After its
+own initialization it runs two reads: its drive must rise exactly at device
+edges READ + 1 .. READ + BL, a PRECHARGE at READ + BL must not count and one
+at READ + BL - 1 must count once. The truncation rule therefore keys on the
+READ edge, not on the launch edge it is derived from.
 
 This controller gate, the independent board match/wrong-capture gates and the
 composed MC arbitration, forwarding and pre-initialization ownership gates
@@ -1282,7 +1391,17 @@ negative file/message/category mutations. Strict rc1 stays inventory evidence,
 never behavior PASS. A separate zero-diagnostic, assertion-enabled finite run
 is required; full G3 remains PENDING.
 
+
+The [command sequencer](MAS.md#sdram-command-sequencer) change re-pins the
+SDRAM package, controller, memory controller, device model and boot-owner mux
+in the direct-G3, composed-MC-G3, board and loader guards. A fresh
+uncontrolled strict frontend of every composition naming each control
+(`--lint-only --Wall --timing --assert`) gives the same uncovered-diagnostic
+and unused-rule sets as the base commit, so no rule changes.
 ## Memory-controller write-buffer witness
+
+The native target allows 180 seconds per build/run command for compilation
+on the development host; its directed transaction sequence is unchanged.
 
 `n2l_mem_ctrl_witness` (same registry, control file first) drives only
 the public ports of the production `n2l_mem_ctrl`: posted word writes,
@@ -1390,8 +1509,8 @@ silent hash replacement. The shared observer captures combinational Q105 before
 its commit edge, with an actual-coroutine post-edge-poison adversary. Original
 protocol vectors, signature/DTB/hart/G effects and bounded timing are unchanged.
 Both tuples are12.5MHz/6Mcycles/300seconds/seed85, physical-pin UART108→25clocks
-per bit and simulation SDRAMCL2. New-ROM normal behavior is pending actual run;
-it does not cover composed overflow or boardCL1 behavior.
+per bit and simulation SDRAM CL2 with capture CL-1. New-ROM normal behavior is pending actual run;
+it does not cover composed overflow or physical board read timing.
 
 ### Composed R-reply observed-OE case (source prepared, execution pending)
 
@@ -1483,9 +1602,9 @@ runner is imported. The SoC's public retire record is projected to scalar ports;
 no cache/MC internal state is forced or observed.
 
 The canonical SoC has no flat RAM, n2l_uart_host_ctrl or packet-UART modules;
-it is the board composition. Caches/ROM/SDRAM stay enabled. The unchanged pin model requires
-READ_CAPTURE=CL2 and retained160/195 refresh; physical boardCL1 and62/97 remain
-separate obligations. Actual SoC clock80ns gives12.5MHz, pixel clock40ns gives
+it is the board composition. Caches/ROM/SDRAM stay enabled. The pin model runs the board's
+READ_CAPTURE=CL-1 with retained160/195 refresh; board62/97 refresh and physical
+read timing remain separate obligations. Actual SoC clock80ns gives12.5MHz, pixel clock40ns gives
 25MHz; connecting the previously undriven donor pixel input is fixture-only and
 does not establish raster behavior. Private simulation cwd must contain the
 hash-bound production `n2l_boot_rom.hex` before process launch. No ROM rebuild,
@@ -1623,7 +1742,7 @@ of one of the four dirty candidate lines of that set (the victim depends on
 the replacement state and is recorded); it holds beyond the seven cycles,
 bounded, until both are seen. A recorded WRITE is the model accepting the
 burst's column command: it proves the eviction's service was initiated
-inside the window, not that all eight beats completed or that the memory
+inside the window, not that all four beats completed or that the memory
 was drained; the gate proves overlap and architectural effects, not
 whole-memory drain completion. Windows are disjoint on the oracle's samples:
 the command sampled in the request cycle was registered before the request
@@ -1650,7 +1769,7 @@ before it becomes a byte offset), `BOOT_ROM_ENABLE = 0` (the
 programs link at the RAM base the 4 KiB overlay would intercept; the overlay
 is the boot ROM contract's and the loader smoke's obligation),
 `VGA_ENABLE = 0` (scan-out not generated; the VGA window's registers and RAMs
-remain instantiated), the package's 25 MHz SDRAM profile and the model's CL2.
+remain instantiated), the package's 25 MHz SDRAM profile and CL2 with the package capture CL-1.
 The fixture declares its own time unit and precision (1 ns / 1 ps) for its
 clock and sampling delays; its closure's diagnostic inventory is separate
 from the loader smoke's and is not inherited. The
@@ -1712,7 +1831,7 @@ derivation and the shared closure.
 
 Composition and limits are those of the halt fixture (canonical SDRAM image load
 through the model backdoor, ROM overlay off, scan-out off, 25 MHz SDRAM
-profile, CL2 model, pinned toolchain), plus: the programs address only
+profile, CL2 model with capture CL-1, pinned toolchain), plus: the programs address only
 canonical RAM at 0x8000_0000 and its page tables at 0x8000_4c00, so no
 relocation is involved; MMU walks and atomics run through the data cache and
 memory controller, which is the point of the port; the host helper is not
@@ -1814,7 +1933,7 @@ readiness are not an executed behavioral acceptance result.
 The fixture exposes read-only copies of actual SoC SDRAM pins. The independent
 [`event oracle`](../../../../src/nand2linux/dv/platform/g2_events.py) reconstructs
 bank/row/column and checks every column-event index; dirty completion requires
-all eight16-bit beats, both byte masks and subsequent PRECHARGE, not just a
+all four32-bit beats, all four byte masks and subsequent PRECHARGE, not just a
 WRITE command. The two
 [`programs`](../../../../src/nand2linux/dv/platform/g2_programs.py) require:
 
@@ -1824,12 +1943,12 @@ WRITE command. The two
   exact effective address and unshifted access-size mask, not just a matching
   payload. Retire mask is1/3/15 for byte/half/word and store data is raw rs2;
   the LS adapter shifts mask/data onto word lanes separately. Actual lane
-  merging is checked through load results and all eight SDRAM DQ/DQM beats.
+  merging is checked through load results and all four SDRAM DQ/DQM beats.
 - Four dirty same-set lines and a fifth allocation, an observed candidate
-  victim's exact BL8 data, and external refill before its correct re-read.
+  victim's exact BL4 data, and external refill before its correct re-read.
   The posted write buffer may drain after the allocation load retires: each
   candidate witness is bounded after the fourth store and before its own
-  named reload retirement. All eight data/DQM0 beats must complete, followed
+  named reload retirement. All four data/DQM beats must complete, followed
   by PRECHARGE and a same-line external READ before that checked reload.
   At least one such witness is mandatory; all observed qualifying bursts are
   checked and retained. This does not impose drain-before-allocation ordering.
@@ -1876,18 +1995,18 @@ Its independent fresh inventory supports the ROM digest above; the disabled
 G2 run alone would not authorize rebinding the ROM guard.
 
 This gate does not prove a hidden cache-ready cycle, TLB hit from absent SDRAM
-traffic, arbitrary atomic waits, MMU flush/redirect cancellation, boardCL-1,
+traffic, arbitrary atomic waits, MMU flush/redirect cancellation, physical board read timing,
 or completeG2. Canonical atomic admission warms the line before its fixed
 sequence; canonical MMU cancels/retries on `pte_retry`, not `backend_wait`.
 Precise miss/cancellation composition is a separate obligation. Simulation remains
-the existing CL2/160/195 profile, not board62/97/CL-1.
+the CL2/capture CL-1/160/195 profile, not the board's62/97 refresh.
 
 ## Platform register paths on the canonical SoC
 
 ### Canonical MMU cancellation epoch subgate
 
 `n2l_mmu_epoch` composes only the unchanged canonical package, MMU and its
-two TLBs behind a public-port fixture:25MHz,seed102,640cycles,60s. No removed
+two TLBs behind a public-port fixture:25MHz,seed102,800cycles,60s. No removed
 `backend_wait` interface is reinstated. Retry cancels a walk; it does not
 delay an accepted backend transaction. The caller withholds fresh walk grants
 until it is ready to retry. A data walk is started the way a replayed
@@ -1895,7 +2014,10 @@ load/store miss starts it (`replay_walk_req` with its virtual address), and
 the answer is read from the Q103 D-TLB port the re-execution uses.
 
 At each of the root-response and leaf-response boundaries, data walks test
-retry/flush/cold reset; fetch walks also test redirect. Pointer/old-valid
+retry/flush/cold reset; fetch walks also test redirect. `flush_fill` also
+invalidates one cycle later, in the stale PTE's decode cycle. That is the
+cycle its fill, its level-0 read or its recorded fault would land
+([TLB invalidation](MAS.md#tlb-invalidation)), so none of them may appear. Pointer/old-valid
 root responses and old-valid/invalid leaf responses are driven on the cancel
 edge and again afterward. A returned PTE is registered in its response
 cycle and decoded in the next one, so the level-0 read is offered, and a
@@ -1904,8 +2026,8 @@ fault or TLB-ready indication, then reissues the same VA and root with a
 different leaf PA. Both fresh PTE addresses must be observed, and only the
 fresh translation may answer. Held successful answers survive two cycles
 of changing response data without a new PTE request. Each scenario starts
-from a fresh reset; the 28 cases take 574 cycles (504 before the PTE was
-registered), leaving 66 cycles of guard margin.
+from a fresh reset; the 36 cases take 746 cycles, leaving 54 cycles of
+guard margin.
 
 Inputs settle while clock low; request offers are sampled before the rising
 acceptance edge and outputs after its NBA updates. Flush/retry withdraw the
@@ -1924,7 +2046,7 @@ erase `$past` sampled during reset. Therefore subsequent-fill obligations use
 `$past(!rst && fill_lands)` and the parent's corresponding
 `dtlb_fill_Q102H`/`itlb_fill_Q100H` predicates; ordinary non-reset fill
 consequents are unchanged.
-The reset-cancellation stimulus and all28 expected epoch outcomes stay intact.
+The reset-cancellation stimulus and all 36 expected epoch outcomes stay intact.
 
 The target alone admits `dv/memory/n2l_mmu_epoch_lint.v`:592 exact directives,
 relative and slash-bounded absolute path forms for296 independently reviewed
@@ -1946,6 +2068,59 @@ still requires independent runner review and a launch grant.
 It is not a cache/CPU
 stale-instruction or duplicate-store proof, arbitrary backend-latency claim,
 maintenance reservation contract, or complete G2.
+
+### Selective TLB invalidation
+
+`n2l_tlb_inval` (25 MHz, seed 323, 3200 cycles, 60 s) drives one `n2l_tlb`
+through `dv/ls/n2l_tlb_inval_fixture.sv`. The fixture flattens the
+request, fill and lookup records to scalar ports and reads no internal
+state. It lists its own control `dv/ls/n2l_tlb_inval_lint.v` first: the
+package's unused constants, its `access` helper fields, and the TLB's
+`selected[48:29]` VPN, the same three subjects the unit and epoch controls
+exempt. No other diagnostic is exempt. It checks the
+[TLB invalidation](MAS.md#tlb-invalidation) contract:
+
+- **Directed.** Each case states its expected hits explicitly:
+  - `sfence.vma x0, x0` drops global entries too;
+  - `sfence.vma rs1, x0` drops the 4 KiB page or the covering megapage,
+    G or not, keeps the neighbours, and drops nothing for an unmapped
+    page;
+  - `sfence.vma x0, rs2` and the `satp` write keep exactly the G entries,
+    including a global megapage;
+  - `sfence.vma rs1, rs2` keeps a covering G entry and drops a covering
+    non-G one;
+  - the request cycle answers a miss even for an entry it keeps (the T+1
+    cycle of the registered request), and the next cycle hits again;
+  - a request in a fill's cycle wins, so the fill is lost;
+  - capacity: `TLB_ENTRIES` (16) distinct pages all hit, each further fill
+    evicts the round-robin victim in entry order, and an invalidated slot is
+    refilled before the round-robin victim.
+- **Scoreboard.** A seeded random stream over a small page space mixes
+  overlapping fills, megapages, G entries, every request form and
+  same-cycle request/fill pairs. It is checked every cycle against
+  `dv/ls/tlb_model.py` (hit, PPN, megapage, flags), sized from
+`n2l_pkg::TLB_ENTRIES`. Replacement is
+  modeled exactly, so an over-invalidation is a scoreboard miss, not only
+  a performance loss.
+- **Mutations.** The test proves the stream separates the model from its
+  two rejected variants (no address match, no G filter).
+  `python3 -m src.nand2linux.dv.ls.tlb_mutants` rebuilds the target
+  against one-site mutants of `n2l_tlb.sv`, each of which must fail:
+  - the address match removed;
+  - the address match never true;
+  - the G filter removed;
+  - the request-cycle lookup mask removed.
+
+  The unmutated source must pass. Run each build behind the host budget
+  gate.
+
+The walk race is covered by `n2l_mmu_epoch`'s `flush`/`flush_fill` cases.
+The core-level invariants are `n2l_mmu` assertions: no walk start and no
+fill while a request is pending, no D-TLB lookup then, no back-to-back
+requests, and both TLBs masked. `n2l_ctrl_sfence_refetches` checks that a
+fence or a `satp` write raises the request and a `satp` read does not.
+Linux level0/level1 and `n2l_linux_shell` carry the architectural check
+against Spike.
 
 ### Canonical VGA bus boundary
 
@@ -2148,7 +2323,7 @@ symlinked files and malformed or incompatible DTBs fail closed. The memory
 hash binds the embedded DTB and all software bytes; the external DTB must
 match the same pinned assembly.
 
-This existing software assembly contains the 16-byte reset stub at
+The assembled image set contains the 16-byte reset stub at
 0x80000000, OpenSBI at 0x80200000, kernel/initramfs at 0x80400000 and DTB at
 0x83ff0000, all inside 64 MiB RAM. Its RV32IMA/Sv32, CLINT/PLIC/UART addresses,
 UART interrupt source 1 and 25 MHz timer/UART reference match this fixture.
@@ -2156,28 +2331,27 @@ The fixture's UART divisor prescale is 16 and TX drains through public byte
 events. The board's 12.5 MHz CLINT and 200 MHz UART-reference DTB is incompatible
 with this fixture and must not be substituted. Package constants describing
 the board clock do not change the fixture's actual clock-driven CLINT.
-No kernel/rootfs rebuild is part of this subgate.
+No kernel/rootfs rebuild is part of this subgate; the image set is produced once
+by [`shell_assemble.py`](../../../../src/nand2linux/dv/platform/shell_assemble.py) and pinned.
 
 The canonical preload subgate has a finite budget of 300,000,000 cycles and
 2100 wall seconds, seed 85. It requires the complete transcript;
 the canonical run may finish before its cap. No retry or automatic extension
 is permitted, and a cap failure remains a failure.
 
-Budget rationale: the pinned kernel's `free_initmem` poisons 1324 complete
-4 KiB pages with 0xcc. Each aligned page requires 1024 stores and 1106 memset
-retirements, excluding caller/page-free work and memory stalls. Measured late
-canonical stores advance approximately 0.309 bytes/cycle with correct page
-bounds, rather than looping without progress. At 200M cycles, the observed
-current page is 510 of 1324; extrapolating that measured rate places only the
-end of poisoning near 210.8M cycles, **not** shell completion. The identical
-image's retained transcript needs another 10,241,053 cycles after its freeing
-marker. A **planning assumption**, not guaranteed timing equivalence, allows
-six times that post-fill work (61.45M cycles), giving approximately 272.25M
-cycles with 27.75M additional headroom below the canonical cap. The measured
-1190.127-second 200M run scales to approximately 1785 seconds at 300M; the
-2100-second wall cap adds approximately 315 seconds of scheduling/compile
-margin. These estimates justify a bounded validation attempt, not a PASS or
-a claim that all future software paths have a proven completion bound.
+Budget rationale: the pinned image, assembled by `shell_assemble.py` from the
+offline Buildroot/OpenSBI rebuild, frees 5636 KiB of init memory after
+poisoning it with 0xcc. Measured on the base RTL (`1a14309`) with this image,
+the freeing marker arrives at 169,953,000 cycles, the first shell prompt at
+236,909,000 and the prompt after the fourth command at 266,258,030; commands
+take 2.1M–10.4M cycles each. The same image on the pending-store RTL reaches
+the freeing marker at 164,047,000 cycles. Completing the remaining three short
+commands is expected near 280M cycles, inside the 300,000,000-cycle functional
+cap. The cap is a functional bound: exhausting it fails and is diagnosed, not
+extended. The 2100-second registry wall bound is a recommendation sized for an
+unloaded host (about 10M simulated cycles per minute); a loaded host may need
+`--timeout-seconds`, as the [build SPEC](../../../tools/build/SPEC.md#wall-clock-bounds-are-recommendations)
+describes.
 
 The wrapper asserts registry/image clock and cycle-budget agreement. The
 event-driven collector and 1000-cycle watchdog retain raw UART text, ordered
@@ -2345,8 +2519,8 @@ N2L_SHELL_IMAGES=/absolute/path/to/checked/images N2L_SHELL_VMLINUX=/absolute/pa
 The canonical shell wrapper additionally requires `N2L_SHELL_VMLINUX`, an
 absolute path to the exact kernel ELF paired with the checked Image. The
 [diagnostic contract](../../../../src/nand2linux/cfg/memset_probe.json) pins
-the whole ELF and the 272 bytes of `__memset` at virtual PC 0xc01e8ea0
-(ELF file offset 0x1e9ea0). The input must match the kernel Image component
+the whole ELF and the 272 bytes of `__memset` at virtual PC 0xc02be020
+(ELF file offset 0x2bf020). The input must match the kernel Image component
 hash in the already checked assembly manifest. No compiler, disassembler,
 kernel rebuild or device access runs as part of the diagnostic.
 
@@ -2709,6 +2883,54 @@ are not supplied by these cases. The separate CPU PS/2/VGA consumer is owned
 by [input DV](../input/DV.md#cpu-software-consumer-n2l_software_console); it is
 not Linux-driver, raster or physical evidence.
 
+## Branch prediction
+
+`n2l_branch_predict` (on demand, not in a level) checks the
+[branch prediction](MAS.md#branch-prediction) contract on the cached SoC over
+the halt closure. It runs eleven bare-metal M-mode programs
+(`branch_predict_vectors.py`).
+
+**Oracle.** Every retirement is checked in order against the `Machine`
+reference: RF, CSR, memory, trap and privilege effects. The reference is
+extended only with the M-mode satp CSR and with `sfence.vma`, which has no
+architectural effect without translation.
+
+**Cases.** Each program trains predictions, then breaks them:
+
+| Case | What it exercises |
+| --- | --- |
+| `loop-back-edge` | Trained backward branch (timing witness below) |
+| `direction` | Alternating branch: both direction-mispredict forms |
+| `calls-ras-overflow` | Recursion 12 deep (more than the 8-entry RAS), twice |
+| `jalr-target` | A `jalr` call alternating between two routines: target mispredicts |
+| `btb-alias` | A transfer at the same BTB index with another tag, and a never-taken branch exactly 4 MiB away with the same index and partial tag |
+| `smc-fence-i` | A trained taken branch rewritten into an `addi`, then into a branch to another target, each with `fence.i` and no BTB clear: the decode stale-entry refetch and a stale target |
+| `satp-sfence-loop` | satp writes and `sfence.vma` inside a trained loop: no BTB clear |
+| `stale-btb-different-target` | A trained `beq x0, x0, t1` rewritten (store + `fence.i`) into `beq x0, x0, t2`: its BTB entry is still valid, so the first new execution is predicted to the stale target and the Q102H target check recovers it |
+| `stale-btb-non-transfer` | The same trained branch rewritten into an `addi`: the still-valid entry predicts a non-transfer, and decode refetches its successor |
+| `stale-btb-illegal-branch-encoding` | The same trained branch rewritten into the reserved branch encoding `0x00002063` (funct3 = 2). Fetch classifies by opcode and keeps the prediction, decode marks the word illegal, and Q102H takes exactly one illegal-instruction trap per execution (mepc = the word, mtval = the encoding) and squashes the predicted path; 8 traps |
+| `trap-and-faulting-predicted-target` | A `jalr` that first trains the BTB with an unmapped target (one fetch access fault), then jumps validly so the stale prediction fetches the unmapped page on the wrong path and must not trap; plus an `ecall` per iteration (7 traps in all) |
+
+**Timing witness.** In `loop-back-edge`, every back edge after the eighth
+retires in the cycle right after its branch: a fetch-stage prediction costs
+no bubble.
+
+**Mutations (recorded in the PR, not committed).**
+
+- BTB disabled: the timing witness fails, because a back edge costs 3 cycles.
+- Q102H target check ignored (a predicted-taken transfer counts as hit
+  whatever its target): `stale-btb-different-target` retires the stale path
+  and fails.
+- Decode stale-entry refetch removed: `stale-btb-non-transfer` reaches Q102H
+  with a predicted-taken non-transfer, and the predicted-slot assertion stops
+  it.
+
+Each mutation shows that its case really meets a valid, stale BTB entry.
+
+**Performance.** The predictor's effect is measured by the #221 tiers; the
+`bpred.*` counters count fetch and decode predictions, stale-entry refetches,
+and resolved transfers by outcome.
+
 ## Interrupt acceptance
 
 The [acceptance rule](MAS.md#interrupt-acceptance) has two simulation targets
@@ -3035,22 +3257,64 @@ hold, independent write enable and OLD_DATA on a same-address collision.
 
 ### Cache geometry coverage
 
-The [cache geometry](MAS.md#cache-geometry) is a parameter, so the cache DV
-runs in both configurations. Default targets build the product 16 KiB geometry
-(256 sets, tag = Sv32 physical page number); each `_4k` twin
-(`n2l_selected_cache_4k`, `n2l_pipeline_dcache_4k`, `n2l_pipeline_icache_4k`,
-`n2l_pipeline_tq_4k`, `n2l_dcache_tq_admission_4k`, `n2l_pipeline_composed_4k`) overrides the fixture's
-`CACHE_SET_ADRS_WIDTH` to 6 through the builder's `parameters` field and
-compiles the DE10-Lite 4 KiB geometry with the same oracle. Fixtures export the
-configured set width on a constant port; the
+The [cache geometry](MAS.md#cache-geometry) is a parameter of each side. The
+cache targets build each side's product geometry: the I-cache 64 KiB (512
+sets x 8 ways) and the D-cache 16 KiB (256 sets x 4 ways, tag = Sv32 physical
+page number).
+
+Small eviction-pressure profiles override one side's set width to 6 (64 sets,
+4 KiB) through the builder's `parameters` field, so that side reaches eviction
+pressure quickly with the same oracle. No product configuration uses them.
+
+- **D side.** The issue-175 store-miss, forwarding and D-cache/MC targets (for
+  example `n2l_four_store_misses`, `n2l_tq_forwarding_contract`,
+  `n2l_dcache_mc_composed`) set the fixture's `DCACHE_SET_ADRS_WIDTH`.
+- **I side.** `n2l_pipeline_icache_set_pressure` fetches ways + 1 lines that
+  share one set, in forward, reverse and interleaved rounds, at the product
+  geometry. It checks four things:
+  - every line refills, and at least one refill repeats;
+  - every fill's victim way matches an independent tree-PLRU model of the set
+    (`TreePlru` in the geometry oracle), driven by the observed data-array
+    hits and fills;
+  - after a fence.i `invalidate` every line refills again;
+  - the first refetch costs no more than the cold miss plus four cycles (a
+    tag sweep would add one cycle per set).
+
+  The same case runs at other I geometries:
+
+  | Target | I sets x ways | Size |
+  | --- | --- | --- |
+  | `n2l_pipeline_icache_small` | 64 x 4 | 4 KiB |
+  | `n2l_pipeline_icache_large` | 1024 x 4 | 64 KiB, 16 KiB per way: a large physically indexed geometry is accepted |
+  | `n2l_pipeline_icache_8way` | 64 x 8 | 8 KiB |
+  | `n2l_pipeline_icache_64k8` | 512 x 8 | 64 KiB, the D2 product candidate |
+
+  `n2l_pipeline_icache_sequential_stream` fetches every word of 16 cold
+  consecutive lines. With the speculative credit returned at line delivery
+  (LH1), at most two lines are demand-looked-up; the rest arrive through the
+  next-line prefetch. The previous INSTALL-held credit demand-missed all 16.
+- **Non-default D way count.** `n2l_selected_cache_8way` and
+  `n2l_pipeline_tq_8way` (256 sets x 8 ways) and
+  `n2l_tq_forwarding_contract_8way` (64 sets x 8 ways) set
+  `DCACHE_WAY_WIDTH` 3. The selected-cache, pipeline-TQ and TQ-forwarding
+  oracles take the way count from the fixture: way-derived stimulus (one line
+  per way, ways + 1 conflict lines) and `{set, way}` data addresses. The
+  selected-cache test also uses an independent MRU bit-flip model of the set,
+  which must name the dirty line as the fill victim.
+
+Fixtures export the configured set and way widths on constant ports. The
 [geometry oracle](../../../../src/nand2linux/dv/cache/cache_geometry.py)
-derives set index, tag, tag-entry layout and `{set, way}` data address from it
-and the specification, never from RTL slices. `test_selected_cache.py` also
+derives set index, tag, tag-entry layout and `{set, way}` data address from
+them and the specification, per side (the page rule only for the D side),
+never from RTL slices. `test_selected_cache.py` also
 checks that the tag sweep finishes exactly after one cycle per set, that ways
 one way-size apart share a set, and, at the highest set, that flipping the
 lowest tag bit or the highest set bit misses without a data read while each
 line installs at its geometry-derived data address. The cache pipe rejects a
-set count whose way exceeds one 4 KiB page at elaboration. Both geometries'
+D set count whose way exceeds one 4 KiB page at elaboration:
+`n2l_selected_cache_dcache_page_negative` builds the D-side wrap with
+`DCACHE_SET_ADRS_WIDTH` 9. Its exact fatal witness is
+`g_dcache_way_fits_page` (registered in `cfg/regression.json`). Both geometries'
 unused pipe-field widths are listed in the pmon cache and G2 lint controls.
 
 The cache pipe test does not prove TQ admission/merge, CPU holds or physical
@@ -3063,12 +3327,12 @@ drain through Q105; ordinary/special-owner transitions; older hit/younger miss
 admission; held fill release; destructive MMIO reads with held context; real
 Decode flush/fault/translation timing; and halt/reset without duplicate retire.
 
-### Four-line fetch-buffer and admission verification
+### Eight-line fetch-buffer and admission verification
 
 Use public accepted cache requests and qualified fetch addresses to track owner
-identities independently. Observe the actual D-cache `iprobe_accepted` event and
-RAM `line_req.valid` capture, then associate each response with its retained
-owner. Cover four retained loop lines, a fifth-line LRU victim, current-line
+identities independently. Observe the RAM `line_req.valid` capture (a lookup
+miss goes straight to RAM; there is no D-cache probe), then associate each
+response with its retained owner. Cover eight retained loop lines, a ninth-line LRU victim, current-line
 protection under hold, simultaneous fill/use, consumption-only one-ahead progress,
 page/RAM limits, demand promotion before and on admission, and fence during every
 owed state. Compare matched workloads that differ only in response delay of an
@@ -3077,3 +3341,446 @@ wait overlap separately. Check reservation before tag lookup, transfer on miss,
 exactly-once return and final array-effect drain. Existing selected-array tests
 continue to own two-read-edge service and full-line OLD_DATA forwarding. These
 are simulation obligations; no physical memory packing/power claim follows.
+
+`n2l_pipeline_fetch_ahead` uses the real I adapter/cache/TQ and addressed byte
+memory. It warms both future L1 lines, independently evicts their retained
+residency, and requires two one-cycle ahead deliveries with no repeated demand
+lookup. Cold extra misses must release each owner/TQ credit, make no additional
+MC read and permit a different demand. Matching demand at Q2, at Q3 MISS and
+after the cancelled answer distinguishes promotion from re-admission, with
+exact data, line counts and full drain. Page-end/RAM-end, wrong-path redirect,
+fence during extra lookup and a returning normal fill competing with a consumed
+ahead transfer all require concrete witnesses. Each consumed slot must survive arbitration independently, including two
+back-to-back ahead consumptions during a normal fill, in either slot order.
+Both transfers must insert and remain one-cycle retained hits after a window
+change/redirect; the same counterexample rejects the prior single-transfer
+window guard. Seed101, 10000 clocks and 90s adapter
+bound apply; these are simulation witnesses, not measured Linux gain.
+
+`n2l_icache_cancel` drives the public I cache/TQ cancellation input directly.
+One older miss remains owed while a second answer is cancelled; only the
+second credit returns. A merged older-line lookup preserves its existing
+entry, the late fill returns the full independently addressed line, and a
+subsequent lookup reuses the released credit. `n2l_icache_cancel_hit_negative`
+deliberately cancels a real L1 HIT and must fail only the canonical
+`icache_tq_cancel_answering_miss` assertion. Generic failure or timeout cannot
+qualify this negative. The narrow `n2l_fetch_negative.py` adapter retains the
+canonical `$error` severity and requires its exact file, hierarchy, message and
+matching `$stop` line, a successful compile, intentional test failure and no
+warnings/other RTL diagnostics or owned process leftovers. Its unit mutation
+checks reject mismatched names/lines, unrelated errors, warnings, `$fatal`,
+compile failure, successful test, startup/refusal code2, signals and timeout/cancellation.
+Each invocation uses a fresh child build/test directory and replaces its
+qualification result with false before any producer starts. Only compile0 /
+intentional test1 with this invocation's canonical witness may qualify. The
+permanent startup control preserves a stale canonical log, actually compiles
+and invokes an unknown test target, and requires refusal2 with no current
+witness and rejected qualification. The shared expected
+`$fatal` classifier is unchanged. Existing D-cache/TQ tests retain inactive I cancellation.
+The composed dirty-code/fence test includes two no-op instructions before the
+fence in its cold landing line, allowing an original consumption-triggered
+memory-prefetch to remain owed when the fence reaches Execute. It still
+requires an original tag6/ahead-false speculative owner and that same owner's
+terminal full-line array write within the fence-to-sweep window; a cancelled
+extra plus an unrelated demand fill cannot substitute for that witness.
+Nested owner fields are copied at each observed edge so subsequent lifecycle
+updates cannot change the recorded fence-time classification. Permanent
+oracle negatives reject that substitution and mismatched/out-of-window effects. Its owner ledger separately tracks hit-only cancellation without
+removing an unrelated owner or accepting duplicate completion.
+
+## Pending-store concurrency verification (issue 175)
+
+The [target contract](MAS.md#pending-store-concurrency-contract-issue-175)
+is implemented through five serialized milestones in
+[issue 175](https://github.com/amichai-bd/nand2anything/issues/175). New feature
+witnesses are explicit opt-in targets until implemented; they are ordinary
+asserting tests, not skipped or expected-failure tests. An initial failure is
+useful baseline evidence only if its diagnostic identifies the intended missing
+behavior. Syntax errors, warnings, unrelated assertions and timeouts are not
+substitutes for that evidence.
+
+| Requirement | Smallest target / boundary | Initial witness and later gate |
+| --- | --- | --- |
+| Four pending store misses | `n2l_four_store_misses`, CPU-facing D adapter | Withhold responses for 512 clocks, admit and retire four distinct stores within 16 admission clocks each. Before the first fill, require a warm unrelated hit, covered byte/halfword/word reads and a same-line byte store at quota. A fifth-line demand must stall then return its own data as older stores progress. In a second phase, a fifth distinct store must hold Q105 until an older fill installs, then resume. Check exact physical fill addresses/counts and all stored words; bound the complete test to 4,000 cycles. `STORE_CONCURRENCY` identifies serialization. |
+| Dirty replacement and randomized bytes | `n2l_dirty_store_pressure`, CPU-facing D adapter | Fill four dirty ways, withhold writeback credit, accept four same-set store misses and return their fills. Require no writeback or premature drain during 80 held cycles; buffered load remains usable. Release credit, require four dirty replacements, evict/reload all eight lines and check every byte. Then run 128 seeded masked operations without per-operation drain, with 1–9 cycle memory delays, comparing loads and final full-line contents to independent architectural bytes. Evidence includes seed, complete random stimulus and public transactions. |
+| Fill installation progress | `n2l_tq_forwarding_contract`, public cache/TQ | Offer a warm store every cycle across a cold fill return. Require observable backpressure and exactly one fill write within six cycles of return (three eligible competing lookups plus pipeline latency), then independently read both lines. Also return four old fills with installation credit withheld, release credit and continuously offer new cold misses to other sets for 64 cycles; every old set must install before the bound, with final data checked. This detects both core-priority and low-entry-reuse starvation. |
+| Early byte coverage | `n2l_tq_forward_byte`, cache/TQ | Store lane 1, load only lane 1, require one response within eight clocks while fill latency is 80. |
+| Early halfword coverage | `n2l_tq_forward_halfword`, cache/TQ | Store/load lanes 2–3; other word bytes remain unknown. |
+| Early word coverage | `n2l_tq_forward_word`, cache/TQ | Store/load all four word lanes, without waiting for other line words. |
+| Entry survives early load | All three TQ targets | Drain original fill, require no duplicate response, then read full installed word/line against independent byte memory. |
+| Coverage and response ownership | `n2l_tq_forwarding_contract`, cache/TQ | All four word offsets with byte, aligned halfword and word masks; incomplete-coverage negatives; overlapping older stores; sequential early loads; younger-store snapshot isolation; verified Q2 overlap with fill arrival, fill-ready state and installation's data write. Require one fill and no duplicate response after drain; force early-answered dirty lines through eviction and full-line reload. |
+| Load mask and extraction | `n2l_load_byte_mask`, production bus | All legal byte/halfword/word offsets, signed and unsigned extraction, positioned read mask, held response metadata and no read obligation for stores. |
+| Forwarded response held by CPU | `n2l_forwarded_hold`, CPU-facing D adapter, concurrency gate | Admit a load to an older store's line as soon as ready; require its response before the sole cold-line fill, hold Q105 while varying inactive younger-store payloads with read/write enables clear, preserve the word through installation and consumption, then verify no duplicate fill or unintended store. Public memory timing establishes forwarding coverage; the accepted store supplies expected data. The serial adapter cannot exercise this path before installation; this witness requires the concurrent admission change. The Q105 hold here is a harness hold of an answered read; the retained-word register must carry the word, and no core lookup is in Q2 under it (`dcache_foreign_hold_with_lookup`). |
+| MC pending-read ownership | `n2l_mc_read_queue_5`, `_2`, queue public ports | Fill capacity and refuse overflow; promote a pending line without changing its ID; remove a retained owner after current priority changes; accept replacement on the same full-queue removal edge. Five hundred seeded mixed insert/remove/promote cycles compare all candidates and occupancy to an independent request list, with positive coverage for full capacity, concurrent changes, nonfront removal and oldest-store selection after two demand grants. This component gate does not prove MC/cache integration. |
+| I adapter queued ownership | `n2l_icache_mc_owners`, public adapter ports | Retain an older prefetch response while a new demand reaches RAM admission; stall the new offer, require stable ID/address, then return the newer demand first and check instruction data. Drain both retained owners without duplicate reads. Also stall a bypass fetch, redirect the PC, then accept and return both addresses: the older response must not serve the new PC. |
+| D adapter fill ownership | `n2l_dcache_fill_owners`, public adapter ports | Withhold memory acceptance while admitting four stores, an early covered load and one blocking load miss. Require a stable held ID/address, no premature acceptance, preserved promotion, five distinct accepted IDs, and reverse-order returns. The blocking demand must finish before all older store fills; drain and independently read all stored words. This controlled-memory test is separate from composed MC/SDRAM verification. |
+| Composed cache/MC byte correctness | `n2l_dcache_mc_composed`, real D adapter/TQ and MC | Hold the physical backend while four stores and one blocking load are accepted into MC; require five distinct live owners and an early covered load. Reject D-cache or MC drain while any accepted fill remains; reject MC drain while a device operation is active. Release service, check blocked-load data, then force conflicting dirty replacements and read evicted lines back. The backend stores physical bytes independently of the architectural store oracle; every masked writeback byte and loaded word is checked. |
+| Full WB plus dirty load | `n2l_dcache_mc_full_wb`, same composition | Prime four dirty ways, use a DV-only posted-line source to establish four occupied MC write entries while the device is stalled, then issue a conflicting CPU load. Prove no service during the stall and no write credit, release the device, require five writes (four setup entries plus the real dirty victim), one load read, correct data and eventual drain. Read back all original dirty words. This setup proves progress from a legal full state; it does not claim that the cache alone generated the setup traffic. |
+| fence.i D-cache clean | `n2l_dcache_fence_clean`, same composition | **Fence A.** Prime four dirty ways of one set, 20 further dirty lines and 8 clean lines. Stall the device with a store miss waiting in its merge buffer and four occupied MC write entries, then pulse the clean. For 60 cycles it stays busy, holds the core and issues nothing. After release, the fill installs before the first clean. The sweep visits every set in order, stalls on write-buffer credit and resumes, and SDRAM receives exactly the four setup entries plus every dirty line once. The flat byte scoreboard checks every written byte, and every dirty line then hits with no refill. **Fence B.** With an empty buffer, the four re-dirtied ways of one set issue on four consecutive cycles, for one lookup per set plus three repeats. A host read arrives while a stopped store-miss fill keeps DRAIN open, so it becomes issuable exactly when DRAIN ends. It must be answered once, after the last clean, with the stored word. Restoring the old final-DRAIN host admission fails `dcache_tq_clean_alone`. **Fence C.** Nothing is dirty: exactly one lookup per set on consecutive cycles, and no write. RTL assertions check that a clean never changes valid, tag or replacement state, that owed write-backs never exceed the free entries, that nothing else enters the cache during the sweep, that no host read enters during a clean, and that no fetch reaches memory while the clean is busy once the I-cache is quiet. |
+| Queued MC with real SDRAM pins | `n2l_mc_queued_sdram`, real MC/controller/model | Before initialization, three full-WB responses must return without physical reads. Initialize all device bytes with public writes, then run sixteen groups of D5/I2/aux1 requests with pending demand promotion. Check IDs, line data, finite response latency, exact physical read/write counts, and the independent pin oracle's initialization, bank/row, burst data/masks and refresh timing. Require eight live owners, at least three refreshes while reads wait, no unwritten reads and exact drain. |
+| MC queued ownership | `n2l_mc_queued_owners`, MC public ports | Fill D5/I2/aux1 with the backend stalled, refuse an extra D request, promote a queued demand without replacing the held device request, accept another D owner while the first is active, and check nine exact owner/ID/data responses and physical addresses. Assert quiesce with a held request: that request must complete, the other eight owners must remain queued without new device selection, and releasing quiesce must resume service. Check that `drained` stays low through the final registered reply. |
+| MC read-class service | `n2l_mc_bounded_read_classes`, MC public ports | Replenish D requests while I and auxiliary requests wait. Each waiting class must receive service within eight opportunities after the previously held operation. Check all 29 accepted reads against independently generated line data, exact IDs and exactly-once responses. This read-only witness does not establish write-urgency or refresh bounds. |
+| Partial WB ordering | `n2l_mc_partial_write_order`, MC public ports | Hold a read before a partial post, overlay only registered bytes at response capture, merge a younger byte on that edge, then pop the write while allocating a younger same-line byte. A subsequent read must wait for the in-flight write and combine physically committed bytes with the retained newer byte. Check exact masks/data for two READs, two WRITEs and exactly two correctly identified responses. |
+| Mixed MC class service | `n2l_mc_mixed_classes`, MC public ports | Sustain 20 D, 20 I and 20 auxiliary reads plus 24 full-line writes. Independently track accepted owners, queued classes and posted data; check all 84 physical operations and 60 responses, eight-opportunity class bounds, and at most two consecutive writes while reads wait. Require coverage of two consecutive urgent writes. Initial and recurring backend pauses test handshake stability; actual SDRAM refresh remains a separate composed-model gate. |
+| Complete WB forwarding | `n2l_mc_full_writeback_forward`, MC public ports | For each fill/data/fetch channel, post a full line with backend acceptance held low; the matching read returns within 12 clocks to exactly its owner. Two cases post a younger line update on the response capture edge: require the old immutable response and updated eventual write. Release backend and require exactly one physical operation, the retained write with exact address/data. |
+| Existing admission and merging | `n2l_dcache_tq_admission` | Preserve Q2 admission, fill/merge ordering and registered request cone; update size-specific assumptions only with coverage preserved. |
+
+The TQ witness uses public request/response records and the existing independent
+byte-memory model; it does not inspect TQ internals to determine the expected
+load. For an early response the oracle compares requested bytes only, because
+unrequested buffer bytes need not be populated. After installation, readback
+still checks the entire word and line. Byte/sign extraction is separately
+owned by the bus; its focused target drives the production bus without a CPU.
+CPU-level cases remain part of integration acceptance. Timing witnesses must
+prove the intended accepted-request and fill-return overlap, not only eventual
+data correctness. These targets are coverage obligations; their presence does
+not establish a passing result, which is recorded in the issue ledger.
+
+The adapter witness counts actual accepted requests before any response is
+possible. Readback alone cannot pass its concurrency condition. The fifth-demand
+and fifth-store phases check load capacity and store retirement backpressure. MC coverage adds all
+traffic classes, partial-overlay cases, wraparound, simultaneous pop/merge,
+response contention and fairness in milestone 4, before the SDRAM model or CPU
+is introduced. Existing write-only MC witness is not evidence for these reads.
+
+Targets use seed 175, 25 MHz, 64-set cache geometry where applicable and finite
+cycle/wall bounds declared in the project registry. The cycle limits include
+initialization and completion; simulation tests print request/address/mask,
+cycle and the recent transaction tail. JSON evidence is written under the
+runner's output directory. Wave capture is opt-in for an exact failing replay.
+Actual compile/run durations are recorded in the issue; the target timeout is
+not a claimed runtime. Geometry compatibility includes the 256-set product
+configuration before final acceptance.
+
+The validation ladder is Python syntax/build-plan checks, original-head unit
+baseline, intended feature failures, corrected unit cases, composed memory
+subsystem, targeted CPU ordering/maintenance, then bounded Linux simulation.
+No full-system simulation is used to diagnose an unresolved unit failure. The
+WSL build host has no heavy lock: execution batches run in parallel there and
+are bounded by their timeouts. Board-host coordination is unchanged; a live
+board-host holder is not interrupted or bypassed. Each milestone's evidence
+and remote commit SHA are recorded before the next milestone starts.
+
+
+### Store-miss cycle/IPC comparison
+
+`dv/performance/store_miss_program.py` defines five deterministic RV32 images
+for the cached SoC: cold zeroing, independent compute between cold stores,
+store-to-load forwarding, a warm-source/cold-destination copy, and a resident
+control. The control and forwarding cases execute identical measured loop
+instructions; only the control warms destination lines before measurement.
+`test_store_miss_program.py` decodes all five programs independently through
+`Machine` at 4, 16 and 32 lines, checking termination, ROI instruction counts,
+load/store counts, address sequences and final memory bytes.
+
+The `n2l_store_miss_soc` target executes those images on the real cached SoC
+at25MHz, seed175, with a200000-cycle/600-second bound. Architectural retirement
+and commit-tail checks reuse the independent Machine and canonical checking
+helpers. Cycles start at the last setup instruction retirement and end at the
+last loop retirement, including the first store stall; the retired-instruction
+count contains only loop instructions. Report both ROI cycles/IPC and the
+subsequent drain interval:
+posted-store retirement alone does not prove completed fills. A terminal
+self-jump prevents younger data traffic. Halt and require both D-cache and MC
+drain before coherent host readback of every destination word. Initial register
+setup, optional source/control warm-up and readback are outside the ROI.
+Compare identical image/data, clock, cache geometry and model timing on issue
+base and candidate. Record all five results, including neutral or regressing
+cases, and attribute stalls/traffic before claiming latency overlap. These
+program checks establish workload correctness only; they provide no measured
+IPC result and do not replace the separate Linux compatibility workload.
+
+
+Compare completed reports with
+`python3 -m src.nand2linux.dv.performance.store_miss_compare BASE.json CANDIDATE.json`.
+The comparator replays each full architectural stream through the independent
+interpreter and requires all five kernels in order, exact generated image and
+instruction hashes, all destination readback words, identical test conditions,
+and cycle/IPC arithmetic consistent with the observed retirement boundaries.
+The halt fixture also exposes twelve existing PMON events through passive
+`perf_events` ports. `dv/performance/store_miss_events.py` owns their bit order:
+fetch wait, data hold, data admission hold, I queue blocked, D fill blocked,
+D read miss, D write miss, D refill, D writeback, MC backpressure, MC read
+service and pending writes. Sample at the same pre-edge phase as retirement.
+Cumulative differences count `(start, end]` for both ROI and through-drain
+intervals. These events can overlap and must not be summed as total stall
+cycles or treated as proof of a single causal bottleneck. Report every event
+on both revisions alongside pin-model traffic; reject missing counters,
+noninteger/out-of-bound counts and counts that disappear during drain.
+No architectural counter ABI or product control changes are required.
+
+Reports bind exact SDRAM package/controller/device-model source hashes; changed
+timing sources or missing source identities invalidate a comparison. The target
+explicitly fixes the cache set-index width to8 rather than relying on a default.
+It reports every kernel's cycle/IPC changes and through-drain cost, including
+regressions. `test_store_miss_compare.py` uses explicitly synthetic fixtures to
+reject changed conditions, incomplete/duplicated instructions, wrong register
+or memory values, altered images, invalid boundaries and impossible traffic
+counts. Synthetic report tests are not RTL measurement evidence.
+
+
+### Pending stores across a precise fault
+
+`n2l_pending_stores_fault` issues four cold stores before an illegal instruction.
+Its handler reads all four stored words and an unchanged sentinel targeted by a
+younger poison store. The independent interpreter checks precise retirement,
+trap cause, CSR effects and memory values. The accepted CPU memory-operation
+stream must contain exactly the four older stores and five handler loads; the
+poison store must neither be accepted nor retire. Accepted older stores must
+also match their exact data and byte enables.
+
+Passive fixture outputs expose accepted D-cache fill IDs, returned IDs and
+cache/MC drain status. The test requires an actual trap acceptance while at
+least one accepted store-line fill remains unreturned. A run without this
+overlap fails, even if the architectural values match. Owner IDs cannot be
+reused before return; completion requires halt, both drains and no outstanding
+observed owner. After that drain, coherent host reads check all twenty words
+in the five affected lines, including untouched words and the poison sentinel.
+This catches installation corruption that the handler could miss by receiving
+early-forwarded data. The execution/drain phase is bounded at 24000 cycles;
+each host read has a 256-cycle bound plus command release, keeping the whole
+test within 30000 cycles. Failure evidence retains the fill accept/return
+history, post-drain readback, retirement, accepted requests and the
+overlap observations and pending-owner state in `store-fault-soc.json`. The target uses 25 MHz, seed 175
+and a 30000-cycle/600-second bound. Host program checks establish stimulus
+correctness only; a passing RTL run is required for concurrency evidence.
+
+### Maintenance, atomics, translation and halt behind pending stores
+
+`n2l_pending_stores_maint` uses the same fixture outputs on the real cached
+SoC ([`store_maint_program.py`](../../../../src/nand2linux/dv/performance/store_maint_program.py),
+[`test_store_maint_soc.py`](../../../../src/nand2linux/dv/performance/test_store_maint_soc.py)).
+Each phase places its cold stores and the ordered operation in one
+instruction line, because an intervening I miss would let every store fill
+return first. While the operation is in execute, the test requires an
+accepted, unreturned fill of one of that phase's own store lines:
+
+| Phase | Operation | Architectural check |
+| --- | --- | --- |
+| `fence_i` | Stores to two data lines and to the first word of an already-executed routine, then `FENCE.I` | The routine returns the patched value (77), not the original (1). |
+| `atomic` | Two stores, `AMOADD.W` to a third cold line, `LR.W` on a line whose store fill is owed, `SC.W`, `LW` | AMO old value, LR value, SC success and the SC data. |
+| `translate` | Stores to a data line, the new frame's word and the cached Sv32 leaf PTE, then `SFENCE.VMA` and an MPRV (MPP=S) load of the same virtual address | The load returns the new frame's word. |
+| halt | Three cold stores share the stop loop's line; the test asserts `halt` | At least one of their fills is still owed when the first coherent host read is issued. |
+
+After halt, coherent host reads check every touched word (untouched words of
+each affected line, both PTEs, both frames and the patched code). The first
+read is issued while fills are still owed; the host port waits for pending
+fills to install before answering, so it must return the stored bytes rather
+than stale memory. All words are read again after both drains. Every retirement is
+checked against `store_maint_program.Oracle`: the shared `Machine` plus the A,
+`satp`, `SFENCE.VMA` and MPRV-load subset this program uses (the record's
+address view of MPRV loads is not compared). The accepted store bytes at each
+store PC are exact. `test_store_maint_program.py` checks I-line placement,
+oracle results and that removing the PTE or patch store changes the observed
+result. The target runs at 25 MHz, seed 175, with a 30000-cycle bound;
+failure evidence is in `store-maint-soc.json`.
+
+Warm reset with a pending store fill is covered by
+`n2l_warm_reset_soc_stalls` (reset [DV](../reset/DV.md)): its dirty-eviction
+phase requires an accepted, unreturned D fill owner and a queued MC writeback
+at the actual request acceptance.
+
+## x32 SDRAM interface coverage
+
+The fixed 25 MHz x32 controller uses CL2/BL4, four DQM lanes, bank byte bits
+`[25:24]`, row `[23:12]` (device A12 zero), column `[11:2]`, and byte lane
+`[1:0]`. The G3 directed controller and composed MC pin oracle independently
+check boundary columns/rows in every bank, distinct 32-bit beat placement,
+all sixteen individual byte enables and alternating/full/zero masks. The
+Python board-pin device observes four 32-bit beats with four masks; its
+physically timed phase targets retain the correct half-period and delayed
+phase/capture negative controls. Host oracle mutation checks retain beat,
+mask, geometry and early-precharge rejection.
+
+The model's halfword storage/backdoor and boot images remain compatible.
+Boot-DMA pin, stored-image digest, queued MC, warm-reset and Linux-shell
+oracles cover the widened compositions. The performance monitor derives bus
+occupancy beats from `SDRAM_BURST_BEATS`, which is also part of the report's
+source identity. Fast and Standard A/B compare IPC and fetch/fill latency at
+the committed source; Quartus closure and physical boot/digest/donut evidence
+remain separate acceptance gates.
+
+## 100 MHz controller and IO verification
+
+Issue #361 retains the 25 MHz MC, boot owner, CPU, cache/TQ and peripheral
+contracts. The independent Python device derives -7 timing bounds in
+nanoseconds and checks actual pins at the device acceptance edge, rather
+than inferring commands from controller state. `n2l_sdram_fast_io` covers
+all banks, row/column boundaries and all sixteen line byte lanes under load
+and refresh. `n2l_sdram_fast_crossing` adds registered 4:1 request/credit/hold
+views, warm intent at optional-refresh age, REINIT, and off-edge cold assertion
+while a READ is in flight. It checks immediate safe IO/OE, no stale response,
+CPU-synchronized release and phase startup before a new transaction.
+
+`sdram_io_window.py` keeps the external ISSI/board [1.7,7.0] ns budget
+separate from pad-to-D [1.4,4.0] ns propagation. These outward bounds cover
+all 384 input transitions of fitted `09de996` (32 DQ pins, rise/fall, three
+corners, setup/hold). Measured pad-to-D is [1.453,3.594] ns; FF-inclusive
+TimeQuest data delay is [1.565,3.834] ns. The earlier assumed [2,5] ns
+interval is superseded, not relabeled as measured evidence.
+
+Beat zero is valid by READ +28 ns and beat one can change at READ +30.1 ns;
+nominal capture remains +30 ns and line transfer +40 ns. Terminal FF timing
+and clock-network/skew/uncertainty terms are checked separately: setup
+terminal upper 0.250 ns, hold terminal lower 0.110 ns, signed setup clock
+correction lower -1.010 ns and hold correction lower +0.190 ns. Their combined
+setup guard is 1.260 ns and signed hold guard is -0.300 ns. Thus conservative
+setup/hold margins are 0.740/0.400 ns, without any hold multicycle. Positive
+terminal hold timing is not pad propagation; the signed hold guard accounts
+for the actual timing-check aperture and clock relationship.
+
+Reproduce the fit-envelope qualification with:
+
+```sh
+python3 -B -m src.nand2linux.tools.n2l_sdram_input_budget \
+  --dq workdir/n2l-361-gate1/dq-delays.json \
+  --timing workdir/n2l-361-gate1/timing-audit.json \
+  --measured 09de996ec0263dbd6d13833800181fbca11c34e4 \
+  --out workdir/evidence/fitted-input-envelope-proof.json
+python3 -B -m unittest src.nand2linux.dv.memory.test_sdram_io_window \
+  src.nand2linux.tools.tests.test_sdram_input_budget
+```
+
+The checker visits every pin/transition/corner/check, requires unchanged
+13 ns setup and true next-beat 3 ns hold relationships, and verifies separate
+pad, terminal and clock bounds. It rejects missing transitions, source/clock
+drift, inconsistent terminal decomposition, hold relaxation, timing failure
+and unconstrained paths. Register/clock corrections are derived from actual
+STA slack and the independently reported data delay; their observed ranges
+are setup[-1.001,-0.662] ns and hold[0.192,0.281] ns. They include skew,
+uncertainty and pessimism removal rather than being added to the pad path.
+Keeping the old max 5 ns would give conservative setup -0.260 ns and cannot
+qualify; max 4 ns retains 0.406 ns over measured propagation maximum.
+
+The Python pin campaign independently schedules latest validity and earliest
+next-beat transition. Early capture, late/wrong-beat capture, insufficient
+minimum propagation, wrong phase and excessive maximum propagation must
+fail. At min 1.4 ns the next transition is 100 ps after nominal capture; the
+cold assertion case suspends that obsolete read window only while reset is
+asserted, preserving the exact clock phase and safe-output checks. Poison
+before valid alone is insufficient. Future physical fits must requalify the
+bounds; this proof does not independently declare the board gate accepted.
+
+`n2l_boot_dma_fast_pin` runs the full serial manifest, CRC, stored-image
+readback and release over the physical pin oracle, including the upper-chip
+masked tail. Its device-edge-relative earliest transition is external1700 ps
+plus shared `PAD_MIN_PS` (3100 ps); latest validity is external7000 ps plus
+shared `PAD_MAX_PS` (11000 ps). The independent controller pin oracle uses
+these same propagation bounds relative to its controller edge; device startup
+phase is a separate quantity. `n2l_boot_dma_fast_soc` covers DMA read/write, first CPU retire,
+warm reload, late engine readiness, and held drain witness. Warm host writes
+are issued only after platform readiness, as required by the supervisor;
+a stream of new instruction lines provides pending traffic after the cache
+initialization sweeps. Legacy clock-profile campaigns remain separate.
+
+The simulation-only SV device uses an automatic task frame for every delayed
+beat. Its fast input delay exceeds the 10 ns beat period, so shared delayed
+NBA temporaries cannot carry the transport values: each scheduled beat must
+retain its own value until publication. Its 12 ns publication delay is a
+digital functional stress, not the fitted physical propagation envelope.
+Python pin timing remains independent of that composed model.
+
+### Exact reset/SVA diagnostic admission
+
+`n2l_sdram_fast_lint.v` is dedicated to #361. It admits only the exact
+SYNCASYNCNET subjects and declaration paths recorded in its source. Relative
+and absolute-path spellings name the same declarations. Existing controls
+remain unchanged. Controller/IO/crossing state asserts reset asynchronously;
+concurrent assertions observe that same reset in `disable iff`, preserving
+the canonical assertion inclusion, sampling and severity. CPU release is
+synchronized; the related fast domain retains the next-edge release timing
+check. Fixture protocol/model uses of the external reset are synchronous
+observations, while its release synchronizer asserts asynchronously.
+
+Strict inventories are collected for every affected composition without the
+new admission control, alongside controlled compile results. A controlled
+compile is a qualified PASS with its admitted warning inventory; it is not
+an uncontrolled zero-warning PASS. Admission guards bind control bytes,
+source closure and target parameters, and reject a different reset subject,
+changed declaration path, broadened match or unqualified composition.
+
+`n2l_sdram_fast_capture_early` and `_late` run the unchanged physical pin
+oracle against CAPTURE2/4 RTL profiles and require incorrect beat data. The
+`n2l_sdram_fast_hold_negative` campaign keeps CAPTURE3 and maximum arrival
+unchanged while reducing internal minimum propagation to1 ns: next-beat
+change is0.3 ns before capture and the oracle rejects the line. These negative
+budgets do not claim the placed hardware has that propagation.
+
+The fast fixture's DV-only peer faults exercise an unowned response and two
+reinit completions before aligned delivery. They deliberately trip the
+unchanged `cross_response_owner` and `cross_reinit_overrun` concurrent
+assertions. `n2l_memory_negative.py` accepts only the exact named $error/stop
+pair with successful compilation and the observed nonzero test status;
+warning, timeout, build failure or a different error cannot qualify. It
+preserves severity and remains separate from the shared expected-$fatal
+oracle. `n2l_sdram_crossing_stale_credit` withdraws fast peer readiness after
+credit publication, proving one mailbox admission, stable retained payload,
+no second credit, and one physical operation after readiness returns.
+
+For structural checks, run the host compile gate before the bounded command:
+
+```sh
+setsid --wait timeout --signal=TERM --kill-after=10s 90s python3 -B src/nand2linux/tools/n2l_memory_crossing.py --elaborate --netlist workdir/memory-netlist.json --out workdir/memory-crossings.json
+python3 -B -m unittest src.nand2linux.tools.tests.test_memory_crossing src.nand2linux.tools.tests.test_memory_negative src.nand2linux.tools.tests.test_sdram_fast_lint
+```
+
+The flattened AST lists every conservative product register pair, excluding
+DV observation registers. It verifies registered request/next-edge sources,
+request qualification through controller state capture and IO decode,
+aligned hold writes, all fast-to-slow sources, CPU-domain MC state and exact
+nonempty SDC collection membership. Request taint uses a least fixed point
+so a dependency cycle cannot hide a raw request. Negative checks remove
+qualifiers or hold enables, inject a bypass/new source, move the MC clock,
+broaden source collections or add forbidden hold/clock-wide exceptions.
+This structural check does not replace TimeQuest recovery/hold/setup or
+actual post-fit register membership/IOE placement reports.
+
+The device oracle checks power-up as a datasheet minimum (200 us), not an
+exact cycle equality. The legacy programmed-profile witness separately
+requires its first PRE at5000 cycles: at12.5 MHz that conservative profile
+waits400 us, while the fast profile requires PRE at20000 fast cycles/200 us.
+
+`n2l_sdram_crossing_held_view_error` places the first completion exactly at
+an aligned hold load and the second at the next fast edge, before CPU
+consumption. The pending hold view as well as the fast accumulator must
+reject that second pulse. A pulse at the actual delivery edge can replace
+the consumed view. Nominal warm STATUS polls check reset at their issue edge;
+functional reset cancels the old bus epoch, while a poll completed entirely
+in quiesce must still return ERROR.
+
+### Fixed8+2 retained rank and consumer verification
+
+The independent line-identity `BufferModel` in
+[`pipeline_fetch_retention.py`](../../../../src/nand2linux/dv/performance/pipeline_fetch_retention.py)
+owns the recency oracle used by the policy, ahead and redirect tests. It keeps
+an ordered list of line identities and a FIFO of owed consumed offers, without
+using RTL ranks or touch controls to calculate expected recency. Each observed
+insertion must choose the first invalid slot or exact eligible LRU victim;
+the existing redirect probe checks every valid next-state rank against list
+position. Public instruction data, demand traffic and owner/TQ credit checks
+remain separate. Pure oracle negatives reject a wrong victim, first-invalid tie
+priority, reordered owed transfer, cold-as-MRU ranks and missing validity.
+
+The full eight-slot ahead scenarios consume both offers in each order while a normal
+fill owns insertion, then consume a retained line on the first transfer edge.
+A warmed third next line also makes the original memory-prefetch answer as an
+L1 hit while an earlier consumption remains owed; that selected hit owns
+insertion, and each owed transfer must still complete.
+The newer retained touch must win after the second owed transfer; all consumed
+lines must remain available after a context redirect without a new demand.
+Selected answers, Q2/Q3/after-answer promotion, cancellation, fence/reset and
+context tests retain their existing independent data and ownership oracles.
+The small and large set-pressure targets use nine unique congruent lines to
+exceed both fixed-eight retention and L1 associativity. They explicitly require
+a one-edge retained reuse before pressure, real repeated refill traffic under
+pressure, every public PLRU victim/data assertion, and full post-fence refill.
+
+The loader W receive-overflow stress uses the public integer PHY at four clocks
+per bit with the unchanged 12.5 MHz consumer clock. `n2l_uart_exact_2m` additionally
+qualifies 256 unique byte values distributed over four start phases at that integer rate,
+checking exact received bytes and zero framing errors. The W header remains
+spaced; payload, CRC, queued G, actual W/RX observed-OE phase, architectural
+sticky-store/terminal path, no queued G execution and no framing error remain
+strict. The original five-clock stimulus can fail to cause OE when fetch service
+is faster; absence of OE establishes no after-OE behavior. Original five-clock
+and corrected four-clock receipts are distinct inputs, never equivalence evidence.

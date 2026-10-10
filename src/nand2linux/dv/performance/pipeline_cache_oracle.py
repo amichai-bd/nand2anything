@@ -31,13 +31,13 @@ def selected_data_address(address, operation, tag_word, geometry):
     the configured geometry (src/nand2linux/dv/cache/cache_geometry.py).
     """
     valid, dirty, mru, tags = geometry.decode_entry(tag_word)
-    matches = [way for way in range(4) if valid & (1 << way) and tags[way] == geometry.tag_of(address)]
+    matches = [way for way in range(geometry.ways) if valid & (1 << way) and tags[way] == geometry.tag_of(address)]
     assert len(matches) <= 1, ('duplicate valid tags', address, tags, valid)
     if operation in (1, 2):
         way = matches[0] if matches else None
     elif operation == 3:
-        invalid = [way for way in range(4) if not valid & (1 << way)]
-        victims = invalid or [way for way in range(4) if not mru & (1 << way)]
+        invalid = [way for way in range(geometry.ways) if not valid & (1 << way)]
+        victims = invalid or [way for way in range(geometry.ways) if not mru & (1 << way)]
         assert victims, ('no fill victim', tag_word)
         victim = victims[0]
         way = victim if valid & dirty & (1 << victim) else None

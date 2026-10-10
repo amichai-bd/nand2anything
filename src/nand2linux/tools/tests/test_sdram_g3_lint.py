@@ -8,15 +8,15 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v'
-CONTROL_SHA = '2bcf4ec91aad79ca94c4632e0c25fb154b35aceb2d95f3ec9a9865cf42a543c8'
+CONTROL_SHA = 'f099d8c031a8264d90bd7f28fbc191546e903e27381f5da39de07dca7cb86064'
 # The package pin covers the host-window/mailbox constants and predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    'src/nand2linux/rtl/core/n2l_pkg.sv': '087cce1082c241ddeb62a7ab2fded36f7b93ccc088fcdd6f2581314c448b5486',
-    'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'd681cde1a531eec632d6728d5a89ecd60542bd2fc1ca9a67236106decf1db4fc',
-    'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '8f9c181df532272e4d6d5b8c00c2d0425bbee0695fa5694791ecb312000b5d04',
-    'src/nand2linux/dv/memory/n2l_sdram_model.sv': '3a262f42da9a0eb608faa8b1837081ae6129ba19d6931ea059701d4065a1b397',
-    'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '5edb62cf4dd49dc380e182941e9b0f4237e16168e72e3e15a18ee7b9e75cde08',
+    'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053',
+    'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '5bb18fa343866421f4a2c1b12938e6c41b043a34f5e577db586d38cf2e5cfcd2',
+    'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'd7006eb1890875bb0ac95e9298b7b9274a0ad4bb85bdc105590ee913a306cde9',
+    'src/nand2linux/dv/memory/n2l_sdram_model.sv': '3a4078bb5841847c3d6b90f60e7f6f2bee0ccdef2a7f9d6aed47037e1156da4b',
+    'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '36a293a64b6e7a96dec2ff77bfe742bfbb493d55a2db51ce6d37ad1ee5b5fe77',
     'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105',
     'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',
 }
@@ -30,7 +30,7 @@ def check_control(text):
         assert len(tokens) == 7 and tokens[::2] == ['lint_off', tokens[2], tokens[4], tokens[6]]
         assert tokens[1::2] == ['-rule', '-file', '-match']
         rules.append((tokens[2], tokens[4], tokens[6]))
-    assert len(rules) == 640 and len(set(rules)) == 640
+    assert len(rules) == 636 and len(set(rules)) == 636
     for first, second in zip(rules[::2], rules[1::2]):
         assert second == (first[0], '*/' + first[1], first[2])
         assert first[1] in PINS

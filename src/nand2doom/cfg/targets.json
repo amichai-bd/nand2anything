@@ -34,6 +34,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -86,6 +87,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -139,6 +141,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -194,6 +197,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -251,6 +255,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -262,11 +267,11 @@
         "src/nand2doom/dv/platform/n2d_c_runtime_system.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 240,
+      "timeout_seconds": 480,
       "test_module": "src.nand2doom.dv.platform.test_n2d_c_runtime_system",
       "testcase": "uart_loaded_c_runtime_contract",
       "default_seed": 35,
-      "max_cycles": 1600000
+      "max_cycles": 2400000
     },
     "n2d_integrated_system": {
       "kind": "cocotb",
@@ -303,6 +308,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -315,11 +321,65 @@
         "src/nand2doom/dv/platform/n2d_integrated_system.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 240,
+      "timeout_seconds": 480,
       "test_module": "src.nand2doom.dv.platform.test_n2d_c_runtime_system",
       "testcase": "preloaded_integrated_system_contract",
       "default_seed": 36,
-      "max_cycles": 1600000
+      "max_cycles": 2400000
+    },
+    "n2d_video_control": {
+      "kind": "cocotb",
+      "description": "nand2doom framebuffer front-view and video-control store errors and the combined swap/palette write on the integrated system",
+      "top": "n2d_integrated_system",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/nand2doom/rtl/other/n2d_pkg.sv",
+        "src/nand2doom/rtl/core/n2d_core_pkg.sv",
+        "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
+        "src/nand2doom/rtl/core/n2d_dec.sv",
+        "src/nand2doom/rtl/core/n2d_exe.sv",
+        "src/nand2doom/rtl/core/n2d_csr.sv",
+        "src/nand2doom/rtl/core/n2d_muldiv.sv",
+        "src/nand2doom/rtl/core/n2d_if.sv",
+        "src/nand2doom/rtl/core/n2d_ma.sv",
+        "src/nand2doom/rtl/core/n2d_wb.sv",
+        "src/nand2doom/rtl/core/n2d_ctrl.sv",
+        "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
+        "src/nand2doom/rtl/ls/n2d_icache.sv",
+        "src/nand2doom/rtl/ls/n2d_dcache.sv",
+        "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",
+        "src/nand2doom/dv/memory/n2d_sdram_fast_model.sv",
+        "src/nand2doom/rtl/ls/n2d_debug_memory_adapter.sv",
+        "src/nand2doom/rtl/other/n2d_uart_debug_engine.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/nand2doom/rtl/other/n2d_uart_bulk.sv",
+        "src/nand2doom/rtl/other/n2d_uart_stream.sv",
+        "src/nand2doom/rtl/other/n2d_uart_debug.sv",
+        "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
+        "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
+        "src/nand2doom/rtl/other/n2d_system.sv",
+        "src/common/rtl/n2a_reset_sync.sv",
+        "src/common/rtl/n2a_jtag_keyboard.sv",
+        "src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv",
+        "src/nand2doom/dv/io/n2d_jtag_system_lint.v",
+        "src/nand2doom/dv/platform/n2d_memory_fast_preload_subsystem.sv",
+        "src/nand2doom/dv/platform/n2d_integrated_system.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 600,
+      "test_module": "src.nand2doom.dv.platform.test_n2d_video_control",
+      "testcase": "video_control_decode_contract",
+      "default_seed": 37,
+      "max_cycles": 1000000
     },
     "n2d_bulk_frame": {
       "kind": "cocotb",
@@ -356,6 +416,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -368,7 +429,7 @@
         "src/nand2doom/dv/platform/n2d_integrated_system.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 360,
+      "timeout_seconds": 3600,
       "test_module": "src.nand2doom.dv.platform.test_n2d_bulk_frame",
       "testcase": "serial_bulk_frame_and_shadow",
       "default_seed": 81,
@@ -409,6 +470,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -461,6 +523,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -510,6 +573,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -524,12 +588,13 @@
     },
     "n2d_framebuffer_vga": {
       "kind": "cocotb",
-      "description": "nand2doom focused framebuffer CPU and palette contract",
+      "description": "nand2doom focused full-width double-buffered framebuffer CPU, swap and palette contract",
       "top": "n2d_framebuffer_vga",
       "sources": [
         "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/common/rtl/n2a_sync_ram.sv",
         "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv"
       ],
       "clock_hz": 25000000,
@@ -539,22 +604,104 @@
       "default_seed": 32,
       "max_cycles": 128
     },
-    "n2d_framebuffer_vga_frame": {
+    "n2d_framebuffer_vga_half": {
       "kind": "cocotb",
-      "description": "nand2doom actual 800x525 indexed-framebuffer VGA frame and CRC",
+      "description": "nand2doom focused half-width double-buffered framebuffer CPU, swap and palette contract",
       "top": "n2d_framebuffer_vga",
       "sources": [
         "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/common/rtl/n2a_sync_ram.sv",
         "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 180,
+      "timeout_seconds": 30,
+      "test_module": "src.nand2doom.dv.video.test_n2d_framebuffer_vga",
+      "testcase": "framebuffer_half_cpu_palette_contract",
+      "default_seed": 32,
+      "max_cycles": 128,
+      "parameters": {
+        "FULL_WIDTH": 0
+      }
+    },
+    "n2d_framebuffer_vga_frame": {
+      "kind": "cocotb",
+      "description": "nand2doom full-width actual 800x525 double-buffered VGA frames, swap and CRC",
+      "top": "n2d_framebuffer_vga",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 600,
       "test_module": "src.nand2doom.dv.video.test_n2d_framebuffer_vga",
       "testcase": "framebuffer_actual_frame_crc_contract",
       "default_seed": 32,
-      "max_cycles": 900000
+      "max_cycles": 2300000
+    },
+    "n2d_framebuffer_vga_half_frame": {
+      "kind": "cocotb",
+      "description": "nand2doom half-width actual 800x525 double-buffered VGA frames, swap and CRC",
+      "top": "n2d_framebuffer_vga",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 600,
+      "test_module": "src.nand2doom.dv.video.test_n2d_framebuffer_vga",
+      "testcase": "framebuffer_half_actual_frame_crc_contract",
+      "default_seed": 32,
+      "max_cycles": 2300000,
+      "parameters": {
+        "FULL_WIDTH": 0
+      }
+    },
+    "n2d_framebuffer_vga_vblank": {
+      "kind": "cocotb",
+      "description": "nand2doom full-width framebuffer swap and palette commit armed together flip at the same vertical blank",
+      "top": "n2d_framebuffer_vga",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 600,
+      "test_module": "src.nand2doom.dv.video.test_n2d_framebuffer_vga",
+      "testcase": "framebuffer_swap_palette_vblank_contract",
+      "default_seed": 32,
+      "max_cycles": 1800000
+    },
+    "n2d_framebuffer_vga_half_vblank": {
+      "kind": "cocotb",
+      "description": "nand2doom half-width framebuffer swap and palette commit armed together flip at the same vertical blank",
+      "top": "n2d_framebuffer_vga",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 600,
+      "test_module": "src.nand2doom.dv.video.test_n2d_framebuffer_vga",
+      "testcase": "framebuffer_half_swap_palette_vblank_contract",
+      "default_seed": 32,
+      "max_cycles": 1800000,
+      "parameters": {
+        "FULL_WIDTH": 0
+      }
     },
     "n2d_memory_fast": {
       "kind": "cocotb",
@@ -620,7 +767,7 @@
     },
     "n2d_dcache": {
       "kind": "cocotb",
-      "description": "nand2doom 16 KiB two-way write-back data-cache contract",
+      "description": "nand2doom 32 KiB four-way tree-PLRU write-back data-cache contract (DE2-115 geometry)",
       "top": "n2d_dcache",
       "sources": [
         "src/common/rtl/n2a_sdp_ram_portable.sv",
@@ -633,6 +780,45 @@
       "testcase": "dcache_contract",
       "default_seed": 30,
       "max_cycles": 4096
+    },
+    "n2d_dcache_2way": {
+      "kind": "cocotb",
+      "description": "nand2doom 16 KiB two-way write-back data-cache contract (DE10-Lite geometry)",
+      "top": "n2d_dcache",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/nand2doom/rtl/ls/n2d_dcache.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.nand2doom.dv.memory.test_n2d_dcache",
+      "testcase": "dcache_contract",
+      "default_seed": 30,
+      "max_cycles": 4096,
+      "parameters": {
+        "WAYS": 2
+      }
+    },
+    "n2d_dcache_prefetch": {
+      "kind": "cocotb",
+      "description": "nand2doom D-cache next-line prefetch into a two-line buffer: buffer hits, store coherence, writeback and maintenance drops (DE2-115 geometry)",
+      "top": "n2d_dcache",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/nand2doom/rtl/ls/n2d_dcache.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2doom.dv.memory.test_n2d_dcache",
+      "testcase": "dcache_prefetch_contract",
+      "default_seed": 30,
+      "max_cycles": 4096,
+      "parameters": {
+        "WAYS": 4,
+        "PREFETCH_LINES": 2
+      }
     },
     "n2d_cached_rv32im": {
       "kind": "cocotb",
@@ -723,7 +909,7 @@
         "src/nand2doom/dv/io/n2d_uart_debug_pins.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 180,
+      "timeout_seconds": 600,
       "test_module": "src.nand2doom.dv.io.test_n2d_uart_bulk",
       "testcase": "bulk_smoke",
       "default_seed": 81,
@@ -946,6 +1132,7 @@
       "top": "n2d_rv32im_core",
       "sources": [
         "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/nand2doom/rtl/core/n2d_core_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
         "src/nand2doom/rtl/core/n2d_pmon.sv",
@@ -960,11 +1147,25 @@
         "src/nand2doom/rtl/core/n2d_rv32im_core.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 60,
+      "timeout_seconds": 180,
       "test_module": "src.nand2doom.dv.core.test_n2d_rv32im_core",
       "testcase": "rv32im_architecture_contract",
       "default_seed": 29,
       "max_cycles": 4096
+    },
+    "n2d_muldiv": {
+      "kind": "cocotb",
+      "description": "nand2doom RV32M unit: pipelined multiply, early-out divider with quotient/remainder reuse, corner and random vectors against the RV32M model",
+      "top": "n2d_muldiv",
+      "sources": [
+        "src/nand2doom/rtl/core/n2d_muldiv.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2doom.dv.core.test_n2d_muldiv",
+      "testcase": "muldiv_contract",
+      "default_seed": 70,
+      "max_cycles": 60000
     },
     "n2d_doom_observer": {
       "kind": "cocotb",
@@ -986,6 +1187,7 @@
       "top": "n2d_rv32im_core",
       "sources": [
         "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/nand2doom/rtl/core/n2d_core_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
         "src/nand2doom/rtl/core/n2d_pmon.sv",
@@ -1012,6 +1214,7 @@
       "top": "n2d_rv32im_core",
       "sources": [
         "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/nand2doom/rtl/core/n2d_core_pkg.sv",
         "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
         "src/nand2doom/rtl/core/n2d_pmon.sv",
@@ -1067,6 +1270,7 @@
         "src/common/rtl/n2a_sync_ram.sv",
         "src/nand2doom/rtl/other/n2d_uart_bulk.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -1079,7 +1283,7 @@
         "src/nand2doom/dv/platform/n2d_integrated_system.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 1200,
+      "timeout_seconds": 3600,
       "test_module": "src.nand2doom.dv.software.test_capture_system",
       "testcase": "capture_system_contract",
       "default_seed": 68,
@@ -1091,7 +1295,7 @@
       "top": "n2d_perf_tb",
       "clock_hz": 25000000,
       "timeout_seconds": 600,
-      "description": "nand2doom Doom performance harness on the two-cycle fast line model",
+      "description": "nand2doom Doom performance harness on the two-cycle fast line model, with the full-width DE2-115 framebuffer geometry",
       "sources": [
         "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/common/rtl/n2a_rv32_regfile.sv",
@@ -1123,6 +1327,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -1136,13 +1341,68 @@
         "src/nand2doom/dv/platform/n2d_perf_tb.sv"
       ]
     },
+    "n2d_perf_fast_half": {
+      "kind": "native",
+      "regression_action": "compile",
+      "top": "n2d_perf_tb",
+      "clock_hz": 25000000,
+      "timeout_seconds": 600,
+      "description": "nand2doom Doom performance harness on the two-cycle fast line model, with the half-width DE10-Lite framebuffer geometry",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/nand2doom/rtl/other/n2d_pkg.sv",
+        "src/nand2doom/rtl/core/n2d_core_pkg.sv",
+        "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
+        "src/nand2doom/rtl/core/n2d_dec.sv",
+        "src/nand2doom/rtl/core/n2d_exe.sv",
+        "src/nand2doom/rtl/core/n2d_csr.sv",
+        "src/nand2doom/rtl/core/n2d_muldiv.sv",
+        "src/nand2doom/rtl/core/n2d_if.sv",
+        "src/nand2doom/rtl/core/n2d_ma.sv",
+        "src/nand2doom/rtl/core/n2d_wb.sv",
+        "src/nand2doom/rtl/core/n2d_ctrl.sv",
+        "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
+        "src/nand2doom/rtl/ls/n2d_icache.sv",
+        "src/nand2doom/rtl/ls/n2d_dcache.sv",
+        "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",
+        "src/nand2doom/dv/memory/n2d_sdram_fast_model.sv",
+        "src/nand2doom/rtl/ls/n2d_debug_memory_adapter.sv",
+        "src/nand2doom/rtl/other/n2d_uart_debug_engine.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/nand2doom/rtl/other/n2d_uart_bulk.sv",
+        "src/nand2doom/rtl/other/n2d_uart_stream.sv",
+        "src/nand2doom/rtl/other/n2d_uart_debug.sv",
+        "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
+        "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
+        "src/nand2doom/rtl/other/n2d_system.sv",
+        "src/common/rtl/n2a_reset_sync.sv",
+        "src/common/rtl/n2a_jtag_keyboard.sv",
+        "src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv",
+        "src/nand2doom/dv/io/n2d_jtag_system_lint.v",
+        "src/nand2doom/dv/platform/n2d_memory_fast_preload_subsystem.sv",
+        "src/nand2doom/dv/platform/n2d_integrated_system.sv",
+        "src/nand2doom/dv/platform/n2d_perf_tb.sv"
+      ],
+      "defines": [
+        "N2D_PERF_HALF_WIDTH"
+      ]
+    },
     "n2d_perf_sdram": {
       "kind": "native",
       "regression_action": "compile",
       "top": "n2d_perf_tb",
       "clock_hz": 25000000,
       "timeout_seconds": 600,
-      "description": "nand2doom Doom performance harness on the real memory controller and a cycle-level SDRAM device",
+      "description": "nand2doom Doom performance harness on the real memory controller and a cycle-level SDRAM device, with the full-width DE2-115 framebuffer geometry",
       "sources": [
         "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/common/rtl/n2a_rv32_regfile.sv",
@@ -1173,6 +1433,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -1191,13 +1452,70 @@
         "N2D_PERF_SDRAM"
       ]
     },
+    "n2d_perf_sdram_half": {
+      "kind": "native",
+      "regression_action": "compile",
+      "top": "n2d_perf_tb",
+      "clock_hz": 25000000,
+      "timeout_seconds": 600,
+      "description": "nand2doom Doom performance harness on the real memory controller and a cycle-level SDRAM device, with the half-width DE10-Lite framebuffer geometry",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/nand2doom/rtl/other/n2d_pkg.sv",
+        "src/nand2doom/rtl/core/n2d_core_pkg.sv",
+        "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
+        "src/nand2doom/rtl/core/n2d_dec.sv",
+        "src/nand2doom/rtl/core/n2d_exe.sv",
+        "src/nand2doom/rtl/core/n2d_csr.sv",
+        "src/nand2doom/rtl/core/n2d_muldiv.sv",
+        "src/nand2doom/rtl/core/n2d_if.sv",
+        "src/nand2doom/rtl/core/n2d_ma.sv",
+        "src/nand2doom/rtl/core/n2d_wb.sv",
+        "src/nand2doom/rtl/core/n2d_ctrl.sv",
+        "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
+        "src/nand2doom/rtl/ls/n2d_icache.sv",
+        "src/nand2doom/rtl/ls/n2d_dcache.sv",
+        "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",
+        "src/nand2doom/rtl/ls/n2d_debug_memory_adapter.sv",
+        "src/nand2doom/rtl/other/n2d_uart_debug_engine.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/nand2doom/rtl/other/n2d_uart_bulk.sv",
+        "src/nand2doom/rtl/other/n2d_uart_stream.sv",
+        "src/nand2doom/rtl/other/n2d_uart_debug.sv",
+        "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
+        "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
+        "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
+        "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
+        "src/nand2doom/rtl/other/n2d_system.sv",
+        "src/common/rtl/n2a_reset_sync.sv",
+        "src/common/rtl/n2a_jtag_keyboard.sv",
+        "src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv",
+        "src/nand2doom/dv/io/n2d_jtag_system_lint.v",
+        "src/nand2doom/rtl/ls/n2d_sdram_controller.sv",
+        "src/nand2doom/rtl/ls/n2d_memory_controller.sv",
+        "src/nand2doom/dv/memory/n2d_sdram_device_model.sv",
+        "src/nand2doom/dv/platform/n2d_sdram_system.sv",
+        "src/nand2doom/dv/platform/n2d_perf_tb.sv"
+      ],
+      "defines": [
+        "N2D_PERF_SDRAM",
+        "N2D_PERF_HALF_WIDTH"
+      ]
+    },
     "n2d_perf_fast_fst": {
       "kind": "native",
       "regression_action": "compile",
       "top": "n2d_perf_tb",
       "clock_hz": 25000000,
       "timeout_seconds": 600,
-      "description": "nand2doom Doom performance harness on the two-cycle fast line model, with a bounded FST waveform window",
+      "description": "nand2doom Doom performance harness on the two-cycle fast line model, with a bounded FST waveform window, with the full-width DE2-115 framebuffer geometry",
       "sources": [
         "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/common/rtl/n2a_rv32_regfile.sv",
@@ -1229,6 +1547,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -1252,7 +1571,7 @@
       "top": "n2d_perf_tb",
       "clock_hz": 25000000,
       "timeout_seconds": 600,
-      "description": "nand2doom Doom performance harness on the real memory controller and a cycle-level SDRAM device, with a bounded FST waveform window",
+      "description": "nand2doom Doom performance harness on the real memory controller and a cycle-level SDRAM device, with a bounded FST waveform window, with the full-width DE2-115 framebuffer geometry",
       "sources": [
         "src/common/rtl/n2a_sdp_ram_portable.sv",
         "src/common/rtl/n2a_rv32_regfile.sv",
@@ -1283,6 +1602,7 @@
         "src/nand2doom/rtl/other/n2d_uart_stream.sv",
         "src/nand2doom/rtl/other/n2d_uart_debug.sv",
         "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
+        "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
         "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv",
         "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -1317,6 +1637,41 @@
       "testcase": "board_capture_window",
       "default_seed": 166,
       "max_cycles": 12000
+    },
+    "n2d_dcache_write_buffer": {
+      "kind": "cocotb",
+      "description": "Dirty-victim write buffer: read-first eviction, full slot, reread hazards, errors and maintained halt",
+      "top": "n2d_dcache",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/nand2doom/rtl/ls/n2d_dcache.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.nand2doom.dv.memory.test_n2d_dcache",
+      "testcase": "dcache_write_buffer_contract",
+      "default_seed": 30,
+      "max_cycles": 20000
+    },
+    "n2d_dcache_write_buffer_2way": {
+      "kind": "cocotb",
+      "description": "Dirty-victim write buffer: read-first eviction, full slot, reread hazards, errors and maintained halt",
+      "top": "n2d_dcache",
+      "sources": [
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/nand2doom/rtl/ls/n2d_dcache.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.nand2doom.dv.memory.test_n2d_dcache",
+      "testcase": "dcache_write_buffer_contract",
+      "default_seed": 30,
+      "max_cycles": 20000,
+      "parameters": {
+        "WAYS": 2
+      }
     }
   }
 }

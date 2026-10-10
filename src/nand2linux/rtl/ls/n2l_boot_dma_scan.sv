@@ -43,33 +43,11 @@ module n2l_boot_dma_scan #(
     output logic [31:0]  line_reads,
     output logic [31:0]  wait_cycles
 );
-    typedef enum logic [2:0] {
-        SC_IDLE, SC_REQ, SC_WAIT, SC_BYTES, SC_DONE
-    } t_phase;
+    import n2l_boot_dma_pkg::*;
 
-    typedef struct packed {
-        t_phase phase;
-        logic [1:0] role;
-        logic [31:0] offset;
-        logic [31:0] epoch;
-        logic [2:0][31:0] lengths;
-        logic [2:0][127:0] expected;
-        logic [2:0][127:0] actual;
-        logic [127:0] crc;
-        logic [127:0] line_data;
-        logic [4:0] line_count;
-        logic [4:0] byte_index;
-        logic all_match;
-        logic verified;
-        logic [17:0] wait_age;
-        logic [31:0] line_reads;
-        logic [31:0] wait_cycles;
-        logic fault;
-    } t_state;
-
-    localparam t_state RESET_STATE = '{phase:SC_IDLE, default:'0};
-    t_state state_q;
-    t_state state_d;
+    localparam t_boot_dma_scan_state RESET_STATE = '{phase:SC_IDLE, default:'0};
+    t_boot_dma_scan_state state_q;
+    t_boot_dma_scan_state state_d;
     logic [31:0] role_base;
     logic [31:0] remaining;
     logic lengths_ok;

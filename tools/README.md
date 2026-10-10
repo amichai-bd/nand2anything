@@ -22,6 +22,12 @@ Every tool at `tools/<tool>/` has an owning PRD and SPEC under
 
 Available entry points:
 
+- [`host readiness`](host/host_check.py) reports, read-only, whether this
+  native-Linux or WSL2 host can run Verilator simulation and Quartus synthesis
+  and prints the fix for each gap. `quartus-shims` forwards a Windows Quartus
+  for WSL2. Its [PRD](../wiki/tools/host/PRD.md) and
+  [SPEC](../wiki/tools/host/SPEC.md) own the items and resolution order.
+
 - [`RTL style checker`](style/rtl_style.py) is the seconds-long
   lexical gate for the register-macro RTL style (`check --project ...` fails on
   violations; `inventory` reports every project); its
@@ -79,6 +85,11 @@ Available entry points:
   [PRD](../wiki/tools/jtag/PRD.md) and [SPEC](../wiki/tools/jtag/SPEC.md) own
   the contract. Library only; the nand2linux and nand2tetris consoles call it.
 
+- [`evidence/evidence.py`](evidence/evidence.py) checks retained evidence
+  under `workdir/evidence/` against the 50 KB budget and the
+  `n2a-evidence/1` schema, and prints cross-PR history tables (for example
+  Fast IPC by PR); read-only. Its [PRD](../wiki/tools/evidence/PRD.md) and
+  [SPEC](../wiki/tools/evidence/SPEC.md) own the contract.
 - [`build/build.py`](build/build.py) provides deterministic list, plan,
   compile, native Verilator smoke, and pinned Python/cocotb test actions. Its
   [PRD](../wiki/tools/build/PRD.md) and
@@ -113,7 +124,7 @@ Available entry points:
 
 - [`nand2linux boot ROM`](../src/nand2linux/tools/n2l_boot.py) and
   [`Quartus preparation`](../src/nand2linux/tools/n2l_quartus.py) provide the
-  DE10-Lite boot ROM/DT and synthesis preparation. Their owning specifications are
+  DE2-115 boot ROM/DT and synthesis preparation. Their owning specifications are
   [boot](../wiki/tools/n2l-boot/SPEC.md) and
   [synthesis preparation](../wiki/tools/n2l-quartus/SPEC.md). Preparation
   launches neither Quartus nor a physical device.

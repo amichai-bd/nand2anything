@@ -29,21 +29,156 @@ distinct failure marker rather than silently corrupting address zero.
 
 ## Engine compiler experiments
 
-The [build specification](../../../tools/build/SPEC.md) owns the explicit
-`--engine-opt`/`--engine-lto` recipes. The default engine and local adapters
-remain `-Os`; engine-only LTO experiments leave platform, capture, startup,
-clock, memory and capture identity objects outside LTO. In particular, the
+The [build specification](../../../tools/build/SPEC.md) owns the
+`--engine-opt`/`--engine-lto` recipes. Each firmware variant has a default
+engine profile:
+
+| Variant | Engine profile | Why |
+| --- | --- | --- |
+| production, deterministic | `-O2` with engine-only LTO | Measured speed winner ([#75](https://github.com/amichai-bd/nand2anything/issues/75)): LTO inlines across engine files (`FixedMul`/`FixedDiv`, the plane chain, the seg loop) and lowers both the instruction count and I-cache misses |
+| render-verification | `-Os`, no LTO | A correctness workload, not a speed one: LTO inlines away the `G_Ticker`/`D_Display` call witnesses it resolves from the ELF |
+
+The local adapters (platform, capture, startup, clock, memory and capture
+identity objects) always stay `-Os` and outside LTO. In particular, the
 mailbox remains a real 1120-byte aligned BSS symbol and its identity remains a
 32-byte read-only symbol; existing post-link checks reject changed layouts.
 Compiler options contribute to pre-link identity and are exposed in the final
-manifest. They do not alter engine algorithms, timing variants or CRC oracles.
-[#75](https://github.com/amichai-bd/nand2anything/issues/75) must establish
-matched final-platform measurements before choosing different default flags.
+manifest. They do not alter engine algorithms, timing variants or CRC oracles:
+with game time held fixed, the `-O2`+LTO and `-Os` images draw identical
+frames ([DV](DV.md#engine-compiler-profile-acceptance)). Production game time
+follows the cycle clock, so a faster image legitimately reaches different tics
+and different gameplay frames in real time.
 
 Networking is out of scope. The platform adaptation therefore returns the
 deterministic zero WAD-directory checksum instead of performing network peer
 compatibility hashing; it does not bypass WAD parsing, texture initialization,
 level setup, rendering, or gameplay.
+
+## Direct framebuffer rendering
+
+`n2d_doom.py` generates the direct-render adaptation in the disposable
+extracted engine source, like the other upstream patches, so the build stays
+reproducible from the pinned archive:
+
+- `doomgeneric.c` sets `DG_ScreenBuffer` to the back framebuffer window
+  `0x1000_0000` instead of allocating it.
+- `i_video.c` points `I_VideoBuffer` at `DG_ScreenBuffer`, drops its zone
+  allocation and release, and reduces `I_FinishUpdate` to `DG_DrawFrame`; the
+  engine-to-`DG_ScreenBuffer` copy is gone.
+- `d_main.c` calls `N2D_FramebufferAcquireFrom` right after the `nodrawers`
+  return at the start of `D_Display` (see
+  [status-bar-only persistence](#status-bar-only-persistence)), and
+  `N2D_FramebufferAcquire` before each melt-wipe step draws.
+
+Each patch checks its exact pinned seam and unique count, is idempotent, and
+fails the build on an ambiguous seam.
+
+In [`doom/platform.c`](../../../../src/nand2doom/sw/doom/platform.c),
+`DG_DrawFrame` uploads a changed palette, writes the swap request to video
+control `0x2000_1008` with bit 1 set when a palette was uploaded, records an
+outstanding swap and returns. The capture upload's commit hook
+`N2D_CaptureCommit` only marks the commit for that write, so a frame and its
+palette always flip at the same vertical blank.
+`N2D_FramebufferAcquireFrom(first_row)` does nothing without an outstanding
+swap; otherwise it polls the swap-pending bit, copies rows `first_row` to 199
+of the front view `0x1002_0000` into the back window in four-word groups (80
+words per row; an argument outside 0..200 copies all 16,000 words), and clears
+the outstanding flag. `N2D_FramebufferAcquire` is the full copy, row 0.
+Game ticks between the request and the acquire never draw,
+so nothing writes the back bank while the swap is pending; the native harness
+fails a run that does. An eligible host capture request calls `N2D_CaptureAcquire` from
+the capture helper after accepting its sequence at the gameplay seam, before
+READY, so the host reads the displayed frame from the back window. Eligibility
+and acquisition do not depend on two separate request snapshots.
+The screenshot path reads the back bank too, but writes only to files, which
+this platform does not have.
+
+## Status-bar-only persistence
+
+The back bank must start as the displayed image only where the next frame
+does not redraw every pixel. A full-width level view redraws rows
+`[0, viewheight)` completely: walls, flats and sky cover the window, the HUD
+message is drawn over it, the fuzz effect reads back only rows of the view it
+has already drawn, and at full width nothing erases into it. The `D_Display`
+hook therefore passes `viewheight` (168 with the status bar, 200 in the
+full-screen view, which then copies nothing) when all of these hold at the
+start of the frame, and 0 (the full 64,000-byte copy) otherwise:
+
+- `gamestate == GS_LEVEL` and `gametic` is nonzero, so the view is drawn;
+- `gamestate == wipegamestate`, so no wipe reads the screen as its start image;
+- no pending view resize (`setsizeneeded`);
+- neither the automap nor a menu (including help and message prompts) is up;
+- `scaledviewwidth == SCREENWIDTH`, so there is no view border to persist.
+
+Each melt-wipe step and the capture acquire still copy the full frame. Rows
+below the view (the status bar) are copied from the displayed image exactly
+as before, so every displayed pixel is unchanged. The copy falls from 16,000
+to 2,560 words in a status-bar frame. The one assumption is a map without
+missing-texture holes: a hole would show the frame from two swaps earlier
+instead of the previous one, both stale.
+
+## Lazy visplane fill
+
+Upstream `R_FindPlane` and `R_CheckPlane` set all 320 `top[]` bytes of each
+new visplane to `0xff` (column unused). Only `top[minx..maxx]` is ever read:
+`R_CheckPlane` scans the intersection of the old and new ranges, the seg loop
+writes inside the range it just checked, and `R_DrawPlanes` reads
+`[minx-1, maxx+1]` after setting both edge bytes itself. `n2d_doom.py`
+replaces both active `r_plane.c` bodies (pinned SHA-256, idempotent, a partial
+rewrite fails the build) so that a new plane starts with no columns and
+`R_CheckPlane` marks only the columns a plane gains: the whole range of a new
+or empty plane, and the extension on either side when a plane grows. Plane
+selection, ranges and every value read are unchanged; bytes outside the range
+keep stale values that nothing reads.
+
+## Register-resident drawers
+
+`R_DrawColumn` and `R_DrawSpan` are the two hottest engine loops (about 36% of
+gameplay cycles in the #75 profile). Upstream reads `dc_source`/`dc_colormap`
+(`ds_source`/`ds_colormap`) through globals on every pixel: a byte store may
+alias them, so the compiler reloads both pointers after each store.
+`n2d_doom.py` replaces the active definition of each function in the
+extracted `r_draw.c` (the `#if 0` unrolled upstream variants stay untouched)
+with a body that:
+
+- copies the source and colormap pointers into locals once per column or span;
+- consumes the zero-to-three-pixel remainder first, then computes four texels
+  and stores them in the original pixel order;
+- encodes column position and step as unsigned modulo-32-bit values shifted
+  left nine, so `frac >> 25` equals the prior `(signed_frac >> 16) & 127`.
+  Addition and initialization use unsigned modular arithmetic, preserving
+  negative steps and the 128-texel wrap without one AND per pixel.
+
+Span packed 6.10 position arithmetic, framebuffer byte stores and
+`RANGECHECK` errors are preserved. Nonpositive counts produce no writes under
+the maintained port's contract. The adaptation verifies each pinned upstream
+body before replacement, and upgrades only the exact previous maintained
+bodies; a partial or modified prepared rewrite fails closed. All firmware
+variants use the same source adaptation, with their existing compiler profiles.
+The measured selection and rejected alternatives belong to the
+[#368 study](../performance-drawers-368.md).
+
+## Wall-loop global contract
+
+The hash-pinned `R_RenderSegLoop` adaptation keeps the wall index and three
+accumulators (`rw_scale`, `topfrac`, `bottomfrac`) local across iterations.
+Their original signed types and arithmetic are preserved; step/stop globals
+remain read as before to limit register pressure. The loop publishes scale
+and fractions at each original column-end update, and `rw_x` on increment.
+`pixhigh`/`pixlow` retain their original pre-callback publications. Texture
+lookup, column callbacks and the caller therefore observe the same public
+state; zero-iteration calls leave globals unchanged.
+
+The pinned engine's texture/cache/zone closure and column drawers do not
+modify these wall controls. Every consumer of those globals remains in
+`r_segs.c`. No global write may be deferred across an observable consumer
+boundary, and no arbitrary callback mutation or unrestricted alias assumption
+is introduced. The adaptation requires the exact upstream function hash;
+prepared bodies must round-trip to that source and match the exact generated
+body with one adjacent marker. Partial or modified prepared bodies fail closed.
+Prior drawer and visplane adaptations remain independently pinned.
+The [#370 study](../performance-wall-loop-370.md) owns measurements and the
+callback/global audit supporting this bounded optimization.
 
 Startup copies and clears one byte at a time, so linker symbols need not hide
 padding or impose word-sized section ends. The validation link deliberately
@@ -109,16 +244,32 @@ is one indexed load.
 
 ## Deterministic-time verification build
 
-`n2d_doom.py` builds two firmware variants from the same sources. Production
+`n2d_doom.py` builds production and deterministic firmware by default. An
+explicit `--variant render-verification` adds the no-input rendering oracle
+workload; `--variant all` builds all three. Production
 (`workdir/software/n2d_doom`) is the real-time firmware described above. The
 deterministic-time variant (`workdir/software/n2d_doom_deterministic`) is
 compiled with `-DN2D_DETERMINISTIC_TIME=1` and is for verification only: its
-rendered frames depend only on the architectural instruction stream, so frame
-CRCs are identical on every core, cache and memory timing. The manifest's
+clock follows retired instructions rather than elapsed hardware cycles. This
+is a reproducible input/time policy, not a guarantee of identical frame
+ordinals or game states across execution schedules. The manifest's
 `variant` object records the name, defines and time source, and the define is
-part of the capture identity inputs. Production code is compiled exactly as
-before; the production binary differs only in the capture identity words,
-which hash the source files.
+part of the capture identity inputs. The verification-only define change does not alter the production clock or
+game loop; source hashes still affect its capture identity words. This
+statement scopes the verification-mode selection, not the production
+direct-rendering changes described above.
+
+Render verification adds `-DN2D_VERIFY_SINGLETICS=1` to the deterministic
+define. The port includes upstream `d_loop.h` and sets its typed `singletics`
+boolean before `doomgeneric_Create`, which itself performs the initial Tick
+and display. The pinned engine exposes no generic `-singletics` argument.
+Startup executes two `G_Ticker` calls before its first display, then one per
+subsequent display. The engine source is unchanged. This conditional override
+is absent from production and ordinary deterministic firmware. Actual port
+bytes and both defines participate in capture identity; the loaded binary and
+ELF are checked against that identity. The [platform DV](../platform/DV.md)
+state/pixel fixture applies only to the explicit no-input verification workload.
+Its FPS is verification throughput, not a performance acceptance metric.
 
 In this variant the clock tick is `minstret` plus a software offset, at the
 nominal 25,000 ticks per millisecond of the production cycle counter, which
@@ -128,28 +279,41 @@ spinning. Each wait on video or host hardware runs paused: `N2D_ClockPause`
 freezes the tick and `N2D_ClockResume` subtracts the instructions retired
 during the wait, so a variable number of polling iterations never reaches game
 time. Pauses nest. The paused waits are the capture palette settle, the
-capture PREPARING-to-release sequence, and the two video waits below. Their
+capture PREPARING-to-release sequence, and the three video waits below. Their
 100-millisecond timeouts use real milliseconds from the cycle counter
 (`N2D_ClockRealMs`), so a hung display still fails finitely.
+
+Firmware changes that add or remove unpaused work (including framebuffer
+copies), and differences in execution schedule, can change tic boundaries and
+later gameplay images. Cross-architecture and cross-revision rendering
+equivalence require matching-state evidence from the explicit witnessed
+render-verification workload. Ordinary timing measurements keep their original
+clock and loop and cannot count that workload's verification FPS.
 
 The variant also makes the displayed raster independent of CPU speed. Video
 status `0x2000_1004` holds the active palette bank (bit 0), a pending commit
 (bit 1) and a frame-start sequence (bits 31:2):
 
-- After uploading a palette, `DG_DrawFrame` waits until the commit is no
-  longer pending. A commit issued during vertical blank otherwise applies one
-  frame later, so the raster after the frame marker could show the old
+- After uploading a palette and requesting the framebuffer swap,
+  `DG_DrawFrame` waits until neither the palette commit nor the swap is
+  pending. A request issued during vertical blank otherwise applies one frame
+  later, so the raster after the frame marker could show the old frame or
   palette.
 - The end of every frame and scene seam records the video sequence. Before
-  the next framebuffer copy, `DG_DrawFrame` waits for two frame starts after
+  requesting the next swap, `DG_DrawFrame` waits for two frame starts after
   that record, so at least one complete raster shows the finished frame before
-  it is overwritten. When rendering takes longer than two rasters, as it does
+  it is replaced. When rendering takes longer than two rasters, as it does
   on current designs, this wait ends immediately.
+- `N2D_FramebufferAcquireFrom` polls the swap status as a paused video wait. In
+  this variant the swap has already completed in `DG_DrawFrame`, so the poll
+  ends at once; the front-to-back copy that follows is ordinary instruction
+  work and is the same on every design.
 
 Input is outside this contract: a key's arrival time relative to the
 instruction stream is set by the test bench, so frames after injected input
 remain timing-dependent. The cocotb Doom gate therefore still uses the
-production image.
+production image and accepts post-input gameplay on
+[playability](DV.md#actual-doom-selectable-gate), not on exact pixels.
 
 ## Validation image behavior
 

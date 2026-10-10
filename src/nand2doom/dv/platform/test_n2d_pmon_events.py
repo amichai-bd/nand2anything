@@ -3,7 +3,9 @@
 MEM_BACKPRESSURE (33) must equal the arbiter's downstream request
 valid-and-not-ready; master contention and waits behind an outstanding
 transaction are MEM_MASTER_WAIT (77) only. Line events 29/30/32/34/14/18/19
-are checked against an independent transaction model.
+are checked against an independent transaction model, and so are the
+line-memory owner events 87..91: exactly one from a transaction's acceptance
+clock through its response clock, never together with MEM_BACKPRESSURE.
 """
 
 from __future__ import annotations
@@ -17,6 +19,16 @@ from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 
 CLOCK_PERIOD_NS = 40
 I, D, DEBUG = 0, 1, 2
+OWNER_EVENTS = (87, 88, 89, 90, 91)
+
+
+def _owner_event(master: int, write: int, prefetch: int) -> int:
+    """MEM_OWNER_* ID: fetch, data demand read, data prefetch, data write, debug."""
+    if master == I:
+        return 87
+    if master == DEBUG:
+        return 91
+    return 90 if write else (89 if prefetch else 88)
 
 
 def _bit(events: int, event_id: int) -> int:
@@ -28,8 +40,10 @@ class Bench:
         self.dut = dut
         self.valid = [0, 0, 0]
         self.write = [0, 0, 0]
-        self.outstanding = None  # (master, write, cycles until response)
-        self.counts = {33: 0, 77: 0, 29: 0, 30: 0, 32: 0, 34: 0, 14: 0, 18: 0, 19: 0}
+        self.prefetch = 0        # the D request is a next-line prefetch
+        self.outstanding = None  # (master, write, cycles until response, owner event)
+        self.counts = {33: 0, 77: 0, 29: 0, 30: 0, 32: 0, 34: 0, 14: 0, 18: 0, 19: 0,
+                       **{event_id: 0 for event_id in OWNER_EVENTS}}
         self.contention_cycles = 0
         self.refusal_cycles = 0
         self.busy_wait_cycles = 0
@@ -39,6 +53,7 @@ class Bench:
         dut.reset_i.value = 1
         dut.master_request_valid_i.value = 0
         dut.master_request_write_i.value = 0
+        dut.data_request_prefetch_i.value = 0
         dut.memory_request_ready_i.value = 0
         dut.memory_response_valid_i.value = 0
         dut.memory_response_error_i.value = 0
@@ -53,6 +68,7 @@ class Bench:
         respond = self.outstanding is not None and self.outstanding[2] == 0
         dut.master_request_valid_i.value = sum(v << i for i, v in enumerate(self.valid))
         dut.master_request_write_i.value = sum(w << i for i, w in enumerate(self.write))
+        dut.data_request_prefetch_i.value = self.prefetch
         dut.memory_request_ready_i.value = memory_ready
         dut.memory_response_valid_i.value = int(respond)
         dut.memory_response_error_i.value = error if respond else 0
@@ -85,6 +101,14 @@ class Bench:
             14: int(respond and self.outstanding[0] == I and not error),
             18: int(respond and self.outstanding[0] == D and not self.outstanding[1] and not error),
         }
+        owner = None
+        if accepted:
+            owner = _owner_event(accepted[0], self.write[accepted[0]], self.prefetch)
+        elif self.outstanding is not None:
+            owner = self.outstanding[3]
+        for event_id in OWNER_EVENTS:
+            expected[event_id] = int(event_id == owner)
+        assert not (refused and owner is not None)
         for event_id, value in expected.items():
             assert _bit(events, event_id) == value, (event_id, events)
         for event_id in self.counts:
@@ -95,12 +119,16 @@ class Bench:
         if respond:
             self.outstanding = None
         elif self.outstanding is not None:
-            self.outstanding = (*self.outstanding[:2], self.outstanding[2] - 1)
+            self.outstanding = (*self.outstanding[:2], self.outstanding[2] - 1,
+                                self.outstanding[3])
         if accepted:
             master = accepted[0]
             assert self.outstanding is None
-            self.outstanding = (master, self.write[master], latency - 1)
+            self.outstanding = (master, self.write[master], latency - 1,
+                                _owner_event(master, self.write[master], self.prefetch))
             self.valid[master] = 0
+            if master == D:
+                self.prefetch = 0
         await FallingEdge(dut.clk_i)
 
 
@@ -147,6 +175,8 @@ async def pmon_platform_line_events(dut) -> None:
             if not bench.valid[master] and rng.random() < 0.3:
                 bench.valid[master] = 1
                 bench.write[master] = 0 if master == I else rng.randint(0, 1)
+                if master == D:
+                    bench.prefetch = int(not bench.write[D] and rng.random() < 0.3)
         await bench.step(memory_ready=int(rng.random() < 0.6), latency=rng.randint(1, 4),
                          error=int(rng.random() < 0.1))
     cocotb.log.info(
@@ -155,3 +185,4 @@ async def pmon_platform_line_events(dut) -> None:
     assert bench.contention_cycles > 100 and bench.busy_wait_cycles > 100
     assert bench.refusal_cycles > 100
     assert bench.counts[77] > bench.counts[33]
+    assert all(bench.counts[event_id] > 50 for event_id in OWNER_EVENTS), bench.counts

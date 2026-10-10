@@ -14,9 +14,9 @@ create_generated_clock -name vga_dac_clk \
 
 # Asynchronous board inputs are synchronised by their consumers
 # (n2a_reset_sync for KEY[0], n2a_uart_rx and n2a_ps2_rx); the UART TX line
-# and the constant VGA_SYNC_N are not timed.
+# and the constant VGA_SYNC_N, LEDs and 7-segment digits are not timed.
 set_false_path -from [get_ports {KEY[*] UART_RX PS2_CLK PS2_DAT}]
-set_false_path -to [get_ports {UART_TX VGA_SYNC_N}]
+set_false_path -to [get_ports {UART_TX VGA_SYNC_N LEDR[*] LEDG[*] HEX0[*] HEX1[*] HEX2[*] HEX3[*] HEX4[*] HEX5[*] HEX6[*] HEX7[*]}]
 
 # ADV7123 (3.3 V) RGB and BLANK inputs against the DAC clock at the pin: the
 # DAC samples both on the rising CLOCK edge; setup 0.2 ns and hold 1.5 ns, each

@@ -24,9 +24,10 @@ fallback* ([console PRD](../../../tools/n2l-console/PRD.md)).
 
 One UART carries two streams at 8N1 and the divisor Linux programs.
 
-At the 12.5 MHz board clock, the selected N2DMA runtime profile's exact-rate
-divisor-6 policy gives
-6.25 clocks per bit and alternating 62/63-clock 8N1 characters. The mux's
+At the DE2-115's 25 MHz clock, the selected N2DMA runtime profile's
+exact-rate divisor-6 policy gives
+12.5 clocks per bit and 125-clock 8N1 characters (the 12.5 MHz simulation
+profile: 6.25 clocks per bit, alternating 62/63-clock characters). The mux's
 TX pacing uses those alternating periods; its bounded RX queue still drains
 faster than the wire. The selected DMA image is 2 Mbaud-only: its loader
 identifies at 2 Mbaud and hands off to a 2 Mbaud Linux console; the N2L1
@@ -147,8 +148,8 @@ those payload bytes. Every other response is the header alone.
 ## Bounded VGA text frame streaming
 
 PING capability bit 19 (`0x80000`) advertises this contract independently of
-bit 18 (negotiated bulk). The platform uses 12.5 MHz SoC / 25 MHz VGA and
-2000000 baud (N2L1 UART-loader/PMON images: 500000).
+bit 18 (negotiated bulk). The platform uses the DE2-115's 25 MHz SoC clock,
+25 MHz VGA and 2000000 baud (N2L1 UART-loader/PMON images: 500000).
 The host falls back to negotiated
 READ_BURST when frame support is absent. Files continues using the bulk contract
 below; the host finishes or cancels an outstanding frame before Files handoff.
@@ -416,7 +417,7 @@ transport writes arbitrary filesystem RAM through bridge memory packets.
 ## Runtime rate, timeout and credit budget at 2 Mbaud
 
 Exact 2,000,000 baud 8N1 carries ten bits per character: 200,000 bytes/s
-in each direction, 5 µs per byte, 62.5 SoC clocks at 12.5 MHz. The wire is
+in each direction, 5 µs per byte, 62.5 SoC clocks at 12.5 MHz (125 at 25 MHz). The wire is
 full duplex, so request and response bytes are counted separately. The
 wire-time column is the serialized minimum for one operation when every
 dependent step waits for the previous reply. The service column separates
@@ -496,4 +497,4 @@ Every registry target that compiles `n2l_soc.sv` lists its source closure
 (`src/nand2linux/cfg/targets.json`), as does the board QSF. The host-side
 codec is `n2l_hostbridge_client.py` (used by the [DV](DV.md) and by the
 console). Board clock facts stay with the [platform](../platform/HAS.md)
-(12.5 MHz SoC clock, the board exception).
+(DE2-115 25 MHz SoC clock).

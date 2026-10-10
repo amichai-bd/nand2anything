@@ -36,9 +36,12 @@ stack.
 
 The nand2doom composition explicitly excludes supervisor and user privilege,
 virtual memory, an MMU, TLBs, page tables, address translation, atomics,
-floating point, compressed instructions, multiple harts, branch prediction,
-and speculative architectural side effects. Those exclusions cannot be
-relaxed by a nand2linux consumer.
+floating point, compressed instructions, multiple harts, and speculative
+architectural side effects. Instruction fetch may follow a prediction from
+the fetch branch target buffer (two-bit direction counters, trained only by
+committed transfers), the return-address stack or static rules; prediction
+state is a hint and never changes architectural state.
+Those exclusions cannot be relaxed by a nand2linux consumer.
 
 ## External interfaces
 
@@ -122,12 +125,44 @@ aligned-word data and byte-lane masks. `halt_request_i`, `reset_pc_request_i`,
 and restart ([reset and debug behavior](#reset-and-debug-behavior)); reset
 cancels either transaction epoch.
 
-Instruction requests are speculative along the predicted sequential path and
-may be discarded. Data requests are never speculative: a data request,
+Instruction requests are speculative along the predicted path and may be
+discarded. Fetch predicts at the fetch PC from a 256-entry branch target
+buffer trained by committed branches, JALs and JALRs: a two-bit counter
+decides a branch's direction, the target is the one it last committed taken
+with, and a return entry takes its target from the return-address stack.
+A fetch prediction is checked as the word enters execute: it stands when the
+word is a transfer and its target is the JAL or branch target, the stacked
+target of a return, or any target of another JALR. Otherwise, and for every
+word fetch did not predict taken, fetch falls back to static prediction: a
+JAL and a conditional branch with a negative offset (backward) to its
+target, a function return (`JALR x0, 0(ra)`) to the address its matching
+call (`JAL` or `JALR` with `rd` = `ra`) linked, from an eight-entry
+return-address stack, and every other instruction sequentially. A predicted
+target is always four-byte aligned. Static prediction never follows a misaligned
+target: a JAL or backward branch whose target is misaligned is fetched
+sequentially and traps as specified below. A stacked or buffered target is
+aligned but may be stale: when the resolved target of a predicted return,
+branch or JALR is misaligned (a buffer alias, or a register whose bit 1 is
+set), fetch may follow the aligned stale target until that instruction
+traps in Q102H. The trap has priority, and nothing from the predicted path
+retires or makes a data request. Both buffers are hints:
+a prediction whose target or direction differs from the resolved one (an
+empty or overflowed stack, a buffer alias, a changed register target) is
+redirected like any other mispredict, and neither buffer changes
+architectural state. The core parameters `RAS_DEPTH` and `BTB_ENTRIES` size
+them, and 0 removes either. The buffer clears itself in the first
+`BTB_ENTRIES` clocks after reset and predicts nothing until then. Data requests are never speculative: a data request,
 including any uncached device access, is presented only when no older
 instruction can still trap, and a younger instruction behind a taken branch,
-jump, or trap never produces one. Taken branches, JAL, JALR, and MRET cost two
-clocks; load-use and multiply-use cost one; a divide costs its iterations.
+jump, or trap never produces one, whether or not it was fetched. A transfer
+correctly predicted at fetch costs no clock, and one correctly predicted
+statically, or whose fetch prediction was rejected, costs one; a
+mispredicted transfer (an unpredicted taken transfer such as a forward
+branch or JALR missing in the buffer, a predicted branch not taken, a
+predicted target that differs, and MRET) costs two;
+load-use and multiply-use cost one; a divide holds execute for two to 35
+clocks depending on its operands ([core MAS](MAS.md#multiply-and-divide)).
+A multiply is pipelined and issues every clock.
 Retirement order, the observation record, `order`, and `minstret` are
 independent of this timing: one observation per retirement or trap, in
 program order, and no observation for discarded work.
@@ -212,7 +247,7 @@ platform supplies its event sources through `pmon_platform_events_i`, indexed
 the same way; IDs owned by the core are generated inside it.
 
 Event IDs 1..35 keep the nand2linux meaning; nand2doom-specific IDs start at 64.
-Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 77)
+Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 97)
 read back as 0 when written. Events overlap: wait events are not an exclusive
 cycle partition, and a CPI stack is derived by a priority classifier over
 `pmon_events_o`, not by summing counters.
@@ -221,12 +256,12 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | -- | -- | -- | -- | -- |
 | 1 | CYCLES | clocks | core | Every clock |
 | 2 | INSTRET | instructions | core | Every nontrap retirement, including counter writers |
-| 3 | IFETCH_WAIT | clocks | core | Running, execute can take an instruction, and none is taken: none has arrived from fetch, or a redirect or trap discarded the fetched ones |
+| 3 | IFETCH_WAIT | clocks | core | Running, execute can take an instruction, and none is taken: none has arrived from fetch, or a redirect or trap discarded the fetched ones. Includes the refill clocks: one per Q101H redirect (83), two per mispredict (79) |
 | 4 | DATA_HOLD | clocks | core | Accepted data request without its response (memory stage held) |
 | 5 | LOAD_USE_HOLD | clocks | core | Execute stalled on a load result one stage ahead, outside a data hold |
-| 6 | MULDIV_HOLD | clocks | core | Divider iteration clocks |
+| 6 | MULDIV_HOLD | clocks | core | Divider busy clocks (setup and iterations) |
 | 8 | DATA_ADMISSION_HOLD | clocks | core | Data request held without `ready` |
-| 9 | BRANCH_REDIRECT | occurrences | core | Retired taken branch, JAL or JALR |
+| 9 | BRANCH_REDIRECT | occurrences | core | Retired taken branch, JAL or JALR, whether or not fetch predicted it |
 | 10 | TRAP_ENTRY | occurrences | core | Trap observation (any cause) |
 | 12 | ICACHE_DEMAND_ACCESS | occurrences | platform | I-cache lookup (hit or miss event) |
 | 13 | ICACHE_DEMAND_MISS | occurrences | platform | I-cache miss event |
@@ -234,10 +269,10 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 15 | DCACHE_READ_ACCESS | occurrences | platform | D-cache lookup for a load |
 | 16 | DCACHE_READ_MISS | occurrences | platform | D-cache miss for a load |
 | 17 | DCACHE_WRITE_MISS | occurrences | platform | D-cache miss for a store |
-| 18 | DCACHE_REFILL | lines | platform | Error-free D-cache refill response |
+| 18 | DCACHE_REFILL | lines | platform | Error-free D-cache line read response, including prefetch responses |
 | 19 | DCACHE_WRITEBACK | lines | platform | Accepted D-cache dirty-line write |
 | 29 | MEM_FETCH_READ | lines | platform | Accepted I-cache line read |
-| 30 | MEM_DATA_READ | lines | platform | Accepted D-cache line read |
+| 30 | MEM_DATA_READ | lines | platform | Accepted D-cache line read, including prefetches |
 | 32 | MEM_WRITE | lines | platform | Accepted line write from the D-cache or debug master |
 | 33 | MEM_BACKPRESSURE | clocks | platform | Downstream memory request valid without `ready`, as in nand2linux; never arbitration contention |
 | 34 | MEM_READ_SERVICE | clocks | platform | An accepted I or D line read awaits its response |
@@ -249,10 +284,39 @@ cycle partition, and a CPI stack is derived by a priority classifier over
 | 69 | MUL_USE_HOLD | clocks | core | Execute stalled on a multiply result one stage ahead |
 | 76 | DEBUG_HALTED | clocks | core | Core halt acknowledged |
 | 77 | MEM_MASTER_WAIT | clocks | platform | Any line master valid without `ready`: contention, waiting behind an outstanding transaction, or backpressure |
+| 78 | BRANCH_PREDICT_TAKEN | occurrences | core | A slot enters execute predicted taken: from fetch (92) or by a Q101H static or return redirect |
+| 79 | BRANCH_MISPREDICT | occurrences | core | A retired branch, JAL or JALR that leaves the fetched path: an unpredicted taken transfer, a predicted-taken branch that falls through, or a predicted transfer whose target was wrong; each costs two refill clocks |
+| 80 | DCACHE_PREFETCH_ISSUE | occurrences | platform | D-cache next-line prefetch started ([memory MAS](../memory/MAS.md#next-line-prefetch)) |
+| 81 | DCACHE_PREFETCH_USEFUL | occurrences | platform | D-cache miss refilled from the prefetch buffer |
+| 82 | DCACHE_PREFETCH_DROP | lines | platform | Prefetched line dropped unused: discarded or failed response, replaced, dropped by a writeback of its line, or cleared by maintenance |
+| 83 | IFETCH_PREDICT_BUBBLE | clocks | core | IFETCH_WAIT in the clock after a Q101H redirect that is not followed by a mispredict: a static or return prediction, or a rejected fetch prediction (93) |
+| 84 | IFETCH_MISPREDICT_REFILL | clocks | core | IFETCH_WAIT in the clock a mispredict (79) redirects fetch and the clock after (two per mispredict; a wrong prediction's bubble is its first) |
+| 85 | IFETCH_REDIRECT_REFILL | clocks | core | IFETCH_WAIT in the clock of any other late redirect (trap, MRET, resume) and the clock after |
+| 86 | IFETCH_SUPPLY_WAIT | clocks | core | Any other IFETCH_WAIT while a fetch response is owed or a fetch request is not accepted: an I-cache miss or fill, including a stale wrong-path response |
+| 87 | MEM_OWNER_FETCH | clocks | platform | The line transaction is an I-cache read, from its acceptance clock through its response clock |
+| 88 | MEM_OWNER_DATA_READ | clocks | platform | Same span, a D-cache demand line read |
+| 89 | MEM_OWNER_DATA_PREFETCH | clocks | platform | Same span, a D-cache next-line prefetch read |
+| 90 | MEM_OWNER_DATA_WRITE | clocks | platform | Same span, a D-cache line write (writeback or maintenance) |
+| 91 | MEM_OWNER_DEBUG | clocks | platform | Same span, a debug-master read or write |
+| 92 | FETCH_PREDICT_TAKEN | occurrences | core | A slot enters execute with its fetch-BTB prediction accepted, so fetch already continued at the target (no refill clock) |
+| 93 | FETCH_PREDICT_STALE | occurrences | core | A slot predicted taken at fetch enters execute with that prediction rejected (not a transfer, or a target Q101H can check that differs), so fetch is redirected (one refill clock) |
+| 94 | DCACHE_WRITE_BUFFER_PENDING | clocks | platform | Displaced dirty line occupies the one-line buffer |
+| 95 | DCACHE_WRITE_BUFFER_WAIT | clocks | platform | D-miss waits for buffer space or same-line drain |
+| 96 | DCACHE_PREFETCH_DEFERRED | clocks | platform | Queued unoffered candidate exists but is not selected this clock (demand, maintenance or victim drain takes priority) |
+| 97 | DCACHE_PREFETCH_CANCEL | candidates | platform | Queued unoffered intent canceled by same-line demand, replacement or maintenance |
 
 IDs 70..72 (instruction prefetch) and 73..75 (SDRAM row hit, row miss,
 refresh) are reserved for their owning blocks and are unsupported until those
-blocks supply a source. Platform events are derived by
+blocks supply a source.
+
+IDs 83..86 attribute IFETCH_WAIT to one cause per clock: they are mutually
+exclusive, each implies IFETCH_WAIT, and an IFETCH_WAIT clock with none of
+them is the unattributed remainder (no fetch owed or presented). A flush
+records its cause for one clock, so the refill clocks follow the flush, not
+the instruction latency. IDs 87..91 are exclusive: exactly one is set from a
+line transaction's acceptance clock through its response clock, and none
+coincides with MEM_BACKPRESSURE. Both groups only observe; an assertion
+checks each group's exclusivity. Platform events are derived by
 [`n2d_pmon_platform_events`](../../../../src/nand2doom/rtl/other/n2d_pmon_platform_events.sv)
 inside `n2d_system` from the existing cache, line-memory and uncached
 handshakes; compositions without the platform supply none. The downstream

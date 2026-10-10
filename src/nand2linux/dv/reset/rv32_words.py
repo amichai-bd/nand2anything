@@ -133,8 +133,9 @@ def mret():
     return 0x30200073
 
 
-def sfence_vma():
-    return 0x12000073
+def sfence_vma(rs1='zero', rs2='zero'):
+    """sfence.vma rs1, rs2 (x0, x0 by default: the whole-TLB form)."""
+    return 0x12000073 | (_reg(rs2) << 20) | (_reg(rs1) << 15)
 
 
 def nop():

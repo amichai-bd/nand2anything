@@ -18,8 +18,9 @@ ROOT = Path(__file__).resolve().parents[3]
 # Board selection: the configuration's top level is the DE10-Lite board; each
 # entry of its "boards" object overrides only the board facts (project, top,
 # device, settings, constraints, pins, I/O standards, clock wiring, reviewed
-# warnings) and swaps board-specific sources by "source_replacements". The
-# shared source closure and RAM requirements are written once.
+# warnings, and the fitted RAM requirements where the board's framebuffer
+# geometry differs) and swaps board-specific sources by "source_replacements".
+# The shared source closure is written once.
 BASE_BOARD = "de10_lite"
 BOARDS = (BASE_BOARD, "de2_115")
 DEFAULT_IO_STANDARD = "3.3-V LVTTL"
@@ -33,7 +34,8 @@ BOARD_DEFAULTS = {
     "io_standards": {"RESET_N": None},
 }
 BOARD_KEYS = {"project", "top", "family", "device", "settings", "constraints", "pins",
-              "reviewed_warnings", "source_replacements", "timeout_seconds", *BOARD_DEFAULTS}
+              "reviewed_warnings", "source_replacements", "ram_requirements",
+              "timeout_seconds", *BOARD_DEFAULTS}
 
 
 @contextmanager
@@ -383,6 +385,22 @@ def connectivity_warnings(report: str, config: dict) -> list[dict]:
             for row in observed]
 
 
+def reviewed_warnings(warnings: list[str], map_report: Path, config: dict) -> list[dict]:
+    """Require every Quartus warning line to be reviewed; return connectivity rows."""
+    connectivity = connectivity_warnings(map_report.read_text(encoding="latin-1"), config)
+    aggregate = "Warning (12241): 1 hierarchies have connectivity warnings - see the Connectivity Checks report folder"
+    aggregates = [line for line in warnings if line == aggregate]
+    if aggregates and (not connectivity or len(aggregates) != 1):
+        raise RuntimeError("missing or duplicate reviewed connectivity evidence")
+    if connectivity and not aggregates:
+        raise RuntimeError("connectivity warnings without their aggregate diagnostic")
+    unreviewed = [line for line in warnings if line != aggregate and not any(
+        re.fullmatch(pattern, line) for pattern in config.get("reviewed_warnings", []))]
+    if unreviewed:
+        raise RuntimeError("unreviewed Quartus warnings:\n" + "\n".join(unreviewed))
+    return connectivity
+
+
 def verify_reports(output: Path, config: dict) -> dict:
     reports = output / "output_files"
     project = config["project"]
@@ -462,18 +480,7 @@ def verify_reports(output: Path, config: dict) -> dict:
             line = line.strip()
             if re.match(r"(?:Critical )?Warning \(", line):
                 warnings.append(line)
-    connectivity = connectivity_warnings(
-        (reports / f"{project}.map.rpt").read_text(encoding="latin-1"), config)
-    aggregate = "Warning (12241): 1 hierarchies have connectivity warnings - see the Connectivity Checks report folder"
-    aggregates = [line for line in warnings if line == aggregate]
-    if aggregates and (not connectivity or len(aggregates) != 1):
-        raise RuntimeError("missing or duplicate reviewed connectivity evidence")
-    if connectivity and not aggregates:
-        raise RuntimeError("connectivity warnings without their aggregate diagnostic")
-    unreviewed = [line for line in warnings if line != aggregate and not any(
-        re.fullmatch(pattern, line) for pattern in config.get("reviewed_warnings", []))]
-    if unreviewed:
-        raise RuntimeError("unreviewed Quartus warnings:\n" + "\n".join(unreviewed))
+    connectivity = reviewed_warnings(warnings, reports / f"{project}.map.rpt", config)
     result = {"connectivity_warnings": connectivity, "minimum_slack_ns": min(float(entry[3]) for entry in entries), "clocks_ns": clocks,
               "timing": [{"corner": corner, "check": kind, "clock": clock, "slack_ns": float(slack)}
                          for corner, kind, clock, slack, _ in entries],
@@ -482,6 +489,33 @@ def verify_reports(output: Path, config: dict) -> dict:
               "sdram_timing": sdram,
               "resources": resources,
               "reviewed_warnings": sorted(set(warnings))}
+    (output / "evidence.json").write_text(json.dumps(result, indent=2) + "\n")
+    return result
+
+
+def verify_elaboration(output: Path, config: dict) -> dict:
+    """Gate analysis and elaboration alone: success status and reviewed warnings.
+
+    This is the fast front-end check (FPGA DV plan): it proves Quartus Std
+    accepts and elaborates the board closure, not that it fits or meets timing.
+    """
+    project = config["project"]
+    for name in ("map.summary", "map.rpt"):
+        report = output / "output_files" / f"{project}.{name}"
+        if not report.is_file() or report.is_symlink() or report.stat().st_size == 0:
+            raise RuntimeError(f"missing analysis and elaboration report: {name}")
+    summary = output / "output_files" / f"{project}.map.summary"
+    text = summary.read_text(encoding="latin-1")
+    if not re.search(r"^Analysis & Elaboration Status\s*:\s*Successful\b", text, re.M):
+        raise RuntimeError("analysis and elaboration did not succeed")
+    lines = [line.strip() for line in (output / "elaborate.log").read_text(encoding="latin-1").splitlines()]
+    errors = [line for line in lines if re.match(r"(?:Critical )?Error \(", line)]
+    if errors:
+        raise RuntimeError("Quartus elaboration errors:\n" + "\n".join(errors))
+    warnings = [line for line in lines if re.match(r"(?:Critical )?Warning \(", line)]
+    connectivity = reviewed_warnings(warnings, output / "output_files" / f"{project}.map.rpt", config)
+    result = {"board": config["board"], "top": config["top"], "stage": "analysis_and_elaboration",
+              "connectivity_warnings": connectivity, "reviewed_warnings": sorted(set(warnings))}
     (output / "evidence.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
 
@@ -532,18 +566,50 @@ def main(argv=None) -> int:
                         help=f"board whose top, pins and constraints to build (default {BASE_BOARD})")
     parser.add_argument("--quartus", help="quartus_sh executable (or QUARTUS_SH/PATH)")
     parser.add_argument("--plan", action="store_true", help="validate and show inputs without writing")
+    parser.add_argument("--elaborate-only", action="store_true",
+                        help="run only quartus_map --analysis_and_elaboration (fast RTL acceptance "
+                             "check; no fit, timing or image); exit 77 when Quartus is absent")
+    parser.add_argument("--output", type=Path,
+                        help="output directory below workdir (default workdir/quartus/<project>"
+                             "[-elaborate])")
     args = parser.parse_args(argv)
     try:
         config = load_config(ROOT, args.config, args.board)
-        output = ROOT / "workdir" / "quartus" / config["project"]
+        suffix = "-elaborate" if args.elaborate_only else ""
+        output = (args.output.resolve() if args.output else
+                  ROOT / "workdir" / "quartus" / (config["project"] + suffix))
+        confined(ROOT, output)
         print(f'{config["board"]} {config["top"]}: {config["device"]}, {config["clock_hz"]} Hz, '
               f'{len(config["sources"])} sources; timeout {config["timeout_seconds"]} s per invocation; '
-              f'output {output.relative_to(ROOT)}')
+              f'output {output.relative_to(ROOT)}' +
+              ("; analysis and elaboration only" if args.elaborate_only else ""))
         if args.plan:
             return 0
         executable = shutil.which(args.quartus or os.environ.get("QUARTUS_SH", "quartus_sh"))
+        if not executable and args.elaborate_only:
+            # An explicit skip, never a pass: no Quartus means no evidence.
+            print("SKIPPED: Quartus not found; pass --quartus or set QUARTUS_SH", file=sys.stderr)
+            return 77
         if not executable:
             raise ValueError("Quartus not found; pass --quartus or set QUARTUS_SH")
+        if args.elaborate_only:
+            with build_lock(ROOT, output):
+                if output.exists():
+                    shutil.rmtree(output)
+                stage(ROOT, output, config)
+                try:
+                    run([str(Path(executable).with_name("quartus_map")), config["project"],
+                         "--analysis_and_elaboration"], output, "elaborate.log", config["timeout_seconds"])
+                except RuntimeError as error:
+                    # Name the rejected constructs, not only the exit status.
+                    log = (output / "elaborate.log").read_text(encoding="latin-1").splitlines()
+                    raise RuntimeError("\n".join([str(error)] + [line.strip() for line in log if re.match(
+                        r"\s*(?:Critical )?Error \(", line)])) from error
+                result = verify_elaboration(output, config)
+            print(f'Quartus analysis and elaboration passed for {config["top"]}; '
+                  f'{len(result["reviewed_warnings"])} reviewed warnings; '
+                  f'evidence {output.relative_to(ROOT)}')
+            return 0
         with build_lock(ROOT, output):
             # No artifact from an earlier invocation can satisfy this run.
             confined(ROOT, output)

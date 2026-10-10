@@ -20,7 +20,7 @@ the production Quartus preparation rejects that DV manifest.
 The board DTS derives from the platform template/configuration with a 12.5 MHz
 timebase and UART clock-frequency 200000000 for prescale 1. The simulation
 recipe is unchanged. Failures return nonzero and do not claim artifact validity.
-`--display` explicitly adds the DE10-Lite `nand2linux,vga-text` node at the
+`--display` explicitly adds the board's `nand2linux,vga-text` node at the
 board-configured 16 KiB aperture. Only this projection selects
 `console=tty0 console=ttyS0,500000 earlycon=sbi`: kernel printk requests both
 the foreground VT and serial console, with ttyS0 last for `/dev/console`.
@@ -40,7 +40,7 @@ The [platform MAS](../../src/nand2linux/platform/MAS.md#n2l1-boundary) owns memo
 produces the N2L1 boot ROM directory the Quartus staging owner consumes:
 `boot_loader.elf`, `boot_loader.bin`, `n2l_boot_rom.hex`, `nand2linux.dtb` and
 `manifest.json` with exactly the producer contract `n2l_quartus.validate_cached`
-checks (`protocol` N2L1, the inputs declared in `cfg/de10_lite.json`
+checks (`protocol` N2L1, the inputs declared in `cfg/de2_115.json`
 `boot_manifest` with their sha256, the four outputs, `linker_sha256` of
 `render_linker(pinned_layout())`, `map_sha256`). Command shape equals the
 reviewed cached boot producer: two freestanding compiles

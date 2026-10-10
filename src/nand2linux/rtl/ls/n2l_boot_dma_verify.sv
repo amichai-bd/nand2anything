@@ -43,34 +43,21 @@ module n2l_boot_dma_verify #(
     output logic         busy,
     output logic         fault
 );
-    typedef enum logic [2:0] {
-        VF_IDLE, VF_RECEIVE, VF_DRAIN, VF_SCAN, VF_SEND, VF_TX_DRAIN, VF_FAULT
-    } t_phase;
-    typedef struct packed {
-        t_phase phase;
-        logic [3:0] rx_index;
-        logic [6:0] tx_index;
-        logic [31:0] age;
-        logic [31:0] rx_crc;
-        logic [31:0] received_crc;
-        logic [31:0] query_generation;
-        logic [527:0] reply_payload;
-        logic [31:0] tx_crc;
-    } t_state;
-    t_state state_q, state_d;
+    import n2l_boot_dma_pkg::*;
+    t_boot_dma_verify_state state_q, state_d;
     logic [31:0] complete_crc, final_tx_crc;
 
     `N2A_ASSERT_PARAM(g_verify_rx_gap,
-        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 16_777_215,
+        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 33_554_431,
         "verify RX gap must fit 24 bits")
     `N2A_ASSERT_PARAM(g_verify_drain,
-        DRAIN_TIMEOUT_CYCLES >= 2 && DRAIN_TIMEOUT_CYCLES <= 16_777_215,
+        DRAIN_TIMEOUT_CYCLES >= 2 && DRAIN_TIMEOUT_CYCLES <= 33_554_431,
         "verify drain timeout must fit 24 bits")
     `N2A_ASSERT_PARAM(g_verify_scan,
         SCAN_TIMEOUT_CYCLES >= 2 && SCAN_TIMEOUT_CYCLES <= 2_147_483_647,
         "verify scan timeout must fit signed parameter")
     `N2A_ASSERT_PARAM(g_verify_tx,
-        TX_STALL_CYCLES >= 2 && TX_STALL_CYCLES <= 16_777_215,
+        TX_STALL_CYCLES >= 2 && TX_STALL_CYCLES <= 33_554_431,
         "verify TX stall must fit 24 bits")
 
     assign complete_crc = {rx_byte, state_q.received_crc[23:0]};

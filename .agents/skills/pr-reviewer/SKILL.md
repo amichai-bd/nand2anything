@@ -132,7 +132,8 @@ report, and assign a different reviewer.
   a failing local regression), then merge per agent-flow step 6 or prompt the
   reviewer to re-run its merge gates.
 
-Close the session after its handoff is read and evidence is retained. Exit
+Close the session after its handoff is read and evidence is retained, within
+the [retained evidence budget](../../../wiki/bkm/bkm_devops.md#retained-evidence-budget). Exit
 Codex with a `/quit` prompt, confirm the pane foreground is the shell, then
 close only this tab and remove the review worktree:
 
@@ -154,10 +155,22 @@ must not silently redefine its destination. Distinguish targets, implemented
 checkpoints and exact simulation/native/physical evidence; neither source
 presence nor an upstream result establishes current physical acceptance.
 
-Use a detached review worktree when execution could alter files. Rerun the
-smallest validation set that proves the claims, including important negative or
-boundary behavior. Treat unexplained warnings, missing spec updates, hidden
-compatibility breaks, and non-reproducible evidence as findings.
+Review the diff and author-provided exact-head validation receipts, including coverage of important negative and boundary behavior. Do not execute or rerun tests, simulation, synthesis, performance runs, or other validation as a reviewer. If evidence is missing, stale, insufficient, or non-reproducible, request changes and require the author to run the appropriate checks. Treat unexplained warnings, missing spec updates, hidden compatibility breaks, and unsupported claims as findings. For a
+nand2linux PR under the
+[performance-history rule](../../../wiki/perf-history/README.md#the-rule-nand2linux-prs),
+a missing record or missing/failing author evidence from `n2l_perf.py validate-records --pr <N> --head
+<reviewed head>` is a finding. That check proves the record's measured source
+is an ancestor of the head, with only `wiki/perf-history/` changes after it.
+When the PR's acceptance cites a DE2-115 fit or board run, a record without
+the matching `quartus` or `board` section
+([fit and board numbers](../../../wiki/perf-history/README.md#fit-and-board-numbers)),
+or PR text whose numbers differ from it, is a finding.
+For a nand2doom PR that changes RTL or the Quartus source list, require the author to run and record the
+Quartus front-end check on both boards
+(`src/nand2doom/tools/quartus.py --board de10_lite|de2_115 --elaborate-only`,
+the `check:doom:quartus-elaborate:*` level1 entries). Verilator acceptance alone
+does not prove Quartus Std accepts the RTL; a failure is a finding, and a
+skip because Quartus is absent must be stated, not reported as a pass.
 
 Do not edit, commit to, or push the implementation branch. Report findings in
 severity order with paths and concrete reasoning. Finish with exactly one

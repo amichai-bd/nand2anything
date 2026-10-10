@@ -66,6 +66,19 @@ reports (missing, empty, zero paths, violations, negative/inconsistent margin,
 wrong corner, endpoint or launch/latch clock). Each must fail the report gate;
 correct real reports passing alone does not establish these checks.
 
+The elaboration-only check (`--elaborate-only`, see the
+[FPGA MAS](MAS.md#tool-compatibility-and-warnings)) runs Quartus analysis and
+elaboration on each board top. Builder tests check that it invokes only
+`quartus_map --analysis_and_elaboration` per board with the board timeout,
+in its own output below `workdir/`, and never the full report gate. Its gate
+accepts a successful summary with reviewed warnings and rejects error lines
+(including the two Quartus Std rejections of #271: a module-scope `if`
+without `generate`, and an elaboration `$error` inside a generate block), a
+failed status, unreviewed or truncation warnings, mismatched connectivity
+evidence and missing reports. Without Quartus it exits 77 with `SKIPPED`,
+never 0. Acceptance evidence for #271: both boards fail at `eecd1a6` with
+those errors and pass at `8eeb212`.
+
 The full Quartus command must produce map RAM summaries, fitter resources and
 pin report, all-corner STA summary, setup/hold paths, unconstrained paths,
 ignored constraints, and assembly artifacts. Record commands, tool version,

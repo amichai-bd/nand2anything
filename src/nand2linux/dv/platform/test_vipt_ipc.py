@@ -7,7 +7,9 @@ right behind each load or store, a multiply behind a load, AMOs, lr/sc,
 an MMIO store stream, translated (Sv32) hits, a D-TLB-thrashing loop over
 sixteen pages, and misaligned loads trapped and skipped. Each section is
 also checked for its result. The same test runs on any revision of the SoC,
-so the per-section cycles compare revisions directly (vipt-ipc.json).
+so the per-section cycles compare revisions directly (vipt-ipc.json). The
+JSON also carries per-section and total retired-instruction counts, so
+IPC = total_retired / total (#401).
 """
 import json
 from pathlib import Path
@@ -191,5 +193,9 @@ async def vipt_ipc(dut):
     traps = [r['trap_cause'] for r in records if r['trap']]
     assert traps.count(4) == 16, traps
     cycles = {name: by_pc[table[f'{name}_e']] - by_pc[table[f'{name}_b']] for name in SECTIONS}
-    Path('vipt-ipc.json').write_text(json.dumps(dict(cycles=cycles, total=by_pc[stop]), indent=2) + '\n')
+    index = {}
+    for position, record in enumerate(records):
+        index.setdefault(record['pc'], position)
+    retired = {name: index[table[f'{name}_e']] - index[table[f'{name}_b']] for name in SECTIONS}
+    Path('vipt-ipc.json').write_text(json.dumps(dict(cycles=cycles, total=by_pc[stop], retired=retired, total_retired=index[stop] + 1), indent=2) + '\n')
     dut._log.info('VIPT_IPC PASS cycles=%s total=%d', cycles, by_pc[stop])

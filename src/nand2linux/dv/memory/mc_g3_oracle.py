@@ -38,18 +38,57 @@ class Contract:
         self.overlaps = 0
         self.concurrent = 0
         self.concurrent_events = []
+        self.cursor = 0
+        self.last_write = False
+        self.full_forwards = 0
+
+    def rotation(self):
+        classes = ('write', 'fill', 'data', 'fetch')
+        return classes[self.cursor:] + classes[:self.cursor]
+
+    def choice_at(self, raw=None, idle=False, ready=False):
+        # The choice of an edge that may complete the operation in flight:
+        # the controller's capture point frees it for this edge's grant
+        if self.busy is not None and (raw is not None or (self.busy[0] == 'write' and (idle or ready))):
+            busy, self.busy = self.busy, None
+            try:
+                return self.choice()
+            finally:
+                self.busy = busy
+        return self.choice()
 
     def choice(self):
         if self.busy is not None:
             return None
         if self.held is not None:
             return self.held
-        if self.buffer and (len(self.buffer) >= 2 or not self.pending):
-            return ('write', self.buffer[0].address)
-        for channel in CHANNELS:
-            if channel in self.pending:
+        for channel in self.rotation():
+            if channel == 'write':
+                if self.buffer:
+                    return channel, self.buffer[0].address
+            elif channel in self.pending:
                 return channel, self.pending[channel][0]
         return None
+
+    def full_forward(self, was_busy):
+        # A forward needs no operation in flight at the start of the cycle,
+        # even one completing in it (one completion per cycle)
+        if was_busy or self.busy is not None or (self.held and self.held[0] != 'write'):
+            return None
+        # Only the next eligible read class may bypass the device.
+        for channel in self.rotation():
+            if channel in self.pending:
+                address = self.pending[channel][0]
+                for entry in self.buffer:
+                    if entry.address == address and entry.mask == 0xffff:
+                        return channel, address, entry.data
+                return None
+        return None
+
+    def service(self, owner):
+        kind = ('write', 'fill', 'data', 'fetch').index(owner)
+        self.cursor = 0 if kind == 0 and len(self.buffer) >= 2 and not self.last_write else (kind + 1) % 4
+        self.last_write = owner == 'write'
 
     def edge(self, cycle, *, reads=None, post=None, op=None, ready=False,
              raw=None, replies=None, idle=False, wr_ready=True):
@@ -74,7 +113,16 @@ class Contract:
                 self.forwarded += 1
             self.reply_due = (owner, address, raw, expected)
             del self.pending[owner]
+        # The controller's capture points: a read completes in its response
+        # cycle, a write once the controller is ready again (or idle), and
+        # the next grant may be presented in that same cycle
+        was_busy = self.busy is not None
+        if raw is not None or (was_busy and self.busy[0] == 'write' and (idle or ready)):
+            self.busy = None
         choice = self.choice()
+        forward = self.full_forward(was_busy)
+        if forward and choice[0] != 'write':
+            choice = None
         assert (op is not None) == (choice is not None), ('request presence', cycle, choice, op)
         accepted_write = False
         if op is not None:
@@ -84,6 +132,7 @@ class Contract:
                 wanted = self.buffer[0]
                 assert op.mask == wanted.mask and merge(0, op.data, op.mask) == merge(0, wanted.data, wanted.mask), ('posted payload', cycle)
             if ready:
+                self.service(owner)
                 self.accepts.append((cycle, owner, address))
                 self.busy = choice
                 self.held = None
@@ -92,9 +141,13 @@ class Contract:
                     accepted_write = True
             else:
                 self.held = choice
-        # Completion consumed at this edge releases the old operation only next cycle.
-        if raw is not None or (self.busy is not None and self.busy[0] == 'write' and idle and op is None):
-            self.busy = None
+        if forward and not accepted_write:
+            owner, address, data = forward
+            assert raw is None
+            self.service(owner)
+            self.reply_due = (owner, address, None, data)
+            del self.pending[owner]
+            self.full_forwards += 1
         for owner, address in reads.items():
             assert owner not in self.pending, ('duplicate admitted channel', cycle, owner)
             Operation(address)
@@ -129,6 +182,8 @@ class Contract:
                        buffered=[(p.address, p.data, p.mask) for p in self.buffer])
         self.cancelled.update(self.pending.keys())
         self.pending.clear(); self.buffer.clear(); self.held = None
+        self.cursor = 0
+        self.last_write = False
         self.memory.clear()  # No post-reset memory preservation assumption.
         return witness
 

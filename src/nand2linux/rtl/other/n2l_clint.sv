@@ -1,6 +1,8 @@
 // Core-local interruptor (CLINT): msip, mtimecmp, mtime
 //----------------------------------------------------------
-// 1. Count mtime once per SoC clock (timebase N2L_CLINT_TIMEBASE_HZ), or,
+// 1. Count mtime once every MTIME_DIVIDE SoC clocks (the timebase
+//    N2L_CLINT_TIMEBASE_HZ: 1 in simulation, 2 on the 25 MHz
+//    DE2-115, so the device tree's timebase-frequency is board-neutral), or,
 //    in golden-model compare runs (MTIME_SOURCE = CLINT_MTIME_SOURCE_RETIRE),
 //    by Spike's constants: +50 every 5000 retired steps.
 // 2. Hold the hart-0 msip and the 64-bit mtimecmp/mtime registers behind
@@ -23,7 +25,9 @@ module n2l_clint #(
     // Simulation-only mtime source selector (rv_pkg::CLINT_MTIME_SOURCE_*):
     // the clock-driven counter is the platform default; the retire-indexed
     // counter reproduces Spike's mtime for the trace compare
-    parameter int MTIME_SOURCE = n2l_pkg::CLINT_MTIME_SOURCE_CLOCK
+    parameter int MTIME_SOURCE = n2l_pkg::CLINT_MTIME_SOURCE_CLOCK,
+    // SoC clocks per clock-driven mtime tick: the SoC clock over the timebase
+    parameter int MTIME_DIVIDE = 1
 )
 (
     input  logic                         clk,
@@ -73,6 +77,10 @@ module n2l_clint #(
     logic [12:0]                next_retire_step;
     logic                       retire_tick;
     logic [63:0]                mtime_free_run;
+    // Clock-driven tick: SoC clocks since the last mtime increment
+    logic [7:0]                 mtime_prescale;
+    logic [7:0]                 next_mtime_prescale;
+    logic                       mtime_tick;
 
     // Core write first, host write second: a same-cycle collision lands in the
     // documented order (host after core), as in n2l_ram
@@ -99,10 +107,14 @@ module n2l_clint #(
     assign next_retire_step = !retire_valid_Q104H ? retire_step :
                               retire_tick         ? '0 : retire_step + 13'd1;
 
+    // One clock-driven tick every MTIME_DIVIDE clocks (every clock for 1)
+    assign mtime_tick          = mtime_prescale == 8'(MTIME_DIVIDE - 1);
+    assign next_mtime_prescale = mtime_tick ? 8'd0 : mtime_prescale + 8'd1;
+
     // Free-running value before this cycle's software write
     assign mtime_free_run = (MTIME_SOURCE == n2l_pkg::CLINT_MTIME_SOURCE_RETIRE) ?
                             (retire_tick ? mtime + n2l_pkg::CLINT_RETIRE_TICK_INCREMENT : mtime) :
-                            mtime + 64'd1;
+                            mtime + 64'(mtime_tick);
 
     always_comb begin
         next_msip      = msip;
@@ -167,6 +179,7 @@ module n2l_clint #(
     `N2A_DFF_RST_VAL(mtimecmp, next_mtimecmp, clk, rst, n2l_pkg::CLINT_MTIMECMP_RESET)
     `N2A_DFF_RST_VAL(mtime, next_mtime, clk, rst, n2l_pkg::CLINT_MTIME_RESET)
     `N2A_DFF_RST_VAL(retire_step, next_retire_step, clk, rst, RETIRE_STEP_RESET)
+    `N2A_DFF_RST_VAL(mtime_prescale, next_mtime_prescale, clk, rst, '0)
 
     // Q103H -> Q104H: the word answers next cycle, like the flat RAM
     logic [n2l_pkg::RV_XLEN-1:0] rd_word_Q104H_next;
@@ -205,10 +218,15 @@ module n2l_clint #(
 
     // The retire-indexed step counter stays below one Spike interleave, and a
     // clock-driven mtime that software did not write advances by exactly one
+    // on each tick (every MTIME_DIVIDE clocks) and holds otherwise
+    `N2A_ASSERT_PARAM(g_clint_mtime_divide, (MTIME_DIVIDE >= 1) && (MTIME_DIVIDE <= 256),
+                      "n2l_clint: MTIME_DIVIDE must be 1..256")
     `N2A_ASSERT_ERROR(clint_retire_step_in_range, clk, rst,
                  retire_step < 13'(n2l_pkg::CLINT_RETIRE_TICK_STEPS))
+    `N2A_ASSERT_ERROR(clint_mtime_prescale_in_range, clk, rst,
+                 mtime_prescale < 8'(MTIME_DIVIDE))
     `N2A_ASSERT_ERROR(clint_clock_mtime_counts_by_one, clk, rst,
                  ((MTIME_SOURCE == n2l_pkg::CLINT_MTIME_SOURCE_CLOCK) && $past(!rst && !mtime_write)) |->
-                     (mtime == $past(mtime) + 64'd1))
+                     (mtime == $past(mtime) + 64'($past(mtime_tick))))
 
 endmodule

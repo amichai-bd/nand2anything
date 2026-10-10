@@ -26,3 +26,16 @@ Verilator is the sole simulator. Quartus actions cover synthesis and FPGA
 artifacts, never simulation. Default timing configuration is 25 MHz. Provide
 focused unit tests for parsing, planning, and failure behavior before adding
 integration coverage. Avoid abstraction without a real project consumer.
+
+Prefer heavy Quartus synthesis, fitting and timing analysis on the WSL2
+desktop, following the [host BKM](../../../wiki/bkm/bkm_host.md#scope).
+Transfer the SOF and source/input/tool/timing/warning evidence to Omarchy for
+verified programming. Smaller simulations and useful Quartus builds there
+remain allowed; preserve an already progressing fit.
+
+Configured wall-clock bounds (`timeout_seconds`, Quartus board timeouts, outer
+`timeout` wrappers) are recommendations, not acceptance limits. A timeout
+message must say so and name the override; on an expiry during a progressing
+run, rerun with a larger bound (`build.py compile|test --timeout-seconds N`)
+and record the measured duration rather than stopping. See the
+[build SPEC](../../../wiki/tools/build/SPEC.md#wall-clock-bounds-are-recommendations).

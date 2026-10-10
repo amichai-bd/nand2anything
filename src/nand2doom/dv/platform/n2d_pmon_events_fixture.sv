@@ -6,6 +6,7 @@ module n2d_pmon_events_fixture (
     input  logic         reset_i,
     input  logic [2:0]   master_request_valid_i,
     input  logic [2:0]   master_request_write_i,
+    input  logic         data_request_prefetch_i,
     input  logic         memory_request_ready_i,
     input  logic         memory_response_valid_i,
     input  logic         memory_response_error_i,
@@ -24,6 +25,7 @@ module n2d_pmon_events_fixture (
     /* verilator lint_on UNUSEDSIGNAL */
 
     n2d_memory_arbiter u_arbiter (
+        .master_request_prefetch_i({1'b0, data_request_prefetch_i, 1'b0}),
         .clk_i, .reset_i,
         .master_request_valid_i,
         .master_request_ready_o,
@@ -50,9 +52,17 @@ module n2d_pmon_events_fixture (
         .instruction_hit_event_i(1'b0),
         .instruction_miss_event_i(1'b0),
         .data_hit_event_i(1'b0),
+        .data_prefetch_issue_event_i(1'b0),
+        .data_prefetch_useful_event_i(1'b0),
+        .data_prefetch_drop_event_i(1'b0),
+        .data_prefetch_deferred_event_i(1'b0),
+        .data_prefetch_cancel_event_i(1'b0),
+        .data_write_buffer_pending_i(1'b0),
+        .data_write_buffer_wait_i(1'b0),
         .data_miss_event_i(1'b0),
         .line_request_valid_i(master_request_valid_i),
         .line_request_ready_i(master_request_ready_o),
+        .line_request_prefetch_i(data_request_prefetch_i),
         .line_request_write_i(master_request_write_i),
         .line_response_valid_i(master_response_valid_o),
         .line_response_error_i(master_response_error),

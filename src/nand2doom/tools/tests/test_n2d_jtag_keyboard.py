@@ -13,12 +13,17 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "src/nand2doom/tools"))
 if str(ROOT) not in sys.path:
     sys.path.insert(1, str(ROOT))
+import n2d_jtag_device as resolver  # noqa: E402
 import n2d_jtag_keyboard as tool  # noqa: E402
 from n2d_control import ACTIONS  # noqa: E402
 from tools.jtag import n2a_jtag_keyboard as jtag  # noqa: E402
 from tools.jtag.tests.test_n2a_jtag_keyboard import Device  # noqa: E402
 
 CABLE = ["--cable", "USB-Blaster [1-1]", "--device", "@1: EP4CE115 (0x020F70DD)"]
+# quartus_stp names the same DE2-115 IDCODE differently on different installs.
+BANNER = "Info: *******************************************************************\nInfo: Running Quartus Prime Signal Tap\n"
+LISTING_EP4 = BANNER + "N2D_DEVICE @1: EP4CE115 (0x020F70DD)\nInfo: Quartus Prime Signal Tap was successful.\n"
+LISTING_10CL = BANNER + "N2D_DEVICE @1: 10CL120(Y|Z)/EP3C120/.. (0x020F70DD)\n"
 
 
 def decode(stream: bytes) -> list[int]:
@@ -61,9 +66,89 @@ class Fake:
         return self.peer
 
 
-def run(argv, fake=None, sleeps=None):
+def no_listing(cable, quartus_bin):
+    raise AssertionError("the device listing must not run")
+
+
+def listing(text, calls=None, rc=0):
+    """A resolve() bound to a fake quartus_stp runner returning `text`."""
+    def runner(argv, timeout):
+        if calls is not None:
+            calls.append(argv)
+        return rc, text
+    return lambda cable, quartus_bin: resolver.resolve(cable, quartus_bin, runner=runner)
+
+
+def run(argv, fake=None, sleeps=None, resolve=no_listing):
     args = tool.parser().parse_args(argv)
-    return tool.run(args, jtag=fake or Fake(), sleep=(sleeps.append if sleeps is not None else lambda s: None))
+    return tool.run(args, jtag=fake or Fake(), resolve=resolve,
+                    sleep=(sleeps.append if sleeps is not None else lambda s: None))
+
+
+class DeviceResolutionTests(unittest.TestCase):
+    def test_both_listing_forms_resolve_by_idcode(self):
+        for text, name in ((LISTING_EP4, "@1: EP4CE115 (0x020F70DD)"),
+                           (LISTING_10CL, "@1: 10CL120(Y|Z)/EP3C120/.. (0x020F70DD)")):
+            with self.subTest(name=name):
+                self.assertEqual(resolver.parse_devices(text), [name])
+                self.assertEqual(resolver.select_device(resolver.parse_devices(text)), name)
+        self.assertEqual(resolver.select_device(["@1: 10M50DA (0x031050DD)", "@2: x (0x020f70dd) "]),
+                         "@2: x (0x020f70dd) ")
+
+    def test_zero_or_ambiguous_matches_fail_closed(self):
+        for names in ([], ["@1: 10M50DA (0x031050DD)"], ["@1: EP4CE115"],
+                      ["@1: EP4CE115 (0x020F70DD)", "@2: 10CL120(Y|Z)/EP3C120/.. (0x020F70DD)"]):
+            with self.subTest(names=names), self.assertRaisesRegex(ValueError, "exactly one .*0x020F70DD"):
+                resolver.select_device(names)
+
+    def test_listing_runs_one_bounded_quartus_stp_script(self):
+        calls = []
+        def runner(argv, timeout):
+            calls.append((argv, timeout))
+            return 0, LISTING_10CL
+        self.assertEqual(resolver.resolve("USB-Blaster [1-1]", "/q/bin", runner=runner),
+                         "@1: 10CL120(Y|Z)/EP3C120/.. (0x020F70DD)")
+        self.assertEqual(calls, [(["/q/bin/quartus_stp", "-t", str(resolver.SCRIPT), "USB-Blaster [1-1]"],
+                                  resolver.LIST_TIMEOUT)])
+        self.assertTrue(resolver.SCRIPT.is_file())
+
+    def test_listing_failure_and_timeout_are_errors(self):
+        with self.assertRaisesRegex(RuntimeError, "exited 1: N2D_ERROR no such cable"):
+            resolver.list_devices("x", runner=lambda a, t: (1, "Info: banner\nN2D_ERROR no such cable\n"))
+        def slow(argv, timeout):
+            raise subprocess.TimeoutExpired(argv, timeout)
+        with self.assertRaisesRegex(RuntimeError, "timed out"):
+            resolver.list_devices("x", runner=slow)
+
+    def test_dry_run_shows_the_resolved_device_and_opens_no_transport(self):
+        fake, calls = Fake(), []
+        code, result = run(["--cable", "USB-Blaster [1-1]", "key", "Fire"], fake,
+                           resolve=listing(LISTING_10CL, calls))
+        self.assertEqual(code, 0)
+        self.assertEqual(result["jtag_device"], "@1: 10CL120(Y|Z)/EP3C120/.. (0x020F70DD)")
+        self.assertEqual(result["jtag_device_source"], "IDCODE 0x020F70DD")
+        self.assertIn("dry_run", result)
+        self.assertEqual((len(calls), fake.opened), (1, []))
+
+    def test_send_uses_the_resolved_device_and_override_skips_listing(self):
+        fake = Fake()
+        code, _ = run(["--cable", "USB-Blaster [1-1]", "--yes", "key", "Fire"], fake,
+                      resolve=listing(LISTING_10CL))
+        self.assertEqual(code, 0)
+        self.assertEqual(fake.opened[0]["jtag_device"], "@1: 10CL120(Y|Z)/EP3C120/.. (0x020F70DD)")
+        code, result = run([*CABLE, "--yes", "key", "Fire"], fake)   # no_listing: override wins
+        self.assertEqual((code, result["jtag_device_source"]), (0, "--device"))
+        self.assertEqual(fake.opened[1]["jtag_device"], "@1: EP4CE115 (0x020F70DD)")
+
+    def test_unresolvable_device_refuses_before_opening(self):
+        fake, err = Fake(), io.StringIO()
+        ambiguous = LISTING_EP4 + "N2D_DEVICE @2: EP4CE115 (0x020F70DD)\n"
+        for resolve in (listing(BANNER), listing(ambiguous), listing("Error: no cable", rc=3)):
+            with self.subTest(), redirect_stderr(err):
+                self.assertEqual(tool.main(["--cable", "USB-Blaster [1-1]", "--yes", "key", "Fire"],
+                                           jtag=fake, resolve=resolve), 2)
+        self.assertEqual(fake.opened, [])
+        self.assertIn("found 2", err.getvalue())
 
 
 class TranslationTests(unittest.TestCase):
@@ -131,7 +216,7 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run(["--yes", "key", "Fire"], fake)
         with self.assertRaises(ValueError):
-            run(["--cable", "USB-Blaster [1-1]", "key", "Fire"], fake)   # cable without device
+            run(["--device", "@1: EP4CE115 (0x020F70DD)", "key", "Fire"], fake)   # device without cable
         with self.assertRaises(ValueError):
             run([*CABLE, "--yes", "send", "0x0f0"], fake)
         with self.assertRaises(ValueError):

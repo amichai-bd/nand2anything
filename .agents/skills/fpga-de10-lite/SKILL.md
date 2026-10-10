@@ -23,8 +23,17 @@ Use Quartus for compile, timing, and programming artifacts. Do not use Questa.
 Verify reusable logic with Verilator and use structural checks to catch board
 wrapper mistakes early.
 
+Prefer heavy synthesis, fitting and timing analysis on the faster WSL2
+desktop. Follow the [host BKM](../../../wiki/bkm/bkm_host.md#scope) for the
+SOF, source/input/tool and timing/warning handoff; verify the received SOF
+hash on Omarchy before authorized programming. Omarchy may still run smaller
+simulations and useful Quartus builds. Preserve an already progressing fit.
+
 Before programming, confirm the exact DE10-Lite device, image, cable, pinout,
 voltage assumptions, and standing authorization. Serialize board use. Report
 synthesis, timing, programming, and observed behavior as distinct evidence.
+For a nand2linux PR, put the fit and board numbers in its performance-history
+record ([fit and board numbers](../../../wiki/perf-history/README.md#fit-and-board-numbers)),
+not in local files.
 Observe the board's LEDs, 7-segment displays, and VGA monitor through the
 [board webcam](../board-webcam/SKILL.md).

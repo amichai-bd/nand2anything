@@ -56,18 +56,31 @@ PICOLIBC_INCLUDE_TREE_SHA256 = (
 )
 # Firmware variants. Production keeps the real-time cycle clock. The
 # verification-only deterministic variant derives Doom time from retired
-# instructions (minstret) and pauses it across video waits, so frames and
-# their CRCs are identical on every microarchitecture.
+# instructions (minstret) and pauses it across video waits. This defines a
+# reproducible time policy, not a cross-architecture frame/state guarantee.
+# Render verification fixes one game tic per display and requires state witnesses.
+# Each variant has a default engine compiler profile (software/MAS.md, #75):
+# production and deterministic build the engine -O2 with engine-only LTO, the
+# measured speed winner; render verification stays -Os because LTO inlines
+# away the G_Ticker/D_Display call witnesses it needs.
 VARIANTS = {
     "production": {
         "defines": [],
         "time_source": "mmio_cycle_counter_0x20000008",
         "output": "workdir/software/n2d_doom",
+        "engine_opt": "O2", "engine_lto": True,
     },
     "deterministic": {
         "defines": ["-DN2D_DETERMINISTIC_TIME=1"],
         "time_source": "minstret_25000_per_ms_video_waits_paused",
         "output": "workdir/software/n2d_doom_deterministic",
+        "engine_opt": "O2", "engine_lto": True,
+    },
+    "render-verification": {
+        "defines": ["-DN2D_DETERMINISTIC_TIME=1", "-DN2D_VERIFY_SINGLETICS=1"],
+        "time_source": "minstret_25000_per_ms_video_waits_paused",
+        "output": "workdir/software/n2d_doom_render_verification",
+        "engine_opt": "Os", "engine_lto": False,
     },
 }
 UPSTREAM_WARNING_EXCEPTIONS = (
@@ -223,6 +236,407 @@ def _adapt_scene(text: str) -> str:
     return text
 
 
+# Doom draws straight into the back framebuffer bank (video/HAS.md); the
+# platform requests a bank swap at frame end and, before the next frame's first
+# screen access, waits for it and copies the displayed bank into the back bank.
+BACK_FRAMEBUFFER = "(pixel_t *)0x10000000u"
+ACQUIRE_DECLARATION = ("extern void N2D_FramebufferAcquire(void);\n"
+                       "extern void N2D_FramebufferAcquireFrom(int first_row);\n")
+DISPLAY_SEAM = ("    if (nodrawers)\n"
+                "    \treturn;                    // for comparative timing / profiling\n")
+WIPE_SEAM = "\twipestart = nowtime;\n"
+# Status-bar-only persistence (software/MAS.md): a full-width level view with
+# no wipe, resize, menu or automap redraws every row above viewheight, so only
+# the rows below it need the displayed image. Everything else copies it all.
+DISPLAY_ACQUIRE = (
+    "    // n2d: a full-width level view redraws rows [0, viewheight).\n"
+    "    N2D_FramebufferAcquireFrom(gamestate == GS_LEVEL && gamestate == wipegamestate\n"
+    "                               && gametic && !setsizeneeded && !automapactive\n"
+    "                               && !menuactive && scaledviewwidth == SCREENWIDTH\n"
+    "                               ? viewheight : 0);\n")
+WIPE_ACQUIRE = "\tN2D_FramebufferAcquire();\n"
+
+
+def _adapt_framebuffer_acquire(text: str) -> str:
+    """Acquire the back bank before D_Display and before each wipe step draws."""
+    # Upgrade a tree prepared before status-bar-only persistence.
+    if ACQUIRE_DECLARATION not in text:
+        text = text.replace("extern void N2D_FramebufferAcquire(void);\n",
+                            ACQUIRE_DECLARATION, 1)
+    text = text.replace(DISPLAY_SEAM + "    N2D_FramebufferAcquire();\n",
+                        DISPLAY_SEAM + DISPLAY_ACQUIRE)
+    if ACQUIRE_DECLARATION not in text:
+        seam = '#include "doomstat.h"\n'
+        if text.count(seam) != 1:
+            raise RuntimeError("pinned d_main.c declaration seam changed")
+        text = text.replace(seam, seam + ACQUIRE_DECLARATION, 1)
+    for seam, hook in ((DISPLAY_SEAM, DISPLAY_ACQUIRE), (WIPE_SEAM, WIPE_ACQUIRE)):
+        if seam + hook not in text:
+            if text.count(seam) != 1:
+                raise RuntimeError("pinned d_main.c framebuffer-acquire seam changed")
+            text = text.replace(seam, seam + hook, 1)
+    if (text.count(ACQUIRE_DECLARATION) != 1 or text.count(DISPLAY_ACQUIRE) != 1
+            or text.count("N2D_FramebufferAcquire();") != 1
+            or text.count("N2D_FramebufferAcquireFrom(") != 2):
+        raise RuntimeError("ambiguous framebuffer-acquire hooks")
+    return text
+
+
+def _adapt_direct_video(text: str) -> str:
+    """Point I_VideoBuffer at DG_ScreenBuffer and make I_FinishUpdate a swap."""
+    allocation = ("\tI_VideoBuffer = (byte*)Z_Malloc (SCREENWIDTH * SCREENHEIGHT, "
+                  "PU_STATIC, NULL);  // For DOOM to draw on\n")
+    direct = "\tI_VideoBuffer = (byte *)DG_ScreenBuffer;  // back framebuffer bank\n"
+    if direct not in text:
+        if text.count(allocation) != 1:
+            raise RuntimeError("pinned i_video.c screen allocation seam changed")
+        text = text.replace(allocation, direct, 1)
+    release = "\tZ_Free (I_VideoBuffer);\n"
+    if release in text:
+        if text.count(release) != 1:
+            raise RuntimeError("pinned i_video.c screen release seam changed")
+        text = text.replace(release, "", 1)
+    finish = ("void I_FinishUpdate (void)\n{\n"
+              "    /* The frame is already in the back framebuffer bank. */\n"
+              "\tDG_DrawFrame();\n}\n")
+    if finish not in text:
+        text, count = re.subn(
+            r"void I_FinishUpdate \(void\)\n\{.*?\n\tDG_DrawFrame\(\);\n\}\n",
+            lambda _: finish, text, count=1, flags=re.DOTALL)
+        if count != 1:
+            raise RuntimeError("pinned i_video.c finish-update seam changed")
+    return text
+
+
+# Register-resident drawers (software/MAS.md). Upstream reloads dc_source,
+# dc_colormap (ds_*) from globals after every byte store, which may alias them.
+# These bodies hold them in locals, consume the remainder first and unroll 4x.
+# Columns encode the original 23 relevant bits modulo32, shifted by nine;
+# every texture index and framebuffer byte stays identical.
+DRAW_LOOPS_MARKER = "/* n2d: register-resident drawer */"
+DRAW_COLUMN = DRAW_LOOPS_MARKER + """
+void R_DrawColumn (void)
+{
+    int count = dc_yh - dc_yl;
+    byte *dest;
+    const byte *source = dc_source;
+    const lighttable_t *colormap = dc_colormap;
+    unsigned int frac, fracstep;
+
+    if (count < 0)
+	return;
+#ifdef RANGECHECK
+    if ((unsigned)dc_x >= SCREENWIDTH || dc_yl < 0 || dc_yh >= SCREENHEIGHT)
+	I_Error ("R_DrawColumn: %i to %i at %i", dc_yl, dc_yh, dc_x);
+#endif
+    dest = ylookup[dc_yl] + columnofs[dc_x];
+    // Keep the 23 significant fixed-point bits modulo32, shifted by nine.
+    // Then frac >>25 is exactly the old (signed_frac >>16)&127 index.
+    fracstep = (unsigned int)dc_iscale << 9;
+    frac = ((unsigned int)dc_texturemid +
+            ((unsigned int)dc_yl - (unsigned int)centery) *
+            (unsigned int)dc_iscale) << 9;
+    count++;
+    int head = count & 3;
+    while (head-- > 0)
+    {
+	*dest = colormap[source[frac>>25]];
+	dest += SCREENWIDTH;
+	frac += fracstep;
+	count--;
+    }
+    while (count >= 4)
+    {
+	byte a = colormap[source[frac>>25]]; frac += fracstep;
+	byte b = colormap[source[frac>>25]]; frac += fracstep;
+	byte c = colormap[source[frac>>25]]; frac += fracstep;
+	byte d = colormap[source[frac>>25]]; frac += fracstep;
+	dest[0*SCREENWIDTH] = a;
+	dest[1*SCREENWIDTH] = b;
+	dest[2*SCREENWIDTH] = c;
+	dest[3*SCREENWIDTH] = d;
+	dest += 4*SCREENWIDTH;
+	count -= 4;
+    }
+
+}
+"""
+DRAW_SPAN = DRAW_LOOPS_MARKER + """
+void R_DrawSpan (void)
+{
+    unsigned int position, step;
+    byte *dest;
+    int count;
+    const byte *source = ds_source;
+    const lighttable_t *colormap = ds_colormap;
+
+#ifdef RANGECHECK
+    if (ds_x2 < ds_x1 || ds_x1<0 || ds_x2>=SCREENWIDTH || (unsigned)ds_y>SCREENHEIGHT)
+	I_Error( "R_DrawSpan: %i to %i at %i", ds_x1,ds_x2,ds_y);
+#endif
+    position = ((ds_xfrac << 10) & 0xffff0000) | ((ds_yfrac >> 6)  & 0x0000ffff);
+    step = ((ds_xstep << 10) & 0xffff0000) | ((ds_ystep >> 6)  & 0x0000ffff);
+    dest = ylookup[ds_y] + columnofs[ds_x1];
+    count = ds_x2 - ds_x1 + 1;
+    if (count <= 0) return;
+#define N2D_SPOT(p) ((((p) >> 4) & 0x0fc0) | ((p) >> 26))
+    int head = count & 3;
+    while (head-- > 0)
+    {
+	*dest++ = colormap[source[N2D_SPOT(position)]];
+	position += step;
+	count--;
+    }
+    while (count >= 4)
+    {
+	byte a = colormap[source[N2D_SPOT(position)]]; position += step;
+	byte b = colormap[source[N2D_SPOT(position)]]; position += step;
+	byte c = colormap[source[N2D_SPOT(position)]]; position += step;
+	byte d = colormap[source[N2D_SPOT(position)]]; position += step;
+	dest[0] = a;
+	dest[1] = b;
+	dest[2] = c;
+	dest[3] = d;
+	dest += 4;
+	count -= 4;
+    }
+
+#undef N2D_SPOT
+}
+"""
+# SHA-256 of each replaced upstream body (the first, active definition).
+DRAW_LOOPS_UPSTREAM = {
+    "R_DrawColumn": ("3ee968f69352aa98d7494dea3c98c221c8163c6a5d7a61fcb26485a1212db17c",
+                     DRAW_COLUMN),
+    "R_DrawSpan": ("0c88d10ccc7e9edf2f7b909148c6418ee4a2883ea13fda42b431741debaee95c",
+                   DRAW_SPAN),
+}
+
+
+def _adapt_draw_loops(text: str) -> str:
+    """Replace the active R_DrawColumn and R_DrawSpan with local-pointer bodies."""
+    if text.count(DRAW_LOOPS_MARKER) == 2 and DRAW_COLUMN in text and DRAW_SPAN in text:
+        return text
+    if DRAW_LOOPS_MARKER in text:
+        # Upgrade only the two exact maintained bodies from the previous port.
+        # A partially edited prepared tree still fails closed.
+        previous = {
+            "R_DrawColumn": "d825136c4e6f083fcc9df381a2862a0abba14502d31f08262f581e338bc4fe7e",
+            "R_DrawSpan": "666e64214f46cf2b2695688ece4561cdd1611991b013b3e3e137a96ad66629e1",
+        }
+        matches = {}
+        for name, digest in previous.items():
+            match = re.search(rf"^void {name} \(void\) *\n\{{ *\n.*?\n\}} *\n",
+                              text, flags=re.MULTILINE | re.DOTALL)
+            if (text.count(DRAW_LOOPS_MARKER) != 2 or match is None
+                    or hashlib.sha256(match.group().encode()).hexdigest() != digest
+                    or DRAW_LOOPS_MARKER + "\n" + match.group() not in text):
+                raise RuntimeError("partial or modified r_draw.c drawer rewrite")
+            matches[name] = match.group()
+        for name, (_, body) in DRAW_LOOPS_UPSTREAM.items():
+            text = text.replace(DRAW_LOOPS_MARKER + "\n" + matches[name], body, 1)
+        return text
+    for name, (digest, body) in DRAW_LOOPS_UPSTREAM.items():
+        # The first match is the active definition; later ones sit in #if 0.
+        match = re.search(rf"^void {name} \(void\) *\n\{{ *\n.*?\n\}} *\n",
+                          text, flags=re.MULTILINE | re.DOTALL)
+        if match is None or hashlib.sha256(match.group().encode()).hexdigest() != digest:
+            raise RuntimeError(f"pinned r_draw.c {name} seam changed")
+        text = text[:match.start()] + body + text[match.end():]
+    return text
+
+
+# Wall-loop locals: callbacks retain the original published globals at every
+# call boundary; stepping values are owned by r_segs.c throughout this call.
+WALL_LOOP_MARKER = "/* n2d: wall-loop locals */"
+WALL_LOOP_UPSTREAM_SHA256 = "3d89e7f4f777991af21da4dc842b4715b99848965916b6b6e13b2405fef0d767"
+WALL_LOOP_LOCALS = ("rw_x", "rw_scale", "topfrac", "bottomfrac")
+
+
+def _wall_loop_body(upstream: str) -> str:
+    names = WALL_LOOP_LOCALS
+    body = upstream
+    for name in names:
+        body = re.sub(rf"\b{name}\b", "n2d_" + name, body)
+    declarations = "".join(
+        f"    {'int' if name == 'rw_x' else 'fixed_t'} n2d_{name} = {name};\n"
+        for name in names)
+    body = body.replace("    angle_t", declarations + "    angle_t", 1)
+    body = body.replace("n2d_rw_x++)", "rw_x = ++n2d_rw_x)", 1)
+    end = "\tn2d_bottomfrac += bottomstep;"
+    assert body.count(end) == 1
+    body = body.replace(end, end + "\n\trw_scale = n2d_rw_scale;\n\ttopfrac = n2d_topfrac;\n\tbottomfrac = n2d_bottomfrac;")
+    return WALL_LOOP_MARKER + "\n" + body
+
+
+def _adapt_wall_loop(text: str) -> str:
+    """Replace only the pinned wall loop, preserving its public globals."""
+    pattern = r"^void R_RenderSegLoop \(void\)\n\{\n.*?\n\}\n"
+    match = re.search(pattern, text, flags=re.MULTILINE | re.DOTALL)
+    if match is None:
+        raise RuntimeError("pinned r_segs.c wall-loop seam changed")
+    source = match.group()
+    if WALL_LOOP_MARKER in text:
+        if (text.count(WALL_LOOP_MARKER) != 1
+                or WALL_LOOP_MARKER + "\n" + match.group() not in text):
+            raise RuntimeError("partial or modified r_segs.c wall-loop rewrite")
+        names = WALL_LOOP_LOCALS
+        # Reverse only the exact inserted declarations/publications; the final
+        # round trip below rejects a mixed, missing or modified prepared body.
+        for name in names:
+            declaration = (
+                f"    {'int' if name == 'rw_x' else 'fixed_t'} n2d_{name} = {name};\n")
+            source = source.replace(declaration, "", 1)
+        source = source.replace("rw_x = ++n2d_rw_x)", "n2d_rw_x++)", 1)
+        source = source.replace("\n\trw_scale = n2d_rw_scale;\n\ttopfrac = n2d_topfrac;\n\tbottomfrac = n2d_bottomfrac;", "", 1)
+        for name in names:
+            source = re.sub(rf"\bn2d_{name}\b", name, source)
+        if (hashlib.sha256(source.encode()).hexdigest() != WALL_LOOP_UPSTREAM_SHA256
+                or WALL_LOOP_MARKER + "\n" + match.group() != _wall_loop_body(source)):
+            raise RuntimeError("partial or modified r_segs.c wall-loop rewrite")
+        return text
+    if hashlib.sha256(source.encode()).hexdigest() != WALL_LOOP_UPSTREAM_SHA256:
+        raise RuntimeError("pinned r_segs.c wall-loop seam changed")
+    return text[:match.start()] + _wall_loop_body(source) + text[match.end():]
+
+
+# Lazy visplane fill (software/MAS.md). Upstream sets all 320 top[] bytes of
+# every new visplane to 0xff (unused). Only top[minx..maxx] is ever read, so
+# these bodies mark just the columns a plane gains when it is created or grows;
+# plane selection, ranges and every value read are unchanged.
+VISPLANES_MARKER = "/* n2d: lazy visplane fill */"
+FIND_PLANE = VISPLANES_MARKER + """
+visplane_t*
+R_FindPlane
+( fixed_t\theight,
+  int\t\tpicnum,
+  int\t\tlightlevel )
+{
+    visplane_t*\tcheck;
+
+    if (picnum == skyflatnum)
+    {
+\theight = 0;\t\t\t// all skys map together
+\tlightlevel = 0;
+    }
+
+    for (check=visplanes; check<lastvisplane; check++)
+    {
+\tif (height == check->height
+\t    && picnum == check->picnum
+\t    && lightlevel == check->lightlevel)
+\t    return check;
+    }
+
+    if (lastvisplane - visplanes == MAXVISPLANES)
+\tI_Error ("R_FindPlane: no more visplanes");
+
+    lastvisplane++;
+
+    check->height = height;
+    check->picnum = picnum;
+    check->lightlevel = lightlevel;
+    check->minx = SCREENWIDTH;
+    check->maxx = -1;
+    // No columns yet: R_CheckPlane marks them as the plane gains them.
+    return check;
+}
+"""
+CHECK_PLANE = VISPLANES_MARKER + """
+visplane_t*
+R_CheckPlane
+( visplane_t*\tpl,
+  int\t\tstart,
+  int\t\tstop )
+{
+    int\t\tintrl;
+    int\t\tintrh;
+    int\t\tunionl;
+    int\t\tunionh;
+    int\t\tx;
+
+    if (start < pl->minx)
+    {
+\tintrl = pl->minx;
+\tunionl = start;
+    }
+    else
+    {
+\tunionl = pl->minx;
+\tintrl = start;
+    }
+
+    if (stop > pl->maxx)
+    {
+\tintrh = pl->maxx;
+\tunionh = stop;
+    }
+    else
+    {
+\tunionh = pl->maxx;
+\tintrh = stop;
+    }
+
+    for (x=intrl ; x<= intrh ; x++)
+\tif (pl->top[x] != 0xff)
+\t    break;
+
+    if (x > intrh)
+    {
+\t// use the same one, marking only the columns it gains
+\tif (pl->minx > pl->maxx)
+\t    memset (pl->top+unionl, 0xff, unionh-unionl+1);
+\telse
+\t{
+\t    if (unionl < pl->minx)
+\t\tmemset (pl->top+unionl, 0xff, pl->minx-unionl);
+\t    if (unionh > pl->maxx)
+\t\tmemset (pl->top+pl->maxx+1, 0xff, unionh-pl->maxx);
+\t}
+\tpl->minx = unionl;
+\tpl->maxx = unionh;
+\treturn pl;
+    }
+
+    // make a new visplane
+    lastvisplane->height = pl->height;
+    lastvisplane->picnum = pl->picnum;
+    lastvisplane->lightlevel = pl->lightlevel;
+
+    pl = lastvisplane++;
+    pl->minx = start;
+    pl->maxx = stop;
+
+    memset (pl->top+start, 0xff, stop-start+1);
+
+    return pl;
+}
+"""
+# SHA-256 of each replaced upstream r_plane.c body.
+VISPLANES_UPSTREAM = {
+    "R_FindPlane": ("8aac6498a7a53a8d2bb50a9653ca66464472a8121c4543b7fffd517e26654dfe",
+                    FIND_PLANE),
+    "R_CheckPlane": ("993359464a8a32370b76ecfa239693b30d7c6fbb6d19071a725d4b92a1562303",
+                     CHECK_PLANE),
+}
+
+
+def _adapt_visplanes(text: str) -> str:
+    """Replace R_FindPlane and R_CheckPlane with lazily filling bodies."""
+    if text.count(VISPLANES_MARKER) == 2 and FIND_PLANE in text and CHECK_PLANE in text:
+        return text
+    if VISPLANES_MARKER in text:
+        raise RuntimeError("partial or modified r_plane.c visplane rewrite")
+    for name, (digest, body) in VISPLANES_UPSTREAM.items():
+        matches = list(re.finditer(rf"^visplane_t\*\n{name}\n\(.*?\n\}}\n",
+                                   text, flags=re.MULTILINE | re.DOTALL))
+        if (len(matches) != 1
+                or hashlib.sha256(matches[0].group().encode()).hexdigest() != digest):
+            raise RuntimeError(f"pinned r_plane.c {name} seam changed")
+        text = text[:matches[0].start()] + body + text[matches[0].end():]
+    return text
+
+
 def prepare(output: Path, repository: Path | None = None) -> dict[str, object]:
     repository = (Path(__file__).resolve().parents[3]
                   if repository is None else repository)
@@ -282,16 +696,22 @@ def prepare(output: Path, repository: Path | None = None) -> dict[str, object]:
         if needle not in text:
             raise RuntimeError("pinned i_video.c palette seam changed")
         text = text.replace(needle, replacement)
+    text = _adapt_direct_video(text)
     video.write_text(text, encoding="utf-8")
 
     generic = engine_dir / "doomgeneric.c"
     text = generic.read_text(encoding="utf-8")
-    old = "malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY * 4)"
-    new = "malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY * sizeof(pixel_t))"
+    new = f"DG_ScreenBuffer = {BACK_FRAMEBUFFER};"
     if new not in text:
-        if old not in text:
+        for old in ("DG_ScreenBuffer = malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY * 4);",
+                    "DG_ScreenBuffer = malloc(DOOMGENERIC_RESX * DOOMGENERIC_RESY"
+                    " * sizeof(pixel_t));"):
+            if text.count(old) == 1:
+                text = text.replace(old, new)
+                break
+        else:
             raise RuntimeError("pinned doomgeneric.c allocation seam changed")
-        generic.write_text(text.replace(old, new), encoding="utf-8")
+        generic.write_text(text, encoding="utf-8")
 
     game = engine_dir / "g_game.c"
     text = game.read_text(encoding="utf-8")
@@ -329,6 +749,7 @@ def prepare(output: Path, repository: Path | None = None) -> dict[str, object]:
     display = engine_dir / "d_main.c"
     text = display.read_text(encoding="utf-8")
     text = _adapt_scene(text)
+    text = _adapt_framebuffer_acquire(text)
     display.write_text(text, encoding="utf-8")
 
     misc = engine_dir / "m_misc.c"
@@ -389,6 +810,13 @@ void I_PrintBanner"""
         if count != 1:
             raise RuntimeError("pinned w_checksum.c single-player seam changed")
     checksum.write_text(text, encoding="utf-8")
+
+    draw = engine_dir / "r_draw.c"
+    draw.write_text(_adapt_draw_loops(draw.read_text(encoding="utf-8")), encoding="utf-8")
+    segs = engine_dir / "r_segs.c"
+    segs.write_text(_adapt_wall_loop(segs.read_text(encoding="utf-8")), encoding="utf-8")
+    plane = engine_dir / "r_plane.c"
+    plane.write_text(_adapt_visplanes(plane.read_text(encoding="utf-8")), encoding="utf-8")
 
     manifest = {
         "engine": {
@@ -466,7 +894,13 @@ def _extract_deb_data(package: Path, root: Path) -> None:
         if name.startswith("data.tar"):
             payload = archive[start:start + size]
             if name.endswith(".zst"):
-                from compression import zstd  # Python 3.14 standard library
+                try:
+                    from compression import zstd  # Python 3.14 standard library
+                except ModuleNotFoundError as error:
+                    raise RuntimeError(
+                        f"{name} needs Python 3.14 compression.zstd; run with "
+                        "Python 3.14 or pass --picolibc-prefix: "
+                        f"{package}") from error
                 payload = zstd.decompress(payload)
             elif name not in ("data.tar", "data.tar.gz", "data.tar.xz"):
                 raise RuntimeError(f"unsupported package data member {name}")
@@ -521,8 +955,18 @@ PLATFORM_SOURCES = ("w_file_stdc.c", "crt0.S", "fast_memory.c", "platform.c",
                     "syscalls.c", "clock.c", "capture.c")
 
 
+def variant_compiler_options(variant: str, engine_opt: str | None = None,
+                             engine_lto: bool | None = None) -> dict:
+    """The variant's default engine profile, with explicit overrides applied."""
+    if variant not in VARIANTS:
+        raise ValueError(f"unknown Doom firmware variant: {variant}")
+    return compiler_options(
+        VARIANTS[variant]["engine_opt"] if engine_opt is None else engine_opt,
+        VARIANTS[variant]["engine_lto"] if engine_lto is None else engine_lto)
+
+
 def compiler_options(engine_opt: str = "Os", engine_lto: bool = False) -> dict:
-    """An explicit engine-only experiment; local ABI objects retain -Os."""
+    """An engine-only profile; local ABI objects retain -Os and stay outside LTO."""
     if engine_opt not in ENGINE_OPT_LEVELS or type(engine_lto) is not bool:
         raise ValueError("invalid engine compiler options")
     engine = [f"-{engine_opt}"]
@@ -564,11 +1008,10 @@ def _compiler_flags(gcc: str, engine: Path, include: Path, output: Path,
 
 def build(output: Path, repository: Path,
           picolibc_override: Path | None,
-          variant: str = "production", *, engine_opt: str = "Os",
-          engine_lto: bool = False) -> dict[str, object]:
-    if variant not in VARIANTS:
-        raise ValueError(f"unknown Doom firmware variant: {variant}")
-    options = compiler_options(engine_opt, engine_lto)
+          variant: str = "production", *, engine_opt: str | None = None,
+          engine_lto: bool | None = None) -> dict[str, object]:
+    options = variant_compiler_options(variant, engine_opt, engine_lto)
+    engine_opt, engine_lto = options["engine_opt"], options["engine_lto"]
     defines = list(VARIANTS[variant]["defines"])
     output = _confined_output(repository, output)
     _validate_output_tree(output)
@@ -742,31 +1185,35 @@ def selected_variants(command: str, variant: str | None,
                 raise ValueError("--output requires a single --variant")
             return ["production"]
         return [variant or "production"]
-    return list(VARIANTS) if variant in (None, "all") else [variant]
+    if variant is None:
+        return ["production", "deterministic"]  # Preserve the ordinary default build.
+    return list(VARIANTS) if variant == "all" else [variant]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("prepare", "build"))
     parser.add_argument("--variant", choices=(*VARIANTS, "all"), default=None,
-                        help="firmware variant to build: all (default, each into "
-                             "its own output directory), or production when "
+                        help="firmware variant: default builds production and deterministic; "
+                             "all includes render-verification, or production when "
                              "--output is given; prepare uses one directory")
     parser.add_argument("--output",
                         help="output directory for one variant (default: "
                              "workdir/software/n2d_doom or n2d_doom_deterministic)")
     parser.add_argument("--picolibc-prefix")
-    parser.add_argument("--engine-opt", choices=ENGINE_OPT_LEVELS, default="Os",
-                        help="engine-only optimization experiment (default Os)")
-    parser.add_argument("--engine-lto", action="store_true",
-                        help="LTO only upstream engine objects; platform/capture remain native")
+    parser.add_argument("--engine-opt", choices=ENGINE_OPT_LEVELS, default=None,
+                        help="engine-only optimization level (default: the variant's, "
+                             "O2 for production/deterministic, Os for render-verification)")
+    parser.add_argument("--engine-lto", action=argparse.BooleanOptionalAction, default=None,
+                        help="LTO only upstream engine objects; platform/capture remain "
+                             "native (default: the variant's, on except render-verification)")
     parser.add_argument("--plan", action="store_true",
                         help="show selected recipe without downloads, compiler discovery or writes")
     args = parser.parse_args(argv)
     repository = Path(__file__).resolve().parents[3]
-    if args.command == "prepare" and (args.engine_opt != "Os" or args.engine_lto):
+    if args.command == "prepare" and (args.engine_opt is not None
+                                      or args.engine_lto is not None):
         parser.error("compiler options apply only to build")
-    options = compiler_options(args.engine_opt, args.engine_lto)
     try:
         variants = selected_variants(args.command, args.variant, args.output)
     except ValueError as error:
@@ -782,7 +1229,8 @@ def main(argv: list[str] | None = None) -> int:
             manifests[variant] = {"command": args.command, "variant": variant,
                                   "output": str(output.relative_to(repository)),
                                   "defines": list(VARIANTS[variant]["defines"]),
-                                  "compiler_options": options,
+                                  "compiler_options": variant_compiler_options(
+                                      variant, args.engine_opt, args.engine_lto),
                                   "engine_objects": list(ENGINE_OBJECTS),
                                   "platform_sources": list(PLATFORM_SOURCES),
                                   "identity_object": "capture_identity.o"}

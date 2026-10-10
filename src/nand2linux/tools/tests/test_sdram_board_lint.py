@@ -11,11 +11,11 @@ CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v'
 CONTROL_SHA = 'b36986694c98bddb2977148f33b4e29150ae81e74db0dd9ee1d7ef4fb815a739'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '087cce1082c241ddeb62a7ab2fded36f7b93ccc088fcdd6f2581314c448b5486', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'd681cde1a531eec632d6728d5a89ecd60542bd2fc1ca9a67236106decf1db4fc', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '8f9c181df532272e4d6d5b8c00c2d0425bbee0695fa5694791ecb312000b5d04', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': 'f49bf478fb3a7bbf69a862702f0b4a5b2d92013dfefc55f9ed37c31d47cf21be', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': '9de43b7b9d5a6f24541f8bc0681b33a8467d7abfbbf16fc3e80aa7c11a75652a', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '5bb18fa343866421f4a2c1b12938e6c41b043a34f5e577db586d38cf2e5cfcd2', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'd7006eb1890875bb0ac95e9298b7b9274a0ad4bb85bdc105590ee913a306cde9', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': '0b537bf45020322bc52566f6b839724271d2a971000131d01e4c4be815252e13', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': 'd2a61ce5b0ec05349995ebc49092c881bf816cd10cc0a88990edaffecdc76a61', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 BOOT_PINS = {
-    'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': '7b712d18002c12a56df4efa96efc2f0ff63f6bb3038db9ce0b3b458b7757ef03',
-    'src/nand2linux/dv/memory/n2l_boot_sdram_board_fixture.sv': '8ab80a31ea895fd2321892e90d28f332ecf98d2b1de91fb4630a5b7c87f800f1',
+    'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': 'b276c2e2ebf2e907b760728dc5efacdc4d6304ce1209362331a216e1d03c1cf1',
+    'src/nand2linux/dv/memory/n2l_boot_sdram_board_fixture.sv': '62e84a1e7b2e27befeca78e0d50f5d6fa50b2d9c9ef8b10b3b5c760ad9049cb3',
 }
 
 def check_control(text):
@@ -55,6 +55,8 @@ class BoardLintTests(unittest.TestCase):
 
     def test_exact_target_membership(self):
         targets = json.loads((ROOT / 'src/nand2linux/cfg/targets.json').read_text())['targets']
+        from src.nand2linux.tools.tests.test_sdram_fast_lint import check as check_fast, MANIFEST
+        check_fast(targets, lambda path:(ROOT/path).read_bytes(), json.loads(MANIFEST.read_text()))
         names = ['n2l_boot_sdram_board', 'n2l_boot_sdram_board_abort',
                  'n2l_boot_sdram_board_read_abort',
                  'n2l_sdram_board_capture', 'n2l_sdram_board_wrong_capture',
@@ -64,14 +66,22 @@ class BoardLintTests(unittest.TestCase):
                  'n2l_boot_dma_pin_full', 'n2l_boot_dma_pin_fault',
                  'n2l_boot_dma_pin_host', 'n2l_boot_dma_pin_bad_digest',
                  'n2l_boot_dma_pin_mutation', 'n2l_boot_dma_pin_scan_abort',
-                 'n2l_boot_dma_pin_cold_500k']
+                 'n2l_boot_dma_pin_cold_500k', 'n2l_boot_dma_pin_25mhz',
+                 'n2l_sdram_phase_capture_25mhz',
+                 'n2l_sdram_phase_in_phase_negative']
         warm_names = ['n2l_boot_dma_warm_rearm', 'n2l_boot_dma_warm_incomplete']
         terminal = 'n2l_boot_dma_pin_terminal'
         self.assertEqual([name for name, t in targets.items() if CONTROL in t.get('sources', [])],
-                         names[:10] + [terminal] + names[10:11] + warm_names + names[11:])
+                         names[:10] + [terminal] + names[10:11] + warm_names + names[11:] +
+                         ['n2l_sdram_fast_io', 'n2l_sdram_fast_crossing', 'n2l_boot_dma_fast_pin',
+                          'n2l_sdram_fast_capture_early', 'n2l_sdram_fast_capture_late',
+                          'n2l_sdram_fast_hold_negative',
+                          'n2l_sdram_crossing_response_error', 'n2l_sdram_crossing_hold_error',
+                          'n2l_sdram_crossing_stale_credit', 'n2l_sdram_crossing_held_view_error'])
         for name, count in zip(names[3:], (4, 5)):
             self.assertEqual(targets[name]['sources'], [CONTROL] + list(PINS)[:count])
         self.assertEqual(targets[names[0]]['sources'], [CONTROL, *list(PINS)[:2],
+            'src/nand2linux/rtl/ls/n2l_boot_types_pkg.sv',
             'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv', *list(PINS)[2:4],
             'src/nand2linux/dv/memory/n2l_boot_sdram_board_fixture.sv'])
         abort = dict(targets[names[0]],
@@ -86,6 +96,7 @@ class BoardLintTests(unittest.TestCase):
             'src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv',
             'src/common/rtl/n2a_sdp_ram_portable.sv',
             'src/nand2linux/rtl/ls/n2l_boot_dma_manifest_check.sv',
+            'src/nand2linux/rtl/ls/n2l_boot_types_pkg.sv',
             'src/nand2linux/rtl/ls/n2l_boot_dma_epoch.sv',
             'src/nand2linux/rtl/ls/n2l_boot_dma_manifest_rx.sv',
             'src/nand2linux/rtl/ls/n2l_boot_dma_dispatch.sv',
@@ -138,7 +149,7 @@ class BoardLintTests(unittest.TestCase):
     def test_only_prior_package_rules_plus_exact_halfword_width(self):
         old = ROOT / 'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v'
         self.assertEqual(hashlib.sha256(old.read_bytes()).hexdigest(),
-                         '2bcf4ec91aad79ca94c4632e0c25fb154b35aceb2d95f3ec9a9865cf42a543c8')
+                         'f099d8c031a8264d90bd7f28fbc191546e903e27381f5da39de07dca7cb86064')
         retained = [line for line in old.read_text().splitlines()
                     if line.startswith('lint_off') and '/dv/memory/' not in line]
         current = [line for line in (ROOT / CONTROL).read_text().splitlines() if line.startswith('lint_off')]

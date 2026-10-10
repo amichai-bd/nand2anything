@@ -100,7 +100,8 @@ module n2l_ps2_bus_dut #(
   t_mem_word_req hostwin_req_unused, mailbox_req_unused, host_hostwin_req_unused, host_mailbox_req_unused;
   logic unused_hostwin_arms;
   logic unused_pte_fault;
-  assign unused_hostwin_arms = ^{hostwin_req_unused, mailbox_req_unused, host_hostwin_req_unused, host_mailbox_req_unused};
+  logic [3:0] ram_read_byte_en_unused;
+  assign unused_hostwin_arms = ^{ram_read_byte_en_unused, hostwin_req_unused, mailbox_req_unused, host_hostwin_req_unused, host_mailbox_req_unused};
 
   n2l_bus u_n2l_bus (
     .clk                 (clk_i),
@@ -119,6 +120,7 @@ module n2l_ps2_bus_dut #(
     .ready_Q103H         (ready_Q103H_i),
     .mem_req_Q103H       (mem_req_Q103H),
     .mem_req_valid_Q103H (req_valid_Q103H_i),
+    .device_wait_Q103H   (1'b0),
     .ram_rd_word_Q105H   (RAM_WORD),
     .clint_rd_word_Q104H (CLINT_WORD),
     .plic_rd_word_Q104H  (plic_rd_word_Q104H),
@@ -129,6 +131,7 @@ module n2l_ps2_bus_dut #(
     .ps2_rd_error_Q104H  (ps2_rd_error_Q104H),
     .ps2_req_Q103H       (ps2_req_Q103H),
     .ram_req_Q103H       (ram_req_o),
+    .ram_read_byte_en_Q103H (ram_read_byte_en_unused),
     .clint_req_Q103H     (clint_req_o),
     .plic_req_Q103H      (plic_req_Q103H),
     .uart_req_Q103H      (uart_req_o),

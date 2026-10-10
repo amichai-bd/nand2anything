@@ -1,0 +1,42 @@
+{
+"schema_version":2,
+"project":"n2l",
+"provenance":"retroactive",
+"pr":{
+"number":224,
+"title":"n2l DE2-115 at 25 MHz: restore the 180-degree SDRAM device clock (PLL c1 20000 ps) and simulate the physical CL2 capture window",
+"url":"https://github.com/amichai-bd/nand2anything/pull/224"
+},
+"commits":{
+"measured":"9656c8f46fdd6260bc68742ebae710dd5a0210ef",
+"base":null,
+"merge":"1294fe8be79329482a0d13992c1ea315097ff44e"
+},
+"date":"2026-10-06",
+"perf_tldr":"Board and fit only: restores the 180-degree SDRAM device clock at 25 MHz; no Fast tier existed yet.",
+"tiers":[],
+"quartus":{
+"measured":"9656c8f46fdd6260bc68742ebae710dd5a0210ef",
+"board":"de2_115",
+"version":"Quartus Prime Lite 25.1",
+"le":null,
+"regs":null,
+"m9k":null,
+"memory_bits":null,
+"slack_ns":{
+"slow_1200mv_85c":4.579,
+"slow_1200mv_0c":7.637,
+"fast_1200mv_0c":9.8
+},
+"fmax_mhz":28.23,
+"new_warnings":null
+},
+"board":{
+"measured":"9656c8f46fdd6260bc68742ebae710dd5a0210ef",
+"sof_sha256":"164778999e190cb9fd6c655b88865dd63fab1ba87a66e86f61e83be7a4ff3cc2",
+"load_s":112.6,
+"boot_s":null,
+"donut_fps":1.74,
+"donut_ipc_milli":392
+}
+}

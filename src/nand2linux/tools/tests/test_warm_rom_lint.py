@@ -11,12 +11,12 @@ NAME = 'n2l_warm_rom_handshake'
 CONTROL = 'src/nand2linux/dv/reset/n2l_warm_rom_lint.v'
 # The control carries TIMESCALEMOD waivers for n2l_hostbridge_pkg, n2l_uart_mux, n2l_hostbridge
 # and n2l_hostwin (the shared host window, right after n2l_hostbridge.sv in the closure).
-CONTROL_SHA = 'cd7338931ca1a7a46afe1b846cd9a4e68fbfb130af22b851b3ef5b33dcdc0813'
+CONTROL_SHA = '8d1e48da7f59878904d19a863db6d1300d22453e5a006d521b646f78bee76dd0'
 # Inert consumer-port bindings preserve all 220 raw subjects (193 unique).
 # Only the loader fixture's unused retirement projection moves three lines.
 # The closure includes the three UART host bridge sources and, after n2l_soc.sv, the JTAG keyboard
 # sources (n2a_reset_sync.sv, n2a_jtag_keyboard.sv, n2l_jtag_soc_lint.v).
-CLOSURE_SHA = 'ff6caaab696075fec1b7c96e39191ad94d9a648a55a8d0500aa4d739060fbcf4'
+CLOSURE_SHA = '5cb6158782b86d7e934361d6d23126d51748e1f90312367c67fc0699c29a61e6'
 EXPECTED = {
   "kind": "cocotb",
   "description": "Warm software REQUEST to actual ROM restart and real PHY RX-error/active-TX reset; explicit board clock, CL2 model only",
@@ -58,6 +58,7 @@ EXPECTED = {
     "src/nand2linux/rtl/ls/n2l_icache.sv",
     "src/nand2linux/rtl/ls/n2l_dcache.sv",
     "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+    "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
     "src/nand2linux/rtl/ls/n2l_mem_ctrl.sv",
     "src/nand2linux/rtl/other/n2l_boot_rom.sv",
     "src/nand2linux/rtl/other/n2l_bus.sv",
@@ -69,6 +70,7 @@ EXPECTED = {
     "src/nand2linux/rtl/other/n2l_vga_sync_gen.sv",
     "src/nand2linux/rtl/other/n2l_vga_engine.sv",
     "src/nand2linux/rtl/other/n2l_vga.sv",
+    "src/nand2linux/rtl/other/n2l_ps2_pkg.sv",
     "src/nand2linux/rtl/other/n2l_ps2.sv",
     "src/nand2linux/rtl/other/n2l_warm_reset.sv",
     "src/nand2linux/rtl/other/n2l_uart_mux.sv",
@@ -88,7 +90,8 @@ EXPECTED = {
   "testcase": "warm_rom_handshake",
   "default_seed": 88,
   "max_cycles": 6000000,
-  "public_depth": 1
+  "public_depth": 1,
+  "timescale": "1ns/1ps"
 }
 
 
@@ -104,8 +107,8 @@ def check(targets, read):
     body = read(CONTROL)
     assert hashlib.sha256(body).hexdigest() == CONTROL_SHA
     rules = [shlex.split(line) for line in body.decode().splitlines() if line.startswith('lint_off')]
-    assert len(rules) == 398
-    assert len({tuple(r) for r in rules}) == 398
+    assert len(rules) == 270
+    assert len({tuple(r) for r in rules}) == 270
     for a, b in zip(rules[::2], rules[1::2]):
         assert len(a) == 7 and a[1::2] == ['-rule', '-file', '-match']
         assert a[4].startswith('src/') and b == a[:4] + ['*/' + a[4]] + a[5:]
@@ -149,7 +152,7 @@ class WarmRomLintTests(unittest.TestCase):
                         body.replace(b'SYNCASYNCNET', b'WIDTH'),
                         body.replace(b'n2l_warm_rom_fixture.u_loader.', b''),
                         body.replace(b'[112:35,33:0]', b'[112:0]'),
-                        body.replace(b'Timescale missing', b'*', 1),
+                        body.replace(b'Signal flopped', b'*', 1),  # TIMESCALEMOD pruned (#301)
                         body + b'lint_off -rule WIDTH\n',
                         b'\n'.join(body.splitlines()[:-1]) + b'\n'):
             with self.assertRaises(AssertionError):

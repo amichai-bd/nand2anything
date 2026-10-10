@@ -1,6 +1,9 @@
 // Product-only binding of the verified boot DMA engine to the SoC's existing
 // 16-byte SDRAM line leg. Test-only selectors are fixed here, not exported.
-module n2l_boot_dma_board (
+module n2l_boot_dma_board #(
+    // SoC clock over 12.5 MHz: the engine's wall-clock limits keep their time
+    parameter int CLK_SCALE = 1
+) (
     input  logic                                      clk,
     input  logic                                      rst,
     input  logic                                      rx_valid,
@@ -56,7 +59,7 @@ module n2l_boot_dma_board (
                    epoch_fault || dispatch_fault || status_fault ||
                    scan_fault || rx_fault || writer_fault || mux_fault;
 
-    n2l_boot_dma_engine u_engine (
+    n2l_boot_dma_engine #(.CLK_SCALE(CLK_SCALE)) u_engine (
         .clk(clk), .rst(rst),
         .rx_valid(rx_valid), .rx_byte(rx_byte), .rx_errors(rx_errors),
         .firmware_len(32'b0), .kernel_len(32'b0), .dtb_len(32'b0),

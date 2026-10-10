@@ -14,6 +14,7 @@ class EncoderTests(unittest.TestCase):
         self.assertEqual(rv.lui("a0", 0x80010), 0x80010537)
         self.assertEqual(rv.mret(), 0x30200073)
         self.assertEqual(rv.sfence_vma(), 0x12000073)
+        self.assertEqual(rv.sfence_vma('t0', 't1'), 0x12628073)  # sfence.vma t0, t1
         self.assertEqual(rv.lr_w("a0", "a1"), 0x1005A52F)
         self.assertEqual(rv.sc_w("a2", "a0", "a1"), 0x18A5A62F)
         self.assertEqual(rv.csrrw("x0", "satp", "a0"), 0x18051073)

@@ -19,6 +19,7 @@ module n2l_software_console_fixture (
     input  logic [4095:0] image_path,
     output logic        image_loaded,
     output int          image_words,
+    output logic [11:0] perf_events,
     output logic [63:0] cycles,
     output logic [63:0] retire_count,
     output logic        retire_valid,
@@ -48,8 +49,8 @@ module n2l_software_console_fixture (
     // Warm-reset passive phase witnesses: bit0 LR reservation, bit1 live walker,
     // bit2 queued MC writeback (not merely a write already issued on pins).
     // Acceptance snapshots use pre-NBA values.
-    output logic [2:0]  warm_live,
-    output logic [2:0]  warm_accept_live,
+    output logic [3:0]  warm_live,
+    output logic [3:0]  warm_accept_live,
     output int          warm_accept_count,
     output int          warm_accept_writes,
     output logic        warm_first_seen,
@@ -71,8 +72,9 @@ module n2l_software_console_fixture (
     output int          sdram_event_offset,
     // Read-only copies of the public SoC/device wires, for G2 burst witnesses.
     output logic [12:0] sdram_pin_address,
-    output logic [1:0] sdram_pin_bank, sdram_pin_mask,
-    output logic [15:0] sdram_pin_data,
+    output logic [1:0] sdram_pin_bank,
+    output logic [3:0] sdram_pin_mask,
+    output logic [31:0] sdram_pin_data,
     output logic [2:0] sdram_pin_command,
     output logic sdram_pin_clock, sdram_pin_cke, sdram_pin_cs_n
 );
@@ -99,6 +101,7 @@ module n2l_software_console_fixture (
         .image_path(image_path),
         .image_loaded(image_loaded),
         .image_words(image_words),
+        .perf_events(perf_events),
         .cycles(cycles),
         .retire_count(retire_count),
         .retire_valid(retire_valid),

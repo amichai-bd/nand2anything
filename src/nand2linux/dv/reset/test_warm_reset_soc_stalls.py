@@ -14,8 +14,7 @@ write drained by the model between the request and the reset (a dirty
 victim), for the UART program at least one byte-interface output before the
 request (no PHY is instantiated; physical shifter reset remains pending).
 The first retirement after functional reset is latched, not sampled later.
-The 25 MHz simulation profile only; the board profile bounds are
-covered at the engine level (n2l_sdram_warm_engine_board).
+The 25 MHz simulation profile only.
 
 The drain observer additionally checks actual pre-edge producer/MC handoff
 and independently counted exactly-once acceptance; no request is injected.
@@ -31,7 +30,7 @@ from src.nand2linux.dv.reset.stall_programs import PROGRAMS, RESET_PC
 from src.nand2linux.dv.reset.stall_observation import first_retire_check, request_when_live
 from src.nand2linux.dv.reset.drain_observation import DrainObserver
 from src.nand2linux.dv.reset.warm_reset_block_model import (
-    REQUEST_KEY, SIM_PROFILE, STATUS_BUSY_BIT, STATUS_FAULT_BIT, STATUS_READY_BIT, derive_bounds)
+    REQUEST_KEY, SIM_PROFILE, FAST_PROFILE, STATUS_BUSY_BIT, STATUS_FAULT_BIT, STATUS_READY_BIT, derive_bounds)
 
 CLOCK_NS = 40
 WARM_RESET_BASE = 0x2000_0100
@@ -56,7 +55,7 @@ async def warm_reset_stalls(dut):
     seed = int(os.environ.get("DV_SEED", "88"))
     limit = int(os.environ["DV_MAX_CYCLES"])
     startup = sdram_powerup_cycles() + STARTUP_MARGIN_CYCLES
-    bounds = derive_bounds(SIM_PROFILE)
+    bounds = derive_bounds(FAST_PROFILE if int(dut.sdram_fast_profile.value) else SIM_PROFILE)
     budget = cycle_budget(startup, bounds)
     dut._log.info("seed=%d startup=%d bounds=%s budget=%d max_cycles=%d programs=%s",
                   seed, startup, bounds, budget, limit, list(PROGRAMS))
@@ -70,12 +69,17 @@ async def warm_reset_stalls(dut):
 
     async def cke_monitor():
         nonlocal cke_low_seen
+        owned = False
         while True:
             await RisingEdge(dut.clk)
             await ReadOnly()
             drain.step(int(dut.warm_drain_sample.value),
                        int(dut.warm_drain_evictions.value), int(dut.warm_drain_posts.value))
-            if int(dut.rst.value) == 0 and int(dut.dram_cke_o.value) == 0:
+            if int(dut.rst.value):
+                owned = False
+            elif int(dut.dram_cke_o.value):
+                owned = True
+            elif owned:
                 cke_low_seen = True
 
     async def wait_for(signal, value, bound, what):

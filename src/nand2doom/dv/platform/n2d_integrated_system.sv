@@ -1,5 +1,10 @@
 `ifndef SYNTHESIS
-module n2d_integrated_system (
+module n2d_integrated_system #(
+    parameter bit FRAMEBUFFER_FULL_WIDTH = 1'b1,
+    // Each board's D-cache follows its framebuffer geometry: four-way with
+    // DE2-115 full width, two-way with DE10-Lite half width.
+    parameter int unsigned DCACHE_WAYS = FRAMEBUFFER_FULL_WIDTH ? 4 : 2
+) (
     input logic clk_i, input logic reset_i, input logic uart_rx_i,
     input logic sdram_force_error_i, input logic ps2_clk_i,
     input logic ps2_data_i, input logic preload_mode_i,
@@ -28,6 +33,8 @@ module n2d_integrated_system (
     output logic [15:0] framebuffer_write_address_o,
     output logic [31:0] framebuffer_write_data_o,
     output logic [3:0] framebuffer_write_strobe_o,
+    output logic framebuffer_front_bank_o,
+    output logic framebuffer_swap_pending_o,
     output logic instruction_hit_event_o, instruction_miss_event_o,
     output logic data_hit_event_o, data_miss_event_o,
     output logic debug_memory_request_valid_o, ps2_event_consumed_o,
@@ -37,6 +44,7 @@ module n2d_integrated_system (
     output logic vga_hsync_o, vga_vsync_o, frame_start_o, frame_end_o,
     output logic [31:0] frame_sequence_o
 );
+    logic [2:0] memory_request_prefetch;
     logic [2:0] memory_request_valid, memory_request_ready;
     logic [2:0] memory_request_write;
     logic [77:0] memory_request_address;
@@ -44,8 +52,10 @@ module n2d_integrated_system (
     logic [47:0] memory_request_byte_enable;
     logic [2:0] memory_response_valid, memory_response_error;
 
-    n2d_system u_system (.*,
+    n2d_system #(.FRAMEBUFFER_FULL_WIDTH(FRAMEBUFFER_FULL_WIDTH),
+                 .DCACHE_WAYS(DCACHE_WAYS)) u_system (.*,
         .memory_request_valid_o(memory_request_valid),
+        .memory_request_prefetch_o(memory_request_prefetch),
         .memory_request_ready_i(memory_request_ready),
         .memory_request_write_o(memory_request_write),
         .memory_request_address_o(memory_request_address),
@@ -58,6 +68,7 @@ module n2d_integrated_system (
     n2d_memory_fast_preload_subsystem u_memory (
         .clk_i, .reset_i,
         .master_request_valid_i(memory_request_valid),
+        .master_request_prefetch_i(memory_request_prefetch),
         .master_request_ready_o(memory_request_ready),
         .master_request_write_i(memory_request_write),
         .master_request_address_i(memory_request_address),

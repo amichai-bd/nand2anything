@@ -8,15 +8,51 @@ from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge
 
 from src.nand2doom.dv.memory.sdram_pin_model import (
-    MRS, NOP, PRECHARGE, REFRESH, SdramPinModel, join, split,
+    ACTIVE, MIN_EDGES, MODE_VALUE, MRS, NOP, PRECHARGE, READ, REFRESH, WRITE,
+    SdramPinModel, join, split,
 )
 
 
 MAX_CYCLES = int(os.environ.get("DV_MAX_CYCLES", "12000"))
 POISON = 0xD15A
 # Line service from acceptance edge to registered response (memory MAS).
-LATENCY = {("read", "closed"): 11, ("read", "hit"): 9, ("read", "miss"): 13,
-           ("write", "closed"): 10, ("write", "hit"): 8, ("write", "miss"): 12}
+LATENCY = {("read", "closed"): 10, ("read", "hit"): 9, ("read", "miss"): 11,
+           ("write", "closed"): 9, ("write", "hit"): 8, ("write", "miss"): 10}
+
+
+def check_model_rejects_violations() -> None:
+    """The pin model's datasheet minimums are oracles too: the shortest legal
+    spacing passes and one edge less fails, for each parameter the trimmed
+    controller now uses at its minimum (tRP, tRCD) or keeps at two clocks
+    (tRFC), plus the DQ turnaround and burst interruption."""
+    assert MIN_EDGES == {"tRCD": 1, "tRP": 1, "tRC": 2, "tRAS": 1, "tRRD": 1,
+                         "tWR": 1, "tRFC": 2, "tMRD": 1}, MIN_EDGES
+
+    def ready() -> SdramPinModel:
+        model = SdramPinModel()
+        model.edge(0, MRS, 0, MODE_VALUE)
+        return model
+
+    def expect(fail: str, steps) -> None:
+        model = ready()
+        try:
+            for now, cmd, bank, address, *extra in steps:
+                model.edge(now, cmd, bank, address, *extra)
+        except AssertionError as error:
+            assert fail in str(error), (fail, str(error))
+            return
+        raise AssertionError(f"pin model accepted a {fail}")
+
+    legal = ready()
+    for now, cmd, bank, address in ((10, ACTIVE, 0, 5), (11, READ, 0, 0), (19, NOP, 0, 0),
+                                    (20, PRECHARGE, 0, 0), (21, ACTIVE, 0, 6), (22, WRITE, 0, 0)):
+        legal.edge(now, cmd, bank, address, 0, 0, 1 if cmd == WRITE else 0)
+    # tRC (two clocks) is implied by one-clock tRAS plus tRP at 25 MHz.
+    expect("tRP violation", [(10, ACTIVE, 0, 5), (12, PRECHARGE, 0, 0), (12, ACTIVE, 0, 6)])
+    expect("tRCD violation", [(10, ACTIVE, 0, 5), (10, READ, 0, 0)])
+    expect("tRFC violation", [(10, REFRESH, 0, 0), (11, ACTIVE, 0, 5)])
+    expect("interrupts a read burst", [(10, ACTIVE, 0, 5), (11, READ, 0, 0), (15, PRECHARGE, 0, 0)])
+    expect("DQ turnaround violation", [(10, ACTIVE, 0, 5), (11, READ, 0, 0), (20, WRITE, 0, 0, 0, 0, 1)])
 
 
 def command(dut) -> tuple[int, int, int]:
@@ -28,6 +64,7 @@ async def sdram_pin_timing_contract(dut):
     seed = int(os.environ.get("DV_SEED", "31"))
     rng = random.Random(seed)
     cocotb.log.info("seed=%d max_cycles=%d", seed, MAX_CYCLES)
+    check_model_rejects_violations()
     cocotb.start_soon(Clock(dut.clk_i, 40, unit="ns").start())
     dut.reset_i.value = 1
     dut.request_valid_i.value = 0

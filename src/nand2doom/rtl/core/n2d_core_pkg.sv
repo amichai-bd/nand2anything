@@ -23,6 +23,28 @@ package n2d_core_pkg;
     localparam logic [31:0] INSN_ECALL  = 32'h0000_0073;
     localparam logic [31:0] INSN_EBREAK = 32'h0010_0073;
     localparam logic [31:0] INSN_MRET   = 32'h3020_0073;
+    // JALR x0, 0(x1): the function return the return-address stack predicts
+    localparam logic [31:0] INSN_RET    = 32'h0000_8067;
+    localparam logic [4:0]  REG_RA      = 5'd1;
+
+    // Fetch predictor sizes (core/MAS.md "Return-address stack" and
+    // "Fetch branch target buffer"); n2d_rv32im_core parameters default to
+    // these, and 0 removes either predictor.
+    localparam int RAS_DEPTH_DEFAULT = 8;
+    localparam int BTB_ENTRIES_DEFAULT = 256;
+    // Fetch BTB entry: one 36-bit word of one M9K. The partial tag is the PC
+    // bits above the index; the target is a word address in the 64 MiB
+    // SDRAM, where all code lives. Q101H and Q102H verify every prediction,
+    // so an alias or a stale entry costs a refetch, never correctness.
+    localparam int BTB_TAG_BITS = 8;
+    localparam int BTB_TARGET_BITS = 24;
+    typedef struct packed {
+        logic                       valid;
+        logic [1:0]                 counter;     // taken when counter[1]
+        logic                       is_return;   // predict from the RAS
+        logic [BTB_TAG_BITS-1:0]    tag;
+        logic [BTB_TARGET_BITS-1:0] target;      // target[25:2]
+    } t_btb_entry;
 
     localparam logic [6:0] FUNCT7_MULDIV = 7'b0000001;
 
@@ -45,14 +67,52 @@ package n2d_core_pkg;
         RUN_STATE_HALTED = 2'd2
     } t_run_state;
 
+    // PMON-only record of why fetch was flushed on the previous edge, so the
+    // refill clocks that follow are attributed to it (core/HAS.md
+    // "Performance monitor", IDs 83..86). It never feeds control.
+    typedef enum logic [1:0] {
+        FETCH_REFILL_NONE       = 2'd0,
+        FETCH_REFILL_PREDICT    = 2'd1,
+        FETCH_REFILL_MISPREDICT = 2'd2,
+        FETCH_REFILL_REDIRECT   = 2'd3
+    } t_fetch_refill;
+
     // Q101H instruction slot (the instruction-queue head or the bypassed
-    // fetch response) and the Q102H instruction register.
+    // fetch response) and the Q102H instruction register. predicted_taken
+    // records that fetch follows predicted_target after the slot: the fetch
+    // BTB's target accepted by Q101H (no refill clock), or a Q101H
+    // prediction that redirected fetch as the slot entered Q102H (a JAL's or
+    // backward branch's target, or a return's return-address-stack entry).
+    // Q102H redirects when the resolved direction differs or a predicted
+    // transfer resolves to a different target. In the queue, fetch_taken
+    // says fetch already continued at predicted_target; btb_hit and
+    // btb_counter are the BTB entry seen at fetch, for training in Q102H.
     typedef struct packed {
         logic        valid;
         logic [31:0] pc;
         logic [31:0] instruction;
         logic        fetch_error;
+        logic        fetch_taken;
+        logic        btb_hit;
+        logic [1:0]  btb_counter;
+        logic        predicted_taken;
+        logic [31:0] predicted_target;
     } t_fetch_slot;
+
+    // Sign-extended B- and J-format immediates, shared by the Q102H decode
+    // and the Q101H static branch predictor so both compute one target.
+    // Each format reads only its own instruction bits.
+    /* verilator lint_off UNUSEDSIGNAL */
+    function automatic logic [31:0] imm_b(input logic [31:0] instruction);
+        return {{19{instruction[31]}}, instruction[31], instruction[7],
+                instruction[30:25], instruction[11:8], 1'b0};
+    endfunction
+
+    function automatic logic [31:0] imm_j(input logic [31:0] instruction);
+        return {{11{instruction[31]}}, instruction[31], instruction[19:12],
+                instruction[20], instruction[30:21], 1'b0};
+    endfunction
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // Q102H decode of the instruction register. Base OP/OP-IMM legality comes
     // from n2d_rv32i_decode_alu in n2d_exe; every other class is decided here.
@@ -91,7 +151,8 @@ package n2d_core_pkg;
 
     // Q103H record: an instruction that left Q102H. A memory operation's
     // request was accepted on the Q102H-to-Q103H edge and its response is
-    // owed to this stage; a multiply's product forms in this stage.
+    // owed to this stage; a multiply's operands are registered in n2d_muldiv
+    // and its product is registered on the Q103H-to-Q104H edge.
     typedef struct packed {
         logic        valid;
         logic [31:0] pc;
@@ -114,7 +175,10 @@ package n2d_core_pkg;
     } t_q103;
 
     // Q104H/Q105H retirement record; field meanings follow the shared
-    // observation contract and every field without an effect is zero.
+    // observation contract and every field without an effect is zero. In
+    // the registered Q104H record a multiply's rd_write_data is zero; the
+    // core substitutes the n2d_muldiv product register before forwarding
+    // and before the record moves to Q105H.
     typedef struct packed {
         logic        valid;
         logic [63:0] order;
@@ -135,6 +199,7 @@ package n2d_core_pkg;
         logic [31:0] cause;
         logic [31:0] trap_value;
         logic        counted_at_commit;
+        logic        is_mul;           // Q104H: rd_write_data is the muldiv product
     } t_retire;
 
 endpackage

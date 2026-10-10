@@ -453,7 +453,7 @@ class RecoverTests(Base):
 
     def test_board_reload_confirms_every_board_step_even_with_yes(self):
         self.tui(mode='loader', connection='connected')
-        self.client.confirm_for = {'pipeline.program': [{'token': 'p1', 'sof': 'n2l_de10_lite.sof'}],
+        self.client.confirm_for = {'pipeline.program': [{'token': 'p1', 'sof': 'n2l_de2_115.sof'}],
                                    'console.command.dma-load': [{'token': 'd1', 'digest': 'abc'}]}
         payload = self.payloads()
         worker, asked, run = self.recover('board-reload', yes=True, board=True, payload_dir=payload)
@@ -1099,7 +1099,7 @@ class AgentTests(Base):
         self.assertTrue(Path(result['summary']).is_file())
         start = result['plan'][2]
         self.assertEqual(start[:3], ['herdr', 'agent', 'start'])
-        self.assertIn('claude-fable-5-1', start)
+        self.assertIn('claude-opus-5-5', start)
         self.assertIn('bin/n2l_doctor', result['plan'][3][4])
 
     def test_launch_runs_the_shared_plan_with_the_fake_run(self):

@@ -76,6 +76,38 @@ change, chosen per the
 guidance; this local evidence is the merge gate, not a hosted CI check.
 Generated output stays under that worktree's `workdir/`.
 
+A nand2linux PR whose diff changes anything the simulated SoC executes also
+commits a performance-history record of its measured source: the last commit
+without the record, after which only `wiki/perf-history/` files change. Run
+the Fast tier, `n2l_perf.py record` and `n2l_perf.py validate-records --pr <N>`.
+The
+[performance history](../../../wiki/perf-history/README.md#the-rule-nand2linux-prs)
+owns this rule and its single skip rule. A later push that changes anything
+else re-runs Fast and replaces the record. Review and regression still cover
+the exact PR head. A nand2linux PR accepted with a DE2-115 fit or board run
+also records those numbers in the record with `n2l_perf.py record-hw`, per
+[fit and board numbers](../../../wiki/perf-history/README.md#fit-and-board-numbers).
+
+A nand2linux performance study (an attribution split, an offline model or a
+design gate that ends in an owner decision) records its result in the wiki,
+not only in `workdir/` or issue comments:
+
+1. Write `wiki/src/nand2linux/perf/studies/<issue>.md`: the question, the
+   measured cause table, every option with its gain, including rejected
+   options and why, the decision, and links to the issue comments and PRs.
+   No raw logs.
+2. Add or update the owner's decision in the
+   [decision log](../../../wiki/src/nand2linux/perf/decisions.md), which owns
+   the entry format.
+3. Commit the study's small analysis model, if any, under
+   `src/nand2linux/tools/perf_models/` with a deterministic unit test on
+   synthetic input; never commit raw traces.
+
+Land these in the PR that delivers the decision, or in a documentation PR
+for a study without one, before that PR merges or the study issue closes.
+When a later PR measures a decided change, it adds the measured outcome to the
+decision entry.
+
 ## 4. Commit, push, and open a draft PR
 
 Review the diff and confirm only issue-owned changes are present. Commit with
@@ -92,11 +124,10 @@ diagnosed and retried only after its cause is known.
 
 The firstmate assigns a reviewer crewmate that did not author the change. Give
 it the [pr-reviewer procedure](../pr-reviewer/SKILL.md), issue, PR, exact head
-SHA, acceptance checklist, and validation commands. Under Herdr, launch it as
+SHA, acceptance checklist, and the author's validation commands and recorded results for evidence review (not execution). Under Herdr, launch it as
 a Codex session in a review tab and babysit it until the verdict lands, as
 that skill's firstmate part describes.
-The reviewer uses a detached review worktree when commands may write files,
-does not edit the author branch, and posts findings plus exactly one verdict
+The reviewer audits code, coverage rationale and author evidence without executing or rerunning tests. It does not edit the author branch, and posts findings plus exactly one verdict
 as a PR comment (`gh pr comment <number> --repo amichai-bd/nand2anything
 --body-file <file>`) that names the reviewed head SHA:
 
@@ -131,7 +162,7 @@ gh pr view <number> --repo amichai-bd/nand2anything \
 - the latest reviewer comment is `REVIEW-VERDICT: APPROVE` for the current
   `headRefOid`;
 - the PR records the author's local regression commands and results at the
-  current head, the reviewer reran proportionate checks at that head, and
+  current head, the reviewer audited that evidence without rerunning tests, and
   there are no new failures relative to the base commit, per
   [regression evidence](../../../wiki/bkm/bkm_devops.md#regression-evidence)
   (there is no hosted CI, so `gh pr checks` normally reports no checks);
@@ -174,7 +205,9 @@ commit message alone is not content proof.
 Summarize needed commands/results, review verdict, integration proof, and
 limitations in the PR or issue outside every worktree being
 removed. Preserve any artifacts still needed for review, recovery, or unfinished
-work at an identified retained location. A pointer to a log about to be deleted
+work at an identified retained location, within the
+[retained evidence budget](../../../wiki/bkm/bkm_devops.md#retained-evidence-budget)
+(summaries, not logs or run directories). A pointer to a log about to be deleted
 is not retained evidence.
 
 Inventory exact author/reviewer worktrees, branches, and obsolete generated

@@ -25,7 +25,8 @@ python3 src/nand2doom/tools/n2d_play.py --port PORT --skip-load --controls termi
 | `--skip-load` | Ping only and reconnect controls to a running game; implies `--skip-program`. |
 | `--force-full` | Load every segment; no stored-digest skip. |
 | `--controls` | `auto` (Tk window, terminal when Tk is missing), `gui`, `terminal`, or `none` (print the controls command). |
-| `--transport` | Controls over `uart` (default) or `jtag`; `--jtag-device` overrides the quartus_stp device name. |
+| `--transport` | Controls over `uart` (default) or `jtag`. |
+| `--jtag-device` | Exact quartus_stp device name for JTAG controls; default: resolved by the board IDCODE at the board check. |
 | `--timeout`, `--budget` | UART transaction seconds (0.01..1) and whole-load seconds (default 900). |
 | `--plan`, `--dry-run` | Print the steps, inputs and modelled wire times; open nothing. |
 
@@ -42,7 +43,11 @@ or tool failure exits 3, a refusal for a busy device 4, an interrupt 130.
    are checked only when this run programs or uses JTAG controls.
 2. **Board check.** One `jtagconfig` run (20 s bound) must list exactly one
    cable whose chain is exactly the board IDCODE. Skipped with
-   `--skip-program` and UART controls.
+   `--skip-program` and UART controls. With JTAG controls and no
+   `--jtag-device`, the quartus_stp device name is then
+   [resolved by IDCODE](../n2d-jtag-keyboard/SPEC.md#device-resolution) on
+   that cable; zero or several matches stop the run before programming. The
+   step detail prints the device name used.
 3. **Program.** `quartus_pgm -c CABLE -m jtag -o p;SOF@1` (180 s bound) must
    exit 0 and report the programmer successful. Programming resets the
    design; SDRAM contents are not preserved.
@@ -116,8 +121,11 @@ corruption stopping halted, and Ctrl-C ending the session without reset-PC or
 Resume. Flow tests use fake `jtagconfig`/`quartus_pgm` runners and openers for
 the exact programmer command, step order, refusal without running tools,
 `--skip-load` and `--skip-program`, programmer failure before the UART, and the
-controls argument vector. A fake `/proc` tree checks holder detection. The
-plan test proves no opener or runner is called.
+controls argument vector with the resolved JTAG device, the `--jtag-device`
+override skipping the listing, and an unresolved device stopping before
+programming. A fake `/proc` tree checks holder detection. The plan test proves
+no opener or runner is called; with JTAG controls the plan prints the pending
+IDCODE resolution or the override instead of a name.
 
 ```text
 python3 -B -m unittest discover -s src/nand2doom/tools/tests -p test_n2d_play.py -v

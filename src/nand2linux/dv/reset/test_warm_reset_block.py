@@ -510,12 +510,12 @@ class ComposedSemanticsTests(unittest.TestCase):
                                                          engine_ready=True), core=request_access())["accepted"])
 
     def test_bound_derivation_for_both_profiles(self):
-        # v5 §1-2 estimates: 37 operations x 19 cycles, drain 731 (sim) / 763 (board)
-        expected_fixed = {id(SIM_PROFILE): 731, id(BOARD_PROFILE): 763}
+        # v5 §1-2 estimates: 50 operations x 19 cycles, drain 986 (sim) / 1030 (board)
+        expected_fixed = {id(SIM_PROFILE): 986, id(BOARD_PROFILE): 1030}
         for profile in (SIM_PROFILE, BOARD_PROFILE):
             b = derive_bounds(profile)
             with self.subTest(profile=profile):
-                self.assertEqual((b["n_read"], b["n_write"], b["t_op"], b["t_ops"]), (20, 17, 19, 703))
+                self.assertEqual((b["n_read"], b["n_write"], b["t_op"], b["t_ops"]), (29, 21, 19, 950))
                 fixed = drain_fixed_point(b["t_ops"], b["t_refresh"], profile.refresh_interval, profile.refresh_deadline)
                 self.assertEqual(fixed, expected_fixed[id(profile)])
                 # the closed-form post-fixed bound dominates the exact fixed point
@@ -527,11 +527,17 @@ class ComposedSemanticsTests(unittest.TestCase):
                 self.assertGreaterEqual(b["reinit_bound"], b["reset_pulse"])
                 # the derived bounds elaborate the block model
                 WarmResetBlock(**{k: b[k] for k in ("quiesce_bound", "safe_bound", "reset_pulse", "reinit_bound", "ready_bound")})
-        self.assertEqual(derive_bounds(SIM_PROFILE)["t_drain"], 735)
-        self.assertEqual(derive_bounds(BOARD_PROFILE)["t_drain"], 767)
+        self.assertEqual(derive_bounds(SIM_PROFILE)["t_drain"], 990)
+        self.assertEqual(derive_bounds(BOARD_PROFILE)["t_drain"], 1034)
+        # One read capture (CL - 1) for simulation and boards: equal read terms
+        self.assertEqual(SIM_PROFILE.read_capture, BOARD_PROFILE.read_capture)
+        self.assertEqual(derive_bounds(SIM_PROFILE)["t_read"], 16)
+        self.assertEqual(derive_bounds(BOARD_PROFILE)["t_read"], 16)
         # Release readiness covers one tag sweep of the configured set count
         self.assertEqual(derive_bounds(SIM_PROFILE)["ready_bound"], 2 * (256 + 8))
-        self.assertEqual(derive_bounds(SIM_PROFILE, cache_num_set=64)["ready_bound"], 2 * (64 + 8))
+        self.assertEqual(derive_bounds(SIM_PROFILE, dcache_num_set=64)["ready_bound"], 2 * (64 + 8))
+        # Only the D side sweeps; the I-side geometry (its flop valid bits clear
+        # in one cycle) does not bound readiness
 
 
 if __name__ == "__main__":

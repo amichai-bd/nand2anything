@@ -28,35 +28,16 @@ module n2l_boot_dma_manifest_rx #(
     output logic [31:0]  dtb_ptr,
     output logic         fault
 );
-    typedef struct packed {
-        logic         receiving;
-        logic [6:0]   index;
-        logic [23:0]  gap_cycles;
-        logic [31:0]  crc_state;
-        logic [31:0]  received_crc;
-        logic [7:0]   version;
-        logic [31:0]  firmware_addr;
-        logic [31:0]  firmware_len;
-        logic [127:0] firmware_crc;
-        logic [31:0]  kernel_addr;
-        logic [31:0]  kernel_len;
-        logic [127:0] kernel_crc;
-        logic [31:0]  dtb_addr;
-        logic [31:0]  dtb_len;
-        logic [127:0] dtb_crc;
-        logic [31:0]  entry_addr;
-        logic [31:0]  dtb_ptr;
-        logic         fault;
-    } t_state;
+    import n2l_boot_dma_pkg::*;
 
-    t_state state_q, state_d;
+    t_boot_dma_manifest_rx_state state_q, state_d;
     logic last_byte;
     logic frame_good;
     logic [31:0] complete_crc;
 
     `N2A_ASSERT_PARAM(g_manifest_gap,
-        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 16_777_215,
-        "boot manifest gap timeout must fit 24 bits")
+        RX_GAP_CYCLES >= 2 && RX_GAP_CYCLES <= 33_554_431,
+        "boot manifest gap timeout must fit 25 bits")
 
     assign ready = !rst && !state_q.receiving && !state_q.fault &&
                    rx_errors == 16'b0;
@@ -95,11 +76,11 @@ module n2l_boot_dma_manifest_rx #(
                 32'hffffffff, 8'h4d);
         end else if (state_q.receiving && !state_d.fault) begin
             if (!rx_valid) begin
-                if (state_q.gap_cycles >= 24'(RX_GAP_CYCLES - 1))
+                if (state_q.gap_cycles >= 25'(RX_GAP_CYCLES - 1))
                     state_d.fault = 1'b1;
-                else state_d.gap_cycles = state_q.gap_cycles + 24'd1;
+                else state_d.gap_cycles = state_q.gap_cycles + 25'd1;
             end else begin
-                state_d.gap_cycles = 24'b0;
+                state_d.gap_cycles = 25'b0;
                 if (state_q.index <= 7'd81)
                     state_d.crc_state = n2l_boot_dma_pkg::crc32_byte(
                         state_q.crc_state, rx_byte);

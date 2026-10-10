@@ -2,9 +2,13 @@ from pathlib import Path
 import contextlib
 import io
 import json
+import lzma
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
@@ -13,6 +17,263 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT))
 from src.nand2doom.tools import n2d_doom  # noqa: E402
+
+
+def _ar_member(name: str, payload: bytes) -> bytes:
+    header = (f"{name:<16}{0:<12}{0:<6}{0:<6}{100644:<8}"
+              f"{len(payload):<10}").encode("ascii") + b"`\n"
+    return header + payload + (b"\n" if len(payload) & 1 else b"")
+
+
+def _tarball(entries: dict[str, bytes]) -> bytes:
+    stream = io.BytesIO()
+    with tarfile.open(fileobj=stream, mode="w") as archive:
+        for name, data in entries.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
+    return stream.getvalue()
+
+
+def _upstream_source(test: unittest.TestCase, name: str) -> str:
+    """A pinned upstream engine file, read from the vendored engine archive."""
+    archive = n2d_doom.VENDORED_DOWNLOADS / f"doomgeneric-{n2d_doom.ENGINE_REVISION}.tar.gz"
+    if not archive.is_file() or n2d_doom._sha256(archive) != n2d_doom.ENGINE_SHA256:
+        test.skipTest("vendored engine archive absent (git lfs pull)")
+    with tarfile.open(archive, "r:gz") as engine:
+        member = f"doomgeneric-{n2d_doom.ENGINE_REVISION}/doomgeneric/{name}"
+        return engine.extractfile(member).read().decode("utf-8")
+
+
+def _upstream_r_draw(test: unittest.TestCase) -> str:
+    return _upstream_source(test, "r_draw.c")
+
+
+# Host harness: random columns and spans through the upstream and rewritten
+# drawers into two screens, which must stay byte-identical.
+DRAW_HARNESS_PRELUDE = """#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+typedef unsigned char byte;
+typedef int fixed_t;
+typedef byte lighttable_t;
+#define RANGECHECK
+#define FRACBITS 16
+#define SCREENWIDTH 320
+#define SCREENHEIGHT 200
+static void I_Error(const char *format, ...) { (void)format; }
+static byte *ylookup[SCREENHEIGHT];
+static int columnofs[SCREENWIDTH];
+static int centery;
+static lighttable_t *dc_colormap, *ds_colormap;
+static int dc_x, dc_yl, dc_yh, ds_y, ds_x1, ds_x2;
+static fixed_t dc_iscale, dc_texturemid, ds_xfrac, ds_yfrac, ds_xstep, ds_ystep;
+static byte *dc_source, *ds_source;
+"""
+DRAW_HARNESS_MAIN = """
+static uint32_t state = 163u;
+static uint32_t next(void) {
+    state ^= state << 13; state ^= state >> 17; state ^= state << 5; return state;
+}
+static byte screens[2][SCREENWIDTH * SCREENHEIGHT];
+static void target(int which) {
+    for (int y = 0; y < SCREENHEIGHT; y++) ylookup[y] = screens[which] + y * SCREENWIDTH;
+}
+int main(void) {
+    static byte colormap[256], texture[256], flat[4096];
+    int columns = 0, spans = 0;
+    for (int x = 0; x < SCREENWIDTH; x++) columnofs[x] = x;
+    for (int i = 0; i < 256; i++) colormap[i] = (byte)next();
+    for (int i = 0; i < 256; i++) texture[i] = (byte)next();
+    for (int i = 0; i < 4096; i++) flat[i] = (byte)next();
+    for (int i = 0; i < (int)sizeof screens[0]; i++) screens[0][i] = screens[1][i] = (byte)next();
+    dc_colormap = ds_colormap = colormap;
+    for (int round = 0; round < 20000; round++) {
+        dc_x = next() % SCREENWIDTH;
+        dc_yl = next() % SCREENHEIGHT;
+        dc_yh = dc_yl - 1 + (int)(next() % (SCREENHEIGHT - dc_yl + 1));
+        dc_iscale = (fixed_t)next() >> (next() % 16);
+        dc_texturemid = (fixed_t)next();
+        centery = next() % SCREENHEIGHT;
+        dc_source = texture + next() % 128;
+        target(0); upstream_R_DrawColumn();
+        target(1); R_DrawColumn();
+        if (memcmp(screens[0], screens[1], sizeof screens[0]) != 0) {
+            printf("column %d differs\\n", round); return 1;
+        }
+        columns++;
+        ds_y = next() % SCREENHEIGHT;
+        ds_x1 = next() % SCREENWIDTH;
+        ds_x2 = ds_x1 + (int)(next() % (SCREENWIDTH - ds_x1));
+        ds_xfrac = (fixed_t)next(); ds_yfrac = (fixed_t)next();
+        ds_xstep = (fixed_t)next() >> (next() % 16);
+        ds_ystep = (fixed_t)next() >> (next() % 16);
+        ds_source = flat;
+        target(0); upstream_R_DrawSpan();
+        target(1); R_DrawSpan();
+        if (memcmp(screens[0], screens[1], sizeof screens[0]) != 0) {
+            printf("span %d differs\\n", round); return 1;
+        }
+        spans++;
+    }
+    printf("columns=%d spans=%d identical\\n", columns, spans);
+    return 0;
+}
+"""
+
+# Independent scalar contract for modulo32 coordinates. Unlike the upstream
+# do/while span (whose invalid-count I_Error never returns), the existing port
+# writes no pixels for a nonpositive count. Check that boundary separately
+# from the positive-count upstream equivalence test above.
+# Independent scalar form of prior main: nonpositive counts write no bytes.
+# Pinned upstream do/while spans are tested only with valid nonempty inputs.
+DRAW_SCALAR_REFERENCE = """
+static void maintained_R_DrawColumn(void) {
+    int count = dc_yh - dc_yl + 1;
+    for (int i = 0; i < count; i++) {
+        uint32_t frac = (uint32_t)dc_texturemid +
+            ((uint32_t)(dc_yl + i) - (uint32_t)centery) * (uint32_t)dc_iscale;
+        ylookup[dc_yl + i][columnofs[dc_x]] = dc_colormap[dc_source[(frac >> 16) & 127]];
+    }
+}
+static void maintained_R_DrawSpan(void) {
+    int count = ds_x2 - ds_x1 + 1;
+    uint32_t initial = (((uint32_t)ds_xfrac << 10) & 0xffff0000u) |
+                       (((uint32_t)ds_yfrac >> 6) & 0xffffu);
+    uint32_t step = (((uint32_t)ds_xstep << 10) & 0xffff0000u) |
+                    (((uint32_t)ds_ystep >> 6) & 0xffffu);
+    for (int i = 0; i < count; i++) {
+        uint32_t position = initial + (uint32_t)i * step;
+        unsigned spot = ((position >> 4) & 0xfc0u) | (position >> 26);
+        ylookup[ds_y][columnofs[ds_x1] + i] = ds_colormap[ds_source[spot]];
+    }
+}
+"""
+DRAW_BOUNDARY_MAIN = """
+typedef struct { byte before[16], pixels[SCREENWIDTH * SCREENHEIGHT], after[16]; } guarded_screen;
+static guarded_screen screens[2];
+static const uint32_t values[] = {0, 1, 0xffff, 0x10000, 0x7fffff,
+                                  0x800000, 0x7fffffff, 0x80000000, 0xffffffff};
+static void target(int which) {
+    for (int y = 0; y < SCREENHEIGHT; y++) ylookup[y] = screens[which].pixels + y * SCREENWIDTH;
+}
+int main(void) {
+    byte map[256], texture[256], flat[4096];
+    for (int i = 0; i < 256; i++) { map[i] = (byte)(i ^ 0xa5); texture[i] = (byte)(i * 17 + 3); }
+    for (int i = 0; i < 4096; i++) flat[i] = (byte)(i * 13 + (i >> 8));
+    dc_source = texture; ds_source = flat; dc_colormap = ds_colormap = map;
+    for (int x = 0; x < SCREENWIDTH; x++) columnofs[x] = x;
+    centery = 100;
+    int cases = 0;
+    for (unsigned f = 0; f < sizeof values / sizeof values[0]; f++)
+    for (unsigned step = 0; step < sizeof values / sizeof values[0]; step++)
+    for (int count = -3; count <= 17; count++)
+    for (int alignment = 0; alignment < 4; alignment++) {
+        memset(screens, 0x69, sizeof screens);
+        dc_x = SCREENWIDTH - 4 + alignment; dc_yl = count > 0 ? SCREENHEIGHT - count : 0;
+        dc_yh = dc_yl + count - 1;
+        dc_texturemid = (fixed_t)values[f]; dc_iscale = (fixed_t)values[step];
+        target(0); maintained_R_DrawColumn(); target(1); R_DrawColumn();
+        if (memcmp(&screens[0], &screens[1], sizeof screens[0])) {
+            printf("column boundary differs f=%u step=%u count=%d alignment=%d\\n", f, step, count, alignment);
+            return 1;
+        }
+        memset(screens, 0x69, sizeof screens);
+        ds_y = SCREENHEIGHT - 1;
+        ds_x1 = count > 0 ? ((SCREENWIDTH - count) & ~3) + alignment : SCREENWIDTH - 1; ds_x2 = ds_x1 + count - 1;
+        ds_xfrac = (fixed_t)values[f]; ds_yfrac = (fixed_t)~values[f];
+        ds_xstep = (fixed_t)values[step]; ds_ystep = (fixed_t)~values[step];
+        target(0); maintained_R_DrawSpan(); target(1); R_DrawSpan();
+        if (memcmp(&screens[0], &screens[1], sizeof screens[0])) {
+            printf("span boundary differs f=%u step=%u count=%d alignment=%d\\n", f, step, count, alignment);
+            return 1;
+        }
+        cases++;
+    }
+    printf("boundary cases=%d identical\\n", cases);
+    return 0;
+}
+"""
+
+# Host harness: one random visplane workload (frames of R_FindPlane,
+# R_CheckPlane and seg-loop top[] writes) through the upstream and the lazily
+# filling bodies. Plane selection, ranges and every top[] byte a reader can see
+# (top[minx..maxx]) must match; stale bytes outside the range are left behind
+# from earlier frames on purpose.
+VISPLANE_HARNESS_PRELUDE = """#include <stdio.h>
+#include <string.h>
+typedef unsigned char byte;
+typedef int fixed_t;
+#define SCREENWIDTH 320
+#define MAXVISPLANES 128
+typedef struct {
+    fixed_t height; int picnum; int lightlevel; int minx; int maxx;
+    byte pad1; byte top[SCREENWIDTH]; byte pad2; byte pad3;
+    byte bottom[SCREENWIDTH]; byte pad4;
+} visplane_t;
+static int skyflatnum = 7;
+static int errors;
+static void I_Error(const char *format, ...) { (void)format; errors++; }
+static visplane_t visplanes[MAXVISPLANES], *lastvisplane;
+static visplane_t visplanes_lazy[MAXVISPLANES], *lastvisplane_lazy;
+"""
+VISPLANE_HARNESS_MAIN = """
+static unsigned int state = 164u;
+static unsigned int next(void) {
+    state ^= state << 13; state ^= state >> 17; state ^= state << 5; return state;
+}
+static int same(void) {
+    if (lastvisplane - visplanes != lastvisplane_lazy - visplanes_lazy) return 0;
+    for (visplane_t *a = visplanes, *b = visplanes_lazy; a < lastvisplane; a++, b++) {
+        if (a->height != b->height || a->picnum != b->picnum
+            || a->lightlevel != b->lightlevel || a->minx != b->minx || a->maxx != b->maxx)
+            return 0;
+        if (a->minx <= a->maxx
+            && memcmp(a->top + a->minx, b->top + b->minx, a->maxx - a->minx + 1) != 0)
+            return 0;
+    }
+    return 1;
+}
+int main(void) {
+    int checks = 0, grows = 0, splits = 0;
+    /* Stale, different garbage in each copy before the first frame. */
+    for (size_t i = 0; i < sizeof visplanes; i++) {
+        ((byte *)visplanes)[i] = (byte)next();
+        ((byte *)visplanes_lazy)[i] = (byte)next();
+    }
+    for (int frame = 0; frame < 400; frame++) {
+        lastvisplane = visplanes;
+        lastvisplane_lazy = visplanes_lazy;
+        for (int seg = 0; seg < 60 && lastvisplane - visplanes < MAXVISPLANES - 2; seg++) {
+            int height = (int)(next() % 4) * 8, pic = (int)(next() % 9), light = (int)(next() % 3);
+            visplane_t *a = upstream_R_FindPlane(height, pic, light);
+            visplane_t *b = R_FindPlane(height, pic, light);
+            if (a - visplanes != b - visplanes_lazy || !same()) {
+                printf("find %d/%d differs\\n", frame, seg); return 1;
+            }
+            int start = (int)(next() % SCREENWIDTH);
+            int stop = start + (int)(next() % (next() % 4 ? 24u : SCREENWIDTH - start));
+            if (stop >= SCREENWIDTH) stop = SCREENWIDTH - 1;
+            int old_minx = a->minx, old_maxx = a->maxx;
+            visplane_t *c = upstream_R_CheckPlane(a, start, stop);
+            visplane_t *d = R_CheckPlane(b, start, stop);
+            if (c - visplanes != d - visplanes_lazy || !same()) {
+                printf("check %d/%d differs\\n", frame, seg); return 1;
+            }
+            checks++;
+            if (c != a) splits++;
+            else if (old_minx <= old_maxx && (c->minx < old_minx || c->maxx > old_maxx)) grows++;
+            /* The seg loop marks some columns of [start, stop]. */
+            for (int x = start; x <= stop; x++)
+                if (next() % 3) c->top[x] = d->top[x] = (byte)(next() % 200);
+            if (!same()) { printf("mark %d/%d differs\\n", frame, seg); return 1; }
+        }
+    }
+    if (errors) { printf("I_Error called\\n"); return 1; }
+    printf("checks=%d grows=%d splits=%d identical\\n", checks, grows, splits);
+    return 0;
+}
+"""
 
 
 class N2dDoomToolTests(unittest.TestCase):
@@ -76,7 +337,33 @@ class N2dDoomToolTests(unittest.TestCase):
                                            "--engine-lto"]), 0)
             self.assertEqual(build.call_args.kwargs, {"engine_opt": "O2", "engine_lto": True})
             self.assertEqual(n2d_doom.main(["build", "--variant", "production"]), 0)
+            self.assertEqual(build.call_args.kwargs, {"engine_opt": None, "engine_lto": None})
+            self.assertEqual(n2d_doom.main(["build", "--variant", "production", "--engine-opt",
+                                           "Os", "--no-engine-lto"]), 0)
             self.assertEqual(build.call_args.kwargs, {"engine_opt": "Os", "engine_lto": False})
+
+    def test_variant_default_compiler_profiles(self) -> None:
+        # #75: the measured O2 + engine-LTO profile for production/deterministic;
+        # render verification keeps -Os so its call witnesses survive.
+        for variant, flags in (("production", ["-O2", "-flto=1"]),
+                               ("deterministic", ["-O2", "-flto=1"]),
+                               ("render-verification", ["-Os"])):
+            options = n2d_doom.variant_compiler_options(variant)
+            self.assertEqual(options["engine_flags"], flags)
+            self.assertEqual(options["platform_flags"][0], "-Os")
+        self.assertEqual(n2d_doom.variant_compiler_options("production", "Os", False),
+                         n2d_doom.compiler_options("Os", False))
+        self.assertEqual(n2d_doom.variant_compiler_options("render-verification", engine_lto=True)
+                         ["engine_flags"], ["-Os", "-flto=1"])
+        with self.assertRaises(ValueError):
+            n2d_doom.variant_compiler_options("unknown")
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            self.assertEqual(n2d_doom.main(["build", "--plan", "--variant", "all"]), 0)
+        plans = json.loads(stdout.getvalue())
+        self.assertEqual(plans["production"]["compiler_options"]["link_flags"],
+                         ["-O2", "-flto=1", "-flto-partition=one"])
+        self.assertEqual(plans["render-verification"]["compiler_options"]["engine_flags"], ["-Os"])
 
     def test_local_archive_preferred_and_corruption_never_fetches(self) -> None:
         import hashlib
@@ -190,51 +477,66 @@ class N2dDoomToolTests(unittest.TestCase):
                     n2d_doom._verify_picolibc(prefix)
 
     def test_deb_extraction_needs_no_host_package_tools(self) -> None:
-        import io
-        import tarfile
-        from compression import zstd
+        # xz exercises the ar walk, member selection and extraction filter on
+        # every supported Python; zstd decoding has its own test below.
+        package_root = self.enterContext(tempfile.TemporaryDirectory())
+        root = Path(package_root)
+        package = root / "fixture.deb"
+        package.write_bytes(
+            b"!<arch>\n" + _ar_member("debian-binary", b"2.0\n")
+            + _ar_member("control.tar.xz",
+                         lzma.compress(_tarball({"control": b"x"})))
+            + _ar_member("data.tar.xz", lzma.compress(
+                _tarball({"./usr/lib/odd.a": b"odd", "./usr/share/c": b"c"})))
+        )
+        with mock.patch.object(n2d_doom.subprocess, "run") as run:
+            n2d_doom._extract_deb_data(package, root / "out")
+            run.assert_not_called()
+        self.assertEqual((root / "out/usr/lib/odd.a").read_bytes(), b"odd")
+        self.assertEqual((root / "out/usr/share/c").read_bytes(), b"c")
+        self.assertFalse((root / "out/control").exists())
 
-        def member(name: str, payload: bytes) -> bytes:
-            header = (f"{name:<16}{0:<12}{0:<6}{0:<6}{100644:<8}"
-                      f"{len(payload):<10}").encode("ascii") + b"`\n"
-            return header + payload + (b"\n" if len(payload) & 1 else b"")
+        package.write_bytes(b"!<arch>\n" + _ar_member(
+            "data.tar.xz", lzma.compress(_tarball({"../outside": b"x"}))))
+        with self.assertRaises(tarfile.FilterError):
+            n2d_doom._extract_deb_data(package, root / "escape")
+        self.assertFalse((root / "outside").exists())
+        package.write_bytes(b"!<arch>\n" + _ar_member("data.tar.bz2", b"x"))
+        with self.assertRaisesRegex(RuntimeError, "unsupported package data"):
+            n2d_doom._extract_deb_data(package, root / "none")
+        package.write_bytes(b"!<arch>\n" + _ar_member("control.tar.zst", b"x"))
+        with self.assertRaisesRegex(RuntimeError, "no data member"):
+            n2d_doom._extract_deb_data(package, root / "none")
+        package.write_bytes(b"not an archive")
+        with self.assertRaisesRegex(RuntimeError, "not an ar archive"):
+            n2d_doom._extract_deb_data(package, root / "none")
 
-        def tarball(entries: dict[str, bytes]) -> bytes:
-            stream = io.BytesIO()
-            with tarfile.open(fileobj=stream, mode="w") as archive:
-                for name, data in entries.items():
-                    info = tarfile.TarInfo(name)
-                    info.size = len(data)
-                    archive.addfile(info, io.BytesIO(data))
-            return stream.getvalue()
+    def test_deb_zstd_data_member_extracts(self) -> None:
+        try:
+            from compression import zstd
+        except ModuleNotFoundError:
+            self.skipTest("Python 3.14 compression.zstd absent; "
+                          "the zstd data member path needs it")
+        package_root = self.enterContext(tempfile.TemporaryDirectory())
+        root = Path(package_root)
+        package = root / "fixture.deb"
+        package.write_bytes(b"!<arch>\n" + _ar_member(
+            "data.tar.zst", zstd.compress(_tarball({"./usr/lib/odd.a": b"odd"}))))
+        with mock.patch.object(n2d_doom.subprocess, "run") as run:
+            n2d_doom._extract_deb_data(package, root / "out")
+            run.assert_not_called()
+        self.assertEqual((root / "out/usr/lib/odd.a").read_bytes(), b"odd")
 
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            package = root / "fixture.deb"
-            package.write_bytes(
-                b"!<arch>\n" + member("debian-binary", b"2.0\n")
-                + member("control.tar.zst", zstd.compress(tarball({"control": b"x"})))
-                + member("data.tar.zst", zstd.compress(
-                    tarball({"./usr/lib/odd.a": b"odd", "./usr/share/c": b"c"})))
-            )
-            with mock.patch.object(n2d_doom.subprocess, "run") as run:
-                n2d_doom._extract_deb_data(package, root / "out")
-                run.assert_not_called()
-            self.assertEqual((root / "out/usr/lib/odd.a").read_bytes(), b"odd")
-            self.assertEqual((root / "out/usr/share/c").read_bytes(), b"c")
-            self.assertFalse((root / "out/control").exists())
-
-            package.write_bytes(b"!<arch>\n" + member(
-                "data.tar.zst", zstd.compress(tarball({"../outside": b"x"}))))
-            with self.assertRaises(tarfile.FilterError):
-                n2d_doom._extract_deb_data(package, root / "escape")
-            self.assertFalse((root / "outside").exists())
-            package.write_bytes(b"!<arch>\n" + member("control.tar.zst", b"x"))
-            with self.assertRaisesRegex(RuntimeError, "no data member"):
-                n2d_doom._extract_deb_data(package, root / "none")
-            package.write_bytes(b"not an archive")
-            with self.assertRaisesRegex(RuntimeError, "not an ar archive"):
-                n2d_doom._extract_deb_data(package, root / "none")
+    def test_deb_zstd_without_compression_module_names_python_314(self) -> None:
+        package_root = self.enterContext(tempfile.TemporaryDirectory())
+        package = Path(package_root) / "fixture.deb"
+        package.write_bytes(b"!<arch>\n" + _ar_member("data.tar.zst", b"x"))
+        # A None entry makes the import raise ModuleNotFoundError on any Python.
+        with mock.patch.dict(sys.modules,
+                             {"compression": None, "compression.zstd": None}):
+            with self.assertRaisesRegex(
+                    RuntimeError, "needs Python 3.14 compression.zstd"):
+                n2d_doom._extract_deb_data(package, Path(package_root) / "out")
 
     def test_warning_exceptions_apply_only_to_upstream_sources(self) -> None:
         arguments = ("gcc", Path("engine"), Path("include"), Path("output"),
@@ -259,6 +561,151 @@ class N2dDoomToolTests(unittest.TestCase):
         self.assertIn('display = engine_dir / "d_main.c"', source)
         self.assertIn("N2D_RecordSceneReady", source)
 
+    def test_direct_render_hooks_are_generated_patches(self) -> None:
+        source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
+        self.assertIn("text = _adapt_framebuffer_acquire(text)", source)
+        self.assertIn("text = _adapt_direct_video(text)", source)
+        self.assertIn('f"DG_ScreenBuffer = {BACK_FRAMEBUFFER};"', source)
+        display = ('#include "doomstat.h"\n' + n2d_doom.DISPLAY_SEAM
+                   + "\t\t\n    redrawsbar = false;\n" + n2d_doom.WIPE_SEAM)
+        adapted = n2d_doom._adapt_framebuffer_acquire(display)
+        self.assertEqual(adapted, n2d_doom._adapt_framebuffer_acquire(adapted))
+        self.assertIn(n2d_doom.DISPLAY_SEAM + n2d_doom.DISPLAY_ACQUIRE, adapted)
+        self.assertIn(n2d_doom.WIPE_SEAM + "\tN2D_FramebufferAcquire();\n", adapted)
+        # A tree prepared before status-bar-only persistence is upgraded.
+        prior = ('#include "doomstat.h"\nextern void N2D_FramebufferAcquire(void);\n'
+                 + n2d_doom.DISPLAY_SEAM + "    N2D_FramebufferAcquire();\n"
+                 + "\t\t\n    redrawsbar = false;\n" + n2d_doom.WIPE_SEAM
+                 + "\tN2D_FramebufferAcquire();\n")
+        self.assertEqual(n2d_doom._adapt_framebuffer_acquire(prior), adapted)
+        for invalid in (display.replace("nodrawers", "other"), display + display,
+                        adapted.replace(n2d_doom.WIPE_ACQUIRE, "")
+                        .replace(n2d_doom.WIPE_SEAM, "")):
+            with self.assertRaises(RuntimeError):
+                n2d_doom._adapt_framebuffer_acquire(invalid)
+        video = ("\tI_VideoBuffer = (byte*)Z_Malloc (SCREENWIDTH * SCREENHEIGHT, PU_STATIC, "
+                 "NULL);  // For DOOM to draw on\n\tZ_Free (I_VideoBuffer);\n"
+                 "void I_FinishUpdate (void)\n{\n    int y;\n    memcpy(a, b, c);\n\n"
+                 "\tDG_DrawFrame();\n}\n")
+        direct = n2d_doom._adapt_direct_video(video)
+        self.assertEqual(direct, n2d_doom._adapt_direct_video(direct))
+        self.assertIn("I_VideoBuffer = (byte *)DG_ScreenBuffer;", direct)
+        self.assertNotIn("Z_Free", direct)
+        self.assertNotIn("memcpy", direct)
+        with self.assertRaises(RuntimeError):
+            n2d_doom._adapt_direct_video(video.replace("Z_Malloc", "malloc"))
+
+    def test_draw_loop_seam_is_pinned_and_idempotent(self) -> None:
+        source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
+        self.assertIn('draw = engine_dir / "r_draw.c"', source)
+        upstream = _upstream_r_draw(self)
+        adapted = n2d_doom._adapt_draw_loops(upstream)
+        self.assertEqual(adapted, n2d_doom._adapt_draw_loops(adapted))
+        self.assertEqual(adapted.count(n2d_doom.DRAW_LOOPS_MARKER), 2)
+        # Only the active bodies change; the unrolled #if 0 variants remain.
+        self.assertEqual(adapted.count("void R_DrawColumn (void) \n"), 1)
+        self.assertEqual(adapted.count("void R_DrawSpan (void) \n"), 1)
+        for invalid in (upstream.replace("dc_source[(frac>>FRACBITS)&127]", "dc_source[0]", 1),
+                        adapted.replace(n2d_doom.DRAW_SPAN, "")):
+            with self.assertRaises(RuntimeError):
+                n2d_doom._adapt_draw_loops(invalid)
+
+    def test_draw_loop_rewrite_writes_identical_pixels(self) -> None:
+        compiler = shutil.which("cc") or shutil.which("gcc")
+        if compiler is None:
+            self.skipTest("host C compiler unavailable")
+        upstream = _upstream_r_draw(self)
+        bodies = []
+        for name in ("R_DrawColumn", "R_DrawSpan"):
+            match = re.search(rf"^void {name} \(void\) *\n\{{ *\n.*?\n\}} *\n",
+                              upstream, flags=re.MULTILINE | re.DOTALL)
+            bodies.append(f"#define {name} upstream_{name}\n{match.group()}#undef {name}\n")
+        program = (DRAW_HARNESS_PRELUDE + "".join(bodies) + n2d_doom.DRAW_COLUMN
+                   + n2d_doom.DRAW_SPAN + DRAW_HARNESS_MAIN)
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "draw.c"
+            binary = Path(directory) / "draw"
+            source.write_text(program)
+            subprocess.run([compiler, "-O2", "-fwrapv", "-Wall", "-Werror", "-o",
+                            str(binary), str(source)], check=True, timeout=60)
+            result = subprocess.run([str(binary)], capture_output=True, text=True,
+                                    timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("columns=20000 spans=20000 identical", result.stdout)
+
+    def test_drawer_empty_remainder_and_wrap_boundaries(self) -> None:
+        compiler = shutil.which("cc") or shutil.which("gcc")
+        if compiler is None:
+            self.skipTest("host C compiler unavailable")
+        program = (DRAW_HARNESS_PRELUDE + DRAW_SCALAR_REFERENCE + n2d_doom.DRAW_COLUMN
+                   + n2d_doom.DRAW_SPAN + DRAW_BOUNDARY_MAIN)
+        with tempfile.TemporaryDirectory() as directory:
+            source, binary = Path(directory) / "draw.c", Path(directory) / "draw"
+            source.write_text(program)
+            subprocess.run([compiler, "-O2", "-fwrapv", "-Wall", "-Werror", "-o",
+                            str(binary), str(source)], check=True, timeout=60)
+            result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("boundary cases=6804 identical", result.stdout)
+
+    def test_status_bar_persistence_keeps_full_copy_cases(self) -> None:
+        hook = n2d_doom.DISPLAY_ACQUIRE
+        # Only a full-width level view, with no wipe, resize, menu or automap,
+        # skips the rows it redraws; the wipe step always copies everything.
+        for condition in ("gamestate == GS_LEVEL", "gamestate == wipegamestate",
+                          "gametic", "!setsizeneeded", "!automapactive", "!menuactive",
+                          "scaledviewwidth == SCREENWIDTH", "? viewheight : 0"):
+            self.assertIn(condition, hook)
+        self.assertEqual(n2d_doom.WIPE_ACQUIRE, "\tN2D_FramebufferAcquire();\n")
+        platform = (REPO_ROOT / "src/nand2doom/sw/doom/platform.c").read_text()
+        self.assertIn("void N2D_FramebufferAcquire(void) { N2D_FramebufferAcquireFrom(0); }",
+                      platform)
+        self.assertIn("word = (size_t)first_row * 80u", platform)
+        self.assertIn("if (first_row < 0 || first_row > 200) first_row = 0;", platform)
+
+    def test_visplane_seam_is_pinned_and_idempotent(self) -> None:
+        source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
+        self.assertIn('plane = engine_dir / "r_plane.c"', source)
+        upstream = _upstream_source(self, "r_plane.c")
+        adapted = n2d_doom._adapt_visplanes(upstream)
+        self.assertEqual(adapted, n2d_doom._adapt_visplanes(adapted))
+        self.assertEqual(adapted.count(n2d_doom.VISPLANES_MARKER), 2)
+        self.assertEqual(adapted.count("memset (pl->top"), 4)
+        self.assertNotIn("memset (check->top", adapted)
+        for invalid in (upstream.replace("check->maxx = -1;", "check->maxx = 0;", 1),
+                        upstream.replace("if (pl->top[x] != 0xff)", "if (pl->top[x])", 1),
+                        adapted.replace(n2d_doom.CHECK_PLANE, "")):
+            with self.assertRaises(RuntimeError):
+                n2d_doom._adapt_visplanes(invalid)
+
+    def test_lazy_visplane_fill_is_equivalent(self) -> None:
+        compiler = shutil.which("cc") or shutil.which("gcc")
+        if compiler is None:
+            self.skipTest("host C compiler unavailable")
+        upstream = _upstream_source(self, "r_plane.c")
+        bodies = []
+        for name in ("R_FindPlane", "R_CheckPlane"):
+            match = re.search(rf"^visplane_t\*\n{name}\n\(.*?\n\}}\n",
+                              upstream, flags=re.MULTILINE | re.DOTALL)
+            bodies.append(f"#define {name} upstream_{name}\n{match.group()}#undef {name}\n")
+        lazy = ("#define visplanes visplanes_lazy\n#define lastvisplane lastvisplane_lazy\n"
+                + n2d_doom.FIND_PLANE + n2d_doom.CHECK_PLANE
+                + "#undef visplanes\n#undef lastvisplane\n")
+        program = VISPLANE_HARNESS_PRELUDE + "".join(bodies) + lazy + VISPLANE_HARNESS_MAIN
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "planes.c"
+            binary = Path(directory) / "planes"
+            source.write_text(program)
+            subprocess.run([compiler, "-O2", "-Wall", "-Werror", "-o",
+                            str(binary), str(source)], check=True, timeout=60)
+            result = subprocess.run([str(binary)], capture_output=True, text=True,
+                                    timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        match = re.search(r"checks=(\d+) grows=(\d+) splits=(\d+) identical", result.stdout)
+        self.assertIsNotNone(match, result.stdout)
+        # The workload must exercise creation, growth on both kinds and splits.
+        self.assertTrue(all(int(value) > 1000 for value in match.groups()), result.stdout)
+
     def test_build_maps_disposable_paths_out_of_firmware(self) -> None:
         source = (REPO_ROOT / "src/nand2doom/tools/n2d_doom.py").read_text()
         self.assertIn("-ffile-prefix-map={output.resolve()}=/n2d-doom-build", source)
@@ -276,7 +723,7 @@ class N2dDoomToolTests(unittest.TestCase):
         self.assertIn("ASSERT(__tls_end <= __bss_start", script)
 
     def test_variants_are_production_and_deterministic(self) -> None:
-        self.assertEqual(set(n2d_doom.VARIANTS), {"production", "deterministic"})
+        self.assertEqual(set(n2d_doom.VARIANTS), {"production", "deterministic", "render-verification"})
         self.assertEqual(n2d_doom.VARIANTS["production"]["defines"], [])
         self.assertEqual(n2d_doom.VARIANTS["production"]["output"],
                          "workdir/software/n2d_doom")
@@ -290,7 +737,8 @@ class N2dDoomToolTests(unittest.TestCase):
     def test_variant_selection(self) -> None:
         select = n2d_doom.selected_variants
         self.assertEqual(select("build", None, None), ["production", "deterministic"])
-        self.assertEqual(select("build", "all", None), ["production", "deterministic"])
+        self.assertEqual(select("build", "all", None),
+                         ["production", "deterministic", "render-verification"])
         self.assertEqual(select("build", "deterministic", None), ["deterministic"])
         # An explicit output without a variant keeps meaning the production image.
         self.assertEqual(select("build", None, "workdir/software/x"), ["production"])

@@ -25,7 +25,7 @@ from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 from src.nand2linux.dv.platform.linux_driver import host, initialize, load_words, retire
 from src.nand2linux.dv.platform.test_platform_registers import sdram_powerup_cycles
 from src.nand2linux.dv.reset.warm_reset_block_model import (
-    CAPABILITY, REQUEST_KEY, SIM_PROFILE, STATUS_BUSY_BIT, STATUS_FAULT_BIT, STATUS_READY_BIT, derive_bounds)
+    CAPABILITY, REQUEST_KEY, SIM_PROFILE, FAST_PROFILE, STATUS_BUSY_BIT, STATUS_FAULT_BIT, STATUS_READY_BIT, derive_bounds)
 
 CLOCK_NS = 40
 WARM_RESET_BASE = 0x2000_0100          # HAS design reservation; the map owner's regions.n2l_warm_reset.base
@@ -59,7 +59,7 @@ async def warm_reset_composed(dut):
     seed = int(os.environ.get("DV_SEED", "88"))
     limit = int(os.environ["DV_MAX_CYCLES"])
     startup = sdram_powerup_cycles() + STARTUP_MARGIN_CYCLES
-    bounds = derive_bounds(SIM_PROFILE)
+    bounds = derive_bounds(FAST_PROFILE if int(dut.sdram_fast_profile.value) else SIM_PROFILE)
     budget = cycle_budget(startup, bounds)
     dut._log.info("seed=%d startup=%d bounds=%s budget=%d max_cycles=%d", seed, startup, bounds, budget, limit)
     assert limit == budget, (limit, budget)
@@ -71,10 +71,15 @@ async def warm_reset_composed(dut):
 
     async def cke_monitor():
         nonlocal cke_low_seen
+        owned = False
         while True:
             await RisingEdge(dut.clk)
             await ReadOnly()
-            if int(dut.rst.value) == 0 and int(dut.dram_cke_o.value) == 0:
+            if int(dut.rst.value):
+                owned = False
+            elif int(dut.dram_cke_o.value):
+                owned = True
+            elif owned:
                 cke_low_seen = True
 
     async def wait_for(signal, value, bound, what):
@@ -120,7 +125,21 @@ async def warm_reset_composed(dut):
         for _ in range(POLLS_PER_EPOCH):
             if int(dut.rst_func.value):
                 break
-            status, _ = await host(dut, STATUS_ADDR)
+            # Recheck reset at the actual issue edge. A faster safe sequence
+            # can enter RESET_HOLD while this coroutine waits for falling clk.
+            await FallingEdge(dut.clk)
+            if int(dut.rst_func.value): break
+            dut.host_address.value = STATUS_ADDR
+            dut.host_data.value = 0
+            dut.host_mask.value = 15
+            dut.host_cmd.value = 1
+            await RisingEdge(dut.clk)
+            await ReadOnly()
+            status = int(dut.host_status.value)
+            reset_crossed = bool(int(dut.rst_func.value))
+            await FallingEdge(dut.clk)
+            dut.host_cmd.value = 0
+            if reset_crossed: break  # functional reset cancels the old bus epoch
             assert status == 2, f"epoch {epoch}: quiesced host arm answered {status}, expected ERROR"
         # functional reset must be observed and held for at least the pulse
         await wait_for("rst_func", 1, bounds["quiesce_bound"] + bounds["safe_bound"], f"epoch {epoch} reset")

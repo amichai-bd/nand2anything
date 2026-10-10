@@ -17,6 +17,8 @@
 //    USB-Blaster cable, n2a_jtag_keyboard mailbox) offers host scan codes to
 //    hack_computer's scan_inject port, beside the physical PS/2 receiver
 //    (wiki/src/common/jtag/HAS.md; host side tools/jtag).
+// 7. LEDs and 7-segment digits are unused and driven to a defined off state:
+//    LEDR and LEDG low, HEX0-HEX7 high (active-low segments, blank).
 // The ROM image is a Quartus .mif staged next to the project
 // (tools/build/rom_image.py converts the build's hex image).
 //----------------------------------------------------------
@@ -37,7 +39,17 @@ module hack_de2_115 #(
     output logic        VGA_VS,
     output logic        VGA_CLK,
     output logic        VGA_BLANK_N,
-    output logic        VGA_SYNC_N
+    output logic        VGA_SYNC_N,
+    output logic [17:0] LEDR,
+    output logic [8:0]  LEDG,
+    output logic [6:0]  HEX0,
+    output logic [6:0]  HEX1,
+    output logic [6:0]  HEX2,
+    output logic [6:0]  HEX3,
+    output logic [6:0]  HEX4,
+    output logic [6:0]  HEX5,
+    output logic [6:0]  HEX6,
+    output logic [6:0]  HEX7
 );
     logic        clk_sys;
     logic        pll_locked;
@@ -133,4 +145,16 @@ module hack_de2_115 #(
 
     assign VGA_BLANK_N = !vga_blank;
     assign VGA_SYNC_N = 1'b0;
+
+    // Unused LEDs off and digits blank (segments are active low)
+    assign LEDR = '0;
+    assign LEDG = '0;
+    assign HEX0 = '1;
+    assign HEX1 = '1;
+    assign HEX2 = '1;
+    assign HEX3 = '1;
+    assign HEX4 = '1;
+    assign HEX5 = '1;
+    assign HEX6 = '1;
+    assign HEX7 = '1;
 endmodule

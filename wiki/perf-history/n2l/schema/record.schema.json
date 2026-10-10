@@ -1,0 +1,159 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:nand2anything:perf-history:n2l:record:2",
+ "title": "nand2linux per-PR performance record",
+ "description": "One file per PR under wiki/perf-history/n2l/records/; see wiki/perf-history/README.md. Tier metric values are copied from #221 n2l_perf.py summary.json files (wiki/src/nand2linux/perf/HAS.md), quartus values from the fit and timing summaries, board values from the physical run. Version 1 records (tiers only) remain valid; version 2 adds the optional quartus and board sections.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["schema_version", "project", "provenance", "pr", "commits", "date", "perf_tldr", "tiers"],
+ "properties": {
+  "schema_version": {"enum": [1, 2]},
+  "project": {"const": "n2l"},
+  "provenance": {"enum": ["pr", "retroactive"]},
+  "pr": {
+   "type": "object", "additionalProperties": false, "required": ["number", "title", "url"],
+   "properties": {
+    "number": {"type": "integer", "minimum": 1, "maximum": 9999},
+    "title": {"type": "string", "minLength": 1},
+    "url": {"type": "string", "pattern": "^https://github\\.com/amichai-bd/nand2anything/pull/[0-9]+$"}
+   }
+  },
+  "commits": {
+   "type": "object", "additionalProperties": false, "required": ["measured", "base", "merge"],
+   "properties": {
+    "measured": {"$ref": "#/$defs/sha"},
+    "base": {"anyOf": [{"$ref": "#/$defs/sha"}, {"type": "null"}]},
+    "merge": {"anyOf": [{"$ref": "#/$defs/sha"}, {"type": "null"}]}
+   }
+  },
+  "quartus": {
+   "type": "object", "additionalProperties": false,
+   "required": ["measured", "board", "version", "le", "regs", "m9k", "memory_bits", "slack_ns", "fmax_mhz", "new_warnings"],
+   "properties": {
+    "measured": {"$ref": "#/$defs/sha"},
+    "board": {"enum": ["de2_115", "de10_lite"]},
+    "version": {"type": ["string", "null"], "minLength": 1},
+    "le": {"type": ["integer", "null"], "minimum": 0},
+    "regs": {"type": ["integer", "null"], "minimum": 0},
+    "m9k": {"type": ["integer", "null"], "minimum": 0},
+    "memory_bits": {"type": ["integer", "null"], "minimum": 0},
+    "slack_ns": {
+     "type": "object", "additionalProperties": false,
+     "properties": {"slow_1200mv_85c": {"type": ["number", "null"]}, "slow_1200mv_0c": {"type": ["number", "null"]},
+                    "fast_1200mv_0c": {"type": ["number", "null"]}}
+    },
+    "fmax_mhz": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "new_warnings": {"type": ["integer", "null"], "minimum": 0}
+   }
+  },
+  "board": {
+   "type": "object", "additionalProperties": false,
+   "required": ["measured", "sof_sha256", "load_s", "boot_s", "donut_fps", "donut_ipc_milli"],
+   "properties": {
+    "measured": {"$ref": "#/$defs/sha"},
+    "sof_sha256": {"anyOf": [{"type": "string", "pattern": "^[0-9a-f]{64}$"}, {"type": "null"}]},
+    "load_s": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "boot_s": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "donut_fps": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "donut_ipc_milli": {"type": ["integer", "null"], "minimum": 1}
+   }
+  },
+  "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+  "perf_tldr": {"type": "string", "minLength": 1, "maxLength": 600},
+  "tiers": {
+   "type": "array", "minItems": 0, "maxItems": 2,
+   "items": {
+    "type": "object", "additionalProperties": false, "required": ["tier", "head", "base", "delta"],
+    "properties": {
+     "tier": {"enum": ["fast", "standard"]},
+     "head": {
+      "type": "object", "additionalProperties": false, "required": ["identity", "metrics"],
+      "properties": {"identity": {"$ref": "#/$defs/identity"}, "metrics": {"$ref": "#/$defs/head_metrics"}}
+     },
+     "base": {
+      "anyOf": [{"type": "null"}, {
+       "type": "object", "additionalProperties": false, "required": ["identity", "metrics"],
+       "properties": {"identity": {"$ref": "#/$defs/identity"}, "metrics": {"$ref": "#/$defs/base_metrics"}}
+      }]
+     },
+     "delta": {
+      "anyOf": [{"type": "null"}, {
+       "type": "object", "additionalProperties": false, "required": ["weighted_ipc_relative", "phases"],
+       "properties": {
+        "weighted_ipc_relative": {"type": ["number", "null"]},
+        "phases": {"type": "object", "additionalProperties": {
+         "type": "object", "additionalProperties": false, "required": ["ipc_relative", "cycles_relative"],
+         "properties": {"ipc_relative": {"type": ["number", "null"]}, "cycles_relative": {"type": ["number", "null"]}}
+        }}
+       }
+      }]
+     }
+    }
+   }
+  }
+ },
+ "allOf": [
+  {"if": {"properties": {"provenance": {"const": "retroactive"}}},
+   "then": {"properties": {"commits": {"properties": {"merge": {"$ref": "#/$defs/sha"}}}}}},
+  {"if": {"properties": {"schema_version": {"const": 1}}},
+   "then": {"properties": {"tiers": {"minItems": 1}, "quartus": false, "board": false}}},
+  {"if": {"properties": {"tiers": {"maxItems": 0}}},
+   "then": {"anyOf": [{"required": ["quartus"]}, {"required": ["board"]}]}}
+ ],
+ "$defs": {
+  "sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+  "number_map": {"type": "object", "additionalProperties": {"type": ["number", "null"]}},
+  "identity": {
+   "type": "object", "additionalProperties": false,
+   "required": ["git_sha", "source_dirty", "simulator", "seed", "profile", "tier", "phase_table", "image", "workload_sha256", "host", "wall_seconds", "passed"],
+   "properties": {
+    "git_sha": {"$ref": "#/$defs/sha"},
+    "source_dirty": {"const": false},
+    "simulator": {"type": "string"},
+    "seed": {"type": "integer"},
+    "profile": {"type": "string"},
+    "tier": {"enum": ["fast", "standard"]},
+    "phase_table": {"type": "string"},
+    "image": {"type": "object", "additionalProperties": false, "required": ["memory_sha256"],
+     "properties": {"memory_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}},
+    "workload_sha256": {"type": ["string", "null"]},
+    "host": {"type": "string", "minLength": 1},
+    "wall_seconds": {"type": ["number", "null"]},
+    "passed": {"const": true}
+   }
+  },
+  "phase": {
+   "type": "object", "additionalProperties": false, "required": ["cycles", "instret", "ipc", "cpi"],
+   "properties": {
+    "cycles": {"type": "integer", "minimum": 0},
+    "instret": {"type": "integer", "minimum": 0},
+    "ipc": {"type": ["number", "null"]},
+    "cpi": {"type": ["number", "null"]},
+    "cpi_group_share": {"$ref": "#/$defs/number_map"},
+    "cpi_class_share": {"$ref": "#/$defs/number_map"},
+    "mpki": {"$ref": "#/$defs/number_map"}
+   }
+  },
+  "head_metrics": {
+   "type": "object", "additionalProperties": false, "required": ["weighted", "total", "phases"],
+   "properties": {
+    "weighted": {
+     "type": "object", "additionalProperties": false, "required": ["ipc", "cpi"],
+     "properties": {"ipc": {"type": "number"}, "cpi": {"type": "number"}, "cpi_group_share": {"$ref": "#/$defs/number_map"}}
+    },
+    "total": {"$ref": "#/$defs/phase"},
+    "phases": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/phase"}}
+   }
+  },
+  "base_metrics": {
+   "type": "object", "additionalProperties": false, "required": ["weighted", "phases"],
+   "properties": {
+    "weighted": {"type": "object", "additionalProperties": false, "required": ["ipc"], "properties": {"ipc": {"type": "number"}}},
+    "phases": {"type": "object", "additionalProperties": {
+     "type": "object", "additionalProperties": false, "required": ["cycles", "instret", "ipc"],
+     "properties": {"cycles": {"type": "integer"}, "instret": {"type": "integer"}, "ipc": {"type": ["number", "null"]}}
+    }}
+   }
+  }
+ }
+}

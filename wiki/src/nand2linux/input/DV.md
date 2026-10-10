@@ -44,10 +44,9 @@ and reserved-bit shape and the mcause each illegal shape must raise. The SoC
 program test pins its instruction encodings and its derived cycle budget. These
 are model checks, not SV execution.
 
-## Isolated contracts (four targets)
+## Isolated contracts (three targets)
 
-`n2a_ps2_rx_contract`, `n2a_ps2_rx_contract_12m5`, `n2l_ps2_contract`,
-`n2l_ps2_contract_12m5`: the unchanged receiver/peripheral fixtures and
+`n2a_ps2_rx_contract`, `n2a_ps2_rx_contract_12m5`, `n2l_ps2_contract`: the unchanged receiver/peripheral fixtures and
 coroutines of the standalone branch (public ports, seed 74, 1ns/1ps, 250000
 cycles, 120 s; 40 ns or 80 ns period; 1/7/19 ns asynchronous pin phases). The
 [common receiver DV](../../common/ps2/DV.md) owns the receiver matrix; the
@@ -56,7 +55,7 @@ strobes, reserved bits, unchanged diagnostics on invalid writes,
 clear-activity, full simultaneous stop/pop, pointer wrap, tagged frames,
 reset/disable/abort at every partial-frame phase, the completed-stop/CONTROL
 matrix and the held-valid case (zero pops while ready low, two distinct pops
-for two ready/valid cycles). These four targets have not run in this
+for two ready/valid cycles). These three targets have not run in this
 registry; earlier standalone passes are attributed to the standalone tree
 (see the PR for provenance).
 
@@ -234,7 +233,6 @@ or owned leftovers. These results are bound to the sources they ran on.
 python3 tools/build/build.py test n2a_ps2_rx_contract
 python3 tools/build/build.py test n2a_ps2_rx_contract_12m5
 python3 tools/build/build.py test n2l_ps2_contract
-python3 tools/build/build.py test n2l_ps2_contract_12m5
 python3 tools/build/build.py test n2l_ps2_bus_contract
 python3 tools/build/build.py test n2l_ps2_soc_fault
 ```
@@ -257,8 +255,8 @@ build cache and Buildroot source staging include the diagnostic header.
 
 ## JTAG and physical input composition
 
-Targets `n2l_jtag_keyboard_contract` (25 MHz default) and
-`n2l_jtag_keyboard_contract_12m5` exercise the common endpoint
+Target `n2l_jtag_keyboard_contract` (25 MHz, the DE2-115 and simulation clock)
+exercises the common endpoint
 ([common jtag DV](../../common/jtag/DV.md) owns its standalone contract) with
 the existing `n2l_ps2`, real serial receiver, eight-entry FIFO and local MMIO.
 The public-pin fixture and `test_jtag_keyboard.py` (extending the common
@@ -300,9 +298,9 @@ vectors. `n2l_jtag_soc_lint.v` is included only in targets containing the produc
 SoC, immediately after the endpoint source; standalone endpoint tests remain
 strict without this companion.
 
-The companion admits `TIMESCALEMOD` only for `n2a_reset_sync` and
-`n2a_jtag_keyboard`. Both are edge-driven RTL without delay expressions; the
-existing fixture owns simulation time units. It also admits the full
+The companion carries no `TIMESCALEMOD` rule: every target that lists it sets
+the 1ns/1ps timescale, so those diagnostics no longer occur (the dead
+`n2a_reset_sync`/`n2a_jtag_keyboard` pairs were pruned in #301). It admits the full
 `SYNCASYNCNET` message for the two named JTAG reset vectors in each of eleven
 explicit fixture hierarchies. It has no wildcard net or diagnostic-class waiver.
 The common reset vector shifts bit0 into bit1; bit1 asserts local reset

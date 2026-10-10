@@ -53,11 +53,12 @@ module n2l_rom_shell_fixture (
     // Explicit sinks: these passive observations do not belong to the ROM
     // oracle. Match the halt fixture port widths without empty connections.
     logic [12:0] unused_sdram_pin_address;
-    logic [1:0] unused_sdram_pin_bank, unused_sdram_pin_mask;
-    logic [15:0] unused_sdram_pin_data;
+    logic [1:0] unused_sdram_pin_bank;
+    logic [3:0] unused_sdram_pin_mask;
+    logic [31:0] unused_sdram_pin_data;
     logic [2:0] unused_sdram_pin_command;
     logic unused_sdram_pin_clock, unused_sdram_pin_cke, unused_sdram_pin_cs_n;
-    logic [2:0] unused_warm_live, unused_warm_accept_live;
+    logic [3:0] unused_warm_live, unused_warm_accept_live;
     int unused_warm_accept_count, unused_warm_accept_writes;
     logic unused_warm_first_seen;
     n2l_pkg::t_retire unused_warm_first_retire;
@@ -66,7 +67,9 @@ module n2l_rom_shell_fixture (
     logic unused_rst_func, unused_warm_busy, unused_warm_failed;
     logic unused_platform_ready, unused_dram_cke_o;
     logic [69:0] unused_csr_observe;
+    logic [11:0] unused_perf_events;
     n2l_halt_fixture #(.BOOT_ROM_ENABLE(1'b1)) u_fixture (
+        .perf_events(unused_perf_events),
         .dv_ps2_clk (1'b1), .dv_ps2_data (1'b1),
         .rst_func(unused_rst_func),
         .warm_busy(unused_warm_busy),

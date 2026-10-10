@@ -171,8 +171,8 @@ Host adversaries reject altered sources/headers, target scope or budgets,
 missing/duplicate/broadened directives and changed reset hierarchy. No runtime
 oracle, product logic, phase schedule or physical qualification follows from
 these controls. Both runtime cases still require the continuous reset/consumer
-oracle under separate120-second,320065-cycle,seed88 target budgets. The serial
-campaign is bounded240 seconds/640130 cycles and requires BOTH targets PASS.
+oracle under separate120-second,320599-cycle,seed88 target budgets. The serial
+campaign is bounded240 seconds/641198 cycles and requires BOTH targets PASS.
 
 ## Seeded consumer and coincidence discriminator
 
@@ -227,7 +227,7 @@ stays high, fault remains clear, and independently derived phase bounds and
 the minimum reset pulse remain mandatory. CPU halt stays asserted: ROM restart
 and first retirement belong to the separate serial-ROM gate, not this one.
 
-The finite budget is two320065-cycle cases,640130 total, seed88/120s each and
+The finite budget is two320599-cycle cases,641198 total, seed88/120s each and
 240s for the serial campaign. Each case
 accounts for6500 cold-start clocks,32768 separately bounded initial-ROM work
 clocks,16384 unchanged per-response work allowance,39 physical
@@ -292,14 +292,14 @@ uncontrolled strict inventory and an independently admitted behavior run.
 
 `n2l_warm_rom_handshake` is a separately admitted, executed composed gate
 over the existing loader/SoC/real UART PHY/pin-level SDRAM model. It uses
-`n2l_warm_rom_fixture` to select the explicit DE10-Lite SoC clock12.5MHz,
-pixel25MHz and refresh62/97 profile. Model capture remains CL2; this is not
+`n2l_warm_rom_fixture` to select the explicit 12.5 MHz-unit SoC clock
+(`CLK_SCALE` 1), pixel25MHz and refresh62/97 profile. Model capture remains CL2; this is not
 physical SDRAM CL1 or PLL/reset-pin timing proof. Existing loader targets retain
 their prior default refresh160/195 and SOC_CLK_HZ parameter values; they are
 not retrospectively relabeled board-profile executions.
 
 The loader fixture connects its PHY reset to the SoC's exported `rst_func`,
-matching `n2l_de10_lite`, not only the external cold reset. This is a DV wiring
+matching `n2l_de2_115`, not only the external cold reset. This is a DV wiring
 correction, not a product reset change. Passive public observations sample actual
 supervisor acceptance and the first architectural Q104 offer at their consuming
 edge. Acceptance count is cold-reset-only; retirement count and first-record
@@ -347,6 +347,9 @@ The uncontrolled strict inventory contains218 warning occurrences/191 unique
 category/file/full-message subjects. Its rc1 remains inventory evidence, not
 lint or behavior acceptance. `n2l_warm_rom_lint.v` admits only those191 subjects
 through382 relative/slash-bounded absolute-path directives for this target.
+(#301 pruned every rule pair that no longer matches a diagnostic of this target:
+`TIMESCALEMOD`, now that it sets its timescale, and subjects that no longer exist;
+the control now holds 270 directives.)
 Compared with the prior217-subject loader inventory,216 occurrences are exact
 matches; the reset subject changes hierarchy and one fixture projection appears:
 
@@ -465,7 +468,7 @@ observed as `warm_busy`, `rst_func` held for the pulse, the device CKE pin
 never lowered, no fault, readiness and STATUS accepting again and retirement
 from the reset vector in the new epoch. Its It also polls STATUS from the host arm while the
 supervisor is quiescing (ERROR replies) and requires the commit to happen
-anyway. `max_cycles` (23913) is the derived budget
+anyway. `max_cycles` (24933) is the derived budget
 `startup + 2 x (warm bounds + startup) + 23 host calls x 3 + load` and the
 test asserts the equality. Seed 88, 25 MHz, 600 s. Its executed result is
 recorded above; the integrated map constants remain part of its source closure.
@@ -485,13 +488,13 @@ has no injection hook and none was added: forcing SoC internals would break
 its public-port contract, so these four cases are not repeated on the
 composed SoC.
 
-`n2l_sdram_warm_engine` and `n2l_sdram_warm_engine_board` (unit control file
-first; the production `n2l_sdram_ctrl` under
-[`n2l_sdram_warm_fixture`](../../../../src/nand2linux/dv/reset/n2l_sdram_warm_fixture.sv) /
-its board-profile wrapper, no device model; the oracle
+`n2l_sdram_warm_engine` (unit control file first; the production
+`n2l_sdram_ctrl` under
+[`n2l_sdram_warm_fixture`](../../../../src/nand2linux/dv/reset/n2l_sdram_warm_fixture.sv),
+no device model; the oracle
 [`test_sdram_warm_engine.py`](../../../../src/nand2linux/dv/reset/test_sdram_warm_engine.py)
-decodes CS#/RAS#/CAS#/WE#/A10/mode word/CKE every cycle) cover the 25 MHz
-(160/195) and the DE10-Lite 12.5 MHz (62/97) refresh profiles: park from IDLE,
+decodes CS#/RAS#/CAS#/WE#/A10/mode word/CKE every cycle) covers the 25 MHz
+(160/195) refresh profile of the DE2-115 and simulation: park from IDLE,
 pending-qualified offer within the derived SAFE bound (offer visible only at
 age <= R-2), one-cycle commit never on a REFRESH edge nor at age >= R, the
 REINIT chain PRECHARGE ALL / eight REFRESH / MODE with CKE high, `initialized`
@@ -549,8 +552,11 @@ forcing Sv32 walks; encodings checked by
 [`test_rv32_words.py`](../../../../src/nand2linux/dv/reset/test_rv32_words.py)),
 the program is loaded under reset, then a finite phase search uses the original
 per-program cycle allowance (400/300/300/600). Absence of the required phase
-fails, not skips. The read-only fixture `warm_live` bits witness a queued MC
-writeback, a live LR reservation, or an active Sv32 walker. Their source
+fails, not skips. The read-only fixture `warm_live` bits witness an accepted,
+unreturned D-cache fill owner (bit 3), a queued MC writeback (bit 2), an active
+Sv32 walker (bit 1) or a live LR reservation (bit 0). The dirty-eviction phase
+requires bits 3 and 2 together, so reset is requested while a store-miss fill
+and a dirty writeback are both outstanding. Their source
 bindings are checked in `test_warm_stall_fixture.py`; there is no force or
 product RTL modification. At a falling edge after device sampling, the test
 selects a live phase, drives the single keyed host request after a 1ns settling
@@ -579,7 +585,7 @@ UART observes a byte before the request on the 16550 byte interface only.
 The halt fixture has no serial PHY and uses fast simulated TX. Actual PHY
 shifter/FIFO reset, truncation, and per-clock board release are an explicit
 separate acceptance gate; this case is not a substitute or a PHY PASS.
-`max_cycles` (64388) is the summed derived budget, asserted in-test.
+`max_cycles` (66428) is the summed derived budget, asserted in-test.
 
 The stress observer adds only DV public outputs and passive source-hierarchy
 taps; Python never reads generated simulator internals. The ROM wrapper has
@@ -608,7 +614,10 @@ Only `n2l_warm_reset_soc` and `n2l_warm_reset_soc_stalls` add
 The ordered 50 HDL files, common macro headers, top, visibility and 25 MHz
 clock are bound by `test_warm_soc_admission.py`; both declared seeds remain88.
 Strict uncontrolled inventory has225 warning occurrences:219 retain existing
-exact halt dispositions; six new identities have these narrow rationales:
+exact halt dispositions; six new identities have these narrow rationales
+(#301: only the `SYNCASYNCNET` subject still occurs on these targets; the
+`TIMESCALEMOD` rules, now that both targets set their timescale, and the
+`ext_irq_sources[2:1]` rule, no longer reported, were pruned):
 
 - TIMESCALEMOD in `n2a_cdc_bit_sync.sv`, `n2a_ps2_rx.sv`, `n2l_ps2.sv` and
   `n2l_warm_reset.sv`: explicit clock edges and integer cycle bounds, with no
@@ -696,12 +705,16 @@ controlled post-reset Linux boot above does not relax those evidence boundaries.
 
 
 For the current 500000-baud warm-consumer refresh-coincidence stimulus, shift
-the TX start phase by 56 falling SoC edges. After the registered memory reply,
-the seed-88 diagnostic with a 26-edge phase showed PHY FIFO
-pre-count one at cycles 210288–210289, followed by physical REFRESH at 210319;
-the extra 30 edges align the occupied acceptance edge with REFRESH. The mux
-paces bytes every 250 clocks, while PHY frame boundaries expose only a brief
-nonempty queue window. Waiting for two queued bytes is therefore inappropriate.
+the TX start phase by 39 falling SoC edges (`TX_PHASE_CLKS`). The seed-88
+diagnostic at the previous 56-edge phase showed physical REFRESH every 64 edges
+(210302, 210366) and the PHY FIFO occupied (pre-count one) only at 210319, one
+edge per 250-clock mux slot; the case then requested warm reset at the 210366
+REFRESH with an empty FIFO and failed its seeded precondition (#187). The TX
+start, host writes and mux pacing move with this phase while REFRESH does not,
+so 17 fewer edges align the occupied acceptance edge with REFRESH. The phase is
+stimulus placement only: memory-controller refresh timing changes move it, and
+the acceptance oracle independently requires real REFRESH, a busy shifter and
+FIFO data. Waiting for two queued bytes is inappropriate.
 The response case retains its existing TX phase. It observes the loader's
 console-to-PHY offer while the shifter is busy, places the VGA host read on
 that rising edge, checks its registered reply and the newly occupied PHY FIFO,
@@ -717,3 +730,30 @@ reset-request acceptance edge, alongside all seeded peripheral,
 response/refresh, reset-default and pixel-phase assertions. The clock,
 search/case bounds and acceptance oracle are unchanged. Initial ROM traffic
 uses 25 clocks per bit; the post-reset explicit DLL108 check uses 108.
+
+## Controller100 / CPU25 acceptance
+
+The #361 supervisor and MC remain in the CPU domain. The independent
+`FAST_PROFILE` derives CPU bounds from BL4/CL+1 engine work and the 4:1
+registered request/hold path; `test_warm_integration_budgets` binds both
+fast composed target watchdogs to that derivation. Legacy watchdogs retain
+the earlier conservative envelope, separately from the current x32 RTL
+bounds in [reset MAS](MAS.md).
+
+`n2l_warm_reset_soc_fast` and `n2l_warm_reset_soc_stalls_fast` cover supervisor
+completion, dirty drain handoffs, LR/SC, UART and Sv32 live traffic under the
+actual fast composition. The CKE witness begins ownership after cold reset
+release first raises CKE and remains strict until the next external cold
+assertion. It does not confuse CPU-synchronized cold release latency with a
+warm loss of SDRAM ownership. The separate controller crossing campaign
+checks off-edge cold assertion, safe IO/OE and no stale completion during
+release; a retained async-reset implementation alone is not release proof.
+
+The warm commit is based on the old slow sampled safe view. Pending intent
+remains effective through the registered commit's aligned consumption,
+including ages at and above the optional-refresh interval. The timed pin
+campaign exercises this boundary, eight REFRESH commands and MODE, exactly
+one held reinit completion and memory readback. Composed boot-DMA tests add
+warm reload and injected late readiness/drain faults. Assertions and their
+reset disable sampling/severity remain unchanged; the exact #361 reset/SVA
+admission is owned by [platform DV](../platform/DV.md#exact-reset-sva-diagnostic-admission).
