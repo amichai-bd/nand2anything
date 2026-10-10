@@ -422,10 +422,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -1410,10 +1410,10 @@
      "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
     },
     {
-     "lines": 303,
+     "lines": 315,
      "path": "src/common/rtl/macros.vh",
      "role": "include",
-     "sha256": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105"
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
     }
    ],
    "stats": {
@@ -1484,7 +1484,7 @@
   "wiki_dir": "wiki/src/nand2tetris/rtl-diagram"
  },
  "render_identity_sha256": "ba22862e78cb6682dad30ea616a8d2f03dc5c7a0f353af442fe68816d596259d",
- "repository_head": "fccf78bd836aba7aba02642a1b696c102fa30b95",
+ "repository_head": "1aca7ea6bc45761fa3dbfef973b04971f2de7b0b",
  "rtl_roots": [
   "src/nand2tetris/rtl"
  ],
@@ -1510,16 +1510,16 @@
    "sha256": "ef3086872df5cb5a086f4b4e81760a5b73134faa54ccbb3640cd43200176782e"
   },
   {
-   "lines": 15,
+   "lines": 18,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "ebbd0b488625ce49237a902e55ff9243e07703696a9c9e870ed0702aff236893"
+   "sha256": "39fbce2a51a6848d5df4ee85f4483bf5dae19c9ce44cdbd0f448013d0c622591"
   },
   {
-   "lines": 12,
+   "lines": 11,
    "path": "wiki/src/nand2tetris/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "5b5f28faf75467036484189410cbccd4f8bfc6a0377d7780ee95c876653e2db6"
+   "sha256": "1e1df731231458dc26353c96eca7260dc3311a40b5d8b82a06bb2ed3c04cce9a"
   }
  ]
 }
