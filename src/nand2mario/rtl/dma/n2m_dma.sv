@@ -8,7 +8,9 @@
 // starts: for 160 machine cycles one byte per cycle is read from
 // $XX00 + offset through the memory map (the ordinary CPU path, so the
 // memory's own rules such as PPU VRAM blocking apply to the read) and
-// written into OAM through the dedicated DMA write port. A second write
+// written into OAM through the dedicated DMA write port. If the backing
+// has not answered a byte by the next tick (SDRAM shared with a load), the
+// offset holds and the transfer is one machine cycle longer. A second write
 // before the transfer starts restarts it after the same delay; the register
 // reads back the last written page. While the transfer runs (active_o) a
 // CPU request outside HRAM $FF80-$FFFE, including one to the DMA register
@@ -75,12 +77,15 @@ module n2m_dma (
     need_d = need_q;
     if (tick) begin
       pending_d = 1'b0;
-      armed_d = pending_q;
-      if (armed_q) begin
+      // A (re)start waits for a byte still owed by the running transfer.
+      armed_d = pending_q || (armed_q && (need_q || busy_q));
+      if (armed_q && !need_q && !busy_q) begin
         active_d = 1'b1;
         offset_d = 8'd0;
         need_d = 1'b1;
-      end else if (active_q) begin
+      end else if (active_q && !need_q && !busy_q) begin
+        // A byte still owed at a tick (a slow backing such as SDRAM busy with
+        // a load) holds the offset; the transfer stretches by that cycle.
         if (last_byte) begin
           active_d = 1'b0;
         end else begin
@@ -149,10 +154,11 @@ module n2m_dma (
     end
   end
 
-  // One byte per machine cycle: the engine is idle again at every tick.
-  // The CPU and the engine never await the memory together, and the memory
-  // never answers without an outstanding request.
-  `N2A_ASSERT(byte_done_before_tick, clk_i, reset_i, !(tick && (need_q || busy_q)))
+  // A new byte is only requested once the previous one is written: a tick
+  // that finds a byte owed never re-arms it. The CPU and the engine never
+  // await the memory together, and the memory never answers without an
+  // outstanding request.
+  `N2A_ASSERT(byte_not_rearmed_while_owed, clk_i, reset_i, !(need_q && busy_q))
   `N2A_ASSERT(one_master_outstanding, clk_i, reset_i, !(busy_q && cpu_busy_q))
   `N2A_ASSERT(response_has_owner, clk_i, reset_i,
       !mem_response_i.valid || busy_q || (cpu_busy_q && !blocked_q))

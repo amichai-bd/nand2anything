@@ -54,7 +54,7 @@ Checks, in order:
 - Reset after about 30 bytes: the level and the register clear, OAM keeps
   the bytes copied so far, ordinary accesses resume with latency one.
 
-The RTL assertions (`byte_done_before_tick`, `one_master_outstanding`,
+The RTL assertions (`byte_not_rearmed_while_owed`, `one_master_outstanding`,
 `response_has_owner`, `offset_in_transfer`, `cpu_request_held`, the memory
 map's `request_held`, `request_matches_held`, `dma_oam_port_uncontended`)
 are active and fatal.

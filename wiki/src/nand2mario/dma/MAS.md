@@ -41,9 +41,13 @@ Four registers advance only on a tick (`machine_cycle_enable_i`):
 `engine_start = need_q && !cpu_busy_q` presents the read; `busy_q` holds it
 until `mem_response_i.valid`, on whose edge `oam_write_o` pulses with
 `offset_q` and the response data (no data register: the memory's response
-comes from registered store outputs). `byte_done_before_tick` requires the
-engine idle at every tick, so each byte completes inside its machine cycle
-(it takes at most about five edges of the 23 or 24 available).
+comes from registered store outputs). On the on-chip backing a byte
+completes inside its machine cycle (at most about five edges of the 23 or 24
+available). A slower backing (SDRAM serving a direct load or refresh) may
+still owe the byte at the next tick: the offset then holds, no new read is
+armed (`byte_not_rearmed_while_owed`), and the transfer stretches by that
+machine cycle; a pending (re)start likewise waits for the owed byte. The
+timing is exact whenever the backing answers within the cycle.
 
 ## CPU bus gate
 
@@ -67,7 +71,7 @@ engine idle at every tick, so each byte completes inside its machine cycle
 
 ## Assertions
 
-`byte_done_before_tick`, `one_master_outstanding`, `response_has_owner`,
+`byte_not_rearmed_while_owed`, `one_master_outstanding`, `response_has_owner`,
 `offset_in_transfer`, `cpu_request_held` (the CPU holds its request until
 the response) and known controls are simulation-only fatal assertions.
 
