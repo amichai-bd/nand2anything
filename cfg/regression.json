@@ -3679,26 +3679,26 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2l_mc_g3_directed:test",
-        "run_id": "f44dd685c2af459aab2a8c0fcceae614",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "run_id": "60971d2d082243cd9883137739ed276e",
+        "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
         "cache": "clean",
-        "elapsed": 18.913205639924854,
+        "elapsed": 19.383640667998407,
         "result": "PASS",
-        "recipe_sha256": "fe47df7c2d92f0293c4263a2ac7b390950ecb0b2d75e6495864956360c532dbe",
-        "revision": "82f20dd348c778ecb6dac640b357cb9989cbc647"
+        "recipe_sha256": "b64851d336891029d3ddda14ddedbb23a013b998daf3891681c22b0252dc5120",
+        "revision": "fe2c8029513edd7a330355fa80567ccd872ea05d"
       }
     },
     "registry:n2l_mem_ctrl_witness:test": {
       "level": "level1",
       "measurement": {
         "entry": "registry:n2l_mem_ctrl_witness:test",
-        "run_id": "8983b9e78b624248bbed5a187ca244f5",
-        "profile": "native-test-verilator5052-gcc133-wsl2-v1",
+        "run_id": "4e345891a22c4f7490037b301836d894",
+        "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
         "cache": "clean",
-        "elapsed": 20.828678199090064,
+        "elapsed": 21.42406643599861,
         "result": "PASS",
-        "recipe_sha256": "e09c05803205f8c5e11eec79edc135b265e00f034c313727c8e1769dab65185c",
-        "revision": "82f20dd348c778ecb6dac640b357cb9989cbc647"
+        "recipe_sha256": "dc9dc8e17bafc22481b8e5b3aa66d52a7a8e4ad8de3ffddfda1117f795471b78",
+        "revision": "fe2c8029513edd7a330355fa80567ccd872ea05d"
       }
     },
     "registry:n2l_warm_reset_soc:test": {
@@ -5458,13 +5458,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2l_interrupt_take:test",
-        "run_id": "856c099746b9435e9cdc6e84deaf65f2",
-        "profile": "cloud-py312-cocotb210-verilator5052-gxx142-rv132-clean-jobs2-v1",
+        "run_id": "e6ab3f59f09845f2aa429a4fb4039181",
+        "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
         "cache": "clean",
-        "elapsed": 63.53435657499995,
+        "elapsed": 73.73860777000118,
         "result": "PASS",
-        "recipe_sha256": "bcecc811b65aa820762c738fbfa85ad29bb3e1720ab7b2bf1c692730875cd0d9",
-        "revision": "96c3ae45566a53627fc14c1714bdcc53167c517e"
+        "recipe_sha256": "6a6195ce2774f6ccfb88ac6535753452c5d74fdf3e007e8ec447fd8d9970c8fd",
+        "revision": "fe2c8029513edd7a330355fa80567ccd872ea05d"
       }
     },
     "registry:n2l_irq_core:test": {

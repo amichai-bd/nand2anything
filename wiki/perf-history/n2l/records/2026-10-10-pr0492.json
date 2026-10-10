@@ -1,0 +1,34 @@
+{
+"schema_version":2,
+"project":"n2l",
+"provenance":"pr",
+"pr":{
+"number":492,
+"title":"n2l: resolve the last module-local typedefs: type-only n2l_mc_types_pkg and a checked cache-pipe exception (#273)",
+"url":"https://github.com/amichai-bd/nand2anything/pull/492"
+},
+"commits":{
+"measured":"a878d6f5057584a178074d19a914226c7ddc5645",
+"base":null,
+"merge":null
+},
+"date":"2026-10-10",
+"perf_tldr":"Fit only: behaviour-identical type move (n2l_mc_read_queue entry into type-only n2l_mc_types_pkg); no Fast tier because this container has no Linux shell images or calibration snapshots (owner policy: sim plus Quartus fit suffices).",
+"tiers":[],
+"quartus":{
+"measured":"a878d6f5057584a178074d19a914226c7ddc5645",
+"board":"de2_115",
+"version":"25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
+"le":67613,
+"regs":30370,
+"m9k":190,
+"memory_bits":1526784,
+"slack_ns":{
+"slow_1200mv_85c":0.884,
+"slow_1200mv_0c":1.576,
+"fast_1200mv_0c":2.858
+},
+"fmax_mhz":26.8,
+"new_warnings":null
+}
+}

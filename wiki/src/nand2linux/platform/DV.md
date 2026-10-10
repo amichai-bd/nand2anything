@@ -1056,8 +1056,8 @@ and its diagnostic controls are qualified below.
 
 ### Composed memory-controller diagnostic scope
 
-The eight-source MC/SDRAM closure includes `n2l_mc_read_queue.sv` and the
-public ready/owner metadata fixture. With Verilator 5.052, the unsuppressed
+The nine-source MC/SDRAM closure includes `n2l_mc_types_pkg.sv`,
+`n2l_mc_read_queue.sv` and the public ready/owner metadata fixture. With Verilator 5.052, the unsuppressed
 inventory contains 338 occurrences and 312 unique category/file/message
 identities: 310 UNUSEDPARAM occurrences, 27 BLKSEQ occurrences in the device
 model, and one UNUSEDSIGNAL occurrence. Every identity matches an existing

@@ -4,34 +4,27 @@
 `include "src/common/rtl/macros.vh"
 
 module n2l_mc_read_queue #(
-    parameter int DEPTH = 5,
-    parameter int OWNER_W = 3,
-    parameter int LINE_ADDR_W = 28
+    parameter int DEPTH = 5
 ) (
     input logic clk, rst,
     input logic enqueue_valid,
     output logic enqueue_ready,
-    input logic [LINE_ADDR_W-1:0] enqueue_line,
-    input logic [OWNER_W-1:0] enqueue_owner,
+    input n2l_mc_types_pkg::t_mc_line_addr enqueue_line,
+    input n2l_mc_types_pkg::t_mc_req_id enqueue_owner,
     input logic enqueue_demand,
     input logic promote_valid,
-    input logic [LINE_ADDR_W-1:0] promote_line,
+    input n2l_mc_types_pkg::t_mc_line_addr promote_line,
     output logic candidate_valid,
-    output logic [LINE_ADDR_W-1:0] candidate_line,
-    output logic [OWNER_W-1:0] candidate_owner,
+    output n2l_mc_types_pkg::t_mc_line_addr candidate_line,
+    output n2l_mc_types_pkg::t_mc_req_id candidate_owner,
     output logic candidate_demand,
     input logic take_valid,
-    input logic [OWNER_W-1:0] take_owner,
+    input n2l_mc_types_pkg::t_mc_req_id take_owner,
     output logic [$clog2(DEPTH+1)-1:0] count
 );
     localparam int INDEX_W = (DEPTH > 1) ? $clog2(DEPTH) : 1;
-    typedef struct packed {
-        logic [LINE_ADDR_W-1:0] line;
-        logic [OWNER_W-1:0] owner;
-        logic demand;
-    } t_entry;
-    t_entry entries [0:DEPTH-1];
-    t_entry next_entries [0:DEPTH-1];
+    n2l_mc_types_pkg::t_mc_read_queue_entry entries [0:DEPTH-1];
+    n2l_mc_types_pkg::t_mc_read_queue_entry next_entries [0:DEPTH-1];
     logic [$clog2(DEPTH+1)-1:0] next_count;
     logic [INDEX_W-1:0] selected_index, take_index, append_index;
     logic demand_found, store_found, take_found, duplicate_owner;

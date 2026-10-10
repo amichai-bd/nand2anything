@@ -490,6 +490,11 @@ module n2l_mem_ctrl (
     // Assertions
     //----------------------------------------------------------
 
+    // The read queues' type-only package spells the line address width as a
+    // literal; it must equal the platform line address width.
+    `N2A_ASSERT_PARAM(mem_ctrl_queue_line_width,
+        $bits(n2l_mc_types_pkg::t_mc_line_addr) == n2l_pkg::CACHE_LINE_ADDR_W,
+        "n2l_mc_types_pkg::t_mc_line_addr must be n2l_pkg::CACHE_LINE_ADDR_W bits")
     `N2A_ASSERT_ERROR_KNOWN(mem_ctrl_req_known, clk, rst,
                        {fetch_line_req.valid, data_line_req.valid, fill_line_req.valid, wr_req_Q103H.wr_en, wr_line_req.valid})
     // The auxiliary channel keeps one slot; its serial producers (host read,
