@@ -91,3 +91,12 @@ class VerdictTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ProtocolRomTest(unittest.TestCase):
+    def test_protocol_rom_layout(self):
+        image = mooneye.protocol_rom((3, 5, 8, 13, 21, 34))
+        self.assertEqual(len(image), 32768)
+        self.assertEqual(image[0x100:0x104], bytes([0x00, 0xC3, 0x50, 0x01]))
+        self.assertEqual(image[0x150:0x15F], bytes([6, 3, 0x0E, 5, 0x16, 8, 0x1E, 13, 0x26, 21, 0x2E, 34, 0x40, 0x18, 0xFE]))
+

@@ -5512,6 +5512,25 @@
         "recipe_sha256": "f59987c4788aa47aa244f5379d0d119d3cc95f689497534c5f4b505ef39b39e8",
         "revision": "babdad4aac795d09d7d00309a2b2baaf8418133c"
       }
-    }
+    },
+    "registry:n2m_system_mooneye:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.mooneye",
+        "smoke",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 900,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/tools/mooneye.py"
+      ],
+      "artifacts": [
+        "smoke.json"
+      ]
+    },
+    "python:src/nand2mario/tools/tests/test_mooneye.py": {}
   }
 }

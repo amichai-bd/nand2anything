@@ -3,7 +3,11 @@
 The ROM signals its verdict with the Mooneye breakpoint `LD B,B` ($40) and
 then loops: B,C,D,E,H,L = 3,5,8,13,21,34 passes, all $42 fails. The registers
 are sampled from the CPU's public retirement record every 100k cycles (the
-cycle count is that resolution); reaching DV_MAX_CYCLES is a timeout.
+cycle count is that resolution); reaching DV_MAX_CYCLES is a timeout. A
+timeout records the PC sampled at every poll (the last few and the number
+of distinct ones) and then counts retirements over one extra diagnostic
+window, with the PCs retired in it, so a hung CPU (a tight loop, no
+progress) can be told from a bound that is merely too short.
 """
 import json
 import os
@@ -12,13 +16,14 @@ from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, RisingEdge, Timer
+from cocotb.triggers import FallingEdge, RisingEdge, Timer, ValueChange
 
 from ..core.test_cpu import unpack
 from ..system.test_system import idle_host, power_up
 
 CLOCK_PERIOD_NS = 40
 POLL_CYCLES = 100_000
+DIAGNOSTIC_CYCLES = 20_000
 PASS = (3, 5, 8, 13, 21, 34)
 FAIL = (0x42,) * 6
 
@@ -65,15 +70,35 @@ async def mooneye_rom(dut):
     # record every POLL_CYCLES instead of waking per instruction.
     result = {'verdict': 'TIMEOUT', 'cycles': bound}
     elapsed = 0
-    while elapsed < bound:
+    sampled = []
+    while elapsed < bound - DIAGNOSTIC_CYCLES:
         await Timer(POLL_CYCLES * CLOCK_PERIOD_NS, unit='ns')
         elapsed += POLL_CYCLES
         record = unpack(int(dut.retirement_o.value))
         registers = [record[r] for r in 'bcdehl']
+        sampled.append(record['pc_before'])
         if verdict(registers) != 'UNKNOWN':
             result.update(verdict=verdict(registers), registers=registers,
                           pc=record['pc_before'], cycles=elapsed)
             break
+    if result['verdict'] == 'TIMEOUT':
+        retired, pcs = 0, set()
+
+        async def count():
+            nonlocal retired
+            while True:
+                await ValueChange(dut.retirement_o)
+                record = unpack(int(dut.retirement_o.value))
+                if record['valid']:
+                    retired += 1
+                    pcs.add(record['pc_before'])
+        counter = cocotb.start_soon(count())
+        await Timer(DIAGNOSTIC_CYCLES * CLOCK_PERIOD_NS, unit='ns')
+        counter.cancel()
+        result.update(cycles=elapsed + DIAGNOSTIC_CYCLES, last_pcs=sampled[-8:],
+                      distinct_sampled_pcs=len(set(sampled)),
+                      window_cycles=DIAGNOSTIC_CYCLES, window_retirements=retired,
+                      window_pcs=sorted(pcs)[:32], window_distinct_pcs=len(pcs))
     result_path.write_text(json.dumps(result, indent=2) + '\n')
     cocotb.log.info('mooneye verdict %s', result)
     # The run itself succeeds whenever a verdict or timeout is recorded; the

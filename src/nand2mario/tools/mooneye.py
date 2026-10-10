@@ -137,23 +137,56 @@ def run(roms, output, pins, jobs, only, resume=False):
     (output / 'summary.json').write_text(json.dumps(summary, indent=2, sort_keys=True) + '\n')
     (output / 'table.md').write_text(table(results))
     print(table(results))
-    return 0
+    # Conformance FAIL/TIMEOUT are results; a harness ERROR is a failure.
+    return 1 if any(r['verdict'] == 'ERROR' for r in results.values()) else 0
+
+
+def protocol_rom(registers):
+    """A 32 KiB image (no Mooneye code) that loads B,C,D,E,H,L and stops at
+    the LD B,B breakpoint: the harness smoke stimulus."""
+    image = bytearray(32768)
+    image[0x100:0x104] = bytes([0x00, 0xC3, 0x50, 0x01])       # nop; jp $0150
+    code = []
+    for opcode, value in zip((0x06, 0x0E, 0x16, 0x1E, 0x26, 0x2E), registers):
+        code += [opcode, value]                                 # ld r,n
+    image[0x150:0x150 + len(code) + 3] = bytes(code + [0x40, 0x18, 0xFE])  # ld b,b; jr -2
+    return bytes(image)
+
+
+def smoke(output, lane=None):
+    """Run the harness end to end on two generated protocol ROMs; both the
+    PASS and the FAIL verdict must come back. Needs no download."""
+    output = generated(output)
+    roms = output / 'roms'
+    results = {}
+    for name, registers in (('pass', (3, 5, 8, 13, 21, 34)), ('fail', (0x42,) * 6)):
+        rom = f'acceptance/smoke_{name}.gb'
+        data = protocol_rom(registers)
+        (roms / rom).parent.mkdir(parents=True, exist_ok=True)
+        (roms / rom).write_bytes(data)
+        _, results[name] = run_one({'rom': rom, 'sha256': sha256(data)}, roms, output, Path(lane) if lane else output / 'lane0')
+        print(f"{name}: {results[name]['verdict']}", flush=True)
+    (output / 'smoke.json').write_text(json.dumps(results, indent=2, sort_keys=True) + '\n')
+    return 0 if (results['pass']['verdict'], results['fail']['verdict']) == ('PASS', 'FAIL') else 1
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('fetch', 'run'))
+    parser.add_argument('command', choices=('fetch', 'run', 'smoke'))
     parser.add_argument('--roms', default='workdir/mooneye/roms', help='fetched ROM directory below workdir')
     parser.add_argument('--output', default='workdir/mooneye/run', help='run output below workdir')
     parser.add_argument('--jobs', type=int, default=2, choices=range(1, 5))
     parser.add_argument('--resume', action='store_true',
                         help='keep per-ROM results already in --output and run the rest')
+    parser.add_argument('--workdir', help='simulator build directory for smoke (the regression runner passes it)')
     parser.add_argument('--only', action='append', help='glob over pinned ROM paths; repeatable')
     args = parser.parse_args(argv)
     try:
         pins = load()
         if args.command == 'fetch':
             return fetch(args.roms, pins)
+        if args.command == 'smoke':
+            return smoke(args.output, args.workdir)
         return run(args.roms, args.output, pins, args.jobs, args.only, args.resume)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
         print(f'error: {error}', file=sys.stderr)
