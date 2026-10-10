@@ -43,6 +43,10 @@ module n2m_memory (
   output logic [7:0]                           ppu_oam_data_o,
   output logic                                 ppu_oam_valid_o,
   // DMA write port into the OAM store: one byte per asserted edge.
+  // Boot VRAM clear: while asserted (system reset held) port A writes $00
+  // at the given offset, as the DMG boot ROM leaves VRAM zeroed.
+  input  logic                                 vram_clear_i,
+  input  logic [12:0]                          vram_clear_address_i,
   input  logic                                 dma_oam_write_i,
   input  logic [7:0]                           dma_oam_address_i,
   input  logic [7:0]                           dma_oam_data_i,
@@ -151,11 +155,11 @@ module n2m_memory (
     .DUAL_CLOCK (1'b0)
   ) u_vram (
     .clk_a_i         (clk_i),
-    .reset_a_i       (reset_i),
-    .read_a_i        (vram_read),
-    .write_a_i       (vram_write),
-    .address_a_i     (vram_offset),
-    .write_data_a_i  (write_data),
+    .reset_a_i       (reset_i && !vram_clear_i),
+    .read_a_i        (vram_read && !vram_clear_i),
+    .write_a_i       (vram_write || vram_clear_i),
+    .address_a_i     (vram_clear_i ? vram_clear_address_i : vram_offset),
+    .write_data_a_i  (vram_clear_i ? 8'h00 : write_data),
     .byte_enable_a_i (1'b1),
     .read_data_a_o   (vram_data),
     .read_valid_a_o  (vram_valid),

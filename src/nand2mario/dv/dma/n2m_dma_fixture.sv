@@ -92,6 +92,8 @@ module n2m_dma_fixture (
     .ppu_oam_address_i  (ppu_oam_address_i),
     .ppu_oam_data_o     (ppu_oam_data_o),
     .ppu_oam_valid_o    (ppu_oam_valid_o),
+    .vram_clear_i         (1'b0),
+    .vram_clear_address_i (13'd0),
     .dma_oam_write_i    (oam_write),
     .dma_oam_address_i  (oam_address),
     .dma_oam_data_i     (oam_data),

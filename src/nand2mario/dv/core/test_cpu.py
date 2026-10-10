@@ -300,16 +300,17 @@ async def sleep_interrupt_protocol(b):
                 got = await b.retire()
                 assert got['pc_before'] == 0x101+(not pending) and not got['stopped']
     # Response completion is buffered during an enable pause; writes occur once.
+    # LD [$C000],A stores the post-boot A ($01).
     mem = bytearray(65536); mem[0x100:0x104] = bytes([0xEA, 0, 0xC0, 0])
     await b.reset(mem)
     for _ in range(12):
         await b.edge()
         if b.writes: break
-    assert b.writes == [(0xC000, 0)]
+    assert b.writes == [(0xC000, 1)]
     for _ in range(15): assert await b.edge(False) is None
-    assert b.writes == [(0xC000, 0)]
+    assert b.writes == [(0xC000, 1)]
     got = await b.retire()
-    assert got['pc_before'] == 0x100 and b.writes == [(0xC000, 0)]
+    assert got['pc_before'] == 0x100 and b.writes == [(0xC000, 1)]
     # Reset cancels a waiting request and all execution/fault/sleep state.
     await b.reset(mem); b.delay = 100
     await b.edge()

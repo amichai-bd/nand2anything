@@ -118,8 +118,10 @@ execute blocks own decode and sequential writeback.
 ## Complete CPU interface
 
 `n2m_cpu` consumes `clk_i` (25 MHz), synchronous active-high `reset_i`, and
-`machine_cycle_enable_i` from the accepted timebase. Reset enters PC=$0100,
-SP=$fffe, all byte registers and IME zero. No boot ROM is required. The CPU
+`machine_cycle_enable_i` from the accepted timebase. Reset enters PC=$0100
+with the DMG ABC post-boot registers (Pan Docs): AF=$01B0, BC=$0013,
+DE=$00D8, HL=$014D, SP=$FFFE, IME zero. No boot ROM is required; these are
+the values the DMG boot ROM hands over (Mooneye `boot_regs-dmgABC`). The CPU
 supports all 245 legal base opcodes and all 256 CB opcodes. The eleven illegal
 base opcodes enter a persistent `locked_o` state without retirement until reset.
 

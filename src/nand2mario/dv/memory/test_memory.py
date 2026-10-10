@@ -91,6 +91,8 @@ class Bench:
         d.ppu_oam_read_i.value = 0
         d.ppu_oam_address_i.value = 0
         d.dma_oam_write_i.value = 0
+        d.vram_clear_i.value = 0
+        d.vram_clear_address_i.value = 0
         d.dma_oam_address_i.value = 0
         d.dma_oam_data_i.value = 0
         d.vram_blocked_i.value = 0
@@ -128,6 +130,8 @@ class Bench:
         await self.edge()
         await FallingEdge(d.clk_i)
         d.dma_oam_write_i.value = 0
+        d.vram_clear_i.value = 0
+        d.vram_clear_address_i.value = 0
         self.model[0xFE00 + offset] = data
 
     async def edge(self):

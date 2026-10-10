@@ -72,7 +72,10 @@ The responder consumes `bus_request_t` and produces `bus_response_t` from the
 - `reset_i` (active-high, synchronous) drops any pending response (including
   one awaited from the cartridge), clears IE, and leaves every store's
   contents unchanged. Store contents have no reset or power-up value; the
-  ROM is defined only after the cartridge has been loaded.
+  ROM is defined only after the cartridge has been loaded. The one
+  exception is the boot VRAM clear: while `vram_clear_i` is asserted port A
+  of the VRAM store writes `$00` at `vram_clear_address_i` (reset is lifted
+  from that port), and the system drives it from its reset sweep.
 
 ## PPU access and blocking
 
