@@ -388,8 +388,13 @@ a generate block. Enum membership uses equivalent equality/OR expressions.
 Verilator accepts constructs that break these rules, so every nand2doom RTL
 change runs the fast Quartus front-end check on both boards:
 `quartus.py --board de10_lite|de2_115 --elaborate-only` (analysis and
-elaboration only, about 25 s and 0.8 GB peak each). It applies the same
-reviewed-warning list as the full build and is registered as the level1
+elaboration only, about 25 s and 0.8 GB peak each). It uses a separate
+front-end occurrence contract: each reviewed unread object and the exact
+connectivity aggregate may occur at most once, generated-IP discovery remains
+bounded as below, and the LogicLock advisory may occur at most once. A
+connectivity aggregate still requires its complete 21-row report. It never
+requires fitted pin, constant-output, electrical or clock-routing diagnostics,
+and rejects them if supplied as elaboration evidence. It is registered as the level1
 regression entries `check:doom:quartus-elaborate:de10-lite` and
 `check:doom:quartus-elaborate:de2-115`. It is front-end acceptance, not
 fitting or timing evidence.
@@ -397,33 +402,62 @@ Simulation assertions remain enabled. Intel `SYNCHRONIZER_IDENTIFICATION
 FORCED` is the supported synchronizer attribute; unrecognized `ASYNC_REG`
 is omitted.
 
-The generated QSF explicitly defines `SYNTHESIS=1` so the common assertion
-headers select their synthesis configuration; the build structure test checks
-that definition and excludes simulation models. No Doom product file carries
+The generated QSF explicitly defines `SYNTHESIS=1` and the existing
+`N2A_DISABLE_ASSERTIONS=1` switch. The latter is local to Quartus and removes
+only the two D-cache stable-request assertion history flops in this source
+closure; no functional logic reads them. The common error-assertion macros
+and their active-edge history sampling are unchanged. Verilator simulation,
+including its `SYNTHESIS`-defined product closure, does not select that opt-out.
+The build structure test checks this separation and excludes simulation models.
+Four intentionally discarded-field reductions use the common lint-only
+`N2A_UNUSED_BITS` form: exact bit intent remains visible to Verilator, while
+Quartus sees neither sink declarations nor assignments. No Doom product file carries
 a synthesis conditional. The Quartus source list selects the Intel backends
 (`n2a_sync_ram_intel.sv`, `n2a_sdp_ram_intel.sv`, `n2a_tdp_ram_intel.sv`,
 `n2d_de10_lite_clock_intel.sv`,
 `n2d_jtag_tap_intel.sv` with the common `n2a_jtag_virtual.sv` it wraps)
 in place of the portable files; never both of a pair.
-The build retains all diagnostics. Generated `db/altsyncram_*.tdf` discovery
-warnings identify Quartus-created implementation files of the explicit
-`altsyncram` instances; these remain generated output and must not become
-checked-in sources.
-The following additional diagnostics have narrow ownership:
+The build retains the unmodified compile/audit logs and every warning
+occurrence in original order in `evidence.json`; it never deduplicates before
+checking or reporting. `warning_summary` records stage, total occurrences,
+counts by diagnostic code and category, and each semantic identity with its
+required minimum, maximum and observed count. The successful CLI prints the
+total and category counts. Unknown, critical, duplicate, missing or changed
+ordinary diagnostics fail. Source line numbers and the absolute staging
+prefix may move, but source ownership, object, pin/value, PLL hierarchy and
+routing endpoint cannot. The generated PLL name in a routing diagnostic must
+agree with its file name.
+
+The board's `reviewed_warnings` configuration owns the complete constant-pin
+and electrical-pin sets and the routed PLL output. `reviewed_unused_objects`
+is empty: all 10036 unread-object warnings fail after removal of unused
+reduction aliases and exclusion of assertion-only synthesis history.
+A full compile requires exactly one each of 13024, 12241, 292013,
+15064 and 169177, plus exactly one 13410 for every configured constant pin:
+two on DE10-Lite and 85 on DE2-115. Thus the ordinary totals are seven and
+90 respectively, before any supported optional generated discovery. The
+13024 aggregate alone cannot pass.
+
+Optional 12125 discovery identifies Quartus-created implementation files,
+not a broad message-ID exception. Each exact `db/<entity>.tdf` may occur at
+most once, must have exactly one `Source Files Read` row marked `yes` and
+`Auto-Generated Megafunction` at that path, and must exist as a non-symlinked
+generated file with the matching primitive header and sole `SUBDESIGN`
+identity. The allowed families and maximum distinct files are one `altpll`,
+ten `altsyncram` (eight configured RAM roles and two palette lane roles),
+two `decode` and one `mux` (RAM implementation helpers), shared by the two
+board closures. Generated discovery may be absent; excess occurrences,
+unsupported families, missing files or contradictory evidence fail. These
+files stay generated output and must not become checked-in sources.
+The following diagnostics have narrow ownership:
 
 | Diagnostic | Required interpretation |
 | --- | --- |
-| 12125, `altpll_*.tdf` | Quartus-generated implementation of the board PLL, staged only in workdir. |
-| 10036, `line_request_held_held_prev` in `n2d_dcache.sv` | History flop from the new line-payload `N2A_ASSERT_ERROR_STABLE_WHEN`. Quartus ignores its concurrent assertion and removes the unread history flop; no functional path reads it. The exact object and source are allowed on both boards; other unread objects fail. |
-| 10036, `data_request_held_held_prev` in `n2d_dcache.sv` | The flop that `N2A_ASSERT_ERROR_STABLE_WHEN` declares for the D-cache stable-request assertion. Quartus ignores the concurrent assertion, so the flop is unread and removed; it is assertion state, not design state. Other unread objects fail. |
-| 10036, `unused_base` in `n2d_exe.sv` | Reduction of the base decoder's operand indices/use flags, destination intent and immediate. The pipeline owns those fields in `n2d_dec`; EXE consumes the base ALU result instead. This reduction has no functional consumer and synthesis removes it. Only the exact object and core source file match. |
-| 10036, `unused_wb` in `n2d_wb.sv` | Local observation alias of the writeback record's `counted_at_commit` field. The core consumes the original field to prevent double counting CSR/MRET retirement; only this WB alias has no consumer and synthesis removes it. Only the exact object and core source file match. |
-| 10036, `unused_update_bits` in `n2d_if.sv` | Reduction of the fetch-BTB training-slot and PC bits the 36-bit entry does not store (PC above the tag, byte offsets, target above bit 25) and slot fields training does not read. It has no consumer and synthesis removes it. Only the exact object and core source file match. |
-| 10036, `unused_mul_full` in `n2d_muldiv.sv` | Reduction of the 33x33 signed product's two extension bits, which never reach a result word. It has no consumer and synthesis removes it. Only the exact object and core source file match. |
+| 12125 | Optional generated PLL, RAM and RAM-helper discovery, only with the bounded file/provenance checks above. |
 | 12241 | Allowed only after validating every actual map-report connectivity warning against the exact Virtual JTAG output contract below. Aggregate text/count alone never establishes safety. |
 | 13024/13410 | Only `DRAM_CKE=1` and `DRAM_CS_N=0`; the controller always enables the single SDRAM chip, with command pins selecting NOP/operations. Other constant outputs fail. |
 | 292013 | Lite does not support optional LogicLock; this design has no LogicLock assignments or floorplan dependency. |
-| 169177, 21 pins | MAX 10 AN447 electrical advisory for the specified 3.3 V interfaces; compilation does not establish electrical/physical acceptance. |
+| 169177/169178, 21 pins | MAX 10 AN447 advisory: exactly `DRAM_DQ[15:0]`, `MAX10_CLK1_50`, `RESET_N`, `UART_RXD`, `PS2_CLK`, `PS2_DAT`; every pad must agree with the configured pin map. `RESET_N` uses `3.3 V SCHMITT TRIGGER`; the other 20 use `3.3-V LVTTL`. Compilation does not establish electrical/physical acceptance. |
 | 15064 | Only this board PLL `clk[0]` to `DRAM_CLK` through the fixed L14 fabric route described above. Other PLL/pin routing warnings fail. |
 
 The shared connectivity contract is in `n2d_quartus.json` under
@@ -454,13 +488,21 @@ validated complete warning set; a warning set without its aggregate fails too.
 Both boards share this contract and retain every original diagnostic.
 
 The DE2-115 project owns its reviewed diagnostics in its board entry. The
-shared 10036, 12125 and 292013 rows apply unchanged. It adds:
+shared 12125 and 292013 rows apply unchanged. It adds:
 
 | Diagnostic | Required interpretation |
 | --- | --- |
 | 13024/13410 | Constant outputs by design: `DRAM_CKE=1`, `DRAM_CS_N=0`, `DRAM_DQM[3:2]=1` (high chip masked), `VGA_BLANK_N=1`, `VGA_SYNC_N=0`, `LEDR[17:4]=0`, `LEDG=0`, `HEX0`-`HEX7=1` (off). Other constant outputs fail. |
 | 15064 | Only the board PLL `clk[0]` to `VGA_CLK` through fabric. The fitted image reports no such route for `DRAM_CLK`. Both forwarded clocks sit inside their generated clocks, so setup/hold is timed at every corner. |
-| 169177, 20 pins | Cyclone IV E AN 447 advisory for the 20 3.3 V LVTTL input and bidirectional pins: `DRAM_DQ[15:0]`, `CLOCK_50`, `UART_RX`, `PS2_CLK` and `PS2_DAT`. These are the board's 3.3 V connections; compilation does not establish electrical or physical acceptance. |
+| 169177/169178, 20 pins | Cyclone IV E AN 447 advisory for the 20 3.3 V LVTTL input and bidirectional pins: `DRAM_DQ[15:0]`, `CLOCK_50`, `UART_RX`, `PS2_CLK` and `PS2_DAT`. These are the board's 3.3 V connections; compilation does not establish electrical or physical acceptance. |
+
+For both boards, the fitter report must contain exactly one matching AN447
+summary followed by the complete 169178 detail set. Each child must identify
+an exact configured port, physical pad and I/O standard and the board-top
+source. Duplicate, missing, changed, additional or unowned child diagnostics
+fail even when the headline count is unchanged. The 20/21 rows are included
+as categorized electrical evidence, separately from the raw warning count.
+This validates report identity, not voltage, overshoot or physical safety.
 
 The settings fragment gives every output an explicit drive: 8 mA for SDRAM and
 VGA, 4 mA for the rest, and the default slew rate 2 stated explicitly on the

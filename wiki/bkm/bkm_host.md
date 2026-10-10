@@ -3,13 +3,14 @@
 ## Scope
 
 This page owns the host toolchain inventory and how to install it. It covers
-the three supported host kinds:
+the supported host kinds:
 
 | Host kind | Distribution | Package manager | Role |
 | --- | --- | --- | --- |
 | WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host: the faster CPU and larger memory, for long simulations, regressions and Quartus compiles. No board is attached. |
 | Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted | Board host: an older, slower machine and the only one connected to the DE2-115. |
 | Claude Code cloud session | Ubuntu 24.04 container (claude.ai/code) | `apt`, provisioned by a [SessionStart hook](#claude-code-cloud-session) | Disposable simulation and Quartus build host. No board is attached and no physical evidence is possible. |
+| Restricted cloud workspace | Debian 13 (validated) | [User-space installation](#restricted-debian-cloud-host-user-space-installation), no root | Simulation and Quartus build host; no attached board. |
 
 Herdr (`herdr --machine <label> ...`) reaches the WSL2 desktop and the Omarchy
 laptop, so prefer the faster WSL2 desktop for heavy synthesis, fitting, timing
@@ -42,7 +43,8 @@ credentials or machine-private details in the repository.
 
 ## Canonical locations
 
-Every host uses the same locations. Tool defaults, documentation and
+Normal installations use the same locations. Restricted workspaces may use the
+explicit user-space prefix below when home or system paths are unavailable. Tool defaults, documentation and
 remediation all point at them first.
 
 | Tool | Location on every host kind | Notes |
@@ -260,6 +262,182 @@ device file, which the installer does not pick up. Without the variable it
 skips Quartus and says so. `python3 tools/host/host_check.py check` then prints
 `READY`; `python-zstd` stays a warning because the image has no Python 3.14.
 
+### Restricted Debian cloud host (user-space installation)
+
+This route was validated on Debian 13 without root. It requires existing
+Python >= 3.12, GCC/G++, make, Perl, zlib headers/libraries, `curl`, `dpkg-deb`,
+`git-lfs`, `patch`, `unzip`, and `en_US.utf8`. Inspect those prerequisites first. The
+Ubuntu SessionStart hook is not portable unchanged: its apt and locale steps
+require system write access. Never bypass a permission denial.
+
+An explicitly permitted writable prefix below `workdir/` is an exception to
+the usual home-directory locations. Export actual paths; do not change the
+repository's pins to accommodate the host. Commands below match the current
+[host pins](../../cfg/host.json) and [platform pins](../../src/nand2linux/cfg/platform.json);
+reconcile them with those owners before use after a version change.
+
+```bash
+set -euo pipefail
+export REPO=$(git rev-parse --show-toplevel)
+export N2A_TOOLS="$REPO/workdir/toolchain"
+export DEPS="$N2A_TOOLS/host-deps"
+export PYTHONDONTWRITEBYTECODE=1
+mkdir -p "$N2A_TOOLS"/{downloads,build,logs} "$DEPS"
+python3 -m venv "$N2A_TOOLS/n2a-py312"
+"$N2A_TOOLS/n2a-py312/bin/python3" -m pip install --no-cache-dir \
+  -r "$REPO/tools/build/requirements-dv.txt" pyyaml pytest pillow==10.2.0 gdown
+```
+
+#### Official packages without root
+
+Download Ubuntu 24.04 (`noble`) packages from the official HTTPS archive.
+Verify each `.deb` against its official index SHA256 before extraction. This
+does not run maintainer scripts or change the system package database.
+
+```bash
+python3 - <<'PY'
+import hashlib, json, lzma, os, pathlib, subprocess
+root = pathlib.Path(os.environ['N2A_TOOLS'])
+needed = {'autoconf', 'm4', 'flex', 'bison', 'help2man', 'libfl-dev',
+          'libfl2', 'cpio', 'gcc-riscv64-unknown-elf',
+          'binutils-riscv64-unknown-elf'}
+pins = {'gcc-riscv64-unknown-elf': '13.2.0-11ubuntu1+12',
+        'binutils-riscv64-unknown-elf': '2.42-1ubuntu1+6'}
+base = 'https://archive.ubuntu.com/ubuntu/'
+records = {}
+for component in ('main', 'universe'):
+    index = root / 'downloads' / f'noble-{component}-Packages.xz'
+    subprocess.run(['curl', '-fLsS', '--max-time', '180',
+                    base + f'dists/noble/{component}/binary-amd64/Packages.xz',
+                    '-o', str(index)], check=True)
+    for block in lzma.open(index, 'rt').read().split('\n\n'):
+        row = dict(line.split(': ', 1) for line in block.splitlines()
+                   if ': ' in line and not line.startswith(' '))
+        if row.get('Package') in needed:
+            records[row['Package']] = row
+assert set(records) == needed, needed - set(records)
+for name, row in records.items():
+    if name in pins:
+        assert row['Version'] == pins[name], (name, row['Version'])
+    archive = root / 'downloads' / pathlib.Path(row['Filename']).name
+    subprocess.run(['curl', '-fLsS', '--max-time', '180',
+                    base + row['Filename'], '-o', str(archive)], check=True)
+    assert hashlib.sha256(archive.read_bytes()).hexdigest() == row['SHA256'], name
+    prefix = root / ('riscv' if name in pins else 'host-deps')
+    prefix.mkdir(exist_ok=True)
+    subprocess.run(['dpkg-deb', '-x', str(archive), str(prefix)], check=True)
+(root / 'downloads' / 'packages.json').write_text(json.dumps(
+    [{key: row[key] for key in ('Package', 'Version', 'Filename', 'SHA256')}
+     for row in records.values()], indent=2) + '\n')
+PY
+```
+
+The existing Debian runtime libraries satisfied these packages in the
+validated environment. Check versions and `ldd` on ELF binaries before using
+another host. If a dependency is missing, obtain its official verified package
+rather than replacing host libraries. Do not substitute newer RISC-V versions.
+
+#### Build-tool relocation and source builds
+
+Extracted autoconf assumes system paths. Relocate its extracted data (not
+repository files), expose Flex headers, and point Bison at its installed data:
+
+```bash
+export PATH="$N2A_TOOLS/n2a-py312/bin:$DEPS/usr/bin:$N2A_TOOLS/riscv/usr/bin:$PATH"
+export AUTOM4TE="$DEPS/usr/bin/autom4te"
+export autom4te_perllibdir="$DEPS/usr/share/autoconf"
+export AC_MACRODIR="$DEPS/usr/share/autoconf"
+export AUTOM4TE_CFG="$DEPS/usr/share/autoconf/autom4te.cfg"
+export trailer_m4="$DEPS/usr/share/autoconf/autoconf/trailer.m4"
+export M4="$DEPS/usr/bin/m4"
+export BISON_PKGDATADIR="$DEPS/usr/share/bison"
+export CPATH="$DEPS/usr/include${CPATH:+:$CPATH}"
+python3 - <<'PY'
+import os, pathlib
+root = pathlib.Path(os.environ['AC_MACRODIR'])
+for path in root.rglob('*'):
+    if path.is_file():
+        data = path.read_bytes()
+        if b'/usr/share/autoconf' in data:
+            path.write_bytes(data.replace(b'/usr/share/autoconf', str(root).encode()))
+PY
+git clone --depth 1 --branch v5.052 https://github.com/verilator/verilator \
+  "$N2A_TOOLS/build/verilator-src"
+(cd "$N2A_TOOLS/build/verilator-src" && autoconf && \
+  ./configure --prefix="$N2A_TOOLS/verilator-5.052" && make -j4 && make install)
+git clone --depth 1 --branch v1.7.2 \
+  https://git.kernel.org/pub/scm/utils/dtc/dtc.git "$N2A_TOOLS/build/dtc-src"
+make -C "$N2A_TOOLS/build/dtc-src" NO_PYTHON=1 NO_YAML=1 \
+  install PREFIX="$N2A_TOOLS/dtc-1.7.2"
+```
+
+Limit make parallelism to available memory; four jobs were used here. The
+`CPATH` setting prevents the `FlexLexer.h` failure seen with an unrelocated
+user-space install. Auxiliary DTC programs such as `fdtget` need the installed
+`lib` directory on `LD_LIBRARY_PATH`; `dtc` itself passed without that addition.
+
+#### Quartus and environment
+
+Follow the [Quartus procedure](#quartus), including the independently pinned
+SHA-1 checks, and the [private cloud download precautions](#claude-code-cloud-session).
+Download into a fresh directory under `workdir/`, with the owner's folder URL
+only in an environment variable. Disable shell tracing and keep the URL out
+of logs. Join chunks in numeric order, verify all three assembled files against
+the table above, and stop on a mismatch. Obtain authorization for the vendor
+license before using `--accept_eula 1`.
+
+Use `$N2A_TOOLS/intelFPGA_lite/25.1` for `--installdir`; keep MAX 10 adjacent
+to the installer and separately unzip the verified Cyclone archive into that
+prefix. Verify both families before deleting the private download directory,
+chunks and assembled installers. Never republish licensed files. The validated
+host already had `en_US.utf8`; inspect `locale -a` rather than attempting an
+unauthorized system locale edit.
+
+Save the following in a local `workdir/` environment file, with the selected
+absolute `N2A_TOOLS` prefix (replace the example path), and source it for
+every task shell:
+
+```bash
+export N2A_TOOLS="/absolute/path/to/checkout/workdir/toolchain"
+export DEPS="$N2A_TOOLS/host-deps"
+export LC_ALL=C.UTF-8
+export PYTHONDONTWRITEBYTECODE=1
+export VERILATOR="$N2A_TOOLS/verilator-5.052/bin/verilator"
+export QUARTUS_ROOTDIR="$N2A_TOOLS/intelFPGA_lite/25.1/quartus"
+export QUARTUS_BIN="$QUARTUS_ROOTDIR/bin"
+export PATH="$N2A_TOOLS/n2a-py312/bin:$N2A_TOOLS/verilator-5.052/bin:$N2A_TOOLS/dtc-1.7.2/bin:$N2A_TOOLS/riscv/usr/bin:$DEPS/usr/bin:$QUARTUS_BIN:$PATH"
+export LD_LIBRARY_PATH="$N2A_TOOLS/dtc-1.7.2/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+```
+
+Recheck paths and versions after an environment replacement. This procedure
+does not promise cloud persistence, resource allocations or usage quotas.
+
+#### Genuine checkout and acceptance
+
+A connector source export alone cannot satisfy mandatory run recording.
+Prefer a supported authenticated clone. When only authenticated Git object
+reads are available, exact shallow reconstruction must preserve every blob,
+mode, original tree and original signed commit byte sequence, verify all
+object hashes against GitHub, mark the original commit shallow, and pass
+`git fsck --full`, `git rev-parse HEAD` and `git status --porcelain`. Do not
+forge Git output, present a synthetic import commit as upstream, or bypass
+recording. Obtain a supported checkout if original metadata cannot be verified.
+
+Run the original commands unchanged; all generated output stays below the
+checkout's `workdir/`:
+
+```bash
+python3 tools/host/host_check.py check
+quartus_sh --tcl_eval get_family_list
+python3 tools/build/build.py test n2l_atomic_boundary
+python3 tools/build/regress.py run --area tetris --level level1
+python3 src/nand2doom/tools/quartus.py --board de2_115
+```
+
+Only the documented `python-zstd` warning is expected with `READY` here.
+Compile exit zero alone is insufficient: the Quartus launcher also audits
+resources, timing and reviewed warnings before its full hardware gate passes.
+
 ### RISC-V toolchain on Arch
 
 nand2linux requires each tool's first `--version` line to name GCC 13.2.0 or
@@ -330,3 +508,33 @@ The Arch commands are the documented package names. The Omarchy laptop's
 recorded regression profiles show Python 3.14.8, Verilator 5.052 and cocotb
 2.1.0. Run `host_check.py check` there after any change and record the result
 on this page.
+
+
+Run on a restricted Debian 13 cloud workspace, 2026-10-10, source
+`d323791df0cfcad08bb7938bc4de494defd8ca45` (unchanged original main):
+
+| Command / measurement | Result | Reference comparison |
+| --- | --- | --- |
+| `python3 tools/host/host_check.py check` | `READY`; only `python-zstd` WARN | Expected |
+| `quartus_sh --tcl_eval get_family_list` | Cyclone IV E, Cyclone IV GX, MAX 10 | Both required families present |
+| `python3 tools/build/build.py test n2l_atomic_boundary` | PASS, 21 cases, seed 85; 8 s wall | Matches 21-case contract |
+| `python3 tools/build/regress.py run --area tetris --level level1` | 11/11 PASS; 35.81 s group / 39 s wrapper wall; 4 jobs | Prior approximately 90 s on 4 vCPU |
+| `python3 src/nand2doom/tools/quartus.py --board de2_115` | Full hardware gate passed; 368 s including audit | Prior approximately 390 s on 8 vCPU / 510 s on 4 vCPU |
+| Fitted LEs | 27,765 / 114,480 (24%) | 27,765 (24%) |
+| Worst setup, Slow 1200 mV 85 C, `sdram_clock` | 6.717 ns | 6.717 ns |
+| Hold, Slow 1200 mV 85 C | 0.376 ns | 0.376 ns |
+| Minimum slack across all audited corners | 0.149 ns (Fast 1200 mV 0 C hold) | 0.149 ns |
+
+Timing comparisons use identical source, pins and QSF/SDC. Elapsed times are
+observations, not normalized CPU benchmarks; Quartus used the unchanged
+two-processor QSF setting. Compilation reported zero errors and 96 warnings,
+all accepted by the unchanged repository audit. Evidence belongs under
+`workdir/quartus/n2d_de2_115/`: `evidence.json`, `compile.log`, `audit.log` and
+`output_files/n2d_de2_115.sta.rpt`. Tetris results are under
+`workdir/regression/<run-id>/summary.json`; atomic evidence is under
+`workdir/cocotb/n2l_atomic_boundary/`. No physical board claim is made.
+
+A separate freestanding RV32IMA/Zicsr ILP32 compile/link smoke passed with
+GCC 13.2.0 and binutils 2.42 (`readelf`, `nm`, `objdump`, `objcopy`). DTC 1.7.2
+passed a byte-identical DTS/DTB round trip. The private Quartus downloads were
+removed after version and family validation.

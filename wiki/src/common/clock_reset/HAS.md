@@ -9,7 +9,7 @@ This contract supplies the smallest project-neutral clock/reset foundation:
   clock edges.
 - `n2a_cdc_bit_sync` samples one stable asynchronous scalar level into one
   destination clock domain.
-- `macros.vh` and `assertion_macros.vh` provides only the canonical assertion forms and repeated
+- `macros.vh` and `assertion_macros.vh` provide the canonical assertion forms, lint-only unused-bit intent, and repeated
   one-register sequential forms owned by the
   [common inventory](../README.md#assertion-and-sequential-macros).
 

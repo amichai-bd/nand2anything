@@ -425,8 +425,7 @@ module n2d_if #(
 
         // PC bits outside the index, tag and word target are not stored; a
         // slot that never trains does not read its other fields.
-        logic unused_update_bits;
-        assign unused_update_bits = ^{btb_update_slot_i.pc[31:TAG_LOW+BTB_TAG_BITS],
+        `N2A_UNUSED_BITS(unused_update_bits, {btb_update_slot_i.pc[31:TAG_LOW+BTB_TAG_BITS],
                                       btb_update_slot_i.pc[1:0],
                                       btb_update_target_i[31:BTB_TARGET_BITS+2],
                                       btb_update_target_i[1:0],
@@ -436,7 +435,7 @@ module n2d_if #(
                                       btb_update_slot_i.fetch_taken,
                                       btb_update_slot_i.predicted_taken,
                                       if_q.pc[31:TAG_LOW+BTB_TAG_BITS], if_d.pc[31:TAG_LOW],
-                                      if_d.pc[1:0]};
+                                      if_d.pc[1:0]})
 
         // A misaligned target traps in Q102H and never trains the buffer.
         `N2A_ASSERT(if_btb_target_aligned, clk_i, rst_i,

@@ -3,6 +3,18 @@
 
 `include "src/common/rtl/assertion_macros.vh"
 
+// Explicit lint-only observation of deliberately unused fields/bits. Keep the
+// exact slices visible at each call site; no functional path may read NAME.
+// The simulator defines VERILATOR even with SYNTHESIS, so both simulation modes
+// retain the lint evidence. Hardware tools see neither a sink nor any logic.
+`ifdef VERILATOR
+`define N2A_UNUSED_BITS(NAME, BITS) \
+  logic NAME; \
+  assign NAME = ^(BITS);
+`else
+`define N2A_UNUSED_BITS(NAME, BITS)
+`endif
+
 // Canonical sequential vocabulary. Every form below expands to exactly one
 // state-owning always_ff process; callers keep next-state logic in blocking
 // combinational code and never write a clocked process of their own.

@@ -1,3 +1,5 @@
+`include "src/common/rtl/macros.vh"
+
 // Q102H execute: operand forwarding, ALU, control transfer, address, traps
 //----------------------------------------------------------
 // 1. Read rs1/rs2 from the common register file and forward the newest
@@ -208,7 +210,6 @@ module n2d_exe (
 
     // Base decode/ALU outputs not used by the pipeline: operand-use and
     // destination intent are decoded by n2d_dec for every class.
-    logic unused_base;
-    assign unused_base = ^{base_rs1_index, base_rs2_index, base_rd_index, base_rs1_read,
-                           base_rs2_read, base_rd_write, base_immediate};
+    `N2A_UNUSED_BITS(unused_base, {base_rs1_index, base_rs2_index, base_rd_index, base_rs1_read,
+                           base_rs2_read, base_rd_write, base_immediate})
 endmodule
