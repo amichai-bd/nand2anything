@@ -130,15 +130,19 @@ def render(work, out, runs=('test',), gif=False):
     print(json.dumps(report, indent=1))
 
 
+GIF_FRAMES = {'boot-banner': 3, 'linux-boot': 4, 'top': 4, 'donut': 8, 'pwd': 4, 'echo': 4}
+
+
 def gif_out(frames, label, hold, rows, path):
     """Rasterise each keyframe's static SVG (cairosvg) and assemble a looping GIF."""
     import io
     import cairosvg
     from PIL import Image
-    if len(frames) > 16 and path.stem != 'donut':   # GIF size budget: subsample, keep the final frame
-        keep = sorted(set(range(0, len(frames), -(-len(frames) // 16))) | {len(frames) - 1})
-        frames, hold = [frames[i] for i in keep], [0.35] * (len(keep) - 1) + [2.5]
+    cap = GIF_FRAMES.get(path.stem, 6)   # 256 KiB budget across all six GIFs
+    if len(frames) > cap:
+        keep = sorted({round(i * (len(frames) - 1) / (cap - 1)) for i in range(cap)})
+        frames, hold = [frames[i] for i in keep], [0.6] * (len(keep) - 1) + [2.5]
     imgs = [Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg([f], label, [1], rows).encode())))
-            .convert('P', palette=Image.ADAPTIVE, colors=8) for f in frames]
+            .convert('P', palette=Image.ADAPTIVE, colors=4) for f in frames]
     imgs[0].save(path, save_all=True, append_images=imgs[1:], loop=0,
                  duration=[int(d * 1000) for d in hold], optimize=True)

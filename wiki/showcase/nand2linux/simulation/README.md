@@ -32,8 +32,9 @@ and the repository's `donut` demo at the BusyBox root shell. Tracking issue:
 | `donut 4 1` | [donut.svg](donut.svg) · [donut.gif](donut.gif) |
 
 SVGs animate with CSS and show their first frame where animation is off; GIFs
-are rasterised from the same keyframes with cairosvg (8-colour palette; Linux
-boot and banner subsampled to 16 frames) and loop with editorial timing.
+are rasterised from the same keyframes with cairosvg (4-colour palette, 3–8
+sampled keyframes per stage to keep all six under 256 KiB) and loop with
+editorial timing.
 
 **Recorded input defect:** the scripted injector types one byte per 1,000
 cycles, faster than the guest drains the UART receiver, so three bytes of the
