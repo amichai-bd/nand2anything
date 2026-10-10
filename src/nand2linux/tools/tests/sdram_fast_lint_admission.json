@@ -22,7 +22,7 @@
   },
   "sources": {
     "src/common/rtl/assertion_macros.vh": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210",
-    "src/common/rtl/macros.vh": "28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105",
+    "src/common/rtl/macros.vh": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd",
     "src/common/rtl/n2a_cdc_bit_sync.sv": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5",
     "src/common/rtl/n2a_jtag_keyboard.sv": "7c982f4a2b0c650e5328f6757b143c70dc586acc9c43be02f255d3795a81a327",
     "src/common/rtl/n2a_ps2_rx.sv": "4c895ac001de78b28ea0d9edd18c618a5948a8ec841049bd163a4cd2422b21f3",
