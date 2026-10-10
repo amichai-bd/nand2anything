@@ -61,10 +61,17 @@ async def showcase(dut):
     for step in plan['steps']:
         marks.append({'step': step['id'], 'cycle': int(dut.cycles.value), 'offset': len(text)})
         for byte in (step['type'] + '\n').encode():
+            # Paced typing: wait for the shell's echo of each byte (or 200k cycles)
+            # plus 20k idle cycles, so the UART receiver is never overrun.
+            seen = len(text)
             await FallingEdge(dut.clk)
             dut.rx_byte.value = byte; dut.rx_valid.value = 1
             await FallingEdge(dut.clk); dut.rx_valid.value = 0
-            await Timer(40_000, unit='ns')
+            for _ in range(200):
+                if len(text) > seen:
+                    break
+                await Timer(40_000, unit='ns')
+            await Timer(800_000, unit='ns')
         cursor = await expect(step['done'], cursor)
         cursor = await expect(PROMPT, cursor)
         marks.append({'step_end': step['id'], 'cycle': int(dut.cycles.value), 'offset': len(text)})
