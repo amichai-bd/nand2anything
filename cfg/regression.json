@@ -5404,6 +5404,19 @@
         "profile": "diagram-verilator5052-python313-grokbox-v1",
         "cache": "clean"
       }
+    },
+    "python:src/nand2mario/tools/tests/test_sw_prelude_assets.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2mario/tools/tests/test_sw_prelude_assets.py",
+        "run_id": "a614dfc5e86c4ad58461112ac242413b",
+        "profile": "host-units-python313-grokbox-v1",
+        "cache": "clean",
+        "elapsed": 0.22288382799888495,
+        "result": "PASS",
+        "recipe_sha256": "2f232364191eb304e5adb6edd789009c63ef86f6451f3ae92b3541bd9a7829a7",
+        "revision": "e56523f5f8434e564846e76770b81c4a9d622cfe"
+      }
     }
   }
 }
