@@ -18,7 +18,8 @@ fi
 # this runs before the venv below exists.
 VERILATOR_VERSION='' VERILATOR_PREFIX='' DTC_VERSION='' DTC_PREFIX=''
 PY_MIN='' PILLOW_VERSION='' QUARTUS_DIR=''
-eval "$(python3 -I - "$CLAUDE_PROJECT_DIR" <<'PY'
+# An assignment, unlike eval "$(...)", fails under set -e when python3 does.
+pins=$(python3 -I - "$CLAUDE_PROJECT_DIR" <<'PY'
 import json, os, shlex, sys
 root = sys.argv[1]
 host = json.load(open(os.path.join(root, "cfg/host.json")))
@@ -34,9 +35,12 @@ values = {
     "QUARTUS_DIR": os.path.dirname(home(host["quartus"]["native_root"])),
 }
 for key, value in values.items():
+    if not isinstance(value, str) or not value:
+        sys.exit(f"session-start: config value for {key} must be a non-empty string")
     print(f"{key}={shlex.quote(value)}")
 PY
-)"
+)
+eval "$pins"
 PY_VENV=$HOME/tools/n2a-py${PY_MIN//./}
 QUARTUS_VER=25.1std.0.1129
 QUARTUS_SHA1="ce0773469eacab5b7035c175484625f4ec3737d1  QuartusLiteSetup-${QUARTUS_VER}-linux.run

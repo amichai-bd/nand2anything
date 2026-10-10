@@ -11,13 +11,13 @@ the three supported host kinds:
 | Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted | Board host: an older, slower machine and the only one connected to the DE2-115. |
 | Claude Code cloud session | Ubuntu 24.04 container (claude.ai/code) | `apt`, provisioned by a [SessionStart hook](#claude-code-cloud-session) | Disposable simulation and Quartus build host. No board is attached and no physical evidence is possible. |
 
-Herdr reaches the WSL2 desktop and the Omarchy laptop (`herdr --machine <label> ...`), so prefer the faster
-WSL2 desktop for heavy synthesis, fitting, timing analysis, long simulations
-and regressions. Omarchy primarily owns FPGA programming/loading, UART and
-webcam interaction. Smaller simulations and Quartus builds on Omarchy remain
-allowed when resources and scheduling make them useful; this is a routing
-preference, not a synthesis ban. Let an already progressing fit finish rather
-than restarting it solely to move hosts.
+Herdr (`herdr --machine <label> ...`) reaches the WSL2 desktop and the Omarchy
+laptop, so prefer the faster WSL2 desktop for heavy synthesis, fitting, timing
+analysis, long simulations and regressions. Omarchy primarily owns FPGA
+programming/loading, UART and webcam interaction. Smaller simulations and
+Quartus builds on Omarchy remain allowed when resources and scheduling make
+them useful; this is a routing preference, not a synthesis ban. Let an already
+progressing fit finish rather than restarting it solely to move hosts.
 
 Transfer the SOF with its SHA-256, exact source and staged-input manifest,
 Quartus version, and timing/warning evidence. The board-host agent verifies
@@ -241,13 +241,14 @@ start and is a no-op outside a cloud session (`CLAUDE_CODE_REMOTE`). It
 installs the core, synth and software items the host check verifies, except
 clang/lld, at the canonical locations above. It reads their versions and
 locations from `cfg/host.json` and the platform file it names, so it keeps no
-copy of them; only the Quartus installer build and its SHA-1s live in the
-hook. It adds a Python 3.12 virtual
-environment at `~/tools/n2a-py312` with cocotb, PyYAML, pytest and Pillow,
-because the image's default `python3` may be older than the 3.12 minimum. It
-exports `PATH`, `VERILATOR`, `QUARTUS_BIN`, `QUARTUS_ROOTDIR` and `LC_ALL`
-through `CLAUDE_ENV_FILE`. Every step is skipped when its tool is present, so a
-cached container starts in seconds; a fresh one takes several minutes.
+copy of them; only the Quartus installer build and its SHA-1s live in the hook.
+A missing, malformed or incomplete config stops the hook before it installs
+anything. It adds a Python 3.12 virtual environment at `~/tools/n2a-py312` with
+cocotb, PyYAML, pytest and Pillow, because the image's default `python3` may be
+older than the 3.12 minimum. It exports `PATH`, `VERILATOR`, `QUARTUS_BIN`,
+`QUARTUS_ROOTDIR` and `LC_ALL` through `CLAUDE_ENV_FILE`. Every step is skipped
+when its tool is present, so a cached container starts in seconds; a fresh one
+takes several minutes.
 
 Altera's CDN refuses the cloud container's address, so Quartus comes from the
 owner's private Google Drive folder of the three installer files split into
