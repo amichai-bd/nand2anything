@@ -1123,8 +1123,25 @@ sources, clocks, seeds, tests and simulator bounds remain unchanged. The adapter
 wait allows five seconds beyond the builder's unchanged action deadline so its
 two-second termination cleanup and result recording can complete without a
 competing parent timeout. This is cleanup grace, not additional simulation time. The outer
-entry adds 85 seconds for preparation and dispatch. The `n2l_loader_smoke` target
-uses a different image pin and is deliberately excluded from this adapter.
+entry adds 85 seconds for preparation and dispatch. `registry:n2l_loader_smoke:test`
+now declares this same preparation recipe and its source/header/map inputs in
+`cfg/regression.json`, following the explicit [current-ROM migration](../../src/nand2linux/platform/DV.md#cached-loader-input-migration).
+Run it from a fresh checkout/workdir with:
+
+```text
+python3 tools/build/regress.py run --entry registry:n2l_loader_smoke:test --jobs 1
+```
+
+The adapter checks both freshly written inputs again before invoking the builder:
+the binary must satisfy the existing instruction/hash oracle, and the ROM must be
+8448 bytes, match its admitted SHA256 and exactly pack that binary. Missing,
+non-regular or wrong inputs fail before any RTL compile or process launch. The
+builder then declares/copies those files into the private simulation cwd and
+records their hashes. A raw `build.py test n2l_loader_smoke` call does not prepare
+software; use the declared regression entry or the adapter with separate fresh
+`--output` and `--workdir` paths. Historical missing-input FAIL/UNQUALIFIED receipts
+remain unchanged; this recipe does not publish a new regression level or reuse an
+old image's performance measurement.
 
 Before dispatch, regression metadata captures the committed tree and revision,
 clean/dirty status, exact requested command/resource limits, Python version and

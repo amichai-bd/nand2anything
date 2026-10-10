@@ -5,6 +5,44 @@
     "registry:n2d_rv32_regfile:test": "registry:common_rv32_regfile:test"
   },
   "entries": {
+    "registry:n2l_loader_smoke:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2linux.tools.loader_regression",
+        "--target",
+        "n2l_loader_smoke",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 385,
+      "stage": null,
+      "inputs": [
+        "src/nand2linux/sw/firmware/boot_loader.c",
+        "src/nand2linux/sw/firmware/boot_loader_start.S",
+        "src/nand2linux/dv/fpga/loader_oe_oracle.py",
+        "src/nand2linux/sw/include/n2l/memory_map.h",
+        "src/nand2linux/sw/include/n2l/uart16550.h",
+        "src/nand2linux/cfg/memory_map.yaml",
+        "src/nand2linux/cfg/memory_map_pin.json",
+        "src/nand2linux/cfg/cached/source_manifest.json",
+        "src/nand2linux/tools/n2l_boot.py",
+        "src/nand2linux/tools/loader_regression.py"
+      ],
+      "artifacts": [
+        "boot_loader.elf",
+        "boot_loader.bin",
+        "n2l_boot_rom.hex",
+        "loader.ld",
+        "registry.json"
+      ],
+      "tools": {
+        "N2L_RISCV_GCC": "riscv64-unknown-elf-gcc",
+        "N2L_RISCV_OBJCOPY": "riscv64-unknown-elf-objcopy",
+        "N2L_RISCV_NM": "riscv64-unknown-elf-nm"
+      },
+      "level": null
+    },
     "registry:n2l_loader_new_rom_smoke:test": {
       "argv": [
         "python3",
