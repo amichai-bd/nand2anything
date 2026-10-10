@@ -7,10 +7,13 @@ workdir; there is no kernel/image rebuild, permission edit or physical action.
 """
 from __future__ import annotations
 import argparse
+import base64
+import gzip
 import json
 import os
 from pathlib import Path
 import re
+import shlex
 import struct
 import sys
 
@@ -28,6 +31,47 @@ POLICY_FILES = {
 }
 POLICY_COMMAND = '; '.join(f"printf '\\nN2L_POLICY:{name}='; cat {path}"
                            for name, path in POLICY_FILES.items())
+
+
+class UARTFlow:
+    """Public terminal XOFF/XON state; a paused sender has a finite deadline."""
+    def __init__(self):
+        self.paused = False
+        self.since = 0
+        self.pauses = self.resumes = 0
+
+    def feed(self, text, now):
+        for char in text:
+            if char == '\x13' and not self.paused:
+                self.paused, self.since = True, now
+                self.pauses += 1
+            elif char == '\x11' and self.paused:
+                self.paused = False
+                self.resumes += 1
+
+    def can_send(self, now, timeout):
+        if self.paused and now - self.since >= timeout:
+            raise TimeoutError('UART XOFF without XON before pause deadline')
+        return not self.paused
+
+
+def stream_payload(data):
+    encoded = base64.b64encode(gzip.compress(data, mtime=0)).decode('ascii')
+    return '\n'.join(encoded[i:i+240] for i in range(0, len(encoded), 240)) + '\n'
+
+
+def stream_receiver(destination, sequence):
+    # Decode while bytes arrive instead of accumulating a large shell heredoc.
+    # A final canonical VEOF follows the final newline, so only this reader
+    # observes EOF; the interactive shell retains its terminal afterward.
+    return (f"printf '\\nN2L_RX_READY_{sequence}\\n'; "
+            f"base64 -d > {shlex.quote(destination + '.gz')}")
+
+
+def check_upload_sha(reply, destination, expected):
+    values = re.findall(rf'^([0-9a-f]{{64}})  {re.escape(destination)}\r?$', reply, re.M)
+    if values != [expected]:
+        raise ValueError('uploaded binary checksum missing, duplicate or different')
 
 
 def policy_values(reply):

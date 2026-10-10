@@ -4,8 +4,6 @@ The launcher checks all input identities. This driver checks restore continuity,
 upload digests, supported perf output, and denied CSR/unprivileged access. No
 snapshot, kernel, firmware, image or system permission is patched.
 """
-import base64
-import gzip
 import json
 import os
 from pathlib import Path
@@ -18,15 +16,31 @@ from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 from src.nand2linux.dv.performance import perf_snapshot
 from src.nand2linux.dv.performance.test_perf_linux import Console, Run, configure, dump, restore
 from src.nand2linux.tools.n2l_donut_check import (
-    POLICY_COMMAND, command_completion, policy_values, startup_writes,
+    POLICY_COMMAND, UARTFlow, check_upload_sha, command_completion, policy_values, startup_writes,
+    stream_payload, stream_receiver,
 )
 from src.nand2linux.dv.platform.linux_driver import initialize
 from src.nand2linux.dv.platform.shell_oracle import verify_transcript
 
 
 class Guest(Run):
-    async def send(self, text):
+    def __init__(self, dut, spec, record):
+        super().__init__(dut, spec, record)
+        self.flow = UARTFlow()
+        self.flow_position = None
+
+    async def send(self, console, text):
+        if self.flow_position is None:
+            self.flow_position = console.base
         for byte in text.encode('ascii'):
+            while True:
+                now = self.cycles()
+                assert now < self.limit, 'cycle limit during UART send'
+                self.flow.feed(''.join(console.text[self.flow_position:]), now)
+                self.flow_position = len(console.text)
+                if self.flow.can_send(now, 20_000_000):
+                    break
+                await Timer(40_000, unit='ns')
             await FallingEdge(self.dut.clk)
             self.dut.rx_byte.value = byte
             self.dut.rx_valid.value = 1
@@ -34,11 +48,17 @@ class Guest(Run):
             self.dut.rx_valid.value = 0
             await Timer(40_000, unit='ns')  # same public UART cadence as shell gate
 
-    async def command(self, console, command):
+    async def command(self, console, command, payload=None):
         start = len(console.text)
         sequence = len(self.record.setdefault('commands', []))
         marker = f'N2L_DONE_{sequence}:'
-        await self.send(command + f'; r=$?; printf "\\n{marker}%s\\n" "$r"\n')
+        await self.send(console, command + f'; r=$?; printf "\\n{marker}%s\\n" "$r"\n')
+        if payload is not None:
+            ready = rf'^N2L_RX_READY_{sequence}\r?\n'
+            while re.search(ready, console.content()[start:], re.M) is None:
+                assert self.cycles() < self.limit, 'decoder ready timeout'
+                await Timer(40_000, unit='ns')
+            await self.send(console, payload + '\x04')
         completed = command_completion(console.content()[start:], sequence)
         while completed is None and self.cycles() < self.limit:
             await Timer(40_000, unit='ns')
@@ -48,22 +68,23 @@ class Guest(Run):
         assert status == 0, f'guest command exited {status}: {command}: {console.content()[-600:]}'
         reply = console.content()[start:start+end].replace('\r', '')
         self.record['commands'].append({'command': command, 'cycle': self.cycles()})
+        self.dut._log.info('DONUT_COMMAND %d complete cycles=%d', sequence, self.cycles())
         return reply
 
     async def upload(self, console, artifact, destination):
         data = Path(artifact['path']).read_bytes()
         assert perf_snapshot.sha256(Path(artifact['path'])) == artifact['sha256']
-        payload = base64.b64encode(gzip.compress(data, mtime=0)).decode('ascii')
-        # A quoted here-document keeps the transfer ordinary guest input. Its
-        # short lines fit the pinned shell/tty input bounds. Echo is disabled.
-        text = f"base64 -d > {destination}.gz <<'N2L_PAYLOAD'\n"
-        text += '\n'.join(payload[i:i+240] for i in range(0, len(payload), 240))
-        text += '\nN2L_PAYLOAD\n'
-        await self.send(text)
+        payload = stream_payload(data)
+        sequence = len(self.record.get('commands', []))
+        await self.command(console, stream_receiver(destination, sequence), payload)
         reply = await self.command(console, f'gunzip {destination}.gz && chmod 755 {destination} && sha256sum {destination}')
-        assert artifact['sha256'] + '  ' + destination in reply, reply
+        check_upload_sha(reply, destination, artifact['sha256'])
         self.record.setdefault('uploads', []).append(dict(artifact, destination=destination,
-                                                          compressed_base64_bytes=len(payload)))
+                                                          encoded_uart_bytes=len(payload) + 1,
+                                                          xoff=self.flow.pauses, xon=self.flow.resumes))
+        dut = self.dut
+        dut._log.info('DONUT_UPLOAD verified %s bytes=%d cycles=%d XOFF=%d XON=%d',
+                      destination, len(data), self.cycles(), self.flow.pauses, self.flow.resumes)
 
 
 @cocotb.test()
@@ -94,7 +115,7 @@ async def donut_linux(dut):
         complete = await run.workload(console, len(prefix), [], spec['next_command'], {}, oracle=True)
         assert complete
         verify_transcript(console.content())
-        await run.command(console, 'stty -echo')
+        await run.command(console, "n2l_tty=$(stty -g); stty icanon -echo -echonl eof '^D' ixoff")
         before = await run.command(console, POLICY_COMMAND)
         record['policy_before'] = before
         before_values = policy_values(before)
@@ -125,6 +146,7 @@ async def donut_linux(dut):
         after_values = policy_values(after)
         assert before_values == after_values and after_values['n2l_coherent'] == 1
         record['policy_values'] = after_values
+        await run.command(console, 'stty "$n2l_tty"')
         record.update(passed=True, cycles=run.cycles(), wall_seconds=round(time.monotonic()-started, 3))
         Path('donut-linux.json').write_text(json.dumps(record, indent=2) + '\n')
         dut._log.info('DONUT_LINUX PASS IPC=%s no permission widening cycles=%d', readings, run.cycles())
