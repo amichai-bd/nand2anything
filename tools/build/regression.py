@@ -1,4 +1,5 @@
 """Exclusive regression selection and fixed-resource scheduling policy."""
+# CI demo: a shared-tools module change (throwaway).
 from __future__ import annotations
 
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
