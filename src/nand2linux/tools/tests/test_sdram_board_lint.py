@@ -8,10 +8,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v'
-CONTROL_SHA = 'b36986694c98bddb2977148f33b4e29150ae81e74db0dd9ee1d7ef4fb815a739'
+CONTROL_SHA = '337c78918ab4d91d3a8a5f6652c044c1841c63e8a5087108f33296fcca26cc6b'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '5bb18fa343866421f4a2c1b12938e6c41b043a34f5e577db586d38cf2e5cfcd2', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'd7006eb1890875bb0ac95e9298b7b9274a0ad4bb85bdc105590ee913a306cde9', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': '0b537bf45020322bc52566f6b839724271d2a971000131d01e4c4be815252e13', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': 'd2a61ce5b0ec05349995ebc49092c881bf816cd10cc0a88990edaffecdc76a61', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'ddfed28285af49c5764e1760ac535cf7a7098617ec4576f6b539b98bb1373280', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'e614bd2c660a1541c2877862204282b06f1d26d5253e5c917a9d02f4a53a77e2', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': '32293109c9e06fc51195b319d3e0188c7e62574a3e778a33b0c6c796cebbbdea', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': 'd2a61ce5b0ec05349995ebc49092c881bf816cd10cc0a88990edaffecdc76a61', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 BOOT_PINS = {
     'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': 'b276c2e2ebf2e907b760728dc5efacdc4d6304ce1209362331a216e1d03c1cf1',
@@ -27,7 +27,7 @@ def check_control(text):
         assert len(tokens) == 7 and tokens[::2] == ['lint_off', tokens[2], tokens[4], tokens[6]]
         assert tokens[1::2] == ['-rule', '-file', '-match']
         rules.append((tokens[2], tokens[4], tokens[6]))
-    assert len(rules) == 636 and len(set(rules)) == 636
+    assert len(rules) == 642 and len(set(rules)) == 642
     for first, second in zip(rules[::2], rules[1::2]):
         assert second == (first[0], '*/' + first[1], first[2])
         assert first[1] in PINS
@@ -149,7 +149,7 @@ class BoardLintTests(unittest.TestCase):
     def test_only_prior_package_rules_plus_exact_halfword_width(self):
         old = ROOT / 'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v'
         self.assertEqual(hashlib.sha256(old.read_bytes()).hexdigest(),
-                         'f099d8c031a8264d90bd7f28fbc191546e903e27381f5da39de07dca7cb86064')
+                         '32193f27c162de31c9f15b85b6e7bb46db0dc329c5db6481e6b00bd21663d0ce')
         retained = [line for line in old.read_text().splitlines()
                     if line.startswith('lint_off') and '/dv/memory/' not in line]
         current = [line for line in (ROOT / CONTROL).read_text().splitlines() if line.startswith('lint_off')]

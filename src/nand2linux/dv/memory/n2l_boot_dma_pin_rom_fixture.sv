@@ -67,7 +67,12 @@ module n2l_boot_dma_pin_rom_fixture (
         .line_reads(line_reads), .wait_cycles(wait_cycles)
     );
     assign mux_fault = dma_fault;
+    logic unused_fixture_cpu_clk, unused_fast_memory_enabled, unused_fixture_mem_clk;
+    logic unused_fixture_mem_last, unused_fixture_cold_reset, unused_phase_mutant;
     n2l_boot_dma_soc_fixture #(.ROM_BOOT(1'b1)) u_fixture (
+        .fixture_cpu_clk(unused_fixture_cpu_clk), .fast_memory_enabled(unused_fast_memory_enabled),
+        .fixture_mem_clk(unused_fixture_mem_clk), .fixture_mem_last(unused_fixture_mem_last),
+        .fixture_cold_reset(unused_fixture_cold_reset), .phase_mutant(unused_phase_mutant),
         .clk(clk), .rst(rst), .dma_req_valid(dma_req_valid),
         .dma_req_write(dma_req_write), .dma_req_address(dma_req_address),
         .dma_req_data(dma_req_data), .dma_req_mask(dma_req_mask),

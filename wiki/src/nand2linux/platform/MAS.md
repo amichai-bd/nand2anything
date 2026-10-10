@@ -618,15 +618,24 @@ its delivered CL-1 capture and half-period device edge. It is not the
 production board PHY. The common halfword model backdoor/image identity,
 x32 geometry and all software-visible rates remain unchanged.
 
-The PLL generates CPU c0 at 25 MHz, MC/owner/controller c1 at 100 MHz/0, device
+The PLL generates CPU c0 at 25 MHz, controller c1 at 100 MHz/0, device
 c2 at 100 MHz/-3000 ps, pixel c3 at 25 MHz/0 and DAC c4 at 25 MHz/20000 ps.
 `n2l_pll_facts.py` derives these source facts. CPU and memory clocks form
 one synchronous group; the pixel/DAC group remains separate.
+MC and boot ownership use the related 50 MHz primary reference, as specified
+by the [memory-domain clock contract](memory-clock-domain.md).
 
 Commands, address, bank, masks, DQ output and output-enable are decoded from
 **next state** and captured in output I/O registers, so registration adds no
 command cycle. DQ has a separate input I/O register. The 32-bit captured
 word then transfers into the line register at the following memory edge.
+
+FAST pins share the autonomous `take=0` sequencer calculation with operation
+capture. Same-edge IDLE/COMPLETE capture overrides emit ACTIVATE and its new
+row/bank; write PRECHARGE capture preserves the visible NOP bank update.
+WRITE beats use the already accepted controller payload. The original state
+capture, command timestamps, refresh/REINIT priorities and generic nonFAST
+decode remain equivalent; no request snapshot or additional FF is introduced.
 For physical READ launch C0, the device accepts at C0+7 ns; CL2 beat0 launches
 at C0+17 ns. The selected input capture is C0+30 ns (CL+1), with subsequent
 beats at +40/+50/+60 ns and line transfers at +40/+50/+60/+70 ns.

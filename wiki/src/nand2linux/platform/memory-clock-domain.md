@@ -130,18 +130,24 @@ CPU25. The existing 44 credit/status/PMON bits remain MC50. Pending responses
 and events still accumulate on MC50. Both banks retain `mem_last ||
 functional_reset` enable, asynchronous cold-zero reset and their original
 pre-edge D selection. There is no second response bank or transport stage.
+The CPU response bank also uses asynchronous priority for the CPU-registered
+functional reset. It therefore supplies immediate public zero after assertion
+settles without a redundant combinational response mask. The 44 status bits
+retain their cold-only asynchronous reset and immediate public reset mask.
 At a common edge CPU consumers sample the old response while the response
 bank publishes the next pending/live record; the MC clears pending and samples
 old delivery. Publication and consumption keep their existing CPU-cycle latency.
 
 `functional_reset` is a CPU-registered level held through an observed CPU edge:
 the SoC supplies `functional_control_q`, and the direct crossing fixture ties
-it low. During functional reset public response/request/delivery are masked;
+it low. During functional reset public response is zero through its existing
+FF reset priority; public status/request/delivery retain their reset masks.
 the response bank clears before registered reset deassertion becomes visible.
 A short off-CPU pulse is not a valid functional-reset producer. Cold assertion
 still aborts immediately, independently of clock edges.
 
 MC50 pending/live payload -> CPU25 response capture, its enable/reset paths,
+including all 421 functional-reset recovery/removal paths,
 and CPU25 response-valid -> MC50 return-reservation feedback require default
 related-clock setup and hold. Physical skew must not let newly published valid
 clear a reservation at the same common edge: delivery uses the old response,

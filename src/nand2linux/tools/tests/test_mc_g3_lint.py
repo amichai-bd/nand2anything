@@ -8,10 +8,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[4]
 CONTROL = 'src/nand2linux/dv/memory/n2l_mc_g3_lint.v'
-CONTROL_SHA = '8ec29a156f373831b347b84015cc6e26d819bf0d921d4edc5638b0711f3205da'
+CONTROL_SHA = '355e84f7dbb6e55356afdc799ee60bb74d7df16573745cc3ba71feeca4bc048e'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '5bb18fa343866421f4a2c1b12938e6c41b043a34f5e577db586d38cf2e5cfcd2', 'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv': '86632a49403a99c5b7c25f83f217f932804216fb3355d4fe79c9b00425d2816e', 'src/nand2linux/rtl/ls/n2l_mem_ctrl.sv': 'cda2bb19f6374fe7309eb57168ec27d00d6f2f04cbb80ed53abfae1fda4c24d7', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'd7006eb1890875bb0ac95e9298b7b9274a0ad4bb85bdc105590ee913a306cde9', 'src/nand2linux/dv/memory/n2l_sdram_model.sv': '3a4078bb5841847c3d6b90f60e7f6f2bee0ccdef2a7f9d6aed47037e1156da4b', 'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '36a293a64b6e7a96dec2ff77bfe742bfbb493d55a2db51ce6d37ad1ee5b5fe77', 'src/nand2linux/dv/memory/n2l_mc_g3_fixture.sv': '571b1e362c2f58af5d74f73fe70fd37eac1477acbea7126ed005b191ffae64f8', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': 'ddfed28285af49c5764e1760ac535cf7a7098617ec4576f6b539b98bb1373280', 'src/nand2linux/rtl/ls/n2l_mc_read_queue.sv': '13303b6857a6f1c8dccb902a6a051f086b781bfdfa7637db06b84ab637608991', 'src/nand2linux/rtl/ls/n2l_mem_ctrl.sv': '069ffc3b91c474bfe05d12e8a831e98d90933abed054376b6816277a0f05c032', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'e614bd2c660a1541c2877862204282b06f1d26d5253e5c917a9d02f4a53a77e2', 'src/nand2linux/dv/memory/n2l_sdram_model.sv': '3a4078bb5841847c3d6b90f60e7f6f2bee0ccdef2a7f9d6aed47037e1156da4b', 'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '569034f077e3cde4a26217532a90844124bfb232def4f261ded3adde95ac80d3', 'src/nand2linux/dv/memory/n2l_mc_g3_fixture.sv': '4f0efab50225044520cf3b9450dbf84633b0da13581185942c88f9db8dca990d', 'src/common/rtl/macros.vh': '28e04763dc2994cf3f80185251bac85851deeeb221a1efd68687b112c6b75105', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 def check_control(text):
     assert hashlib.sha256(text.encode()).hexdigest() == CONTROL_SHA
@@ -22,7 +22,7 @@ def check_control(text):
         assert len(tokens) == 7 and tokens[::2] == ['lint_off', tokens[2], tokens[4], tokens[6]]
         assert tokens[1::2] == ['-rule', '-file', '-match']
         rules.append((tokens[2], tokens[4], tokens[6]))
-    assert len(rules) == 626 and len(set(rules)) == 626
+    assert len(rules) == 632 and len(set(rules)) == 632
     for first, second in zip(rules[::2], rules[1::2]):
         assert second == (first[0], '*/' + first[1], first[2])
         assert first[1] in PINS
@@ -50,8 +50,8 @@ class MCG3LintTests(unittest.TestCase):
         consumed = {'CACHE_LINE_WORDS','MC_WB_URGENT','MC_WB_PTR_W','MC_WB_CNT_W','MC_SLOT_TIMEOUT'}
         kept = [rule for rule in direct if not any("'"+name+"'" in rule[2] for name in consumed)]
         self.assertEqual(len(direct)-len(kept),10)
-        # #301 pruned the dead sdram_model index[31:25]/offset[0] pairs from both controls (630 -> 626)
-        self.assertEqual(len(kept),626)
+        # #301 pruned the dead sdram_model index[31:25]/offset[0] pairs from both controls (630 -> 626); #362 adds the three MC50 clock constants (626 -> 632)
+        self.assertEqual(len(kept),632)
         mailbox = {'N2L_MAILBOX_CAPABILITY_OFFSET', 'N2L_MAILBOX_OFFSET_OFFSET', 'N2L_MAILBOX_SHA256_OFFSET', 'N2L_MAILBOX_NAME_OFFSET', 'N2L_MAILBOX_ACK_OFFSET', 'N2L_MAILBOX_PLIC_SOURCE', 'N2L_MAILBOX_STATUS_OFFSET', 'N2L_MAILBOX_SIZE_OFFSET', 'N2L_MAILBOX_SEQ_OFFSET', 'N2L_MAILBOX_CAPABILITY_VALUE'}
         extra = {('UNUSEDPARAM',prefix+list(PINS)[0],f"*Parameter is not used: '{name}'*")
                  for name in mailbox for prefix in ('','*/')}

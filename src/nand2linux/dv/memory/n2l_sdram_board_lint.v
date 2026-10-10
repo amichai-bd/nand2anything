@@ -1,8 +1,9 @@
-// Current strict inventory: 315 diagnostics per top; original 302 retained.
-// Board-capture tops only: exact312 package subjects from both strict inventories.
+// Current strict inventory: 319 diagnostics per top; original 302 retained.
+// Board-capture tops only: exact315 package subjects from both strict inventories.
 // Owner: wiki/src/nand2linux/platform/DV.md, G3 board-profile capture boundary.
 // Reuse unchanged G3 package messages only; no SV-model or controller waiver.
 // Added SDRAM_HALF_ADDR_W is a model-only halfword-index width, unused here.
+// MC_CLOCK_HZ/MC_CPU_CLOCK_RATIO/MC_CONTROLLER_CLOCK_RATIO serve only the MC50 crossing.
 // Exact source hashes and inventory admission are mandatory; no broad category rule.
 `verilator_config
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'RV_REG_ZERO'*"
@@ -627,6 +628,12 @@ lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/core/n2l_pkg.sv" -match "*P
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/core/n2l_pkg.sv" -match "*Parameter is not used: 'N2L_MAILBOX_CAPABILITY_VALUE'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv" -match "*Parameter is not used: 'SDRAM_CLOCK_HZ'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_sdram_pkg.sv" -match "*Parameter is not used: 'SDRAM_CLOCK_HZ'*"
+lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv" -match "*Parameter is not used: 'MC_CLOCK_HZ'*"
+lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_sdram_pkg.sv" -match "*Parameter is not used: 'MC_CLOCK_HZ'*"
+lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv" -match "*Parameter is not used: 'MC_CPU_CLOCK_RATIO'*"
+lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_sdram_pkg.sv" -match "*Parameter is not used: 'MC_CPU_CLOCK_RATIO'*"
+lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv" -match "*Parameter is not used: 'MC_CONTROLLER_CLOCK_RATIO'*"
+lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_sdram_pkg.sv" -match "*Parameter is not used: 'MC_CONTROLLER_CLOCK_RATIO'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv" -match "*Parameter is not used: 'MC_WB_URGENT'*"
 lint_off -rule UNUSEDPARAM -file "*/src/nand2linux/rtl/ls/n2l_sdram_pkg.sv" -match "*Parameter is not used: 'MC_WB_URGENT'*"
 lint_off -rule UNUSEDPARAM -file "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv" -match "*Parameter is not used: 'MC_WB_PTR_W'*"

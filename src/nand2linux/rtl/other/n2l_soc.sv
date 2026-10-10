@@ -1141,7 +1141,9 @@ module n2l_soc #(
         assign candidate_boundary_drained = 1'b0;
         assign unused_candidate_safe = 1'b0;
         logic unused_fast_clocks;
-        assign unused_fast_clocks = clk_mem ^ clk_sdram;
+        // MC-domain clock and crossing-only controls have no ratio1 consumer.
+        assign unused_fast_clocks = ^{clk_mem, clk_sdram, clk_mc, ctrl_parked_empty,
+                                      mc_engine_done, mc_engine_ready, mailbox_commit, mailbox_pending};
         assign memory_last = 1'b1;
         assign boot_mailbox_ready = 1'b0;
         assign boot_mailbox_idle = ctrl_idle;

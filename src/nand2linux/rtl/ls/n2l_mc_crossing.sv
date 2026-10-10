@@ -101,7 +101,12 @@ module n2l_mc_crossing (
     // functional_reset is a CPU-registered level held through a CPU edge.
     assign status_d = {view_d.fetch_ready, view_d.data_ready, view_d.fill_ready,
         view_d.wr_ready, view_d.wr_free, view_d.writes_pending, view_d.drained, view_d.events};
-    `N2A_DFF_ARST_EN(cpu_response_q, view_d.response, clk_cpu, view_enable, abort, '0)
+    // The existing response FFs preserve immediate public zero on cold or
+    // registered functional assertion; release still follows an observed CPU
+    // edge. This changes only their functional reset class, not publication.
+    logic response_reset;
+    assign response_reset = abort || functional_reset;
+    `N2A_DFF_ARST_EN(cpu_response_q, view_d.response, clk_cpu, view_enable, response_reset, '0)
     `N2A_DFF_ARST_EN(status_q, status_d, clk_mem, view_enable, abort, '0)
     assign xdom_hold_view = {cpu_response_q, status_q};
     always_comb begin
@@ -112,6 +117,9 @@ module n2l_mc_crossing (
             !xdom_hold_view.response.fetch && !xdom_hold_view.response.data && !xdom_hold_view.response.fill;
         cpu_view.writes_pending = xdom_hold_view.writes_pending || cpu_request.word_write.wr_en || cpu_request.line_write.valid;
         if (abort || functional_reset) cpu_view = '0;
+        // The response FF reset already zeros these bits after assertion
+        // settles. Keep the status/credit/drain mask and delivery gates.
+        cpu_view.response = cpu_response_q;
     end
     assign return_delivered = (!abort && !functional_reset && mem_last) ?
         {xdom_hold_view.response.fill, xdom_hold_view.response.data, xdom_hold_view.response.fetch} : '0;

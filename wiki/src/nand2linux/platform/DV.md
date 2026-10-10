@@ -520,6 +520,20 @@ model-only `SDRAM_HALF_ADDR_W` addition. Both board-capture behavioral tests
 and the strict host guard require fresh execution; the raw warning
 inventories above describe the sources they were captured from.
 
+The MC50 package adds `MC_CLOCK_HZ`, `MC_CPU_CLOCK_RATIO` and
+`MC_CONTROLLER_CLOCK_RATIO`. Only the MC50 crossing modules and the SoC/halt
+fixture MC clocks consume them, so every board-capture top reports all three
+unused. The control lists them as six exact path-paired rows after
+`SDRAM_CLOCK_HZ`; the strict board-capture inventory is now 319 diagnostics
+per top and the control holds 642 directives. The same three constants are
+listed, in the same format and position, only where Verilator reports them:
+the direct G3, composed MC G3, loader, warm-consumer and warm-ROM controls
+carry all three; the halt, G2-composed, reset-reservation, host-write-rejection,
+host-window and monitor controls carry the two ratios, because their fixtures
+drive the MC clock from `MC_CLOCK_HZ`. Ratio-one SoC compositions elaborate
+the crossing out; `n2l_soc` sinks its unused MC clock and crossing-only
+controls in `unused_fast_clocks`, so no SoC signal is waived.
+
 ## Physically timed board-clock capture boundary
 
 `n2l_sdram_phase_capture_25mhz` and
@@ -3683,7 +3697,12 @@ Python pin timing remains independent of that composed model.
 ### Exact reset/SVA diagnostic admission
 
 `n2l_sdram_fast_lint.v` is dedicated to #361. It admits only the exact
-SYNCASYNCNET subjects and declaration paths recorded in its source. Relative
+SYNCASYNCNET subjects and declaration paths recorded in its source. #362 adds
+one subject per FAST SoC fixture family (`n2l_perf_fixture`,
+`n2l_boot_dma_soc_fixture`, `n2l_halt_fixture`): the CPU-registered
+`u_mc_crossing.response_reset`, which asynchronously resets the 421 response
+FFs and disables the canonical assertions, as in the focused
+`n2l_mc_response_reset` control. Relative
 and absolute-path spellings name the same declarations. Existing controls
 remain unchanged. Controller/IO/crossing state asserts reset asynchronously;
 concurrent assertions observe that same reset in `disable iff`, preserving
@@ -3869,6 +3888,22 @@ fast-memory admission manifest covers their ordered source/header closure and
 the three related-clock fixture targets, preserving each control's exact
 file, reset subject, assertion sampling and severity.
 
+Every canonical FAST SoC source list includes `n2l_memory_phase.sv` and
+`n2l_mc_sdram_crossing.sv` after their owning SDRAM package. The admission
+manifest binds these actual module sources and their header closure; a missing
+module is a frontend failure. Ratio1 compositions elaborate out both instances.
+Ratio1 source lists name `n2l_mc_crossing.sv` but not these two FAST-only
+modules; the board QSF lists all three, so the QSF-only set names the two
+FAST-only modules beside `n2l_sdram_crossing.sv`.
+
+`n2l_mc_virtual_held_fill` holds backend backpressure by forcing the
+controller `request_ready` and the crossing's registered
+`status_q.fill_ready` low. Forcing the registered status bit, rather than
+the combinational hold view, keeps Verilator from merging that whole view
+into one forced net and reporting false CPU/D-cache feedback (UNOPTFLAT).
+After release the bit stays low until the next view update: a conservative
+stale denial that the TQ and crossing observe identically.
+
 The FAST_MEMORY boot-DMA fixture uses the same phase-qualified Python source
 model for its warm-command port, observing the exported common-schedule CPU
 clock. It has no extra HDL warm-command transport register. Its DMA load,
@@ -4012,3 +4047,19 @@ through a CPU edge (SoC functional_control_q; direct fixture constant0), while
 cold assertion may abort off-edge. Native proof separately covers MC-to-CPU
 response capture and CPU-to-MC old-valid hold with actual skew; simulation
 common edges cannot prove physical hold or reset recovery/removal.
+
+`n2l_mc_response_reset` drives the functional source through a CPU FF and checks
+all 421 public response bits, masked status/credits, old delivery, registered
+release and off-edge cold abort. Its stale-publication negative must fail the
+independent zero oracle. The fixture-specific `response_reset` SYNCASYNCNET
+control covers only the approved asynchronous FF reset and canonical assertion
+disable alias; inclusion, sampling and ERROR severity stay unchanged. Every
+new functional recovery/removal pair remains a native timing obligation.
+
+FAST pin equivalence covers all sequencer phases and same-edge capture points,
+including write PRECHARGE's NOP bank update, MODE's initialization mask, all
+accepted WRITE beats and immutable payload, live pre-accept posted merges,
+read, refresh, quiesce/REINIT and cold abort. The independent pin device oracle
+retains the accepted command timestamps and both pad setup/next-beat hold
+envelopes. Normal CPU response publication and controller capture latency must
+remain unchanged; no extra request or pin stage is admitted.

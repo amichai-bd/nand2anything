@@ -1,4 +1,5 @@
 // #361 exact reset/SVA disposition; platform/MAS.md and DV.md own it.
+// #362 adds the FAST SoC mc_crossing response_reset (async response FFs + SVA disable).
 `verilator_config
 lint_off -rule SYNCASYNCNET -file "src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv" -match "*Signal flopped as both synchronous and async: 'n2l_sdram_board_fixture.rst'*"
 lint_off -rule SYNCASYNCNET -file "*/src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv" -match "*Signal flopped as both synchronous and async: 'n2l_sdram_board_fixture.rst'*"
@@ -20,3 +21,9 @@ lint_off -rule SYNCASYNCNET -file "src/nand2linux/dv/platform/n2l_halt_fixture.s
 lint_off -rule SYNCASYNCNET -file "*/src/nand2linux/dv/platform/n2l_halt_fixture.sv" -match "*Signal flopped as both synchronous and async: 'n2l_halt_fixture.soc_rst'*"
 lint_off -rule SYNCASYNCNET -file "src/nand2linux/dv/platform/n2l_halt_fixture.sv" -match "*Signal flopped as both synchronous and async: 'n2l_halt_fixture.rst'*"
 lint_off -rule SYNCASYNCNET -file "*/src/nand2linux/dv/platform/n2l_halt_fixture.sv" -match "*Signal flopped as both synchronous and async: 'n2l_halt_fixture.rst'*"
+lint_off -rule SYNCASYNCNET -file "src/nand2linux/rtl/ls/n2l_mc_crossing.sv" -match "*Signal flopped as both synchronous and async: 'n2l_perf_fixture.u_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.response_reset'*"
+lint_off -rule SYNCASYNCNET -file "*/src/nand2linux/rtl/ls/n2l_mc_crossing.sv" -match "*Signal flopped as both synchronous and async: 'n2l_perf_fixture.u_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.response_reset'*"
+lint_off -rule SYNCASYNCNET -file "src/nand2linux/rtl/ls/n2l_mc_crossing.sv" -match "*Signal flopped as both synchronous and async: 'n2l_boot_dma_soc_fixture.u_soc.g_mc_crossing.u_mc_crossing.response_reset'*"
+lint_off -rule SYNCASYNCNET -file "*/src/nand2linux/rtl/ls/n2l_mc_crossing.sv" -match "*Signal flopped as both synchronous and async: 'n2l_boot_dma_soc_fixture.u_soc.g_mc_crossing.u_mc_crossing.response_reset'*"
+lint_off -rule SYNCASYNCNET -file "src/nand2linux/rtl/ls/n2l_mc_crossing.sv" -match "*Signal flopped as both synchronous and async: 'n2l_halt_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.response_reset'*"
+lint_off -rule SYNCASYNCNET -file "*/src/nand2linux/rtl/ls/n2l_mc_crossing.sv" -match "*Signal flopped as both synchronous and async: 'n2l_halt_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.response_reset'*"

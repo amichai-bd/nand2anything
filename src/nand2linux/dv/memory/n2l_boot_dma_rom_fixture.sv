@@ -37,7 +37,12 @@ module n2l_boot_dma_rom_fixture (
     logic unused_warm_reset_active, unused_warm_request_accept;
     logic [3:0] unused_warm_phase;
     logic unused_engine_ready_actual, unused_cpu_request_active;
+    logic unused_fixture_cpu_clk, unused_fast_memory_enabled, unused_fixture_mem_clk;
+    logic unused_fixture_mem_last, unused_fixture_cold_reset, unused_phase_mutant;
     n2l_boot_dma_soc_fixture #(.ROM_BOOT(1'b1)) u_fixture (
+        .fixture_cpu_clk(unused_fixture_cpu_clk), .fast_memory_enabled(unused_fast_memory_enabled),
+        .fixture_mem_clk(unused_fixture_mem_clk), .fixture_mem_last(unused_fixture_mem_last),
+        .fixture_cold_reset(unused_fixture_cold_reset), .phase_mutant(unused_phase_mutant),
         .stall_engine_ready(1'b0), .stall_producers_stopped(1'b0),
         .boot_serial_rx(1'b1), .boot_serial_tx(unused_boot_serial_tx),
         .boot_link_high_rate(unused_boot_link_high_rate),

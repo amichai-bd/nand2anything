@@ -174,12 +174,16 @@ module n2l_perf_fixture #(
             force u_fixture.u_n2l_soc.u_n2l_sdram_ctrl.request_ready = 1'b0;
             // Conservative stale publication, seen identically by the TQ
             // and qualified crossing. Keep real queue depth/capacity intact.
-            force u_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.xdom_hold_view.fill_ready = 1'b0;
+            // Force the registered status bit, not the combinational hold view:
+            // forcing one member of that view makes Verilator treat the whole
+            // view as one net and report false CPU/D-cache feedback (UNOPTFLAT).
+            // After release the bit stays low until the next view update.
+            force u_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.status_q.fill_ready = 1'b0;
         end
         always @(negedge cross_hold_backend)
         begin
             release u_fixture.u_n2l_soc.u_n2l_sdram_ctrl.request_ready;
-            release u_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.xdom_hold_view.fill_ready;
+            release u_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.status_q.fill_ready;
         end
     end else begin : g_no_backend_backpressure
         logic unused_hold_backend;

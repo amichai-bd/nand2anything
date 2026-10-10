@@ -131,8 +131,10 @@ module n2l_dcache_mc_fixture #(
     n2l_pkg::t_mem_line_wr mc_write;
     assign mc_write = pressure_write.valid ? pressure_write : wr_line_req;
     `N2A_ASSERT_ERROR_NEVER(fixture_write_collision, clk, rst, pressure_write.valid && wr_line_req.valid)
+    logic [1:0] unused_fetch_queue_count;
+    logic [2:0] unused_fill_queue_count;
     n2l_mem_ctrl mc (
-        .return_delivered(3'b000), .posted_write_permission(1'b0), .cpu_tick(1'b1), .fetch_queue_count(), .fill_queue_count(),
+        .return_delivered(3'b000), .posted_write_permission(1'b0), .cpu_tick(1'b1), .fetch_queue_count(unused_fetch_queue_count), .fill_queue_count(unused_fill_queue_count),
         .clk(clk), .rst(rst), .pmon_events(unused_mc_events),
         .fetch_line_req('0), .fetch_line_resp(unused_fetch_resp),
         .fetch_late(unused_fetch_late), .fetch_late_line(unused_fetch_line),

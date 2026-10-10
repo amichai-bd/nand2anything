@@ -11,12 +11,12 @@ NAME = 'n2l_warm_rom_handshake'
 CONTROL = 'src/nand2linux/dv/reset/n2l_warm_rom_lint.v'
 # The control carries TIMESCALEMOD waivers for n2l_hostbridge_pkg, n2l_uart_mux, n2l_hostbridge
 # and n2l_hostwin (the shared host window, right after n2l_hostbridge.sv in the closure).
-CONTROL_SHA = '8d1e48da7f59878904d19a863db6d1300d22453e5a006d521b646f78bee76dd0'
+CONTROL_SHA = '113a333bed391eb959ae6b27a5243e20d32a7bc3052bbc18e1d7f2d524ab3007'
 # Inert consumer-port bindings preserve all 220 raw subjects (193 unique).
 # Only the loader fixture's unused retirement projection moves three lines.
 # The closure includes the three UART host bridge sources and, after n2l_soc.sv, the JTAG keyboard
 # sources (n2a_reset_sync.sv, n2a_jtag_keyboard.sv, n2l_jtag_soc_lint.v).
-CLOSURE_SHA = '5cb6158782b86d7e934361d6d23126d51748e1f90312367c67fc0699c29a61e6'
+CLOSURE_SHA = 'f89a9899e082584b393e95fe9bb6b7af6fc23e03601d549f54f7ac8451700979'
 EXPECTED = {
   "kind": "cocotb",
   "description": "Warm software REQUEST to actual ROM restart and real PHY RX-error/active-TX reset; explicit board clock, CL2 model only",
@@ -76,6 +76,7 @@ EXPECTED = {
     "src/nand2linux/rtl/other/n2l_uart_mux.sv",
     "src/nand2linux/rtl/other/n2l_hostbridge.sv",
     "src/nand2linux/rtl/other/n2l_hostwin.sv",
+    "src/nand2linux/rtl/ls/n2l_mc_crossing.sv",
     "src/nand2linux/rtl/other/n2l_soc.sv",
     "src/common/rtl/n2a_reset_sync.sv",
     "src/common/rtl/n2a_jtag_keyboard.sv",
@@ -107,8 +108,8 @@ def check(targets, read):
     body = read(CONTROL)
     assert hashlib.sha256(body).hexdigest() == CONTROL_SHA
     rules = [shlex.split(line) for line in body.decode().splitlines() if line.startswith('lint_off')]
-    assert len(rules) == 270
-    assert len({tuple(r) for r in rules}) == 270
+    assert len(rules) == 276
+    assert len({tuple(r) for r in rules}) == 276
     for a, b in zip(rules[::2], rules[1::2]):
         assert len(a) == 7 and a[1::2] == ['-rule', '-file', '-match']
         assert a[4].startswith('src/') and b == a[:4] + ['*/' + a[4]] + a[5:]

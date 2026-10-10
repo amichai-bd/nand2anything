@@ -35,8 +35,10 @@ module n2l_mc_g3_fixture (
     logic unused_probe_drive;
     int unused_probe_reads, unused_probe_truncations;
     logic [n2l_sdram_pkg::MC_WB_CNT_W-1:0] unused_wr_free;
+    logic [1:0] unused_fetch_queue_count;
+    logic [2:0] unused_fill_queue_count;
     n2l_mem_ctrl u_memory (
-        .return_delivered(3'b000), .posted_write_permission(1'b0), .cpu_tick(1'b1), .fetch_queue_count(), .fill_queue_count(),
+        .return_delivered(3'b000), .posted_write_permission(1'b0), .cpu_tick(1'b1), .fetch_queue_count(unused_fetch_queue_count), .fill_queue_count(unused_fill_queue_count),
         .fetch_req_ready(fetch_req_ready), .data_req_ready(data_req_ready), .fill_req_ready(fill_req_ready),
         .fetch_req_id(fetch_req_id), .fill_req_id(fill_req_id), .fill_req_demand(fill_req_demand),
         .fill_promote_valid(fill_promote_valid), .fill_promote_line(fill_promote_line),

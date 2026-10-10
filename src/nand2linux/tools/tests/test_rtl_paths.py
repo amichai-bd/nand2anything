@@ -438,6 +438,9 @@ CACHED_QSF_ONLY = (
     'src/nand2linux/rtl/other/n2l_de2_115.sv',
     'src/nand2linux/rtl/ls/n2l_boot_dma_pkg.sv',
     'src/nand2linux/rtl/ls/n2l_boot_types_pkg.sv',
+    # FAST-profile MC50 crossing modules; ratio1 registry closures elaborate them out (#362).
+    'src/nand2linux/rtl/ls/n2l_memory_phase.sv',
+    'src/nand2linux/rtl/ls/n2l_mc_sdram_crossing.sv',
     'src/nand2linux/rtl/ls/n2l_sdram_crossing.sv',
     *('src/nand2linux/rtl/ls/' + name + '.sv' for name in (
         'n2l_boot_dma_manifest_check', 'n2l_boot_dma_epoch',
@@ -502,7 +505,7 @@ WARM_SOC_LINT = 'src/nand2linux/dv/reset/n2l_warm_soc_lint.v'
 WARM_SOC_LINT_SHA256 = 'f1daf5c7681ed776d6b4bfbf08e684fabbe1d8c628c9060785f491889c0e4ddd'
 # The warm closure includes n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge, n2l_ps2 (inject
 # port) and n2l_soc (mux/bridge instances, bridge-first host port select).
-WARM_SOC_CLOSURE_SHA256 = 'ccab801a433c5f862fa3a63d2707110b8c91eea60e6aab5fd9cb213192f3efec'
+WARM_SOC_CLOSURE_SHA256 = 'c459683e5cb466f63aeba4c1fac22bf5f8ba5656b0f23766da733c271d64e033'
 # The board-only Virtual JTAG wrapper is a common module (src/common/rtl); it is the one
 # common QSF extra, so the project-only comparison below filters it out.
 CACHED_QSF_ONLY += ('src/common/rtl/n2a_jtag_virtual.sv',)
@@ -552,6 +555,10 @@ def check_perf_soc_admission(name, target, halt):
                'src/nand2linux/rtl/ls/n2l_sdram_crossing.sv')
     hdl.insert(hdl.index('src/nand2linux/rtl/ls/n2l_sdram_crossing.sv'),
                'src/nand2linux/rtl/ls/n2l_mc_crossing.sv')
+    hdl.insert(hdl.index('src/nand2linux/rtl/ls/n2l_mc_crossing.sv'),
+               'src/nand2linux/rtl/ls/n2l_memory_phase.sv')
+    hdl.insert(hdl.index('src/nand2linux/rtl/ls/n2l_sdram_crossing.sv') + 1,
+               'src/nand2linux/rtl/ls/n2l_mc_sdram_crossing.sv')
     assert list(target.sources) == controls + hdl + list(PERF_SOC_SOURCES), name
     check_fast_target_admission(name, target)
 
@@ -602,10 +609,10 @@ def check_warm_soc_admission(targets, read_bytes):
 # description digest.
 ROM_LINT = 'src/nand2linux/dv/platform/n2l_rom_shell_lint.v'
 ROM_LINT_SHA256 = '807722b341ec59ad28445ed0c1a9493da17b980580ec0e9f2f82461cf9f0099d'
-ROM_LINT_CLOSURE_SHA256 = 'ea645967a900b6664fd03f927b98574468e1c49ad94090a5fa9c4758f751fc86'
-HALT_LINT_SHA256 = 'd51543fc564e5816b34a80d20024444fa4308d6b12a7a98282a669672353af14'
-HALT_LINT_BODY_SHA256 = '1373e61cce9844bc595ba376754c43a430e3c104006a0bd273608608c0698993'
-HALT_LINT_RULES, HALT_LINT_LINES = 161, 322
+ROM_LINT_CLOSURE_SHA256 = '4e68664c34264857c612c01a9c2c4367d5d24f211d92c535382fa36bd63a9596'
+HALT_LINT_SHA256 = '3f38cb75bb06bcc600107d21a1325a50ac60fbdaca0fe359a6b5aca40dca0758'
+HALT_LINT_BODY_SHA256 = '4a6eee1b67ddc8f3f8a5f2c725402fcd028f282bc79f16131c214da180179f20'
+HALT_LINT_RULES, HALT_LINT_LINES = 163, 326
 HALT_LINT_LINE_RE = re.compile(r'^lint_off -rule ([A-Z][A-Z0-9_]*) -file "([^"*]+|\*/[^"*]+)" -match "\*([^"*?]*)\*"$')
 
 
@@ -677,6 +684,7 @@ PERF_MEM_DUMP_LINT = 'src/nand2linux/dv/performance/n2l_perf_mem_dump_lint.v'
 # Exact #362 compositions: the three fixture controls precede the unchanged
 # package control; crossing-only compositions use the package control first.
 MC50_UNIT_PREFIXES = {
+    'n2l_mc_response_reset': 'src/nand2linux/dv/memory/n2l_mc_response_reset_lint.v',
     'n2l_mc50_feasibility': 'src/nand2linux/dv/memory/n2l_mc50_lint.v',
     'n2l_mc50_phase_negative': 'src/nand2linux/dv/memory/n2l_mc50_lint.v',
     'n2l_mc50_pulse_negative': 'src/nand2linux/dv/memory/n2l_mc50_lint.v',

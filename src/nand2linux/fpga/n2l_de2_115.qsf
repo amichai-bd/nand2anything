@@ -77,7 +77,6 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_dcache.sv
 # Memory controller, SDRAM controller, boot ROM (the flat RAM and the SDRAM
 # device model are simulation-only and not listed)
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_memory_phase.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mc_crossing.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mc_sdram_crossing.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_crossing.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_sdram_ctrl.sv
@@ -118,6 +117,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_warm_reset.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_uart_mux.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_hostbridge.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_hostwin.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/ls/n2l_mc_crossing.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_soc.sv
 
 # 50 MHz oscillator and the debounced active-low buttons (2.5 V bank)

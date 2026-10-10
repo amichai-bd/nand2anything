@@ -38,6 +38,10 @@ CANONICAL = {'n2l_boot_dma_soc', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_rom', 'n
              # issue-221 performance-analysis compositions wrap the halt closure
              'n2l_perf_linux', 'n2l_perf_linux_4k', 'n2l_perf_linux_off', 'n2l_perf_directed',
              'n2l_warm_reset_soc_fast', 'n2l_warm_reset_soc_stalls_fast',
+             # #362 MC50 related-clock and virtual-source compositions over the same callers
+             'n2l_mc_related_clock_contract', 'n2l_mc_related_clock_negative', 'n2l_mc_related_reset_boundaries',
+             'n2l_mc_virtual_source', 'n2l_mc_virtual_source_negative',
+             'n2l_mc_virtual_source_short_negative', 'n2l_mc_virtual_held_fill',
              'n2l_linux_extensions_fast', 'n2l_linux_shell_fast', 'n2l_boot_dma_fast_soc'}
 
 

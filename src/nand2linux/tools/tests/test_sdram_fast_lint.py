@@ -20,6 +20,11 @@ SUBJECTS = {
         'n2l_boot_dma_pin_fixture.rst', 'n2l_boot_dma_pin_fixture.g_fast_memory.unused_rst'],
     'src/nand2linux/dv/memory/n2l_boot_dma_soc_fixture.sv': [
         'n2l_boot_dma_soc_fixture.soc_rst', 'n2l_boot_dma_soc_fixture.rst'],
+    # #362 FAST SoC response FFs: async functional reset plus SVA disable.
+    'src/nand2linux/rtl/ls/n2l_mc_crossing.sv': [
+        'n2l_perf_fixture.u_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.response_reset',
+        'n2l_boot_dma_soc_fixture.u_soc.g_mc_crossing.u_mc_crossing.response_reset',
+        'n2l_halt_fixture.u_n2l_soc.g_mc_crossing.u_mc_crossing.response_reset'],
 }
 
 

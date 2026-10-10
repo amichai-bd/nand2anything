@@ -92,6 +92,7 @@ module n2l_sdram_ctrl #(
 
     n2l_sdram_pkg::t_sdram_state   state_Q1H;
     n2l_sdram_pkg::t_sdram_state   next_state;
+    n2l_sdram_pkg::t_sdram_state   autonomous_next;
     n2l_sdram_pkg::t_sdram_command command;
     logic           drive_data;
     logic [n2l_sdram_pkg::SDRAM_DATA_W-1:0] write_beat;
@@ -185,10 +186,28 @@ module n2l_sdram_ctrl #(
             '{13'b0, 2'b0, n2l_sdram_pkg::SDRAM_NOP_CMD, 4'b1111, 32'b0, 1'b0};
         logic [31:0] dq_input_q;
         logic cke_q, cs_q;
-        assign pins_next = n2l_sdram_pkg::sdram_decode_pins(next_state.phase,
-            next_state.count, next_state.refresh_age, next_state.initialized,
-            next_state.address[25:2], next_state.write_data, next_state.mask,
-            commit_pending, reset_commit, REFRESH_INTERVAL, SAFE_HOLD_R);
+        // Decode autonomous controller state once; accepted payload is
+        // already registered before any WRITE beat. Capture-point overrides
+        // preserve the original command/address at this very same edge.
+        always_comb begin
+            pins_next = n2l_sdram_pkg::sdram_decode_pins(autonomous_next.phase,
+                autonomous_next.count, autonomous_next.refresh_age, autonomous_next.initialized,
+                autonomous_next.address[25:2], autonomous_next.write_data, autonomous_next.mask,
+                commit_pending, reset_commit, REFRESH_INTERVAL, SAFE_HOLD_R);
+            if (take) begin
+                if ((state_Q1H.phase == n2l_sdram_pkg::SDRAM_IDLE) ||
+                    (state_Q1H.phase == n2l_sdram_pkg::SDRAM_COMPLETE)) begin
+                    pins_next.command = n2l_sdram_pkg::SDRAM_ACTIVATE_CMD;
+                    pins_next.address = '0;
+                    pins_next.address[n2l_sdram_pkg::SDRAM_ROW_W-1:0] = request_address[23:12];
+                    pins_next.bank = request_address[n2l_sdram_pkg::SDRAM_ADDR_W-1 -: n2l_sdram_pkg::SDRAM_BANK_W];
+                end else if (state_Q1H.phase == n2l_sdram_pkg::SDRAM_PRECHARGE) begin
+                    // The tRP WAIT emits NOP but its visible bank changes
+                    // with the newly accepted operation in the old decoder.
+                    pins_next.bank = request_address[n2l_sdram_pkg::SDRAM_ADDR_W-1 -: n2l_sdram_pkg::SDRAM_BANK_W];
+                end
+            end
+        end
         `N2A_DFF_ARST_VAL(pins_q, pins_next, clk, rst, RESET_PINS)
         `N2A_DFF(dq_input_q, DRAM_DQ, clk)
         `N2A_DFF_ARST_VAL(cke_q, 1'b1, clk, rst, 1'b0)
@@ -235,95 +254,93 @@ module n2l_sdram_ctrl #(
     endgenerate
 
     always_comb begin
-        next_state = state_Q1H;
+        autonomous_next = state_Q1H;
         // Age since the last refresh, saturating
         if (state_Q1H.initialized && (state_Q1H.refresh_age != 11'h7ff))
-            next_state.refresh_age = state_Q1H.refresh_age + 1'b1;
+            autonomous_next.refresh_age = state_Q1H.refresh_age + 1'b1;
 
         case (state_Q1H.phase)
             // Power-up wait before the first command
             n2l_sdram_pkg::SDRAM_POWERUP: begin
                 if (state_Q1H.count == 16'(POWERUP_CYCLES - 1)) begin
-                    next_state.count = '0;
-                    next_state.phase = n2l_sdram_pkg::SDRAM_INIT_PRECHARGE;
+                    autonomous_next.count = '0;
+                    autonomous_next.phase = n2l_sdram_pkg::SDRAM_INIT_PRECHARGE;
                 end else begin
-                    next_state.count = state_Q1H.count + 1'b1;
+                    autonomous_next.count = state_Q1H.count + 1'b1;
                 end
             end
             // PRECHARGE ALL (A10 set), then tRP
             n2l_sdram_pkg::SDRAM_INIT_PRECHARGE,
             n2l_sdram_pkg::SDRAM_PRECHARGE: begin
 
-                next_state.count      = 16'(n2l_sdram_pkg::SDRAM_TRP - 1);
-                next_state.phase      = n2l_sdram_pkg::SDRAM_WAIT;
-                next_state.after_wait = n2l_sdram_pkg::SDRAM_INIT_REFRESH;
+                autonomous_next.count      = 16'(n2l_sdram_pkg::SDRAM_TRP - 1);
+                autonomous_next.phase      = n2l_sdram_pkg::SDRAM_WAIT;
+                autonomous_next.after_wait = n2l_sdram_pkg::SDRAM_INIT_REFRESH;
                 if (state_Q1H.initialized) begin
                     // A write's tail (the only operation PRECHARGE phase):
                     // the burst is in the device, so this is a capture point;
                     // the next ACTIVATE follows exactly tRP later
-                    next_state.count      = 16'(n2l_sdram_pkg::SDRAM_TRP - 2);
-                    next_state.after_wait = take ? n2l_sdram_pkg::SDRAM_ACTIVATE : n2l_sdram_pkg::SDRAM_IDLE;
+                    autonomous_next.count      = 16'(n2l_sdram_pkg::SDRAM_TRP - 2);
+                    autonomous_next.after_wait = n2l_sdram_pkg::SDRAM_IDLE;
                 end
             end
             // REFRESH, then tRC; eight of them during initialisation
             n2l_sdram_pkg::SDRAM_INIT_REFRESH,
             n2l_sdram_pkg::SDRAM_REFRESH: begin
 
-                next_state.refresh_age = '0;
-                next_state.count       = 16'(TRC - 1);
-                next_state.phase       = n2l_sdram_pkg::SDRAM_WAIT;
+                autonomous_next.refresh_age = '0;
+                autonomous_next.count       = 16'(TRC - 1);
+                autonomous_next.phase       = n2l_sdram_pkg::SDRAM_WAIT;
                 // A refresh taken while parked returns to SAFE_HOLD
-                next_state.after_wait  = state_Q1H.parked ? n2l_sdram_pkg::SDRAM_SAFE_HOLD : n2l_sdram_pkg::SDRAM_IDLE;
+                autonomous_next.after_wait  = state_Q1H.parked ? n2l_sdram_pkg::SDRAM_SAFE_HOLD : n2l_sdram_pkg::SDRAM_IDLE;
                 if (!state_Q1H.initialized) begin
-                    next_state.init_refreshes = state_Q1H.init_refreshes + 1'b1;
-                    next_state.after_wait = (state_Q1H.init_refreshes == 4'd7) ? n2l_sdram_pkg::SDRAM_MODE : n2l_sdram_pkg::SDRAM_INIT_REFRESH;
+                    autonomous_next.init_refreshes = state_Q1H.init_refreshes + 1'b1;
+                    autonomous_next.after_wait = (state_Q1H.init_refreshes == 4'd7) ? n2l_sdram_pkg::SDRAM_MODE : n2l_sdram_pkg::SDRAM_INIT_REFRESH;
                 end
             end
             // Mode register, then tMRD
             n2l_sdram_pkg::SDRAM_MODE: begin
 
-                next_state.count       = 16'(n2l_sdram_pkg::SDRAM_TMRD - 1);
-                next_state.phase       = n2l_sdram_pkg::SDRAM_WAIT;
-                next_state.after_wait  = n2l_sdram_pkg::SDRAM_IDLE;
-                next_state.initialized = 1'b1;
-                next_state.refresh_age = '0;
+                autonomous_next.count       = 16'(n2l_sdram_pkg::SDRAM_TMRD - 1);
+                autonomous_next.phase       = n2l_sdram_pkg::SDRAM_WAIT;
+                autonomous_next.after_wait  = n2l_sdram_pkg::SDRAM_IDLE;
+                autonomous_next.initialized = 1'b1;
+                autonomous_next.refresh_age = '0;
             end
             // Countdown between commands
             n2l_sdram_pkg::SDRAM_WAIT: begin
                 if (state_Q1H.count == '0) begin
-                    next_state.phase = state_Q1H.after_wait;
+                    autonomous_next.phase = state_Q1H.after_wait;
                     // Reaching IDLE completes a cold or warm initialisation
                     if (state_Q1H.after_wait == n2l_sdram_pkg::SDRAM_IDLE) begin
-                        next_state.ready  = 1'b1;
-                        next_state.reinit = 1'b0;
+                        autonomous_next.ready  = 1'b1;
+                        autonomous_next.reinit = 1'b0;
                     end
                 end else begin
-                    next_state.count = state_Q1H.count - 1'b1;
+                    autonomous_next.count = state_Q1H.count - 1'b1;
                 end
             end
             // Refresh first when due, else capture an operation
             n2l_sdram_pkg::SDRAM_IDLE: begin
-                next_state.count = '0;
+                autonomous_next.count = '0;
                 if (!request_ready) begin
-                    next_state.phase = n2l_sdram_pkg::SDRAM_REFRESH;
+                    autonomous_next.phase = n2l_sdram_pkg::SDRAM_REFRESH;
                 end else if (mem_quiesce) begin
                     // Park only from IDLE: an accepted operation always finishes
-                    next_state.phase  = n2l_sdram_pkg::SDRAM_SAFE_HOLD;
-                    next_state.parked = 1'b1;
-                end else if (take) begin
-                    next_state.phase = n2l_sdram_pkg::SDRAM_ACTIVATE;
+                    autonomous_next.phase  = n2l_sdram_pkg::SDRAM_SAFE_HOLD;
+                    autonomous_next.parked = 1'b1;
                 end else if (state_Q1H.refresh_age >= 11'(REFRESH_EARLY)) begin
                     // Opportunistic: nothing to do, so refresh before the
                     // interval forces a refresh in front of a request
-                    next_state.phase = n2l_sdram_pkg::SDRAM_REFRESH;
+                    autonomous_next.phase = n2l_sdram_pkg::SDRAM_REFRESH;
                 end
             end
             // Open the row; the column command follows exactly tRCD later
             n2l_sdram_pkg::SDRAM_ACTIVATE: begin
 
-                next_state.phase      = n2l_sdram_pkg::SDRAM_WAIT;
-                next_state.after_wait = state_Q1H.write ? n2l_sdram_pkg::SDRAM_WRITE : n2l_sdram_pkg::SDRAM_READ;
-                next_state.count      = 16'(n2l_sdram_pkg::SDRAM_TRCD - 2);
+                autonomous_next.phase      = n2l_sdram_pkg::SDRAM_WAIT;
+                autonomous_next.after_wait = state_Q1H.write ? n2l_sdram_pkg::SDRAM_WRITE : n2l_sdram_pkg::SDRAM_READ;
+                autonomous_next.count      = 16'(n2l_sdram_pkg::SDRAM_TRCD - 2);
             end
             // READ at count 0; PRECHARGE ALL at count BL (the earliest
             // precharge that does not truncate the CL2 burst, so it overlaps
@@ -331,66 +348,74 @@ module n2l_sdram_ctrl #(
             // response follows the last one
             n2l_sdram_pkg::SDRAM_READ: begin
                 if (state_Q1H.count >= 16'(READ_CAPTURE))
-                    next_state.read_data[{read_index, 5'b00000} +: 32] = read_beat;
+                    autonomous_next.read_data[{read_index, 5'b00000} +: 32] = read_beat;
                 if (state_Q1H.count == 16'(READ_CAPTURE + n2l_sdram_pkg::SDRAM_BURST_BEATS - 1)) begin
-                    next_state.phase = n2l_sdram_pkg::SDRAM_COMPLETE;
-                    next_state.count = '0;
+                    autonomous_next.phase = n2l_sdram_pkg::SDRAM_COMPLETE;
+                    autonomous_next.count = '0;
                 end else begin
-                    next_state.count = state_Q1H.count + 1'b1;
+                    autonomous_next.count = state_Q1H.count + 1'b1;
                 end
             end
             // WRITE at count 0 with beat 0; beats 1..3 follow, masks per beat
             n2l_sdram_pkg::SDRAM_WRITE: begin
 
                 if (state_Q1H.count == 16'(n2l_sdram_pkg::SDRAM_BURST_BEATS - 1)) begin
-                    next_state.phase = n2l_sdram_pkg::SDRAM_RECOVERY;
-                    next_state.count = 16'(n2l_sdram_pkg::SDRAM_TWR - 2);
+                    autonomous_next.phase = n2l_sdram_pkg::SDRAM_RECOVERY;
+                    autonomous_next.count = 16'(n2l_sdram_pkg::SDRAM_TWR - 2);
                 end else begin
-                    next_state.count = state_Q1H.count + 1'b1;
+                    autonomous_next.count = state_Q1H.count + 1'b1;
                 end
             end
             // tWR before the precharge: PRECHARGE lands exactly tWR after
             // the last data beat
             n2l_sdram_pkg::SDRAM_RECOVERY: begin
-                if (state_Q1H.count == '0) next_state.phase = n2l_sdram_pkg::SDRAM_PRECHARGE;
-                else                       next_state.count = state_Q1H.count - 1'b1;
+                if (state_Q1H.count == '0) autonomous_next.phase = n2l_sdram_pkg::SDRAM_PRECHARGE;
+                else                       autonomous_next.count = state_Q1H.count - 1'b1;
             end
             // Parked: commit first, then a mandatory refresh, then an
             // optional refresh only without pending intent, else hold; the
             // offer margin makes commit and mandatory refresh exclusive
             n2l_sdram_pkg::SDRAM_SAFE_HOLD: begin
-                next_state.count = '0;
+                autonomous_next.count = '0;
                 if (reset_commit) begin
                     // REINIT: the cold initialisation chain from PRECHARGE ALL,
                     // no power-up wait; clock, CKE and CS# ownership are kept
-                    next_state.phase          = n2l_sdram_pkg::SDRAM_INIT_PRECHARGE;
-                    next_state.initialized    = 1'b0;
-                    next_state.init_refreshes = '0;
-                    next_state.refresh_age    = '0;
-                    next_state.parked         = 1'b0;
-                    next_state.ready          = 1'b0;
-                    next_state.reinit         = 1'b1;
+                    autonomous_next.phase          = n2l_sdram_pkg::SDRAM_INIT_PRECHARGE;
+                    autonomous_next.initialized    = 1'b0;
+                    autonomous_next.init_refreshes = '0;
+                    autonomous_next.refresh_age    = '0;
+                    autonomous_next.parked         = 1'b0;
+                    autonomous_next.ready          = 1'b0;
+                    autonomous_next.reinit         = 1'b1;
                 end else if (command == n2l_sdram_pkg::SDRAM_REFRESH_CMD) begin
                     // The parked contract emits the command at this age,
                     // not one cycle later through the ordinary dispatch phase.
 
-                    next_state.refresh_age = '0;
-                    next_state.count       = 16'(TRC - 1);
-                    next_state.phase       = n2l_sdram_pkg::SDRAM_WAIT;
-                    next_state.after_wait  = n2l_sdram_pkg::SDRAM_SAFE_HOLD;
+                    autonomous_next.refresh_age = '0;
+                    autonomous_next.count       = 16'(TRC - 1);
+                    autonomous_next.phase       = n2l_sdram_pkg::SDRAM_WAIT;
+                    autonomous_next.after_wait  = n2l_sdram_pkg::SDRAM_SAFE_HOLD;
                 end else if (!mem_quiesce) begin
-                    next_state.phase  = n2l_sdram_pkg::SDRAM_IDLE;
-                    next_state.parked = 1'b0;
+                    autonomous_next.phase  = n2l_sdram_pkg::SDRAM_IDLE;
+                    autonomous_next.parked = 1'b0;
                 end
             end
             // A read's response cycle (its precharge already issued, tRP
             // met by the next cycle): a capture point straight into ACTIVATE
             n2l_sdram_pkg::SDRAM_COMPLETE:
-                next_state.phase = take ? n2l_sdram_pkg::SDRAM_ACTIVATE : n2l_sdram_pkg::SDRAM_IDLE;
-            default: next_state = '0;
+                autonomous_next.phase = n2l_sdram_pkg::SDRAM_IDLE;
+            default: autonomous_next = '0;
         endcase
+        // S0_next: the shared take=0 recurrence supplies FAST pins without
+        // duplicating the FSM. Operation capture below keeps its old priority.
+        next_state = autonomous_next;
         // Every capture point loads the operation the same way
         if (take) begin
+            if ((state_Q1H.phase == n2l_sdram_pkg::SDRAM_IDLE) ||
+                (state_Q1H.phase == n2l_sdram_pkg::SDRAM_COMPLETE))
+                next_state.phase = n2l_sdram_pkg::SDRAM_ACTIVATE;
+            else if (state_Q1H.phase == n2l_sdram_pkg::SDRAM_PRECHARGE)
+                next_state.after_wait = n2l_sdram_pkg::SDRAM_ACTIVATE;
             next_state.address    = request_address;
             next_state.write      = request_write;
             next_state.mask       = request_mask;

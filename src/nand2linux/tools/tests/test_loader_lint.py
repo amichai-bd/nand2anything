@@ -12,12 +12,12 @@ CONTROL = 'src/nand2linux/dv/fpga/n2l_loader_lint.v'
 # The control carries TIMESCALEMOD waivers for the UART host bridge sources (n2l_hostbridge_pkg,
 # n2l_uart_mux, n2l_hostbridge), the shared host window (n2l_hostwin, right after n2l_hostbridge.sv)
 # and its n2a_tdp_ram byte planes (after n2a_sdp_ram_portable.sv); the companion has no such waivers.
-CONTROL_SHA = 'd2fc0770a89e94db829762b77ede3071497b8fcbc9c8d01a42a3742a3fc705e8'
+CONTROL_SHA = '3066968d4351f265566258d500910a4a9af21bd032b2d27d1b003c074f69cb4b'
 # The strict inventory has 219 raw subjects (192 unique) with the default-disabled consumer ports.
 # CLOSURE_SHA binds the exact loader closure (55 sources, including the three UART host bridge
 # sources, the UART timing, ROM record and default-disabled SoC boot-owner logic). Both strict
 # diagnostic controls keep their exact target membership.
-CLOSURE_SHA = 'cbc5bc764e853a48ba74a97073200e84d72fb1a47d6ca7dc8660a163c789f52e'
+CLOSURE_SHA = '94b897e2c52d7c5a6b47ba8a0757ce0f8ace65a11dcab2ad4864867e8173f89c'
 COMPANION = 'src/nand2linux/dv/fpga/n2l_loader_current_lint.v'
 COMPANION_SHA = '8dbea9eb4e0ebc7d1de8f4097eb9aba85c6b2911c2a59f9230e0c092dcfed154'
 # Kept import-free so the regression recipe stays `unittest discover`; test_jtag_soc_lint owns
@@ -34,22 +34,22 @@ BOOT_FIXTURE = 'src/nand2linux/dv/memory/n2l_boot_dma_soc_fixture.sv'
 BOOT_PINS = {
     BOOT_CONTROL: '2860bd1b6bda207614398fbdb6592083b9d46bf9c160652b142cd1adf7915141',
     BOOT_MUX: 'b276c2e2ebf2e907b760728dc5efacdc4d6304ce1209362331a216e1d03c1cf1',
-    BOOT_FIXTURE: '8bd1a93d96e563653f878474a94d7f1616d8640cff13740a9259a9f7baf034a7',
-    'src/nand2linux/dv/memory/n2l_boot_dma_rom_fixture.sv': '8474ac367f965d38d6d193ba4f17cfcd6273623fc527a900cb363067a96d8ba9',
+    BOOT_FIXTURE: 'd41fed79e7f68dcab1b9e907fec4bc1883e946858e209bdb4f8c2a53a9e3859d',
+    'src/nand2linux/dv/memory/n2l_boot_dma_rom_fixture.sv': '4863fc16f792b92ba1f5a6cd422cb53fb3b09556d8ede9467f54d8ab627ec32d',
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_lint.v': 'ba4c149aa1d557bd1ae83490004226d76000f534e2aa5ac29b5fd058256badb0',
 }
-PIN_ROM_TARGET_SHA = '746192f4bcd8b8b6b004e2b5b900396fe2f36e4338731afc3e00f7444eb08c9d'
+PIN_ROM_TARGET_SHA = '34521a28f9a626f95ad83e0f6d2a460514da5ca0f8c09a3e4ea6c59c5df43dda'
 # The terminal sequence guard changes the product engine/receiver/epoch closure.
-PIN_ROM_CLOSURE_SHA = '1d613cd0b26fd8d9a94697c6be6a55a1914622644164981534c7f8f8c21d6ee7'
+PIN_ROM_CLOSURE_SHA = 'a5e973a4502bad3d4c0010fe6d5b2c08be0535e5759bca2f3fecb9d1840cf8f2'
 PIN_ROM_PINS = {
-    'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_fixture.sv': '50c007dcefd29e94d8af51ebfa51d89790fc12fa079a39ddb2ab5cd747250730',
+    'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_fixture.sv': '584fee7182c5ace8ccc4790d5c579b817b59f897c7b5f2f292ea3173d153c854',
     'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_lint.v':
         'a8220ea777fbc5e2ff4038ee56c16230bf2248f16595552c2db3c7c12948bb14',
 }
-ROM_UART_TARGET_SHA = '7a36dbad49a13590fc5b62f000b83965177ed6a7677b939728b7dcf52d2d09d4'
-ROM_UART_CLOSURE_SHA = 'd5a63aac7808a2c601232238ea102b3740d778d35f7c75f5dfa2f5c4b55349db'
+ROM_UART_TARGET_SHA = 'eb5adc7cb973ea64d9199b8f5606abe216e71b6a3b81bcae0246020e62be9898'
+ROM_UART_CLOSURE_SHA = '67b1965f96820f1a20f6a2a747ffcefa72b919d5bbf6e853bd0f1489744e10e9'
 ROM_UART_PINS = {
-    'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_fixture.sv': 'be859cf9b838edfe8b1ac415d5b30d7bef16ca8bba391bba523c1ba3416a8557',
+    'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_fixture.sv': '66c624a0277a87dc26671946a3d6d14016e33d536a5723ba94f36a276bfcb34f',
     'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_lint.v':
         'd0e24e4d218cc2d85f9db0ccafc609befb41481bb0902990e52d7faab4673245',
     'src/nand2linux/dv/other/rom_images/n2l_boot_dma_rom_uart.hex':
@@ -77,7 +77,7 @@ def check_control(text):
         assert t[6].startswith('*') and t[6].endswith('*')
         assert '*' not in t[6][1:-1] and '?' not in t[6]
         rules.append((t[2], t[4], t[6]))
-    assert len(rules) == len(set(rules)) == 262
+    assert len(rules) == len(set(rules)) == 268
     for a,b in zip(rules[::2], rules[1::2]):
         assert a[1].startswith('src/') and a[1].endswith('.sv')
         assert b == (a[0], '*/' + a[1], a[2])
@@ -109,11 +109,13 @@ def check_target(targets, reader):
     from src.nand2linux.tools.tests.test_sdram_fast_lint import check as check_fast, MANIFEST
     check_fast(targets, reader, json.loads(MANIFEST.read_text()))
     for control in (CONTROL,COMPANION):
-        assert {n for n,t in targets.items() if control in t['sources']} == set(CASES) | {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_fast_soc'}
+        assert {n for n,t in targets.items() if control in t['sources']} == set(CASES) | {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_fast_soc',
+            # #362 related-clock FAST consumers of the same boot SoC closure.
+            'n2l_mc_related_clock_contract', 'n2l_mc_related_clock_negative', 'n2l_mc_related_reset_boundaries'}
     for name,case in CASES.items():
         t = targets[name]
-        # 60 plus n2l_mc_read_queue (#176) and n2l_ps2_pkg (#273)
-        assert t['sources'][:2] == [CONTROL,COMPANION] and len(t['sources']) == len(set(t['sources'])) == 62
+        # 60 plus n2l_mc_read_queue (#176), n2l_ps2_pkg (#273) and n2l_mc_crossing (#362)
+        assert t['sources'][:2] == [CONTROL,COMPANION] and len(t['sources']) == len(set(t['sources'])) == 63
         assert [p for p in t['sources'][2:] if not p.endswith('.sv')] == [JTAG_SOC_LINT]
         assert (t['kind'],t['top'],t['test_module'],t['testcase']) == (
             'cocotb','n2l_loader_fixture',
@@ -158,7 +160,8 @@ def check_boot_dma_target(targets, reader):
     rom['sources'].insert(2, 'src/nand2linux/dv/memory/n2l_boot_dma_rom_lint.v')
     rom['sources'].append('src/nand2linux/dv/memory/n2l_boot_dma_rom_fixture.sv')
     assert targets['n2l_boot_dma_rom'] == rom
-    assert {name for name, target in targets.items() if BOOT_CONTROL in target['sources']} == {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_fast_soc'}
+    assert {name for name, target in targets.items() if BOOT_CONTROL in target['sources']} == {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_fast_soc',
+        'n2l_mc_related_clock_contract', 'n2l_mc_related_clock_negative', 'n2l_mc_related_reset_boundaries'}
     for path, digest in BOOT_PINS.items():
         assert hashlib.sha256(reader(path)).hexdigest() == digest, path
     check_pin_rom_target(targets['n2l_boot_dma_pin_rom'], reader)
@@ -253,8 +256,10 @@ class LoaderLintTests(unittest.TestCase):
                 if t[4].startswith('src/'):
                     prior.add((t[2],t[4],t[6]))
         # The loader control is a subset of the halt control (#301 pruned its only extra, the dead
-        # n2l_uart_phy TIMESCALEMOD pair).
-        self.assertEqual(current-prior,set())
+        # n2l_uart_phy TIMESCALEMOD pair). #362: the halt fixture consumes MC_CLOCK_HZ to drive its
+        # MC clock; the loader fixture has no MC clock, so that one constant is loader-only.
+        self.assertEqual(current-prior,{('UNUSEDPARAM','src/nand2linux/rtl/ls/n2l_sdram_pkg.sv',
+                                         "*Parameter is not used: 'MC_CLOCK_HZ'*")})
         removed=prior-current
         # Halt-only: nine VGA subjects; the cache-pipe geometry pair of n2l_store_miss_soc (non-default
         # cache geometry); and the CPU-core TIMESCALEMOD and VGA-text parameter rules live only on the

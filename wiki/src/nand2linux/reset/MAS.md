@@ -75,6 +75,12 @@ Every memory cold-release recovery/removal path and registered CPU warm,
 quiesce, pending, epoch and functional-reset setup/hold path retains its next
 10 ns edge check. MC/queue/owner-mux registers retain synchronous reset;
 crossing/phase/controller/IO registers retain asynchronous cold abort.
+The existing CPU25 cache-crossing response bank is the narrow functional-reset
+exception: its 421 FFs asynchronously clear on the registered functional level,
+which remains asserted through an observed CPU edge. This preserves immediate
+public zero and ordinary publication latency. All new warm recovery/removal
+paths and old-response CPU-to-MC hold paths remain explicitly timed; the 44
+MC status bits and MC queue/owner reset classes are unchanged.
 The controller and IO receive cold reset only and warm REINIT. Boot ownership
 returns through an aligned stable view before CPU reset release; the DMA
 crossing and owner mux cannot be held in reset by CPU boot hold.
