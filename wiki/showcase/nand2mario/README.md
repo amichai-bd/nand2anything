@@ -37,9 +37,31 @@ the summary of one real `python3 tools/build/regress.py run --area mario --level
 on the agent box (43/43 PASS, 36.3 s wall), via `src/nand2mario/tools/regress_svg.py`.
 Entries are ordered by recorded duration on a compressed timeline.
 
+## Games gallery (all pinned ROM-only homebrew)
+
+![Seven homebrew games on n2m_system in Verilator simulation](games-gallery.png)
+
+Candidates are the 32 KiB ROM-only homebrew pins in nand2mario's
+`tools/n2m/dependencies.json`, each SHA-256 and licence-notice checked by
+`game_qualification.py fetch`. ROMs stay in untracked `workdir/`. The four
+extra games use a showcase-only generic scenario (title 320 periods, Start,
+play, Right, release) with the independent title-hash check skipped; that is
+**not** #395 qualification.
+
+| Game | LCD on in sim | Showcase run result | Gallery frame |
+| --- | --- | --- | --- |
+| Max Pirate, Square Fall, Unstoppable Knight | yes | #395 scenario PASS | play |
+| Libbet and the Magic Floor | yes | PASS; **title and play frames show a garbled background** (story screen is clean): likely RTL discrepancy, to investigate | release (story screen) |
+| Alien Invasion | yes | PASS | play |
+| Airaki | yes | renders intro; generic scenario FAIL (title/play/right identical: still on intro) | release |
+| GB Wordyl | yes | renders title; generic scenario FAIL (no Start read in the window) | release |
+| Wyrmhole, Rex Run | pending | sims still running at push time; expected LCD-off failure per nand2mario | — |
+
+PostBot (MBC1, 64 KiB) is outside this ROM-only runner and was not run.
+
 ## Credits and licences
 
-The images show third-party homebrew games, all MIT-licensed; ROM binaries are
+The images show third-party homebrew games under their own licences; ROM binaries are
 not redistributed here (see the qualification manifest for pinned digests).
 
 - **Max Pirate** v1.0 by Marcel Wehrstedt (MIT). Its credits name GibbonGL's
@@ -48,6 +70,13 @@ not redistributed here (see the qualification manifest for pinned digests).
   release, separately pinned).
 - **Unstoppable Knight** 2.2.2 by Rafagars (Rafael Garcia) (MIT). Credits
   include an edited Twilight Drive track.
+- **Libbet and the Magic Floor** v0.08 by Damian Yerrick (pinobatch) (Zlib).
+- **Alien Invasion** v1.0.0 by NiliusJulius (GPL-3.0-only).
+- **Airaki** by furrtek (GPL-3.0-or-later).
+- **GB Wordyl** 0.85 by bbbbbr (GPL-3.0-only).
+
+Licence texts are the pinned notices fetched beside each ROM; see the upstream
+sources linked from nand2mario's `tools/n2m/dependencies.json`.
 
 ## Reconstructing the media
 

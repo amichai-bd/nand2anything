@@ -33,11 +33,11 @@ def main(argv=None):
             "scale": "2x nearest-neighbour from 160x144 4-shade grayscale",
             "playback": "5 input-step samples per game (title/start/release/play/right), 1000 ms each, identical consecutive samples merged; editorial samples, not measured FPS",
             "pillow_version": Image.__version__, "games": []}
-    games = ([(c["slug"], c["name"], c["author"], c.get("credits", ""), c["license"])
+    games = ([(c["slug"], c["name"], c["author"], c.get("credits", ""), c["license"], c.get("gallery_step", "play"))
               for c in json.load(open(a.catalog))] if a.catalog
-             else [(*g, "MIT") for g in GAMES])
+             else [(*g, "MIT", "play") for g in GAMES])
     tiles, gallery = [], []
-    for g, name, author, credits, lic in games:
+    for g, name, author, credits, lic, gstep in games:
         base = next((r for r in a.results if os.path.exists(f"{r}/{g}/game-result.json")), None)
         if base is None:
             raise FileNotFoundError(f"no results for {g}")
@@ -71,7 +71,7 @@ def main(argv=None):
             gif.seek(i)
             assert gif.convert("L").tobytes() == im.tobytes(), (g, i)
         tiles.append(ims[0])
-        gallery.append(ims[STEPS.index("play")])
+        gallery.append(ims[STEPS.index(gstep)])
         prov["games"].append({"game": name, "author": author, "license": lic,
                               "upstream_credits": credits,
                               "rom_sha256": res.get("image_sha256"),
@@ -90,7 +90,7 @@ def main(argv=None):
         grid.paste(t, ((i % cols) * 328, (i // cols) * 296))
     gp2 = f"{a.output}/games-gallery.png"
     grid.save(gp2)
-    prov["gallery"] = {"png": "games-gallery.png", "step": "play", "games": [g[1] for g in games], "sha256": sha(gp2)}
+    prov["gallery"] = {"png": "games-gallery.png", "steps": {g[1]: g[5] for g in games}, "games": [g[1] for g in games], "sha256": sha(gp2)}
     json.dump(prov, open(f"{a.output}/provenance.json", "w"), indent=2)
     open(f"{a.output}/provenance.json", "a").write("\n")
 
