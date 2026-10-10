@@ -1,6 +1,9 @@
 """n2l FPGA history: report parsers against real Quartus 25.1std excerpts (the #384 merge fit)."""
 import json
+import os
+import stat
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -141,7 +144,7 @@ class ParserTests(unittest.TestCase):
         t = up.fpga_tables([row, {'pr': 33, 'fpga': {'measured': 'e' * 40, 'na': 'stage failed'}}, {'pr': 60}])
         self.assertEqual(len(t['FPGA']), 3)
         self.assertIn('67,507 (59%)', t['FPGA'][2])
-        self.assertIn('| 0.725 | n/a | 2.859 | -0.250 | 0 / 179 / 1 | 3 | 40 min |', t['FPGA'][2])
+        self.assertIn('| 0.725 | n/a | 2.859 | -0.250 | 0 / 179 / 1 | 3 | 41 min |', t['FPGA'][2])
         self.assertTrue(any('`sdram_clk`' in line and '-0.250' in line for line in t['FPGACLOCKS']))
         self.assertEqual(t['FPGAPATHS'][2].split(' | ')[1], '`sdram_clk`')
         self.assertTrue(any('`u_n2l_de2_115_pll\\|u_altpll\\|auto_generated\\|pll1\\|clk[1]`' in line
@@ -153,6 +156,41 @@ class ParserTests(unittest.TestCase):
                         dict({w: {} for w in up.WORKLOADS}, pr=33, date='d', sha='b' * 40, change='c',
                              fast_record=None, fpga={'measured': 'e' * 40, 'na': 'stage failed'})])['NA']
         self.assertIn('- [#33](https://github.com/amichai-bd/nand2anything/pull/33) fpga: stage failed', na)
+
+    def test_compile_timeout_kills_the_process_group(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            fake = tmp / 'quartus_sh'
+            pid_file = tmp / 'child.pid'
+            # A stand-in quartus_sh whose child (like quartus_fit) outlives a plain kill.
+            fake.write_text(f'#!/bin/sh\nsleep 60 &\necho $! > {pid_file}\nwait\n')
+            fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+            self.assertIsNone(fh._compile(fake, tmp, tmp / 'compile.log', dict(os.environ), timeout=1))
+            child = int(pid_file.read_text())
+            for _ in range(50):
+                try:
+                    os.kill(child, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.1)
+            else:
+                self.fail('the compile child survived the timeout')
+            ok = tmp / 'ok'
+            ok.write_text('#!/bin/sh\nexit 3\n')
+            ok.chmod(ok.stat().st_mode | stat.S_IEXEC)
+            self.assertEqual(fh._compile(ok, tmp, tmp / 'compile.log', dict(os.environ), timeout=10), 3)
+
+    def test_failure_reason(self):
+        log = ('Error (10170): Verilog HDL syntax error at n2l_cache_pipe_wrap.sv(119) near text: "genvar";  '
+               'expecting an identifier ("genvar" is a reserved keyword ). Check for and fix any syntax errors '
+               'that appear immediately before or at the specified keyword. The Intel FPGA Knowledge Database '
+               'contains many articles. File: /w/stage/src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv Line: 119\n'
+               'Error (293001): Quartus Prime Full Compilation was unsuccessful. 4 errors, 11 warnings\n')
+        self.assertEqual(fh.failure_reason(log, 3),
+                         'Quartus compile failed (exit 3, 4 errors): Error (10170) Verilog HDL syntax error at '
+                         'n2l_cache_pipe_wrap.sv(119) near text: "genvar";  expecting an identifier ("genvar" is a '
+                         'reserved keyword ). [src/nand2linux/rtl/ls/n2l_cache_pipe_wrap.sv:119]')
+        self.assertEqual(fh.failure_reason('', 1), 'Quartus compile failed (exit 1, None errors)')
 
     def test_store_result_checks_commit(self):
         with tempfile.TemporaryDirectory() as tmp:

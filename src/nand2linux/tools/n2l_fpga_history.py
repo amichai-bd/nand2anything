@@ -18,6 +18,7 @@ import os
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -50,6 +51,7 @@ project_open {revision} -revision {revision}
 create_timing_netlist -model slow -temperature 85 -voltage 1200
 read_sdc
 update_timing_netlist
+proc json_str {{s}} {{ return [string map {{\\ \\\\ \" \\\"}} $s] }}
 set out [open {out} w]
 foreach_in_collection clk [all_clocks] {{
     set name [get_clock_info -name $clk]
@@ -60,8 +62,8 @@ foreach_in_collection clk [all_clocks] {{
         set fc [get_clock_info -name [get_path_info $p -from_clock]]
         set tc [get_clock_info -name [get_path_info $p -to_clock]]
         puts $out [format {{{{"clock":"%s","slack":%s,"from":"%s","to":"%s","from_clock":"%s","to_clock":"%s","data_delay":%s,"levels":%s}}}} \
-            $name [get_path_info $p -slack] [string map {{\\ \\\\ \" \\\"}} $from] [string map {{\\ \\\\ \" \\\"}} $to] \
-            $fc $tc [get_path_info $p -data_delay] [get_path_info $p -num_logic_levels]]
+            [json_str $name] [get_path_info $p -slack] [json_str $from] [json_str $to] \
+            [json_str $fc] [json_str $tc] [get_path_info $p -data_delay] [get_path_info $p -num_logic_levels]]
     }}
 }}
 close $out
@@ -169,6 +171,20 @@ def parse_compile_log(text):
             'critical_warnings': len(re.findall(r'^Critical Warning', text, re.M))}
 
 
+def failure_reason(text, rc):
+    """The n/a reason for a failed compile: the error count and the first
+    numbered Quartus error, without its knowledge-base boilerplate and paths."""
+    health = parse_compile_log(text)
+    first = re.search(r'^Error \((\d+)\): (.+?)(?: Check for and fix| The Intel FPGA| File: |$)', text, re.M)
+    where = re.search(r'^Error \(\d+\): .*? File: \S*/(src/\S+) Line: (\d+)', text, re.M)
+    reason = f'Quartus compile failed (exit {rc}, {health["errors"]} errors)'
+    if first:
+        reason += f': Error ({first.group(1)}) {first.group(2).strip()}'
+    if where:
+        reason += f' [{where.group(1)}:{where.group(2)}]'
+    return reason
+
+
 def parse_worst_paths(text):
     paths = []
     for line in text.splitlines():
@@ -225,12 +241,41 @@ def _run(argv, *, cwd, log, timeout, env=None):
                               env=env).returncode
 
 
+def _compile(quartus_sh, project, log, env, timeout=COMPILE_TIMEOUT_S):
+    """Run the full flow in its own process group; on timeout kill the whole
+    group (quartus_sh's map/fit/sta children too) and return None."""
+    with open(log, 'w') as fh:
+        proc = subprocess.Popen([str(quartus_sh), '--flow', 'compile', REVISION], cwd=project, stdout=fh,
+                                stderr=subprocess.STDOUT, env=env, start_new_session=True)
+        try:
+            return proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            for sig in (signal.SIGTERM, signal.SIGKILL):
+                try:
+                    os.killpg(proc.pid, sig)
+                except ProcessLookupError:
+                    break
+                try:
+                    proc.wait(timeout=30)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+            return None
+
+
 def host_facts():
     return {'system': platform.system(), 'machine': platform.machine(), 'cpus': os.cpu_count()}
 
 
-def measure(sha, log_dir, *, quartus_bin=None, dtc=None, keep=False):
-    """Fit ``sha`` in a detached worktree; return its ``fpga`` section or an ``na`` reason."""
+def measure(sha, log_dir, **kwargs):
+    """Fit ``sha`` in a detached worktree; return its ``fpga`` section or an ``na``
+    reason, and save it as ``<log_dir>/fpga-<sha7>.json`` for ``fpga --result``."""
+    result = _measure(sha, log_dir, **kwargs)
+    (Path(log_dir) / f'fpga-{sha[:7]}.json').write_text(json.dumps(result, indent=1) + '\n')
+    return result
+
+
+def _measure(sha, log_dir, *, quartus_bin=None, dtc=None, keep=False):
     quartus_bin = Path(quartus_bin or os.environ.get('QUARTUS_BIN')
                        or shutil.which('quartus_sh') and Path(shutil.which('quartus_sh')).parent or '')
     dtc = dtc or shutil.which('dtc')
@@ -278,17 +323,17 @@ def measure(sha, log_dir, *, quartus_bin=None, dtc=None, keep=False):
         env = dict(os.environ, LC_ALL='C.UTF-8')
         compile_log = project / 'compile.log'
         start = time.monotonic()
-        rc = subprocess.run([str(quartus_bin / 'quartus_sh'), '--flow', 'compile', REVISION], cwd=project,
-                            stdout=open(compile_log, 'w'), stderr=subprocess.STDOUT,
-                            timeout=COMPILE_TIMEOUT_S, env=env).returncode
+        rc = _compile(quartus_bin / 'quartus_sh', project, compile_log, env)
         seconds = time.monotonic() - start
+        if rc is None:
+            finished = True
+            return {'measured': head, 'na': f'Quartus compile exceeded {COMPILE_TIMEOUT_S} s'}
         text = compile_log.read_text(errors='replace')
         shutil.copy(compile_log, log_dir / f'compile-{sha[:7]}.log')
         health = parse_compile_log(text)
         if rc or not health['success']:
             finished = True
-            return {'measured': head, 'na': f'Quartus compile failed (exit {rc}, '
-                                            f'{health["errors"]} errors)', 'health': health}
+            return {'measured': head, 'na': failure_reason(text, rc), 'health': health}
         tcl = project / 'worst_paths.tcl'
         paths_out = project / 'worst_paths.jsonl'
         tcl.write_text(WORST_PATH_TCL.format(revision=REVISION, out=paths_out.name))
@@ -298,7 +343,6 @@ def measure(sha, log_dir, *, quartus_bin=None, dtc=None, keep=False):
             return {'measured': head, 'na': 'worst-path query failed (see log)'}
         result = section(project / 'output_files', text, paths_out.read_text(), measured=head,
                          seconds=seconds, host=host_facts())
-        (log_dir / f'fpga-{sha[:7]}.json').write_text(json.dumps(result, indent=1) + '\n')
         finished = True
         return result
     finally:

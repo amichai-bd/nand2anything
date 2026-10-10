@@ -234,7 +234,7 @@ def fpga_tables(rows):
                     f"{_use(u, 'memory_bits')} | {_use(u, 'multipliers')} | {_use(u, 'plls')} | "
                     + ' | '.join(_ns(w['by_corner'][c]['setup']) for c in ('slow_1200mv_85c', 'slow_1200mv_0c', 'fast_1200mv_0c'))
                     + f" | {_ns(w['hold_ns'])} | {h['errors']} / {h['warnings']} / {h['critical_warnings']} | {unc} | "
-                    f"{h['compile_s'] // 60} min |")
+                    f"{round(h['compile_s'] / 60)} min |")
     if not fit:
         summ.append('| - | not yet measured |' + ' |' * 13)
     clocks = ['| PR | Clock | Setup Slow 85C | Slow 0C | Fast 0C | Hold Slow 85C | Slow 0C | Fast 0C | Fmax Slow 85C (MHz) |',
