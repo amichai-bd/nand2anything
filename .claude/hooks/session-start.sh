@@ -1,7 +1,8 @@
 #!/bin/bash
 # Provision the pinned host toolchain in a Claude Code cloud session.
-# wiki/bkm/bkm_host.md owns the inventory and canonical locations; pins come
-# from cfg/host.json and tools/build/requirements-dv.txt. Each step is skipped
+# wiki/bkm/bkm_host.md owns the inventory and canonical locations. Toolchain
+# pins and locations are read from cfg/host.json and the files it names; only
+# the Quartus installer build and its SHA-1s live here. Each step is skipped
 # when its tool is already present, so a cached container starts in seconds.
 #
 # Quartus is licensed: it installs only when N2A_QUARTUS_GDRIVE_FOLDER (set in
@@ -13,21 +14,39 @@ if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
   exit 0
 fi
 
-VERILATOR_TAG=v5.052
-VERILATOR_PREFIX=$HOME/tools/verilator-5.052
-DTC_TAG=v1.7.2
-DTC_PREFIX=$HOME/tools/dtc-1.7.2
-PY_VENV=$HOME/tools/n2a-py312
-PILLOW_VERSION=10.2.0
+# Read pins from the owning config. The system python3 only needs json, so
+# this runs before the venv below exists.
+VERILATOR_VERSION='' VERILATOR_PREFIX='' DTC_VERSION='' DTC_PREFIX=''
+PY_MIN='' PILLOW_VERSION='' QUARTUS_DIR=''
+eval "$(python3 -I - "$CLAUDE_PROJECT_DIR" <<'PY'
+import json, os, shlex, sys
+root = sys.argv[1]
+host = json.load(open(os.path.join(root, "cfg/host.json")))
+platform = json.load(open(os.path.join(root, host["riscv"]["pinned_from"])))
+home = os.path.expanduser
+values = {
+    "VERILATOR_VERSION": host["verilator"]["version"],
+    "VERILATOR_PREFIX": home(host["verilator"]["prefix"]),
+    "DTC_VERSION": platform["tools"]["dtc"],
+    "DTC_PREFIX": home(host["dtc_prefix"]),
+    "PY_MIN": host["python_minimum"],
+    "PILLOW_VERSION": host["pillow_baseline"],
+    "QUARTUS_DIR": os.path.dirname(home(host["quartus"]["native_root"])),
+}
+for key, value in values.items():
+    print(f"{key}={shlex.quote(value)}")
+PY
+)"
+PY_VENV=$HOME/tools/n2a-py${PY_MIN//./}
 QUARTUS_VER=25.1std.0.1129
-QUARTUS_DIR=$HOME/intelFPGA_lite/25.1
 QUARTUS_SHA1="ce0773469eacab5b7035c175484625f4ec3737d1  QuartusLiteSetup-${QUARTUS_VER}-linux.run
 8936dac1b092853f3b49a67fef22968ec10f8087  max10-${QUARTUS_VER}.qdz
 835d2b1732549294eed625b692d044135499b5e8  cyclone-${QUARTUS_VER}.qdz"
 
 missing=()
 for pkg in autoconf flex bison help2man g++ make perl libfl-dev zlib1g-dev \
-  gcc-riscv64-unknown-elf cpio unzip locales python3.12-venv python3.12-dev; do
+  gcc-riscv64-unknown-elf cpio unzip locales "python${PY_MIN}-venv" \
+  "python${PY_MIN}-dev"; do
   dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
 done
 if [ "${#missing[@]}" -gt 0 ]; then
@@ -42,9 +61,9 @@ if ! locale -a 2>/dev/null | grep -qi '^en_US\.utf8$'; then
 fi
 
 if ! "$VERILATOR_PREFIX/bin/verilator" --version 2>/dev/null \
-  | grep -q "Verilator ${VERILATOR_TAG#v} "; then
+  | grep -q "Verilator ${VERILATOR_VERSION} "; then
   src=$(mktemp -d)
-  git -c advice.detachedHead=false clone -q --depth 1 -b "$VERILATOR_TAG" \
+  git -c advice.detachedHead=false clone -q --depth 1 -b "v$VERILATOR_VERSION" \
     https://github.com/verilator/verilator "$src/verilator"
   (
     cd "$src/verilator"
@@ -56,18 +75,18 @@ if ! "$VERILATOR_PREFIX/bin/verilator" --version 2>/dev/null \
   rm -rf "$src"
 fi
 
-# Ubuntu's apt dtc is older than the pinned 1.7.2.
-if ! "$DTC_PREFIX/bin/dtc" --version 2>/dev/null | grep -q "${DTC_TAG#v}"; then
+# Ubuntu's apt dtc is older than the pinned version.
+if ! "$DTC_PREFIX/bin/dtc" --version 2>/dev/null | grep -q "DTC ${DTC_VERSION}$"; then
   src=$(mktemp -d)
-  git -c advice.detachedHead=false clone -q --depth 1 -b "$DTC_TAG" \
+  git -c advice.detachedHead=false clone -q --depth 1 -b "v$DTC_VERSION" \
     https://git.kernel.org/pub/scm/utils/dtc/dtc.git "$src/dtc"
   make -s -C "$src/dtc" NO_PYTHON=1 NO_YAML=1 install PREFIX="$DTC_PREFIX" >/dev/null
   rm -rf "$src"
 fi
 
-# The image's default python3 may be older than cfg/host.json's minimum 3.12.
+# The image's default python3 may be older than cfg/host.json's minimum.
 if [ ! -x "$PY_VENV/bin/python3" ]; then
-  /usr/bin/python3.12 -m venv "$PY_VENV"
+  "/usr/bin/python${PY_MIN}" -m venv "$PY_VENV"
 fi
 "$PY_VENV/bin/python3" -m pip install -q --disable-pip-version-check \
   -r "$CLAUDE_PROJECT_DIR/tools/build/requirements-dv.txt" \
@@ -85,7 +104,9 @@ if ! quartus_has_families && [ -n "${N2A_QUARTUS_GDRIVE_FOLDER:-}" ]; then
   "$PY_VENV/bin/gdown" -q --folder "$N2A_QUARTUS_GDRIVE_FOLDER" -O "$dl"
   for f in "QuartusLiteSetup-${QUARTUS_VER}-linux.run" \
     "max10-${QUARTUS_VER}.qdz" "cyclone-${QUARTUS_VER}.qdz"; do
-    cat "$dl/$f".part* > "$dl/$f"
+    # Numeric order, so part10 follows part9 whatever the padding.
+    find "$dl" -maxdepth 1 -name "$f.part*" -print0 | sort -zV \
+      | xargs -0 cat > "$dl/$f"
     rm -f "$dl/$f".part*
   done
   # Verify against hashes pinned here, not the folder's own SHA1SUMS.

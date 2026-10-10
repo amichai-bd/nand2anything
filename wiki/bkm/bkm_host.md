@@ -11,7 +11,7 @@ the three supported host kinds:
 | Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted | Board host: an older, slower machine and the only one connected to the DE2-115. |
 | Claude Code cloud session | Ubuntu 24.04 container (claude.ai/code) | `apt`, provisioned by a [SessionStart hook](#claude-code-cloud-session) | Disposable simulation and Quartus build host. No board is attached and no physical evidence is possible. |
 
-Herdr reaches both hosts (`herdr --machine <label> ...`), so prefer the faster
+Herdr reaches the WSL2 desktop and the Omarchy laptop (`herdr --machine <label> ...`), so prefer the faster
 WSL2 desktop for heavy synthesis, fitting, timing analysis, long simulations
 and regressions. Omarchy primarily owns FPGA programming/loading, UART and
 webcam interaction. Smaller simulations and Quartus builds on Omarchy remain
@@ -45,12 +45,13 @@ credentials or machine-private details in the repository.
 Every host uses the same locations. Tool defaults, documentation and
 remediation all point at them first.
 
-| Tool | Location on both host kinds | Notes |
+| Tool | Location on every host kind | Notes |
 | --- | --- | --- |
 | Quartus Prime Lite 25.1std | `~/intelFPGA_lite/25.1/quartus` | A native Linux install, also on WSL2. It is the nand2tetris default `QUARTUS_BIN` and the nand2linux console default. |
 | Verilator 5.052 | `~/tools/verilator-5.052` (source build) | On Arch, the distribution package is acceptable when it reports exactly 5.052. |
 | DTC 1.7.2 | `~/tools/dtc-1.7.2` (source build) on Ubuntu; `/usr/bin/dtc` on Arch | Pass it to the nand2linux boot build with `--dtc`. |
 | Clang/LLD 18.1.8 | `~/tools/llvm-18.1.8` | Exact upstream Ubuntu 18.04 binaries; [user-space install](#clang-and-lld). |
+| Python 3.12 venv (cloud session only) | `~/tools/n2a-py312` | Created by the [cloud session hook](#claude-code-cloud-session) and placed first on `PATH`; other hosts use their system `python3`. |
 | Windows Quartus (WSL2 fallback only) | `/mnt/c/altera_lite/25.1std/quartus` through `quartus-shims` | Use it only when a native install is impossible. Some flows differ: see #178. |
 
 The shell profile (`~/.bashrc`) holds one marked block. Keep exactly one copy
@@ -190,7 +191,7 @@ This leaves other projects' compiler selection and library environment intact.
 
 ### Quartus
 
-Install the **native Linux** Quartus Prime Lite 25.1std on both host kinds,
+Install the **native Linux** Quartus Prime Lite 25.1std on every host kind,
 including WSL2. Its project paths stay on the Linux filesystem, and it runs
 the repository flows unchanged.
 
@@ -238,7 +239,10 @@ on `PATH`. Known limitation: the nand2doom DE10-Lite synthesis needs the
 registered in `.claude/settings.json`, provisions this inventory at session
 start and is a no-op outside a cloud session (`CLAUDE_CODE_REMOTE`). It
 installs the core, synth and software items the host check verifies, except
-clang/lld, at the canonical locations above. It adds a Python 3.12 virtual
+clang/lld, at the canonical locations above. It reads their versions and
+locations from `cfg/host.json` and the platform file it names, so it keeps no
+copy of them; only the Quartus installer build and its SHA-1s live in the
+hook. It adds a Python 3.12 virtual
 environment at `~/tools/n2a-py312` with cocotb, PyYAML, pytest and Pillow,
 because the image's default `python3` may be older than the 3.12 minimum. It
 exports `PATH`, `VERILATOR`, `QUARTUS_BIN`, `QUARTUS_ROOTDIR` and `LC_ALL`
