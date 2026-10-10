@@ -2,55 +2,137 @@
 import ast
 import asyncio
 import copy
+import hashlib
 import json
 import re
 from pathlib import Path
-import subprocess
 from types import SimpleNamespace
+import tempfile
 import unittest
 from unittest.mock import patch
 
 from . import canonical_trap_vectors as v
 from .machine_model import Machine, SparseWords
+from . import retained_machine_trace as trace
 from src.nand2doom.dv.core import rv32im_model as enc
 
-BASE='8a8ba95954b0e4238c5461fb221fa5bdc27c5fae'
+# Committed portable reference for the default-map equivalence check; replaces
+# the unrecoverable Git object 8a8ba95 (see retained_machine_trace.py).
+TRACE_SHA256='4e27cf1d11e33fdba6558d8e80b54a3814428f2de4e2f5931a394827ab0ab2eb'
 ROOT=Path(__file__).resolve().parents[4]
+MISA=0x40141101
+MASK=0xffffffff
+
+
+def frozen_trace(path=trace.FIXTURE):
+    """Fail closed: absent fixture raises, changed bytes fail the pinned hash."""
+    data=Path(path).read_bytes()
+    assert hashlib.sha256(data).hexdigest()==TRACE_SHA256,f'frozen trace {path} changed'
+    header,programs=trace.load(path)
+    assert header['fields']==trace.FIELDS+['state_digest'] and header['seed']==trace.SEED
+    return programs
+
+
+def compare(programs,machine_class=Machine):
+    """Every retained image, Observation and full-state digest must match."""
+    images=trace.images()
+    assert len(images)==len(programs)==64,(len(images),len(programs))
+    for index,((words,stop),frozen) in enumerate(zip(images,programs)):
+        live=trace.record(words,stop,machine_class)
+        assert (live['image_sha256'],live['words'],live['stop_pc'])==(
+            frozen['image_sha256'],frozen['words'],frozen['stop_pc']),f'image {index} changed'
+        for step,(a,b) in enumerate(zip(live['steps'],frozen['steps'])):
+            assert a==b,f'image {index} step {step}: live {a} frozen {b}'
+        assert len(live['steps'])==len(frozen['steps']),f'image {index} retirement count'
+        assert live['final']==frozen['final'],f'image {index} final state'
+
+
+def m_spec(f3,a,b):
+    """RV32M from the ISA manual, written independently of the shared oracle."""
+    sa,sb=a-(a>>31<<32),b-(b>>31<<32)
+    if f3<4:
+        left,right=(a,b) if f3 in (0,3) else (sa,sb) if f3==1 else (sa,b)
+        return (left*right if f3==0 else (left*right)>>32)&MASK
+    if b==0:return (MASK if f3 in (4,5) else a)
+    if f3 in (4,6) and sa==-2**31 and sb==-1:return a if f3==4 else 0
+    if f3==5:return a//b
+    if f3==7:return a%b
+    q=abs(sa)//abs(sb)*(1 if (sa<0)==(sb<0) else -1)
+    return (q if f3==4 else sa-q*sb)&MASK
 
 
 class TrapVectors(unittest.TestCase):
-    def test_all_retained_default_programs_equivalent_to_frozen_model(self):
-        source=subprocess.check_output(['git','show',BASE+':src/nand2linux/dv/platform/machine_model.py'],cwd=ROOT)
-        old={'__package__':'src.nand2linux.dv.platform'}
-        exec(compile(source,'<frozen-retained-model>','exec'),old)
-        previous=old['Machine'];images=[]
-        class Runner:
-            cycles=0
-            async def run(self,words,*,stop_pc=None,**kwargs):
-                left,right=previous(words),Machine(words)
-                left.cycles=right.cycles=1
-                events=[]
-                for _ in range(1500):
-                    a,b=left.step(),right.step()
-                    self.cycles+=1;events.append(a)
-                    assert a==b
-                    assert vars(left)=={k:v for k,v in vars(right).items() if k not in ('base','size')}
-                    if a.pc==stop_pc:break
-                    left.cycles+=4;right.cycles+=4
-                else:raise AssertionError('retained model bound')
-                images.append(tuple(words))
-                return events
-        tree=ast.parse(Path(__file__).with_name('test_machine_checkpoint.py').read_text())
-        nodes=[n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef))
-               and n.name in ('terminated','trap_program','machine_vectors')]
-        for n in nodes:n.decorator_list=[]
-        import random
-        env={name:getattr(enc,name) for name in ('encode_i','encode_s','encode_j','encode_b','encode_r','load_immediate')}
-        env.update(CSR=enc.encode_csr,NOP=0x13,Runner=lambda _:Runner(),random=random,
-                   os=SimpleNamespace(environ={'DV_SEED':'85'}),cocotb=SimpleNamespace(log=SimpleNamespace(info=lambda *a:None)))
-        exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),'<retained-vectors>','exec'),env)
-        asyncio.run(env['machine_vectors'](None))
-        self.assertEqual(len(images),64)  # 9 M +30 CSR +25 traps/MRET/fences
+    def test_all_retained_default_programs_equivalent_to_frozen_trace(self):
+        compare(frozen_trace())
+
+    def test_frozen_trace_architectural_anchors(self):
+        """Spec-derived checks read only the fixture, never the live model."""
+        p=[[dict(zip(trace.FIELDS,s)) for s in pr['steps']] for pr in frozen_trace()]
+        m=zero=0
+        for program in p[:9]:
+            reg=[0]*32
+            for e in program:
+                insn=e['instruction']
+                if insn&127==0x33 and insn>>25==1:
+                    rd=(insn>>7)&31
+                    want=m_spec((insn>>12)&7,reg[(insn>>15)&31],reg[(insn>>20)&31])
+                    self.assertEqual((e['rd_write'],e['rd_write_data']),(1,want) if rd else (0,0))
+                    m+=1;zero+=not rd
+                if e['rd_write']:reg[e['rd_address']]=e['rd_write_data']
+        self.assertEqual((m,zero),(729,81))
+        # (cause, mtval) per privileged spec; illegal mtval is the instruction.
+        illegal=lambda e:(2,e['instruction'])
+        table=[illegal,illegal,lambda e:(11,0),lambda e:(3,e['pc'])]+[illegal]*9+[
+            lambda e:(4,2),lambda e:(6,2),lambda e:(5,0x400),lambda e:(7,0x400),
+            lambda e:(0,e['pc']+2),lambda e:(0,e['pc']+2),lambda e:(0,2),
+            lambda e:(2,0),  # retained fetch probe lands on zero word 0x3fc of the 1 KiB map
+            lambda e:(11,0)]
+        for index,(program,want) in enumerate(zip(p[28:50],table)):
+            traps=[e for e in program if e['trap']]
+            self.assertEqual(len(traps),1,index);fault=traps[0]
+            self.assertEqual((fault['cause'],fault['trap_value']),want(fault),index)
+            self.assertEqual((fault['next_pc'],fault['rd_write'],fault['memory_valid']),(0x200,0,0))
+            handler=[(e['rd_address'],e['rd_write_data']) for e in program if e['pc']>=0x200 and e['rd_write']]
+            # Trap entry: MPP=M, MPIE=old MIE, MIE=0; MEPC/MCAUSE/MTVAL precise.
+            mie=0 if index==21 else 8
+            self.assertEqual(handler[:4],[(20,0x1800|mie<<4),(21,fault['pc']),*zip((22,23),want(fault))],index)
+            # MRET restores MIE from MPIE and sets MPIE; the resumed read shows it.
+            self.assertEqual((program[-1]['rd_address'],program[-1]['rd_write_data']),(9,0x80|mie),index)
+            self.assertEqual(program[-2]['instruction'],0x30200073)
+            self.assertEqual(program[-1]['pc'],program[-2]['next_pc'])
+        self.assertEqual(p[48][[e['trap'] for e in p[48]].index(1)]['pc'],0x3fc)
+        self.assertEqual((p[50][-2]['instruction'],p[50][-2]['next_pc']),(0x30200073,24))
+        misa=[e for pr in p for e in pr if e['instruction']&0xfff0307f in (0x30102073,0x30103073,0x30106073,0x30107073,
+              0x30101073,0x30105073) and e['rd_write']]
+        self.assertEqual(len(misa),17)  # 1 combined + 4 read-only forms + 6 WARL writes x2
+        self.assertTrue(all(e['rd_write_data']==MISA for e in misa))
+        replacement=enc.encode_i(0x61,0,0,5)
+        for program,fence in zip(p[62:],(0x100f,0xffff9f8f)):
+            self.assertEqual([(e['memory_address'],e['memory_write_data']) for e in program if e['memory_write']],
+                             [(0x100,replacement)])
+            self.assertIn(fence,[e['instruction'] for e in program])
+            self.assertEqual((program[-1]['pc'],program[-1]['instruction'],program[-1]['rd_write_data']),
+                             (0x100,replacement,0x61))
+
+    def test_frozen_trace_rejects_absent_changed_and_drifted_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(FileNotFoundError):frozen_trace(Path(tmp)/'absent.json')
+            changed=Path(tmp)/'changed.json'
+            changed.write_text(trace.FIXTURE.read_text().replace('"stop_pc":448','"stop_pc":452',1))
+            with self.assertRaisesRegex(AssertionError,'changed'):frozen_trace(changed)
+        programs=frozen_trace()
+        class Observable(Machine):  # visible drift: MISA reads a different ISA
+            def __init__(self,*a,**k):super().__init__(*a,**k);self.csr[0x301]=MISA|4
+        class Hidden(Machine):  # state-only drift absent from every Observation
+            def step(self):
+                event=super().step();self.instret+=1<<40;return event
+        for drift,where in ((Observable,'step'),(Hidden,'step')):
+            with self.subTest(drift=drift.__name__),self.assertRaisesRegex(AssertionError,where):
+                compare(programs,drift)
+        bad=copy.deepcopy(programs);bad[63]['steps'].pop()
+        with self.assertRaisesRegex(AssertionError,'retirement count'):compare(bad)
+        bad=copy.deepcopy(programs);bad[0]['final']['reg'][1]^=1
+        with self.assertRaisesRegex(AssertionError,'final state'):compare(bad)
 
     def test_map_and_sparse_bound(self):
         package=(ROOT/'src/nand2linux/cfg/platform.json').read_text()
