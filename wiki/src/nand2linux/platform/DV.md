@@ -2895,8 +2895,25 @@ warmed stale instruction-cache line: the programs do not warm it.
 
 `Machine` gains only an opt-in contiguous address policy and bounded sparse
 storage. Its default is the 0..1023 byte memory and base
-decoder. Host checks execute all 64 machine-vector images against the
-default model, comparing each observation and full architectural state.
+decoder. Host checks execute all 64 machine-vector images on the default model
+and compare every Observation and a full-architectural-state digest after each
+retirement, plus each image hash, stop PC and final register/CSR state, with
+the committed reference `src/nand2linux/dv/platform/retained_machine_trace.json`.
+Its SHA-256 is pinned in the test, so an absent or changed reference fails.
+That reference was recorded from the default map at main `7fd17a1`
+(`machine_model.py` unchanged since the initial commit); it replaces the
+unrecoverable pre-address-policy model object `8a8ba95` and is not that object.
+Regenerating it with `retained_machine_trace.py --write` is a reviewed
+behavior change. Fixture-only anchors, written from the RISC-V ISA and
+privileged specifications rather than the model, check all 729 RV32M results
+(81 to x0), each of the 22 trap images' cause, MTVAL, MEPC, handler
+MSTATUS/MCAUSE/MTVAL reads and MRET-restored MSTATUS, MEPC alignment, every
+MISA read and both FENCE.I modified-code results. The retained fetch probe
+lands on zero word `0x3fc` inside the 1 KiB map, so it is an illegal
+instruction there; the instruction access fault is covered by the canonical
+map cases. Negative controls reject an absent or edited reference,
+observable and state-only model drift, a missing retirement and a changed
+final state.
 The canonical policy has no MMIO behavior; its unmapped probe is checked against
 the platform package apertures. Sparse storage permits at most 1024 populated
 words and does not allocate on reads of untouched memory.
