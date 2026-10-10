@@ -2,7 +2,7 @@
 <style>text{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:14px;white-space:pre}.t{fill:#d8f5d0}.h{fill:#9aa5b1;font-size:12px}.f{opacity:0;animation:k 4.60s step-end infinite}.f0{opacity:1}</style>
 <style>@keyframes k0{0%{opacity:0}0.000%{opacity:1}7.609%{opacity:0}}@keyframes k1{0%{opacity:0}7.609%{opacity:1}15.217%{opacity:0}}@keyframes k2{0%{opacity:0}15.217%{opacity:1}22.826%{opacity:0}}@keyframes k3{0%{opacity:0}22.826%{opacity:1}30.435%{opacity:0}}@keyframes k4{0%{opacity:0}30.435%{opacity:1}38.043%{opacity:0}}@keyframes k5{0%{opacity:0}38.043%{opacity:1}45.652%{opacity:0}}@keyframes k6{0%{opacity:0}45.652%{opacity:1}100.000%{opacity:0}}</style>
 <rect width="100%" height="100%" rx="8" fill="#0d1117"/>
-<text class="h" x="12" y="18"># pwd — 1,633,333 cycles = 0.07 s simulated time at 25 MHz</text>
+<text class="h" x="12" y="18"># pwd — 3,908,933 cycles = 0.16 s simulated time at 25 MHz</text>
 <g class="f f0" style="animation-name:k0">
 <text class="t" x="12" y="40">pwd; e</text>
 </g>

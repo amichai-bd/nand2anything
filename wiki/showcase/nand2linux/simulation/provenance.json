@@ -12,10 +12,7 @@
    "wall_seconds": 6256.6,
    "stages": [
     "boot-banner",
-    "linux-boot",
-    "pwd",
-    "echo",
-    "top"
+    "linux-boot"
    ],
    "provenance": {
     "base_memory_sha256": "d7feb1e8040f4a7ad4ad3e399a0c02d5b3b5a599e3c928df0d59ad1e820732d7",
@@ -24,7 +21,8 @@
     "donut_elf_bytes": 21680,
     "donut_phys": "0x80100000",
     "merged_memory_sha256": "0e9b641d248f34ab1301b56734d9b4f2eebdabb7db8987be12ce2c6279435e66"
-   }
+   },
+   "note": "pwd/echo/top from this run superseded by test-paced (unpaced typing dropped 3 echo bytes)"
   },
   "test-donut": {
    "wall_seconds": 8946.6,
@@ -44,6 +42,25 @@
    },
    "guest_sha256_usr_bin_donut": "14bd1889ce3257651374cbe516f937fc4a76a42cc9ab41332d96b91703810cab",
    "donut_frames_distinct": 4
+  },
+  "test-paced": {
+   "wall_seconds": 8881.0,
+   "stages": [
+    "pwd",
+    "echo",
+    "top"
+   ],
+   "note": "same base image plus initrd; typing waits for echo-back of each byte plus 20k idle cycles",
+   "provenance": {
+    "base_memory_sha256": "d7feb1e8040f4a7ad4ad3e399a0c02d5b3b5a599e3c928df0d59ad1e820732d7",
+    "base_manifest_sha256": "4e8c2849c7b551360436df5e89d0f4d68f27ccadcdfe1b940e2f6eabab18c1f8",
+    "donut_elf_sha256": "14bd1889ce3257651374cbe516f937fc4a76a42cc9ab41332d96b91703810cab",
+    "donut_elf_bytes": 21680,
+    "initrd_phys": "0x83000000",
+    "initrd_bytes": 22528,
+    "patched_dtb_sha256": "862428c9dcb5e032148c3f93550a2a8f415c396d4b0169a885b2ba54fd1d4bb8",
+    "merged_memory_sha256": "89c304017f0cc6a660c3239760d9767f83c73644ceee85c5af14aaa3655879bc"
+   }
   }
  },
  "verilator": "5.052",
@@ -59,7 +76,7 @@
    "simulated_seconds": 0.213,
    "frames": 19,
    "svg_bytes": 30448,
-   "gif_bytes": 165387
+   "gif_bytes": 38668
   },
   {
    "stage": "linux-boot",
@@ -72,46 +89,46 @@
    "simulated_seconds": 3.681,
    "frames": 31,
    "svg_bytes": 65432,
-   "gif_bytes": 463019
+   "gif_bytes": 92709
   },
   {
    "stage": "pwd",
-   "run": "test-run1",
+   "run": "test-paced",
    "bytes": 41,
    "cycles": [
-    99406612,
-    101039945
+    99892934,
+    103801867
    ],
-   "simulated_seconds": 0.065,
+   "simulated_seconds": 0.156,
    "frames": 7,
    "svg_bytes": 2231,
-   "gif_bytes": 17375
+   "gif_bytes": 12384
   },
   {
    "stage": "echo",
-   "run": "test-run1",
-   "bytes": 157,
+   "run": "test-paced",
+   "bytes": 163,
    "cycles": [
-    101390639,
-    103956973
+    104074023,
+    117969267
    ],
-   "simulated_seconds": 0.103,
+   "simulated_seconds": 0.556,
    "frames": 7,
-   "svg_bytes": 3008,
-   "gif_bytes": 26400
+   "svg_bytes": 3032,
+   "gif_bytes": 16851
   },
   {
    "stage": "top",
-   "run": "test-run1",
+   "run": "test-paced",
    "bytes": 1488,
    "cycles": [
-    104383328,
-    122779321
+    118320378,
+    140451903
    ],
-   "simulated_seconds": 0.736,
+   "simulated_seconds": 0.885,
    "frames": 16,
-   "svg_bytes": 23992,
-   "gif_bytes": 123265
+   "svg_bytes": 23948,
+   "gif_bytes": 42867
   },
   {
    "stage": "donut",
@@ -124,14 +141,16 @@
    "simulated_seconds": 2.909,
    "frames": 41,
    "svg_bytes": 47561,
-   "gif_bytes": 147446
+   "gif_bytes": 55099
   }
  ],
- "known_defects": [
-  "echo: injector overran UART RX; \"SoC s\" received as \"oC\" (3 bytes dropped); shown as recorded"
- ],
+ "known_defects": [],
  "gif": {
   "rasteriser": "cairosvg",
-  "palette_colors": 8
- }
+  "palette_colors": 4,
+  "total_bytes": 258578
+ },
+ "fixed_defects": [
+  "run1 echo: unpaced injector overran UART RX (\"SoC s\" -> \"oC\"); fixed by echo-paced typing in test-paced"
+ ]
 }
