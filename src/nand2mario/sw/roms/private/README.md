@@ -14,7 +14,7 @@ Rules for agents and contributors:
   from it (screenshots, GIFs, frame hashes tied to images, disassembly).
 - The owner approved gameplay captures in `media/` and the README for this
   private repository only (#438).
-- Never include it, or captures of it, in public showcase media, README
+- Never include it, or captures of it, in public showcase media, public README
   galleries, the wiki, release artifacts, Git LFS, CI caches, or any public
   fork or mirror. If this repository is ever made public, delete this
   directory and purge it from history first.

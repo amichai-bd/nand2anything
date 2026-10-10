@@ -68,13 +68,14 @@ is a different evidence class.
 
 <img src="src/nand2mario/sw/roms/private/media/sml-gameplay.gif" width="480" alt="Super Mario Land on the nand2anything n2m_system RTL in Verilator: power-on, title screen, Start, then Mario running right and jumping through World 1-1">
 
-<img src="src/nand2mario/sw/roms/private/media/sml-frame-0150.png" width="160" alt="Title screen"> <img src="src/nand2mario/sw/roms/private/media/sml-frame-0330.png" width="160" alt="World 1-1 start"> <img src="src/nand2mario/sw/roms/private/media/sml-frame-0420.png" width="160" alt="Running right"> <img src="src/nand2mario/sw/roms/private/media/sml-frame-0560.png" width="160" alt="Jumping over a pipe">
+<img src="src/nand2mario/sw/roms/private/media/sml-frame-0150.png" width="160" alt="Title screen"> <img src="src/nand2mario/sw/roms/private/media/sml-frame-0330.png" width="160" alt="Mario mid-jump in World 1-1, time 397"> <img src="src/nand2mario/sw/roms/private/media/sml-frame-0420.png" width="160" alt="Running right"> <img src="src/nand2mario/sw/roms/private/media/sml-frame-0560.png" width="160" alt="Jumping over a pipe">
 
 **Verilator RTL simulation of nand2anything hardware, framebuffer extracted.**
 Every frame is the 160x144 `pixel_shade_o` stream of the full `n2m_system` RTL
 (not an emulator), 638 consecutive frames at 25 MHz with scripted joypad input:
-power-on, title, Start, then Right held with A jumps. The GIF shows every
-second frame at 30 fps (2x decimated, real-time speed), DMG palette, 2x scale.
+power-on, title, Start, then Right held with A jumps. The GIF holds 319
+frames, every second captured frame (0, 2, ..., 636), at about 33.4 ms each
+(3/3/4 cs delays, 10.66 s total), which is real-time speed; DMG palette, 2x scale.
 The DMG boot ROM is not modelled, so there is no Nintendo logo scroll; the
 cartridge starts at 0x0100. Not a board capture.
 
