@@ -1,5 +1,7 @@
 # nand2linux hardware performance roadmap
 
+Measured per-commit IPC and FPS: [interactive n2l performance dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/) (data: [perf-history](perf-history.md)).
+
 This page records owner-selected performance directions for the canonical
 nand2linux platform. It is a roadmap, not a claim that the proposed hardware
 exists. The [platform HAS](platform/HAS.md), [MAS](platform/MAS.md), and
@@ -57,7 +59,9 @@ summaries of the same work and the per-phase CPI-group deltas that explain the
 result. Board PMON intervals remain the physical counterpart. Every
 performance-relevant PR also commits a per-PR record to the
 [performance history](../../perf-history/README.md), so the measured trajectory
-accumulates with the code.
+accumulates with the code. The retroactive
+[simulated IPC history](perf-history.md) gives one continuous donut and VIPT
+IPC series over every performance-relevant merge since #33.
 Owner decisions, their studies (including rejected options) and their
 measured outcomes are in the [performance decision log](perf/decisions.md).
 

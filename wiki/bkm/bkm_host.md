@@ -3,20 +3,21 @@
 ## Scope
 
 This page owns the host toolchain inventory and how to install it. It covers
-the two supported host kinds:
+the three supported host kinds:
 
 | Host kind | Distribution | Package manager | Role |
 | --- | --- | --- | --- |
 | WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host: the faster CPU and larger memory, for long simulations, regressions and Quartus compiles. No board is attached. |
 | Native Linux laptop | Arch Linux (Omarchy) | `pacman`, plus the AUR where noted | Board host: an older, slower machine and the only one connected to the DE2-115. |
+| Claude Code cloud session | Ubuntu 24.04 container (claude.ai/code) | `apt`, provisioned by a [SessionStart hook](#claude-code-cloud-session) | Disposable simulation and Quartus build host. No board is attached and no physical evidence is possible. |
 
-Herdr reaches both hosts (`herdr --machine <label> ...`), so prefer the faster
-WSL2 desktop for heavy synthesis, fitting, timing analysis, long simulations
-and regressions. Omarchy primarily owns FPGA programming/loading, UART and
-webcam interaction. Smaller simulations and Quartus builds on Omarchy remain
-allowed when resources and scheduling make them useful; this is a routing
-preference, not a synthesis ban. Let an already progressing fit finish rather
-than restarting it solely to move hosts.
+Herdr (`herdr --machine <label> ...`) reaches the WSL2 desktop and the Omarchy
+laptop, so prefer the faster WSL2 desktop for heavy synthesis, fitting, timing
+analysis, long simulations and regressions. Omarchy primarily owns FPGA
+programming/loading, UART and webcam interaction. Smaller simulations and
+Quartus builds on Omarchy remain allowed when resources and scheduling make
+them useful; this is a routing preference, not a synthesis ban. Let an already
+progressing fit finish rather than restarting it solely to move hosts.
 
 Transfer the SOF with its SHA-256, exact source and staged-input manifest,
 Quartus version, and timing/warning evidence. The board-host agent verifies
@@ -44,12 +45,13 @@ credentials or machine-private details in the repository.
 Every host uses the same locations. Tool defaults, documentation and
 remediation all point at them first.
 
-| Tool | Location on both host kinds | Notes |
+| Tool | Location on every host kind | Notes |
 | --- | --- | --- |
 | Quartus Prime Lite 25.1std | `~/intelFPGA_lite/25.1/quartus` | A native Linux install, also on WSL2. It is the nand2tetris default `QUARTUS_BIN` and the nand2linux console default. |
 | Verilator 5.052 | `~/tools/verilator-5.052` (source build) | On Arch, the distribution package is acceptable when it reports exactly 5.052. |
 | DTC 1.7.2 | `~/tools/dtc-1.7.2` (source build) on Ubuntu; `/usr/bin/dtc` on Arch | Pass it to the nand2linux boot build with `--dtc`. |
 | Clang/LLD 18.1.8 | `~/tools/llvm-18.1.8` | Exact upstream Ubuntu 18.04 binaries; [user-space install](#clang-and-lld). |
+| Python 3.12 venv (cloud session only) | `~/tools/n2a-py312` | Created by the [cloud session hook](#claude-code-cloud-session) and placed first on `PATH`; other hosts use their system `python3`. |
 | Windows Quartus (WSL2 fallback only) | `/mnt/c/altera_lite/25.1std/quartus` through `quartus-shims` | Use it only when a native install is impossible. Some flows differ: see #178. |
 
 The shell profile (`~/.bashrc`) holds one marked block. Keep exactly one copy
@@ -189,7 +191,7 @@ This leaves other projects' compiler selection and library environment intact.
 
 ### Quartus
 
-Install the **native Linux** Quartus Prime Lite 25.1std on both host kinds,
+Install the **native Linux** Quartus Prime Lite 25.1std on every host kind,
 including WSL2. Its project paths stay on the Linux filesystem, and it runs
 the repository flows unchanged.
 
@@ -230,6 +232,33 @@ On a host without an `en_US.UTF-8` locale, Quartus prints a harmless
 `python3 tools/host/host_check.py quartus-shims --dir $HOME/tools/quartus-wsl/bin`
 on `PATH`. Known limitation: the nand2doom DE10-Lite synthesis needs the
 `altera_sld` staging tracked in #178.
+
+### Claude Code cloud session
+
+[`.claude/hooks/session-start.sh`](../../.claude/hooks/session-start.sh),
+registered in `.claude/settings.json`, provisions this inventory at session
+start and is a no-op outside a cloud session (`CLAUDE_CODE_REMOTE`). It
+installs the core, synth and software items the host check verifies, except
+clang/lld, at the canonical locations above. It reads their versions and
+locations from `cfg/host.json` and the platform file it names, so it keeps no
+copy of them; only the Quartus installer build and its SHA-1s live in the hook.
+A missing, malformed or incomplete config stops the hook before it installs
+anything. It adds a Python 3.12 virtual environment at `~/tools/n2a-py312` with
+cocotb, PyYAML, pytest and Pillow, because the image's default `python3` may be
+older than the 3.12 minimum. It exports `PATH`, `VERILATOR`, `QUARTUS_BIN`,
+`QUARTUS_ROOTDIR` and `LC_ALL` through `CLAUDE_ENV_FILE`. Every step is skipped
+when its tool is present, so a cached container starts in seconds; a fresh one
+takes several minutes.
+
+Altera's CDN refuses the cloud container's address, so Quartus comes from the
+owner's private Google Drive folder of the three installer files split into
+parts below 100 MB. Set its link as `N2A_QUARTUS_GDRIVE_FOLDER` in the cloud
+environment's settings; never commit it, because the files are licensed. The
+hook downloads the folder with `gdown`, joins the parts, verifies them against
+SHA-1s pinned in the hook, installs unattended and then unzips the Cyclone IV
+device file, which the installer does not pick up. Without the variable it
+skips Quartus and says so. `python3 tools/host/host_check.py check` then prints
+`READY`; `python-zstd` stays a warning because the image has no Python 3.14.
 
 ### RISC-V toolchain on Arch
 

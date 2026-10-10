@@ -477,6 +477,8 @@ HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_vipt_ipc'),)
 # The store-miss SoC oracle (#176): the identical halt closure and top under its own seed and
 # explicit 16 KiB cache geometry parameters
 HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_store_miss_soc'),)
+# The donut SoC perf workload: the identical halt closure under its own seed and cycle bound
+HALT_LINT_TARGETS += ((HALT_LINT_REGISTRY, 'n2l_donut_soc'),)
 STORE_MISS_PARAMETERS = {'ICACHE_SET_ADRS_WIDTH': 8, 'ICACHE_WAY_WIDTH': 2,
                          'DCACHE_SET_ADRS_WIDTH': 8, 'DCACHE_WAY_WIDTH': 2}
 HALT_LINT_TARGET_NAMES = tuple(t for _, t in HALT_LINT_TARGETS)
@@ -526,6 +528,11 @@ def check_halt_peer_contract(name, target, halt):
         assert list(target.sources) == expected, name
         assert (target.top, target.clock_hz, target.default_seed, target.public_depth, dict(target.parameters)) == (
             halt.top, halt.clock_hz, 175, halt.public_depth, STORE_MISS_PARAMETERS), name
+        return
+    if name == 'n2l_donut_soc':
+        assert list(target.sources) == expected, name
+        assert (target.top, target.clock_hz, target.default_seed, target.public_depth) == (
+            halt.top, halt.clock_hz, 1, halt.public_depth), name
         return
     if name in WARM_HALT_TARGET_NAMES:
         expected.insert(1, WARM_SOC_LINT)
