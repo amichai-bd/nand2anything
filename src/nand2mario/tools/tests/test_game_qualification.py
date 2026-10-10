@@ -82,7 +82,7 @@ class GameQualificationTests(unittest.TestCase):
             with patch.object(game, 'acquire', return_value=Path(temporary) / 'game.gb'), \
                     patch.object(game, 'run_one', side_effect=simulate) as execute:
                 self.assertEqual(1, game.run('all', None, output))
-                self.assertEqual(3, execute.call_count)
+                self.assertEqual(len(game.manifest()['games']), execute.call_count)
             summary = json.loads((output / 'summary.json').read_text())
             self.assertEqual(1, summary['games']['max-pirate']['exit_status'])
             for name in game.manifest()['games']:

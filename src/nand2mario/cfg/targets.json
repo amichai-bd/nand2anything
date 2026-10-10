@@ -1624,6 +1624,7 @@
         "src/nand2mario/rtl/video/n2m_display.sv",
         "src/nand2mario/rtl/joypad/n2m_joypad.sv",
         "src/nand2mario/rtl/serial/n2m_serial.sv",
+        "src/nand2mario/rtl/audio/n2m_apu.sv",
         "src/common/rtl/n2a_cdc_bit_sync.sv",
         "src/common/rtl/n2a_uart_rx.sv",
         "src/common/rtl/n2a_uart_tx.sv",
@@ -1635,11 +1636,11 @@
         "src/nand2mario/rtl/system/n2m_system.sv"
       ],
       "clock_hz": 25000000,
-      "timeout_seconds": 3600,
+      "timeout_seconds": 7200,
       "test_module": "src.nand2mario.dv.system.test_system_games",
       "testcase": "game_program",
       "default_seed": 42,
-      "max_cycles": 170000000,
+      "max_cycles": 360000000,
       "parameters": {
         "CART_ROM_BYTES": 32768,
         "CART_RAM_BYTES": 8192,

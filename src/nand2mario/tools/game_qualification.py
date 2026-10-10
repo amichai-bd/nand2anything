@@ -81,7 +81,7 @@ def run_one(game, image, workdir):
     env = dict(os.environ, N2M_SYSTEM_IMAGE=str(image), N2M_GAME=game)
     return subprocess.run([sys.executable, '-B', 'tools/build/build.py',
         '--workdir', str(workdir), 'test', 'n2m_system_games'], cwd=ROOT,
-        env=env, timeout=3630).returncode
+        env=env, timeout=7230).returncode
 
 
 def run(game, image, output, workdir=None):
@@ -124,10 +124,18 @@ def reference(game, image, output):
     emulator = PyBoy(str(image), window='null', sound_emulated=False, cgb=False,
                      color_palette=(0xffffff, 0xaaaaaa, 0x555555, 0))
     emulator.set_emulation_speed(0)
+    first, last = pin.get('reference_frames', (351, 440))
+    if pin.get('reference_dmg_entry'):
+        # PyBoy's internal boot ROM enters $0100 with A=$11 (CGB) even when
+        # cgb=False; a CGB-aware cartridge then takes its CGB path. A real DMG
+        # boot ROM leaves A=$01, so present that at the entry point.
+        def dmg_entry(_):
+            emulator.register_file.A = 0x01
+        emulator.hook_register(0, 0x0100, dmg_entry, None)
     hashes = set()
     try:
-        emulator.tick(350, True)
-        for _ in range(90):
+        emulator.tick(first - 1, True)
+        for _ in range(last - first + 1):
             emulator.tick(1, True)
             shades = bytes((3-emulator.screen.ndarray[:, :, 0].astype('uint16')//85).astype('uint8').flat)
             digest = hashlib.sha256(shades).hexdigest()
@@ -136,7 +144,8 @@ def reference(game, image, output):
     finally:
         emulator.stop(save=False)
     (output / 'reference.json').write_text(json.dumps(dict(pyboy='2.7.0', image_sha256=pin['sha256'],
-        frames='351..440', hashes=sorted(hashes)), indent=2)+'\n')
+        frames=f'{first}..{last}', dmg_entry=bool(pin.get('reference_dmg_entry')),
+        hashes=sorted(hashes)), indent=2)+'\n')
     if sorted(hashes) != sorted(pin['title_sha256']):
         raise ValueError('independent reference differs from the reviewed title hash set')
 

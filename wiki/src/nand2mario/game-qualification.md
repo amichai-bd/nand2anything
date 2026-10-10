@@ -1,6 +1,6 @@
 # Real game qualification
 
-This is the bounded compatibility contract for three unmodified, licensed
+This is the bounded compatibility contract for six unmodified, licensed
 Game Boy programs on this repository's `n2m_system`. It consumes the current
 25 MHz system, direct entry at `$0100` with the LCD off, and ROM ONLY cartridge
 mapping. It does not import the standalone project's RTL or its test results.
@@ -18,6 +18,9 @@ bytes and both cartridge checksums. A changed upstream asset fails closed.
 | Max Pirate | Marcel Wehrstedt | v1.0 | MIT | Wait for intro/title; Start enters the first room; Right moves the pirate. |
 | Square Fall | bjorn_nah (Bjorn) | v0.3 | MIT | Start enters the puzzle field; Right moves its cursor. |
 | Unstoppable Knight | Rafagars (Rafael Garcia) | 2.2.2 | MIT | Start leaves title; Right moves the knight between lanes. |
+| Libbet and the Magic Floor | Damian Yerrick (pinobatch) | v0.08 | Zlib | Wait 600 frames past the copyright card to the story/title screen; Start enters play (#453 regression: the background must be clean after the power-on VRAM clear). |
+| Airaki | furrtek | gbdev/database pin | GPL-3.0-or-later | Wait 720 frames for the intro to finish before Start is read (#455). |
+| GB Wordyl 0.85 (English) | bbbbbr | gbdev/database pin | GPL-3.0-only | Wait 480 frames for PRESS START; the 300-frame play window covers the post-Start load screen (#454). |
 
 Square Fall's license text was added after its release; the separate notice
 commit and digest are pinned. Knight's CGB flag is `$80` (enhanced but DMG
@@ -45,7 +48,7 @@ python3 src/nand2mario/tools/game_qualification.py run square-fall \
   --image workdir/games/square-fall/game.gb --output workdir/qualification-square
 ```
 
-`run all --output workdir/qualification-all` acquires and runs all three
+`run all --output workdir/qualification-all` acquires and runs all
 pins sequentially, reusing one compiled model and retaining separate evidence
 for every game. A failed game remains failed in the aggregate summary; later
 games still run. Output/build paths must be fresh, so a previous result cannot
@@ -128,3 +131,13 @@ Max Pirate's intro lasts 240 frames plus a 1,000 ms delay; pressing Start
 before the credits end does not enter gameplay. The scenario accounts for
 that initialization time. PyBoy must be forced to DMG for Knight; automatic
 CGB mode is a different pixel oracle despite the cartridge's DMG compatibility.
+
+Libbet, Airaki and GB Wordyl pin their own title frame sets
+(`reference_frames` in `games.json`, chosen to cover each scenario's title
+sample) and set `reference_dmg_entry`. PyBoy 2.7.0 runs an internal boot ROM
+that enters `$0100` with `A = $11` even with `cgb=False`, so a CGB-aware
+cartridge such as GB Wordyl (`$0143 = $80`) took its CGB code path in the
+earlier reference (the apparent "inverted palette" in #454 is the real DMG
+splash, which fades to BGP `$1B`). The reference now presents the DMG value
+`A = $01` at the entry point. The pinned hashes are exactly the reference set;
+the RTL title sample must be a member, as for every other game.
