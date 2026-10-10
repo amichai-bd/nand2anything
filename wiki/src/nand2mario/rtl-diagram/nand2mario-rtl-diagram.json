@@ -343,7 +343,7 @@
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu.sv",
-    "sha256": "cd3aa0f48e8f9b842fc25106e9cbf229ea1a9940b9db2c442a4a6b46b4115afc"
+    "sha256": "fc9a146e38777f81ba81db72361d43cb7332f342407a6c548413511835497381"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_background.sv",
@@ -359,7 +359,7 @@
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
-    "sha256": "81080a19f674363099660719775bd9fac09d2e8d25f5973b5ef9fa0c10c085ef"
+    "sha256": "580d2d6e9c9dc29d334f52a66e6944f84bf5e7b97e2eb2072da5e53e76efd97e"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_registers.sv",
@@ -367,7 +367,7 @@
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
-    "sha256": "4a660357a95c091ddf958ea1dd4bdcffcdeece6feca95ff8cf2417ddc97fd170"
+    "sha256": "6019e99f67b2bf30cf193a62bc055daef486d3205ad3f867711700111cf57479"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_window.sv",
@@ -546,7 +546,7 @@
     "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
    },
    {
-    "end_line": 220,
+    "end_line": 221,
     "line": 13,
     "name": "n2m_ppu",
     "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
@@ -576,7 +576,7 @@
     "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
    },
    {
-    "end_line": 126,
+    "end_line": 132,
     "line": 10,
     "name": "n2m_ppu_timing",
     "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
@@ -595,7 +595,7 @@
    }
   ]
  },
- "inventory_sha256": "75e630ba332eeb0ef14daf9dbc61c5090508d7d2850686cbad2c1589eae0f81a",
+ "inventory_sha256": "c266ee60f5908205b8cdac03ba686927ce96ac8a4ca5a98761f5325cab0d9c4a",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -1230,9 +1230,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -1265,9 +1265,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -1616,9 +1616,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -1651,9 +1651,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -1988,9 +1988,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -2023,9 +2023,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -2137,7 +2137,7 @@
       "io_response_o",
       "io_selected_o",
       "lcdc",
-      "ly",
+      "ly_read",
       "lyc",
       "mode",
       "obp0",
@@ -2169,6 +2169,7 @@
       "fine_scroll",
       "lcd_enable",
       "ly",
+      "ly_read",
       "lyc",
       "mode",
       "oam_blocked_o",
@@ -2188,7 +2189,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 3,
-     "line": 116,
+     "line": 117,
      "module": "n2m_ppu_window",
      "name": "u_window",
      "nets": [
@@ -2216,7 +2217,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 4,
-     "line": 133,
+     "line": 134,
      "module": "n2m_ppu_objects",
      "name": "u_objects",
      "nets": [
@@ -2250,7 +2251,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 5,
-     "line": 156,
+     "line": 157,
      "module": "n2m_ppu_background",
      "name": "u_background",
      "nets": [
@@ -2286,7 +2287,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 6,
-     "line": 181,
+     "line": 182,
      "module": "n2m_ppu_mix",
      "name": "u_mix",
      "nets": [
@@ -2315,49 +2316,49 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 305.46,
+    "height": 305.58,
     "nodes": {
      "0": {
-      "h": 75.96,
-      "w": 151.92,
-      "x": 413.26,
+      "h": 76.08,
+      "w": 152.16,
+      "x": 414.15,
       "y": 40.0
      },
      "1": {
       "h": 61.93,
       "w": 123.85,
       "x": 40.0,
-      "y": 187.96
+      "y": 188.08
      },
      "2": {
-      "h": 62.96,
-      "w": 125.92,
+      "h": 63.96,
+      "w": 127.93,
       "x": 191.85,
-      "y": 187.96
+      "y": 188.08
      },
      "3": {
       "h": 55.9,
       "w": 111.79,
-      "x": 520.17,
-      "y": 187.96
+      "x": 522.18,
+      "y": 188.08
      },
      "4": {
       "h": 77.5,
       "w": 155.0,
-      "x": 659.96,
-      "y": 187.96
+      "x": 661.97,
+      "y": 188.08
      },
      "5": {
       "h": 73.2,
       "w": 146.4,
-      "x": 345.77,
-      "y": 187.96
+      "x": 347.78,
+      "y": 188.08
      },
      "6": {
       "h": 47.74,
       "w": 95.48,
-      "x": 842.96,
-      "y": 187.96
+      "x": 844.97,
+      "y": 188.08
      }
     },
     "order": {
@@ -2372,19 +2373,19 @@
     },
     "rows": {
      "0": {
-      "height": 75.96,
+      "height": 76.08,
       "top": 40.0
      },
      "1": {
       "height": 77.5,
-      "top": 187.96
+      "top": 188.08
      }
     },
     "sibling_links": [
      [
       1,
       2,
-      4
+      5
      ],
      [
       1,
@@ -2442,15 +2443,15 @@
       3
      ]
     ],
-    "width": 978.44
+    "width": 980.45
    },
    "modules": {
     "n2m_ppu": {
      "category": "product",
-     "end_line": 220,
+     "end_line": 221,
      "instance_count": 1,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "opaque": false,
      "orig_name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv",
@@ -2512,10 +2513,10 @@
     },
     "n2m_ppu_timing": {
      "category": "product",
-     "end_line": 126,
+     "end_line": 132,
      "instance_count": 1,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "opaque": false,
      "orig_name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
@@ -2552,9 +2553,9 @@
     },
     {
      "category": "product",
-     "end_line": 175,
+     "end_line": 176,
      "line": 8,
-     "loc": 168,
+     "loc": 169,
      "name": "n2m_ppu_pkg",
      "source": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "tldr": "Video facts: LCD register addresses, raster geometry in dots and lines, the STAT mode encoding, LCDC/STAT bit positions and the pure palette and tile/map addressing helpers."
@@ -2581,10 +2582,10 @@
      "sha256": "0d065080a267da2a35f989d94cb7399e570f7cb9eaf4869d68a0ae83e547e20a"
     },
     {
-     "lines": 175,
+     "lines": 176,
      "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "role": "design",
-     "sha256": "81080a19f674363099660719775bd9fac09d2e8d25f5973b5ef9fa0c10c085ef"
+     "sha256": "580d2d6e9c9dc29d334f52a66e6944f84bf5e7b97e2eb2072da5e53e76efd97e"
     },
     {
      "lines": 121,
@@ -2593,10 +2594,10 @@
      "sha256": "6e35240c9900050769d0c55192f742678a917ef307ccd3a2b06c12adf88c7e27"
     },
     {
-     "lines": 126,
+     "lines": 132,
      "path": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
      "role": "design",
-     "sha256": "4a660357a95c091ddf958ea1dd4bdcffcdeece6feca95ff8cf2417ddc97fd170"
+     "sha256": "6019e99f67b2bf30cf193a62bc055daef486d3205ad3f867711700111cf57479"
     },
     {
      "lines": 93,
@@ -2623,10 +2624,10 @@
      "sha256": "f261b596872f27e60cef519adc767b5eeb8eb9fe527a288d33741ba2fd3a3949"
     },
     {
-     "lines": 220,
+     "lines": 221,
      "path": "src/nand2mario/rtl/video/n2m_ppu.sv",
      "role": "design",
-     "sha256": "cd3aa0f48e8f9b842fc25106e9cbf229ea1a9940b9db2c442a4a6b46b4115afc"
+     "sha256": "fc9a146e38777f81ba81db72361d43cb7332f342407a6c548413511835497381"
     },
     {
      "lines": 141,
@@ -3489,9 +3490,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -3524,9 +3525,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -3980,9 +3981,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -4015,9 +4016,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -4959,7 +4960,7 @@
       "io_response_o",
       "io_selected_o",
       "lcdc",
-      "ly",
+      "ly_read",
       "lyc",
       "mode",
       "obp0",
@@ -4991,6 +4992,7 @@
       "fine_scroll",
       "lcd_enable",
       "ly",
+      "ly_read",
       "lyc",
       "mode",
       "oam_blocked_o",
@@ -5010,7 +5012,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 34,
-     "line": 116,
+     "line": 117,
      "module": "n2m_ppu_window",
      "name": "u_window",
      "nets": [
@@ -5038,7 +5040,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 35,
-     "line": 133,
+     "line": 134,
      "module": "n2m_ppu_objects",
      "name": "u_objects",
      "nets": [
@@ -5072,7 +5074,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 36,
-     "line": 156,
+     "line": 157,
      "module": "n2m_ppu_background",
      "name": "u_background",
      "nets": [
@@ -5108,7 +5110,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 37,
-     "line": 181,
+     "line": 182,
      "module": "n2m_ppu_mix",
      "name": "u_mix",
      "nets": [
@@ -5456,7 +5458,7 @@
      "0": {
       "h": 100.6,
       "w": 201.21,
-      "x": 2618.57,
+      "x": 2619.57,
       "y": 40.0
      },
      "1": {
@@ -5510,19 +5512,19 @@
      "17": {
       "h": 66.84,
       "w": 133.67,
-      "x": 4817.49,
+      "x": 4819.5,
       "y": 212.6
      },
      "18": {
       "h": 68.93,
       "w": 137.86,
-      "x": 4582.36,
+      "x": 4584.37,
       "y": 212.6
      },
      "19": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4513.09,
+      "x": 4515.1,
       "y": 376.6
      },
      "2": {
@@ -5534,37 +5536,37 @@
      "20": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4665.29,
+      "x": 4667.3,
       "y": 376.6
      },
      "21": {
       "h": 92.0,
       "w": 184.0,
-      "x": 4166.1,
+      "x": 4168.11,
       "y": 212.6
      },
      "22": {
       "h": 70.36,
       "w": 140.72,
-      "x": 4031.11,
+      "x": 4033.12,
       "y": 376.6
      },
      "23": {
       "h": 43.43,
       "w": 86.87,
-      "x": 4058.04,
+      "x": 4060.05,
       "y": 543.88
      },
      "24": {
       "h": 66.53,
       "w": 133.06,
-      "x": 4352.03,
+      "x": 4354.04,
       "y": 376.6
      },
      "25": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4199.83,
+      "x": 4201.84,
       "y": 376.6
      },
      "26": {
@@ -5576,7 +5578,7 @@
      "27": {
       "h": 54.23,
       "w": 108.46,
-      "x": 4979.16,
+      "x": 4981.17,
       "y": 212.6
      },
      "28": {
@@ -5588,7 +5590,7 @@
      "29": {
       "h": 78.87,
       "w": 157.74,
-      "x": 5115.62,
+      "x": 5117.63,
       "y": 212.6
      },
      "3": {
@@ -5600,13 +5602,13 @@
      "30": {
       "h": 48.49,
       "w": 96.98,
-      "x": 5301.36,
+      "x": 5303.37,
       "y": 212.6
      },
      "31": {
-      "h": 75.96,
-      "w": 151.92,
-      "x": 2650.68,
+      "h": 76.08,
+      "w": 152.16,
+      "x": 2651.57,
       "y": 212.6
      },
      "32": {
@@ -5616,45 +5618,45 @@
       "y": 376.6
      },
      "33": {
-      "h": 62.96,
-      "w": 125.92,
+      "h": 63.96,
+      "w": 127.93,
       "x": 2429.27,
       "y": 376.6
      },
      "34": {
       "h": 55.9,
       "w": 111.79,
-      "x": 2757.59,
+      "x": 2759.6,
       "y": 376.6
      },
      "35": {
       "h": 77.5,
       "w": 155.0,
-      "x": 2897.38,
+      "x": 2899.39,
       "y": 376.6
      },
      "36": {
       "h": 73.2,
       "w": 146.4,
-      "x": 2583.19,
+      "x": 2585.2,
       "y": 376.6
      },
      "37": {
       "h": 47.74,
       "w": 95.48,
-      "x": 3080.38,
+      "x": 3082.39,
       "y": 376.6
      },
      "38": {
       "h": 63.46,
       "w": 126.93,
-      "x": 3540.02,
+      "x": 3542.03,
       "y": 212.6
      },
      "39": {
       "h": 62.27,
       "w": 124.55,
-      "x": 3505.12,
+      "x": 3507.13,
       "y": 376.6
      },
      "4": {
@@ -5666,61 +5668,61 @@
      "40": {
       "h": 49.23,
       "w": 98.46,
-      "x": 3781.16,
+      "x": 3783.17,
       "y": 376.6
      },
      "41": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3664.24,
+      "x": 3666.25,
       "y": 543.88
      },
      "42": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3657.67,
+      "x": 3659.68,
       "y": 678.15
      },
      "43": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3788.72,
+      "x": 3790.73,
       "y": 543.88
      },
      "44": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3782.15,
+      "x": 3784.16,
       "y": 678.15
      },
      "45": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3913.2,
+      "x": 3915.21,
       "y": 543.88
      },
      "46": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3906.63,
+      "x": 3908.64,
       "y": 678.15
      },
      "47": {
       "h": 67.14,
       "w": 134.29,
-      "x": 3203.86,
+      "x": 3205.87,
       "y": 376.6
      },
      "48": {
       "h": 62.1,
       "w": 124.2,
-      "x": 3208.91,
+      "x": 3210.91,
       "y": 543.88
      },
      "49": {
       "h": 55.49,
       "w": 110.97,
-      "x": 3366.15,
+      "x": 3368.16,
       "y": 376.6
      },
      "5": {
@@ -6029,7 +6031,7 @@
      [
       32,
       33,
-      4
+      5
      ],
      [
       32,
@@ -6132,7 +6134,7 @@
       6
      ]
     ],
-    "width": 5438.34
+    "width": 5440.35
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -6527,10 +6529,10 @@
     },
     "n2m_ppu": {
      "category": "product",
-     "end_line": 220,
+     "end_line": 221,
      "instance_count": 1,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "opaque": false,
      "orig_name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv",
@@ -6592,10 +6594,10 @@
     },
     "n2m_ppu_timing": {
      "category": "product",
-     "end_line": 126,
+     "end_line": 132,
      "instance_count": 1,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "opaque": false,
      "orig_name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
@@ -6764,9 +6766,9 @@
     },
     {
      "category": "product",
-     "end_line": 175,
+     "end_line": 176,
      "line": 8,
-     "loc": 168,
+     "loc": 169,
      "name": "n2m_ppu_pkg",
      "source": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "tldr": "Video facts: LCD register addresses, raster geometry in dots and lines, the STAT mode encoding, LCDC/STAT bit positions and the pure palette and tile/map addressing helpers."
@@ -6934,10 +6936,10 @@
      "sha256": "1017a48f1bc6805cd3ddea0dbe992380380c8e84b0de39ef23ce00f909e2156f"
     },
     {
-     "lines": 175,
+     "lines": 176,
      "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "role": "design",
-     "sha256": "81080a19f674363099660719775bd9fac09d2e8d25f5973b5ef9fa0c10c085ef"
+     "sha256": "580d2d6e9c9dc29d334f52a66e6944f84bf5e7b97e2eb2072da5e53e76efd97e"
     },
     {
      "lines": 121,
@@ -6946,10 +6948,10 @@
      "sha256": "6e35240c9900050769d0c55192f742678a917ef307ccd3a2b06c12adf88c7e27"
     },
     {
-     "lines": 126,
+     "lines": 132,
      "path": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
      "role": "design",
-     "sha256": "4a660357a95c091ddf958ea1dd4bdcffcdeece6feca95ff8cf2417ddc97fd170"
+     "sha256": "6019e99f67b2bf30cf193a62bc055daef486d3205ad3f867711700111cf57479"
     },
     {
      "lines": 93,
@@ -6976,10 +6978,10 @@
      "sha256": "f261b596872f27e60cef519adc767b5eeb8eb9fe527a288d33741ba2fd3a3949"
     },
     {
-     "lines": 220,
+     "lines": 221,
      "path": "src/nand2mario/rtl/video/n2m_ppu.sv",
      "role": "design",
-     "sha256": "cd3aa0f48e8f9b842fc25106e9cbf229ea1a9940b9db2c442a4a6b46b4115afc"
+     "sha256": "fc9a146e38777f81ba81db72361d43cb7332f342407a6c548413511835497381"
     },
     {
      "lines": 114,
@@ -7556,9 +7558,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -7591,9 +7593,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -7946,9 +7948,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -7981,9 +7983,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -8335,9 +8337,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -8370,9 +8372,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -8724,9 +8726,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -8759,9 +8761,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -9115,9 +9117,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -9150,9 +9152,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -9522,9 +9524,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -9557,9 +9559,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -10470,9 +10472,9 @@
      "source": "src/nand2mario/rtl/uart/n2m_uart_loader.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -10505,9 +10507,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -10960,9 +10962,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -10995,9 +10997,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -11608,9 +11610,9 @@
      "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv"
     },
     {
-     "end_line": 220,
+     "end_line": 221,
      "line": 13,
-     "loc": 208,
+     "loc": 209,
      "name": "n2m_ppu",
      "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
     },
@@ -11643,9 +11645,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 126,
+     "end_line": 132,
      "line": 10,
-     "loc": 117,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -11714,7 +11716,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "ed143f076423eb2f6e68ceb6894b65705d3949af",
+ "repository_head": "f3732c9e70c5b4da329b40c925ab555a1522f559",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],

@@ -56,7 +56,7 @@ module n2m_ppu (
   logic [2:0] scx_fine, fine_scroll;
   logic [4:0] scx_coarse;
   dot_t       dot;
-  line_t      ly;
+  line_t      ly, ly_read;
   mode_t      mode;
   logic       window_active;
   logic [7:0] window_first_pixel, window_wx, window_line;
@@ -81,7 +81,7 @@ module n2m_ppu (
     .io_selected_o  (io_selected_o),
     .mode_i         (mode),
     .coincidence_i  (coincidence),
-    .ly_i           (ly),
+    .ly_i           (ly_read),
     .lcdc_o         (lcdc),
     .stat_enables_o (stat_enables),
     .scy_o          (scy),
@@ -104,6 +104,7 @@ module n2m_ppu (
     .stat_enables_i (stat_enables),
     .dot_o          (dot),
     .ly_o           (ly),
+    .ly_read_o      (ly_read),
     .mode_o         (mode),
     .fine_scroll_o  (fine_scroll),
     .coincidence_o  (coincidence),

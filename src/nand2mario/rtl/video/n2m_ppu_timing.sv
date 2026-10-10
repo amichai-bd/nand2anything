@@ -17,6 +17,7 @@ module n2m_ppu_timing (
   input  logic [3:0]             stat_enables_i,
   output n2m_ppu_pkg::dot_t      dot_o,
   output n2m_ppu_pkg::line_t     ly_o,
+  output n2m_ppu_pkg::line_t     ly_read_o,
   output n2m_ppu_pkg::mode_t     mode_o,
   output logic [2:0]             fine_scroll_o,
   output logic                   coincidence_o,
@@ -33,7 +34,7 @@ module n2m_ppu_timing (
   logic        latch_fine;
   logic        visible_line, last_dot, last_line;
   logic [8:0]  transfer_end;
-  mode_t       mode;
+  mode_t       mode, stat_mode;
   logic        vblank_entry_d, vblank_entry_q;
   logic        coincidence_live, coincidence_retained_q, coincidence;
   logic        mode0_source, mode1_source, mode2_source, lyc_source;
@@ -70,16 +71,19 @@ module n2m_ppu_timing (
   assign fine_scroll_o = fine_q;
 
   // Mode from the counters: the transfer ends at dot 252 + fine (exclusive).
-  assign transfer_end = 9'(MODE2_DOTS + MODE3_BASE_DOTS) + 9'(fine_q);
+  assign transfer_end = 9'(MODE3_START_DOT + MODE3_BASE_DOTS) + 9'(fine_q);
   always_comb begin
     mode = MODE_HBLANK;
+    stat_mode = MODE_HBLANK;
     if (lcd_enable_i) begin
       if (!visible_line) begin
         mode = MODE_VBLANK;
-      end else if (dot_q < dot_t'(MODE2_DOTS)) begin
-        mode = MODE_OAM_SCAN;
-      end else if (dot_q < transfer_end) begin
-        mode = MODE_TRANSFER;
+        stat_mode = MODE_VBLANK;
+      end else begin
+        if (dot_q < dot_t'(MODE2_DOTS)) mode = MODE_OAM_SCAN;
+        else if (dot_q < transfer_end) mode = MODE_TRANSFER;
+        if (dot_q < dot_t'(MODE3_START_DOT)) stat_mode = MODE_OAM_SCAN;
+        else if (dot_q < transfer_end) stat_mode = MODE_TRANSFER;
       end
     end
   end
@@ -97,10 +101,11 @@ module n2m_ppu_timing (
   // STAT line: the OR of the enabled sources; the interrupt is its rising
   // edge, sampled every system cycle. The mode 2 source also covers the
   // VBlank entry cycle (documented DMG behavior); mode sources need the LCD on.
-  assign mode0_source = stat_enables_i[STAT_MODE0_ENABLE] && (mode == MODE_HBLANK);
-  assign mode1_source = stat_enables_i[STAT_MODE1_ENABLE] && (mode == MODE_VBLANK);
+  assign mode0_source = stat_enables_i[STAT_MODE0_ENABLE] && (stat_mode == MODE_HBLANK) &&
+                        !(visible_line && dot_q < dot_t'(transfer_end + 9'd3));
+  assign mode1_source = stat_enables_i[STAT_MODE1_ENABLE] && (stat_mode == MODE_VBLANK);
   assign mode2_source = stat_enables_i[STAT_MODE2_ENABLE] &&
-                        ((mode == MODE_OAM_SCAN) || vblank_entry_q);
+                        ((stat_mode == MODE_OAM_SCAN) || vblank_entry_q);
   assign lyc_source = stat_enables_i[STAT_LYC_ENABLE] && coincidence;
   assign stat_line = (lcd_enable_i && (mode0_source || mode1_source || mode2_source)) ||
                      lyc_source;
@@ -108,7 +113,8 @@ module n2m_ppu_timing (
 
   assign dot_o = dot_q;
   assign ly_o = ly_q;
-  assign mode_o = mode;
+  assign ly_read_o = (ly_q != '0 && dot_q < dot_t'(4)) ? ly_q - line_t'(1) : ly_q;
+  assign mode_o = stat_mode;
   assign coincidence_o = coincidence;
   assign vblank_irq_o = vblank_entry_q;
   assign stat_irq_o = stat_line && !stat_line_q;

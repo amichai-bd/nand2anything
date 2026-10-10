@@ -64,15 +64,14 @@ class SerialModel:
         if tick:
             self.prescale = (self.prescale + 1) % BIT_PERIOD
         if self.active and clock:
-            if True:
-                self.tx_shift = ((self.tx_shift << 1) | (self.sb >> 7)) & 0xFF
-                self.sb = ((self.sb << 1) | 1) & 0xFF
-                self.bits += 1
-                if self.bits == 8:
-                    self.bits = 0
-                    self.enable = False
-                    self.tx_data = self.tx_shift
-                    completed = self.tx_data
+            self.tx_shift = ((self.tx_shift << 1) | (self.sb >> 7)) & 0xFF
+            self.sb = ((self.sb << 1) | 1) & 0xFF
+            self.bits += 1
+            if self.bits == 8:
+                self.bits = 0
+                self.enable = False
+                self.tx_data = self.tx_shift
+                completed = self.tx_data
         if address == SB:
             self.sb = value & 0xFF
         elif address == SC:

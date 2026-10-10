@@ -180,7 +180,7 @@ class Bench:
             assert int(d.oam_blocked_o.value) == int(model.oam_blocked), (position, 'oam_blocked')
             if probe:
                 _, _, read_data = response_fields(int(d.io_response_o.value))
-                expected = model.ly if register == m.LY else self.expected_stat(model)
+                expected = m.ly_read(model.ly, model.dot) if register == m.LY else self.expected_stat(model)
                 assert read_data == expected, (position, f'{register:04x} read {read_data:02x} expected {expected:02x}')
             pixel, vblank = model.end_dot(self.regs[m.SCX])
             await RisingEdge(d.clk_i)
