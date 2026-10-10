@@ -57,6 +57,11 @@
 SECTION "code", ROM
 start:
     LD SP, $dffe
+    ; The core starts in the DMG post-boot state with the LCD on. Turn it
+    ; off first so VRAM and OAM are free (in simulation only; on hardware
+    ; LCD off belongs in VBlank, this program's oracle does not model LY).
+    XOR A, A
+    LDH [$ff40], A
     LD HL, $c000
     LD A, $55
     LD [rom_byte], A
