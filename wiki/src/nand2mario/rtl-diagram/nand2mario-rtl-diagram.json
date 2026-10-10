@@ -255,11 +255,11 @@
    },
    {
     "path": "src/nand2mario/rtl/dma/n2m_dma.sv",
-    "sha256": "92bc0bec6b5ddcc666d54d4534a0a060d314d16ebb462d7e058b33b69ce66882"
+    "sha256": "1017a48f1bc6805cd3ddea0dbe992380380c8e84b0de39ef23ce00f909e2156f"
    },
    {
     "path": "src/nand2mario/rtl/dma/n2m_dma_pkg.sv",
-    "sha256": "e4f1895c6f74af0a4e144cc64ae499d0002620ed11ecd7e76466cd1c3ce6446e"
+    "sha256": "0af9dee827f9ff4ae82b8b0ee6416ab5e0241f07f02db92408644e05eeaec40e"
    },
    {
     "path": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
@@ -450,8 +450,8 @@
     "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
    },
    {
-    "end_line": 171,
-    "line": 22,
+    "end_line": 172,
+    "line": 23,
     "name": "n2m_dma",
     "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
    },
@@ -595,7 +595,7 @@
    }
   ]
  },
- "inventory_sha256": "e45af363152f3b87345ed8ee221857f75dbcff486b152c9a675881af798f19d1",
+ "inventory_sha256": "b9d898a2488a6345d025a0e70cb5ecd0ce4b18b2ce34c6fc1bc9ca3364182b0b",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -1118,8 +1118,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -1511,8 +1511,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -1876,8 +1876,8 @@
      "source": "src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -2740,8 +2740,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -3398,8 +3398,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -3611,7 +3611,7 @@
      "depth": 0,
      "gen_scope": "",
      "id": 0,
-     "line": 22,
+     "line": 23,
      "module": "n2m_dma",
      "name": "n2m_dma",
      "nets": [],
@@ -3644,9 +3644,9 @@
    "modules": {
     "n2m_dma": {
      "category": "product",
-     "end_line": 171,
+     "end_line": 172,
      "instance_count": 1,
-     "line": 22,
+     "line": 23,
      "loc": 150,
      "opaque": false,
      "orig_name": "n2m_dma",
@@ -3671,9 +3671,9 @@
     },
     {
      "category": "product",
-     "end_line": 26,
+     "end_line": 35,
      "line": 6,
-     "loc": 21,
+     "loc": 30,
      "name": "n2m_dma_pkg",
      "source": "src/nand2mario/rtl/dma/n2m_dma_pkg.sv",
      "tldr": "OAM DMA facts owned by the nand2mario DMA subsystem: the DMA register address, the transfer length, the source page aliasing and the CPU destinations that stay reachable during a transfer."
@@ -3754,16 +3754,16 @@
      "sha256": "09ec074bee081d4b5d102b82e0ed08b900a7a1d36040612f83f435bbf5d8bb49"
     },
     {
-     "lines": 26,
+     "lines": 35,
      "path": "src/nand2mario/rtl/dma/n2m_dma_pkg.sv",
      "role": "design",
-     "sha256": "e4f1895c6f74af0a4e144cc64ae499d0002620ed11ecd7e76466cd1c3ce6446e"
+     "sha256": "0af9dee827f9ff4ae82b8b0ee6416ab5e0241f07f02db92408644e05eeaec40e"
     },
     {
-     "lines": 171,
+     "lines": 172,
      "path": "src/nand2mario/rtl/dma/n2m_dma.sv",
      "role": "design",
-     "sha256": "92bc0bec6b5ddcc666d54d4534a0a060d314d16ebb462d7e058b33b69ce66882"
+     "sha256": "1017a48f1bc6805cd3ddea0dbe992380380c8e84b0de39ef23ce00f909e2156f"
     },
     {
      "lines": 172,
@@ -6332,9 +6332,9 @@
     },
     "n2m_dma": {
      "category": "product",
-     "end_line": 171,
+     "end_line": 172,
      "instance_count": 1,
-     "line": 22,
+     "line": 23,
      "loc": 150,
      "opaque": false,
      "orig_name": "n2m_dma",
@@ -6702,9 +6702,9 @@
     },
     {
      "category": "product",
-     "end_line": 26,
+     "end_line": 35,
      "line": 6,
-     "loc": 21,
+     "loc": 30,
      "name": "n2m_dma_pkg",
      "source": "src/nand2mario/rtl/dma/n2m_dma_pkg.sv",
      "tldr": "OAM DMA facts owned by the nand2mario DMA subsystem: the DMA register address, the transfer length, the source page aliasing and the CPU destinations that stay reachable during a transfer."
@@ -6896,16 +6896,16 @@
      "sha256": "a582eb109cce906a8bcb2ab74f189d757f562719a1544b675d9a98e7e3d10912"
     },
     {
-     "lines": 26,
+     "lines": 35,
      "path": "src/nand2mario/rtl/dma/n2m_dma_pkg.sv",
      "role": "design",
-     "sha256": "e4f1895c6f74af0a4e144cc64ae499d0002620ed11ecd7e76466cd1c3ce6446e"
+     "sha256": "0af9dee827f9ff4ae82b8b0ee6416ab5e0241f07f02db92408644e05eeaec40e"
     },
     {
-     "lines": 171,
+     "lines": 172,
      "path": "src/nand2mario/rtl/dma/n2m_dma.sv",
      "role": "design",
-     "sha256": "92bc0bec6b5ddcc666d54d4534a0a060d314d16ebb462d7e058b33b69ce66882"
+     "sha256": "1017a48f1bc6805cd3ddea0dbe992380380c8e84b0de39ef23ce00f909e2156f"
     },
     {
      "lines": 175,
@@ -7425,8 +7425,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -7815,8 +7815,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -8204,8 +8204,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -8593,8 +8593,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -8977,8 +8977,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -9384,8 +9384,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -10360,8 +10360,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -10836,8 +10836,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -11484,8 +11484,8 @@
      "source": "src/nand2mario/rtl/core/n2m_timebase.sv"
     },
     {
-     "end_line": 171,
-     "line": 22,
+     "end_line": 172,
+     "line": 23,
      "loc": 150,
      "name": "n2m_dma",
      "source": "src/nand2mario/rtl/dma/n2m_dma.sv"
@@ -11688,7 +11688,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "0905ce968cc51afe5557c283336ac6ddbddd9ac1",
+ "repository_head": "2650423f34d04f3de250b9e3aa04bcf4fa252480",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],

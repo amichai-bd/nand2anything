@@ -4,8 +4,9 @@ Written from the DMA HAS, not from the RTL: the $FF46 register stores the
 source page; the transfer is armed at the first machine tick after the write
 and starts at the next, copying one byte per machine cycle from page
 $XX (pages $E0-$FF alias $XX - $20) offsets $00-$9F into OAM; the CPU
-restriction (every address outside HRAM $FF80-$FFFE, the DMA register
-included, reads $FF and drops writes) lasts exactly the 160 transfer
+restriction (OAM $FE00-$FEFF and the bus the source sits on: VRAM
+$8000-$9FFF for a $80-$9F source, else the external bus $0000-$7FFF and
+$A000-$FDFF; blocked accesses read $FF and drop writes) lasts exactly the 160 transfer
 cycles; a second write before the transfer starts restarts it after the
 same delay. Nothing here reads RTL state.
 """
@@ -19,9 +20,15 @@ def source_page(page):
     return page - 0x20 if page >= 0xE0 else page
 
 
-def restricted(address):
-    """True when a CPU access to ``address`` is blocked during a transfer."""
-    return not HRAM_FIRST <= address <= HRAM_LAST
+def restricted(address, page):
+    """True when a CPU access to ``address`` is blocked during a transfer
+    from source ``page`` (DMG external/VRAM bus split)."""
+    if 0xFE00 <= address <= 0xFEFF:
+        return True
+    if address >= 0xFF00:
+        return False
+    vram = 0x8000 <= address <= 0x9FFF
+    return vram == (0x80 <= source_page(page) <= 0x9F)
 
 
 class DmaModel:

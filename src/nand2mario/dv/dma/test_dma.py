@@ -3,10 +3,10 @@ against the independent Python DMA and memory models: the register, the
 start delay and the 160-cycle transfer window in machine ticks, the byte
 schedule observed on the OAM write port, every source class (ROM, VRAM with
 and without PPU blocking, WRAM, the echo pages, absent cartridge RAM), the
-CPU restriction during a transfer (open-bus reads and dropped writes
-everywhere outside HRAM, including the I/O window, the DMA register and
-IE; both HRAM ends still served) at the window boundaries, a dropped
-restart write during a transfer, a restart while armed, a reset in the
+CPU restriction during a transfer (open-bus reads and dropped writes on
+OAM and on the bus of the source, external or VRAM; the other bus, the I/O
+window, HRAM and IE still served) at the window boundaries, a restart
+written during a transfer, a restart while armed, a reset in the
 middle of a transfer, and the OAM contents through the CPU and the PPU
 port afterwards. The memory map's cartridge port is served by the real
 mapper and a 32 KiB on-chip backing, so ROM and cartridge RAM source pages
@@ -125,7 +125,7 @@ class Bench:
         if not now:
             await FallingEdge(d.clk_i)
         if blocked is None:
-            blocked = self.dma.active and dm.restricted(address)
+            blocked = self.dma.active and dm.restricted(address, self.dma.page)
         d.cpu_request_i.value = request_word(1, int(write), DATA, address, data)
         latency = 0
         while True:
@@ -275,20 +275,22 @@ async def dma_contract(dut):
     await b.write(0xFF80, 0x5A)
     await b.write(0xFFFF, 0x1F)
 
-    # Transfer 1 from WRAM page $C0 with CPU traffic during the window: both
-    # HRAM ends answer reads and keep writes; the I/O window (the DMA
-    # register included), IE, WRAM, VRAM, ROM, OAM and cartridge RAM read
-    # open bus and drop writes; latencies stay within four edges.
+    # Transfer 1 from WRAM page $C0 (external bus) with CPU traffic during
+    # the window: HRAM, IE, the DMA register and VRAM (the other bus) are
+    # served; WRAM, ROM, cartridge RAM and OAM read open bus and drop
+    # writes; latencies stay within four edges.
     async def traffic():
         await b.write(0xFF80, 0x11)
         await b.write(0xFFFE, 0x22)
         assert await b.read(0xFF80) == 0x11 and await b.read(0xFFFE) == 0x22, 'HRAM ends served during DMA'
-        for address in (0xFF7F, dm.DMA, 0xFFFF, 0xFE9F, 0xC000):
+        assert await b.read(dm.DMA) == 0xC0, 'the DMA register reads back during DMA'
+        await b.write(0x8000, 0x3C)
+        assert await b.read(0x8000) == 0x3C, 'VRAM is on the other bus during a WRAM-source DMA'
+        for address in (0xFE9F, 0xFE10, 0xC000, 0x0100, 0xA000):
             assert await b.read(address) == OPEN_BUS, f'{address:04x} must read open bus during DMA'
-        await b.write(0xFFFF, 0x00)      # dropped: IE keeps $1F
-        await b.write(dm.DMA, 0x12)      # dropped: no restart, page stays $C0
+        await b.write(0xFFFF, 0x1F)
         for _ in range(50):
-            address = b.rng.choice((0xFF80, 0xFFFE, 0xFFFF, 0xFF7F, dm.DMA, 0xC000, 0xC0A0, 0x8000, 0x0100, 0xFE10, 0xA000))
+            address = b.rng.choice((0xFF80, 0xFFFE, 0xC000, 0xC0A0, 0x8000, 0x9FFF, 0x0100, 0xFE10, 0xA000))
             if b.rng.random() < 0.4:
                 await b.write(address, b.rng.randrange(256))
             else:
@@ -300,7 +302,7 @@ async def dma_contract(dut):
     compare_bytes(await b.oam_image('ppu'), dm.transfer_image(b.memory, 0xC0), 'OAM through the PPU port')
     assert await b.read(0xC000) == b.memory[0xC000] and await b.read(0x8000) == b.memory[0x8000], (
         'restricted writes must have been dropped')
-    assert await b.read(0xFFFF) == 0x1F and await b.read(dm.DMA) == 0xC0, 'IE and DMA writes during DMA must be dropped'
+    assert await b.read(0xFFFF) == b.memory[0xFFFF] and await b.read(dm.DMA) == 0xC0, 'IE served during DMA'
     assert await b.read(0xFF80) == b.memory[0xFF80] and await b.read(0xFFFE) == b.memory[0xFFFE]
     cocotb.log.info('transfer 1 done: hram ends %02x %02x', b.memory[0xFF80], b.memory[0xFFFE])
 
@@ -352,34 +354,73 @@ async def dma_contract(dut):
     for offset in range(40, 90):
         expected[offset] = OPEN_BUS
     compare_bytes(await b.oam_image(), bytes(expected), 'OAM after VRAM transfer with blocking')
+    # VRAM-source transfer (VRAM bus) with CPU traffic: the external bus
+    # (WRAM, ROM, cartridge RAM) and I/O are served; VRAM and OAM read
+    # open bus and drop writes (the models keep the old bytes).
+    async def vram_source_traffic():
+        await b.write(0xC010, 0x6B)
+        assert await b.read(0xC010) == 0x6B, 'WRAM served during a VRAM-source DMA'
+        assert await b.read(0x0123) == image[0x0123], 'ROM served during a VRAM-source DMA'
+        await b.read(0xA000)                      # cartridge RAM: forwarded (disabled, model open bus)
+        for address in (0x8000, 0x9FFF, 0x9100, 0xFE00, 0xFE9F):
+            assert await b.read(address) == OPEN_BUS, f'{address:04x} must read open bus during a VRAM-source DMA'
+            await b.write(address, 0xA5)          # dropped
+        for _ in range(40):
+            address = b.rng.choice((0xC000, 0xC0A0, 0xDFFF, 0x0100, 0x4000, 0xA000, 0x8000, 0x9FFF, 0xFE10, 0xFF80))
+            if b.rng.random() < 0.4 and address >= 0x8000:
+                await b.write(address, b.rng.randrange(256))
+            else:
+                await b.read(address)
+    vram_before = (await b.read(0x8000), await b.read(0x9FFF))
+    await run_transfer(b, 0x91, vram_source_traffic)
+    compare_bytes(await b.oam_image(), dm.transfer_image(b.memory, 0x91), 'OAM after VRAM transfer with CPU traffic')
+    assert (await b.read(0x8000), await b.read(0x9FFF)) == vram_before, 'VRAM writes during a VRAM-source DMA dropped'
+    assert await b.read(0xC010) == 0x6B
+
+    # Echo-source transfer ($E3 reads page $C3, external bus) with traffic:
+    # WRAM through both aliases is blocked, VRAM is served.
+    async def echo_source_traffic():
+        for address in (0xC300, 0xE300, 0xD000):
+            assert await b.read(address) == OPEN_BUS, f'{address:04x} must read open bus during an echo-source DMA'
+        await b.write(0xC320, 0x99)               # dropped
+        await b.write(0x8010, 0x77)
+        assert await b.read(0x8010) == 0x77, 'VRAM served during an echo-source DMA'
+    await run_transfer(b, 0xE3, echo_source_traffic)
+    compare_bytes(await b.oam_image(), dm.transfer_image(b.memory, 0xC3), 'OAM after echo transfer with CPU traffic')
+    assert await b.read(0xC320) == b.memory[0xC320], 'WRAM write during an external-bus DMA dropped'
+
     for page, source in ((0xE3, 0xC3), (0xFF, 0xDF)):
         await run_transfer(b, page)
         compare_bytes(await b.oam_image(), dm.transfer_image(b.memory, source), f'OAM after echo page {page:02x}')
     await run_transfer(b, 0xA0)
     compare_bytes(await b.oam_image(), bytes([OPEN_BUS] * 160), 'OAM after cartridge RAM transfer')
 
-    # A write to the DMA register in the middle of a transfer is a restricted
-    # I/O access: it is dropped, the transfer runs on unchanged from the
-    # first page, the register keeps the first page and the restriction
-    # covers exactly the 160 cycles.
+    # A write to the DMA register in the middle of a transfer (I/O is not
+    # restricted) restarts it: the running transfer goes on until the
+    # restart starts two ticks later at offset 0 from the new page, the
+    # restriction stays continuous and the register reads the new page.
     await b.settle_after_tick(5)
     b.writes.clear()
     b.active_log.clear()
+    b.expected_writes = []
     first_tick = b.ticks
     await b.write(dm.DMA, 0xC0)
     await b.wait_ticks(50)
+    restart_tick = b.ticks
     await b.write(dm.DMA, 0xDF)
-    assert b.dma.active and b.dma.page == 0xC0
+    assert b.dma.active and b.dma.page == 0xDF
+    await b.wait_ticks(3)
     while b.dma.active:
         await b.edge()
     await b.wait_ticks(1)
     offsets = [offset for _, offset, _ in b.writes]
-    assert offsets == list(range(160)), (len(offsets), offsets[48:54])
+    assert offsets == [offset for _, offset in b.expected_writes], 'restart schedule must follow the model'
+    assert offsets[-160:] == list(range(160)) and offsets[0] == 0, (len(offsets), offsets[:4])
     active_span = [tick for tick, active in b.active_log if active]
-    assert active_span == list(range(first_tick + 2, first_tick + 2 + 160)), (
-        active_span[0], active_span[-1], first_tick)
-    compare_bytes(await b.oam_image(), dm.transfer_image(b.memory, 0xC0), 'OAM after a dropped restart write')
-    assert await b.read(dm.DMA) == 0xC0
+    assert active_span == list(range(first_tick + 2, restart_tick + 2 + 160)), (
+        active_span[0], active_span[-1], first_tick, restart_tick)
+    compare_bytes(await b.oam_image(), dm.transfer_image(b.memory, 0xDF), 'OAM after a restart during a transfer')
+    assert await b.read(dm.DMA) == 0xDF
 
     # A second write while the first is still armed (before the restriction
     # rises) restarts: the first transfer starts and copies its byte 0, the

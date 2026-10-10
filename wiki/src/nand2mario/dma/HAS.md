@@ -55,24 +55,29 @@ itself lands on whatever system edge the peripheral port delivers it.
   byte 0, then the restart begins at offset 0 one tick later; both reads
   use the page last written, so 161 bytes are written and the restriction
   spans 161 machine cycles. A write while the transfer **runs**
-  never reaches the register: the DMA register is in the I/O window, which
-  the CPU cannot access during a transfer (below), so the write is dropped
-  and the transfer continues unchanged from its first page. The register
-  therefore always reads the page of the last transfer that started.
+  reaches the register (the I/O window stays reachable, below) and restarts
+  the same way: the running transfer continues until the restart starts two
+  ticks later at offset 0 from the new page, so the restriction stays
+  continuous. The register reads the last written page.
 - Reset ends any transfer, clears the register and leaves OAM unchanged.
 
 ## CPU access during a transfer
 
-While the transfer is active (the 160 machine cycles) the CPU reaches only
-HRAM `$FF80-$FFFE`, the DMG rule Pan Docs gives for OAM DMA. A CPU request
-to any other address (ROM, VRAM, cartridge RAM, WRAM and echo, OAM, the
-unusable window, the whole I/O window `$FF00-$FF7F` including the DMA
-register itself, and IE `$FFFF`) is answered by the DMA block itself with
-open-bus `$FF` for a read and a dropped write, with the ordinary one-edge
-latency and exactly one response, like a PPU-blocked access. The level is
-sampled with the request on its acceptance edge: a request accepted on
-the edge where the transfer starts is still served, one accepted on the
-edge where it ends is still restricted.
+While the transfer is active (the 160 machine cycles) the CPU loses the bus
+the transfer reads from and OAM. The DMG has separate external and VRAM
+buses (Pan Docs, OAM DMA bus conflicts). A VRAM source (`$80-$9F`) blocks
+VRAM `$8000-$9FFF`. Any other source blocks the external bus: ROM,
+cartridge RAM, WRAM and echo (`$0000-$7FFF`, `$A000-$FDFF`). OAM and the
+unusable window `$FE00-$FEFF` are always blocked. The other bus, the I/O
+window `$FF00-$FF7F` (so the DMA register reads back and a write restarts
+the transfer, see above), HRAM and IE `$FFFF` stay reachable. A blocked
+request is answered by the DMA block itself with open-bus `$FF` for a read
+and a dropped write, with the ordinary one-edge latency and exactly one
+response, like a PPU-blocked access. Hardware returns the byte the DMA is
+reading on a conflicting read; that is a documented gap here (#471). The
+level is sampled with the request on its acceptance edge: a request
+accepted on the edge where the transfer starts is still served, one
+accepted on the edge where it ends is still restricted.
 
 Programs follow the DMG convention: write the register from a routine in
 HRAM that waits 160 machine cycles (for example `LD A, 40` then
