@@ -34,7 +34,7 @@ by RTL directory; no connections are drawn.
 
 `build-and-tests.svg` replays [regress-level0-summary.json](regress-level0-summary.json),
 the summary of one real `python3 tools/build/regress.py run --area mario --level level0`
-on the agent box at commit `5318c2a` (44/44 PASS, 51.4 s wall), via `src/nand2mario/tools/regress_svg.py`.
+on the agent box at commit `7c99f77` (44/44 PASS, 32.5 s wall), via `src/nand2mario/tools/regress_svg.py`.
 Entries are ordered by recorded duration on a compressed timeline.
 
 ## Games gallery (all pinned ROM-only homebrew)

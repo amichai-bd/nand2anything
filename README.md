@@ -116,7 +116,7 @@ from the published [RTL diagram](wiki/src/nand2mario/rtl-diagram/README.md)
 <a href="wiki/showcase/nand2mario/regress-level0-summary.json"><img src="wiki/showcase/nand2mario/build-and-tests.svg" width="720" alt="Animated replay of a real nand2mario level0 regression run: 44 of 44 entries passed"></a>
 
 A compressed replay of one recorded `regress.py run --area mario --level level0`
-on the agent box at commit `5318c2a` (44/44 PASS; diagram freshness restored on main by
+on the agent box at commit `7c99f77` (44/44 PASS; diagram freshness restored on main by
 [#457](https://github.com/amichai-bd/nand2anything/pull/457)); the [raw summary](wiki/showcase/nand2mario/regress-level0-summary.json)
 is the record.
 
@@ -151,7 +151,7 @@ of today's source.
 All of these run in Verilator on the host; no board or Quartus is needed.
 
 ```sh
-# every level0 Mario entry (unit, subsystem and diagram checks; ~50 s on the agent box)
+# every level0 Mario entry (unit, subsystem and diagram checks; ~35 s on the agent box)
 python3 tools/build/regress.py run --area mario --level level0
 # one full-system program test
 python3 tools/build/build.py test n2m_system
