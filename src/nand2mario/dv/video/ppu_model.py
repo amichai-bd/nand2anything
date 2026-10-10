@@ -4,7 +4,11 @@ Written from the video HAS, not from the RTL: the frame renderer maps VRAM,
 OAM and the LCD registers to a 160x144 frame of two-bit shades (background,
 window and objects with the DMG selection and priority rules), and the
 timing model walks the 456-dot, 154-line raster, the STAT mode schedule
-(mode 3 is 172 dots plus the SCX fine scroll latched at the end of dot 80),
+(the renderer's mode 3 runs from dot 80 to 256 plus the SCX fine scroll
+latched at the end of dot 80; STAT reports mode 3 from dot 84, the mode-0
+interrupt source rises 3 dots after STAT reads mode 0, and LY reads the
+previous line for the first 4 dots of lines 1-153, fitted to the Mooneye
+ppu/ timing ROMs, #483),
 the LY=LYC coincidence, the STAT interrupt line and the VBlank entry.
 Nothing here reads RTL state.
 """
@@ -17,6 +21,9 @@ VISIBLE_LINES = 144
 VISIBLE_PIXELS = 160
 MODE2_DOTS = 80
 MODE3_BASE_DOTS = 172
+MODE3_START_DOT = 84      # STAT reports mode 3 from this dot
+MODE0_IRQ_DELAY = 3       # the mode-0 STAT source rises this many dots after mode 0 reads
+LY_LATE_DOTS = 4          # LY reads the previous line for these first dots
 PIXEL_DOT = 92            # pixel 0 is emitted at the end of dot 92 + fine
 DOTS_PER_FRAME = DOTS_PER_LINE * LINES_PER_FRAME
 
@@ -230,15 +237,22 @@ def write_png(path, frame):
 
 def transfer_end(fine):
     """First HBlank dot of a visible line given its latched fine scroll."""
-    return MODE2_DOTS + MODE3_BASE_DOTS + fine
+    return MODE3_START_DOT + MODE3_BASE_DOTS + fine
 
 
-def mode_at(ly, dot, fine, lcd_on=True):
+def ly_read(ly, dot):
+    """LY as the register reads it."""
+    return ly - 1 if ly and dot < LY_LATE_DOTS else ly
+
+
+def mode_at(ly, dot, fine, lcd_on=True, internal=False):
+    """STAT-visible mode, or with ``internal`` the renderer's mode that
+    drives the VRAM/OAM blocking (OAM scan ends at dot 80)."""
     if not lcd_on:
         return HBLANK
     if ly >= VISIBLE_LINES:
         return VBLANK
-    if dot < MODE2_DOTS:
+    if dot < (MODE2_DOTS if internal else MODE3_START_DOT):
         return OAM_SCAN
     if dot < transfer_end(fine):
         return TRANSFER
@@ -276,12 +290,16 @@ class PpuTiming:
         return mode_at(self.ly, self.dot, self.fine, self.lcd_on)
 
     @property
+    def internal_mode(self):
+        return mode_at(self.ly, self.dot, self.fine, self.lcd_on, internal=True)
+
+    @property
     def vram_blocked(self):
-        return self.lcd_on and self.mode == TRANSFER
+        return self.lcd_on and self.internal_mode == TRANSFER
 
     @property
     def oam_blocked(self):
-        return self.lcd_on and self.mode in (OAM_SCAN, TRANSFER)
+        return self.lcd_on and self.internal_mode in (OAM_SCAN, TRANSFER)
 
     def end_dot(self, scx):
         """Events at the edge ending the current dot: (pixel or None, vblank_entry)."""
@@ -307,7 +325,9 @@ def stat_line(ly, dot, fine, enables, lyc, lcd_on=True, vblank_entry=False):
     mode = mode_at(ly, dot, fine, lcd_on)
     sources = False
     if lcd_on:
-        sources = ((enables & STAT_MODE0 and mode == HBLANK)
+        mode0 = mode == HBLANK and not (
+            ly < VISIBLE_LINES and dot < transfer_end(fine) + MODE0_IRQ_DELAY)
+        sources = ((enables & STAT_MODE0 and mode0)
                    or (enables & STAT_MODE1 and mode == VBLANK)
                    or (enables & STAT_MODE2 and (mode == OAM_SCAN or vblank_entry)))
     coincidence = (ly == lyc) if lcd_on else False

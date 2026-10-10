@@ -23,9 +23,10 @@ exercised.
   `dot_enable_i` pulse from the [timebase](../core/HAS.md#initial-timebase-interface);
   it never generates or gates a clock.
 - A line is 456 dots and a frame 154 lines (70,224 dots). Lines 0-143 are
-  visible: mode 2 for dots 0-79, mode 3 from dot 80 for 172 dots plus the
-  fine-scroll penalty `SCX[2:0]`, then mode 0 to dot 455. Lines 144-153 are
-  mode 1 (VBlank). Mode 3 has this fixed length; window and object fetches
+  visible: the renderer scans OAM for dots 0-79 and transfers from dot 80
+  to dot `256 + SCX[2:0]` (exclusive), then mode 0 to dot 455. Lines 144-153
+  are mode 1 (VBlank). The CPU-visible timing differs by a few dots from the
+  renderer's schedule (see [CPU-visible timing](#cpu-visible-timing)). Mode 3 has this fixed length; window and object fetches
   do not stretch it (a documented simplification, see
   [sampling and simplifications](#sampling-and-simplifications)).
 - Each visible line emits exactly 160 pixels in x order; a frame emits 144
@@ -94,7 +95,7 @@ exercised.
 | `io_request_i`, `io_response_o`, `io_selected_o` | peripheral port | The memory [peripheral port contract](../memory/HAS.md#peripheral-port). `io_selected_o` is the combinational decode of `io_request_i.address` into the register set below, independent of `valid`; the response is combinational from the presented request with `valid = io_request_i.valid && io_selected_o` and never faults; a write lands on the edge that samples the response. |
 | `vram_read_o`, `vram_address_o[12:0]`, `vram_valid_i`, `vram_data_i[7:0]` | VRAM read port | Read sampled on a rising edge, data and valid presented during the next cycle (store port B). |
 | `oam_read_o`, `oam_address_o[7:0]`, `oam_valid_i`, `oam_data_i[7:0]` | OAM read port | Same contract into the OAM store's port B. |
-| `vram_blocked_o`, `oam_blocked_o` | output | CPU access blocking levels: mode 3, and modes 2-3, while the LCD is on. |
+| `vram_blocked_o`, `oam_blocked_o` | output | CPU access blocking levels: the renderer's mode 3 (dots 80 to `256 + SCX[2:0]`), and modes 2-3 (from dot 0), while the LCD is on. |
 | `vblank_irq_o`, `stat_irq_o` | output | One-cycle interrupt-source pulses. |
 | `pixel_valid_o`, `pixel_shade_o[1:0]`, `pixel_x_o[7:0]`, `pixel_y_o[7:0]` | output | One-cycle pulse per pixel with its shade (0 lightest, 3 darkest) and coordinates. |
 | `line_start_o`, `frame_start_o` | output | `pixel_valid_o && pixel_x_o == 0`, and that with `pixel_y_o == 0`. |
@@ -114,7 +115,7 @@ default responder (`$FF`, writes ignored). `$FF46` is the
 | `$FF41` | STAT | bit 7 reads 1; bits 6:3 the stored enables (LYC, mode 2, mode 1, mode 0); bit 2 LY=LYC; bits 1:0 the mode | bits 6:3 stored, others ignored |
 | `$FF42` | SCY | stored | stored |
 | `$FF43` | SCX | stored | stored |
-| `$FF44` | LY | current line 0-153 (0 with the LCD off) | ignored |
+| `$FF44` | LY | current line 0-153 (0 with the LCD off); the previous line for dots 0-3 of lines 1-153 | ignored |
 | `$FF45` | LYC | stored | stored |
 | `$FF47` | BGP | stored | stored; bits 1:0 shade of color 0 ... bits 7:6 shade of color 3 |
 | `$FF48` | OBP0 | stored | stored; object palette 0 in the BGP layout (entry 0 is never used: color 0 is transparent) |
@@ -125,11 +126,33 @@ default responder (`$FF`, writes ignored). `$FF46` is the
 Reset value of every register is `$00` (a project choice: no boot ROM runs,
 so the program establishes its own values and the LCD starts off).
 
+## CPU-visible timing
+
+These offsets are fitted to the Mooneye `ppu/` timing ROMs on the composed
+system (#483; traces from `src/nand2mario/dv/conformance/test_ppu_trace.py`)
+and stay within the Pan Docs mode bounds. They cover the CPU's view, after
+interrupt dispatch and halt-wake latency:
+
+- STAT bits 1:0 read mode 2 for dots 0-83 and mode 3 from dot 84 to
+  `256 + SCX[2:0]`. VRAM/OAM blocking follows the renderer: OAM is blocked
+  from dot 0 and VRAM from dot 80, both until `256 + SCX[2:0]`.
+- The mode-0 STAT interrupt source rises at dot `259 + SCX[2:0]`, 3 dots after
+  STAT first reads mode 0. With the four-dot machine cycle this gives the
+  measured one extra machine cycle for `SCX[2:0]` 1-4 and two for 5-7
+  (`hblank_ly_scx_timing`).
+- On lines 1-153, LY reads the previous line for dots 0-3.
+- Mode 2 and VBlank interrupt edges are unchanged (dot 0).
+
+Still open in #483: object penalties (`intr_2_mode0_timing_sprites`), LCD-on
+first-line timing (`lcdon_timing`, `lcdon_write_timing`), `intr_1_2_timing`
+and `stat_lyc_onoff`.
+
 ## Sampling and simplifications
 
 The DMG dot-level behaviors this page models or deliberately excludes:
 
-- Mode 3 length is fixed at `172 + SCX[2:0]` dots. `SCX[2:0]` is sampled once
+- Mode 3 length is fixed (`176 + SCX[2:0]` dots of blocking, `172 + SCX[2:0]`
+  as STAT reports it). `SCX[2:0]` is sampled once
   per visible line at the end of dot 80. The DMG lengthens mode 3 by about
   six dots when the window starts and by up to eleven dots per object
   fetched; this project does not, so mode 0 starts earlier than on hardware

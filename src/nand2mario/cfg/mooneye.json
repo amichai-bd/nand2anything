@@ -175,7 +175,9 @@
     },
     {
       "rom": "acceptance/ppu/hblank_ly_scx_timing-GS.gb",
-      "sha256": "3adec9174d16b7a4cece42e5525e4363ff956c19070600aa9344de68b0885449"
+      "sha256": "3adec9174d16b7a4cece42e5525e4363ff956c19070600aa9344de68b0885449",
+      "target": "n2m_system_mooneye_long",
+      "reason": "18 SCX/line cases of two frames each need about 16 M system cycles; runs on the 40 M-cycle long target."
     },
     {
       "rom": "acceptance/ppu/intr_1_2_timing-GS.gb",
