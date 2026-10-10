@@ -174,6 +174,20 @@ Publication requires a matching board font check, zero lost readouts in
 the published range, and a caption that states any speed-up. Frame logs,
 console transcripts and run directories remain ignored.
 
+The Mario board showcase permits exactly
+`wiki/showcase/nand2mario/board/{max-pirate,square-fall,unstoppable-knight,stackdrop,springtrail}.gif`,
+the unchanged 1280x720 DV20 USB still `webcam-square-fall.jpg` and the
+sanitized `provenance.json` in that directory, together at or below 256 KiB
+(currently 91,437 bytes of media). Each GIF holds four raw 160x144 DE2-115
+frame-store snapshots read over the UART, at editorial 1000 ms spacing, and
+must match its raw records exactly. The [board page](../showcase/nand2mario/board/README.md)
+labels them **BOARD**, separately from the Verilator simulation media. The
+private Super Mario Land directory additionally holds exactly
+`media/sml-board-de2-115.gif`, `media/sml-board-de2-115-webcam.jpg` and
+`media/sml-board-de2-115-provenance.json` under its
+[private notice](../../src/nand2mario/sw/roms/private/README.md). Raw records,
+logs and other webcam stills remain ignored.
+
 The Tetris showcase permits exactly `wiki/showcase/tetris/frame-{001,002,003}.png`
 and `wiki/showcase/tetris/sampled.gif`: three lossless Hack-emulator screen stills
 (512x256, 1 bpp) and their sampled animation, accompanied by sanitized

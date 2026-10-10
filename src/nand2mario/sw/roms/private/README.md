@@ -20,7 +20,11 @@ Rules for agents and contributors:
   directory and purge it from history first.
 - Do not add it to `src/nand2mario/cfg/games.json` or any automated
   qualification or gallery list.
-- Simulation and board evidence for it stays in the untracked `workdir/`.
+- `media/sml-board-de2-115.gif`, `media/sml-board-de2-115-webcam.jpg` and
+  `media/sml-board-de2-115-provenance.json` are the DE2-115 **board** captures
+  (#356), kept here under the same private-only rule as the simulation media.
+- Other simulation and board evidence for it (raw records, logs, other
+  photographs) stays in the untracked `workdir/`.
 
 The repository `.gitignore` ignores `*.gb` and `private/`. This file was
 force-added on purpose (#438). Do not loosen those ignore rules.
