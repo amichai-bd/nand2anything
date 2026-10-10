@@ -38,7 +38,7 @@ Measured cycles, wall clock and hashes: [provenance.json](provenance.json).
 T=src/nand2linux/tools/n2l_sim_showcase.py
 python3 $T prepare --images <dir with memory.hex/manifest.json from linux_software.py> \
         --cc <buildroot host>/bin/riscv32-buildroot-linux-musl-gcc
-SIMNICE=5 nohup /workspace/simslot python3 $T run --verilator <pinned verilator> &   # hours; writes workdir/n2l_sim_showcase/
+nohup python3 $T run --verilator <pinned verilator> &   # hours; writes workdir/n2l_sim_showcase/
 python3 $T render                                       # writes this directory's SVGs
 ```
 
