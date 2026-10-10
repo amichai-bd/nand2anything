@@ -13,18 +13,19 @@ from ..fpga.loader_oe_oracle import ROM_SHA,check_binary
 from .warm_rom_oracle import WireReceiver,FIELDS
 from .warm_consumers_oracle import (DEFAULTS,BOUNDS,BANNER,BIT_CLOCKS,PS2_HALF,
     ROM_WORK,COLD_STARTUP,HOST_OPERATIONS,WARM_BOUND,FRAME_WAIT,CASE_BUDGET,MAX_CYCLES,
-    reset_defaults,seeded,pixel_step,acceptance,byte_deadline,check_byte_wait,StartupObservation)
+    reset_defaults,seeded,pixel_step,acceptance,byte_deadline,check_byte_wait,StartupObservation,
+    refresh_tx_delay)
 
 WARM=0x20000100
 UART=0x10000000
 PS2=0x20000000
 VGA=0x30000000
 CLINT=0x02000000
-TX_PHASE_CLKS=39   # refresh-case TX start phase (falling SoC edges); see reset DV.md
 PLIC=0x0c000000
 EXTRA=tuple(DEFAULTS)+('pixel_meta','pixel_reset','pixel_x','pixel_y','host_status',
     'host_read_data','host_inflight','producers_stopped','refresh_wait','halted','host_command',
-    'pixel_settings_meta','pixel_settings_sync','pixel_settings_active')
+    'pixel_settings_meta','pixel_settings_sync','pixel_settings_active',
+    'phy_enqueue_offer','host_address')
 SAMPLES=tuple(dict.fromkeys(FIELDS+EXTRA))
 
 _SAMPLE_HANDLES={}
@@ -120,6 +121,16 @@ async def run_case(dut,offset,kind):
                     if pre['rst_func']:
                         reset_defaults(post)
                         if active[0]:reset_edges[0]+=1
+                    if 'tx_setup_start' in record and not active[0]:
+                        # Calibration, placement and coincidence share the
+                        # original TX-search plus REFRESH-search allowance.
+                        assert n-record['tx_setup_start']<2*10*BIT_CLOCKS+2*97
+                    if 'calibration' in record and not record.get('calibration_done'):
+                        calibration=record['calibration']
+                        if pre['host_command']==2 and pre['host_address']==UART:
+                            calibration['writes'].append(n)
+                        if pre['phy_enqueue_offer']:calibration['offers'].append(n)
+                        assert len(calibration['writes'])<=1 and len(calibration['offers'])<=1
                     if ('tx_seed_start' in record and not active[0] and
                             (pre['phy_tx_count'] != post['phy_tx_count'] or
                              (device['refresh'] and device['cycle']==n))):
@@ -131,6 +142,8 @@ async def run_case(dut,offset,kind):
                         record['acceptance_candidate']=dict(cycle=n,pre=pre,post=post,device=dict(device))
                         assert not accepted
                         acceptance(pre,post,kind,device['refresh'] and device['cycle']==n)
+                        if kind=='refresh':
+                            assert n==record['tx_alignment']['acceptance_cycle']
                         accepted.append(dict(cycle=n,pre=pre,post=post,device=dict(device)))
                         active[0]=True
                     if active[0]:
@@ -241,17 +254,37 @@ async def run_case(dut,offset,kind):
                 # Legal LCR5-bit timing makes the 16550 producer outrun the
                 # physical8N1 shifter, establishing a nonempty PHY FIFO too.
                 # This is queued-reset stimulus, not a normal8N1 mode claim.
+                record['tx_setup_start']=cycle[0]
                 await host(UART+3,0,1)
-                # The paced mux exposes only a brief nonempty PHY queue. Align
-                # this directed refresh case's TX phase; acceptance below still
-                # independently requires real REFRESH, busy shifter and FIFO data.
-                # Seed-88 diagnostic at phase 56 (REFRESH every 64 edges, one
-                # occupied PHY-FIFO edge per 250-clock mux slot): FIFO pre-count 1
-                # at 210319, REFRESH at 210302/210366. TX timing moves with this
-                # phase while REFRESH does not, so 39 lands the occupied edge on
-                # REFRESH; the acceptance-edge oracle still proves both witnesses.
-                record['tx_phase_clks']=TX_PHASE_CLKS if kind == 'refresh' else 0
-                if kind == 'refresh':await ClockCycles(dut.clk,TX_PHASE_CLKS,edge_type=FallingEdge)
+                if kind=='refresh':
+                    # Calibrate through public MMIO and a decoded wire byte,
+                    # then drain completely. No fixed boot-relative TX phase.
+                    record['calibration']=dict(writes=[],offers=[])
+                    await host(UART,0x3c,1)
+                    await expect(b'\x3c')
+                    await wait('phy_tx_busy',0,2*10*BIT_CLOCKS)
+                    calibration=record['calibration']
+                    assert len(calibration['writes'])==len(calibration['offers'])==1
+                    latency=calibration['offers'][0]-calibration['writes'][0]
+                    assert int(dut.phy_tx_count.value)==0
+                    record['calibration_done']=True
+                    # Measure real pin REFRESH cadence while the CPU is halted.
+                    # Every candidate is still checked at actual acceptance.
+                    anchors=[]
+                    for _ in range(3*97):
+                        await FallingEdge(dut.clk);await ReadOnly()
+                        if not int(dut.dram_cs_n.value) and int(dut.dram_command.value)==1:
+                            anchors.append(cycle[0]+1)
+                            if len(anchors)==3:break
+                    else:raise AssertionError('refresh cadence search missed')
+                    assert anchors[2]-anchors[1]==anchors[1]-anchors[0], 'unstable REFRESH cadence'
+                    delay=refresh_tx_delay(anchors[2]-anchors[1],latency,
+                                           int(dut.console_bit_clks.value))
+                    record['tx_alignment']=dict(refresh_edges=anchors,write_to_offer=latency,
+                        bit_clks=int(dut.console_bit_clks.value),delay=delay,
+                        acceptance_cycle=anchors[-1]+delay+latency+10*int(dut.console_bit_clks.value)+1)
+                    # host() itself waits for one falling edge before writing.
+                    if delay>1:await ClockCycles(dut.clk,delay-1,edge_type=FallingEdge)
                 record['tx_seed_start']=cycle[0]
                 for value in range(8):await host(UART,0xa0+value,1)
                 if kind=='response':

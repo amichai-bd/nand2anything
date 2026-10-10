@@ -704,17 +704,32 @@ programs and analog/electrical behavior are not exhaustively proved. The separat
 controlled post-reset Linux boot above does not relax those evidence boundaries.
 
 
-For the current 500000-baud warm-consumer refresh-coincidence stimulus, shift
-the TX start phase by 39 falling SoC edges (`TX_PHASE_CLKS`). The seed-88
-diagnostic at the previous 56-edge phase showed physical REFRESH every 64 edges
-(210302, 210366) and the PHY FIFO occupied (pre-count one) only at 210319, one
-edge per 250-clock mux slot; the case then requested warm reset at the 210366
-REFRESH with an empty FIFO and failed its seeded precondition (#187). The TX
-start, host writes and mux pacing move with this phase while REFRESH does not,
-so 17 fewer edges align the occupied acceptance edge with REFRESH. The phase is
-stimulus placement only: memory-controller refresh timing changes move it, and
-the acceptance oracle independently requires real REFRESH, a busy shifter and
-FIFO data. Waiting for two queued bytes is inappropriate.
+The 500000-baud warm-consumer refresh case aligns its TX burst to observed
+public events rather than a boot-relative delay. With the CPU halted, it sends
+one calibration byte through host THR, decodes that byte at the wire, and waits
+for the PHY to drain. The monitor records the accepted host write and passive
+console-to-PHY offer; their difference is the measured write-to-offer latency.
+Three physical REFRESH commands establish two equal cadence intervals. An
+unstable cadence, absent calibration event or undrained PHY fails the case.
+
+The next burst's first THR write is placed after the last REFRESH by
+`-(write_to_offer + 10 * bit_clks + 1) modulo refresh_period` edges, using a
+full period for residue zero. The paced mux's second byte arrives one character
+after its first offer; its nonempty FIFO pre-state is consumed one edge later.
+The existing eight-byte burst supplies that second offer with the UART still
+nonempty. Only public host writes drive the DUT; no divisor change, internal
+forcing or refresh-parameter change creates the coincidence. The test does not
+retry a burst until it gets a lucky overlap: the first queued busy-PHY witness
+must meet the next physical REFRESH and the unchanged acceptance-edge oracle.
+Calibration, placement and coincidence together are bounded by the existing
+TX-search plus REFRESH-search allowance; the 320599-cycle case budget is unchanged.
+
+The former fixed phase assumed a 64-edge physical REFRESH cadence and placed a
+one-edge FIFO witness using an absolute boot-relative delay. It recurred with
+a 32-edge physical cadence: a prior FIFO witness was gone by reset acceptance.
+Cadence is now measured, not hardcoded as either value. Host-only adversaries
+cover both cadences, changed offer latency, zero phase residue, and one-edge
+misplacement. The original busy-but-empty-FIFO counterexample remains rejected.
 The response case retains its existing TX phase. It observes the loader's
 console-to-PHY offer while the shifter is busy, places the VGA host read on
 that rising edge, checks its registered reply and the newly occupied PHY FIFO,
@@ -728,7 +743,7 @@ handles while reading fresh values on every edge; its assertions and the
 Both cases still require a busy shifter and a nonempty PHY FIFO at the actual
 reset-request acceptance edge, alongside all seeded peripheral,
 response/refresh, reset-default and pixel-phase assertions. The clock,
-search/case bounds and acceptance oracle are unchanged. Initial ROM traffic
+aggregate search/case bounds and acceptance oracle are unchanged. Initial ROM traffic
 uses 25 clocks per bit; the post-reset explicit DLL108 check uses 108.
 
 ## Controller100 / CPU25 acceptance
