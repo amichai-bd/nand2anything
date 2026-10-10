@@ -7735,6 +7735,367 @@
     "file": "2026-10-07-pr0328.json",
     "fast_ipc": 0.4338,
     "board_fps": 2.33
+   },
+   "fpga": {
+    "measured": "458c388667b09cbaf26d88f3976f159a3fb498f3",
+    "board": "de2_115",
+    "device": "EP4CE115F29C7",
+    "version": "25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
+    "fit_status": "Successful",
+    "utilization": {
+     "le": {
+      "used": 57413,
+      "total": 114480,
+      "pct": 50.2
+     },
+     "registers": {
+      "used": 24614,
+      "total": 114480,
+      "pct": 21.5
+     },
+     "memory_bits": {
+      "used": 1526784,
+      "total": 3981312,
+      "pct": 38.3
+     },
+     "multipliers": {
+      "used": 8,
+      "total": 532,
+      "pct": 1.5
+     },
+     "plls": {
+      "used": 1,
+      "total": 4,
+      "pct": 25.0
+     },
+     "pins": {
+      "used": 160,
+      "total": 529,
+      "pct": 30.2
+     },
+     "m9k": {
+      "used": 190,
+      "total": 432,
+      "pct": 44.0
+     }
+    },
+    "timing": {
+     "corners": {
+      "slow_1200mv_85c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 4.547,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 5.956,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 7.474,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.128,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 25.77,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 28.088,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.354,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.385,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.407,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.429,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 19.258,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 23.051,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 20.64,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 28.21,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 83.95,
+        "clk_50": 1146.79
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 20.64,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 28.21,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 83.95,
+        "clk_50": 250.0
+       }
+      },
+      "slow_1200mv_0c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 5.85,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 6.986,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 8.362,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.217,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 26.899,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 29.212,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.336,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.338,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.365,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.396,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 19.102,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 22.508,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 21.64,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 30.81,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 92.7,
+        "clk_50": 1277.14
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 21.64,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 30.81,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 92.7,
+        "clk_50": 250.0
+       }
+      },
+      "fast_1200mv_0c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 8.201,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 11.408,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 13.433,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.572,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 32.085,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 33.452,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.141,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.173,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.188,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.188,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 18.581,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 20.646,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {},
+       "restricted_fmax_mhz": {}
+      }
+     },
+     "worst": {
+      "by_corner": {
+       "slow_1200mv_85c": {
+        "setup": 4.547,
+        "setup_tns": 0.0,
+        "hold": 0.354,
+        "hold_tns": 0.0
+       },
+       "slow_1200mv_0c": {
+        "setup": 5.85,
+        "setup_tns": 0.0,
+        "hold": 0.336,
+        "hold_tns": 0.0
+       },
+       "fast_1200mv_0c": {
+        "setup": 8.201,
+        "setup_tns": 0.0,
+        "hold": 0.141,
+        "hold_tns": 0.0
+       }
+      },
+      "setup_ns": 4.547,
+      "hold_ns": 0.141,
+      "min_ns": 0.141
+     }
+    },
+    "worst_paths": [
+     {
+      "clock": "clk_50",
+      "slack": 19.128,
+      "from": "n2l_reset_sync:u_n2l_reset_sync_ref|reset_meta",
+      "to": "n2l_reset_sync:u_n2l_reset_sync_ref|rst",
+      "from_clock": "clk_50",
+      "to_clock": "clk_50",
+      "data_delay": 0.789,
+      "levels": 1
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "slack": 4.547,
+      "from": "n2l_soc:u_n2l_soc|n2l_dcache:u_rv_dcache|n2l_cache_top:u_rv_cache_top|n2l_dcache_tq:gen_data_tq.u_rv_dcache_tq|n2l_dcache_tq_entry:gen_tq_entries[1].u_rv_dcache_tq_entry|state_Q1H[0]",
+      "to": "n2l_soc:u_n2l_soc|n2l_uart16550:u_rv_uart16550|uart_irq",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "data_delay": 35.479,
+      "levels": 41
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "slack": 28.088,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|pix_rst_sync_Q2H",
+      "to": "VGA_VS",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "data_delay": 7.495,
+      "levels": 1
+     },
+     {
+      "clock": "vga_dac_clk",
+      "slack": 7.474,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|n2a_sdp_ram_dc:g_lane[0].u_pix|altsyncram:u_ram|altsyncram_vpu1:auto_generated|ram_block1a0~portb_address_reg0",
+      "to": "VGA_G[4]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "to_clock": "vga_dac_clk",
+      "data_delay": 13.723,
+      "levels": 6
+     },
+     {
+      "clock": "sdram_clk",
+      "slack": 5.956,
+      "from": "n2l_soc:u_n2l_soc|n2l_warm_reset:u_n2l_warm_reset|phase_q.PHASE_SAFE_WAIT",
+      "to": "DRAM_CAS_N",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "to_clock": "sdram_clk",
+      "data_delay": 11.2,
+      "levels": 5
+     },
+     {
+      "clock": "jtag_tck",
+      "slack": 25.77,
+      "from": "sld_hub:auto_hub|alt_sld_fab_with_jtag_input:\\instrumentation_fabric_with_node_gen:fabric_gen_new_way:with_jtag_input_gen:instrumentation_fabric|alt_sld_fab:instrumentation_fabric|alt_sld_fab_alt_sld_fab:alt_sld_fab|alt_sld_fab_alt_sld_fab_sldfabric:sldfabric|sld_jtag_hub:\\jtag_hub_gen:real_sld_jtag_hub|tdo",
+      "to": "altera_reserved_tdo",
+      "from_clock": "jtag_tck",
+      "to_clock": "jtag_tck",
+      "data_delay": 9.707,
+      "levels": 1
+     }
+    ],
+    "health": {
+     "success": true,
+     "errors": 0,
+     "warnings": 177,
+     "critical_warnings": 0,
+     "compile_s": 2065,
+     "host": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 4
+     },
+     "unconstrained": {
+      "Illegal Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Port Paths": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Port Paths": {
+       "setup": 0,
+       "hold": 0
+      }
+     }
+    }
    }
   },
   {
@@ -7799,6 +8160,367 @@
     "file": "2026-10-07-pr0311.json",
     "fast_ipc": 0.4562,
     "board_fps": 2.481
+   },
+   "fpga": {
+    "measured": "35ac0ef6a7202daa0503000169ab8d1c7aa9606d",
+    "board": "de2_115",
+    "device": "EP4CE115F29C7",
+    "version": "25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
+    "fit_status": "Successful",
+    "utilization": {
+     "le": {
+      "used": 62111,
+      "total": 114480,
+      "pct": 54.3
+     },
+     "registers": {
+      "used": 28077,
+      "total": 114480,
+      "pct": 24.5
+     },
+     "memory_bits": {
+      "used": 1526784,
+      "total": 3981312,
+      "pct": 38.3
+     },
+     "multipliers": {
+      "used": 8,
+      "total": 532,
+      "pct": 1.5
+     },
+     "plls": {
+      "used": 1,
+      "total": 4,
+      "pct": 25.0
+     },
+     "pins": {
+      "used": 160,
+      "total": 529,
+      "pct": 30.2
+     },
+     "m9k": {
+      "used": 190,
+      "total": 432,
+      "pct": 44.0
+     }
+    },
+    "timing": {
+     "corners": {
+      "slow_1200mv_85c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 5.647,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 8.21,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 9.075,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.127,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 25.784,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 29.799,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.297,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.402,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.409,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.428,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 19.498,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 21.406,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 20.65,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 29.11,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 98.03,
+        "clk_50": 1145.48
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 20.65,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 29.11,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 98.03,
+        "clk_50": 250.0
+       }
+      },
+      "slow_1200mv_0c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 7.501,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 8.988,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 9.863,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.217,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 26.915,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 30.806,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.303,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.354,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.366,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.396,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 19.325,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 20.944,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 21.66,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 31.49,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 108.77,
+        "clk_50": 1277.14
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 21.66,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 31.49,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 108.77,
+        "clk_50": 250.0
+       }
+      },
+      "fast_1200mv_0c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 9.258,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 12.627,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 14.324,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.573,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 32.11,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 34.425,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.107,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.181,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.188,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.188,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 18.683,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 19.815,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {},
+       "restricted_fmax_mhz": {}
+      }
+     },
+     "worst": {
+      "by_corner": {
+       "slow_1200mv_85c": {
+        "setup": 5.647,
+        "setup_tns": 0.0,
+        "hold": 0.297,
+        "hold_tns": 0.0
+       },
+       "slow_1200mv_0c": {
+        "setup": 7.501,
+        "setup_tns": 0.0,
+        "hold": 0.303,
+        "hold_tns": 0.0
+       },
+       "fast_1200mv_0c": {
+        "setup": 9.258,
+        "setup_tns": 0.0,
+        "hold": 0.107,
+        "hold_tns": 0.0
+       }
+      },
+      "setup_ns": 5.647,
+      "hold_ns": 0.107,
+      "min_ns": 0.107
+     }
+    },
+    "worst_paths": [
+     {
+      "clock": "clk_50",
+      "slack": 19.127,
+      "from": "n2l_reset_sync:u_n2l_reset_sync_ref|reset_meta",
+      "to": "n2l_reset_sync:u_n2l_reset_sync_ref|rst",
+      "from_clock": "clk_50",
+      "to_clock": "clk_50",
+      "data_delay": 0.789,
+      "levels": 1
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "slack": 5.647,
+      "from": "n2l_soc:u_n2l_soc|n2l_dcache:u_rv_dcache|n2l_cache_top:u_rv_cache_top|n2l_dcache_tq:gen_data_tq.u_rv_dcache_tq|n2l_dcache_tq_entry:gen_tq_entries[4].u_rv_dcache_tq_entry|state_Q1H[0]",
+      "to": "n2l_soc:u_n2l_soc|n2l_uart16550:u_rv_uart16550|uart_irq",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "data_delay": 33.926,
+      "levels": 41
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "slack": 29.799,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|pix_rst_sync_Q2H",
+      "to": "VGA_VS",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "data_delay": 5.803,
+      "levels": 1
+     },
+     {
+      "clock": "vga_dac_clk",
+      "slack": 9.075,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|n2a_sdp_ram_dc:g_lane[0].u_pix|altsyncram:u_ram|altsyncram_vpu1:auto_generated|ram_block1a0~portb_address_reg0",
+      "to": "VGA_G[2]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "to_clock": "vga_dac_clk",
+      "data_delay": 12.126,
+      "levels": 6
+     },
+     {
+      "clock": "sdram_clk",
+      "slack": 8.21,
+      "from": "n2l_soc:u_n2l_soc|n2l_warm_reset:u_n2l_warm_reset|phase_q.PHASE_SAFE_WAIT",
+      "to": "DRAM_CAS_N",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "to_clock": "sdram_clk",
+      "data_delay": 9.417,
+      "levels": 5
+     },
+     {
+      "clock": "jtag_tck",
+      "slack": 25.784,
+      "from": "sld_hub:auto_hub|alt_sld_fab_with_jtag_input:\\instrumentation_fabric_with_node_gen:fabric_gen_new_way:with_jtag_input_gen:instrumentation_fabric|alt_sld_fab:instrumentation_fabric|alt_sld_fab_alt_sld_fab:alt_sld_fab|alt_sld_fab_alt_sld_fab_sldfabric:sldfabric|sld_jtag_hub:\\jtag_hub_gen:real_sld_jtag_hub|tdo",
+      "to": "altera_reserved_tdo",
+      "from_clock": "jtag_tck",
+      "to_clock": "jtag_tck",
+      "data_delay": 9.689,
+      "levels": 1
+     }
+    ],
+    "health": {
+     "success": true,
+     "errors": 0,
+     "warnings": 180,
+     "critical_warnings": 0,
+     "compile_s": 2247,
+     "host": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 4
+     },
+     "unconstrained": {
+      "Illegal Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Port Paths": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Port Paths": {
+       "setup": 0,
+       "hold": 0
+      }
+     }
+    }
    }
   },
   {
@@ -7863,6 +8585,367 @@
     "file": "2026-10-07-pr0340.json",
     "fast_ipc": 0.4819,
     "board_fps": 2.506
+   },
+   "fpga": {
+    "measured": "7b636f1f01a9509e10964341e4c5cc8f3f68ab54",
+    "board": "de2_115",
+    "device": "EP4CE115F29C7",
+    "version": "25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
+    "fit_status": "Successful",
+    "utilization": {
+     "le": {
+      "used": 63564,
+      "total": 114480,
+      "pct": 55.5
+     },
+     "registers": {
+      "used": 28839,
+      "total": 114480,
+      "pct": 25.2
+     },
+     "memory_bits": {
+      "used": 1526784,
+      "total": 3981312,
+      "pct": 38.3
+     },
+     "multipliers": {
+      "used": 8,
+      "total": 532,
+      "pct": 1.5
+     },
+     "plls": {
+      "used": 1,
+      "total": 4,
+      "pct": 25.0
+     },
+     "pins": {
+      "used": 160,
+      "total": 529,
+      "pct": 30.2
+     },
+     "m9k": {
+      "used": 190,
+      "total": 432,
+      "pct": 44.0
+     }
+    },
+    "timing": {
+     "corners": {
+      "slow_1200mv_85c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 4.202,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 7.216,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 7.401,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.129,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 25.315,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 26.651,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.333,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.388,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.408,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.428,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 19.162,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 22.241,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 21.41,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 27.93,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 68.1,
+        "clk_50": 1148.11
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 21.41,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 27.93,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 68.1,
+        "clk_50": 250.0
+       }
+      },
+      "slow_1200mv_0c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 7.237,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 8.188,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 8.327,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.218,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 26.865,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 27.709,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.334,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.341,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.365,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.395,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 19.009,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 21.707,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 22.43,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 30.6,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 76.13,
+        "clk_50": 1278.77
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 22.43,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 30.6,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 76.13,
+        "clk_50": 250.0
+       }
+      },
+      "fast_1200mv_0c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 9.075,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 11.984,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 13.349,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.573,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 31.813,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 32.626,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.131,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.176,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.187,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.189,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 18.491,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 20.234,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {},
+       "restricted_fmax_mhz": {}
+      }
+     },
+     "worst": {
+      "by_corner": {
+       "slow_1200mv_85c": {
+        "setup": 4.202,
+        "setup_tns": 0.0,
+        "hold": 0.333,
+        "hold_tns": 0.0
+       },
+       "slow_1200mv_0c": {
+        "setup": 7.237,
+        "setup_tns": 0.0,
+        "hold": 0.334,
+        "hold_tns": 0.0
+       },
+       "fast_1200mv_0c": {
+        "setup": 9.075,
+        "setup_tns": 0.0,
+        "hold": 0.131,
+        "hold_tns": 0.0
+       }
+      },
+      "setup_ns": 4.202,
+      "hold_ns": 0.131,
+      "min_ns": 0.131
+     }
+    },
+    "worst_paths": [
+     {
+      "clock": "clk_50",
+      "slack": 19.129,
+      "from": "n2l_reset_sync:u_n2l_reset_sync_ref|reset_meta",
+      "to": "n2l_reset_sync:u_n2l_reset_sync_ref|rst",
+      "from_clock": "clk_50",
+      "to_clock": "clk_50",
+      "data_delay": 0.788,
+      "levels": 1
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "slack": 4.202,
+      "from": "n2l_soc:u_n2l_soc|n2l_dcache:u_rv_dcache|n2l_cache_top:u_rv_cache_top|n2l_dcache_tq:gen_data_tq.u_rv_dcache_tq|n2l_dcache_tq_entry:gen_tq_entries[5].u_rv_dcache_tq_entry|state_Q1H[0]",
+      "to": "n2l_soc:u_n2l_soc|n2l_uart16550:u_rv_uart16550|uart_irq",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "data_delay": 35.289,
+      "levels": 42
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "slack": 25.315,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|pix_rst_sync_Q2H",
+      "to": "VGA_VS",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "data_delay": 10.279,
+      "levels": 1
+     },
+     {
+      "clock": "vga_dac_clk",
+      "slack": 7.216,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|n2a_sdp_ram_dc:g_lane[0].u_pix|altsyncram:u_ram|altsyncram_vpu1:auto_generated|ram_block1a0~portb_address_reg0",
+      "to": "VGA_G[4]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "to_clock": "vga_dac_clk",
+      "data_delay": 13.981,
+      "levels": 6
+     },
+     {
+      "clock": "sdram_clk",
+      "slack": 7.401,
+      "from": "n2l_soc:u_n2l_soc|n2l_warm_reset:u_n2l_warm_reset|phase_q.PHASE_SAFE_WAIT",
+      "to": "DRAM_CAS_N",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "to_clock": "sdram_clk",
+      "data_delay": 9.778,
+      "levels": 5
+     },
+     {
+      "clock": "jtag_tck",
+      "slack": 26.651,
+      "from": "sld_hub:auto_hub|alt_sld_fab_with_jtag_input:\\instrumentation_fabric_with_node_gen:fabric_gen_new_way:with_jtag_input_gen:instrumentation_fabric|alt_sld_fab:instrumentation_fabric|alt_sld_fab_alt_sld_fab:alt_sld_fab|alt_sld_fab_alt_sld_fab_sldfabric:sldfabric|sld_jtag_hub:\\jtag_hub_gen:real_sld_jtag_hub|tdo",
+      "to": "altera_reserved_tdo",
+      "from_clock": "jtag_tck",
+      "to_clock": "jtag_tck",
+      "data_delay": 8.891,
+      "levels": 1
+     }
+    ],
+    "health": {
+     "success": true,
+     "errors": 0,
+     "warnings": 180,
+     "critical_warnings": 0,
+     "compile_s": 2308,
+     "host": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 4
+     },
+     "unconstrained": {
+      "Illegal Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Port Paths": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Port Paths": {
+       "setup": 0,
+       "hold": 0
+      }
+     }
+    }
    }
   },
   {
@@ -7927,6 +9010,367 @@
     "file": "2026-10-07-pr0360.json",
     "fast_ipc": 0.5253,
     "board_fps": 2.539
+   },
+   "fpga": {
+    "measured": "549e48a76b68ab4e793ee8a7e84ea80d79500228",
+    "board": "de2_115",
+    "device": "EP4CE115F29C7",
+    "version": "25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
+    "fit_status": "Successful",
+    "utilization": {
+     "le": {
+      "used": 63717,
+      "total": 114480,
+      "pct": 55.7
+     },
+     "registers": {
+      "used": 28833,
+      "total": 114480,
+      "pct": 25.2
+     },
+     "memory_bits": {
+      "used": 1526784,
+      "total": 3981312,
+      "pct": 38.3
+     },
+     "multipliers": {
+      "used": 8,
+      "total": 532,
+      "pct": 1.5
+     },
+     "plls": {
+      "used": 1,
+      "total": 4,
+      "pct": 25.0
+     },
+     "pins": {
+      "used": 176,
+      "total": 529,
+      "pct": 33.3
+     },
+     "m9k": {
+      "used": 190,
+      "total": 432,
+      "pct": 44.0
+     }
+    },
+    "timing": {
+     "corners": {
+      "slow_1200mv_85c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 4.096,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 7.161,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 8.616,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.129,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 25.924,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 29.629,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.289,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.391,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.409,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.429,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 19.907,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 21.973,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 20.77,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 27.85,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 96.42,
+        "clk_50": 1148.11
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 20.77,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 27.85,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 96.42,
+        "clk_50": 250.0
+       }
+      },
+      "slow_1200mv_0c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 6.882,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 8.062,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 9.542,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.216,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 27.047,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 30.66,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.302,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.349,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.367,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.395,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 19.687,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 21.451,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 21.78,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 30.2,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 107.07,
+        "clk_50": 1275.51
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 21.78,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 30.2,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 107.07,
+        "clk_50": 250.0
+       }
+      },
+      "fast_1200mv_0c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 9.444,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 12.157,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 14.096,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.573,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 32.2,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 34.357,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.109,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.181,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.188,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": {
+         "slack": 0.189,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 18.881,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 20.082,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {},
+       "restricted_fmax_mhz": {}
+      }
+     },
+     "worst": {
+      "by_corner": {
+       "slow_1200mv_85c": {
+        "setup": 4.096,
+        "setup_tns": 0.0,
+        "hold": 0.289,
+        "hold_tns": 0.0
+       },
+       "slow_1200mv_0c": {
+        "setup": 6.882,
+        "setup_tns": 0.0,
+        "hold": 0.302,
+        "hold_tns": 0.0
+       },
+       "fast_1200mv_0c": {
+        "setup": 9.444,
+        "setup_tns": 0.0,
+        "hold": 0.109,
+        "hold_tns": 0.0
+       }
+      },
+      "setup_ns": 4.096,
+      "hold_ns": 0.109,
+      "min_ns": 0.109
+     }
+    },
+    "worst_paths": [
+     {
+      "clock": "clk_50",
+      "slack": 19.129,
+      "from": "n2l_reset_sync:u_n2l_reset_sync_ref|reset_meta",
+      "to": "n2l_reset_sync:u_n2l_reset_sync_ref|rst",
+      "from_clock": "clk_50",
+      "to_clock": "clk_50",
+      "data_delay": 0.788,
+      "levels": 1
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "slack": 4.096,
+      "from": "n2l_soc:u_n2l_soc|n2l_dcache:u_rv_dcache|n2l_cache_top:u_rv_cache_top|n2l_cache_pipe_wrap:u_rv_cache_pipe_wrap|n2l_cache_pipe:u_rv_cache_pipe|pre_cache_pipe_lu_Q3H.data_array_address[1]",
+      "to": "n2l_soc:u_n2l_soc|n2l_icache:u_rv_icache|n2l_cache_top:u_rv_cache_top|n2l_icache_tq:gen_fetch_tq.u_rv_icache_tq|gen_tq_state[1].cl_address_Q1H[0]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "data_delay": 35.377,
+      "levels": 36
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "slack": 29.629,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|pix_rst_sync_Q2H",
+      "to": "VGA_VS",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "data_delay": 5.989,
+      "levels": 1
+     },
+     {
+      "clock": "vga_dac_clk",
+      "slack": 8.616,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|n2a_sdp_ram_dc:g_lane[1].u_pix|altsyncram:u_ram|altsyncram_vpu1:auto_generated|ram_block1a0~portb_address_reg0",
+      "to": "VGA_G[2]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]",
+      "to_clock": "vga_dac_clk",
+      "data_delay": 12.604,
+      "levels": 6
+     },
+     {
+      "clock": "sdram_clk",
+      "slack": 7.161,
+      "from": "n2l_soc:u_n2l_soc|n2l_warm_reset:u_n2l_warm_reset|reset_commit_q",
+      "to": "DRAM_CAS_N",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "to_clock": "sdram_clk",
+      "data_delay": 10.409,
+      "levels": 5
+     },
+     {
+      "clock": "jtag_tck",
+      "slack": 25.924,
+      "from": "sld_hub:auto_hub|alt_sld_fab_with_jtag_input:\\instrumentation_fabric_with_node_gen:fabric_gen_new_way:with_jtag_input_gen:instrumentation_fabric|alt_sld_fab:instrumentation_fabric|alt_sld_fab_alt_sld_fab:alt_sld_fab|alt_sld_fab_alt_sld_fab_sldfabric:sldfabric|sld_jtag_hub:\\jtag_hub_gen:real_sld_jtag_hub|tdo",
+      "to": "altera_reserved_tdo",
+      "from_clock": "jtag_tck",
+      "to_clock": "jtag_tck",
+      "data_delay": 9.541,
+      "levels": 1
+     }
+    ],
+    "health": {
+     "success": true,
+     "errors": 0,
+     "warnings": 179,
+     "critical_warnings": 0,
+     "compile_s": 2346,
+     "host": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 4
+     },
+     "unconstrained": {
+      "Illegal Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Port Paths": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Port Paths": {
+       "setup": 0,
+       "hold": 0
+      }
+     }
+    }
    }
   },
   {
@@ -7991,6 +9435,405 @@
     "file": "2026-10-08-pr0367.json",
     "fast_ipc": 0.5596,
     "board_fps": 2.551
+   },
+   "fpga": {
+    "measured": "2c4606dc2d3ccc39e4ea9bb130193d1dbd09783d",
+    "board": "de2_115",
+    "device": "EP4CE115F29C7",
+    "version": "25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
+    "fit_status": "Successful",
+    "utilization": {
+     "le": {
+      "used": 63890,
+      "total": 114480,
+      "pct": 55.8
+     },
+     "registers": {
+      "used": 29347,
+      "total": 114480,
+      "pct": 25.6
+     },
+     "memory_bits": {
+      "used": 1526784,
+      "total": 3981312,
+      "pct": 38.3
+     },
+     "multipliers": {
+      "used": 8,
+      "total": 532,
+      "pct": 1.5
+     },
+     "plls": {
+      "used": 1,
+      "total": 4,
+      "pct": 25.0
+     },
+     "pins": {
+      "used": 176,
+      "total": 529,
+      "pct": 33.3
+     },
+     "m9k": {
+      "used": 190,
+      "total": 432,
+      "pct": 44.0
+     }
+    },
+    "timing": {
+     "corners": {
+      "slow_1200mv_85c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 0.398,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 1.588,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 3.18,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 8.223,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.125,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 22.915,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 29.541,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.307,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.387,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 0.401,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 0.409,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.429,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 3.054,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 19.355,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 18.46,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 27.16,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": 95.61,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": 104.49,
+        "clk_50": 1142.86
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 18.46,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 27.16,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": 95.61,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": 104.49,
+        "clk_50": 250.0
+       }
+      },
+      "slow_1200mv_0c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 1.232,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 1.952,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 6.246,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 9.186,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.215,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 24.314,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 30.574,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.316,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.338,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 0.353,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 0.366,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.398,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 2.787,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 19.178,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 19.47,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 29.63,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": 106.09,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": 114.09,
+        "clk_50": 1273.89
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 19.47,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 29.63,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": 106.09,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": 114.09,
+        "clk_50": 250.0
+       }
+      },
+      "fast_1200mv_0c": {
+       "setup": {
+        "sdram_clk": {
+         "slack": 2.859,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 2.889,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 13.97,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.57,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 21.478,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 30.58,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 34.267,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.111,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.175,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 0.18,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 0.188,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.19,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 2.154,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 18.603,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {},
+       "restricted_fmax_mhz": {}
+      }
+     },
+     "worst": {
+      "by_corner": {
+       "slow_1200mv_85c": {
+        "setup": 0.398,
+        "setup_tns": 0.0,
+        "hold": 0.307,
+        "hold_tns": 0.0
+       },
+       "slow_1200mv_0c": {
+        "setup": 1.232,
+        "setup_tns": 0.0,
+        "hold": 0.316,
+        "hold_tns": 0.0
+       },
+       "fast_1200mv_0c": {
+        "setup": 2.859,
+        "setup_tns": 0.0,
+        "hold": 0.111,
+        "hold_tns": 0.0
+       }
+      },
+      "setup_ns": 0.398,
+      "hold_ns": 0.111,
+      "min_ns": 0.111
+     }
+    },
+    "worst_paths": [
+     {
+      "clock": "clk_50",
+      "slack": 19.125,
+      "from": "n2l_reset_sync:u_n2l_reset_sync_ref|reset_meta",
+      "to": "n2l_reset_sync:u_n2l_reset_sync_ref|rst",
+      "from_clock": "clk_50",
+      "to_clock": "clk_50",
+      "data_delay": 0.791,
+      "levels": 1
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "slack": 3.18,
+      "from": "n2l_soc:u_n2l_soc|n2l_dcache:u_rv_dcache|n2l_cache_top:u_rv_cache_top|n2l_dcache_tq:gen_data_tq.u_rv_dcache_tq|n2l_dcache_tq_entry:gen_tq_entries[4].u_rv_dcache_tq_entry|state_Q1H[0]",
+      "to": "n2l_soc:u_n2l_soc|n2l_hostwin:u_n2l_hostwin|mbx_rd_word_Q104H[12]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "data_delay": 36.81,
+      "levels": 46
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]",
+      "slack": 0.398,
+      "from": "n2l_reset_sync:u_n2l_reset_sync_soc|rst",
+      "to": "n2l_soc:u_n2l_soc|n2l_sdram_ctrl:u_n2l_sdram_ctrl|pins_q.data[20]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]",
+      "data_delay": 9.225,
+      "levels": 7
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]",
+      "slack": 29.541,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|pix_rst_sync_Q2H",
+      "to": "VGA_VS",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]",
+      "data_delay": 6.072,
+      "levels": 1
+     },
+     {
+      "clock": "vga_dac_clk",
+      "slack": 8.223,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|n2a_sdp_ram_dc:g_lane[1].u_pix|altsyncram:u_ram|altsyncram_vpu1:auto_generated|ram_block1a0~portb_address_reg0",
+      "to": "VGA_G[2]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]",
+      "to_clock": "vga_dac_clk",
+      "data_delay": 12.991,
+      "levels": 6
+     },
+     {
+      "clock": "sdram_clk",
+      "slack": 1.588,
+      "from": "n2l_soc:u_n2l_soc|n2l_sdram_ctrl:u_n2l_sdram_ctrl|pins_q.data[10]",
+      "to": "DRAM_DQ[10]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]",
+      "to_clock": "sdram_clk",
+      "data_delay": 3.094,
+      "levels": 0
+     },
+     {
+      "clock": "jtag_tck",
+      "slack": 22.915,
+      "from": "sld_hub:auto_hub|alt_sld_fab_with_jtag_input:\\instrumentation_fabric_with_node_gen:fabric_gen_new_way:with_jtag_input_gen:instrumentation_fabric|alt_sld_fab:instrumentation_fabric|alt_sld_fab_alt_sld_fab:alt_sld_fab|alt_sld_fab_alt_sld_fab_sldfabric:sldfabric|sld_jtag_hub:\\jtag_hub_gen:real_sld_jtag_hub|tdo",
+      "to": "altera_reserved_tdo",
+      "from_clock": "jtag_tck",
+      "to_clock": "jtag_tck",
+      "data_delay": 10.853,
+      "levels": 1
+     }
+    ],
+    "health": {
+     "success": true,
+     "errors": 0,
+     "warnings": 178,
+     "critical_warnings": 0,
+     "compile_s": 2328,
+     "host": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 4
+     },
+     "unconstrained": {
+      "Illegal Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Port Paths": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Port Paths": {
+       "setup": 0,
+       "hold": 0
+      }
+     }
+    }
    }
   },
   {
@@ -8055,6 +9898,405 @@
     "file": "2026-10-08-pr0384.json",
     "fast_ipc": 0.5694,
     "board_fps": 2.624
+   },
+   "fpga": {
+    "measured": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+    "board": "de2_115",
+    "device": "EP4CE115F29C7",
+    "version": "25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
+    "fit_status": "Successful",
+    "utilization": {
+     "le": {
+      "used": 67507,
+      "total": 114480,
+      "pct": 59.0
+     },
+     "registers": {
+      "used": 30370,
+      "total": 114480,
+      "pct": 26.5
+     },
+     "memory_bits": {
+      "used": 1526784,
+      "total": 3981312,
+      "pct": 38.3
+     },
+     "multipliers": {
+      "used": 8,
+      "total": 532,
+      "pct": 1.5
+     },
+     "plls": {
+      "used": 1,
+      "total": 4,
+      "pct": 25.0
+     },
+     "pins": {
+      "used": 176,
+      "total": 529,
+      "pct": 33.3
+     },
+     "m9k": {
+      "used": 190,
+      "total": 432,
+      "pct": 44.0
+     }
+    },
+    "timing": {
+     "corners": {
+      "slow_1200mv_85c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 0.725,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 1.588,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 3.544,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 6.399,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.129,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 22.343,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 28.777,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.188,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 0.402,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.405,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.428,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 0.428,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 3.054,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 20.551,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 18.08,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 27.43,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": 89.1,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": 107.82,
+        "clk_50": 1148.11
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 18.08,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 27.43,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": 89.1,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": 107.82,
+        "clk_50": 250.0
+       }
+      },
+      "slow_1200mv_0c": {
+       "setup": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 1.534,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 1.952,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 6.764,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 7.52,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.217,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 23.801,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 29.969,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.177,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.353,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 0.354,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.396,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 0.396,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 2.788,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 20.256,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {
+        "jtag_tck": 19.08,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 30.09,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": 99.69,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": 118.12,
+        "clk_50": 1277.14
+       },
+       "restricted_fmax_mhz": {
+        "jtag_tck": 19.08,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 30.09,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": 99.69,
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": 118.12,
+        "clk_50": 250.0
+       }
+      },
+      "fast_1200mv_0c": {
+       "setup": {
+        "sdram_clk": {
+         "slack": 2.859,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 2.889,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 12.795,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 19.572,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 21.836,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 30.162,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 33.838,
+         "tns": 0.0
+        }
+       },
+       "hold": {
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": {
+         "slack": 0.066,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": {
+         "slack": 0.181,
+         "tns": 0.0
+        },
+        "jtag_tck": {
+         "slack": 0.182,
+         "tns": 0.0
+        },
+        "clk_50": {
+         "slack": 0.188,
+         "tns": 0.0
+        },
+        "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": {
+         "slack": 0.188,
+         "tns": 0.0
+        },
+        "sdram_clk": {
+         "slack": 2.154,
+         "tns": 0.0
+        },
+        "vga_dac_clk": {
+         "slack": 19.169,
+         "tns": 0.0
+        }
+       },
+       "fmax_mhz": {},
+       "restricted_fmax_mhz": {}
+      }
+     },
+     "worst": {
+      "by_corner": {
+       "slow_1200mv_85c": {
+        "setup": 0.725,
+        "setup_tns": 0.0,
+        "hold": 0.188,
+        "hold_tns": 0.0
+       },
+       "slow_1200mv_0c": {
+        "setup": 1.534,
+        "setup_tns": 0.0,
+        "hold": 0.177,
+        "hold_tns": 0.0
+       },
+       "fast_1200mv_0c": {
+        "setup": 2.859,
+        "setup_tns": 0.0,
+        "hold": 0.066,
+        "hold_tns": 0.0
+       }
+      },
+      "setup_ns": 0.725,
+      "hold_ns": 0.066,
+      "min_ns": 0.066
+     }
+    },
+    "worst_paths": [
+     {
+      "clock": "clk_50",
+      "slack": 19.129,
+      "from": "n2l_reset_sync:u_n2l_reset_sync_ref|reset_meta",
+      "to": "n2l_reset_sync:u_n2l_reset_sync_ref|rst",
+      "from_clock": "clk_50",
+      "to_clock": "clk_50",
+      "data_delay": 0.788,
+      "levels": 1
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "slack": 3.544,
+      "from": "n2l_soc:u_n2l_soc|n2l_dcache:u_rv_dcache|n2l_cache_top:u_rv_cache_top|n2l_dcache_tq:gen_data_tq.u_rv_dcache_tq|n2l_dcache_tq_entry:gen_tq_entries[5].u_rv_dcache_tq_entry|state_Q1H[1]",
+      "to": "n2l_soc:u_n2l_soc|n2l_uart16550:u_rv_uart16550|uart_irq",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]",
+      "data_delay": 35.926,
+      "levels": 40
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]",
+      "slack": 0.725,
+      "from": "n2l_soc:u_n2l_soc|n2l_sdram_ctrl:u_n2l_sdram_ctrl|state_Q1H.count[12]",
+      "to": "n2l_soc:u_n2l_soc|n2l_sdram_ctrl:u_n2l_sdram_ctrl|pins_q.data[7]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]",
+      "data_delay": 9.047,
+      "levels": 10
+     },
+     {
+      "clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]",
+      "slack": 28.777,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|pix_rst_sync_Q2H",
+      "to": "VGA_HS",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]",
+      "to_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]",
+      "data_delay": 6.818,
+      "levels": 1
+     },
+     {
+      "clock": "vga_dac_clk",
+      "slack": 6.399,
+      "from": "n2l_soc:u_n2l_soc|n2l_vga:u_n2l_vga|n2l_vga_ram:u_n2l_vga_ram_font|n2a_sdp_ram_dc:g_lane[1].u_pix|altsyncram:u_ram|altsyncram_vpu1:auto_generated|ram_block1a0~portb_address_reg0",
+      "to": "VGA_G[7]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]",
+      "to_clock": "vga_dac_clk",
+      "data_delay": 14.795,
+      "levels": 6
+     },
+     {
+      "clock": "sdram_clk",
+      "slack": 1.588,
+      "from": "n2l_soc:u_n2l_soc|n2l_sdram_ctrl:u_n2l_sdram_ctrl|pins_q.data[10]",
+      "to": "DRAM_DQ[10]",
+      "from_clock": "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]",
+      "to_clock": "sdram_clk",
+      "data_delay": 3.094,
+      "levels": 0
+     },
+     {
+      "clock": "jtag_tck",
+      "slack": 22.343,
+      "from": "sld_hub:auto_hub|alt_sld_fab_with_jtag_input:\\instrumentation_fabric_with_node_gen:fabric_gen_new_way:with_jtag_input_gen:instrumentation_fabric|alt_sld_fab:instrumentation_fabric|alt_sld_fab_alt_sld_fab:alt_sld_fab|alt_sld_fab_alt_sld_fab_sldfabric:sldfabric|sld_jtag_hub:\\jtag_hub_gen:real_sld_jtag_hub|tdo",
+      "to": "altera_reserved_tdo",
+      "from_clock": "jtag_tck",
+      "to_clock": "jtag_tck",
+      "data_delay": 12.031,
+      "levels": 1
+     }
+    ],
+    "health": {
+     "success": true,
+     "errors": 0,
+     "warnings": 179,
+     "critical_warnings": 0,
+     "compile_s": 2568,
+     "host": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 4
+     },
+     "unconstrained": {
+      "Illegal Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Clocks": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Input Port Paths": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Ports": {
+       "setup": 0,
+       "hold": 0
+      },
+      "Unconstrained Output Port Paths": {
+       "setup": 0,
+       "hold": 0
+      }
+     }
+    }
    }
   }
  ]
