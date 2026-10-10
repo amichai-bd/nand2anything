@@ -140,6 +140,14 @@ failure or an unconfirmed release exits 1 and is recorded.
 `tests/test_n2l_headless.py` checks both paths with fake sessions and
 transports.
 
+The [VGA readout recorder](../n2l-capture/SPEC.md#live-readout-recording)
+(`n2l_vga_record session`) uses the same guard, DMA plan and Session, with
+`observe_boot=False` (below). It is
+the only caller that claims the bridge before a checked prompt: its explicit
+boot phase admits only a `boot-pending` Session at 2 Mbaud directly after its
+own DMA load. The console's bridge admission is unchanged: it still requires
+checked Linux, or an approved foreground Run with verified bridge presence.
+
 ## Once-only warm-reset consumer
 
 The once-only reset interface provides `Session.warm_reset` and TUI
@@ -462,6 +470,12 @@ seconds after release. Until it returns, Sync and every other wire operation
 are refused as busy and nothing is queued; the operator starts Sync again
 after `dma-load` returns. Bytes read by `listen` in `boot-pending` go to the
 raw log but are not added to the boot transcript.
+The [VGA readout recorder](../n2l-capture/SPEC.md#live-readout-recording)
+alone calls `dma_load(..., observe_boot=False)`. That call returns directly
+after CPU release with `boot_bytes` 0, `boot_prompt` null, no
+`dma-boot-drain` event and an empty transcript, still `boot-pending`. The
+recorder's boot phase then reads the boot log as it arrives and adds it to
+the same transcript. The console and headless paths keep the drain.
 
 Explicit Sync from `boot-pending` resumes from the kept transcript. Within a
 new 120-second window it requires the line-start prompt, in the transcript or

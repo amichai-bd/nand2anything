@@ -1,6 +1,75 @@
-# Linux on the DE10-Lite
+# Linux on the DE2-115
 
-## Current character/font-memory captures
+## Live VGA text readouts on the DE2-115
+
+![Linux booting on the DE2-115: VGA text memory read out live from the moment the Linux console takes over to the shell prompt](de2-115-boot.gif)
+
+**Boot, real time.** The DE2-115 runs main `c9c2fa59` SOF `e79cf4d0…3946f9f` and
+Linux 6.12.109. The recording starts 1.0 s after CPU release, while OpenSBI is
+still running, and ends after the prompt. The first frame is the screen just
+before the Linux VGA console takes over; the console then redraws the kernel log
+and the boot continues to the `#` prompt. The loop has 16 distinct screens from
+514 readouts. Delays are the real intervals between the readouts that saw each
+screen change, and the final screen is held 3 s.
+
+![The donut demo on the DE2-115, read out live from VGA text memory](de2-115-donut.gif)
+
+**Donut, real time.** `donut 150 33` from current main's
+[`donut.c`](../../../src/nand2linux/sw/demos/donut.c), staged and started from
+the Linux shell. It renders about 2.6 frames per second on the 25 MHz CPU, as its
+own HUD reports (wall about 382 ms per frame). The loop has 501 frames from 2236
+readouts over 60 s, at real intervals. Some frames catch the demo halfway through
+a redraw. That is the actual memory state at that moment.
+
+How they were made: the
+[readout recorder](../../tools/n2l-capture/SPEC.md#live-readout-recording) read
+the 2400 character cells with the hardware bridge's FRAME readout over the
+2 Mbaud console UART while Linux kept running, one readout at least every 30 ms.
+None was lost (0 lost readouts, 0 resync bytes). The bridge cannot read the font
+RAM or the color register. The frames are therefore drawn with the kernel
+VGA8x16 font and color `0x70` that the Linux driver loads. After the boot, the
+board's font RAM (all 4096 bytes, hashed on the guest in four quarters) and its
+CTRL/COLOR registers were read back and match that assumption. Each readout takes
+about 14 ms and reads memory in address order. It is not an atomic raster
+capture, a measured refresh rate or a photograph, and the palette is the exact
+digital IRGB mapping.
+
+The readout does not disturb the boot. Two recorded boots and two unrecorded
+boots reach the prompt 4.008 to 4.023 s after CPU release. Kernel printk times
+match within 3 ms (`Run /init` at 2.3466 s unrecorded and 2.3491 s recorded).
+The recorded console transcript matches an unrecorded boot line for line, with
+timestamps removed. The one exception is the VGA STATUS value the driver prints
+at probe, which also varies between two recorded boots.
+
+| Monitor (DV20 USB webcam, unchanged) | Readout at that moment |
+|---|---|
+| ![Webcam photograph of the DE2-115 VGA monitor at the end of the boot](de2-115-webcam-boot.jpg) | Boot readout 270: the kernel log ending in `# [ 5.846314] random: crng init done` and the block cursor. The 160 readouts around it are identical. |
+| ![Webcam photograph of the DE2-115 VGA monitor after the donut finished](de2-115-webcam-donut.jpg) | Donut readout 1992: the last torus frame, `avg ms: wall 382.5 render 304.4 output 35.8`, and the prompt. The 160 readouts around it are identical. |
+
+The two photographs are dim and oblique. They show the same line layout, wraps,
+HUD and prompt as the readouts.
+
+[Manifest](de2-115-vga-manifest.json): source revision, SOF, Linux image and
+donut hashes, capture UTC times, readout counts, the font and color check, the
+timing comparison and the media hashes.
+[Linux font source and GPL notice](LINUX-FONT-NOTICE.md).
+
+To reproduce on a freshly programmed DE2-115 waiting in its loader:
+
+```bash
+python3 -m src.nand2linux.tools.n2l_vga_record session --firmware fw_jump.bin \
+    --kernel Image --dtb nand2linux_2m.dtb --program donut --arguments '150 33' \
+    --interval 0.03 --yes
+python3 -m src.nand2linux.tools.n2l_vga_record render workdir/vga-record/<run>/boot.jsonl --out boot.gif
+python3 -m src.nand2linux.tools.n2l_vga_record render workdir/vga-record/<run>/run.jsonl --out donut.gif
+```
+
+## Earlier DE10-Lite media
+
+The rest of this page is historical evidence from the earlier DE10-Lite
+deployment. It is kept unchanged.
+
+### DE10-Lite character/font-memory captures
 
 ![Linux sequential memory-derived digital reconstruction](linux-vga-text.png)
 
@@ -33,7 +102,7 @@ prove atomic raster sampling or physical refresh behavior and does not establish
 host throughput/input acceptance. Failed capture attempts and wrapper results
 remain failures; separate actual artifact and receipt reviews qualify these captures.
 
-## Webcam and UART evidence
+### Webcam and UART evidence
 
 The following evidence concerns a separate deployment, not image003.
 Destination-built nand2linux booted Linux6.12.109 on the real DE10-Lite with the
@@ -41,7 +110,7 @@ cached CPU/MMU/TLB/SDRAM/VGA composition. The requested filesystem command
 sequence was demonstrated over UART. These images do not supply ASCII
 text-memory evidence; the captures above supply that separate result.
 
-## Webcam photograph
+### Webcam photograph
 
 ![Actual Linux VGA monitor, one webcam still](linux-vga-camera-004.png)
 
@@ -52,7 +121,7 @@ are unchanged: no crop, enhancement or reconstruction. It is qualitative
 physical-display evidence, not an atomic text-memory or framebuffer capture.
 Root inspected privacy and legibility before approving promotion.
 
-## UART replay
+### UART replay
 
 ![UART transcript replay, time compressed, not VGA recording](nand2linux-uart-replay.gif)
 
@@ -70,7 +139,7 @@ Mono12px were used with Pillow10.2.0. Independent review verified every decoded
 GIF frame against its retained source PNG and reproduced the exact GIF bytes.
 This promotion copies the reviewed GIF; it does not regenerate it.
 
-## Demonstrated commands and preserved failures
+### Demonstrated commands and preserved failures
 
 | Command | Retained observation |
 |---|---|
@@ -92,7 +161,7 @@ audits establish the command effects/statuses without altering those results.
 Console004 passed only the final fresh directory check and clean close
 (5.3696s,78TX/156RX bytes). No single all-PASS run is claimed.
 
-## Source and artifact provenance
+### Source and artifact provenance
 
 [Sanitized provenance](provenance.json) contains full hashes, retained-run
 identities, frame source byte ranges and review pins. No raw UART logs or local
@@ -116,7 +185,7 @@ collection exited0; independent review found all1764 requested paths positive
 (minimum0.139ns), with the documented CDC/electrical/board-interface limits.
 Do not relabel that wrapper failure or infer exhaustive cache/TLB coverage.
 
-## Scope and notices
+### Scope and notices
 
 Text001 returned status1/no data; text002 timed out at60s with target state
 unknown. Neither supplies a valid grid; the character/font-memory captures above
@@ -128,5 +197,5 @@ The replay uses [DejaVu/Bitstream Vera notices](DEJAVU-NOTICE.txt), with exact
 font/license pins in provenance. No font binary or donor source is bundled with
 these media. Donor-code provenance is owned by the
 [Linux source provenance](../../../src/nand2linux/cfg/provenance.json).
-The [media policy](../../bkm/bkm_devops.md#output-and-evidence) permits only these
-two reviewed Linux assets and their sanitized provenance/notices.
+The [media policy](../../bkm/bkm_devops.md#output-and-evidence) names every
+Linux asset on this page and its sanitized provenance and notices.

@@ -34,20 +34,27 @@ Three coherent UART framebuffer snapshots from the **DE10-Lite, September 18,
 2026**. The loop uses 1000 ms editorial samples; capture pauses execution.
 It is hardware memory readback, not a photograph or measured real-time FPS.
 
-### Linux · physical character/font-memory readback
+### Linux · DE2-115 boot and donut, read live from VGA memory
 
-<a href="wiki/showcase/nand2linux/README.md"><img src="wiki/showcase/nand2linux/linux-vga-text-sampled.gif" width="640" alt="Two sampled Linux console screens reconstructed from actual DE10-Lite character and font memory, including a root directory listing"></a>
+<a href="wiki/showcase/nand2linux/README.md"><img src="wiki/showcase/nand2linux/de2-115-boot.gif" width="640" alt="Linux 6.12 booting on the DE2-115: the VGA text console takes over, the kernel log scrolls and the shell prompt appears, read live from VGA text memory"></a>
 
-[Static PNG](wiki/showcase/nand2linux/linux-vga-text.png) ·
-[Capture evidence and recipe](wiki/showcase/nand2linux/README.md) ·
-[Recorded build](wiki/showcase/nand2linux/linux-vga-text-provenance.json) ·
+<a href="wiki/showcase/nand2linux/README.md"><img src="wiki/showcase/nand2linux/de2-115-donut.gif" width="640" alt="The donut demo spinning an ASCII torus on the DE2-115 Linux VGA console, read live from VGA text memory"></a>
+
+[Capture method and evidence](wiki/showcase/nand2linux/README.md#live-vga-text-readouts-on-the-de2-115) ·
+[Manifest](wiki/showcase/nand2linux/de2-115-vga-manifest.json) ·
+[Webcam check](wiki/showcase/nand2linux/de2-115-webcam-donut.jpg) ·
 [Linux font notice](wiki/showcase/nand2linux/LINUX-FONT-NOTICE.md)
 
-Two historical **DE10-Lite** samples use the actual captured glyphs and controls:
-sequential memory-derived digital reconstruction, **not an atomic raster or
-photograph**. The loop uses 1000 ms editorial samples, not measured FPS.
-These are recorded-build captures; Linux's current supported board is
-[DE2-115](wiki/project/architecture.md#nand2linux-board).
+Linux booting from just before the VGA console takes over to the shell prompt,
+then the donut demo. Both play in **real time** and were captured on the
+**DE2-115, October 10, 2026**, from main `c9c2fa59`. The host read the 80x30
+character memory through the hardware UART bridge while Linux kept running, at
+most one readout every 30 ms, and no readout was lost. The frames use the
+kernel font and color, which were checked against the board's font RAM and
+registers. Recording leaves the boot unchanged: prompt and kernel times match
+unrecorded boots. Each readout is a sequential memory read, **not an atomic
+raster or a photograph**. Earlier DE10-Lite captures remain on the
+[Linux showcase page](wiki/showcase/nand2linux/README.md#earlier-de10-lite-media).
 
 ### Tetris · emulator screen-memory simulation
 
@@ -138,7 +145,7 @@ every gate to be built literally from NAND primitives.
 | [nand2tetris](src/nand2tetris/README.md) | Hack CPU/computer, Python Jack compiler → VM translator → assembler, minimal Jack OS, and Tetris. | Emulator and RTL simulation coverage; a revision-qualified [DE2-115 physical Tetris run](wiki/src/nand2tetris/fpga/DE2-115.md). Physical keyboard input remains unproven. | DE2-115 |
 | [nand2mario](src/nand2mario/README.md) | Game Boy-compatible LR35902 CPU, cartridge banking, PPU, DMA, timer, joypad, silent APU (full register behaviour, no audio output), SDRAM, and VGA. Not RISC-V. | Composed gameplay demonstrated in Verilator RTL simulation (SML, pinned games); physical-board acceptance not established. | DE10-Lite (DE2-115 pending [#397](https://github.com/amichai-bd/nand2anything/pull/397)) |
 | [nand2doom](src/nand2doom/README.md) | Cached RV32IM machine-mode platform, SDRAM, indexed framebuffer/VGA, and bare-metal Doom. No MMU or Linux. | Integrated simulation and [physical display evidence](wiki/showcase/doom/README.md) for recorded builds, not a blanket current-head hardware or performance claim. | DE10-Lite |
-| [nand2linux](src/nand2linux/README.md) | RV32IMA CPU with M/S/U privilege, Sv32 MMU, I/D TLBs and caches, SDRAM, OpenSBI, and Linux. | Recorded [physical Linux boot and console captures](wiki/showcase/nand2linux/README.md). Those captures are from the earlier DE10-Lite deployment; the [current supported board is DE2-115 only](wiki/project/architecture.md#nand2linux-board). Boot does not prove every peripheral or physical keyboard input. | DE2-115 |
+| [nand2linux](src/nand2linux/README.md) | RV32IMA CPU with M/S/U privilege, Sv32 MMU, I/D TLBs and caches, SDRAM, OpenSBI, and Linux. | [Real-time DE2-115 boot and donut captures](wiki/showcase/nand2linux/README.md#live-vga-text-readouts-on-the-de2-115) read live from VGA text memory, plus earlier DE10-Lite captures; the [current supported board is DE2-115 only](wiki/project/architecture.md#nand2linux-board). Boot does not prove every peripheral or physical keyboard input. | DE2-115 |
 | [nand2fabric](wiki/src/nand2fabric/README.md) | Multiple RISC-V processors communicating through a router mesh. | Architectural destination only: no implemented mesh or distributed-computation result is claimed. | none (architectural) |
 
 The [canonical architecture overview](wiki/project/architecture.md) owns the
