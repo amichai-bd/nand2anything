@@ -5774,6 +5774,25 @@
         "profile": "n2m-python313-cocotb210-verilator5052-gcc142-grokbox-v1",
         "cache": "clean"
       }
+    },
+    "registry:n2m_system_ppu_trace:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.mooneye",
+        "trace-smoke",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 900,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/tools/mooneye.py"
+      ],
+      "artifacts": [
+        "trace.jsonl"
+      ],
+      "level": "level1"
     }
   }
 }

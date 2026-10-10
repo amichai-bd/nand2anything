@@ -170,9 +170,35 @@ def smoke(output, lane=None):
     return 0 if (results['pass']['verdict'], results['fail']['verdict']) == ('PASS', 'FAIL') else 1
 
 
+TRACE_SMOKE_MODES = [(2, 0), (3, 84), (0, 256)]  # (STAT mode, dot) on line 0 with SCX 0
+
+
+def trace_smoke(output, lane=None):
+    """Run the PPU trace aid (n2m_system_ppu_trace) on a generated protocol
+    ROM for one pass of line 0 and check that it writes the STAT mode changes
+    of the fitted CPU-visible timing. Needs no download."""
+    output = generated(output)
+    rom = output / 'roms' / 'trace_smoke.gb'
+    rom.parent.mkdir(parents=True, exist_ok=True)
+    rom.write_bytes(protocol_rom((3, 5, 8, 13, 21, 34)))
+    trace = output / 'trace.jsonl'
+    env = dict(os.environ, N2M_SYSTEM_IMAGE=str(rom), N2M_TRACE_OUT=str(trace),
+               N2M_TRACE_LINES='0', N2M_TRACE_FRAMES='1')
+    status = subprocess.run([sys.executable, '-B', 'tools/build/build.py', '--workdir',
+                             str(Path(lane) if lane else output / 'lane0'), 'test', 'n2m_system_ppu_trace'],
+                            cwd=ROOT, env=env).returncode
+    if status or not trace.is_file():
+        print(f'error: trace simulation exit {status}', file=sys.stderr)
+        return 1
+    events = [json.loads(line) for line in trace.read_text().splitlines()]
+    modes = [(e['mode'], e['dot']) for e in events if 'mode' in e and e['ly'] == 0]
+    print(f'line 0 modes: {modes}', flush=True)
+    return 0 if modes == TRACE_SMOKE_MODES else 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('fetch', 'run', 'smoke'))
+    parser.add_argument('command', choices=('fetch', 'run', 'smoke', 'trace-smoke'))
     parser.add_argument('--roms', default='workdir/mooneye/roms', help='fetched ROM directory below workdir')
     parser.add_argument('--output', default='workdir/mooneye/run', help='run output below workdir')
     parser.add_argument('--jobs', type=int, default=2, choices=range(1, 5))
@@ -187,6 +213,8 @@ def main(argv=None):
             return fetch(args.roms, pins)
         if args.command == 'smoke':
             return smoke(args.output, args.workdir)
+        if args.command == 'trace-smoke':
+            return trace_smoke(args.output, args.workdir)
         return run(args.roms, args.output, pins, args.jobs, args.only, args.resume)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
         print(f'error: {error}', file=sys.stderr)

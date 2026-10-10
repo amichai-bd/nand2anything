@@ -1375,7 +1375,7 @@
     },
     "n2m_system_mooneye": {
       "kind": "cocotb",
-      "description": "One pinned Mooneye acceptance ROM (src/nand2mario/cfg/mooneye.json) on the unmodified system; the Mooneye LD B,B breakpoint registers from the retirement record give the verdict, run through src/nand2mario/tools/mooneye.py",
+      "description": "PPU timing trace aid (src/nand2mario/dv/conformance/test_ppu_trace.py): loads one ROM like the Mooneye harness and writes STAT mode, STAT interrupt and CPU retirement events with cycle, dot and LY to N2M_TRACE_OUT; checked by src/nand2mario/tools/mooneye.py trace-smoke",
       "top": "n2m_system",
       "sources": [
         "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",

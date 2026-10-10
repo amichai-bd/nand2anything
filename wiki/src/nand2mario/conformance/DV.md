@@ -16,7 +16,7 @@ Measure the unmodified `n2m_system` against the freely licensed [Mooneye Test Su
 
 ## PPU timing trace
 
-`n2m_system_ppu_trace` (`src/nand2mario/dv/conformance/test_ppu_trace.py`) is a debugging aid and belongs to no regression level. It loads one ROM like the harness, then writes one JSON line per CPU retirement, STAT mode change and STAT interrupt pulse, with the cycle, dot and LY, while LY is inside `N2M_TRACE_LINES`. The fitted CPU-visible PPU offsets in the [video HAS](../video/HAS.md#cpu-visible-timing) come from these traces. Run it with `N2M_SYSTEM_IMAGE=<rom> N2M_TRACE_OUT=workdir/<file>.jsonl N2M_TRACE_LINES=66,67 bin/build test n2m_system_ppu_trace`.
+`n2m_system_ppu_trace` (`src/nand2mario/dv/conformance/test_ppu_trace.py`) is a debugging aid. It loads one ROM like the harness, then writes one JSON line per CPU retirement, STAT mode change and STAT interrupt pulse, with the cycle, dot and LY, while LY is inside `N2M_TRACE_LINES`. The fitted CPU-visible PPU offsets in the [video HAS](../video/HAS.md#cpu-visible-timing) come from these traces. Run it with `N2M_SYSTEM_IMAGE=<rom> N2M_TRACE_OUT=workdir/<file>.jsonl N2M_TRACE_LINES=66,67 bin/build test n2m_system_ppu_trace`.
 - **ERROR:** the harness failed (image hash mismatch at run time, or the simulation exited without a result). `mooneye.py run` exits non-zero if any ROM is ERROR. FAIL and TIMEOUT exit 0.
 - `mooneye.py run [--jobs N<=4] [--resume] [--only GLOB]` uses one compiled model per lane. `N2M_SIM_LAUNCHER` optionally prefixes each simulation with a host slot wrapper. Per-ROM JSON goes to `<output>/results/`, logs to `<output>/logs/`, and the table to `<output>/summary.json` and `<output>/table.md`. The latest full table is posted on the harness PR (#462) and on #419.
 
@@ -24,4 +24,6 @@ Measure the unmodified `n2m_system` against the freely licensed [Mooneye Test Su
 
 - `python:src/nand2mario/tools/tests/test_mooneye.py` (pins, archive verification, verdict decoding, protocol ROM layout) is level0.
 - `registry:n2m_system_mooneye:test` runs `mooneye.py smoke`, not the suite. Smoke builds two protocol ROMs in Python that contain no Mooneye code: one loads the PASS registers, one loads the FAIL registers, and each stops at `LD B,B`. It runs both through the same harness and target and requires the PASS and FAIL verdicts back. That checks the image path, the breakpoint protocol and the result plumbing on the RTL, without a download. Its level is set from a box measurement.
+- `registry:n2m_system_ppu_trace:test` runs `mooneye.py trace-smoke`: the trace aid on a generated protocol ROM for one pass of line 0, which must report the STAT mode changes at dots 0, 84 and 256 (SCX 0). It keeps the aid working and pins the fitted mode-3 window. Its level is set from a box measurement.
+- `registry:n2m_system_mooneye_long:test` is the long-bound target used by `mooneye.py run` for `timer/div_write` and `hblank_ly_scx_timing`; it is tool-driven and tracked in #394.
 - The full suite is tool-driven (`mooneye.py run`) and is outside the default levels.

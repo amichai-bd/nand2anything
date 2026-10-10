@@ -123,8 +123,8 @@ default responder (`$FF`, writes ignored). `$FF46` is the
 | `$FF4A` | WY | stored | stored; window top line |
 | `$FF4B` | WX | stored | stored; window left pixel plus 7 |
 
-Reset value of every register is `$00` (a project choice: no boot ROM runs,
-so the program establishes its own values and the LCD starts off).
+Reset leaves the DMG post-boot values, since no boot ROM runs: LCDC `$91`
+(the LCD starts on), BGP `$FC`, and `$00` in every other register.
 
 ## CPU-visible timing
 
