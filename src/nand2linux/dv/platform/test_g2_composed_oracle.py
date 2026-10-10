@@ -91,6 +91,15 @@ class Composed(unittest.TestCase):
         bad=copy.deepcopy(rows)
         for row in bad:row['lookup_atomic']=0
         with self.assertRaises(AssertionError):check(bad,records)
+    def test_lr_reservation_precedes_clear(self):
+        rows,records=positive();n=program()[1]
+        clear=next(r for r in rows if r['reservation_clear'])['cycle']
+        def retire_lr_at(cycle):
+            out=[(cycle if r['pc']==n['lr'] else c,r) for c,r in copy.deepcopy(records)]
+            return sorted(out,key=lambda e:e[0])
+        # The LR may retire on the clearing store's own edge, never after it.
+        check(rows,retire_lr_at(clear))
+        with self.assertRaises(AssertionError):check(rows,retire_lr_at(clear+1))
     def test_poison_duplicate_stale_retirement(self):
         rows,records=positive();n=program()[1]
         for name,field,value in [('sc_after_store','rf_data',0),('store_b','mem_wdata',0),

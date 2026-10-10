@@ -62,7 +62,11 @@ def check(samples,records):
     assert rec('store_a')[0]<rec('separator')[0]<rec('redirect')[0]<rec('store_b')[0]
     clear=[s for s in accepted if s['slot_pc']==n['clear_store'] and not s['atomic_request']]
     assert len(clear)==1 and clear[0]['reservation_clear']
-    assert rec('lr')[0]<clear[0]['cycle']<starts[-1]['cycle']<rec('sc_after_store')[0]
+    # The younger store's Q103H clear may share the LR's retirement (commit)
+    # edge but never precede it; the LR's reservation request is accepted
+    # before its retirement (checked above).
+    assert rec('lr')[0]<=clear[0]['cycle'],(rec('lr')[0],clear)
+    assert clear[0]['cycle']<starts[-1]['cycle']<rec('sc_after_store')[0]
     return dict(cold_wait_cycles=len(wait),atomic_starts=len(starts),
                 accepted=len(accepted),identical_store_owners=[n['store_a'],n['store_b']],
                 busy_redirect_cycle=redirects[0]['cycle'],same_hart_clear=True)

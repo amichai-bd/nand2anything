@@ -1875,13 +1875,18 @@ Two byte-identical stores to the same initialized address have distinct PCs,
 with a retired marker and taken redirect between them. Each must accept and
 retire once; their final readback alone cannot prove multiplicity. The branch
 must actually redirect while data-cache busy is asserted; absent overlap is a
-failed witness, not permission to call an idle redirect equivalent. The skipped
+failed witness, not permission to call an idle redirect equivalent. It is a
+taken `beq zero, zero` that resolves in Q102H: a jal would be predicted at
+decode ([branch prediction](MAS.md#branch-prediction)) and never redirect in
+Q102H, while the cold BTB and the absent static rule for conditional branches
+leave this branch unpredicted. The skipped
 poison store must never accept or retire. Full instruction words/PCs, exact
 ten accepted cache transactions, data masks/payloads, load results and one pass
 signature are checked. A subsequent LR followed by an ordinary store to a
 different line must produce the actual reservation-clear event and nonzero SC
 failure with no write, following the canonical MAS policy rather than a new
-coherence requirement.
+coherence requirement. The store's Q103H clear may share the LR's retirement
+edge but never precede it.
 
 Host adversaries reject missing/duplicate/misowned requests and retirements,
 changed data/masks, early atomic start, missing cold wait or busy overlap, false
