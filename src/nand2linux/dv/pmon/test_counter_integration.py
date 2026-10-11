@@ -20,7 +20,7 @@ from src.nand2linux.dv.performance import perf_snapshot
 from src.nand2linux.dv.performance.test_perf_linux import configure, restore
 from src.nand2linux.dv.platform.linux_driver import initialize
 from src.nand2linux.dv.pmon.test_donut_linux import Guest, UARTConsole
-from src.nand2linux.tools.n2l_donut_check import POLICY_COMMAND, check_upload_sha, policy_values
+from src.nand2linux.tools.n2l_donut_check import POLICY_COMMAND, check_upload_sha, guest_sha_command, policy_values
 
 
 MASKS = {'csr.mcounteren': 0x7f, 'csr.scounteren': 2, 'csr.mcountinhibit': 0x7d}
@@ -28,7 +28,7 @@ POLICY = {'perf_event_paranoid': 2, 'perf_user_access': 1, 'n2l_coherent': 1}
 
 
 async def verify_files(run, console, spec):
-    reply = await run.command(console, 'sha256sum /tmp/n2l-donut /tmp/n2l-access')
+    reply = await run.command(console, guest_sha_command(('/tmp/n2l-donut', '/tmp/n2l-access')))
     for name in ('donut', 'access'):
         check_upload_sha(reply, '/tmp/n2l-' + name, spec['artifacts'][name]['sha256'])
 

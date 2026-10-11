@@ -99,6 +99,13 @@ def check_upload_sha(reply, destination, expected):
         raise ValueError('uploaded binary checksum missing, duplicate or different')
 
 
+def guest_sha_command(destinations):
+    """Put every digest on its own line, even if a late shell prompt arrives."""
+    if not destinations:
+        raise ValueError('at least one guest hash destination is required')
+    return "printf '\\n' && sha256sum " + shlex.join(destinations)
+
+
 def policy_values(reply):
     """Require one tagged integer for every policy field, despite shell prompts."""
     pairs = re.findall(r'^(?:# )?N2L_POLICY:([a-z0-9_]+)=(-?\d+)\r?$', reply, re.M)

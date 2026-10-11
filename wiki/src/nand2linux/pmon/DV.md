@@ -205,6 +205,12 @@ the unchanged current `check_build` guard. It is a separate source-bound
 integration check, never a relabelled full-upload result or calibration window.
 It writes a new restore stub through the existing architectural restore API;
 it does not edit captured memory/state or a qualified calibration index.
+Both full-upload and restored-integration SHA commands print an explicit
+leading newline. An interactive prompt may finish after the command reply's
+starting offset; without the delimiter it would prefix the first digest.
+The parser remains anchored to complete digest/path lines and rejects missing,
+duplicate, wrong-path or wrong-value hashes. Native tests reproduce the actual
+late-prompt transcript and exercise the shared command through a real host shell.
 
 ```sh
 python3 src/nand2linux/tools/n2l_counter_integration.py \

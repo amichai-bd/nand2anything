@@ -20,7 +20,7 @@ from src.nand2linux.dv.performance import perf_snapshot
 from src.nand2linux.dv.performance.test_perf_linux import Console, Run, configure, dump, restore
 from src.nand2linux.tools.n2l_donut_check import (
     POLICY_COMMAND, UARTFlow, check_upload_sha, command_completion, policy_values, startup_writes,
-    stream_payload, stream_receiver, uart_character_cycles, check_uart_diagnostic,
+    stream_payload, stream_receiver, uart_character_cycles, check_uart_diagnostic, guest_sha_command,
 )
 from src.nand2linux.dv.platform.linux_driver import host, initialize
 from src.nand2linux.dv.platform.shell_oracle import verify_transcript
@@ -151,7 +151,8 @@ class Guest(Run):
         self.record.setdefault('uploads', []).append(upload)
         sequence = len(self.record.get('commands', []))
         await self.command(console, stream_receiver(destination, sequence), payload)
-        reply = await self.command(console, f'gunzip {destination}.gz && chmod 755 {destination} && sha256sum {destination}')
+        reply = await self.command(console, f'gunzip {destination}.gz && chmod 755 {destination} && '
+                                   + guest_sha_command((destination,)))
         check_upload_sha(reply, destination, artifact['sha256'])
         upload.update(verified=True, xoff=self.flow.pauses, xon=self.flow.resumes)
         dut = self.dut

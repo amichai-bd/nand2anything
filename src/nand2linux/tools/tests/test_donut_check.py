@@ -1,11 +1,13 @@
 """Input-integrity gates for the restored Linux donut check; no simulator needed."""
 import argparse
 import copy
+import hashlib
 import json
 import re
 from pathlib import Path
 import tempfile
 import struct
+import subprocess
 import unittest
 
 from src.nand2linux.dv.performance import perf_snapshot
@@ -85,6 +87,41 @@ class DonutCheckTests(unittest.TestCase):
             self.assertIsNone(check.command_completion(reply, 1))
         with self.assertRaises(ValueError):
             check.command_completion('N2L_DONE_0:0\nN2L_DONE_0:1\n', 0)
+
+    def test_late_prompt_digest_transcript_is_not_silently_accepted(self):
+        # Actual failed combined run: both correct hashes arrived, but the first
+        # line was prefixed by a prompt that completed after the reply boundary.
+        hashes = {'/tmp/n2l-donut': '3a9a023612a6f0ec7e75914771eda9cfd792ff0072c2186617dee84ea90011d9',
+                  '/tmp/n2l-access': '9344a6f24acbdf396f06281a32f95a009cb313d1e43224fb7faec1d9758d1eb0'}
+        raw = '# ' + ''.join(f'{digest}  {path}\r\n' for path, digest in hashes.items()) + '\r\nN2L_DONE_2:0\r\n'
+        with self.assertRaises(ValueError):
+            check.check_upload_sha(raw, '/tmp/n2l-donut', hashes['/tmp/n2l-donut'])
+        delimited = raw.replace('# ', '# \r\n', 1)
+        for path, digest in hashes.items():
+            check.check_upload_sha(delimited, path, digest)
+        for malformed in (delimited.replace(hashes['/tmp/n2l-donut'], '0' * 64),
+                          delimited + f"{hashes['/tmp/n2l-donut']}  /tmp/n2l-donut\n",
+                          delimited.replace('  /tmp/n2l-donut', '  /tmp/other')):
+            with self.assertRaises(ValueError):
+                check.check_upload_sha(malformed, '/tmp/n2l-donut', hashes['/tmp/n2l-donut'])
+
+    def test_guest_hash_command_separates_late_prompt_with_real_shell_output(self):
+        files = [self.path / 'first file', self.path / 'second']
+        for index, path in enumerate(files):
+            path.write_bytes(bytes([index, 0, 255]))
+        command = check.guest_sha_command(tuple(str(p) for p in files))
+        output = subprocess.check_output(['sh', '-c', command], text=True)
+        self.assertTrue(output.startswith('\n'))
+        # Upload composes this after gunzip/chmod with &&. A prior failure must
+        # not fall through to hash an older file or turn the command status0.
+        failed = subprocess.run(['sh', '-c', 'false && ' + command], text=True, capture_output=True)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertEqual(failed.stdout, '')
+        for prefix in ('', '# ', 'previous status\n# '):
+            for path in files:
+                check.check_upload_sha(prefix + output, str(path), hashlib.sha256(path.read_bytes()).hexdigest())
+        with self.assertRaises(ValueError):
+            check.guest_sha_command(())
 
     def test_valid_input_is_read_only_and_uses_original_paths(self):
         before = {p.name: p.read_bytes() for p in self.path.iterdir()}
