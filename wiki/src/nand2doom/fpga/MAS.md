@@ -502,7 +502,10 @@ shared 12125 and 292013 rows apply unchanged. It adds:
 For both boards, the fitter report must contain exactly one matching AN447
 summary followed by the complete 169178 detail set. Each child must identify
 an exact configured port, physical pad and I/O standard and the board-top
-source. Duplicate, missing, changed, additional or unowned child diagnostics
+source. I/O standards compare without regard to case or repeated whitespace
+(Quartus 25.1 reports `3.3 V SCHMITT TRIGGER` as `3.3 V Schmitt Trigger`);
+the evidence records the configured spelling, and any other standard still
+fails. Duplicate, missing, changed, additional or unowned child diagnostics
 fail even when the headline count is unchanged. The 20/21 rows are included
 as categorized electrical evidence, separately from the raw warning count.
 This validates report identity, not voltage, overshoot or physical safety.

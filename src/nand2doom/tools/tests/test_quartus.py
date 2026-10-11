@@ -334,6 +334,21 @@ class QuartusTests(unittest.TestCase):
                 reset = next(row for row in result if row["pin"] == "RESET_N")
                 self.assertEqual((reset["pad"], reset["io_standard"]), ("B8", "3.3 V SCHMITT TRIGGER"))
 
+    def test_electrical_advisory_standard_ignores_report_case_and_spacing(self):
+        config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", "de10_lite")
+        _, original = warning_fixture(config)
+        reported = "standard 3.3 V SCHMITT TRIGGER at"
+        self.assertIn(reported, original)
+        # Quartus 25.1std.0 prints the configured standard in mixed case.
+        for spelling in ("3.3 V Schmitt Trigger", "3.3  V  schmitt\ttrigger"):
+            with self.subTest(spelling=spelling):
+                text = original.replace(reported, f"standard {spelling} at")
+                reset = next(row for row in quartus.electrical_warnings(text, config) if row["pin"] == "RESET_N")
+                self.assertEqual(reset["io_standard"], "3.3 V SCHMITT TRIGGER")
+        for wrong in ("3.3-V LVTTL", "3.3 V Schmitt", "2.5 V Schmitt Trigger"):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(RuntimeError, 'electrical'):
+                quartus.electrical_warnings(original.replace(reported, f"standard {wrong} at"), config)
+
     def test_full_gate_keeps_raw_order_and_detects_cross_log_duplicates(self):
         reports = self.reports()
         warnings, _ = warning_fixture(self.config)
