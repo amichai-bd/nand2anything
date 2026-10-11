@@ -164,6 +164,7 @@
       "top": "n2p_c2c_pair_fixture",
       "sources": [
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_uart_rx.sv",
         "src/common/rtl/n2a_uart_tx.sv",
         "src/common/rtl/n2a_sync_ram.sv",
@@ -191,6 +192,7 @@
         "src/nand2playground/dv/fpga/n2p_c2c_board_lint.v",
         "src/common/rtl/n2a_reset_sync.sv",
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_uart_rx.sv",
         "src/common/rtl/n2a_uart_tx.sv",
         "src/common/rtl/n2a_sync_ram.sv",

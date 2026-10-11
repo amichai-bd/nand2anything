@@ -39,7 +39,7 @@ center sampling; the initial contract requires at least two.
 
 ## Fractional period
 
-Each module keeps a remainder accumulator in its protocol struct. Entering
+Each module keeps a remainder accumulator register beside its protocol struct. Entering
 every full bit adds `FRAC_NUM`; when the sum reaches `FRAC_DEN`, that bit is
 stretched by one clock and `FRAC_DEN` is subtracted. The transmitter seeds the
 accumulator with one share at the start bit, the receiver clears it at each
@@ -54,11 +54,12 @@ fraction no bit is ever stretched and timing is the integer divisor.
 - TX ready and busy are complementary.
 - TX remains idle high outside an active frame.
 - RX valid and framing-error pulses never overlap.
-- Each module's protocol state (state, bit clock, bit index, shift byte,
-  fractional remainder and stretch flag) is
-  one packed struct register held by `N2A_DFF_ARST_VAL` with an explicit reset
-  constant; the receiver's byte, valid, and framing-error outputs are three
-  further asynchronous-reset registers. Next values are blocking
+- Each module's protocol state (phase, bit index, shift byte and stretch
+  flag) is one packed `n2a_types_pkg::uart_protocol_t` struct register held by
+  `N2A_DFF_ARST_VAL` with an explicit reset constant. The bit clock and the
+  fractional remainder, whose widths follow `CLKS_PER_BIT` and `FRAC_DEN`, are
+  two further asynchronous-reset registers that reset to zero; the receiver's
+  byte, valid, and framing-error outputs are three more. Next values are blocking
   `always_comb` logic; no module owns a clocked process.
 - `N2A_ASSERT_CLOCKED_ARST_FATAL` / `_FATAL_WHEN` forms check known accepted
   TX inputs, synchronized RX, and exclusive RX completion pulses at every

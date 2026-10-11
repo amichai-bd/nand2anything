@@ -1094,6 +1094,7 @@
      "src/common/rtl/n2a_tdp_ram_portable.sv",
      "src/common/rtl/n2a_rom_portable.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_ps2_rx.sv",
      "src/nand2linux/rtl/core/n2l_regfile.sv",
      "src/nand2linux/rtl/core/n2l_ctrl.sv",
@@ -1147,7 +1148,7 @@
     "summary": "Canonical CPU, caches, MMU, PS/2 and warm-reset SoC with the SDRAM model fixture, from the asserted n2l_loader_smoke target. Elaboration metadata is not lint or behavioral acceptance.",
     "top": "n2l_loader_fixture"
    },
-   "identity_sha256": "129efc2ab6f156b7f142cd8b85b6a7cb82c10b2e5e2eee8c74d35a0e72047bc3",
+   "identity_sha256": "8814a97369a79271c3ef7f8c0b0254d06ba3957f99657fb2c4a57fa52d7578a7",
    "instances": [
     {
      "children": [
@@ -3871,7 +3872,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 89,
-     "line": 17,
+     "line": 19,
      "module": "n2a_reset_sync",
      "name": "u_sys_reset",
      "nets": [
@@ -3888,7 +3889,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 90,
-     "line": 18,
+     "line": 20,
      "module": "n2a_reset_sync",
      "name": "u_scan_reset",
      "nets": [
@@ -3905,7 +3906,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 91,
-     "line": 30,
+     "line": 26,
      "module": "n2a_cdc_bit_sync",
      "name": "u_req",
      "nets": [
@@ -3923,7 +3924,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 92,
-     "line": 32,
+     "line": 28,
      "module": "n2a_cdc_bit_sync",
      "name": "u_ack",
      "nets": [
@@ -4000,7 +4001,7 @@
      "depth": 4,
      "gen_scope": "",
      "id": 95,
-     "line": 27,
+     "line": 25,
      "module": "n2a_cdc_bit_sync__Rz4",
      "name": "u_clock",
      "nets": [
@@ -4018,7 +4019,7 @@
      "depth": 4,
      "gen_scope": "",
      "id": 96,
-     "line": 29,
+     "line": 27,
      "module": "n2a_cdc_bit_sync__Rz4",
      "name": "u_data",
      "nets": [
@@ -4652,9 +4653,9 @@
       "y": 573.36
      },
      "88": {
-      "h": 70.22,
-      "w": 140.44,
-      "x": 9937.9,
+      "h": 68.34,
+      "w": 136.69,
+      "x": 9939.78,
       "y": 380.08
      },
      "89": {
@@ -5454,10 +5455,10 @@
     },
     "n2a_jtag_keyboard": {
      "category": "common",
-     "end_line": 169,
+     "end_line": 156,
      "instance_count": 1,
      "line": 6,
-     "loc": 164,
+     "loc": 151,
      "opaque": false,
      "orig_name": "n2a_jtag_keyboard",
      "source": "src/common/rtl/n2a_jtag_keyboard.sv",
@@ -6264,6 +6265,15 @@
    "opaque_modules": [],
    "packages": [
     {
+     "category": "common",
+     "end_line": 60,
+     "line": 6,
+     "loc": 55,
+     "name": "n2a_types_pkg",
+     "source": "src/common/rtl/n2a_types_pkg.sv",
+     "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
+    },
+    {
      "category": "product",
      "end_line": 298,
      "line": 12,
@@ -6405,10 +6415,16 @@
      "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
     },
     {
+     "lines": 60,
+     "path": "src/common/rtl/n2a_types_pkg.sv",
+     "role": "design",
+     "sha256": "e497df9e5e7273e2527da5608d4928cd136c913b7f9e8b09c9b1bc04a8a4926a"
+    },
+    {
      "lines": 75,
      "path": "src/common/rtl/n2a_ps2_rx.sv",
      "role": "design",
-     "sha256": "4c895ac001de78b28ea0d9edd18c618a5948a8ec841049bd163a4cd2422b21f3"
+     "sha256": "e5223947178480d49cdc9cf68e7833f7084c5c65ba96eaea0a3eb9487346979e"
     },
     {
      "lines": 103,
@@ -6675,10 +6691,10 @@
      "sha256": "205ede2e19864809f93f10432635971538ade842805cb5b3755dc9daf46f4160"
     },
     {
-     "lines": 169,
+     "lines": 156,
      "path": "src/common/rtl/n2a_jtag_keyboard.sv",
      "role": "design",
-     "sha256": "7c982f4a2b0c650e5328f6757b143c70dc586acc9c43be02f255d3795a81a327"
+     "sha256": "729695429d0635c7016a905f5a71f363b3474c86b1514d7c581c9b8796ec29ff"
     },
     {
      "lines": 54,
@@ -6716,7 +6732,7 @@
     "max_depth": 6,
     "modules": 64,
     "modules_without_curated_summary": [],
-    "packages": 6,
+    "packages": 7,
     "unreached_modules": 21
    },
    "summary": "Canonical CPU, caches, MMU, PS/2 and warm-reset SoC with the SDRAM model fixture, from the asserted n2l_loader_smoke target. Elaboration metadata is not lint or behavioral acceptance.",
@@ -6880,11 +6896,11 @@
      "--top-module",
      "n2l_loader_fixture",
      "--Mdir",
-     "workdir/273/diagram/rtl_diagram/nand2linux/verilator/loader-simulation",
+     "workdir/rtl_diagram/nand2linux/verilator/loader-simulation",
      "--json-only-output",
-     "workdir/273/diagram/rtl_diagram/nand2linux/verilator/loader-simulation/n2l_loader_fixture.tree.json",
+     "workdir/rtl_diagram/nand2linux/verilator/loader-simulation/n2l_loader_fixture.tree.json",
      "--json-only-meta-output",
-     "workdir/273/diagram/rtl_diagram/nand2linux/verilator/loader-simulation/n2l_loader_fixture.meta.json",
+     "workdir/rtl_diagram/nand2linux/verilator/loader-simulation/n2l_loader_fixture.meta.json",
      "src/nand2linux/dv/fpga/n2l_loader_lint.v",
      "src/nand2linux/dv/fpga/n2l_loader_current_lint.v",
      "src/nand2linux/rtl/other/n2l_reset_sync.sv",
@@ -6899,6 +6915,7 @@
      "src/common/rtl/n2a_tdp_ram_portable.sv",
      "src/common/rtl/n2a_rom_portable.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_ps2_rx.sv",
      "src/nand2linux/rtl/core/n2l_regfile.sv",
      "src/nand2linux/rtl/core/n2l_ctrl.sv",
@@ -7030,6 +7047,12 @@
      "%Warning-TIMESCALEMOD: src/common/rtl/n2a_cdc_bit_sync.sv:3:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
      "    3 | module n2a_cdc_bit_sync #(",
      "      |        ^~~~~~~~~~~~~~~~",
+     "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
+     "    5 | module n2l_loader_fixture #(",
+     "      |        ^~~~~~~~~~~~~~~~~~",
+     "%Warning-TIMESCALEMOD: src/common/rtl/n2a_types_pkg.sv:6:9: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
+     "    6 | package n2a_types_pkg;",
+     "      |         ^~~~~~~~~~~~~",
      "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
      "    5 | module n2l_loader_fixture #(",
      "      |        ^~~~~~~~~~~~~~~~~~",
@@ -7316,7 +7339,7 @@
      "    5 | module n2l_loader_fixture #(",
      "      |        ^~~~~~~~~~~~~~~~~~"
     ],
-    "warnings": 60
+    "warnings": 61
    }
   },
   {
@@ -7358,6 +7381,7 @@
      "src/common/rtl/n2a_tdp_ram_intel.sv",
      "src/common/rtl/n2a_rom_intel.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_ps2_rx.sv",
      "src/nand2linux/rtl/core/n2l_regfile.sv",
      "src/nand2linux/rtl/core/n2l_ctrl.sv",
@@ -7427,7 +7451,7 @@
     "summary": "The DE2-115 board top, the only nand2linux board, from the checked-in Quartus source list and VERILOG_MACRO defines (N2A_DISABLE_ASSERTIONS). Intel clock, memory and Virtual JTAG backends expose altpll, altsyncram and sld_virtual_jtag as opaque boundaries, never simulated vendor internals. Actual elaborated boundary counts are recorded by the frontend and do not establish fit acceptance.",
     "top": "n2l_de2_115"
    },
-   "identity_sha256": "5941851d9f8e0105dca6cd8182933f0ffe14312edc3dde9e309fc529ec2cbb4b",
+   "identity_sha256": "7d6c875b98668021a3b465b2b1dfb47c68ae24b90468366f98f964cfe1e97822",
    "instances": [
     {
      "children": [
@@ -10904,7 +10928,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 121,
-     "line": 17,
+     "line": 19,
      "module": "n2a_reset_sync",
      "name": "u_sys_reset",
      "nets": [
@@ -10921,7 +10945,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 122,
-     "line": 18,
+     "line": 20,
      "module": "n2a_reset_sync",
      "name": "u_scan_reset",
      "nets": [
@@ -10938,7 +10962,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 123,
-     "line": 30,
+     "line": 26,
      "module": "n2a_cdc_bit_sync",
      "name": "u_req",
      "nets": [
@@ -10956,7 +10980,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 124,
-     "line": 32,
+     "line": 28,
      "module": "n2a_cdc_bit_sync",
      "name": "u_ack",
      "nets": [
@@ -11033,7 +11057,7 @@
      "depth": 4,
      "gen_scope": "",
      "id": 127,
-     "line": 27,
+     "line": 25,
      "module": "n2a_cdc_bit_sync__Rz15",
      "name": "u_clock",
      "nets": [
@@ -11051,7 +11075,7 @@
      "depth": 4,
      "gen_scope": "",
      "id": 128,
-     "line": 29,
+     "line": 27,
      "module": "n2a_cdc_bit_sync__Rz15",
      "name": "u_data",
      "nets": [
@@ -11281,9 +11305,9 @@
       "y": 793.54
      },
      "120": {
-      "h": 70.22,
-      "w": 140.44,
-      "x": 10764.11,
+      "h": 68.34,
+      "w": 136.69,
+      "x": 10765.99,
       "y": 403.87
      },
      "121": {
@@ -12897,10 +12921,10 @@
     },
     "n2a_jtag_keyboard": {
      "category": "common",
-     "end_line": 169,
+     "end_line": 156,
      "instance_count": 1,
      "line": 6,
-     "loc": 164,
+     "loc": 151,
      "opaque": false,
      "orig_name": "n2a_jtag_keyboard",
      "source": "src/common/rtl/n2a_jtag_keyboard.sv",
@@ -13767,6 +13791,15 @@
    ],
    "packages": [
     {
+     "category": "common",
+     "end_line": 60,
+     "line": 6,
+     "loc": 55,
+     "name": "n2a_types_pkg",
+     "source": "src/common/rtl/n2a_types_pkg.sv",
+     "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
+    },
+    {
      "category": "product",
      "end_line": 245,
      "line": 3,
@@ -13929,10 +13962,16 @@
      "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
     },
     {
+     "lines": 60,
+     "path": "src/common/rtl/n2a_types_pkg.sv",
+     "role": "design",
+     "sha256": "e497df9e5e7273e2527da5608d4928cd136c913b7f9e8b09c9b1bc04a8a4926a"
+    },
+    {
      "lines": 75,
      "path": "src/common/rtl/n2a_ps2_rx.sv",
      "role": "design",
-     "sha256": "4c895ac001de78b28ea0d9edd18c618a5948a8ec841049bd163a4cd2422b21f3"
+     "sha256": "e5223947178480d49cdc9cf68e7833f7084c5c65ba96eaea0a3eb9487346979e"
     },
     {
      "lines": 103,
@@ -14307,10 +14346,10 @@
      "sha256": "205ede2e19864809f93f10432635971538ade842805cb5b3755dc9daf46f4160"
     },
     {
-     "lines": 169,
+     "lines": 156,
      "path": "src/common/rtl/n2a_jtag_keyboard.sv",
      "role": "design",
-     "sha256": "7c982f4a2b0c650e5328f6757b143c70dc586acc9c43be02f255d3795a81a327"
+     "sha256": "729695429d0635c7016a905f5a71f363b3474c86b1514d7c581c9b8796ec29ff"
     },
     {
      "lines": 14,
@@ -14354,7 +14393,7 @@
     "max_depth": 7,
     "modules": 77,
     "modules_without_curated_summary": [],
-    "packages": 7,
+    "packages": 8,
     "unreached_modules": 17
    },
    "summary": "The DE2-115 board top, the only nand2linux board, from the checked-in Quartus source list and VERILOG_MACRO defines (N2A_DISABLE_ASSERTIONS). Intel clock, memory and Virtual JTAG backends expose altpll, altsyncram and sld_virtual_jtag as opaque boundaries, never simulated vendor internals. Actual elaborated boundary counts are recorded by the frontend and do not establish fit acceptance.",
@@ -14490,11 +14529,11 @@
      "--top-module",
      "n2l_de2_115",
      "--Mdir",
-     "workdir/273/diagram/rtl_diagram/nand2linux/verilator/de2-115-synthesis",
+     "workdir/rtl_diagram/nand2linux/verilator/de2-115-synthesis",
      "--json-only-output",
-     "workdir/273/diagram/rtl_diagram/nand2linux/verilator/de2-115-synthesis/n2l_de2_115.tree.json",
+     "workdir/rtl_diagram/nand2linux/verilator/de2-115-synthesis/n2l_de2_115.tree.json",
      "--json-only-meta-output",
-     "workdir/273/diagram/rtl_diagram/nand2linux/verilator/de2-115-synthesis/n2l_de2_115.meta.json",
+     "workdir/rtl_diagram/nand2linux/verilator/de2-115-synthesis/n2l_de2_115.meta.json",
      "-DN2A_DISABLE_ASSERTIONS",
      "src/nand2linux/rtl/other/n2l_de2_115_pll.sv",
      "src/nand2linux/rtl/other/n2l_de2_115.sv",
@@ -14512,6 +14551,7 @@
      "src/common/rtl/n2a_tdp_ram_intel.sv",
      "src/common/rtl/n2a_rom_intel.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_ps2_rx.sv",
      "src/nand2linux/rtl/core/n2l_regfile.sv",
      "src/nand2linux/rtl/core/n2l_ctrl.sv",
@@ -14657,7 +14697,7 @@
   "wiki_dir": "wiki/src/nand2linux/rtl-diagram"
  },
  "render_identity_sha256": "6f84d603015064eb5cd95a61b4be37fc29b4817d159844341f17b3832bdbda51",
- "repository_head": "9472895b46fbe598fbaaa1eca19899d225081f98",
+ "repository_head": "d63c338a702b639386741ec1ecd6e3b345b122b3",
  "rtl_roots": [
   "src/nand2linux/rtl"
  ],
@@ -14683,10 +14723,10 @@
    "sha256": "ef3086872df5cb5a086f4b4e81760a5b73134faa54ccbb3640cd43200176782e"
   },
   {
-   "lines": 18,
+   "lines": 19,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "39fbce2a51a6848d5df4ee85f4483bf5dae19c9ce44cdbd0f448013d0c622591"
+   "sha256": "5dd01d71dd75f2383e376fa1385dd5ac7e9bce2edb3bcabf9e93e2946dcee9c1"
   },
   {
    "lines": 74,

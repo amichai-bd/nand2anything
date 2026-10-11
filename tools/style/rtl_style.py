@@ -76,12 +76,6 @@ RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
 # package and removes the entry. The inventory only shrinks: a typedef that is
 # not listed here by file and name fails, and its total is pinned by a test.
 TYPEDEF_INVENTORY: dict[str, tuple[str, ...]] = {
-    # common
-    'src/common/rtl/n2a_jtag_keyboard.sv': ('scan_t', 'phase_t', 'system_t'),
-    'src/common/rtl/n2a_ps2_rx.sv': ('state_t',),
-    'src/common/rtl/n2a_rv32_regfile.sv': ('register_word_t',),
-    'src/common/rtl/n2a_uart_rx.sv': ('state_t', 'protocol_t'),
-    'src/common/rtl/n2a_uart_tx.sv': ('state_t', 'protocol_t'),
     # nand2doom
     'src/nand2doom/rtl/core/n2d_csr.sv': ('t_csr_regs',),
     'src/nand2doom/rtl/core/n2d_ctrl.sv': ('t_ctrl_regs',),

@@ -88,7 +88,8 @@ project timing policy, and board policy remain in thin project wrappers.
   functions) for blocks compiled in closures that do not otherwise list its
   main package. Pulling the main package in would add unused-parameter lint
   there; a type-only package never does. Examples: `n2l_boot_types_pkg`
-  beside `n2l_boot_dma_pkg`, `n2l_ps2_pkg`, and `n2l_mc_types_pkg`.
+  beside `n2l_boot_dma_pkg`, `n2l_ps2_pkg`, `n2l_mc_types_pkg`, and the
+  common blocks' `n2a_types_pkg`.
 
 **Parameter-dependent exception.** Splitting parameter-sized fields out of a
 packaged struct (above) is the preferred form. A whole typedef may stay
