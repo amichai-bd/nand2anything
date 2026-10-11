@@ -5779,7 +5779,17 @@
       }
     },
     "registry:n2l_sdram_phase_contract_25mhz:test": {
-      "level": null
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2l_sdram_phase_contract_25mhz:test",
+        "run_id": "6c8d22439b1a47958a31c610be78996c",
+        "elapsed": 9.034743202995742,
+        "result": "PASS",
+        "recipe_sha256": "e72d0825ffe6f95489dd834df565f729fe880939843ae499f2ef065a7daa54a4",
+        "revision": "4882a9a7763a744f0fb93928bfb4acbb1d53e4e8",
+        "profile": "cloud-linux-x86_64-python31214-cocotb210-verilator5052-gcc142-adapter1-workers2-v1",
+        "cache": "clean"
+      }
     }
   }
 }
