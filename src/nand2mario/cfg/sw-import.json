@@ -12,7 +12,7 @@
       "source": "src/sw/generated/interfaces.inc",
       "sha256": "e776038662227516b2af88d463842226d1806a6bffa298d30fd79a68e864f70e",
       "destination": "src/nand2mario/cfg/sw-interfaces.json",
-      "action": "owner-adapt: GB_*, VECTOR_*, BUTTON_* and MBC1_* names and values restated as JSON facts, rendered by src/nand2mario/tools/sw/interfaces_inc.py; host/loader/library symbols and the 64 KiB MBC1 profile constants excluded"
+      "action": "owner-adapt: architectural GB_*/VECTOR_*/BUTTON_*/MBC1_* and menu/exit-demo-required LIBRARY_*/PROFILE_JOYP_SELECT names/values in JSON facts; generated locally. No donor host transport or fixed MBC1 profile geometry imported."
     },
     {
       "source": "src/sw/stackdrop/README.md",
@@ -241,6 +241,102 @@
       "sha256": "e82d8ffa376f1bccb0047001b18184582876b5bb13f28149e84b8210ac97ecc9",
       "destination": "src/nand2mario/sw/games/springtrail/assets/courier/unique-tiles.json",
       "action": "owner-copy: unchanged"
+    },
+    {
+      "source": "src/sw/menu/main.asm",
+      "sha256": "3b13f9ca817633c94de877bdba7c7a06a5dd3c294e50ea0855e922068ce25ce4",
+      "destination": "src/nand2mario/sw/games/menu/main.asm",
+      "action": "owner-copy: unchanged"
+    },
+    {
+      "source": "src/sw/menu/layout.json",
+      "sha256": "a886d16b33141e5654b0ddee4271cf142f6421da15251892ce6fc4f3ffeb0363",
+      "destination": "src/nand2mario/sw/games/menu/layout.json",
+      "action": "owner-adapt: layout unit main.asm to main"
+    },
+    {
+      "source": "src/sw/menu/assets/font-tiles.json",
+      "sha256": "a69a0198faf9ab29a65c25d3557bba442d4ab6566ac20a625ea13267c308a5f4",
+      "destination": "src/nand2mario/sw/games/menu/assets/font-tiles.json",
+      "action": "owner-copy: unchanged"
+    },
+    {
+      "source": "src/sw/menu/assets/design/v2-grey-tiles.json",
+      "sha256": "24dc694b9030681735387b8ce6638fb3a5e7832809bb01dc26ba8998c42dbf8b",
+      "destination": "src/nand2mario/sw/games/menu/assets/design/v2-grey-tiles.json",
+      "action": "owner-copy: unchanged"
+    },
+    {
+      "source": "src/sw/menu/assets/design/v2-cursor-tiles.json",
+      "sha256": "e89f680c44a7a118dfc308aef5cfa0280a907208f1e1a7a816e60f8fff6e5ae7",
+      "destination": "src/nand2mario/sw/games/menu/assets/design/v2-cursor-tiles.json",
+      "action": "owner-copy: unchanged"
+    },
+    {
+      "source": "src/sw/menu/assets/design/v2-splash-tiles.json",
+      "sha256": "dad5397472e417b12a5ae055acf3526a85f65775dda4c90f567fef2c9e4483e1",
+      "destination": "src/nand2mario/sw/games/menu/assets/design/v2-splash-tiles.json",
+      "action": "owner-copy: unchanged"
+    },
+    {
+      "source": "src/sw/menu/assets/design/v2-stars-tiles.json",
+      "sha256": "6b86e0cfbb336c42a92f309c22356551875adc2ebf244e7976f0e8a7a85fc17b",
+      "destination": "src/nand2mario/sw/games/menu/assets/design/v2-stars-tiles.json",
+      "action": "owner-copy: unchanged"
+    },
+    {
+      "source": "src/sw/menu/README.md",
+      "sha256": "9938f256cc5ff75b295d515a62806d4da6b75973b30cbb534568ab271e373095",
+      "destination": "src/nand2mario/sw/games/menu/README.md",
+      "action": "owner-adapt: local build command, source-pin and supported feature notes"
+    },
+    {
+      "source": "src/dv/menu/reference.py",
+      "sha256": "ec90146303d05061781b2854c63924c9306d5642d402afb501af3ef88451574c",
+      "destination": "src/nand2mario/dv/menu/reference.py",
+      "action": "owner-adapt: project asset path and owning-spec docstring only; pixel oracle unchanged"
+    },
+    {
+      "source": "src/dv/menu/fixture.py",
+      "sha256": "57fd3e5a94e4c4b18e260cca435068b72f6ae8b7ebf62547a79c549cc112ec94",
+      "destination": "src/nand2mario/dv/menu/fixture.py",
+      "action": "owner-adapt: relative reference import and current workflow docstring; donor-only build wrapper removed; fixture bytes unchanged; trailing blank lines after omitted build wrapper removed (whitespace only)"
+    },
+    {
+      "source": "src/dv/menu/test_menu_reference.py",
+      "sha256": "b9f3b5353296dbfb5506cb7fc2f6c27f421e2a10129ac85530d4b351967e7381",
+      "destination": "src/nand2mario/dv/menu/test_menu_reference.py",
+      "action": "owner-adapt: relative imports and project paths; non-runtime design-preview renderer check omitted; remaining 14 checks retained"
+    },
+    {
+      "source": "src/sw/exit-demo/main.asm",
+      "sha256": "e99cc7f2a9e0551f4ba15484da03df492cf3210b1c320a558f53c171ec930321",
+      "destination": "src/nand2mario/sw/system/menu_exit.asm",
+      "action": "owner-copy: unchanged"
+    },
+    {
+      "source": "src/sw/exit-demo/layout.json",
+      "sha256": "eec7b70e2eeb0572a3b87630fbad5a692ea54fb5d4dbb089e8b921e217a8422e",
+      "destination": "src/nand2mario/sw/system/menu_exit_layout.json",
+      "action": "owner-adapt: layout unit main.asm to menu_exit"
+    },
+    {
+      "source": "tools/n2m/host/library.py",
+      "sha256": "8bbd5d133947ecc42f4e38c078ed4cb893dde6b35c1325f10e1ef15b3d5120af",
+      "destination": "src/nand2mario/tools/game_library.py",
+      "action": "contract-adapt: catalogue byte layout and slot/profile/CRC rules; native local-source packer, no donor host transport copied"
+    },
+    {
+      "source": "src/rtl/cartridge/n2m_loader.sv",
+      "sha256": "d7b1b2a2a4cba443f13e212780f9bdb4b29f5ed3e12c904fd230d0972fb27229",
+      "destination": "src/nand2mario/rtl/cartridge/n2m_library.sv",
+      "action": "contract-reference/native rewrite: menu-required snapshot, catalogue selection, CRC and reset behavior on the n2a byte backing port; no donor RTL source copied"
+    },
+    {
+      "source": "src/rtl/cartridge/n2m_loader_engine.sv",
+      "sha256": "f9825f95a50e213a77231924535e51d0e8361ae1ea983a8b48a011eeb92b0147",
+      "destination": "src/nand2mario/rtl/cartridge/n2m_library.sv",
+      "action": "contract-reference/native rewrite: menu-required snapshot, catalogue selection, CRC and reset behavior on the n2a byte backing port; no donor RTL source copied"
     }
   ]
 }

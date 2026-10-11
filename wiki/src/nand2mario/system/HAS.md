@@ -226,6 +226,16 @@ is not claimed without separate authorization.
 
 Reference file lineage is in the [source lineage](../source-lineage.md).
 
+## Optional original-game library
+
+`CART_LIBRARY=1` composes the [native menu/library](../sw/menu.md) on the
+cartridge boundary. The backing contains a complete library, and a separate
+64 KiB active image serves the CPU. Library validity/reset joins the existing
+core reset condition; the library/backing remain in the system reset domain.
+`CART_LIBRARY=0` preserves the ordinary mapper and direct load behavior.
+The menu scenarios and maintained [DE2-115 library profile](../fpga/DE2-115.md#menu-library-profile)
+enable the same path explicitly.
+
 ## Licensed game acceptance
 
 The [game qualification contract](../game-qualification.md) defines bounded

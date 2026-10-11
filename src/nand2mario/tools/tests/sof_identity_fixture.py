@@ -7,7 +7,7 @@ SYSTEM = 'u_clock|u_pll|auto_generated|pll1|clk[0]'
 
 def passing_evidence(config):
     """Concrete passing rows; callers corrupt one independent obligation at a time."""
-    de2 = config['project'] == 'n2m_de2_115'
+    de2 = config['top'] == 'n2m_de2_115'
     clocks = {
         'reference': dict(Type='Base', Period='20', Rise='0', Fall='10', Targets=config['reference_port'], Master='', Source=''),
         'jtag_tck': dict(Type='Base', Period='100', Rise='0', Fall='50', Targets='altera_reserved_tck', Master='', Source=''),

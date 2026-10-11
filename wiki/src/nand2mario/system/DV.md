@@ -611,6 +611,25 @@ wake contract), the loader at 115200 baud, Quartus synthesis or the board;
 those are later tiers of the
 [system HAS](HAS.md#acceptance-tiers).
 
+## Original menu/library scenario
+
+The [menu/library verification contract](../sw/menu.md#verification)
+owns `n2m_library`, `n2m_system_menu` and `n2m_system_menu_sdram`. The system
+scenarios build the unchanged menu and original test images, load the actual
+library backing through their public transports, and check
+source pixels against the independent layout/font model. They observe real
+core resets around direct and MBC1 game selection/return. The existing
+ordinary cartridge targets continue with the library option disabled.
+
+The project target unit tests require every registered `n2m_system` consumer
+to list the library package and engine before the system module, including
+ordinary cartridge, licensed-game and PPU-trace targets. The capacity assertion
+references the library package even when the library option is disabled. Each
+Mario UART consumer also lists the common type package before both UART
+modules. Missing, duplicate and late dependencies are rejected by negative
+source-list tests; the licensed-game target retains its default-off library
+configuration and separately pinned program inputs.
+
 ## Licensed game compatibility
 
 The `n2m_system_games` target and

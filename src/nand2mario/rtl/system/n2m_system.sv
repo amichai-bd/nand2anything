@@ -37,6 +37,8 @@ module n2m_system #(
   parameter int unsigned CART_RAM_BYTES = 32768,
   // 0: on-chip backing sized above; 1: SDRAM backing on the dram_* pins.
   parameter int unsigned CART_SDRAM = 0,
+  // 1: backing contains the pinned 16-slot library; boot its menu on release.
+  parameter int unsigned CART_LIBRARY = 0,
   // Loader UART bit period in clocks (217 is 115200 baud at 25 MHz);
   // simulation targets shorten it.
   parameter int unsigned UART_CLKS_PER_BIT = 217
@@ -102,7 +104,12 @@ module n2m_system #(
   output logic                               dram_dq_oe_o,
   input  logic [15:0]                        dram_dq_i
 );
-  logic                                core_reset;
+  logic                                core_reset, library_hold;
+  logic                                legacy_cart_ready;
+  n2m_interfaces_pkg::bus_request_t    legacy_cart_request;
+  n2m_interfaces_pkg::bus_response_t   legacy_cart_response;
+  n2m_cartridge_pkg::backing_request_t legacy_backing_request;
+  n2m_cartridge_pkg::backing_response_t legacy_backing_response;
   logic                                dot_enable, machine_cycle_enable;
   logic [4:0]                          interrupt_enable;
   logic [4:0]                          interrupt_flags;
@@ -153,7 +160,7 @@ module n2m_system #(
 
   // Core reset: the console runs only when the system reset is released, the
   // loader is not holding it and the backing is initialized.
-  assign core_reset = reset_i || loader_hold || !backing_initialized;
+  assign core_reset = reset_i || loader_hold || !backing_initialized || library_hold;
   assign core_reset_o = core_reset;
 
   // Boot VRAM clear (no boot ROM): while the core is held in reset (system
@@ -246,16 +253,46 @@ module n2m_system #(
   n2m_cartridge u_cartridge (
     .clk_i              (clk_i),
     .reset_i            (core_reset),
-    .request_i          (cart_request),
-    .ready_o            (cart_ready),
-    .response_o         (cart_response),
-    .backing_request_o  (backing_request),
+    .request_i          (legacy_cart_request),
+    .ready_o            (legacy_cart_ready),
+    .response_o         (legacy_cart_response),
+    .backing_request_o  (legacy_backing_request),
     .backing_ready_i    (backing_ready),
-    .backing_response_i (backing_response),
+    .backing_response_i (legacy_backing_response),
     .load_write_i       (header_write),
     .load_address_i     (load_request.address),
     .load_data_i        (load_request.write_data)
   );
+
+  // Keep the ordinary mapper instance and hierarchy unchanged for existing
+  // CPU/DMA/cartridge consumers. The library configuration owns the backing
+  // reader and serves CPU reads from its private active image instead.
+  `N2A_ASSERT_PARAM(g_library_capacity,
+      (CART_LIBRARY == 0) || (CART_SDRAM != 0) ||
+      (CART_ROM_BYTES >= n2m_library_pkg::LIBRARY_ROM_BYTES),
+      "library backing must hold all 64 window banks (at least 1 MiB)")
+  generate
+    if (CART_LIBRARY != 0) begin : g_library
+      assign legacy_cart_request = '0;
+      assign legacy_backing_response = '0;
+      `N2A_UNUSED_BITS(unused_legacy_cartridge,
+          {legacy_cart_ready, legacy_cart_response, legacy_backing_request})
+      n2m_library u_library (
+        .clk_i (clk_i), .reset_i (reset_i), .core_reset_i (core_reset),
+        .host_hold_i (loader_hold), .backing_initialized_i (backing_initialized),
+        .request_i (cart_request), .ready_o (cart_ready), .response_o (cart_response),
+        .backing_request_o (backing_request), .backing_ready_i (backing_ready),
+        .backing_response_i (backing_response), .hold_o (library_hold)
+      );
+    end else begin : g_ordinary_cartridge
+      assign legacy_cart_request = cart_request;
+      assign legacy_backing_response = backing_response;
+      assign cart_ready = legacy_cart_ready;
+      assign cart_response = legacy_cart_response;
+      assign backing_request = legacy_backing_request;
+      assign library_hold = 1'b0;
+    end
+  endgenerate
 
   // Load port arbitration: while the direct preload port presents a write it
   // owns the port; otherwise the loader's request is presented. The two are

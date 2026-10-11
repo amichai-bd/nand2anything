@@ -36,11 +36,14 @@ def build(name, output, dry_run=False, games=None):
     directory = ROOT / game['directory']
     assets = [f"{asset}={directory / spec['source']}" for asset, spec in sorted(game['assets'].items())]
     return cpu_sw.build([directory / s for s in game['sources']], directory / game['layout'],
-                        game['entry'], output, dry_run, assets, game['title'])
+                        game['entry'], output, dry_run, assets, game['title'], game.get('profile', 'dmg-direct-v1'))
 
 
 def simulate(name, output, workdir=None):
     """Build one game and run its scenario on n2m_system_sw_games."""
+    if name == 'menu':
+        from src.nand2mario.tools import game_library
+        return game_library.simulate(output, workdir)
     output = Path(output).resolve()
     if not output.is_relative_to((ROOT / 'workdir').resolve()):
         raise ValueError('output must be below repository workdir')
@@ -62,14 +65,16 @@ def simulate(name, output, workdir=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=('build', 'run'))
-    parser.add_argument('game', help='game name, or all')
+    parser.add_argument('game', nargs='+', help='one or more game names, or all')
     parser.add_argument('--output', required=True, help='directory below workdir (one subdirectory per game)')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--workdir', help='simulator build root (run only; default OUTPUT/GAME/build)')
     args = parser.parse_args(argv)
     try:
         games = load()
-        names = sorted(games) if args.game == 'all' else [args.game]
+        if 'all' in args.game and args.game != ['all']:
+            raise ValueError('all cannot be combined with named games')
+        names = sorted(games) if args.game == ['all'] else args.game
         if args.command == 'run':
             return max(simulate(n, Path(args.output) / n, args.workdir) for n in names)
         plans = {n: build(n, Path(args.output) / n, args.dry_run, games) for n in names}

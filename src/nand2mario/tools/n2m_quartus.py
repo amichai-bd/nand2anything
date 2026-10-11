@@ -2,11 +2,12 @@
 """Build the nand2mario board image in workdir with the native Linux Quartus tools.
 
     python3 src/nand2mario/tools/n2m_quartus.py --plan
+    python3 src/nand2mario/tools/n2m_quartus.py --board de2_115 --library --plan
     python3 src/nand2mario/tools/n2m_quartus.py [--quartus /path/to/quartus_sh]
 
-The manifest src/nand2mario/cfg/n2m_quartus.json owns the device, top,
-parameters, sources, pins, settings and constraints; the generated project,
-databases, reports and SOF stay under workdir/quartus/n2m_de10_lite/. After
+The maintained board/profile manifests own the device, top, parameters,
+sources, pins, settings and constraints; the generated project, databases,
+reports and SOF stay under workdir/quartus/<project>/. After
 compile and a separate timing audit, the report gate checks fit, timing at
 every corner, clocks, constraints coverage, fitted RAM geometry and warning
 ownership and writes evidence.json (wiki/tools/n2m-board/SPEC.md).
@@ -29,6 +30,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = "src/nand2mario/cfg/n2m_quartus.json"
 BOARD_CONFIGS = {"de10_lite": DEFAULT_CONFIG, "de2_115": "src/nand2mario/cfg/n2m_de2_115_quartus.json"}
+LIBRARY_PROFILE = "src/nand2mario/cfg/n2m_library_quartus_profile.json"
 BOARD_DEVICES = {"de10_lite": "10M50DAF484C7G", "de2_115": "EP4CE115F29C7"}
 
 REQUIRED_KEYS = {"project", "top", "family", "device", "clock_hz", "timeout_seconds", "timing_corners",
@@ -84,7 +86,10 @@ def io_standard(config: dict, port: str):
 
 
 def load_config(root: Path, filename: str = DEFAULT_CONFIG) -> dict:
-    config = json.loads((root / filename).read_text())
+    return validate_config(json.loads((root / filename).read_text()), root)
+
+
+def validate_config(config: dict, root: Path) -> dict:
     if not isinstance(config, dict) or set(config) != REQUIRED_KEYS:
         raise ValueError(f"manifest keys must be exactly {sorted(REQUIRED_KEYS)}")
     for key in ("project", "top", "device", "clock_module", "reference_port"):
@@ -134,6 +139,33 @@ def load_config(root: Path, filename: str = DEFAULT_CONFIG) -> dict:
     return config
 
 
+def selected_config(root: Path, board: str, *, library: bool = False) -> dict:
+    """Resolve one maintained profile; no arbitrary overlay or package inference."""
+    config = load_config(root, BOARD_CONFIGS[board])
+    if (config["device"] != BOARD_DEVICES[board] or config["project"] != f"n2m_{board}" or
+            config["top"] != f"n2m_{board}"):
+        raise ValueError("manifest does not match selected board")
+    if library:
+        if board != "de2_115":
+            raise ValueError("the maintained library synthesis profile requires --board de2_115")
+        profile = json.loads((root / LIBRARY_PROFILE).read_text())
+        if (not isinstance(profile, dict) or set(profile) != {
+                "schema_version", "project", "parameters", "ram_requirements", "reviewed_warnings"} or
+                type(profile["schema_version"]) is not int or profile["schema_version"] != 1 or
+                profile["project"] != config["project"] + "_library" or
+                profile["parameters"] != {"CART_LIBRARY": 1} or
+                type(profile["parameters"]["CART_LIBRARY"]) is not int or
+                not isinstance(profile["ram_requirements"], list) or not profile["ram_requirements"] or
+                not isinstance(profile["reviewed_warnings"], list) or
+                any(not isinstance(warning, str) for warning in profile["reviewed_warnings"])):
+            raise ValueError("invalid maintained library profile")
+        config["project"] = profile["project"]
+        config["parameters"].update(profile["parameters"])
+        config["ram_requirements"].extend(profile["ram_requirements"])
+        config["reviewed_warnings"].extend(profile["reviewed_warnings"])
+    return validate_config(config, root)
+
+
 def stage(root: Path, output: Path, config: dict) -> None:
     confined(root, output)
     output.mkdir(parents=True, exist_ok=True)
@@ -163,7 +195,7 @@ def stage(root: Path, output: Path, config: dict) -> None:
     (output / f"{project}.qpf").write_text(f'PROJECT_REVISION = "{project}"\n')
     (output / "inputs.json").write_text(json.dumps({"config": config, "sha256": hashes}, indent=2) + "\n")
     dac_audit = ""
-    if config["project"] == "n2m_de2_115":
+    if config["top"] == "n2m_de2_115":
         dac_audit = "report_timing -$check -to_clock [get_clocks vga_dac_clock] -npaths 1 -detail full_path -file output_files/dac_${label}_${check}.rpt"
     (output / "audit.tcl").write_text(f"""project_open {project}
 create_timing_netlist
@@ -261,7 +293,7 @@ def fitted_clocks(report: str, system_clock: str, config: dict) -> dict:
 
 
 def validate_clocks(clocks: dict, system_clock: str, config: dict) -> dict:
-    extra = {"vga_dac_clock"} if config["project"] == "n2m_de2_115" else set()
+    extra = {"vga_dac_clock"} if config["top"] == "n2m_de2_115" else set()
     if set(clocks) != {"reference", system_clock, "jtag_tck", SDRAM_CLOCK} | extra:
         raise RuntimeError(f"missing or unexpected fitted clocks: {sorted(clocks)}")
     expected = {
@@ -394,7 +426,7 @@ def sdram_timing(reports: Path, config: dict, system_clock: str) -> dict:
 
 def dac_timing(reports: Path, config: dict, system_clock: str) -> list[dict]:
     """Require real constrained DAC paths, independently of a clock summary."""
-    if config["project"] != "n2m_de2_115":
+    if config["top"] != "n2m_de2_115":
         return []
     paths = []
     for corner in config["timing_corners"]:
@@ -480,7 +512,7 @@ def verify_reports(output: Path, config: dict) -> dict:
     required |= {(corner, kind, SDRAM_CLOCK) for corner in config["timing_corners"] for kind in ("Setup", "Hold")}
     if not required <= keys:
         raise RuntimeError(f"incomplete timing summary: {sorted(required - keys)}")
-    de2 = config["project"] == "n2m_de2_115"
+    de2 = config["top"] == "n2m_de2_115"
     if de2:
         required |= {(corner, kind, "vga_dac_clock") for corner in config["timing_corners"] for kind in ("Setup", "Hold")}
         if not required <= keys:
@@ -529,6 +561,7 @@ def verify_reports(output: Path, config: dict) -> dict:
         raise RuntimeError("missing or duplicate reviewed connectivity evidence")
     if connectivity and not aggregates:
         raise RuntimeError("connectivity warnings without their aggregate diagnostic")
+    validate_library_ram_warnings(warnings, config)  # Before deduplication: duplicates are a failure.
     unreviewed = [line for line in warnings if line != CONNECTIVITY_AGGREGATE and not any(
         re.fullmatch(pattern, line) for pattern in config["reviewed_warnings"])]
     if unreviewed:
@@ -568,6 +601,26 @@ def nonnegative(value) -> bool:
     return type(value) in (int, float) and math.isfinite(value) and value >= 0
 
 
+def validate_library_ram_warnings(warnings: list[str], config: dict) -> None:
+    """Removal summaries authorize only the complete, unique library save-RAM set."""
+    group = [w for w in warnings if re.match(r"Warning \((?:14284|14285|14320)\):", w)]
+    if not group:
+        return
+    require(config["top"] == "n2m_de2_115" and config["project"] == "n2m_de2_115_library" and
+            config["parameters"].get("CART_LIBRARY") == 1, "removed RAM outside library profile")
+    headers = ["Warning (14284): Synthesized away the following node(s):",
+               "Warning (14285): Synthesized away the following RAM node(s):"]
+    patterns = [p for p in config["reviewed_warnings"] if p.startswith(r"Warning \(14320\):")]
+    require(len(patterns) == 8 and len(group) == 10 and len(set(group)) == 10 and
+            all(group.count(header) == 1 for header in headers), "incomplete/duplicate removed RAM warnings")
+    details = [w for w in group if w not in headers]
+    # One pattern per node index, rather than accepting an arbitrary count of
+    # matching memories. Each pattern also binds the generated type to its file.
+    require(all(sum(re.fullmatch(pattern, w) is not None for w in details) == 1 for pattern in patterns) and
+            all(sum(re.fullmatch(pattern, w) is not None for pattern in patterns) == 1 for w in details),
+            "unreviewed removed RAM node")
+
+
 def validate_fit_evidence(e: dict, config: dict) -> None:
     """Check the existing report-gate result, not authenticity or reviewer approval."""
     require(isinstance(e, dict) and set(e) == EVIDENCE_FIELDS, "schema fields")
@@ -576,7 +629,7 @@ def validate_fit_evidence(e: dict, config: dict) -> None:
     require(type(e["ignored_constraints"]) is int and e["ignored_constraints"] == 0, "ignored constraints")
     require(e["unconstrained"] == dict.fromkeys(UCP_CATEGORIES, 0) and
             all(type(v) is int for v in e["unconstrained"].values()), "unconstrained paths")
-    de2 = config["project"] == "n2m_de2_115"
+    de2 = config["top"] == "n2m_de2_115"
     expected_checks = {name: str(ALLOWED_CHECK_TIMING.get(name, 0)) for name in CHECK_TIMING_CATEGORIES}
     if de2:
         expected_checks["no_output_delay"] = "2"
@@ -661,6 +714,7 @@ def validate_fit_evidence(e: dict, config: dict) -> None:
     warnings = e["reviewed_warnings"]
     require(isinstance(warnings, list) and all(isinstance(w, str) and (w == CONNECTIVITY_AGGREGATE or any(
         re.fullmatch(pattern, w) for pattern in config["reviewed_warnings"])) for w in warnings), "unreviewed warning")
+    validate_library_ram_warnings(warnings, config)
     require(warnings == sorted(set(warnings)), "duplicate/unsorted warnings")
     expected_connectivity = [dict(hierarchy=config["jtag_hierarchy"], port=p, type="Output", severity="Warning", details=CONNECTIVITY_DETAIL)
                              for p in config["jtag_unused_outputs"]]
@@ -683,7 +737,7 @@ IDENTITY_FIELDS = {"schema", "project", "device", "source_sha", "quartus_version
                    "sha256", "inputs_sha256", "evidence_sha256"}
 
 
-def validate_image_identity(sof: Path, *, project: str, device: str) -> dict:
+def validate_image_identity(sof: Path, *, project: str, device: str, library: bool = False) -> dict:
     """Validate the existing SOF receipt and its two transferred evidence files."""
     receipt = sof.with_suffix(".json")
     if not receipt.is_file() or receipt.is_symlink():
@@ -707,7 +761,8 @@ def validate_image_identity(sof: Path, *, project: str, device: str) -> dict:
         inputs = json.loads(sof.with_suffix(".inputs.json").read_text())
         evidence = json.loads(sof.with_suffix(".evidence.json").read_text())
         board = next(name for name, part in BOARD_DEVICES.items() if part == device)
-        config = load_config(ROOT, BOARD_CONFIGS[board])
+        config = selected_config(ROOT, board, library=library)
+        require(config["project"] == project, "selected cartridge profile mismatch")
         require(isinstance(inputs, dict) and set(inputs) == {"config", "sha256"}, "input manifest fields")
         # The board tool must run with the reviewed profile, not an unrelated
         # checkout whose pins, constraints or warning policy differ from the fit.
@@ -721,7 +776,8 @@ def validate_image_identity(sof: Path, *, project: str, device: str) -> dict:
     return identity
 
 
-def image_identity(output: Path, config: dict, *, source_sha: str, quartus_version: str) -> dict:
+def image_identity(output: Path, config: dict, *, source_sha: str, quartus_version: str,
+                   library: bool = False) -> dict:
     """Bind the image to source and copy the hashed inputs/evidence beside it.
 
     Transfer these four same-stem files together; verification uses only this
@@ -738,7 +794,7 @@ def image_identity(output: Path, config: dict, *, source_sha: str, quartus_versi
     sof.with_suffix(".inputs.json").write_bytes(inputs.read_bytes())
     sof.with_suffix(".evidence.json").write_bytes(evidence.read_bytes())
     sof.with_suffix(".json").write_text(json.dumps(record, indent=2) + "\n")
-    return validate_image_identity(sof, project=config["project"], device=config["device"])
+    return validate_image_identity(sof, project=config["project"], device=config["device"], library=library)
 
 
 def record_launcher_child(sidecar: Path, process, timeout: int) -> None:
@@ -779,17 +835,16 @@ def run(command: list[str], output: Path, log: str, timeout: int) -> None:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     parser.add_argument("--board", choices=BOARD_CONFIGS, default="de10_lite")
-    parser.add_argument("--config", help="optional manifest; must match --board")
+    parser.add_argument("--library", action="store_true", help="select the maintained DE2 menu/library profile")
+    parser.add_argument("--config", help="optional manifest; must exactly match the selected maintained profile")
     parser.add_argument("--quartus", help="quartus_sh executable (or QUARTUS_SH/PATH)")
     parser.add_argument("--plan", action="store_true", help="validate and show inputs without writing")
     parser.add_argument("--verify-only", action="store_true",
                         help="rerun the report gate on an existing build without compiling")
     args = parser.parse_args(argv)
     try:
-        config = load_config(ROOT, args.config or BOARD_CONFIGS[args.board])
-        if config["device"] != BOARD_DEVICES[args.board] or config["project"] != f"n2m_{args.board}":
-            raise ValueError("manifest does not match selected board")
-        if config != load_config(ROOT, BOARD_CONFIGS[args.board]):
+        config = selected_config(ROOT, args.board, library=args.library)
+        if args.config and load_config(ROOT, args.config) != config:
             raise ValueError("manifest differs from the maintained board profile; update/review that profile first")
         output = ROOT / "workdir" / "quartus" / config["project"]
         parameters = " ".join(f"{k}={v}" for k, v in config["parameters"].items()) or "default parameters"
@@ -821,7 +876,7 @@ def main(argv=None) -> int:
                 run([sta, "-t", "audit.tcl"], output, "audit.log", config["timeout_seconds"])
                 result = verify_reports(output, config)
         source = json.loads((output / "source.json").read_text())
-        image_identity(output, config, **source)
+        image_identity(output, config, library=args.library, **source)
         logic = result["resources"]["Total logic elements"]
         m9k = result["resources"]["M9Ks"]
         print(f'Hardware gate passed; LEs {logic["used"]}/{logic["available"]}, M9Ks {m9k["used"]}/{m9k["available"]}, '

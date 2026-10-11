@@ -162,6 +162,8 @@
     "src/nand2mario/rtl/storage/n2m_sdram_backing.sv",
     "src/nand2mario/rtl/uart/n2m_loader_pkg.sv",
     "src/nand2mario/rtl/uart/n2m_uart_loader.sv",
+    "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
+    "src/nand2mario/rtl/cartridge/n2m_library.sv",
     "src/nand2mario/rtl/system/n2m_system.sv",
     "src/common/rtl/n2a_reset_sync.sv",
     "src/common/rtl/n2a_jtag_keyboard.sv",

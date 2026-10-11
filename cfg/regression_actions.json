@@ -442,6 +442,39 @@
       }
     },
     {
+      "id": "check:diagram-build:mario:cartridge-library",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/cartridge-library profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "cartridge-library",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
       "id": "check:diagram-build:mario:joypad",
       "area": "mario",
       "purpose": "Elaborate and render the nand2mario/joypad profile into fresh disposable output; not publication or functional simulation.",
