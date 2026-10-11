@@ -21,11 +21,45 @@ import tempfile
 import termios
 import time
 import unittest
+from unittest.mock import patch
 
 from src.nand2linux.tools import n2l_donut_check as check
 
 
+def process_states(pids):
+    """Read only the known shell and decoder PIDs owned by this fixture."""
+    return {pid: (Path('/proc') / str(pid) / 'stat').read_text().rsplit(')', 1)[1].split()[0]
+            for pid in pids}
+
+
+def wait_processes_stopped(pids, timeout=2):
+    deadline = time.monotonic() + timeout
+    while True:
+        states = process_states(pids)
+        if states and all(state == 'T' for state in states.values()):
+            return states
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f'PTY decoder stop barrier timed out: {states}')
+        time.sleep(.001)
+
+
 class UARTProtocolTests(unittest.TestCase):
+    def test_stop_barrier_waits_for_decoder_not_only_shell(self):
+        # Deterministically challenge the observed CI order: Bash stops first,
+        # while the decoder remains able to drain one canonical line.
+        states = [{10: 'T', 11: 'R'}, {10: 'T', 11: 'R'}, {10: 'T', 11: 'T'}]
+        with patch(__name__ + '.process_states', side_effect=states) as probe, \
+             patch(__name__ + '.time.sleep') as sleep:
+            self.assertEqual(wait_processes_stopped((10, 11)), states[-1])
+        self.assertEqual((probe.call_count, sleep.call_count), (3, 2))
+
+    def test_stop_barrier_has_finite_timeout(self):
+        with patch(__name__ + '.process_states', return_value={10: 'T', 11: 'R'}), \
+             patch(__name__ + '.time.monotonic', side_effect=[0, 0, 2]), \
+             patch(__name__ + '.time.sleep'):
+            with self.assertRaisesRegex(TimeoutError, 'decoder stop barrier'):
+                wait_processes_stopped((10, 11))
+
     def test_programmed_character_cadence_and_rejected_divisors(self):
         state = {'uart.dll': 14, 'uart.dlm': 0, 'uart.lcr': 0x13}
         self.assertEqual(check.uart_character_cycles(state, 224)['character_cycles'], 2240)
@@ -187,13 +221,33 @@ class StreamingPTYTests(unittest.TestCase):
     def test_three_saturated_pause_resume_cycles(self):
         data = random.Random(212).randbytes(33000)
         payload = (check.stream_payload(data) + '\x04').encode()
-        self.assertEqual(self.command('set +m', 97)[0], 0)
+        decoder_pid = self.path / 'decoder.pid'
+        # Expose the actual decoder PID so its asynchronous group stop can be
+        # observed independently of Bash. Explicit stdin keeps the background
+        # child connected to the PTY; wait preserves its exact exit status.
+        identify = (f'base64() {{ command base64 "$@" <&0 & decoder=$!; '
+                    f'printf "%s\\n" "$decoder" > {decoder_pid}; wait "$decoder"; }}')
+        self.assertEqual(self.command('set +m; ' + identify, 97)[0], 0)
         destination, start = self.receiver(0)
+        deadline, pid_text = time.monotonic() + 2, ''
+        while time.monotonic() < deadline:
+            if decoder_pid.exists():
+                pid_text = decoder_pid.read_text()
+                if pid_text.endswith('\n') and pid_text[:-1].isdecimal():
+                    break
+            self.pump(.001)
+        self.assertTrue(pid_text.endswith('\n') and pid_text[:-1].isdecimal())
+        decoder = int(pid_text)
+        self.assertGreater(decoder, 0)
         sent = 0
         for cycle in range(3):
             os.killpg(self.proc.pid, signal.SIGSTOP)
             _, status = os.waitpid(self.proc.pid, os.WUNTRACED)
             self.assertTrue(os.WIFSTOPPED(status))
+            # waitpid above observes only Bash. SIGSTOP delivery to its base64
+            # child is asynchronous; wait for every live owned reader before
+            # writing the exact 16-line saturation batch.
+            wait_processes_stopped((self.proc.pid, decoder))
             for _ in range(16):
                 part = payload[sent:sent+241]
                 sent += os.write(self.master, part)
