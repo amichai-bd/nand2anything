@@ -215,8 +215,9 @@ def build_qualification(target):
     profile = next((p for p, spec in profiles.items() if spec['target'] == target), None)
     if profile is None:
         raise ValueError(f'not a qualified performance target: {target}')
-    return {'source_digest': qualification.source_identity(profile)['sha256'],
-            'tools_digest': qualification.digest(qualification.tool_identity())}
+    source = qualification.source_identity(profile)
+    return {'source_digest': source['sha256'],
+            'tools_digest': qualification.digest(qualification.tool_identity(source_files=source['files']))}
 
 
 def stamp_build(build_dir, target, *, expected=None):
@@ -514,8 +515,10 @@ def cmd_run(args):
             index['phase_cpi'] = {p: m['cpi'] for p, m in summary['phases'].items() if m.get('cpi')}
             write_json(index_path, index)
     else:
-        source_before = qualification.source_identity(args.profile)['sha256']
-        tools_before = qualification.digest(qualification.tool_identity())
+        source_details = qualification.source_identity(args.profile)
+        tools_details = qualification.tool_identity(source_files=source_details['files'])
+        source_before = source_details['sha256']
+        tools_before = qualification.digest(tools_details)
         snaps = Path(args.snapshots).resolve()
         index = json.loads((snaps / 'index.json').read_text())
         expected = {'image': ident['image'], 'workload': ident['workload'], 'phase_table': ident['phase_table']}
@@ -596,8 +599,9 @@ def cmd_run(args):
         for job in jobs:
             run_facts = job.get('run', {})
             job['window_phase'] = specs[job['name']]['phase']
-        unchanged = (source_before == qualification.source_identity(args.profile)['sha256']
-                     and tools_before == qualification.digest(qualification.tool_identity())
+        source_after = qualification.source_identity(args.profile)
+        unchanged = (source_before == source_after['sha256']
+                     and tools_before == qualification.digest(qualification.tool_identity(source_files=source_after['files']))
                      and input_before == qualification.input_identity(input_paths)
                      and binary_before == sha256(build_dir / 'n2l_perf_fixture'))
         # Receipt only qualifies a whole tier, with inputs checked on both sides
@@ -613,6 +617,7 @@ def cmd_run(args):
                 'windows_sha256': qualification.digest(ident['windows']),
                 'work_sha256': qualification.work_digest(ident), 'verified_unchanged': True}
             write_json(out / 'measurement-inputs.json', input_before)
+            write_json(out / 'measurement-identity.json', {'source': source_details, 'tools': tools_details})
     wall = time.monotonic() - started
     run = {'schema': RUN_SCHEMA, 'identity': ident, 'tier': tier_name, 'host': host_facts(),
            'host_wall_seconds': round(wall, 1), 'jobs': jobs,

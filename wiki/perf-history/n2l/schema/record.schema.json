@@ -124,7 +124,7 @@
      ],
      "properties": {
       "schema": {
-       "const": "n2l-perf-measurement/1"
+       "const": "n2l-perf-measurement/2"
       },
       "target": {
        "type": "string",

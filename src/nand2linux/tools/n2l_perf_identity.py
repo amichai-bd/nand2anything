@@ -12,13 +12,14 @@ import importlib.metadata
 import json
 import os
 from pathlib import Path, PurePosixPath
+import platform
 import re
 import shutil
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
-SCHEMA = 'n2l-perf-measurement/1'
+SCHEMA = 'n2l-perf-measurement/2'
 REGISTRY = 'src/nand2linux/cfg/targets.json'
 # Explicit non-HDL runtime closure (including child processes and encoders).
 RUNTIME = (
@@ -46,11 +47,11 @@ ENVIRONMENT = ('CC', 'CXX', 'CFLAGS', 'CXXFLAGS', 'CPPFLAGS', 'LDFLAGS',
                'CPATH', 'LIBRARY_PATH', 'CCACHE_DISABLE', 'SCCACHE_DISABLE')
 WORK_KEYS = ('image', 'workload', 'tier', 'windows', 'phase_table', 'seed', 'profile')
 EXTERNAL_ROOTS = {'cocotb', 'cocotb_tools', 'find_libpython', 'jsonschema',
-                  'referencing', 'attrs', 'attr', 'jsonschema_specifications', 'rpds'}
+                  'referencing', 'attrs', 'attr', 'jsonschema_specifications', 'rpds', 'packaging'}
 # The builder is imported after the CLI prepends this audited directory.
 LOCAL_IMPORT_ROOTS = ('tools/build',)
 UNSUPPORTED_ENV = {'LIBPYTHON_LOC', 'SIM_CMD_PREFIX', 'SIM_CMD_SUFFIX', 'WAVES', 'GUI',
-                   'PYTHONHOME', 'PYTHONSTARTUP', 'LD_PRELOAD', 'COVERAGE', 'COVERAGE_RCFILE'}
+                   'PYTHONHOME', 'PYTHONSTARTUP', 'LD_PRELOAD', 'COVERAGE', 'COVERAGE_RCFILE', 'GLIBC_TUNABLES'}
 
 
 def digest(value):
@@ -181,9 +182,91 @@ def source_identity(profile, *, revision=None, root=ROOT):
     return {'target': target, 'sha256': digest(contents), 'files': contents}
 
 
-def tool_identity():
+def distribution_identity(*, source_files=(), distributions=None, modules=None, stdlib=None):
+    """Bind installed dependency closure and reject undeclared loaded paths."""
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+    import sysconfig
+    distributions = list(importlib.metadata.distributions() if distributions is None else distributions)
+    modules = dict(sys.modules if modules is None else modules)
+    stdlib = Path(stdlib or sysconfig.get_path('stdlib')).resolve()
+    source_paths = {(ROOT / name).resolve() for name in source_files}
+    by_name = {}
+    for distribution in distributions:
+        name = canonicalize_name(distribution.metadata['Name'])
+        by_name.setdefault(name, []).append(distribution)
+    inventories = {}
+    def inventory(distribution):
+        key = id(distribution)
+        if key not in inventories:
+            if not distribution.files:
+                raise ValueError('installed distribution has no file inventory')
+            inventories[key] = {Path(distribution.locate_file(p)).resolve(): str(p)
+                                for p in distribution.files}
+        return inventories[key]
+    selected = {}
+    # Bind every already-loaded external module, including eagerly loaded
+    # optional JSON-schema format handlers, to actual distribution bytes.
+    for name, module in modules.items():
+        filename = getattr(module, '__file__', None)
+        if not filename or filename.startswith('<'):
+            continue
+        path = Path(filename).resolve()
+        if path in source_paths:
+            continue
+        if path.is_relative_to(stdlib) and not {'site-packages', 'dist-packages'}.intersection(path.parts):
+            continue
+        matches = [d for d in distributions if path in inventory(d)]
+        if len(matches) != 1:
+            raise ValueError(f'unqualified loaded Python module path: {name}: {path}')
+        distribution = matches[0]
+        key = canonicalize_name(distribution.metadata['Name'])
+        if key in selected and selected[key] is not distribution:
+            raise ValueError(f'mixed installed distributions: {key}')
+        selected[key] = distribution
+    pending = {'cocotb', 'find-libpython', 'jsonschema', 'packaging'} | set(selected)
+    result = {}
+    while pending:
+        name = pending.pop()
+        if name in result:
+            continue
+        distribution = selected.get(name)
+        if distribution is None:
+            candidates = by_name.get(name, [])
+            if not candidates:
+                raise ValueError(f'missing runtime distribution: {name}')
+            # importlib metadata order is the interpreter's installed search order.
+            distribution = candidates[0]
+            selected[name] = distribution
+        files = {}
+        for path, relative in inventory(distribution).items():
+            if not path.is_file():
+                raise ValueError(f'missing installed runtime file: {path}')
+            files[relative] = file_digest(path)
+        result[name] = {'version': distribution.version, 'sha256': digest(files), 'files': files}
+        for specification in distribution.requires or ():
+            dependency = Requirement(specification)
+            if dependency.marker is not None and not dependency.marker.evaluate({'extra': ''}):
+                continue
+            child = canonicalize_name(dependency.name)
+            installed = selected.get(child) or next(iter(by_name.get(child, ())), None)
+            if installed is None or installed.version not in dependency.specifier:
+                raise ValueError(f'unsatisfied runtime dependency: {name}: {specification}')
+            selected[child] = installed
+            pending.add(child)
+    return result
+
+
+def host_runtime_identity():
+    """Coarse same-host guard; the unchanged system runtime remains trusted."""
+    return {'hostname': platform.node(), 'system': platform.system(),
+            'release': platform.release(), 'version': platform.version(),
+            'machine': platform.machine(), 'libc': platform.libc_ver()}
+
+
+def tool_identity(*, source_files=()):
     """Actual compiler/runtime tools and installed cocotb bytes, plus options."""
-    overrides = [k for k in os.environ if k in UNSUPPORTED_ENV or k.startswith(('COCOTB_', 'GPI_', 'PYGPI_'))]
+    overrides = [k for k in os.environ if k in UNSUPPORTED_ENV or k.startswith(('COCOTB_', 'GPI_', 'PYGPI_', 'LD_', 'DYLD_'))]
     if overrides:
         raise ValueError('unsupported performance execution override: ' + ', '.join(sorted(overrides)))
     tools = {}
@@ -209,38 +292,13 @@ def tool_identity():
     import cocotb
     import cocotb_tools.runner
     import jsonschema
-    import referencing
-    import attrs
-    import attr
-    import jsonschema_specifications
-    import rpds
-    active_modules = {'cocotb': (cocotb.__file__, cocotb_tools.runner.__file__),
-                      'find-libpython': (find_libpython.__file__,),
-                      'jsonschema': (jsonschema.__file__,),
-                      'referencing': (referencing.__file__,),
-                      'attrs': (attrs.__file__, attr.__file__),
-                      'jsonschema-specifications': (jsonschema_specifications.__file__,),
-                      'rpds-py': (rpds.__file__,)}
     library = find_libpython.find_libpython()
     if not library or not Path(library).is_file():
         raise ValueError('cannot resolve actual cocotb libpython runtime')
     tools['libpython'] = {'path': str(Path(library).resolve()), 'sha256': file_digest(library)}
-    # cocotb includes its runner, native libraries and generated VPI interface.
-    for package_name in ('cocotb', 'find-libpython', 'jsonschema', 'referencing', 'attrs', 'jsonschema-specifications', 'rpds-py'):
-        distribution = importlib.metadata.distribution(package_name)
-        files = distribution.files
-        if not files:
-            raise ValueError(f'{package_name} distribution has no installed-file inventory')
-        package = {}
-        installed = {Path(distribution.locate_file(p)).resolve() for p in files}
-        if any(Path(p).resolve() not in installed for p in active_modules.get(package_name, ())):
-            raise ValueError(f'imported {package_name} is outside its qualified distribution')
-        for relative in files:
-            path = Path(distribution.locate_file(relative))
-            if path.is_file() and path.suffix != '.pyc':
-                package[str(relative)] = file_digest(path)
-        tools[package_name] = {'version': distribution.version, 'sha256': digest(package)}
-    return {'tools': tools, 'environment': {k: os.environ.get(k) for k in ENVIRONMENT}}
+    tools['distributions'] = distribution_identity(source_files=source_files)
+    return {'tools': tools, 'environment': {k: os.environ.get(k) for k in ENVIRONMENT},
+            'host_runtime': host_runtime_identity()}
 
 
 def input_identity(paths):

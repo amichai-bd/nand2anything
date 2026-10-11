@@ -308,7 +308,9 @@ the raw counters. A failed check fails the run.
 
 ## Qualified evidence reuse
 
-New complete Fast/Standard runs carry `n2l-perf-measurement/1`; partial
+New complete Fast/Standard runs carry `n2l-perf-measurement/2`;
+the development-only `/1` receipt omitted executed external package dependencies
+and is rejected, never upgraded post hoc; partial
 `--phase` diagnostics cannot become performance records. Fast11 and Standard18
 selection/warmup/work sizes are unchanged. This receipt enables version 3
 [history records](../../../perf-history/README.md#the-rule-nand2linux-prs), not
@@ -333,6 +335,17 @@ target `runtime_inputs` are unsupported and refuse qualification. The validator 
 this closure from authoritative Git/source files at both revisions, never from
 a receipt's dependency list.
 
+Executable reuse is same-host only and explicitly non-hermetic: the unchanged
+host system runtime is trusted. Hostname, OS/kernel, architecture and libc version
+join the tool identity. Any known host runtime update invalidates reuse and
+requires a fresh build/measurement, even if those coarse facts did not change.
+All inherited `LD_*`, `DYLD_*` and `GLIBC_TUNABLES` loader overrides are rejected;
+this supported Verilator setup works with `LD_LIBRARY_PATH` unset. The helper
+makes no whole-OS or cross-host reproducibility claim. Forwarded source-equivalent
+records retain the original measurement's host/tools, never claim execution on
+the validator's host, and cannot justify reuse after a known measurement-runtime
+change.
+
 Actual run admission separately fingerprints the Python/compiler/make/Verilator
 executables, Verilator runtime includes, installed cocotb/validation dependency
 files, the actual find_libpython-selected runtime library and relevant
@@ -343,8 +356,14 @@ output. Source, tools, executable and input bytes are checked again after the
 run. Inherited cocotb/GPI/PYGPI hooks, random-seed overrides, explicit
 LIBPYTHON_LOC, simulation prefix/suffix commands, GUI/WAVES and LD_PRELOAD are
 unsupported and rejected before admission. Imported cocotb/runner, find_libpython
-and all admitted third-party module roots must belong to their qualified installed
-distributions, including referencing, attrs, jsonschema-specifications and rpds-py.
+and every loaded non-stdlib module must belong to an installed distribution
+inventory. Standard-library admission excludes nested site-packages/dist-packages.
+The installed `Requires-Dist` dependency graph is closed transitively with
+environment-marker/version checks, including packaging itself; already-loaded
+optional handlers also join. Installed source, metadata, bytecode and native-library
+files are hashed. Missing distributions/files or undeclared loaded paths refuse
+qualification. Detailed source/tool file hashes remain in the local
+`measurement-identity.json`; committed records retain only aggregate hashes.
 A change fails qualification and the run; it cannot produce a passing
 receipt. All this work counts in `host_wall_seconds`, starting before input
 resolution. Cold compilation remains included; explicit `--build-dir` reuse is

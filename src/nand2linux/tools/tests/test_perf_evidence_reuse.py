@@ -115,12 +115,13 @@ class EvidenceReuse(unittest.TestCase):
         self.assertTrue(history.measured_source_problems(self.record, cwd=self.root))
 
     def test_malformed_unknown_and_legacy_opt_in_are_rejected(self):
-        for change in ('version', 'receipt_version', 'missing', 'forged_list', 'work', 'legacy'):
+        for change in ('version', 'receipt_version', 'incomplete_v1', 'missing', 'forged_list', 'work', 'legacy'):
             with self.subTest(change=change):
                 record = copy.deepcopy(self.record)
                 ident = record['tiers'][0]['head']['identity']
                 if change == 'version': record['schema_version'] = 4
                 if change == 'receipt_version': ident['measurement']['schema'] = 'n2l-perf-measurement/99'
+                if change == 'incomplete_v1': ident['measurement']['schema'] = 'n2l-perf-measurement/1'
                 if change == 'missing': del ident['measurement']['inputs_sha256']
                 if change == 'forged_list': ident['measurement']['files'] = []
                 if change == 'work': ident['seed'] += 1
@@ -248,10 +249,66 @@ class EvidenceReuse(unittest.TestCase):
     def test_unsupported_execution_overrides_cannot_forge_seed_or_loader(self):
         for name in ('COCOTB_RANDOM_SEED', 'LIBPYTHON_LOC', 'GPI_USERS', 'PYGPI_USERS',
                      'SIM_CMD_PREFIX', 'SIM_CMD_SUFFIX', 'COCOTB_TRUST_INERTIAL_WRITES',
-                     'WAVES', 'GUI', 'LD_PRELOAD', 'COVERAGE', 'COVERAGE_RCFILE'):
+                     'WAVES', 'GUI', 'LD_PRELOAD', 'LD_LIBRARY_PATH', 'LD_AUDIT',
+                     'DYLD_LIBRARY_PATH', 'GLIBC_TUNABLES', 'COVERAGE', 'COVERAGE_RCFILE'):
             with self.subTest(name=name), patch.dict('os.environ', {name: 'untrusted'}):
                 with self.assertRaisesRegex(ValueError, 'unsupported performance execution override'):
                     qualification.tool_identity()
+
+    def test_installed_distribution_closure_binds_transitive_bytes_and_loaded_paths(self):
+        from types import SimpleNamespace
+        class Distribution:
+            def __init__(self, root, name, requires=()):
+                self.root = root / name
+                self.root.mkdir(parents=True)
+                self.metadata = {'Name': name}
+                self.version = '9.0'
+                self.requires = requires
+                self.files = ['module.py', 'METADATA']
+                (self.root / 'module.py').write_text('marker = 1\n')
+                (self.root / 'METADATA').write_text(json.dumps(dict(name=name, requires=requires)))
+            def locate_file(self, path):
+                return self.root / path
+        specs = {'cocotb': ['find-libpython', 'pytest>=6'], 'find-libpython': [],
+                 'jsonschema': ['referencing'], 'packaging': [],
+                 'referencing': ['typing-extensions; python_version >= "3.0"',
+                                 'never-installed; python_version < "0"'],
+                 'typing-extensions': [], 'pytest': ['pluggy'], 'pluggy': [],
+                 'optional-handler': []}
+        distributions = [Distribution(self.root / 'installed', n, r) for n, r in specs.items()]
+        by_name = {d.metadata['Name']: d for d in distributions}
+        module = SimpleNamespace(__file__=str(by_name['optional-handler'].root / 'module.py'))
+        options = dict(distributions=distributions, modules={'optional_handler': module},
+                       stdlib=self.root / 'stdlib')
+        before = qualification.distribution_identity(**options)
+        self.assertEqual(set(before), set(specs))
+        self.assertEqual(before, qualification.distribution_identity(**options))
+        path = by_name['typing-extensions'].root / 'module.py'
+        path.write_text('marker = 2\n')
+        self.assertNotEqual(before, qualification.distribution_identity(**options))
+        path.write_text('marker = 1\n')
+        self.assertEqual(before, qualification.distribution_identity(**options))
+        unknown = self.root / 'stdlib/site-packages/undeclared.py'
+        unknown.parent.mkdir(parents=True)
+        unknown.write_text('marker = 1\n')
+        options['modules'] = {'undeclared': SimpleNamespace(__file__=str(unknown))}
+        with self.assertRaisesRegex(ValueError, 'unqualified loaded Python module path'):
+            qualification.distribution_identity(**options)
+        options['modules'] = {}
+        options['distributions'] = [d for d in distributions if d.metadata['Name'] != 'typing-extensions']
+        with self.assertRaisesRegex(ValueError, 'unsatisfied runtime dependency'):
+            qualification.distribution_identity(**options)
+        options['distributions'] = distributions
+        path.unlink()
+        with self.assertRaisesRegex(ValueError, 'missing installed runtime file'):
+            qualification.distribution_identity(**options)
+
+    def test_same_host_runtime_guard_changes_with_host_or_runtime(self):
+        before = qualification.host_runtime_identity()
+        for name, value in (('node', 'different-host'), ('release', 'different-kernel'),
+                            ('libc_ver', ('different-libc', 'different-version'))):
+            with self.subTest(fact=name), patch.object(qualification.platform, name, return_value=value):
+                self.assertNotEqual(before, qualification.host_runtime_identity())
 
     def test_resummarizing_cannot_preserve_old_qualification(self):
         from types import SimpleNamespace
