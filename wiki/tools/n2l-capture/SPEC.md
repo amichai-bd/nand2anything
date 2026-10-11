@@ -355,4 +355,5 @@ publication gate, a `--script` plan that opens neither board nor keyboard,
 and the `--yes --script` orchestration with a fake console session and
 keyboard: the keyboard opens only after `sync_linux` and the font check, the
 typed keys and result fields are recorded, and on a typing error or a failing
-phase the typist is stopped, the logs closed and the transport closed.
+phase the typist is stopped, the logs closed and the transport closed; a typist that
+fails to stop is recorded as `stop_error` without masking the phase error.

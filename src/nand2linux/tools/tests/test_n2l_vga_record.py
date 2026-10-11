@@ -656,11 +656,23 @@ class OrchestrationSession:
         self.calls.append('disconnect')
 
 
+def stopper(error):
+    """Typist.stop, or one that stops the thread and then reports it could not (a stuck thread)."""
+    real = rec.Typist.stop
+    if error is None:
+        return real
+
+    def stop(typist, *args):
+        real(typist, *args)
+        raise error
+    return stop
+
+
 class SessionOrchestrationTests(unittest.TestCase):
     """`session --yes --script`: the keyboard opens after the boot sync and font check, and the typist,
     logs and transport are cleaned up on success, a typing error and a failing phase."""
 
-    def run_script(self, script, *, send=None, record_error=None):
+    def run_script(self, script, *, send=None, record_error=None, stop_error=None):
         from tools.jtag import n2a_jtag_keyboard
         calls, sent = [], bytearray()
 
@@ -716,7 +728,8 @@ class SessionOrchestrationTests(unittest.TestCase):
                     mock.patch.object(n2a_jtag_keyboard, 'send_all', deliver), \
                     mock.patch.object(rec, 'uart_boot', boot), mock.patch.object(rec, 'font_check', font), \
                     mock.patch.object(rec, 'record', record), mock.patch.object(rec, 'THINK_SECONDS', 0), \
-                    mock.patch.object(rec, 'KEY_HOLD_SECONDS', 0), mock.patch.object(rec, 'KEY_GAP_SECONDS', (0, 0)):
+                    mock.patch.object(rec, 'KEY_HOLD_SECONDS', 0), mock.patch.object(rec, 'KEY_GAP_SECONDS', (0, 0)), \
+                    mock.patch.object(rec.Typist, 'stop', stopper(stop_error)):
                 code, result = rec.run_session(args, {'port': '/dev/ttyUSB-test'}, out=out, keyboard=keyboard)
             keys = [json.loads(line) for line in (out / 'keys.jsonl').read_text().splitlines()]
             saved = json.loads((out / 'result.json').read_text())
@@ -761,3 +774,20 @@ class SessionOrchestrationTests(unittest.TestCase):
         self.assertEqual([item.get('verb') for item in keys], ['wait', None])   # stopped during the wait
         self.assertIn('stopped', keys[-1]['error'])
         self.assertEqual(saved['error'], result['error'])
+
+    def test_typist_stop_failure_is_recorded_without_masking_the_phase_error(self):
+        code, result, saved, calls, sent, keys = self.run_script(
+            'wait 30\n', record_error=RuntimeError('readout failed'),
+            stop_error=RuntimeError('typist did not stop'))
+        self.assertEqual(code, 1)
+        self.assertEqual(result['error'], 'RuntimeError: readout failed')
+        self.assertEqual(result['script']['stop_error'], 'RuntimeError: typist did not stop')
+        self.assertEqual(calls[-2:], ['disconnect', 'close'])
+        self.assertEqual(saved['script']['stop_error'], result['script']['stop_error'])
+        code, result, saved, calls, sent, keys = self.run_script(
+            'press q\n', stop_error=RuntimeError('typist did not stop'))
+        self.assertEqual(code, 1)
+        self.assertNotIn('error', result)
+        self.assertEqual(result['script']['stop_error'], 'RuntimeError: typist did not stop')
+        self.assertFalse(result['publishable'])
+        self.assertEqual(result['script']['keyboard_close'], 'closed')
