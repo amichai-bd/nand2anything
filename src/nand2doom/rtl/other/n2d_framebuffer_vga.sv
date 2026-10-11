@@ -58,6 +58,8 @@ module n2d_framebuffer_vga #(
   output logic        frame_end_o,
   output logic [31:0] frame_sequence_o
 );
+  import n2d_types_pkg::*;
+
   localparam int unsigned ACTIVE_WORD_COUNT = (320 * 200) / 4;
   localparam int unsigned TOP_BORDER_LINES = 40;
   localparam int unsigned BOTTOM_IMAGE_LINE = TOP_BORDER_LINES + (200 * 2);
@@ -67,17 +69,12 @@ module n2d_framebuffer_vga #(
   localparam int unsigned LANE_BITS = FULL_WIDTH ? 2 : 1;
 
   logic [7:0] cpu_lane_q [0:1][0:LANES-1], scan_lane_q [0:1][0:LANES-1];
-  typedef struct packed {
-    logic       response_valid;
-    logic       in_range;
-    logic       bank;
-    logic [LANE_BITS-1:0] scan_lane;
-    logic       front_bank;
-    logic       swap_pending;
-  } cpu_t;
-  localparam cpu_t CPU_RESET = '{response_valid: 1'b0, in_range: 1'b0, bank: 1'b0,
-                                 scan_lane: '0, front_bank: 1'b0, swap_pending: 1'b0};
-  cpu_t cpu_q, cpu_d;
+  localparam fb_cpu_t CPU_RESET = '{response_valid: 1'b0, in_range: 1'b0, bank: 1'b0,
+                                    front_bank: 1'b0, swap_pending: 1'b0};
+  fb_cpu_t cpu_q, cpu_d;
+  // Scan lane of the previous scan address; its width follows FULL_WIDTH, so
+  // it is a register of its own beside the packaged software-port record.
+  logic [LANE_BITS-1:0] scan_lane_select_q, scan_lane_select_d;
   // Palette RAM outputs: port A is the software view, port B the scan view.
   logic [7:0] palette_cpu_low, palette_scan_low;
   logic [3:0] palette_cpu_high, palette_scan_high;
@@ -102,35 +99,15 @@ module n2d_framebuffer_vga #(
   logic        cpu_bank;
   logic        vertical_blank_start;
 
-  // Two-stage pixel pipeline: timing/event delays plus the palette lookup,
-  // whose RGB is the palette RAM's scan port output.
-  typedef struct packed {
-    logic [9:0]  x_q, x_qq;
-    logic [9:0]  y_q, y_qq;
-    logic        visible_q, visible_qq;
-    logic        hsync_q, hsync_qq;
-    logic        vsync_q, vsync_qq;
-    logic        frame_start_q, frame_start_qq;
-    logic        frame_end_q, frame_end_qq;
-    logic        palette_committed;
-  } pipe_t;
-  localparam pipe_t PIPE_RESET = '{
+  localparam fb_pipe_t PIPE_RESET = '{
     x_q: '0, x_qq: '0, y_q: '0, y_qq: '0, visible_q: 1'b0, visible_qq: 1'b0,
     hsync_q: 1'b1, hsync_qq: 1'b1, vsync_q: 1'b1, vsync_qq: 1'b1,
     frame_start_q: 1'b0, frame_start_qq: 1'b0, frame_end_q: 1'b0,
     frame_end_qq: 1'b0, palette_committed: 1'b0};
-  pipe_t pipe_q, pipe_d;
-  // Palette aperture response, active bank, deferred commit flag, and whether
-  // any commit has taken effect since reset.
-  typedef struct packed {
-    logic        response_valid;
-    logic        active_bank;
-    logic        commit_pending;
-    logic        committed;
-  } pal_t;
-  localparam pal_t PAL_RESET = '{response_valid: 1'b0, active_bank: 1'b0,
-                                 commit_pending: 1'b0, committed: 1'b0};
-  pal_t pal_q, pal_d;
+  fb_pipe_t pipe_q, pipe_d;
+  localparam fb_pal_t PAL_RESET = '{response_valid: 1'b0, active_bank: 1'b0,
+                                    commit_pending: 1'b0, committed: 1'b0};
+  fb_pal_t pal_q, pal_d;
   logic [31:0] frame_sequence_q;
 
   assign framebuffer_request_ready_o = 1'b1;
@@ -214,7 +191,7 @@ module n2d_framebuffer_vga #(
       cpu_d.in_range = cpu_in_range;
       cpu_d.bank = cpu_bank;
     end
-    cpu_d.scan_lane = LANE_BITS'(FULL_WIDTH ? scan_address[1:0] : {1'b0, scan_address[1]});
+    scan_lane_select_d = LANE_BITS'(FULL_WIDTH ? scan_address[1:0] : {1'b0, scan_address[1]});
     if (vertical_blank_start && (cpu_q.swap_pending || swap_request_i)) begin
       cpu_d.front_bank = ~cpu_q.front_bank;
       cpu_d.swap_pending = 1'b0;
@@ -224,6 +201,7 @@ module n2d_framebuffer_vga #(
   end
 
   `N2A_DFF_RST_VAL(cpu_q, cpu_d, clk_i, reset_i, CPU_RESET)
+  `N2A_DFF_RST(scan_lane_select_q, scan_lane_select_d, clk_i, reset_i)
   assign framebuffer_response_valid_o = cpu_q.response_valid;
 
   // A half-width read returns each stored byte for both source pixels it
@@ -232,7 +210,7 @@ module n2d_framebuffer_vga #(
     for (int index = 0; index < 4; index++)
       framebuffer_response_read_data_o[index * 8 +: 8] = cpu_q.in_range ?
           cpu_lane_q[cpu_q.bank][FULL_WIDTH ? index : index / 2] : 8'b0;
-    scan_index = scan_lane_q[cpu_q.front_bank][cpu_q.scan_lane];
+    scan_index = scan_lane_q[cpu_q.front_bank][scan_lane_select_q];
   end
 
   // The inactive palette is software-visible; the active one is scanned.

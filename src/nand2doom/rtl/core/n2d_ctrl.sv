@@ -91,11 +91,6 @@ module n2d_ctrl (
 );
     import n2d_core_pkg::*;
 
-    typedef struct packed {
-        t_run_state  state;
-        logic [31:0] arch_pc;
-    } t_ctrl_regs;
-
     localparam t_ctrl_regs CTRL_RESET = '{state: RUN_STATE_RUN, arch_pc: 32'h0000_0000};
 
     t_ctrl_regs ctrl_q, ctrl_d;

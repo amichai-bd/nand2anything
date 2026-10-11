@@ -1758,7 +1758,7 @@
       }
     },
     "registry:n2d_uart_bulk_router:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_uart_bulk_router:test",
         "run_id": "9d178c49e8634d1ca90b71da261987aa",
@@ -1914,7 +1914,7 @@
       }
     },
     "registry:n2d_sdram_controller:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_sdram_controller:test",
         "run_id": "d8159a16a88b40fc852f7a8920589616",
@@ -1953,7 +1953,7 @@
       }
     },
     "registry:n2d_framebuffer_vga:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_framebuffer_vga:test",
         "run_id": "66365395d8ed48b4a50a1f3fa629a0cd",
@@ -1979,7 +1979,7 @@
       }
     },
     "registry:n2d_icache:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_icache:test",
         "run_id": "1a99d4fa3f194e36936c0869fc349c26",
@@ -1992,7 +1992,7 @@
       }
     },
     "registry:n2d_ps2_keyboard:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_ps2_keyboard:test",
         "run_id": "7a4401f0246041c2811c681138e271af",
@@ -2005,7 +2005,7 @@
       }
     },
     "registry:n2d_dcache_2way:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_dcache_2way:test",
         "run_id": "2b86bf51c12448d9b33b503e38d663d2",
@@ -2018,7 +2018,7 @@
       }
     },
     "registry:n2d_dcache:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_dcache:test",
         "run_id": "8eb58b7fe84542f6aac4e2f547027ab9",
@@ -2031,7 +2031,7 @@
       }
     },
     "registry:n2d_rv32i_core_step:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_rv32i_core_step:test",
         "run_id": "472f75354e24424bb723d233106d2bfa",
@@ -2044,7 +2044,7 @@
       }
     },
     "registry:n2d_rv32i_program_smoke:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_rv32i_program_smoke:test",
         "run_id": "88a4bab67ddf43cda28972c99e4575af",
@@ -2057,7 +2057,7 @@
       }
     },
     "registry:n2d_debug_memory:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_debug_memory:test",
         "run_id": "d97e7cc2eaa34d2e890a44efed4f26c3",
@@ -4339,7 +4339,7 @@
       }
     },
     "registry:n2d_sdram_board_timing:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_sdram_board_timing:test",
         "run_id": "6ad389a83f454887bacf71d811fc9184",
@@ -5353,7 +5353,7 @@
       }
     },
     "registry:n2d_dcache_write_buffer:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_dcache_write_buffer:test",
         "run_id": "19c2c28fb65a4e83b3584ee0f1cbc58b",
@@ -5366,7 +5366,7 @@
       }
     },
     "registry:n2d_dcache_write_buffer_2way:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2d_dcache_write_buffer_2way:test",
         "run_id": "05c32ac8e06e4aae957062cf798e1e4e",

@@ -139,7 +139,11 @@ decomposition and timing.
 `n2d_ctrl` owns every valid, stall, flush, redirect, and halt decision;
 the datapath modules own values. `n2d_core_pkg` holds the stage records:
 the fetch slot, the Q102H decode, the Q103H record, and the Q104H/Q105H
-retirement record whose fields are the observation fields. The top level
+retirement record whose fields are the observation fields, plus the
+`n2d_ctrl`, `n2d_if` and stage-register state records built on them. The
+CSR, multiply/divide, PMON and step-core state records are in the type-only
+`n2d_core_types_pkg`, which the standalone `n2d_muldiv` and step-core
+targets compile without `n2d_core_pkg`. The top level
 registers all stage records with one canonical register macro and
 instantiates the common `n2a_rv32_regfile` as `u_register_file`.
 

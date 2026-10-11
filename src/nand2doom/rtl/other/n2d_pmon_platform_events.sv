@@ -53,14 +53,9 @@ module n2d_pmon_platform_events (
     input  logic         uncached_wait_i,
     output logic [127:0] events_o
 );
-    typedef struct packed {
-        logic dcache_write;
-        logic icache_line_read_pending;
-        logic dcache_line_read_pending;
-        logic memory_busy;
-        logic [4:0] owner;    // MEM_OWNER_* of the transaction, by event order
-    } track_t;
-    track_t track_q, track_d;
+    import n2d_types_pkg::*;
+
+    pmon_track_t track_q, track_d;
     logic [2:0] line_accept;
     logic       uncached_accept;
     logic [4:0] accept_owner;
