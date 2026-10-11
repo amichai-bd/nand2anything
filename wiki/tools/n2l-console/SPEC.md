@@ -145,8 +145,12 @@ The [VGA readout recorder](../n2l-capture/SPEC.md#live-readout-recording)
 `observe_boot=False` (below). It is
 the only caller that claims the bridge before a checked prompt: its explicit
 boot phase admits only a `boot-pending` Session at 2 Mbaud directly after its
-own DMA load. The console's bridge admission is unchanged: it still requires
-checked Linux, or an approved foreground Run with verified bridge presence.
+own DMA load. Its `uart` boot recording claims nothing: it only reads the
+console passively until the prompt. Its typed-script phase uses the console's
+normal admission (checked Linux) and types through the JTAG keyboard with the
+same exact cable and device Settings as `type`. The console's bridge admission
+is unchanged: it still requires checked Linux, or an approved foreground Run
+with verified bridge presence.
 
 ## Once-only warm-reset consumer
 

@@ -439,6 +439,35 @@ class TerminalTests(unittest.TestCase):
             self.assertEqual(summary['gif_sha256'], hashlib.sha256(out.read_bytes()).hexdigest())
 
 
+    def test_render_uart_pauses_are_editorial_holds_after_their_text(self):
+        chunks = [(10.0, b''), (10.5, b'Open'), (10.6, b'SBI |_|\r\n'), (11.0, b'Linux\r\n'), (11.5, b'# ')]
+        self.assertEqual(rec.pause_points(chunks, [('|_|', 2000), ('OpenSBI', 500)]), [(2, 2000), (2, 500)])
+        with self.assertRaisesRegex(ValueError, 'not in the capture'):
+            rec.pause_points(chunks, [('Doom', 100)])
+        for bad in ('x', '=5', 'x=0', 'x=30001', 'x=1.5'):
+            with self.subTest(bad=bad), self.assertRaises(Exception):
+                rec.pause_argument(bad)
+        self.assertEqual(rec.pause_argument('a=b=250'), ('a=b', 250))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'uart.jsonl'
+            log = rec.ChunkLog(path)
+            for at, data in chunks:
+                log(data, at)
+            log.close()
+            out = Path(directory) / 'uart.gif'
+            with mock.patch('sys.stdout', new_callable=io.StringIO) as stdout:
+                self.assertEqual(rec.main(['render-uart', str(path), '--out', str(out), '--hold', '1000',
+                                           '--pause', '|_|=2000']), 0)
+            summary = json.loads(stdout.getvalue())
+            self.assertEqual(summary['pauses'], [{'text': '|_|', 'ms': 2000, 'chunk': 2}])
+            with Image.open(out) as movie:
+                delays = []
+                for n in range(movie.n_frames):
+                    movie.seek(n)
+                    delays.append(movie.info['duration'])
+            self.assertEqual(delays, [500, 100, 2400, 500, 1000])   # the banner screen: 400 ms real + 2000 held
+
+
 class FakeJtag:
     """n2a_jtag_keyboard's key_strokes/send_all, recording every delivered scan code."""
     BATCH_SECONDS = 3.0
@@ -464,7 +493,7 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(steps, [('type', 'ls /'), ('press', 'q'), ('wait', 2.5)])
         demo = rec.parse_script((rec.ROOT / 'src/nand2linux/tools/n2l_vga_shell_demo.txt').read_text())
         typed = [a for v, a in demo if v == 'type']
-        self.assertEqual(typed, ['pwd', 'ls', 'ls /', 'uname -a', 'cat /proc/cpuinfo', 'free', 'top'])
+        self.assertEqual(typed, ['clear', 'pwd', 'ls', 'ls /', 'uname -a', 'cat /proc/cpuinfo', 'free', 'top'])
         self.assertIn(('press', 'q'), demo)
         for bad in ('run ls', 'type', 'wait x', 'wait 0', 'wait 61', 'type caf\xe9', '# only a comment',
                     'type \x01', 'wait 1\n' * 65):
@@ -534,6 +563,7 @@ class ScriptPhaseTests(unittest.TestCase):
                                              (state.update(sent=1), transport.emit_text(b'pwd\r\n/root\r\n# ')))
 
         def on_claim(prompted):
+            self.assertTrue(prompted())                        # idle at the proven prompt: no text yet
             state['prompted'] = prompted
             state['started'] = 1
         finished = mock.Mock(side_effect=lambda: state.get('sent') == 1 and state.setdefault('finish', 0) or
@@ -593,7 +623,7 @@ class ScriptPhaseTests(unittest.TestCase):
                 self.assertEqual(code, 0)
                 result = json.loads(stdout.getvalue())
                 self.assertEqual((result['status'], result['boot_record']), ('plan', 'uart'))
-                self.assertEqual((result['script']['steps'], result['script']['seed']), (11, 9))
+                self.assertEqual((result['script']['steps'], result['script']['seed']), (13, 9))
                 stdout.truncate(0)
                 stdout.seek(0)
                 code = rec.main(['session', '--firmware', names[0], '--kernel', names[1], '--dtb', names[2],

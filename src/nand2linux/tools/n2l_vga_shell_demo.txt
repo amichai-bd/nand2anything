@@ -2,6 +2,9 @@
 # keyboard by `n2l_vga_record session --script` while the VGA text memory is
 # read out. `type` waits for the shell prompt, pauses briefly, then types the
 # command and Enter at human speed; `press` types keys at once; `wait` holds.
+# `clear` removes the checked setup commands; the published GIF starts after it.
+type clear
+wait 2
 type pwd
 type ls
 type ls /

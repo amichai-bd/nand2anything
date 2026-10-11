@@ -89,7 +89,8 @@ def record(session, sink, *, phase, interval_s=0.1, max_seconds=180.0, quiet_s=Q
     prompt anywhere (the post-DMA sync's rule: kernel messages may follow it); for 'run' the console
     must end with it, so program output can never end the phase. 'script' is 'run' whose input comes
     from outside the UART (the JTAG keyboard): `on_claim(prompted)` is called once the bridge is
-    claimed, with a callable telling whether the console text now ends with the prompt, and the
+    claimed, with a callable telling whether the shell is at its prompt (no console text since the
+    claim, or text ending with the prompt), and the
     phase can end only once `finished()` is true. `sink(grid, timing)` receives each
     complete frame. Returns a summary; the console bytes are in summary['console'].
 
@@ -135,7 +136,8 @@ def record(session, sink, *, phase, interval_s=0.1, max_seconds=180.0, quiet_s=Q
         primary = None
         try:
             if on_claim is not None:
-                on_claim(lambda: exchange.console.endswith(session.prompt))
+                # No console text yet means the shell is still at the prompt the admission proved.
+                on_claim(lambda: not exchange.console or exchange.console.endswith(session.prompt))
             while True:
                 now = time.monotonic()
                 if now - started >= max_seconds:
@@ -434,6 +436,23 @@ class Terminal:
             begin, end = {0: (line + self.column, line + self.COLUMNS),
                           1: (line, line + self.column + 1)}.get(first, (line, line + self.COLUMNS))
             self.cells[begin:end] = b' ' * (end - begin)
+
+
+def pause_points(chunks, pauses):
+    """[(chunk index, ms)] for each (text, ms) editorial pause: the chunk whose arrival first
+    completes `text` in the stream. A text that never appears is refused."""
+    points, stream = [], b''
+    ends = []
+    for _, data in chunks:
+        stream += data
+        ends.append(len(stream))
+    for text, ms in pauses:
+        at = stream.find(text.encode('latin-1'))
+        if at < 0:
+            raise ValueError(f'pause text not in the capture: {text!r}')
+        done = at + len(text.encode('latin-1'))
+        points.append((next(i for i, end in enumerate(ends) if end >= done), ms))
+    return points
 
 
 def terminal_frames(chunks):
@@ -771,7 +790,12 @@ def open_keyboard(settings):
     if not data['jtag_cable']:
         raise ValueError('JTAG input unavailable: configure exact cable and device names')
     transport = jtag.open_transport(data)
-    return transport, jtag.Session(transport), {k: data[k] for k in ('jtag_cable', 'jtag_device')}
+    try:
+        session = jtag.Session(transport)
+    except BaseException:
+        transport.close()
+        raise
+    return transport, session, {k: data[k] for k in ('jtag_cable', 'jtag_device')}
 
 
 def run_session(args, settings, *, out, keyboard=None):
@@ -804,9 +828,6 @@ def run_session(args, settings, *, out, keyboard=None):
     out.mkdir(parents=True, exist_ok=False)
     (out / 'plan.json').write_text(json.dumps(plan, indent=2, default=str))
     transport = None
-    if steps is not None:              # the JTAG keyboard opens before the board is touched
-        transport, keyboard_session, names = (keyboard or open_keyboard)(settings)
-        result['script'].update(names)
     try:
         with (out / 'rx.raw').open('xb') as rx, (out / 'tx.raw').open('xb') as tx, \
                 (out / 'events.jsonl').open('xb') as events:
@@ -861,6 +882,10 @@ def run_session(args, settings, *, out, keyboard=None):
                     result['run'] = {k: v for k, v in run.items() if k != 'console'}
                     result['final_sync'] = s.sync_linux()
                 if steps is not None:
+                    # The keyboard endpoint is held in the SoC's functional reset while the boot
+                    # loader owns the board, so it opens only once Linux is running.
+                    transport, keyboard_session, names = (keyboard or open_keyboard)(settings)
+                    result['script'].update(names)
                     keys = JsonLog(out / 'keys.jsonl')
                     typist = Typist(keyboard_session, steps, seed=args.seed, log=keys)
                     log = FrameLog(out / 'script.jsonl')
@@ -926,12 +951,22 @@ def render(args):
             'font_sha256': hashlib.sha256(font).hexdigest(), 'color': f'{DRIVER_COLOR:#04x}'}
 
 
+def pause_argument(value):
+    text, _, ms = value.rpartition('=')
+    if not text or not ms.isdigit() or not 0 < int(ms) <= 30000:
+        raise argparse.ArgumentTypeError('TEXT=MS with 1..30000 ms')
+    return text, int(ms)
+
+
 def render_uart(args):
     """The UART chunk log through the terminal as a real-time GIF: one screen per arrival, the same
     merging, scheduling, font and exact palette as `render`, in UART_COLOR."""
     chunks = load_chunks(args.chunks)
     font = reference_font()
     frames = terminal_frames(chunks)
+    points = pause_points(chunks, args.pause)
+    for index, ms in points:                # editorial holds: every later screen starts ms later
+        frames = frames[:index + 1] + [(at + ms / 1000, grid) for at, grid in frames[index + 1:]]
     timed = segments(frames, hold_ms=args.hold)
     gif_frames = schedule(timed, speed=args.speed, min_delay_ms=args.min_delay, hold_ms=args.hold)
     data = encode_gif(gif_frames, font, color=UART_COLOR)
@@ -939,9 +974,11 @@ def render_uart(args):
     return {'chunks': len(chunks), 'bytes': sum(len(d) for _, d in chunks), 'distinct_screens': len(timed),
             'gif_frames': len(gif_frames), 'real_seconds': round(chunks[-1][0] - chunks[0][0], 3),
             'speed': args.speed, 'gif_seconds': round(sum(d for _, d in gif_frames) / 1000, 2),
-            'min_delay_ms': args.min_delay, 'hold_ms': args.hold, 'gif_bytes': len(data),
-            'gif_sha256': hashlib.sha256(data).hexdigest(), 'font_sha256': hashlib.sha256(font).hexdigest(),
-            'color': f'{UART_COLOR:#04x}'}
+            'min_delay_ms': args.min_delay, 'hold_ms': args.hold,
+            'pauses': [{'text': text, 'ms': ms, 'chunk': index}
+                       for (text, ms), (index, _) in zip(args.pause, points)],
+            'gif_bytes': len(data), 'gif_sha256': hashlib.sha256(data).hexdigest(),
+            'font_sha256': hashlib.sha256(font).hexdigest(), 'color': f'{UART_COLOR:#04x}'}
 
 
 def first_change(frames):
@@ -991,6 +1028,9 @@ def parser():
     u.add_argument('--speed', type=float, default=1.0, help='playback speed-up over real time (default 1)')
     u.add_argument('--min-delay', type=int, default=GIF_MIN_DELAY_MS, help='shortest GIF delay in ms')
     u.add_argument('--hold', type=int, default=3000, help='final frame hold in ms')
+    u.add_argument('--pause', type=pause_argument, action='append', default=[], metavar='TEXT=MS',
+                   help='editorial hold: keep the screen MS ms longer once TEXT has arrived (repeatable; '
+                        'name it in the caption)')
     t = sub.add_parser('transcript', help='compare two boot transcripts without printk timestamps')
     t.add_argument('left', type=Path)
     t.add_argument('right', type=Path)
