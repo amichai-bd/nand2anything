@@ -43,7 +43,17 @@ def load(path=PINS):
         seen.add(rom)
     if seen & {item['rom'] for item in pins['excluded']}:
         raise ValueError('mooneye pins: a rom is both selected and excluded')
+    known = [item['rom'] for item in pins.get('known_failures', [])]
+    if len(set(known)) != len(known) or not set(known) <= seen \
+            or any(type(item.get('issue')) is not int for item in pins.get('known_failures', [])):
+        raise ValueError('mooneye pins: known_failures must name distinct selected roms with an issue')
     return pins
+
+
+def regressions(results, pins):
+    """Selected ROMs outside known_failures that did not PASS (the pinned passing set)."""
+    known = {item['rom'] for item in pins.get('known_failures', [])}
+    return sorted(rom for rom, r in results.items() if rom not in known and r['verdict'] != 'PASS')
 
 
 def generated(path):
@@ -137,8 +147,15 @@ def run(roms, output, pins, jobs, only, resume=False):
     (output / 'summary.json').write_text(json.dumps(summary, indent=2, sort_keys=True) + '\n')
     (output / 'table.md').write_text(table(results))
     print(table(results))
-    # Conformance FAIL/TIMEOUT are results; a harness ERROR is a failure.
-    return 1 if any(r['verdict'] == 'ERROR' for r in results.values()) else 0
+    # A harness ERROR, or any non-PASS outside the pinned known_failures, fails the run.
+    known = {item['rom'] for item in pins.get('known_failures', [])}
+    fixed = sorted(rom for rom in known if results.get(rom, {}).get('verdict') == 'PASS')
+    if fixed:
+        print('known failures now passing (remove from known_failures): ' + ', '.join(fixed))
+    bad = regressions(results, pins)
+    if bad:
+        print('regressions against the pinned passing set: ' + ', '.join(bad))
+    return 1 if bad or any(r['verdict'] == 'ERROR' for r in results.values()) else 0
 
 
 def protocol_rom(registers):
