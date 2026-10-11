@@ -301,11 +301,13 @@ gallery changes only after these gates; webcam and UART-replay
 assets and their evidence are not relabelled as these captures.
 
 Live readout recordings publish only as the policy's
-`de2-115-boot.gif` and `de2-115-donut.gif`. They need a font check that
+`de2-115-boot.gif`, `de2-115-donut.gif` and `de2-115-shell.gif`, and a UART
+boot capture only as `de2-115-uart-boot.gif`, whose caption says it is a board
+UART capture, not VGA, and names its editorial holds. They need a font check that
 matches the board (all four quarters, COLOR `0x70`, CTRL `1`) and no lost
 readout or resync byte in the rendered range. Each needs a caption that states
 real-time or speed-up playback and the progressive-readout limitation, and
-unchanged webcam stills (`de2-115-webcam-{boot,donut}.jpg`) taken while the
+unchanged webcam stills (`de2-115-webcam-{boot,donut,shell}.jpg`) taken while the
 matching readouts stayed identical. The sanitized `de2-115-vga-manifest.json`
 records source and image identities, capture UTC times, readout counts, the
 font and color check, the comparison with an unrecorded boot (transcript,

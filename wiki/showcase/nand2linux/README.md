@@ -1,5 +1,54 @@
 # Linux on the DE2-115
 
+## OpenSBI boot and a live shell
+
+![Board UART capture, not VGA: the OpenSBI v1.3 banner and boot tables, then the Linux kernel log up to the shell prompt](de2-115-uart-boot.gif)
+
+**OpenSBI and boot: board UART capture, not VGA.** OpenSBI prints only to
+the console UART in this design. Before Linux starts there is no path from
+firmware output to the VGA text memory, and the font RAM stays empty until
+the Linux VGA console driver loads VGA8x16 about 0.9 s into the kernel, so
+the monitor is dark through OpenSBI. This GIF therefore replays the 7138 bytes
+the DE2-115 sent on its 2 Mbaud console UART from CPU release to the shell
+prompt (4.03 s), at their real host arrival times. They are drawn through an 80x30
+terminal in bright green, a color no VGA readout uses. Arrival times include
+the USB serial adapter's latency. Nothing was sent to the board, so the boot
+is unperturbed. The capture runs at real speed with two editorial holds: 4 s on the
+complete OpenSBI banner and 3 s on its domain and hart table. The final
+screen is held 3 s. The platform name reads "nand2linux simulation SoC"
+because that is the model string in the device tree shared by simulation and
+the board; this is the physical board.
+
+![A live shell on the DE2-115, typed at human speed and read out live from VGA text memory](de2-115-shell.gif)
+
+**Shell, real time, from VGA.** In the same session, after the boot, the
+recorder typed
+[a fixed script](../../../src/nand2linux/tools/n2l_vga_shell_demo.txt) through
+the JTAG keyboard into the board's PS/2 input: `clear`, `pwd`, `ls`, `ls /`,
+`uname -a`, `cat /proc/cpuinfo`, `free`, then `top` for about 8 s and `q`. Each
+key is held 30 ms with seeded 120 to 220 ms gaps (seed 533), and each command
+starts 0.8 s after its prompt. Meanwhile the 80x30 VGA text memory was read
+out at most every 30 ms: 1281 readouts, none lost, 0 resync bytes. The GIF
+starts on the screen just after `clear`, which removed the recorder's own
+checked setup commands. It plays at real intervals, with the final screen held 3 s.
+The font RAM and color registers were checked against the kernel font, as
+for the boot and donut below.
+
+The board ran main `58334368` SOF `48692487…f7bd7498` with the same Linux
+6.12.109 images as the recordings below. To reproduce on a freshly
+programmed DE2-115 waiting in its loader:
+
+```bash
+python3 -m src.nand2linux.tools.n2l_vga_record session --firmware fw_jump.bin \
+    --kernel Image --dtb nand2linux_2m.dtb --boot-record uart \
+    --script src/nand2linux/tools/n2l_vga_shell_demo.txt --interval 0.03 --quiet 3 --yes
+python3 -m src.nand2linux.tools.n2l_vga_record render-uart workdir/vga-record/<run>/uart.jsonl \
+    --out uart-boot.gif --hold 3000 --pause '        |_|=4000' \
+    --pause 'MEDELEG         : 0x0000b109=3000'
+python3 -m src.nand2linux.tools.n2l_vga_record render workdir/vga-record/<run>/script.jsonl \
+    --start <first screen after clear> --hold 3000 --out shell.gif
+```
+
 ## Live VGA text readouts on the DE2-115
 
 ![Linux booting on the DE2-115: VGA text memory read out live from the moment the Linux console takes over to the shell prompt](de2-115-boot.gif)

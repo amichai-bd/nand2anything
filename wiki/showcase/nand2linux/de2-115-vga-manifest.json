@@ -170,5 +170,114 @@
    }
   }
  ],
- "limitations": "each readout reads 600 words in increasing address order over ~14 ms while Linux keeps writing, so a readout taken during an update mixes old and new rows; the GIF palette is the exact digital IRGB mapping, not monitor color; no raster refresh rate or photograph is implied"
+ "limitations": "each readout reads 600 words in increasing address order over ~14 ms while Linux keeps writing, so a readout taken during an update mixes old and new rows; the GIF palette is the exact digital IRGB mapping, not monitor color; no raster refresh rate or photograph is implied",
+ "uart_boot_and_shell": {
+  "note": "a second, independent board session: the OpenSBI banner and boot as a board UART capture (OpenSBI prints only to the UART in this design; the VGA font RAM is empty until the Linux VGA console driver loads it), then a live shell session typed through the JTAG keyboard and read from VGA text memory",
+  "source": {
+   "main": "58334368beb8651f98ef3fdaafa4265b72d6b5df",
+   "note": "SOF built from this main revision with the existing n2l DE2-115 flow; recorder and shell script from the #533 branch"
+  },
+  "sof": {
+   "sha256": "486924874d8e16f6ddf6c9dad6208ba45af03f0e5d29b041d377993997bd7498",
+   "stage_manifest_sha256": "8afdf46382ec5e8d2facea26d4c4bc3f567232faac0b79b10235823c7f28f47d",
+   "quartus": "Quartus Prime Lite 25.1std",
+   "timing": "all setup/hold slacks positive (worst setup +0.884 ns slow 85C, hold +0.125 ns), TNS 0",
+   "programmed_utc": "2026-10-11T07:12:53Z"
+  },
+  "linux_images": {
+   "fw_jump.bin": "eac2c96b739e8d032789a759a316d3c3104359be5f50a8f23b1c825d944219d6",
+   "Image": "ac59c5e9a004248f22ab95a0906c19c8c2459107f5c8c69411dea92bc697ccba",
+   "nand2linux_2m.dtb": "9527278e610c6cacdb414b16e7d3af6363b717add64baf875c3a7d18cc317a3a"
+  },
+  "capture": {
+   "dma_release_utc": "2026-10-11T07:15:20.082+00:00",
+   "uart_boot": {
+    "method": "passive capture of the 2 Mbaud console UART from CPU release; arrival times are host read times (including the FTDI latency timer); nothing is sent to the board",
+    "first_utc": "2026-10-11T07:15:20.082+00:00",
+    "last_utc": "2026-10-11T07:15:26.569+00:00",
+    "chunks": 158,
+    "bytes": 7138,
+    "prompt_after_release_s": 4.027
+   },
+   "shell": {
+    "script": "src/nand2linux/tools/n2l_vga_shell_demo.txt",
+    "script_sha256": "090c1aff3b0bb1168e82acaebf349b22f2fc1e3d6f2f14f1944edab4c9e8262f",
+    "steps": 13,
+    "keys": 55,
+    "seed": 533,
+    "typing": "JTAG keyboard (USB-Blaster, 0x020F70DD) into the PS/2 receive FIFO: 30 ms key hold, seeded 120-220 ms gaps, 0.8 s pause after each prompt",
+    "first_key_utc": "2026-10-11T07:16:14.682+00:00",
+    "first_utc": "2026-10-11T07:16:13.897+00:00",
+    "last_utc": "2026-10-11T07:16:52.509+00:00",
+    "interval_s": 0.03,
+    "readouts": 1281,
+    "lost_readouts": 0,
+    "resync_bytes": 0,
+    "script_error": null
+   }
+  },
+  "font_and_color": {
+   "quarters_match": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "reference_font_sha256": "503e5eead5a450625cceb8d3870ab285ebd2719cb6bcf78b96ea979b0b3e4f88",
+   "color": "0x00000070",
+   "ctrl": "0x00000001",
+   "match": true
+  },
+  "media": [
+   {
+    "file": "de2-115-uart-boot.gif",
+    "bytes": 313515,
+    "sha256": "1fd0f16bda4f0c1055b77f1dd8162928a1f1d1a5c86d6754ae9d4ea8e31c2c24",
+    "size": [
+     640,
+     480
+    ],
+    "frames": 24,
+    "chunks_used": 158,
+    "color": "0xa0 (bright green, never a VGA readout color)",
+    "kind": "board UART capture rendered through an 80x30 terminal, not VGA",
+    "speed": 1.0,
+    "editorial_pauses": [
+     {
+      "text": "        |_|",
+      "chunk": 2,
+      "ms": 4000,
+      "screen": "complete OpenSBI banner"
+     },
+     {
+      "text": "MEDELEG         : 0x0000b109",
+      "chunk": 17,
+      "ms": 3000,
+      "screen": "OpenSBI domain and hart table"
+     }
+    ],
+    "timing": "real host arrival intervals, min 20 ms, plus the two editorial pauses, final frame held 3000 ms",
+    "real_seconds": 6.486,
+    "loop_seconds": 16.48
+   },
+   {
+    "file": "de2-115-shell.gif",
+    "bytes": 88183,
+    "sha256": "0b7ebd7ccccf5be8fc3e977bd07a7180913b23fcc88daeba63ce170df3023c14",
+    "size": [
+     640,
+     480
+    ],
+    "frames": 69,
+    "readouts_used": 1226,
+    "start_index": 55,
+    "start": "the screen just after `clear`, which removed the recorder's checked setup commands",
+    "speed": 1.0,
+    "timing": "real host receive intervals, min 20 ms, final frame held 3000 ms",
+    "real_seconds": 36.951,
+    "loop_seconds": 36.75
+   }
+  ],
+  "webcam": []
+ }
 }
