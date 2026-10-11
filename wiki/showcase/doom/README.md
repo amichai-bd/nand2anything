@@ -116,3 +116,39 @@ conditions and disclaimer from the pinned `freedoom-0.13.0.zip` distribution.
 Contributors are credited in that distribution's `CREDITS.txt`; no endorsement
 is implied. Only rendered samples and the owner-authorized photograph showing
 that artwork are reproduced here, not a WAD or engine.
+
+## Architecture and tests
+
+**Repository data, not board evidence.** The three panels are rendered by the
+shared [showcase tool](../../tools/showcase/SPEC.md) from simulation, tooling
+and synthesis records; `python3 -B tools/showcase/showcase.py check` fails when
+one no longer matches its inputs.
+
+![n2d_system elaborated hierarchy](system-hierarchy.svg)
+
+`system-hierarchy.svg` draws the `system-simulation` profile of
+[nand2doom-rtl-diagram.json](../../src/nand2doom/rtl-diagram/nand2doom-rtl-diagram.json).
+Boxes are elaborated instances, lanes group them by RTL source, and no
+connections are drawn.
+
+![Regression replay](build-and-tests.svg)
+
+`build-and-tests.svg` replays [regress-level0-summary.json](regress-level0-summary.json),
+the summary of one real `python3 tools/build/regress.py run --area doom --level level0 --jobs 2`
+at main commit `6749097` in the cloud agent container (17/18 PASS, 1 SKIPPED, exit 1, 15.5 s wall).
+Entries are ordered by recorded duration on a compressed timeline. The SKIPPED entry is the real result in this container:
+`test_n2d_doom.py` ran 32 tests and skipped 5, four because the Git LFS engine
+archive is not checked out and one because Python's `compression.zstd` is
+absent, and the runner counts skipped coverage as SKIPPED.
+
+![nand2doom project stats](project-stats.svg)
+
+`project-stats.svg` counts code and tests at commit `6749097` by the
+[counting rules](../../tools/showcase/SPEC.md#counting-rules). Hardware size is
+the same diagram profile; the FPGA fit is the latest recorded one, the 1024-entry fetch BTB fits in the
+[#364 capacity study](../../src/nand2doom/performance-btb-capacity-364.md#resource-cost)
+(recorded with [#539](https://github.com/amichai-bd/nand2anything/pull/539) on 2026-10-11:
+DE10-Lite 25,895 LE and 174/182 M9K, DE2-115 27,715 LE and 320/432 M9K). That
+study records no register count, so the panel says "registers not recorded";
+device capacities come from the [fitted results](../../src/nand2doom/fpga/MAS.md#fitted-results). No fit was run for this
+panel.

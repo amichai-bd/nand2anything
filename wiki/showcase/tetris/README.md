@@ -100,3 +100,31 @@ The image supports visible output only; it does not prove keyboard input.
 The programmed SOF SHA-256 and original photo hash are in
 [webcam-provenance.json](webcam-provenance.json). The evidence bundle did not
 retain the original UTC capture timestamp, so it is explicitly unknown.
+
+## Architecture and tests
+
+**Repository data, not board evidence.** The three panels are rendered by the
+shared [showcase tool](../../tools/showcase/SPEC.md) from simulation, tooling
+and synthesis records; `python3 -B tools/showcase/showcase.py check` fails when
+one no longer matches its inputs.
+
+![hack_computer elaborated hierarchy](system-hierarchy.svg)
+
+`system-hierarchy.svg` draws the `hack-computer` profile of
+[nand2tetris-rtl-diagram.json](../../src/nand2tetris/rtl-diagram/nand2tetris-rtl-diagram.json).
+Boxes are elaborated instances, lanes group them by RTL source, and no
+connections are drawn.
+
+![Regression replay](build-and-tests.svg)
+
+`build-and-tests.svg` replays [regress-level0-summary.json](regress-level0-summary.json),
+the summary of one real `python3 tools/build/regress.py run --area tetris --level level0 --jobs 2`
+at main commit `6749097` in the cloud agent container (17/17 PASS, 37.5 s wall).
+Entries are ordered by recorded duration on a compressed timeline.
+
+![nand2tetris project stats](project-stats.svg)
+
+`project-stats.svg` counts code and tests at commit `6749097` by the
+[counting rules](../../tools/showcase/SPEC.md#counting-rules). Hardware size is
+the same diagram profile; the FPGA fit is the DE2-115 [synthesis results](../../src/nand2tetris/fpga/DE2-115.md#synthesis-results) recorded with [#227](https://github.com/amichai-bd/nand2anything/pull/227) on 2026-10-06; that section names no source commit. No fit was run for this
+panel.

@@ -2,20 +2,20 @@
   "outcomes": {
     "registry:n2m_cartridge:test": {
       "result": "PASS",
-      "elapsed": 7.557415518000198,
+      "elapsed": 16.172721620999937,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 7.2360601460022735,
+        "elapsed": 15.830891197000028,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 27,
+        "owned_recorded": 30,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "490559b3ad851ff800b094369f518876cdee5b8019f885350eac32cca08b13cd",
-          "after": "490559b3ad851ff800b094369f518876cdee5b8019f885350eac32cca08b13cd",
+          "before": "03aa12b2cc60b78c699b24fed759515d0a7b6e61a94f9443ab2230cfc4f84a43",
+          "after": "03aa12b2cc60b78c699b24fed759515d0a7b6e61a94f9443ab2230cfc4f84a43",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -24,42 +24,20 @@
     },
     "registry:n2m_apu:test": {
       "result": "PASS",
-      "elapsed": 7.607558864998282,
+      "elapsed": 16.75288724299992,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 7.303594806995534,
+        "elapsed": 16.454441469000017,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 27,
+        "owned_recorded": 31,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "8b8b0a3323248ed6094ce9590578558284940030b1a2108576bfe9be318e085b",
-          "after": "8b8b0a3323248ed6094ce9590578558284940030b1a2108576bfe9be318e085b",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "registry:n2m_cartridge_backing:test": {
-      "result": "PASS",
-      "elapsed": 7.764629016994149,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 7.4320793810038595,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 26,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "7eb8e327add9cad47faf2a80b0dfe35a5add7edae7c3a6ad57e4764c7a094cab",
-          "after": "7eb8e327add9cad47faf2a80b0dfe35a5add7edae7c3a6ad57e4764c7a094cab",
+          "before": "8ef4de7e33e1a7734c050842886ba76a084bfce04e1ec6a0dd7d69a71018733e",
+          "after": "8ef4de7e33e1a7734c050842886ba76a084bfce04e1ec6a0dd7d69a71018733e",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -68,21 +46,182 @@
     },
     "registry:n2m_cartridge_backing_rom_write_fail:test": {
       "result": "PASS",
-      "elapsed": 7.7966604760003975,
+      "elapsed": 14.968717530000049,
       "detail": "expected RTL fatal witnessed; raw builder failure retained",
       "metrics": {
         "cancelled": false,
-        "elapsed": 7.487155969000014,
+        "elapsed": 14.25557741800003,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 27,
+        "owned_recorded": 30,
         "result": "FAIL",
         "returncode": 1,
         "unexpected_descendants": false,
         "expected_fatal_matched": true,
         "identity_stability": {
-          "before": "0474c7ca39e0132a9dd5e4cbbb53c27e180a0bc7eed59039e04d51475ad6d1b8",
-          "after": "0474c7ca39e0132a9dd5e4cbbb53c27e180a0bc7eed59039e04d51475ad6d1b8",
+          "before": "f3434387c50fe39b7df806ca62cde7d05e9db4f082358aec22e4284421a8af2d",
+          "after": "f3434387c50fe39b7df806ca62cde7d05e9db4f082358aec22e4284421a8af2d",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "registry:n2m_cartridge_backing:test": {
+      "result": "PASS",
+      "elapsed": 15.598293280999997,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 15.276704078999956,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 31,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "45e8da1ca9a11ecb70921a722df62ac92cc30c410f76f7d47cdaad0a4518a8fc",
+          "after": "45e8da1ca9a11ecb70921a722df62ac92cc30c410f76f7d47cdaad0a4518a8fc",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "registry:n2m_cpu_alu:test": {
+      "result": "PASS",
+      "elapsed": 13.408418353999991,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 13.12194483999997,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 32,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "f7c70968bf3e2d90aa2bf67c881d31fdc62996994905aabf40d37901fbaaf1a2",
+          "after": "f7c70968bf3e2d90aa2bf67c881d31fdc62996994905aabf40d37901fbaaf1a2",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "registry:n2m_cpu:test": {
+      "result": "PASS",
+      "elapsed": 26.069501317000004,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 25.76396743600003,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 52,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "software/program.gb": {
+            "size": 32768,
+            "sha256": "af72dec843aa735e6f3188579b77eae1d7b640d8ad8dcff78a73ba005cf56d79"
+          }
+        },
+        "identity_stability": {
+          "before": "3361074cc63b85e4aa6e6b94a5c7a23554c539339bda92c1539c0ed7db8a62f8",
+          "after": "3361074cc63b85e4aa6e6b94a5c7a23554c539339bda92c1539c0ed7db8a62f8",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "registry:n2m_dual_port_ram_dual:test": {
+      "result": "PASS",
+      "elapsed": 13.085969051000006,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 12.795656703999953,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 32,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "658ba282f68bca1f62c3d6de0e7b83217f7b223222d64230de484eeb9fbcb1d6",
+          "after": "658ba282f68bca1f62c3d6de0e7b83217f7b223222d64230de484eeb9fbcb1d6",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "registry:n2m_dual_port_ram_dual_collision_fail:test": {
+      "result": "PASS",
+      "elapsed": 15.06408612100006,
+      "detail": "expected RTL fatal witnessed; raw builder failure retained",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 14.750633138000012,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 30,
+        "result": "FAIL",
+        "returncode": 1,
+        "unexpected_descendants": false,
+        "expected_fatal_matched": true,
+        "identity_stability": {
+          "before": "a5e2527978877f971bbfe07e981417e7a19d6eb1ea899b139dd8d6ebcbd5ef50",
+          "after": "a5e2527978877f971bbfe07e981417e7a19d6eb1ea899b139dd8d6ebcbd5ef50",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "registry:n2m_dual_port_ram_reset:test": {
+      "result": "PASS",
+      "elapsed": 15.197276034000083,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 14.922537076000026,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 31,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "700c68eead5853a4f0620be91862a9bcffb2a2a25a25d59c2f1a9f4c5a7b4a14",
+          "after": "700c68eead5853a4f0620be91862a9bcffb2a2a25a25d59c2f1a9f4c5a7b4a14",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "registry:n2m_interfaces:test": {
+      "result": "PASS",
+      "elapsed": 11.096197411000048,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 10.821141211000054,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 24,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "21b1bb42af4503ff997634cabaaed56b2ce008be69d38febb060342c0aac601b",
+          "after": "21b1bb42af4503ff997634cabaaed56b2ce008be69d38febb060342c0aac601b",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -91,20 +230,20 @@
     },
     "registry:n2m_dual_port_ram_single:test": {
       "result": "PASS",
-      "elapsed": 6.741911554003309,
+      "elapsed": 11.89816523400009,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 6.55178922900086,
+        "elapsed": 11.562452560999986,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 26,
+        "owned_recorded": 30,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "d40b52bc2d29b70599279888cb8e890af95781c04339c2f96b2dd256fcaf7cbd",
-          "after": "d40b52bc2d29b70599279888cb8e890af95781c04339c2f96b2dd256fcaf7cbd",
+          "before": "59962c795ed2bc7fdf61cbbd6779beb1ed11cc2424ff23d14c4a4a514e49143c",
+          "after": "59962c795ed2bc7fdf61cbbd6779beb1ed11cc2424ff23d14c4a4a514e49143c",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -113,20 +252,20 @@
     },
     "registry:n2m_joypad:test": {
       "result": "PASS",
-      "elapsed": 6.796455454001261,
+      "elapsed": 15.009716561000005,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 6.606026504996407,
+        "elapsed": 14.73722883000005,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 26,
+        "owned_recorded": 29,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "51a018cc31caac72fea10c42fa1f1b96a5960981c7c5ca275493c0efa92d7f7f",
-          "after": "51a018cc31caac72fea10c42fa1f1b96a5960981c7c5ca275493c0efa92d7f7f",
+          "before": "d2cab7fec8db9a56f2da945b2068378f5e3a9188771575ea60b47a6a92eb70ce",
+          "after": "d2cab7fec8db9a56f2da945b2068378f5e3a9188771575ea60b47a6a92eb70ce",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -135,20 +274,43 @@
     },
     "registry:n2m_interrupts:test": {
       "result": "PASS",
-      "elapsed": 7.051014994998695,
+      "elapsed": 15.27335178899989,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 6.884798863000469,
+        "elapsed": 14.981745574000001,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 26,
+        "owned_recorded": 31,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "6484b36b4d60022b5d2710bcdb31790171ff381842b663ba5623a25aafb1e87c",
-          "after": "6484b36b4d60022b5d2710bcdb31790171ff381842b663ba5623a25aafb1e87c",
+          "before": "78935ff3f046d865508098622a2f7cd9dcba265d451c760bc2cf7ef03707c50b",
+          "after": "78935ff3f046d865508098622a2f7cd9dcba265d451c760bc2cf7ef03707c50b",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "registry:n2m_partial_read_write_fail:test": {
+      "result": "PASS",
+      "elapsed": 14.474979214999962,
+      "detail": "expected RTL fatal witnessed; raw builder failure retained",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 14.161992255999962,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 29,
+        "result": "FAIL",
+        "returncode": 1,
+        "unexpected_descendants": false,
+        "expected_fatal_matched": true,
+        "identity_stability": {
+          "before": "6443eccdfe5f84f21fafcfeb0d7a2f1c448f10107ee06ff1337af937bbb3a414",
+          "after": "6443eccdfe5f84f21fafcfeb0d7a2f1c448f10107ee06ff1337af937bbb3a414",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -157,20 +319,20 @@
     },
     "registry:n2m_memory:test": {
       "result": "PASS",
-      "elapsed": 8.024742895002419,
+      "elapsed": 16.60295669100003,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 7.825068012003612,
+        "elapsed": 16.21703892300002,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 26,
+        "owned_recorded": 32,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "588b6d1fcb38a157f8c774744a0d63cbacb01c0f3733041410f8ebbcced79cc5",
-          "after": "588b6d1fcb38a157f8c774744a0d63cbacb01c0f3733041410f8ebbcced79cc5",
+          "before": "d5c48d5e0ab979d9203342325c3f4bc8b7797743aded6927ba29cebf292ef153",
+          "after": "d5c48d5e0ab979d9203342325c3f4bc8b7797743aded6927ba29cebf292ef153",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -179,43 +341,20 @@
     },
     "registry:n2m_sdram_backing:test": {
       "result": "PASS",
-      "elapsed": 6.921443295999779,
+      "elapsed": 15.261286772999938,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 6.744690075996914,
+        "elapsed": 14.969469939999954,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 27,
+        "owned_recorded": 30,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "6074bfb964936839abaa46f19c8ce8ea3d47060132d3ab2b22c67fc4f48e31e7",
-          "after": "6074bfb964936839abaa46f19c8ce8ea3d47060132d3ab2b22c67fc4f48e31e7",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "registry:n2m_sdram_backing_rom_write_fail:test": {
-      "result": "PASS",
-      "elapsed": 7.052466660999926,
-      "detail": "expected RTL fatal witnessed; raw builder failure retained",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 6.845823183000903,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 27,
-        "result": "FAIL",
-        "returncode": 1,
-        "unexpected_descendants": false,
-        "expected_fatal_matched": true,
-        "identity_stability": {
-          "before": "a8aa824241019565cb1292f5d81a57b4138944c2986e72975156f71fbef104e5",
-          "after": "a8aa824241019565cb1292f5d81a57b4138944c2986e72975156f71fbef104e5",
+          "before": "aa7a129652fd680ca71eba05ac83bbaf29aa678775b1142dd75be5afbf1ba026",
+          "after": "aa7a129652fd680ca71eba05ac83bbaf29aa678775b1142dd75be5afbf1ba026",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -224,20 +363,43 @@
     },
     "registry:n2m_ppu_window:test": {
       "result": "PASS",
-      "elapsed": 8.928639972000383,
+      "elapsed": 17.696020060000023,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 8.75545667300321,
+        "elapsed": 17.37803953699995,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 29,
+        "owned_recorded": 33,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "707c389354d9efc6a0572fe88f04e0dacfa49f15edea6b653a3a849ba8f6f81b",
-          "after": "707c389354d9efc6a0572fe88f04e0dacfa49f15edea6b653a3a849ba8f6f81b",
+          "before": "6315135c3c6e1defc1daf7754dc05ed36e3868d8dea8fafd8778405648974eeb",
+          "after": "6315135c3c6e1defc1daf7754dc05ed36e3868d8dea8fafd8778405648974eeb",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "registry:n2m_sdram_backing_rom_write_fail:test": {
+      "result": "PASS",
+      "elapsed": 14.171411604000014,
+      "detail": "expected RTL fatal witnessed; raw builder failure retained",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 13.877525467000055,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 31,
+        "result": "FAIL",
+        "returncode": 1,
+        "unexpected_descendants": false,
+        "expected_fatal_matched": true,
+        "identity_stability": {
+          "before": "0f1bee905fe720d8593284d0b64264867921f78bcd4b4989a9cae2ab2fa64619",
+          "after": "0f1bee905fe720d8593284d0b64264867921f78bcd4b4989a9cae2ab2fa64619",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -246,152 +408,20 @@
     },
     "registry:n2m_sdram_ctrl:test": {
       "result": "PASS",
-      "elapsed": 7.610196909001388,
+      "elapsed": 15.43945971900007,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 7.366273655999976,
+        "elapsed": 15.106534053000019,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 23,
+        "owned_recorded": 32,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "aea6a1899174aa2127977a32a5cc75bbf1125c481400c4ec487605db00b0d610",
-          "after": "aea6a1899174aa2127977a32a5cc75bbf1125c481400c4ec487605db00b0d610",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "python:src/nand2mario/tools/tests/test_cart_loader.py": {
-      "result": "PASS",
-      "elapsed": 0.4518423330009682,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.2255041539974627,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 1,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "7237040b29c366433d96e16db3b5c833d2f36fb255202db0b4c75c10f8641963",
-          "after": "7237040b29c366433d96e16db3b5c833d2f36fb255202db0b4c75c10f8641963",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "python:src/nand2mario/tools/tests/test_cartridge_model.py": {
-      "result": "PASS",
-      "elapsed": 0.42033759799960535,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.1445781980000902,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 1,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "7fc5b5fc6d7490862ab61ccf72c9f3b36fd0931f803cb1731f7f6af2d72f2ca2",
-          "after": "7fc5b5fc6d7490862ab61ccf72c9f3b36fd0931f803cb1731f7f6af2d72f2ca2",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "python:src/nand2mario/tools/tests/test_cpu_sw.py": {
-      "result": "PASS",
-      "elapsed": 0.6954404399948544,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.3781009950034786,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 2,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "4dd01c90dd652bd68d278616604315b07c6b47c2720c9b038506b4d76aa8eb73",
-          "after": "4dd01c90dd652bd68d278616604315b07c6b47c2720c9b038506b4d76aa8eb73",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "python:src/nand2mario/tools/tests/test_frame_snapshot.py": {
-      "result": "PASS",
-      "elapsed": 2.327372972999001,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 2.0619367499966756,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 1,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "2ffb2f0dc6d6d0f2e88eabc083797b4204d7d32c8135ebe626266a0b6834f79d",
-          "after": "2ffb2f0dc6d6d0f2e88eabc083797b4204d7d32c8135ebe626266a0b6834f79d",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "python:src/nand2mario/tools/tests/test_mbc1_image.py": {
-      "result": "PASS",
-      "elapsed": 0.33132363999902736,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.10345420399971772,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 1,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "3800d343a399cae913fe295d6ff8b7221f411e276429d31a66cafa8813dd1c06",
-          "after": "3800d343a399cae913fe295d6ff8b7221f411e276429d31a66cafa8813dd1c06",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "python:src/nand2mario/tools/tests/test_memory_map.py": {
-      "result": "PASS",
-      "elapsed": 0.28687445399555145,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.09321263000310864,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 1,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "4167c30c83bbd61583d6888b94d739cbf5c95754eae952196e33cabd193dadea",
-          "after": "4167c30c83bbd61583d6888b94d739cbf5c95754eae952196e33cabd193dadea",
+          "before": "7c03678eb2c0778a7aa273c8760071319b4b082b4601c7ea93b6de4756692526",
+          "after": "7c03678eb2c0778a7aa273c8760071319b4b082b4601c7ea93b6de4756692526",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -400,87 +430,21 @@
     },
     "registry:n2m_sdram_refresh_fail:test": {
       "result": "PASS",
-      "elapsed": 6.937697100001969,
+      "elapsed": 15.439198239000007,
       "detail": "expected RTL fatal witnessed; raw builder failure retained",
       "metrics": {
         "cancelled": false,
-        "elapsed": 6.75414645899582,
+        "elapsed": 15.125636531000055,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 26,
+        "owned_recorded": 31,
         "result": "FAIL",
         "returncode": 1,
         "unexpected_descendants": false,
         "expected_fatal_matched": true,
         "identity_stability": {
-          "before": "f27022d860e157ea68cdc4b2f5c45a6a038d90ef0910836ca3b891456b087ff6",
-          "after": "f27022d860e157ea68cdc4b2f5c45a6a038d90ef0910836ca3b891456b087ff6",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "python:src/nand2mario/tools/tests/test_n2m_board.py": {
-      "result": "PASS",
-      "elapsed": 0.6887664360037888,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.5187923990015406,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 1,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "ba07898e4d887f7f5dbb2b90d90c5c3b153c8a92d638e73daad5d813d6340f3b",
-          "after": "ba07898e4d887f7f5dbb2b90d90c5c3b153c8a92d638e73daad5d813d6340f3b",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "python:src/nand2mario/tools/tests/test_sim_showcase_render.py": {
-      "result": "PASS",
-      "elapsed": 0.5544324669972411,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.3528727099983371,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 1,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "44bff469e9389d54d93c83a8734394de296c80fd131f3e05a9f063a43c3c3312",
-          "after": "44bff469e9389d54d93c83a8734394de296c80fd131f3e05a9f063a43c3c3312",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "python:src/nand2mario/tools/tests/test_sw_prelude_assets.py": {
-      "result": "PASS",
-      "elapsed": 0.3331984270043904,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.1216049579961691,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 1,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "9d5f80441692f8fd30443458940d45da7c61a59424e0e42800790a6f2124714e",
-          "after": "9d5f80441692f8fd30443458940d45da7c61a59424e0e42800790a6f2124714e",
+          "before": "1d53f5a8cfbdbce801447222f15f422d0c7476f308b4aae53541c4527945f904",
+          "after": "1d53f5a8cfbdbce801447222f15f422d0c7476f308b4aae53541c4527945f904",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -489,20 +453,130 @@
     },
     "registry:n2m_serial:test": {
       "result": "PASS",
-      "elapsed": 7.99048957699415,
+      "elapsed": 19.158369228000083,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 7.768531123001594,
+        "elapsed": 18.84336818700001,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 26,
+        "owned_recorded": 31,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "1080e83168616d169bfe9a5ebf84f254359c0719cb01134e797b1847e664f8a3",
-          "after": "1080e83168616d169bfe9a5ebf84f254359c0719cb01134e797b1847e664f8a3",
+          "before": "0c5ab22eea709c0f531bcd01ab35ad14f4f60b0fec4be9542134b2f097d4b0ed",
+          "after": "0c5ab22eea709c0f531bcd01ab35ad14f4f60b0fec4be9542134b2f097d4b0ed",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "registry:n2m_timebase:test": {
+      "result": "PASS",
+      "elapsed": 14.811254357000053,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 14.480674732000011,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 30,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "5ff730d04aa91ac12868836eca1147b48d2c99019f953f36e14b301ae5dde815",
+          "after": "5ff730d04aa91ac12868836eca1147b48d2c99019f953f36e14b301ae5dde815",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_cart_loader.py": {
+      "result": "PASS",
+      "elapsed": 0.5588821569999709,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.24094113699993613,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "b4cb9de503180b8a1d65181e969562e3f47503fb87f77ddfc6c723a0229d4bac",
+          "after": "b4cb9de503180b8a1d65181e969562e3f47503fb87f77ddfc6c723a0229d4bac",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_cartridge_model.py": {
+      "result": "PASS",
+      "elapsed": 0.45687029399994117,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.12967376599999625,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "6920e6c834a39ef9a076e04e3f9e6611f8c84a5563b157cbded2351087d312dc",
+          "after": "6920e6c834a39ef9a076e04e3f9e6611f8c84a5563b157cbded2351087d312dc",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_cpu_regression.py": {
+      "result": "PASS",
+      "elapsed": 0.6603921050000281,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.28743289399994865,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "64f3d1b955dea6f8a35c003989d781ae5d544fcc8ffff2adc7657f9d09d9c188",
+          "after": "64f3d1b955dea6f8a35c003989d781ae5d544fcc8ffff2adc7657f9d09d9c188",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_cpu_sw.py": {
+      "result": "PASS",
+      "elapsed": 0.7495855820000088,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.45578029399996467,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 2,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "b6e008355522d5b1b32b625c7040a707475fe71ae2eb5b19624173efcee54c56",
+          "after": "b6e008355522d5b1b32b625c7040a707475fe71ae2eb5b19624173efcee54c56",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -511,20 +585,218 @@
     },
     "registry:n2m_timer:test": {
       "result": "PASS",
-      "elapsed": 6.808319395000581,
+      "elapsed": 14.255285387999947,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 6.627286692004418,
+        "elapsed": 13.970445705999964,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 26,
+        "owned_recorded": 31,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "aebadfd3dd4cc77043468522d3d41f0ecf0b6e4a8d97d2f3079850ddb79ea76f",
-          "after": "aebadfd3dd4cc77043468522d3d41f0ecf0b6e4a8d97d2f3079850ddb79ea76f",
+          "before": "ea0d5e65f333095e74a93566f1342a3c3fa6c4649467fc50890bbe51352c546e",
+          "after": "ea0d5e65f333095e74a93566f1342a3c3fa6c4649467fc50890bbe51352c546e",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_mbc1_image.py": {
+      "result": "PASS",
+      "elapsed": 0.4797112390000393,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.2062819610000588,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "488b194234202794a0a18b6a6182894ef248d05a951808aba63dce0736a2e805",
+          "after": "488b194234202794a0a18b6a6182894ef248d05a951808aba63dce0736a2e805",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_memory_map.py": {
+      "result": "PASS",
+      "elapsed": 0.3981991169999901,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.11967837700001382,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "0c6b3a6e4fae797b98291249679607e6a558760b3a77065d6055cc99aea79261",
+          "after": "0c6b3a6e4fae797b98291249679607e6a558760b3a77065d6055cc99aea79261",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_frame_snapshot.py": {
+      "result": "PASS",
+      "elapsed": 3.802551720999986,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 3.454589480000095,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "2095f79c47693913b96e0d7357096dd3a8e0b8a28fbdc921cc8e5f796810b130",
+          "after": "2095f79c47693913b96e0d7357096dd3a8e0b8a28fbdc921cc8e5f796810b130",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_mooneye.py": {
+      "result": "PASS",
+      "elapsed": 0.7022423559999424,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.3785242010000047,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "f9c7075e008d5f6ac07abc068176cfec07a35763f98edd9a713fa7120bcb6168",
+          "after": "f9c7075e008d5f6ac07abc068176cfec07a35763f98edd9a713fa7120bcb6168",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_n2m_de2_115.py": {
+      "result": "PASS",
+      "elapsed": 0.9371164359999966,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.671140732999902,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "faa7e6fb2a04757387b05ca5aa04e393c0c30245656210cebeaaedd6046b70ef",
+          "after": "faa7e6fb2a04757387b05ca5aa04e393c0c30245656210cebeaaedd6046b70ef",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_n2m_board.py": {
+      "result": "PASS",
+      "elapsed": 1.7943755400000327,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 1.486429166999983,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "b0b7123969bea01aa3e37d51d2771d60310d9c608ab126a2fc4ce2382f3698c8",
+          "after": "b0b7123969bea01aa3e37d51d2771d60310d9c608ab126a2fc4ce2382f3698c8",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_sim_showcase_render.py": {
+      "result": "PASS",
+      "elapsed": 1.003819926999995,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.6916453850000153,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "e53512e79362018c1447f3c9c71147e46578b7f952ac6c2e0dc3c2a15a593267",
+          "after": "e53512e79362018c1447f3c9c71147e46578b7f952ac6c2e0dc3c2a15a593267",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_sw_games.py": {
+      "result": "PASS",
+      "elapsed": 1.3909101509999573,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 1.1088934580000114,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "447e43bfea13e40073d8a5665aa4dd9853fdb3d46c96d752e9edac0ea6c85c45",
+          "after": "447e43bfea13e40073d8a5665aa4dd9853fdb3d46c96d752e9edac0ea6c85c45",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_sw_prelude_assets.py": {
+      "result": "PASS",
+      "elapsed": 0.44384619300001305,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.1586247000000185,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "629f90d29ca4721531d80b1ad2534ce5f234382a2d3eec9780351c166d4caca6",
+          "after": "629f90d29ca4721531d80b1ad2534ce5f234382a2d3eec9780351c166d4caca6",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -533,30 +805,30 @@
     },
     "check:diagram-build:mario:cpu": {
       "result": "PASS",
-      "elapsed": 0.5147954580024816,
+      "elapsed": 0.8438488570000118,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.26083327800006373,
+        "elapsed": 0.5279271990000325,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 4,
+        "owned_recorded": 5,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "artifacts": {
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
             "size": 37535,
-            "sha256": "e162e3cdf9baa5fc2cdded2b6e51be0a25ee38b7d528485352f9b5ddbeb30f27"
+            "sha256": "189072ad3fead630e2c523985ec8e52c01ad87552ef99b6fa8e1c10b5dfb0e4f"
           },
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
             "size": 63380,
-            "sha256": "b5355c5fe70c40a50068e8a5f07dd72028ee541c76fa6f28f61dafcd6431871e"
+            "sha256": "d12cc4b6e10c1e1a5c08c4ec2e19c00095415ebff15e7c2de670b3a93edceb3c"
           }
         },
         "identity_stability": {
-          "before": "f6190fd2284883c261db35e1ae86d2c802f803a91567bd0bf58803049964b8a8",
-          "after": "f6190fd2284883c261db35e1ae86d2c802f803a91567bd0bf58803049964b8a8",
+          "before": "c2703ecde2b40602cf66be8a4af18a12a5c53dc8d186ef4459583215494cfbfc",
+          "after": "c2703ecde2b40602cf66be8a4af18a12a5c53dc8d186ef4459583215494cfbfc",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -565,11 +837,11 @@
     },
     "check:diagram-build:mario:memory": {
       "result": "PASS",
-      "elapsed": 0.4461103909998201,
+      "elapsed": 0.6634912869999425,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.226818290000665,
+        "elapsed": 0.40093150600000627,
         "leftover_owned": {},
         "monitor_error": null,
         "owned_recorded": 4,
@@ -579,16 +851,16 @@
         "artifacts": {
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
             "size": 29317,
-            "sha256": "9c66908c49e9c948f99ea7d5a0c64b5c5a3847d05c294d48febf061e2d062aa2"
+            "sha256": "69e6272fd2b59128a9552489409d88423472ff591c70b2c0af21a3b69d41cc79"
           },
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
             "size": 57345,
-            "sha256": "f952f9dedb5e5b396ff04b646882d2b4767171feeac8fa9137e0976b48c7a4ea"
+            "sha256": "855f7311fb06d63f0653bbc7d84ca16439472f99810f4459f48cb67be35f7830"
           }
         },
         "identity_stability": {
-          "before": "7866fda8a58747b76d35f456d49d80ca2c4cdff6e541f32f6fdcb947b48e0302",
-          "after": "7866fda8a58747b76d35f456d49d80ca2c4cdff6e541f32f6fdcb947b48e0302",
+          "before": "ea225593b5e3421037cf4c4c27999686780bb568e641f77dbb6cd0669479b455",
+          "after": "ea225593b5e3421037cf4c4c27999686780bb568e641f77dbb6cd0669479b455",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -597,11 +869,11 @@
     },
     "check:diagram-build:mario:timebase": {
       "result": "PASS",
-      "elapsed": 0.45352592800190905,
+      "elapsed": 0.7047840179999412,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.230070199999318,
+        "elapsed": 0.4200251940000044,
         "leftover_owned": {},
         "monitor_error": null,
         "owned_recorded": 4,
@@ -611,16 +883,16 @@
         "artifacts": {
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
             "size": 28839,
-            "sha256": "f657791c73f669ae5f9a0622ca5f974b2d3235eb0a2c653122659f6e569adcef"
+            "sha256": "580ae63548e9a0ffa7015a6d3fc7dab58176eb106f3c03a78c42c4824fe18e88"
           },
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
             "size": 56917,
-            "sha256": "b034d4165f123eb8ebbc0f8e0b63817617149dd2b40a89c90fd292471992a9b8"
+            "sha256": "2d972bdb2a642d21b83a29360ffac768bb4554ad98169b0ddb36ee78cfbb925a"
           }
         },
         "identity_stability": {
-          "before": "8fbe2fc0b849a754ab833a0bbcfab73af81029d043ae3027a640d98699bf7677",
-          "after": "8fbe2fc0b849a754ab833a0bbcfab73af81029d043ae3027a640d98699bf7677",
+          "before": "2b5216288b88b573542ab77f0a41d76fc221e2617ecba8d251245e180fc91de1",
+          "after": "2b5216288b88b573542ab77f0a41d76fc221e2617ecba8d251245e180fc91de1",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -629,30 +901,30 @@
     },
     "check:diagram-build:mario:memory-map": {
       "result": "PASS",
-      "elapsed": 0.46807317399361636,
+      "elapsed": 0.8753251130000308,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.26343087399436627,
+        "elapsed": 0.5831760969999777,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 4,
+        "owned_recorded": 6,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "artifacts": {
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
-            "size": 36482,
-            "sha256": "7f088e1abf4b1075cc5534ad3c10e8df5871bfb2f6ecc68422cfb04ab52ad17d"
+            "size": 36534,
+            "sha256": "bc5a1017e3d9bde59cc2cfa39722145aecbaaf945d3c656df4512bb9c561edf9"
           },
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
-            "size": 62522,
-            "sha256": "cc53e86f69cb47742bcc877934e6cf5198262ebf4aed38b842b7f9670e16f847"
+            "size": 62560,
+            "sha256": "f68bacde76429ca0ec0133e6d6046b1555066210c374b948cd105f4dd0a1bf44"
           }
         },
         "identity_stability": {
-          "before": "f1d096855fa5644b906dd8c46a7c4982d449177b92e6e3a9bfa062b3c3d99e1e",
-          "after": "f1d096855fa5644b906dd8c46a7c4982d449177b92e6e3a9bfa062b3c3d99e1e",
+          "before": "94cbacde8524809edc8a1114952c7ec80aba78acc7c42d9bfbe31d3f4bf96edb",
+          "after": "94cbacde8524809edc8a1114952c7ec80aba78acc7c42d9bfbe31d3f4bf96edb",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -661,161 +933,11 @@
     },
     "check:diagram-build:mario:system": {
       "result": "PASS",
-      "elapsed": 0.6226390529991477,
+      "elapsed": 1.3394323050000594,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.4290769259969238,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 4,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "artifacts": {
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
-            "size": 101446,
-            "sha256": "3a80ec3b8e559391da94b29c1f2bed5da1c5d2909c83e2b3908c9fa62c6d1b29"
-          },
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
-            "size": 111237,
-            "sha256": "f5d4e9bda270a9b821d1576c56886be0685046ea972b354c814963e92684f976"
-          }
-        },
-        "identity_stability": {
-          "before": "762e696d8a8e7b7125459d57caeaf293dff18d9ae3aaa6c81e9ffd6503ccf78b",
-          "after": "762e696d8a8e7b7125459d57caeaf293dff18d9ae3aaa6c81e9ffd6503ccf78b",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "check:diagram-build:mario:timer": {
-      "result": "PASS",
-      "elapsed": 0.46692767400236335,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.22402139199402882,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 4,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "artifacts": {
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
-            "size": 30140,
-            "sha256": "a71b1b535fe766b4e398d7f155baaf65410d6f03fa2429542f2d8f908abc1c76"
-          },
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
-            "size": 57996,
-            "sha256": "c021deabbc27b82f1b752d4dfd56973507502f710bc1366ad28380b253a261aa"
-          }
-        },
-        "identity_stability": {
-          "before": "ea5815dadc9bd96ade7e1f0b6cd8dcb54c26156c5b7748a5cdb43b8ea2cc814b",
-          "after": "ea5815dadc9bd96ade7e1f0b6cd8dcb54c26156c5b7748a5cdb43b8ea2cc814b",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "check:diagram-build:mario:interrupts": {
-      "result": "PASS",
-      "elapsed": 0.4324885699970764,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.24042273899976863,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 3,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "artifacts": {
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
-            "size": 29605,
-            "sha256": "d086f020ff4bb8876c66f96450868a5570efaa7aaf032e088144bb77ae075505"
-          },
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
-            "size": 57570,
-            "sha256": "89166eca9d4e13b0c5cc152e06329dad75facb4e7070b3828cc49b0762444c40"
-          }
-        },
-        "identity_stability": {
-          "before": "499857343878ca2aa0e5763ba65ce84166973fe16772c233ae1f89925576bfa4",
-          "after": "499857343878ca2aa0e5763ba65ce84166973fe16772c233ae1f89925576bfa4",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "python:src/nand2mario/tools/tests/test_nand2mario_targets.py": {
-      "result": "PASS",
-      "elapsed": 2.753360631999385,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 2.5428094110029633,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 1,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "dc2ef90f2959ca04e4abff4f442eecd2dd915bd7488c403014a78e61a5d958b9",
-          "after": "dc2ef90f2959ca04e4abff4f442eecd2dd915bd7488c403014a78e61a5d958b9",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "check:diagram-build:mario:video": {
-      "result": "PASS",
-      "elapsed": 0.4666006820043549,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.2454126640004688,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 4,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "artifacts": {
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
-            "size": 40259,
-            "sha256": "ca48462f3cb6934fa88796dd4059abf0d0b5598218c5ce56d87e2a68cd519541"
-          },
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
-            "size": 65377,
-            "sha256": "42d60ced91e41d53c119e56e9adfd7b6d9cd33a709379bee4f5838cd2f5cdb42"
-          }
-        },
-        "identity_stability": {
-          "before": "53a5aa701d3195cb84e521255003274320b992908c014151da0562c3ea3f9f95",
-          "after": "53a5aa701d3195cb84e521255003274320b992908c014151da0562c3ea3f9f95",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "check:diagram-build:mario:dma": {
-      "result": "PASS",
-      "elapsed": 0.4134205619993736,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.23013163499854272,
+        "elapsed": 1.03694394799993,
         "leftover_owned": {},
         "monitor_error": null,
         "owned_recorded": 5,
@@ -824,17 +946,167 @@
         "unexpected_descendants": false,
         "artifacts": {
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
-            "size": 33843,
-            "sha256": "4717ebe5f28f15c793fe68754ac5b3940b79e48f9503b5973760ee9cfea70a72"
+            "size": 102460,
+            "sha256": "10e0020a04b489175b044985eb977d8154432d198b41e24a1f752f7c3ad67d25"
           },
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
-            "size": 61120,
-            "sha256": "7fecfaff49588ed94af50e862898b8d7d5dfd356236dd9f8f8487020c266e88c"
+            "size": 111942,
+            "sha256": "03d36de138be5b883f48e52568a06ad9d3848eef9934f554b7f2030d5863af58"
           }
         },
         "identity_stability": {
-          "before": "d0ad7fc1afc9c60c4357a2c1314107f05968a30c44de8b506807c3f33895dbc3",
-          "after": "d0ad7fc1afc9c60c4357a2c1314107f05968a30c44de8b506807c3f33895dbc3",
+          "before": "105269de8e28d9878f4250a57cc3e9c35449a5e68763cb152c4cee1f2875fe23",
+          "after": "105269de8e28d9878f4250a57cc3e9c35449a5e68763cb152c4cee1f2875fe23",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2mario/tools/tests/test_nand2mario_targets.py": {
+      "result": "PASS",
+      "elapsed": 8.231537709000008,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 7.929971390999981,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "67b018a4e8b4835af2f18221c4cc95d952dda0d81bd8036b2b2062591221b759",
+          "after": "67b018a4e8b4835af2f18221c4cc95d952dda0d81bd8036b2b2062591221b759",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:mario:timer": {
+      "result": "PASS",
+      "elapsed": 0.7839638359999981,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.4745644820000052,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 4,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
+            "size": 30168,
+            "sha256": "487fda3f5be040d97e9b56afa38a6e8a3b7437d615ceecd3330d6c34aff96052"
+          },
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
+            "size": 58024,
+            "sha256": "11c567209ad2bc6ee3622f86847eda2a2201d2986604244152cbd3b6ee319d5b"
+          }
+        },
+        "identity_stability": {
+          "before": "20b83893b6480fb90ab11dffce055a68a6066055cf5aad62a4d0223cd384a418",
+          "after": "20b83893b6480fb90ab11dffce055a68a6066055cf5aad62a4d0223cd384a418",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:mario:interrupts": {
+      "result": "PASS",
+      "elapsed": 0.7275095219999912,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.38856803399994533,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 4,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
+            "size": 29605,
+            "sha256": "86f1b8e9d0604cdda9ce74e049c2eb63481617ec7085ef20786e28673c29afb6"
+          },
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
+            "size": 57570,
+            "sha256": "1803cb3f3209563e56a43708d46679d68c0a883aea47624579c5be461008fb4d"
+          }
+        },
+        "identity_stability": {
+          "before": "b65db6b949302a9907499b2d6c5a337211522a454f11c54b5ff7267773748fdb",
+          "after": "b65db6b949302a9907499b2d6c5a337211522a454f11c54b5ff7267773748fdb",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:mario:video": {
+      "result": "PASS",
+      "elapsed": 0.8839923080000744,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.5416218919999665,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 4,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
+            "size": 40279,
+            "sha256": "840d0e545e797415ea58173d9355c2d4854cd6b5955c91e607aeb8141af7eb1e"
+          },
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
+            "size": 65390,
+            "sha256": "8a8ca5b0613500c36b2e4e43beb75fd55f569603473e4a5c9a6be01fc203f5b5"
+          }
+        },
+        "identity_stability": {
+          "before": "6fa89d9e7c49944c81a75eca068c4ef9ca3a2e4dc4b87ac1b51f6077bb6d55ec",
+          "after": "6fa89d9e7c49944c81a75eca068c4ef9ca3a2e4dc4b87ac1b51f6077bb6d55ec",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:mario:dma": {
+      "result": "PASS",
+      "elapsed": 0.7593195670000341,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.41811456199991426,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 5,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
+            "size": 33845,
+            "sha256": "ad674a8adcc5c72438ebe4c260dfbbaef6d6f9237df13c48883276c39c83f800"
+          },
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
+            "size": 61122,
+            "sha256": "6d750d939bca3a5639b462b5b58bb9c1460a09fdb73adc2c93da02f514f8a7a9"
+          }
+        },
+        "identity_stability": {
+          "before": "1f8ddda144cb1c9fb56a864302ad1fedea9320034ba0ef6e658f6e7c6a390d39",
+          "after": "1f8ddda144cb1c9fb56a864302ad1fedea9320034ba0ef6e658f6e7c6a390d39",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -843,11 +1115,11 @@
     },
     "check:diagram-build:mario:cartridge": {
       "result": "PASS",
-      "elapsed": 0.4117742320013349,
+      "elapsed": 0.7896750379999276,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.2195759789974545,
+        "elapsed": 0.4241801249999071,
         "leftover_owned": {},
         "monitor_error": null,
         "owned_recorded": 4,
@@ -857,16 +1129,16 @@
         "artifacts": {
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
             "size": 30691,
-            "sha256": "917941bafd2abdd6166fbfe0b19ce6263e26443556fb1cb62e2f1263ffc9bd58"
+            "sha256": "84b2501a2ff7142ad9ecfde43a8dad14c60a382727d4594da1d0b644ba5757ca"
           },
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
             "size": 58536,
-            "sha256": "b1fe795da6cb5ab56afd4994255d71b2bcfdced0aa259c1c90c7bf4aeebba737"
+            "sha256": "eb0dd2174c100976eb91d4542431048e7d1afe6db625dbf5c0a1fb1aeb234fa6"
           }
         },
         "identity_stability": {
-          "before": "b97b37b293714fc464ca426ae2d56631b4189ee94fcd26860792f91298111f43",
-          "after": "b97b37b293714fc464ca426ae2d56631b4189ee94fcd26860792f91298111f43",
+          "before": "3d26daa85e978fec3b2fd769b37c3a926d2297dd1fe8c15aedbb531954ab247a",
+          "after": "3d26daa85e978fec3b2fd769b37c3a926d2297dd1fe8c15aedbb531954ab247a",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -875,11 +1147,11 @@
     },
     "check:diagram-build:mario:joypad": {
       "result": "PASS",
-      "elapsed": 0.38752999199641636,
+      "elapsed": 0.7928930489999857,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.21745391500007827,
+        "elapsed": 0.44226904399999967,
         "leftover_owned": {},
         "monitor_error": null,
         "owned_recorded": 4,
@@ -889,16 +1161,16 @@
         "artifacts": {
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
             "size": 29557,
-            "sha256": "f4130e27f5271feece0136343698c03ff3cef2ef9817420fc8b648d85b17d09c"
+            "sha256": "5bb4207b1791ff53a8561c16c65ab7f085a85322949fa5ee4729cc5aa16c98f0"
           },
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
             "size": 57522,
-            "sha256": "3d99c75afb4d30e6e456559a1f33c157399b9cd0c4a51731baea8c87dad088a5"
+            "sha256": "584d2b8dd01526cf83be49d7139574596387249537478dd048941675ac14b1c1"
           }
         },
         "identity_stability": {
-          "before": "2c6fb071be4a793c4cb9df8882f47cc8a17f045a788952b705bbf15e2fc9f32b",
-          "after": "2c6fb071be4a793c4cb9df8882f47cc8a17f045a788952b705bbf15e2fc9f32b",
+          "before": "c32ce73d753776a9c2e207c5cb62b7d0043618a634f66e82ddfa264e961bf55e",
+          "after": "c32ce73d753776a9c2e207c5cb62b7d0043618a634f66e82ddfa264e961bf55e",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -907,62 +1179,30 @@
     },
     "check:diagram-build:mario:serial": {
       "result": "PASS",
-      "elapsed": 0.4173973479992128,
+      "elapsed": 0.6779905739999776,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.2031091259996174,
+        "elapsed": 0.38051790499991966,
         "leftover_owned": {},
         "monitor_error": null,
-        "owned_recorded": 4,
+        "owned_recorded": 5,
         "result": "PASS",
         "returncode": 0,
         "unexpected_descendants": false,
         "artifacts": {
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
-            "size": 29554,
-            "sha256": "25f321cf1b835bc9233a6f4ab3cea219746657fa7585b7ee2a6f68a1fefaf213"
+            "size": 29559,
+            "sha256": "549429d1ac5c28afd7920313c544f9fb4f6b7dcfe60820575124c17f2b4cfc9f"
           },
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
-            "size": 57519,
-            "sha256": "b95403b39542bd53ccdb0eec9f5cd0b568965d5eedb57abf359c9db7383df1e8"
+            "size": 57524,
+            "sha256": "9c712d8471cf82913ff44511017a1e297c8dc48ba5476ab6f9ce6c4aae131aa9"
           }
         },
         "identity_stability": {
-          "before": "1adaeac6b268284429fd09c3a9c6cf6ac41ceee97ec7283eef3d9499230e0165",
-          "after": "1adaeac6b268284429fd09c3a9c6cf6ac41ceee97ec7283eef3d9499230e0165",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "check:diagram-build:mario:display": {
-      "result": "PASS",
-      "elapsed": 0.47339459199429257,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.24546609999379143,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 3,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "artifacts": {
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
-            "size": 44340,
-            "sha256": "1b3fc7aaf63aeaa1a99ca42d686785cc425b432952a95863e0f85104f43d8a77"
-          },
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
-            "size": 68521,
-            "sha256": "064ec601dcd6307c19afeda6177e6517d192cb83bf51ec704a0a75da39f2086a"
-          }
-        },
-        "identity_stability": {
-          "before": "e4325fabe66f9cc5313813ce4bf053d14260dc2c994dd490563ec8046cb7c737",
-          "after": "e4325fabe66f9cc5313813ce4bf053d14260dc2c994dd490563ec8046cb7c737",
+          "before": "d1160e8a2abc23580c5e12c35654aaef12f2be8d17adaf330a85eca7b2d9208c",
+          "after": "d1160e8a2abc23580c5e12c35654aaef12f2be8d17adaf330a85eca7b2d9208c",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -971,11 +1211,11 @@
     },
     "check:diagram-build:mario:audio": {
       "result": "PASS",
-      "elapsed": 0.5672521110027446,
+      "elapsed": 0.7377827260000913,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.32567192900023656,
+        "elapsed": 0.4165937920000715,
         "leftover_owned": {},
         "monitor_error": null,
         "owned_recorded": 4,
@@ -985,16 +1225,48 @@
         "artifacts": {
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
             "size": 29606,
-            "sha256": "68327082eb04480e0aec92c501fec1fed9041675e4302f5113f8b3d0e9dcdd9a"
+            "sha256": "9dafeea168c784650cf51549065b3daee0774b09b7e04ea5a724196a9aff0ae4"
           },
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
             "size": 57560,
-            "sha256": "705933769e8fc78a76cfe27320784a90145fb5c6c350cf3d3989e43bf69b7358"
+            "sha256": "e367ce0d577ab2fd276c613568c27282c06263d843180562d3e6e064a71afcf3"
           }
         },
         "identity_stability": {
-          "before": "a8f1233c73e7cd7e33bd8f70c2e0d0777a128b59e9c88bc9c43f77194590ffb1",
-          "after": "a8f1233c73e7cd7e33bd8f70c2e0d0777a128b59e9c88bc9c43f77194590ffb1",
+          "before": "df686e801d233ccbdd4ab4ceaa4177aa2e9361dac6670fdd35c19566160ac7d5",
+          "after": "df686e801d233ccbdd4ab4ceaa4177aa2e9361dac6670fdd35c19566160ac7d5",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:mario:display": {
+      "result": "PASS",
+      "elapsed": 0.7273443260000931,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.42320741999992606,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 5,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
+            "size": 44340,
+            "sha256": "621b6f5457676de861faa288f3ed8a54387989c6d04b9d2e1755742afb78adc0"
+          },
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
+            "size": 68521,
+            "sha256": "9ec0c64ea7a27f4dd0756a1262946ea5bd3cfbacea661107e87ed7e23a36e71c"
+          }
+        },
+        "identity_stability": {
+          "before": "330e34c54735b1508210e8c94586ef67284af2c5db890db33fe062c3e5633170",
+          "after": "330e34c54735b1508210e8c94586ef67284af2c5db890db33fe062c3e5633170",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -1003,11 +1275,65 @@
     },
     "check:diagram-build:mario:uart": {
       "result": "PASS",
-      "elapsed": 0.5314751699988847,
+      "elapsed": 0.6706507670000974,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.3347254949985654,
+        "elapsed": 0.38894189299992377,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 5,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
+            "size": 38312,
+            "sha256": "06e703c5f1405cab6f68d3c504b4a8cc6461e32988cfb0d5dd256743e7191a91"
+          },
+          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
+            "size": 64370,
+            "sha256": "e992016d471a7fb34dffc0c8224f85f3855418927ffd272c2b76ff79ff1d9635"
+          }
+        },
+        "identity_stability": {
+          "before": "4dd704a52f1e8016adefa1f93ebc873c763ea0531f5bbd3903797b15e6ac34ef",
+          "after": "4dd704a52f1e8016adefa1f93ebc873c763ea0531f5bbd3903797b15e6ac34ef",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:rtl-style:mario": {
+      "result": "PASS",
+      "elapsed": 0.62351314,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.31457248499998514,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 2,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "a3f757d636f431818a1ecb8d0dfb98e36707ed0b8d75e32c055e7183e2b05552",
+          "after": "a3f757d636f431818a1ecb8d0dfb98e36707ed0b8d75e32c055e7183e2b05552",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:mario:storage": {
+      "result": "PASS",
+      "elapsed": 0.7196893259999797,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.40502153800002816,
         "leftover_owned": {},
         "monitor_error": null,
         "owned_recorded": 4,
@@ -1016,17 +1342,17 @@
         "unexpected_descendants": false,
         "artifacts": {
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
-            "size": 37610,
-            "sha256": "723813893eb015420c50e25670369becd2be2f6bc1706e90a6ac0d0fab4b6d0a"
+            "size": 33010,
+            "sha256": "af21686ab75288b5c8c730b830ed775bfc96827b3355af0a7a692780abd37eac"
           },
           "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
-            "size": 63777,
-            "sha256": "7d6ec9c595d717efcd4425a41455b0461c1fb67112ed417402f588977a0a1ddc"
+            "size": 60294,
+            "sha256": "f39cbbf36332e666d92f59825c7a0541b1b745cb6613b5b6768408e663ef9c2c"
           }
         },
         "identity_stability": {
-          "before": "07c317a5c32fd7db65d67450ef8a2672db45b232c6b532e034c1281903d0de07",
-          "after": "07c317a5c32fd7db65d67450ef8a2672db45b232c6b532e034c1281903d0de07",
+          "before": "97a2f1b06d8ff170bdb38dfe1b0affbfb0f58296c62a1b7a9ea0c6bc89689bc7",
+          "after": "97a2f1b06d8ff170bdb38dfe1b0affbfb0f58296c62a1b7a9ea0c6bc89689bc7",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -1035,11 +1361,11 @@
     },
     "check:mario:smoke-assembly": {
       "result": "PASS",
-      "elapsed": 0.28238235100434395,
+      "elapsed": 0.47487157600005503,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.05805755100300303,
+        "elapsed": 0.0855815380000422,
         "leftover_owned": {},
         "monitor_error": null,
         "owned_recorded": 1,
@@ -1069,62 +1395,8 @@
           }
         },
         "identity_stability": {
-          "before": "0ab1472b8ce7ea23dc1c2a1872739acf9d38471b13686e5248eb365806bdfd4c",
-          "after": "0ab1472b8ce7ea23dc1c2a1872739acf9d38471b13686e5248eb365806bdfd4c",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "check:diagram-build:mario:storage": {
-      "result": "PASS",
-      "elapsed": 0.4715636069959146,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.2396601720029139,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 4,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "artifacts": {
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json": {
-            "size": 33010,
-            "sha256": "6cd9b0ef62f51288ed5789af3d90c8d26f0f8b46decbeb432fdfa88f65ffed67"
-          },
-          "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html": {
-            "size": 60294,
-            "sha256": "6dbf90f9e12a8aac3e71ee7c13041fdacca66efd617d043dfedd78144257f0a5"
-          }
-        },
-        "identity_stability": {
-          "before": "29e666149580f2a5c96316c6d9ca58e8e036f8265572b0ba6868dcbd7f26be71",
-          "after": "29e666149580f2a5c96316c6d9ca58e8e036f8265572b0ba6868dcbd7f26be71",
-          "unchanged": true,
-          "clean_before": true,
-          "clean_after": true
-        }
-      }
-    },
-    "check:rtl-style:mario": {
-      "result": "PASS",
-      "elapsed": 0.40551293899625307,
-      "detail": "",
-      "metrics": {
-        "cancelled": false,
-        "elapsed": 0.1759865109997918,
-        "leftover_owned": {},
-        "monitor_error": null,
-        "owned_recorded": 1,
-        "result": "PASS",
-        "returncode": 0,
-        "unexpected_descendants": false,
-        "identity_stability": {
-          "before": "71dce77a0bc4cb656abbe62314cb05eeb9329061aa4fd99fafa541bc7b9e2c69",
-          "after": "71dce77a0bc4cb656abbe62314cb05eeb9329061aa4fd99fafa541bc7b9e2c69",
+          "before": "e72f17526df69468be43b603de1bc8cce51513a0ee5c79a9cc33bb30adfeff7e",
+          "after": "e72f17526df69468be43b603de1bc8cce51513a0ee5c79a9cc33bb30adfeff7e",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -1133,11 +1405,11 @@
     },
     "check:diagram-freshness:mario": {
       "result": "PASS",
-      "elapsed": 0.27459905699652154,
+      "elapsed": 0.5728531299999986,
       "detail": "",
       "metrics": {
         "cancelled": false,
-        "elapsed": 0.09251493099873187,
+        "elapsed": 0.2157371979999425,
         "leftover_owned": {},
         "monitor_error": null,
         "owned_recorded": 1,
@@ -1145,8 +1417,8 @@
         "returncode": 0,
         "unexpected_descendants": false,
         "identity_stability": {
-          "before": "23317c5f23578be579d3094f7dfe164f85fd49bbddd5c845e498381a88e36e1d",
-          "after": "23317c5f23578be579d3094f7dfe164f85fd49bbddd5c845e498381a88e36e1d",
+          "before": "fa8de7750601fd0b08a0e8d93c1a389f40790613186f407ff1b70bae62e59132",
+          "after": "fa8de7750601fd0b08a0e8d93c1a389f40790613186f407ff1b70bae62e59132",
           "unchanged": true,
           "clean_before": true,
           "clean_after": true
@@ -1158,7 +1430,7 @@
     {
       "area": "mario",
       "level": "level0",
-      "elapsed": 32.45765363200189,
+      "elapsed": 196.66253454900004,
       "members": [
         "check:diagram-build:mario:audio",
         "check:diagram-build:mario:cartridge",
@@ -1181,38 +1453,50 @@
         "check:rtl-style:mario",
         "python:src/nand2mario/tools/tests/test_cart_loader.py",
         "python:src/nand2mario/tools/tests/test_cartridge_model.py",
+        "python:src/nand2mario/tools/tests/test_cpu_regression.py",
         "python:src/nand2mario/tools/tests/test_cpu_sw.py",
         "python:src/nand2mario/tools/tests/test_frame_snapshot.py",
         "python:src/nand2mario/tools/tests/test_mbc1_image.py",
         "python:src/nand2mario/tools/tests/test_memory_map.py",
+        "python:src/nand2mario/tools/tests/test_mooneye.py",
         "python:src/nand2mario/tools/tests/test_n2m_board.py",
+        "python:src/nand2mario/tools/tests/test_n2m_de2_115.py",
         "python:src/nand2mario/tools/tests/test_nand2mario_targets.py",
         "python:src/nand2mario/tools/tests/test_sim_showcase_render.py",
+        "python:src/nand2mario/tools/tests/test_sw_games.py",
         "python:src/nand2mario/tools/tests/test_sw_prelude_assets.py",
         "registry:n2m_apu:test",
         "registry:n2m_cartridge:test",
         "registry:n2m_cartridge_backing:test",
         "registry:n2m_cartridge_backing_rom_write_fail:test",
+        "registry:n2m_cpu:test",
+        "registry:n2m_cpu_alu:test",
+        "registry:n2m_dual_port_ram_dual:test",
+        "registry:n2m_dual_port_ram_dual_collision_fail:test",
+        "registry:n2m_dual_port_ram_reset:test",
         "registry:n2m_dual_port_ram_single:test",
+        "registry:n2m_interfaces:test",
         "registry:n2m_interrupts:test",
         "registry:n2m_joypad:test",
         "registry:n2m_memory:test",
+        "registry:n2m_partial_read_write_fail:test",
         "registry:n2m_ppu_window:test",
         "registry:n2m_sdram_backing:test",
         "registry:n2m_sdram_backing_rom_write_fail:test",
         "registry:n2m_sdram_ctrl:test",
         "registry:n2m_sdram_refresh_fail:test",
         "registry:n2m_serial:test",
+        "registry:n2m_timebase:test",
         "registry:n2m_timer:test"
       ],
-      "membership_sha256": "a65b44eafd0bb32ff6614c1c71bde6fc155ba3d309fc3029f72e8f4b76aff461",
+      "membership_sha256": "914edf87de5792d103a890f939bd9065798c112892e603bcb6bedcbeef346ff7",
       "budget_seconds": 30,
       "over_budget": true,
       "result": "PASS"
     }
   ],
-  "elapsed": 32.45920879700134,
-  "adapters": 4,
+  "elapsed": 196.666425312,
+  "adapters": 2,
   "returncode": 0,
   "empty": false
 }

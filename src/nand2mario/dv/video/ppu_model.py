@@ -21,9 +21,8 @@ VISIBLE_LINES = 144
 VISIBLE_PIXELS = 160
 MODE2_DOTS = 80
 MODE3_BASE_DOTS = 172
-MODE3_START_DOT = 84      # STAT reports mode 3 from this dot
 MODE0_IRQ_DELAY = 3       # the mode-0 STAT source rises this many dots after mode 0 reads
-LY_LATE_DOTS = 4          # LY reads the previous line for these first dots
+LY_READ_DOT = 452         # LY reads the next line from this dot
 PIXEL_DOT = 92            # pixel 0 is emitted at the end of dot 92 + fine
 DOTS_PER_FRAME = DOTS_PER_LINE * LINES_PER_FRAME
 
@@ -237,22 +236,23 @@ def write_png(path, frame):
 
 def transfer_end(fine):
     """First HBlank dot of a visible line given its latched fine scroll."""
-    return MODE3_START_DOT + MODE3_BASE_DOTS + fine
+    return MODE2_DOTS + MODE3_BASE_DOTS + fine
 
 
 def ly_read(ly, dot):
     """LY as the register reads it."""
-    return ly - 1 if ly and dot < LY_LATE_DOTS else ly
+    if dot >= LY_READ_DOT:
+        return 0 if ly == LINES_PER_FRAME - 1 else ly + 1
+    return ly
 
 
-def mode_at(ly, dot, fine, lcd_on=True, internal=False):
-    """STAT-visible mode, or with ``internal`` the renderer's mode that
-    drives the VRAM/OAM blocking (OAM scan ends at dot 80)."""
+def mode_at(ly, dot, fine, lcd_on=True):
+    """Mode as STAT reports it; the renderer and VRAM/OAM blocking share it."""
     if not lcd_on:
         return HBLANK
     if ly >= VISIBLE_LINES:
         return VBLANK
-    if dot < (MODE2_DOTS if internal else MODE3_START_DOT):
+    if dot < MODE2_DOTS:
         return OAM_SCAN
     if dot < transfer_end(fine):
         return TRANSFER
@@ -290,16 +290,12 @@ class PpuTiming:
         return mode_at(self.ly, self.dot, self.fine, self.lcd_on)
 
     @property
-    def internal_mode(self):
-        return mode_at(self.ly, self.dot, self.fine, self.lcd_on, internal=True)
-
-    @property
     def vram_blocked(self):
-        return self.lcd_on and self.internal_mode == TRANSFER
+        return self.lcd_on and self.mode == TRANSFER
 
     @property
     def oam_blocked(self):
-        return self.lcd_on and self.internal_mode in (OAM_SCAN, TRANSFER)
+        return self.lcd_on and self.mode in (OAM_SCAN, TRANSFER)
 
     def end_dot(self, scx):
         """Events at the edge ending the current dot: (pixel or None, vblank_entry)."""

@@ -24,13 +24,13 @@ Measure the unmodified `n2m_system` against the freely licensed [Mooneye Test Su
 
 - `python:src/nand2mario/tools/tests/test_mooneye.py` (pins, archive verification, verdict decoding, protocol ROM layout) is level0.
 - `registry:n2m_system_mooneye:test` runs `mooneye.py smoke`, not the suite. Smoke builds two protocol ROMs in Python that contain no Mooneye code: one loads the PASS registers, one loads the FAIL registers, and each stops at `LD B,B`. It runs both through the same harness and target and requires the PASS and FAIL verdicts back. That checks the image path, the breakpoint protocol and the result plumbing on the RTL, without a download. Its level is set from a box measurement.
-- `registry:n2m_system_ppu_trace:test` runs `mooneye.py trace-smoke`: the trace aid on a generated protocol ROM for one pass of line 0, which must report the STAT mode changes at dots 0, 84 and 256 (SCX 0). It keeps the aid working and pins the fitted mode-3 window. Its level is set from a box measurement.
+- `registry:n2m_system_ppu_trace:test` runs `mooneye.py trace-smoke`: the trace aid on a generated protocol ROM for one pass of line 0, which must report the STAT mode changes at dots 0, 80 and 252 (SCX 0). It keeps the aid working and pins the fitted mode-3 window. Its level is set from a box measurement.
 - `registry:n2m_system_mooneye_long:test` is the long-bound target used by `mooneye.py run` for `timer/div_write` and `hblank_ly_scx_timing`; it is tool-driven and tracked in #394.
 - The full suite is tool-driven (`mooneye.py run`) and is outside the default levels.
 
 ## Pinned passing set and known failures
 
-`known_failures` in `src/nand2mario/cfg/mooneye.json` lists the explicitly owned exceptions to the selected passing set, each with its owning issue. Every other selected ROM is the pinned passing set. `mooneye.py run` exits non-zero when a ROM outside `known_failures` fails, times out or errors, so the full run is a regression check. It also prints any known failure that now passes, so the entry can be removed. The historical #530 baseline measured 58 PASS, 6 FAIL and 2 TIMEOUT of 66. The three #497 CPU exceptions have since passed the focused corrected-source run and are now mandatory PASS; the remaining baseline gaps are:
+`known_failures` in `src/nand2mario/cfg/mooneye.json` lists the explicitly owned exceptions to the selected passing set, each with its owning issue. Every other selected ROM is the pinned passing set. `mooneye.py run` exits non-zero when a ROM outside `known_failures` fails, times out or errors, so the full run is a regression check. It also prints any known failure that now passes, so the entry can be removed. The #530 baseline measured 58 PASS, 6 FAIL and 2 TIMEOUT of 66. With #497 the full run measures 61 PASS, 3 FAIL and 2 TIMEOUT: the three CPU interrupt-timing ROMs now pass and nothing else changes. The remaining gaps are:
 
 | ROM | Result | Gap | Issue |
 |---|---|---|---|
@@ -55,5 +55,9 @@ and [literal public-port checks](../video/DV.md#focused-target-n2m_ppu_stat-lite
 
 The three-control diagnosis and the rejected combined dot4 candidate are
 recorded in [PR #535](https://github.com/amichai-bd/nand2anything/pull/535).
-ROM bytes, hashes, licences, long-target routing, mode0/LY offsets and the
-known-failure regression rule are unchanged by this reconciliation.
+Removing the extra HALT wake cycle also moves a mode-2 STAT wake one machine
+cycle earlier. `intr_2_*` and `hblank_ly_scx_timing` measure the line from
+that wake, so the CPU-visible mode-3, transfer-end, mode-0 and LY-read points
+move four dots earlier with it (see the [video contract](../video/HAS.md#cpu-visible-timing)).
+ROM bytes, hashes, licences, long-target routing and the known-failure
+regression rule are unchanged.

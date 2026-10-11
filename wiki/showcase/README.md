@@ -19,6 +19,11 @@ are the physical evidence. Its SVG placeholder card remains a documentation asse
 not captured game pixels.
 The [architecture overview](../project/architecture.md) remains the owner of
 project profiles and implemented checkpoints.
+Each product project's page also has an "Architecture and tests"
+section: an elaborated hierarchy, a level0 regression replay and a project
+stats panel, generated SVGs owned by the [showcase tool](../tools/showcase/SPEC.md).
+They are repository data, not screen evidence, and are outside the PNG/GIF
+gallery rule.
 The separately labelled [Doom webcam photograph](doom/README.md#webcam-photograph)
 shows the physical monitor and board; it is not decoded framebuffer data.
 

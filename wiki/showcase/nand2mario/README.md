@@ -21,11 +21,14 @@ an editorial loop, not measured frame rate.
 
 ## Architecture and tests
 
+**Repository data, not board evidence.** The three panels are rendered by the
+shared [showcase tool](../../tools/showcase/SPEC.md) from simulation, tooling
+and synthesis records; `python3 -B tools/showcase/showcase.py check` fails when
+one no longer matches its inputs.
+
 ![n2m_system elaborated hierarchy](system-hierarchy.svg)
 
-`system-hierarchy.svg` is produced by
-`python3 -B src/nand2mario/tools/system_diagram_svg.py --output wiki/showcase/nand2mario/system-hierarchy.svg`
-from the `system` profile in
+`system-hierarchy.svg` draws the `system` profile of
 [nand2mario-rtl-diagram.json](../../src/nand2mario/rtl-diagram/nand2mario-rtl-diagram.json)
 (fresh per `rtl_diagram.py check`). Boxes are elaborated instances; lanes group
 by RTL directory; no connections are drawn.
@@ -33,9 +36,18 @@ by RTL directory; no connections are drawn.
 ![Regression replay](build-and-tests.svg)
 
 `build-and-tests.svg` replays [regress-level0-summary.json](regress-level0-summary.json),
-the summary of one real `python3 tools/build/regress.py run --area mario --level level0`
-on the agent box at commit `7c99f77` (44/44 PASS, 32.5 s wall), via `src/nand2mario/tools/regress_svg.py`.
+the summary of one real `python3 tools/build/regress.py run --area mario --level level0 --jobs 2`
+at main commit `6749097` in the cloud agent container (56/56 PASS, 196.7 s wall).
 Entries are ordered by recorded duration on a compressed timeline.
+
+![nand2mario project stats](project-stats.svg)
+
+`project-stats.svg` counts code and tests at commit `6749097` by the
+[counting rules](../../tools/showcase/SPEC.md#counting-rules). Hardware size is
+the same diagram profile; the FPGA fit is the DE10-Lite
+[fitted results](../../src/nand2mario/fpga/MAS.md#fitted-results) recorded at
+source `2c669dc` ([#529](https://github.com/amichai-bd/nand2anything/pull/529)).
+No fit was run for this panel.
 
 ## Games gallery (all pinned ROM-only homebrew)
 

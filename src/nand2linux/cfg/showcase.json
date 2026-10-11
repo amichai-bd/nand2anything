@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "project": "nand2linux",
+  "area": "linux",
+  "accent": "#1A7F37",
+  "output_dir": "wiki/showcase/nand2linux",
+  "hierarchy": {
+    "diagram": "wiki/src/nand2linux/rtl-diagram/nand2linux-rtl-diagram.json",
+    "profile": "de2-115-synthesis",
+    "expand": [
+      "u_n2l_soc"
+    ],
+    "lanes": [
+      {
+        "title": "CPU, caches and SDRAM",
+        "color": "#1D76DB",
+        "sources": [
+          "src/nand2linux/rtl/core/*",
+          "src/nand2linux/rtl/ls/*"
+        ]
+      },
+      {
+        "title": "Bus, interrupts and boot",
+        "color": "#B60205",
+        "sources": [
+          "src/nand2linux/rtl/other/n2l_bus.sv",
+          "src/nand2linux/rtl/other/n2l_clint.sv",
+          "src/nand2linux/rtl/other/n2l_plic.sv",
+          "src/nand2linux/rtl/other/n2l_boot_rom.sv",
+          "src/nand2linux/rtl/other/n2l_warm_reset.sv",
+          "src/nand2linux/rtl/other/n2l_hostbridge.sv"
+        ]
+      },
+      {
+        "title": "Console: UART, VGA, keys",
+        "color": "#0E8A16",
+        "sources": [
+          "src/nand2linux/rtl/other/n2l_uart16550.sv",
+          "src/nand2linux/rtl/other/n2l_uart_mux.sv",
+          "src/nand2linux/rtl/other/n2l_hostwin.sv",
+          "src/nand2linux/rtl/other/n2l_vga.sv",
+          "src/nand2linux/rtl/other/n2l_ps2.sv",
+          "src/common/rtl/n2a_jtag_keyboard.sv"
+        ]
+      },
+      {
+        "title": "Board, clock and reset",
+        "color": "#8250DF",
+        "top_level": true
+      }
+    ]
+  },
+  "replay": {
+    "revision": "6749097",
+    "host": "cloud agent container",
+    "jobs": 2
+  },
+  "fits": [
+    {
+      "kind": "n2l-perf-record",
+      "source": "wiki/perf-history/n2l/records/2026-10-11-pr0544.json",
+      "totals_source": "wiki/src/nand2linux/perf-history.json",
+      "board": "DE2-115",
+      "device": "EP4CE115F29C7",
+      "recorded": "record pr0544 · 2026-10-11"
+    }
+  ]
+}

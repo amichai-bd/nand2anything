@@ -372,7 +372,7 @@
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
-    "sha256": "580d2d6e9c9dc29d334f52a66e6944f84bf5e7b97e2eb2072da5e53e76efd97e"
+    "sha256": "309684d73d418708826eb9029483f8f87d169f343cba2cbb4377474d084be758"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_registers.sv",
@@ -380,7 +380,7 @@
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
-    "sha256": "6019e99f67b2bf30cf193a62bc055daef486d3205ad3f867711700111cf57479"
+    "sha256": "254cccb9f54d4e9de2b2d38cf3d4f51a002fee745895143f8a85e9f541260015"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_window.sv",
@@ -595,7 +595,7 @@
     "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
    },
    {
-    "end_line": 132,
+    "end_line": 128,
     "line": 10,
     "name": "n2m_ppu_timing",
     "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
@@ -614,7 +614,7 @@
    }
   ]
  },
- "inventory_sha256": "7c60694af7e11b1b005112846dc2b95a6c29e6c136a54aa5890cacddbc716897",
+ "inventory_sha256": "6e302152f8903a163ecacffe6e39c5d99e52f6968d549ad7bdf1bca9c91be609",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -1292,9 +1292,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -1323,11 +1323,11 @@
      "--top-module",
      "n2m_cpu",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cpu",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/cpu",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
      "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
@@ -1685,9 +1685,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -1716,11 +1716,11 @@
      "--top-module",
      "n2m_dual_port_ram",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/memory",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.meta.json",
      "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "src/nand2mario/dv/memory/n2m_dual_port_ram_single_fixture.sv"
     ],
@@ -2064,9 +2064,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -2095,11 +2095,11 @@
      "--top-module",
      "n2m_timebase",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timebase",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/timebase",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.meta.json",
      "src/nand2mario/rtl/core/n2m_timebase.sv"
     ],
     "diagnostics": [],
@@ -2362,7 +2362,7 @@
      "0": {
       "h": 76.08,
       "w": 152.16,
-      "x": 414.15,
+      "x": 413.48,
       "y": 40.0
      },
      "1": {
@@ -2372,33 +2372,33 @@
       "y": 188.08
      },
      "2": {
-      "h": 63.96,
-      "w": 127.93,
+      "h": 63.3,
+      "w": 126.59,
       "x": 191.85,
       "y": 188.08
      },
      "3": {
       "h": 55.9,
       "w": 111.79,
-      "x": 522.18,
+      "x": 520.84,
       "y": 188.08
      },
      "4": {
       "h": 77.5,
       "w": 155.0,
-      "x": 661.97,
+      "x": 660.63,
       "y": 188.08
      },
      "5": {
       "h": 73.2,
       "w": 146.4,
-      "x": 347.78,
+      "x": 346.44,
       "y": 188.08
      },
      "6": {
       "h": 47.74,
       "w": 95.48,
-      "x": 844.97,
+      "x": 843.63,
       "y": 188.08
      }
     },
@@ -2484,7 +2484,7 @@
       3
      ]
     ],
-    "width": 980.45
+    "width": 979.11
    },
    "modules": {
     "n2m_ppu": {
@@ -2554,10 +2554,10 @@
     },
     "n2m_ppu_timing": {
      "category": "product",
-     "end_line": 132,
+     "end_line": 128,
      "instance_count": 1,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "opaque": false,
      "orig_name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
@@ -2626,7 +2626,7 @@
      "lines": 176,
      "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "role": "design",
-     "sha256": "580d2d6e9c9dc29d334f52a66e6944f84bf5e7b97e2eb2072da5e53e76efd97e"
+     "sha256": "309684d73d418708826eb9029483f8f87d169f343cba2cbb4377474d084be758"
     },
     {
      "lines": 121,
@@ -2635,10 +2635,10 @@
      "sha256": "6e35240c9900050769d0c55192f742678a917ef307ccd3a2b06c12adf88c7e27"
     },
     {
-     "lines": 132,
+     "lines": 128,
      "path": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
      "role": "design",
-     "sha256": "6019e99f67b2bf30cf193a62bc055daef486d3205ad3f867711700111cf57479"
+     "sha256": "254cccb9f54d4e9de2b2d38cf3d4f51a002fee745895143f8a85e9f541260015"
     },
     {
      "lines": 93,
@@ -2918,11 +2918,11 @@
      "--top-module",
      "n2m_ppu",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/video",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/video",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/video/n2m_ppu.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/video/n2m_ppu.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/video/n2m_ppu.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/video/n2m_ppu.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/core/n2m_timebase.sv",
      "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -3580,9 +3580,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -3611,11 +3611,11 @@
      "--top-module",
      "n2m_memory",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory-map",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/memory-map",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory-map/n2m_memory.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/memory-map/n2m_memory.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory-map/n2m_memory.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/memory-map/n2m_memory.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
      "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -4078,9 +4078,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -4109,11 +4109,11 @@
      "--top-module",
      "n2m_dma",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/dma",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/dma",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/dma/n2m_dma.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/dma/n2m_dma.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/dma/n2m_dma.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/dma/n2m_dma.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/core/n2m_timebase.sv",
      "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
@@ -5524,7 +5524,7 @@
      "0": {
       "h": 102.57,
       "w": 205.14,
-      "x": 2619.27,
+      "x": 2618.6,
       "y": 40.0
      },
      "1": {
@@ -5578,19 +5578,19 @@
      "17": {
       "h": 66.84,
       "w": 133.67,
-      "x": 4822.83,
+      "x": 4821.49,
       "y": 214.57
      },
      "18": {
       "h": 68.79,
       "w": 137.57,
-      "x": 4587.85,
+      "x": 4586.51,
       "y": 214.57
      },
      "19": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4518.43,
+      "x": 4517.09,
       "y": 378.57
      },
      "2": {
@@ -5602,37 +5602,37 @@
      "20": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4670.63,
+      "x": 4669.29,
       "y": 378.57
      },
      "21": {
       "h": 92.0,
       "w": 184.0,
-      "x": 4173.23,
+      "x": 4171.89,
       "y": 214.57
      },
      "22": {
       "h": 69.51,
       "w": 139.02,
-      "x": 4040.04,
+      "x": 4038.7,
       "y": 378.57
      },
      "23": {
       "h": 43.43,
       "w": 86.87,
-      "x": 4066.11,
+      "x": 4064.77,
       "y": 545.85
      },
      "24": {
       "h": 65.59,
       "w": 131.17,
-      "x": 4359.26,
+      "x": 4357.92,
       "y": 378.57
      },
      "25": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4207.06,
+      "x": 4205.72,
       "y": 378.57
      },
      "26": {
@@ -5644,7 +5644,7 @@
      "27": {
       "h": 54.23,
       "w": 108.46,
-      "x": 4984.5,
+      "x": 4983.16,
       "y": 214.57
      },
      "28": {
@@ -5656,7 +5656,7 @@
      "29": {
       "h": 78.87,
       "w": 157.74,
-      "x": 5120.96,
+      "x": 5119.62,
       "y": 214.57
      },
      "3": {
@@ -5668,13 +5668,13 @@
      "30": {
       "h": 48.49,
       "w": 96.98,
-      "x": 5306.7,
+      "x": 5305.36,
       "y": 214.57
      },
      "31": {
       "h": 76.08,
       "w": 152.16,
-      "x": 2658.48,
+      "x": 2657.81,
       "y": 214.57
      },
      "32": {
@@ -5684,45 +5684,45 @@
       "y": 378.57
      },
      "33": {
-      "h": 63.96,
-      "w": 127.93,
+      "h": 63.3,
+      "w": 126.59,
       "x": 2436.19,
       "y": 378.57
      },
      "34": {
       "h": 55.9,
       "w": 111.79,
-      "x": 2766.52,
+      "x": 2765.18,
       "y": 378.57
      },
      "35": {
       "h": 77.5,
       "w": 155.0,
-      "x": 2906.31,
+      "x": 2904.97,
       "y": 378.57
      },
      "36": {
       "h": 73.2,
       "w": 146.4,
-      "x": 2592.12,
+      "x": 2590.78,
       "y": 378.57
      },
      "37": {
       "h": 47.74,
       "w": 95.48,
-      "x": 3089.31,
+      "x": 3087.97,
       "y": 378.57
      },
      "38": {
       "h": 63.46,
       "w": 126.93,
-      "x": 3548.95,
+      "x": 3547.61,
       "y": 214.57
      },
      "39": {
       "h": 62.27,
       "w": 124.55,
-      "x": 3514.05,
+      "x": 3512.71,
       "y": 378.57
      },
      "4": {
@@ -5734,61 +5734,61 @@
      "40": {
       "h": 49.23,
       "w": 98.46,
-      "x": 3790.09,
+      "x": 3788.75,
       "y": 378.57
      },
      "41": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3673.17,
+      "x": 3671.83,
       "y": 545.85
      },
      "42": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3666.6,
+      "x": 3665.26,
       "y": 680.12
      },
      "43": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3797.65,
+      "x": 3796.31,
       "y": 545.85
      },
      "44": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3791.08,
+      "x": 3789.74,
       "y": 680.12
      },
      "45": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3922.13,
+      "x": 3920.79,
       "y": 545.85
      },
      "46": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3915.56,
+      "x": 3914.22,
       "y": 680.12
      },
      "47": {
       "h": 67.14,
       "w": 134.29,
-      "x": 3212.79,
+      "x": 3211.45,
       "y": 378.57
      },
      "48": {
       "h": 62.1,
       "w": 124.2,
-      "x": 3217.84,
+      "x": 3216.49,
       "y": 545.85
      },
      "49": {
       "h": 55.49,
       "w": 110.97,
-      "x": 3375.08,
+      "x": 3373.74,
       "y": 378.57
      },
      "5": {
@@ -6195,7 +6195,7 @@
       6
      ]
     ],
-    "width": 5443.68
+    "width": 5442.34
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -6655,10 +6655,10 @@
     },
     "n2m_ppu_timing": {
      "category": "product",
-     "end_line": 132,
+     "end_line": 128,
      "instance_count": 1,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "opaque": false,
      "orig_name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
@@ -7018,7 +7018,7 @@
      "lines": 176,
      "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "role": "design",
-     "sha256": "580d2d6e9c9dc29d334f52a66e6944f84bf5e7b97e2eb2072da5e53e76efd97e"
+     "sha256": "309684d73d418708826eb9029483f8f87d169f343cba2cbb4377474d084be758"
     },
     {
      "lines": 121,
@@ -7027,10 +7027,10 @@
      "sha256": "6e35240c9900050769d0c55192f742678a917ef307ccd3a2b06c12adf88c7e27"
     },
     {
-     "lines": 132,
+     "lines": 128,
      "path": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
      "role": "design",
-     "sha256": "6019e99f67b2bf30cf193a62bc055daef486d3205ad3f867711700111cf57479"
+     "sha256": "254cccb9f54d4e9de2b2d38cf3d4f51a002fee745895143f8a85e9f541260015"
     },
     {
      "lines": 93,
@@ -7274,11 +7274,11 @@
      "--top-module",
      "n2m_system",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/system",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/system",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/system/n2m_system.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/system/n2m_system.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/system/n2m_system.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/system/n2m_system.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
      "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
@@ -7707,9 +7707,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -7738,11 +7738,11 @@
      "--top-module",
      "n2m_timer",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timer",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/timer",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timer/n2m_timer.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/timer/n2m_timer.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timer/n2m_timer.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/timer/n2m_timer.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
      "src/nand2mario/rtl/timer/n2m_timer.sv"
@@ -8104,9 +8104,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -8135,11 +8135,11 @@
      "--top-module",
      "n2m_interrupts",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/interrupts",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/interrupts",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/interrupts/n2m_interrupts.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/interrupts/n2m_interrupts.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/interrupts/n2m_interrupts.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/interrupts/n2m_interrupts.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     ],
@@ -8500,9 +8500,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -8531,11 +8531,11 @@
      "--top-module",
      "n2m_joypad",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/joypad",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/joypad",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/joypad/n2m_joypad.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/joypad/n2m_joypad.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/joypad/n2m_joypad.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/joypad/n2m_joypad.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     ],
@@ -8896,9 +8896,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -8927,11 +8927,11 @@
      "--top-module",
      "n2m_serial",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/serial",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/serial",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/serial/n2m_serial.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/serial/n2m_serial.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/serial/n2m_serial.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/serial/n2m_serial.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/serial/n2m_serial.sv"
     ],
@@ -9294,9 +9294,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -9325,11 +9325,11 @@
      "--top-module",
      "n2m_apu",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/audio",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/audio",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/audio/n2m_apu.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/audio/n2m_apu.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/audio/n2m_apu.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/audio/n2m_apu.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/audio/n2m_apu.sv"
     ],
@@ -9708,9 +9708,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -9739,11 +9739,11 @@
      "--top-module",
      "n2m_cartridge",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/cartridge",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge/n2m_cartridge.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/cartridge/n2m_cartridge.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge/n2m_cartridge.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/cartridge/n2m_cartridge.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
@@ -10663,9 +10663,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -10687,11 +10687,11 @@
      "--top-module",
      "n2m_display",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/display",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/display",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/display/n2m_display.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/display/n2m_display.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/display/n2m_display.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/display/n2m_display.meta.json",
      "src/common/rtl/n2a_vga_timing.sv",
      "src/common/rtl/n2a_sdp_ram_portable.sv",
      "src/nand2mario/rtl/video/n2m_snapshot_pkg.sv",
@@ -11160,9 +11160,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -11191,11 +11191,11 @@
      "--top-module",
      "n2m_sdram_backing",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/storage",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/storage",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/storage/n2m_sdram_backing.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/storage/n2m_sdram_backing.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/storage/n2m_sdram_backing.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/storage/n2m_sdram_backing.meta.json",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
      "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv",
@@ -11831,9 +11831,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -11862,11 +11862,11 @@
      "--top-module",
      "n2m_uart_loader",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/uart",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/uart",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/uart/n2m_uart_loader.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/uart/n2m_uart_loader.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/uart/n2m_uart_loader.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/uart/n2m_uart_loader.meta.json",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
      "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
@@ -12480,9 +12480,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 132,
+     "end_line": 128,
      "line": 10,
-     "loc": 123,
+     "loc": 119,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -12511,11 +12511,11 @@
      "--top-module",
      "n2m_library",
      "--Mdir",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge-library",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/cartridge-library",
      "--json-only-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge-library/n2m_library.tree.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/cartridge-library/n2m_library.tree.json",
      "--json-only-meta-output",
-     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge-library/n2m_library.meta.json",
+     "workdir/rtl-diagram/rtl_diagram/nand2mario/verilator/cartridge-library/n2m_library.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
@@ -12550,7 +12550,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "7ffdfcb63a2d717747f9cad601a4ee572594c6d9",
+ "repository_head": "90b81ad81db7804135281af53c6e7e58985cda44",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
