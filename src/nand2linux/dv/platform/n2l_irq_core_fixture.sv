@@ -16,7 +16,7 @@
 module n2l_irq_core_fixture (
     input  logic        clk, rst, load_we,
     input  logic        data_ready,
-    input  logic        timer_irq, ext_irq,
+    input  logic        timer_irq, ext_irq, debug_halt,
     // Same-cycle perturbation knobs of the combinational-cone check: flip
     // bits of the Q105H load word (forwarded into the Q102H address,
     // translation and fault) and force the Q102H access fault
@@ -28,6 +28,9 @@ module n2l_irq_core_fixture (
     output logic        retire_valid,
     // Control taps (read-only hierarchy references, sampled by the test)
     output logic        irq_take,
+    output logic        debug_halted,
+    output logic        muldiv_start, muldiv_busy, muldiv_valid,
+    output logic [31:0] muldiv_result,
     output logic        dmem_wait,
     output logic        mmu_wait,
     output logic        mmu_data_walk,
@@ -65,7 +68,7 @@ module n2l_irq_core_fixture (
     logic msip_q, source_q;
     logic msip_write, source_write;
     n2l_pkg::t_core2mem_req request;
-    logic unused_halt, unused_ilookup, unused_dwrite, unused_dpte;
+    logic unused_ilookup, unused_dwrite, unused_dpte;
     logic unused_datomic, unused_word, unused_atomic, unused_fence;
     logic [31:0] unused_wcheck, unused_lookup_addr;
     logic unused_check_write;
@@ -154,7 +157,7 @@ module n2l_irq_core_fixture (
 
     n2l_cpu #(.RESET_PC(0)) u_cpu (
         .clk(clk), .rst(rst), .platform_pmon_events('0),
-        .debug_halt_req(1'b0), .debug_pc_rst(1'b0), .debug_halt_ack(unused_halt),
+        .debug_halt_req(debug_halt), .debug_pc_rst(1'b0), .debug_halt_ack(debug_halted),
         .irq_lines('{timer_irq:timer_irq, sw_irq:msip_line, ext_irq:(ext_irq || source_line),
                      s_ext_irq:1'b0}),
         .mtime(64'b0), .imem_instruction_Q101H(memory[iaddr[13:0]]),
@@ -172,6 +175,10 @@ module n2l_irq_core_fixture (
         .core2dmem_ready_Q103H(ready), .retire_Q105H(retire), .retire_valid_Q105H(retire_valid)
     );
 
+    assign muldiv_start = u_cpu.u_rv_exe.u_rv_muldiv.muldiv_start_Q102H;
+    assign muldiv_busy = u_cpu.u_rv_exe.u_rv_muldiv.muldiv_busy_Q102H;
+    assign muldiv_valid = u_cpu.u_rv_exe.u_rv_muldiv.muldiv_result_valid_Q102H;
+    assign muldiv_result = u_cpu.u_rv_exe.u_rv_muldiv.muldiv_result_Q102H;
     assign irq_take      = u_cpu.u_rv_ctrl.irq_take_Q102H;
     assign dmem_wait     = u_cpu.u_rv_ctrl.dmem_wait_Q102H;
     assign mmu_wait      = u_cpu.u_rv_ctrl.mmu_wait_Q102H;
