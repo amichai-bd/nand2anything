@@ -31,39 +31,26 @@ module n2d_debug_device_line_bridge (
     input  logic         palette_response_valid_i,
     input  logic [31:0]  palette_response_read_data_i
 );
-    typedef enum logic [1:0] {IDLE, ISSUE, RESPONSE} state_t;
+    import n2d_types_pkg::*;
 
-    // All bridge state: one line transaction unpacked into four word
-    // requests. address[25:17] and [3:0] are captured but unused.
-    typedef struct packed {
-        state_t       state;
-        logic         write;
-        logic         palette;
-        logic [25:0]  address;
-        logic [127:0] write_data;
-        logic [15:0]  byte_enable;
-        logic [1:0]   word;
-        logic [127:0] response_data;
-        logic         line_response_valid;
-    } regs_t;
-    localparam regs_t REGS_RESET = '{
-        state: IDLE, write: 1'b0, palette: 1'b0, address: '0, write_data: '0,
+    localparam line_bridge_regs_t REGS_RESET = '{
+        state: LINE_BRIDGE_IDLE, write: 1'b0, palette: 1'b0, address: '0, write_data: '0,
         byte_enable: '0, word: '0, response_data: '0, line_response_valid: 1'b0};
     /* verilator lint_off UNUSEDSIGNAL */
-    regs_t regs_q;
+    line_bridge_regs_t regs_q;
     /* verilator lint_on UNUSEDSIGNAL */
-    regs_t regs_d;
+    line_bridge_regs_t regs_d;
     logic selected_ready, selected_response_valid;
     logic [31:0] selected_response_data;
     logic word_enabled;
 
-    assign line_request_ready_o = regs_q.state == IDLE;
+    assign line_request_ready_o = regs_q.state == LINE_BRIDGE_IDLE;
     assign line_response_data_o = regs_q.response_data;
     assign line_response_error_o = 1'b0;
     assign word_enabled = |regs_q.byte_enable[regs_q.word * 4 +: 4];
-    assign framebuffer_request_valid_o = (regs_q.state == ISSUE) && !regs_q.palette &&
+    assign framebuffer_request_valid_o = (regs_q.state == LINE_BRIDGE_ISSUE) && !regs_q.palette &&
         (!regs_q.write || word_enabled);
-    assign palette_request_valid_o = (regs_q.state == ISSUE) && regs_q.palette &&
+    assign palette_request_valid_o = (regs_q.state == LINE_BRIDGE_ISSUE) && regs_q.palette &&
         (!regs_q.write || word_enabled);
     assign framebuffer_request_write_o = regs_q.write;
     assign palette_request_write_o = regs_q.write;
@@ -87,7 +74,7 @@ module n2d_debug_device_line_bridge (
         regs_d = regs_q;
         regs_d.line_response_valid = 1'b0;
         case (regs_q.state)
-            IDLE: if (line_request_valid_i) begin
+            LINE_BRIDGE_IDLE: if (line_request_valid_i) begin
                 regs_d.write = line_request_write_i;
                 regs_d.palette = line_request_address_i[16];
                 regs_d.address = line_request_address_i;
@@ -95,31 +82,31 @@ module n2d_debug_device_line_bridge (
                 regs_d.byte_enable = line_request_byte_enable_i;
                 regs_d.word = '0;
                 regs_d.response_data = '0;
-                regs_d.state = ISSUE;
+                regs_d.state = LINE_BRIDGE_ISSUE;
             end
-            ISSUE: begin
+            LINE_BRIDGE_ISSUE: begin
                 if (regs_q.write && !word_enabled) begin
                     if (regs_q.word == 2'd3) begin
                         regs_d.line_response_valid = 1'b1;
-                        regs_d.state = IDLE;
+                        regs_d.state = LINE_BRIDGE_IDLE;
                     end else regs_d.word = regs_q.word + 1'b1;
                 end else if (selected_ready) begin
-                    regs_d.state = RESPONSE;
+                    regs_d.state = LINE_BRIDGE_RESPONSE;
                 end
             end
-            RESPONSE: if (selected_response_valid) begin
+            LINE_BRIDGE_RESPONSE: if (selected_response_valid) begin
                 if (!regs_q.write) begin
                     regs_d.response_data[regs_q.word * 32 +: 32] = selected_response_data;
                 end
                 if (regs_q.word == 2'd3) begin
                     regs_d.line_response_valid = 1'b1;
-                    regs_d.state = IDLE;
+                    regs_d.state = LINE_BRIDGE_IDLE;
                 end else begin
                     regs_d.word = regs_q.word + 1'b1;
-                    regs_d.state = ISSUE;
+                    regs_d.state = LINE_BRIDGE_ISSUE;
                 end
             end
-            default: regs_d.state = IDLE;
+            default: regs_d.state = LINE_BRIDGE_IDLE;
         endcase
     end
 

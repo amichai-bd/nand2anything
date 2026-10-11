@@ -46,23 +46,13 @@ module n2d_muldiv (
     // Product word of the multiply now in Q104H
     output logic [31:0] mul_result_o
 );
+    import n2d_core_types_pkg::*;
 
     //----------------------------------------------------------
     // Multiply datapath: operand registers with the issue enable, a free
     // running product register, no resets, so the inference keeps the
     // embedded multipliers' input and output register stages.
     //----------------------------------------------------------
-
-    typedef struct packed {
-        logic signed [32:0] a;      // Q103H operand registers
-        logic signed [32:0] b;
-        logic               high;   // select the high product word
-    } t_mul_issue;
-
-    typedef struct packed {
-        logic [63:0] product;       // Q104H product register
-        logic        high;
-    } t_mul_product;
 
     t_mul_issue   mul_issue_q, mul_issue_d;
     t_mul_product mul_product_q, mul_product_d;
@@ -95,28 +85,6 @@ module n2d_muldiv (
     //----------------------------------------------------------
     // Divider
     //----------------------------------------------------------
-
-    typedef enum logic [1:0] {
-        DIV_IDLE  = 2'd0,
-        DIV_SETUP = 2'd1,
-        DIV_ITER  = 2'd2,
-        DIV_DONE  = 2'd3
-    } t_div_state;
-
-    typedef struct packed {
-        t_div_state  state;
-        logic        remainder_op;   // REM/REMU selects the remainder
-        logic        signed_op;      // DIV/REM
-        logic [31:0] rs1;            // raw operands of the current/last divide
-        logic [31:0] rs2;
-        logic        reusable;       // quotient/remainder belong to rs1/rs2/signed_op
-        logic [5:0]  count;          // remaining restoring iterations
-        logic [31:0] remainder;      // partial remainder, then |remainder|
-        logic [31:0] quotient;       // dividend bits / quotient, then |quotient|
-        logic [31:0] divisor;        // |divisor|
-        logic        negative_quotient;
-        logic        negative_remainder;
-    } t_div_regs;
 
     t_div_regs div_q, div_d;
 

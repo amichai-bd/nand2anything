@@ -85,23 +85,15 @@ module n2d_system
     input  logic [383:0] memory_response_data_i,
     input  logic [2:0]   memory_response_error_i
 );
-    typedef enum logic [2:0] {DATA_NONE, DATA_SDRAM, DATA_FRAMEBUFFER,
-                              DATA_PALETTE, DATA_SYSTEM, DATA_PS2,
-                              DATA_ERROR} data_owner_t;
+    import n2d_types_pkg::*;
 
     logic halt_request;
     /* verilator lint_off UNUSEDSIGNAL */
     logic icache_maintenance_valid, dcache_maintenance_valid;
     logic cache_maintenance_done;
-    typedef struct packed {
-        logic halt_request_prev;
-        logic required;
-        logic icache_complete;
-        logic dcache_complete;
-    } maint_t;
-    localparam maint_t MAINT_RESET = '{halt_request_prev: 1'b1, required: 1'b0,
-                                       icache_complete: 1'b0, dcache_complete: 1'b0};
-    maint_t maint_q, maint_d;
+    localparam system_maint_t MAINT_RESET = '{halt_request_prev: 1'b1, required: 1'b0,
+                                              icache_complete: 1'b0, dcache_complete: 1'b0};
+    system_maint_t maint_q, maint_d;
     logic reset_pc_valid;
     n2d_debug_control_t    debug_control;
     n2d_debug_status_t     debug_status;
@@ -124,9 +116,7 @@ module n2d_system
     logic [3:0] debug_word_byte_enable;
     logic debug_word_response_valid, debug_word_response_error;
     logic [31:0] debug_word_response_data;
-    typedef enum logic [1:0] {DEBUG_NONE, DEBUG_SDRAM,
-                              DEBUG_DEVICE} debug_owner_t;
-    debug_owner_t debug_owner_q, debug_owner_d;
+    system_debug_owner_t debug_owner_q, debug_owner_d;
     logic debug_select_sdram, debug_select_device;
     logic debug_sdram_begin, debug_device_begin;
     logic debug_sdram_commit, debug_device_commit;
@@ -206,17 +196,9 @@ module n2d_system
     logic scan_inject_valid, scan_inject_ready;
     logic [7:0] scan_inject_byte;
     logic system_request_valid;
-    // Uncached system/video-control register file and its response.
-    typedef struct packed {
-        logic        response_valid;
-        logic [31:0] response_data;
-        logic        response_error;
-        logic [31:0] completion;
-        logic [31:0] tick;
-    } sys_t;
-    localparam sys_t SYS_RESET = '{response_valid: 1'b0, response_data: '0,
-                                   response_error: 1'b0, completion: '0, tick: '0};
-    sys_t sys_q, sys_d;
+    localparam system_regs_t SYS_RESET = '{response_valid: 1'b0, response_data: '0,
+                                           response_error: 1'b0, completion: '0, tick: '0};
+    system_regs_t sys_q, sys_d;
     logic debug_framebuffer_request_valid, debug_framebuffer_request_ready;
     logic debug_framebuffer_request_write;
     logic [15:0] debug_framebuffer_request_address;
@@ -241,7 +223,7 @@ module n2d_system
     logic system_address_selected, video_control_address_selected;
     logic ps2_address_selected, sdram_address_selected;
     logic invalid_response_q, invalid_response_d;
-    data_owner_t data_owner_q, data_owner_d;
+    system_data_owner_t data_owner_q, data_owner_d;
 
     assign sdram_address_selected = data_request_address < 32'h0400_0000;
     assign framebuffer_back_address_selected =

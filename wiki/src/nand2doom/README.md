@@ -43,9 +43,9 @@ three owner categories under `src/nand2doom/rtl/`:
 
 | Category | Contents |
 | --- | --- |
-| `core/` | CPU core functionality: `n2d_rv32i_decode_alu`, `n2d_rv32i_core_step`, and the six-stage pipelined product core `n2d_rv32im_core` with its stage modules (`n2d_core_pkg`, `n2d_if`, `n2d_dec`, `n2d_exe`, `n2d_ma`, `n2d_wb`, `n2d_ctrl`, `n2d_csr`, `n2d_muldiv`) and `n2d_pmon`. Both cores instantiate the common `n2a_rv32_regfile` directly. |
-| `ls/` | Load-store path: `n2d_icache`, `n2d_dcache`, `n2d_cached_rv32im`, `n2d_memory_arbiter`, `n2d_memory_controller`, `n2d_sdram_controller`, `n2d_debug_memory_adapter`. |
-| `other/` | UART debug, peripherals, board and compositions: `n2d_pkg`, `n2d_uart_stream`, `n2d_uart_bulk`, `n2d_uart_debug_engine`, `n2d_uart_debug`, `n2d_debug_device_line_bridge`, `n2d_ps2_keyboard`, `n2d_framebuffer_vga`, `n2d_pmon_platform_events`, `n2d_system`, `n2d_jtag_tap`, `n2d_de10_lite_clock`, `n2d_de10_lite`, `n2d_de2_115_clock`, `n2d_de2_115`. |
+| `core/` | CPU core functionality: `n2d_rv32i_decode_alu`, `n2d_rv32i_core_step`, and the six-stage pipelined product core `n2d_rv32im_core` with its stage modules (`n2d_core_pkg`, `n2d_core_types_pkg`, `n2d_if`, `n2d_dec`, `n2d_exe`, `n2d_ma`, `n2d_wb`, `n2d_ctrl`, `n2d_csr`, `n2d_muldiv`) and `n2d_pmon`. Both cores instantiate the common `n2a_rv32_regfile` directly. |
+| `ls/` | Load-store path: `n2d_ls_types_pkg`, `n2d_icache`, `n2d_dcache`, `n2d_cached_rv32im`, `n2d_memory_arbiter`, `n2d_memory_controller`, `n2d_sdram_controller`, `n2d_debug_memory_adapter`. |
+| `other/` | UART debug, peripherals, board and compositions: `n2d_pkg`, `n2d_types_pkg`, `n2d_uart_stream`, `n2d_uart_bulk`, `n2d_uart_debug_engine`, `n2d_uart_debug`, `n2d_debug_device_line_bridge`, `n2d_ps2_keyboard`, `n2d_framebuffer_vga`, `n2d_pmon_platform_events`, `n2d_system`, `n2d_jtag_tap`, `n2d_de10_lite_clock`, `n2d_de10_lite`, `n2d_de2_115_clock`, `n2d_de2_115`. |
 
 Board settings and constraints remain in `src/nand2doom/fpga/`; simulation-only
 compositions and tests remain in `src/nand2doom/dv/<block>/`. Block
@@ -74,7 +74,15 @@ and simulation-only or always-present inclusion; no product file carries an
 `` `ifdef SYNTHESIS ``. Vendor-versus-portable selection (memory contracts and
 the board PLL) happens only through source lists that name exactly one backend
 file per pair. Pure helpers live in `n2d_pkg`; there are no module-local
-functions. Synthesis and hardware evidence applies only to the exact sources
+functions. Every state record and enum is a package type, never a
+module-local typedef ([RTL BKM](../../bkm/bkm_rtl.md#types-and-shared-constants-live-in-packages)):
+records that use the core stage types live in `n2d_core_pkg`, and the other
+blocks' records live in the type-only `n2d_core_types_pkg`, `n2d_ls_types_pkg`
+and `n2d_types_pkg` (types only, so a standalone block closure lists its
+package without unused-parameter lint). A field whose width follows a block
+parameter (cache ways, prefetch slots, debug burst words, timeouts,
+framebuffer width) is a register of its own beside the packaged record, with
+the same zero reset. Each source list names a package before its first user. Synthesis and hardware evidence applies only to the exact sources
 it records; changed-source acceptance requires new evidence.
 
 ## Common reuse boundaries

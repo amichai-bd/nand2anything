@@ -45,17 +45,7 @@ module n2d_csr (
     output logic [31:0] mtvec_o,
     output logic [31:0] mepc_o
 );
-
-    typedef struct packed {
-        logic [31:0] mstatus;
-        logic [31:0] mtvec;
-        logic [31:0] mscratch;
-        logic [31:0] mepc;
-        logic [31:0] mcause;
-        logic [31:0] mtval;
-        logic [63:0] mcycle;
-        logic [63:0] minstret;
-    } t_csr_regs;
+    import n2d_core_types_pkg::*;
 
     localparam t_csr_regs CSR_RESET = '{
         mstatus: 32'h0000_1800,

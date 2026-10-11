@@ -33,6 +33,8 @@ module n2d_pmon (
     output logic         inhibit_instret_o,
     output logic [127:0] events_o
 );
+    import n2d_core_types_pkg::*;
+
     // CY, IR and HPM3..6; bit 1 (TM) is not implemented.
     localparam logic [31:0] MCOUNTINHIBIT_MASK = 32'h0000_007d;
 
@@ -53,13 +55,6 @@ module n2d_pmon (
         (128'd1 << 92) | (128'd1 << 93) | (128'd1 << 94) | (128'd1 << 95) |
         (128'd1 << 96) | (128'd1 << 97);
 
-    typedef struct packed {
-        logic [3:0][63:0] count;
-        logic [3:0][6:0]  select;
-        logic [3:0]       pending;
-        logic [31:0]      inhibit;
-        logic [127:0]     events;
-    } pmon_regs_t;
     pmon_regs_t regs_q, regs_d;
 
     always_comb begin
