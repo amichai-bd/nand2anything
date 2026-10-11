@@ -55,7 +55,8 @@ the complete OpenSBI banner and 3 s on its domain and hart table; the rest
 plays in real time with no speed-up. **Bottom: the VGA console, read live, in
 real time.** The commands were typed at human speed through the JTAG keyboard
 and the 80x30 text memory was read out while Linux ran (1281 readouts, none
-lost). Captured **October 11, 2026**, from main `58334368`.
+lost). Each readout is a sequential memory read of about 14 ms, **not an
+atomic raster or a photograph**. Captured **October 11, 2026**, from main `58334368`.
 [Capture method and evidence](wiki/showcase/nand2linux/README.md#opensbi-boot-and-a-live-shell) ·
 [Manifest](wiki/showcase/nand2linux/de2-115-vga-manifest.json)
 

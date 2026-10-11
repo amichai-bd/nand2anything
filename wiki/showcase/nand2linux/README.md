@@ -15,9 +15,9 @@ terminal in bright green, a color no VGA readout uses. Arrival times include
 the USB serial adapter's latency. Nothing was sent to the board, so the boot
 is unperturbed. The capture runs at real speed with two editorial holds: 4 s on the
 complete OpenSBI banner and 3 s on its domain and hart table. The final
-screen is held 3 s. The platform name reads "nand2linux simulation SoC"
-because that is the model string in the device tree shared by simulation and
-the board; this is the physical board.
+screen is held 3 s. The OpenSBI platform name and the kernel's machine model read
+"nand2linux simulation SoC" because that is the model string in the device
+tree shared by simulation and the board; this is the physical board.
 
 ![A live shell on the DE2-115, typed at human speed and read out live from VGA text memory](de2-115-shell.gif)
 
@@ -30,7 +30,10 @@ key is held 30 ms with seeded 120 to 220 ms gaps (seed 533), and each command
 starts 0.8 s after its prompt. Meanwhile the 80x30 VGA text memory was read
 out at most every 30 ms: 1281 readouts, none lost, 0 resync bytes. The GIF
 starts on the screen just after `clear`, which removed the recorder's own
-checked setup commands. It plays at real intervals, with the final screen held 3 s.
+checked setup commands. It plays at real intervals, with the final screen held 3 s. Each readout
+reads the 2400 cells in address order over about 14 ms while Linux keeps
+writing, so it is not an atomic raster capture, a measured refresh rate or a
+photograph; a readout taken during an update can mix old and new rows.
 The font RAM and color registers were checked against the kernel font, as
 for the boot and donut below.
 

@@ -1,10 +1,12 @@
 """VGA readout recording and GIF rendering on synthetic input; no device."""
+import argparse
 import base64
 import functools
 import hashlib
 import io
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -601,6 +603,7 @@ class ScriptPhaseTests(unittest.TestCase):
         self.assertTrue(rec.publishable(good))
         self.assertFalse(rec.publishable(dict(good, uart_boot={'stop': 'max-seconds'})))
         self.assertFalse(rec.publishable(dict(good, script={'error': 'TransferError: x'})))
+        self.assertFalse(rec.publishable(dict(good, script={'error': None, 'stop_error': 'RuntimeError: x'})))
         self.assertFalse(rec.publishable(dict(good, run={'stop': 'max-seconds'})))
 
     def test_script_session_without_yes_opens_neither_board_nor_keyboard(self):
@@ -632,3 +635,129 @@ class ScriptPhaseTests(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertFalse(out.exists())
             refuse.assert_not_called()
+
+
+class OrchestrationSession:
+    """core.Session for run_session: records the order of the board steps it is asked for."""
+
+    def __init__(self, calls):
+        self.calls = calls
+        self._boot_transcript = bytearray(b'OpenSBI\r\n# ')
+
+    def dma_load(self, prepared, plan, **options):
+        self.calls.append('dma')
+        return {'mode': 'boot-pending', 'segments': []}
+
+    def sync_linux(self):
+        self.calls.append('sync')
+        return {'mode': 'linux', 'prompt': '# '}
+
+    def disconnect(self):
+        self.calls.append('disconnect')
+
+
+class SessionOrchestrationTests(unittest.TestCase):
+    """`session --yes --script`: the keyboard opens after the boot sync and font check, and the typist,
+    logs and transport are cleaned up on success, a typing error and a failing phase."""
+
+    def run_script(self, script, *, send=None, record_error=None):
+        from tools.jtag import n2a_jtag_keyboard
+        calls, sent = [], bytearray()
+
+        def deliver(session, codes, *, deadline, sleep):
+            if send is not None:
+                send(sent)
+            sent.extend(codes)
+            return len(codes)
+
+        def boot(session, sink, *, max_seconds, quiet_s):
+            calls.append('uart-boot')
+            return {'phase': 'uart-boot', 'stop': 'prompt', 'started_at': 1.0, 'prompt_at': 5.0}
+
+        def font(session, reference):
+            calls.append('font')
+            return {'font_match': True, 'color_match': True, 'ctrl_match': True}
+
+        def record(session, sink, *, phase, on_claim, finished, **options):
+            self.assertEqual(phase, 'script')
+            calls.append('record')
+            on_claim(lambda: True)
+            if record_error is not None:
+                raise record_error
+            for _ in range(500):
+                if finished():
+                    break
+                time.sleep(0.01)
+            return {'phase': 'script', 'stop': 'prompt', 'console': b'# ', 'frames': 3}
+
+        transport = mock.Mock()
+        transport.close.side_effect = lambda: calls.append('close') or 'closed'
+
+        def keyboard(settings):
+            calls.append('keyboard')
+            return transport, object(), {'jtag_cable': 'USB-Blaster [test]', 'jtag_device': '@1: test'}
+
+        with tempfile.TemporaryDirectory() as directory:
+            names = []
+            for name, data in (('fw.bin', b'\x6f' * 64), ('Image', b'\x13' * 256), ('n2l.dtb', b'\xd0\x0d' * 32)):
+                (Path(directory) / name).write_bytes(data)
+                names.append(str(Path(directory) / name))
+            (Path(directory) / 'demo.txt').write_text(script)
+            args = argparse.Namespace(port=None, firmware=names[0], kernel=names[1], dtb=names[2], program=None,
+                                      arguments=None, script=str(Path(directory) / 'demo.txt'), seed=5,
+                                      boot_record='uart', interval=0.03, quiet=1.0, boot_seconds=60,
+                                      run_seconds=60, yes=True)
+            out = Path(directory) / 'record'
+            development = functools.partial(dma.read_plan, production=False)
+            with mock.patch.object(core, 'open_port', lambda port: object()), \
+                    mock.patch.object(core, 'Session', lambda port, **logs: OrchestrationSession(calls)), \
+                    mock.patch.object(dma, 'read_plan', development), \
+                    mock.patch('src.nand2linux.tools.n2l_headless.hardware_free', lambda: None), \
+                    mock.patch.object(n2a_jtag_keyboard, 'send_all', deliver), \
+                    mock.patch.object(rec, 'uart_boot', boot), mock.patch.object(rec, 'font_check', font), \
+                    mock.patch.object(rec, 'record', record), mock.patch.object(rec, 'THINK_SECONDS', 0), \
+                    mock.patch.object(rec, 'KEY_HOLD_SECONDS', 0), mock.patch.object(rec, 'KEY_GAP_SECONDS', (0, 0)):
+                code, result = rec.run_session(args, {'port': '/dev/ttyUSB-test'}, out=out, keyboard=keyboard)
+            keys = [json.loads(line) for line in (out / 'keys.jsonl').read_text().splitlines()]
+            saved = json.loads((out / 'result.json').read_text())
+        return code, result, saved, calls, bytes(sent), keys
+
+    def test_keyboard_opens_after_the_boot_sync_and_font_check(self):
+        from tools.jtag import n2a_jtag_keyboard
+        code, result, saved, calls, sent, keys = self.run_script('type ls\npress q\n')
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, ['dma', 'uart-boot', 'sync', 'font', 'keyboard', 'record', 'sync',
+                                 'disconnect', 'close'])
+        self.assertEqual(sent, n2a_jtag_keyboard.keys_to_scancodes(b'ls\nq')[0])
+        script = result['script']
+        self.assertEqual((script['keys'], script['error'], script['keyboard_close']), (4, None, 'closed'))
+        self.assertEqual((script['jtag_cable'], script['seed'], script['steps']), ('USB-Blaster [test]', 5, 2))
+        self.assertNotIn('stop_error', script)
+        self.assertTrue(result['publishable'])
+        self.assertEqual(saved['script'], script)
+        self.assertEqual([item['key'] for item in keys if 'key' in item], [0, 1, 2, 3])
+
+    def test_typing_error_is_recorded_and_everything_is_closed(self):
+        def fail(sent):
+            if len(sent) >= 2:
+                raise RuntimeError('JTAG delivery uncertain')
+        code, result, saved, calls, sent, keys = self.run_script('type ls\n', send=fail)
+        self.assertEqual(code, 1)
+        self.assertIn('uncertain', result['script']['error'])
+        self.assertFalse(result['publishable'])
+        self.assertEqual(calls[-2:], ['disconnect', 'close'])
+        self.assertEqual(result['script']['keyboard_close'], 'closed')
+        self.assertEqual(keys[-1]['error'], result['script']['error'])
+
+    def test_failing_phase_stops_the_typist_and_closes_the_transport(self):
+        code, result, saved, calls, sent, keys = self.run_script(
+            'wait 30\ntype ls\n', record_error=RuntimeError('readout failed'))
+        self.assertEqual(code, 1)
+        self.assertEqual(result['error'], 'RuntimeError: readout failed')
+        self.assertEqual(calls[-2:], ['disconnect', 'close'])
+        self.assertEqual(result['script']['keyboard_close'], 'closed')
+        self.assertNotIn('stop_error', result['script'])
+        self.assertEqual(sent, b'')
+        self.assertEqual([item.get('verb') for item in keys], ['wait', None])   # stopped during the wait
+        self.assertIn('stopped', keys[-1]['error'])
+        self.assertEqual(saved['error'], result['error'])

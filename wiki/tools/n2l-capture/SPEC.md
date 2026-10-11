@@ -198,7 +198,10 @@ an optional program run or typed shell script:
   console text ends with the prompt and has stayed quiet for `--quiet`
   seconds. A typing error (for example uncertain JTAG delivery) ends the
   script, is recorded and makes the run unpublishable; on any exit the typist
-  stops between keys, never leaving a key pressed by choice. A final
+  stops between keys, never leaving a key pressed by choice. A typist that
+  does not stop in time is recorded as `stop_error`, which also makes the run
+  unpublishable, without hiding the phase's own error; the logs are closed and
+  the keyboard transport is closed either way. A final
   `sync_linux` proves the shell. The showcase script is
   [`n2l_vga_shell_demo.txt`](../../../src/nand2linux/tools/n2l_vga_shell_demo.txt).
 
@@ -236,7 +239,7 @@ hashed in the same text form. Two more lines read CTRL and COLOR with `devmem`.
 The result records each quarter's board and reference hash and both registers.
 A mismatch, a wrong register or a run phase that did not end at the prompt
 sets `publishable: false` and the exit status 1, as does a UART boot that did
-not end at the prompt or a script error; the recordings are still kept. Nothing is written to the VGA windows.
+not end at the prompt, a script error or a typist stop error; the recordings are still kept. Nothing is written to the VGA windows.
 
 `render FRAMES --out GIF [--start N] [--end N] [--speed X] [--min-delay MS]
 [--hold MS]` is offline and deterministic. It merges consecutive identical
@@ -348,4 +351,8 @@ control bytes and escape sequences, `render-uart` delays, editorial pauses and
 exact last-screen pixels, script parsing (including the committed showcase script), the typist's
 prompt wait, key sequence, seeded intervals, error and stop paths, the script
 phase ending only after the script and a trailing prompt, its admission, the
-publication gate, and a `--script` plan that opens neither board nor keyboard.
+publication gate, a `--script` plan that opens neither board nor keyboard,
+and the `--yes --script` orchestration with a fake console session and
+keyboard: the keyboard opens only after `sync_linux` and the font check, the
+typed keys and result fields are recorded, and on a typing error or a failing
+phase the typist is stopped, the logs closed and the transport closed.

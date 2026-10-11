@@ -895,7 +895,10 @@ def run_session(args, settings, *, out, keyboard=None):
                                      max_seconds=args.run_seconds, quiet_s=args.quiet,
                                      on_claim=typist.start, finished=typist.finished)
                     finally:
-                        typist.stop()
+                        try:            # a typist that cannot stop must not mask the phase's own error
+                            typist.stop()
+                        except RuntimeError as exc:
+                            result['script']['stop_error'] = f'{type(exc).__name__}: {exc}'
                         log.close()
                         keys.close()
                     (out / 'script-console.raw').write_bytes(run['console'])
@@ -927,7 +930,7 @@ def publishable(result):
     phases += [result.get('run')] if 'program' in result or 'script' in result else []
     return bool(check.get('font_match') and check.get('color_match') and check.get('ctrl_match') and
                 all(phase and phase.get('stop') == 'prompt' for phase in phases) and
-                not result.get('script', {}).get('error'))
+                not result.get('script', {}).get('error') and not result.get('script', {}).get('stop_error'))
 
 
 def _utc():

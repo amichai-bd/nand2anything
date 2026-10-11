@@ -175,7 +175,17 @@
   "note": "a second, independent board session: the OpenSBI banner and boot as a board UART capture (OpenSBI prints only to the UART in this design; the VGA font RAM is empty until the Linux VGA console driver loads it), then a live shell session typed through the JTAG keyboard and read from VGA text memory",
   "source": {
    "main": "58334368beb8651f98ef3fdaafa4265b72d6b5df",
-   "note": "SOF built from this main revision with the existing n2l DE2-115 flow; recorder and shell script from the #533 branch"
+   "note": "SOF built from this main revision with the existing n2l DE2-115 flow",
+   "recorder": {
+    "file": "src/nand2linux/tools/n2l_vga_record.py",
+    "git_blob": "76edcbcbe946edd8514f11622e4d2a2f191efac1",
+    "commit": "c1f78927",
+    "note": "the session and both renders ran from branch commit c1f78927 (on 58334368, before the branch was rebased); the same recorder blob is in PR head e1ce1422. Later changes in this PR touch only the script-phase cleanup, not capture or rendering"
+   },
+   "script": {
+    "file": "src/nand2linux/tools/n2l_vga_shell_demo.txt",
+    "git_blob": "8a3d618a843395848d0921bec3e2f0494b57df43"
+   }
   },
   "sof": {
    "sha256": "486924874d8e16f6ddf6c9dad6208ba45af03f0e5d29b041d377993997bd7498",
