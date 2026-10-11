@@ -281,5 +281,5 @@ Entries are ordered by recorded duration on a compressed timeline.
 
 `project-stats.svg` counts code and tests at commit `6749097` by the
 [counting rules](../../tools/showcase/SPEC.md#counting-rules). Hardware size is
-the same diagram profile; the FPGA fit is the DE2-115 Quartus section of the performance-history record [2026-10-11-pr0544.json](../../perf-history/n2l/records/2026-10-11-pr0544.json) (fitted commit `40db2d6`); the device totals come from the same EP4CE115F29C7 in the [nand2tetris DE2-115 results](../../src/nand2tetris/fpga/DE2-115.md#synthesis-results). No fit was run for this
+the same diagram profile; the FPGA fit is the DE2-115 Quartus section of the performance-history record [2026-10-11-pr0544.json](../../perf-history/n2l/records/2026-10-11-pr0544.json) (fitted commit `40db2d6`); the device totals come from the fitter-report utilization in the n2l [performance history](../../src/nand2linux/perf-history.json). No fit was run for this
 panel.

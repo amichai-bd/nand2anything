@@ -145,5 +145,10 @@ absent, and the runner counts skipped coverage as SKIPPED.
 
 `project-stats.svg` counts code and tests at commit `6749097` by the
 [counting rules](../../tools/showcase/SPEC.md#counting-rules). Hardware size is
-the same diagram profile; the FPGA fit is the DE10-Lite (source `939c653`) and DE2-115 (source `c506a56`) [fitted results](../../src/nand2doom/fpga/MAS.md#fitted-results) recorded with [#278](https://github.com/amichai-bd/nand2anything/pull/278) on 2026-10-07; later M9K changes are described in the [memory implementation](../../src/nand2doom/fpga/MAS.md#memory-implementation). No fit was run for this
+the same diagram profile; the FPGA fit is the latest recorded one, the 1024-entry fetch BTB fits in the
+[#364 capacity study](../../src/nand2doom/performance-btb-capacity-364.md#resource-cost)
+(recorded with [#539](https://github.com/amichai-bd/nand2anything/pull/539) on 2026-10-11:
+DE10-Lite 25,895 LE and 174/182 M9K, DE2-115 27,715 LE and 320/432 M9K). That
+study records no register count, so the panel says "registers not recorded";
+device capacities come from the [fitted results](../../src/nand2doom/fpga/MAS.md#fitted-results). No fit was run for this
 panel.

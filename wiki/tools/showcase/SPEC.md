@@ -60,11 +60,23 @@ block cannot silently disappear.
 
 A `markdown` fit names `source`, `section` (a heading), `board`, `device`,
 optional `revision`, `recorded` (the PR and date that recorded it) and the
-strings `le`, `le_total`, `registers`, `m9k`, `m9k_total` and `setup_slack_ns`;
-each value must appear verbatim in that section, and `device` and `revision`
-in the file. An `n2l-perf-record` fit reads `le`, `regs`, `m9k`, `measured`
-and the minimum of `slack_ns` from the record's `quartus` section, and checks
-the device totals in `totals_source`.
+strings `le`, `m9k`, `setup_slack_ns` and optional `registers` (absent shows
+"registers not recorded"); each must appear in that section. The device
+capacity strings `le_total` and `m9k_total` must appear in `totals_section` of
+`totals_source` (both default to the fit's own), so a study that records only
+used resources can cite the project's own fitted-results capacity. `device`
+must appear in the source or totals file, and `revision` in the source.
+Matching is whole-token: a value never matches inside a longer number, so
+`51` does not match `51,509`, `151` or `51.2`.
+
+An `n2l-perf-record` fit reads `le`, `regs`, `m9k`, `measured` and the minimum
+of `slack_ns` from the record's `quartus` section. Its device totals come from
+the fitter-report utilization of the latest row fitted on the same `device` in
+`totals_source`, the nand2linux
+[performance history](../../src/nand2linux/perf-history.json).
+
+A fit that fails verification fails `render` and `check` with a message
+naming the project config and fit index to edit.
 
 ## Panels
 

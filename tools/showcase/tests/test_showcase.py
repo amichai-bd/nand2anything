@@ -43,6 +43,7 @@ SELECTION_ANCHORS = (
     "wiki/showcase/doom/regress-level0-summary.json",
     "wiki/showcase/doom/system-hierarchy.svg",
     "wiki/src/nand2doom/fpga/MAS.md",
+    "wiki/src/nand2doom/performance-btb-capacity-364.md",
     "wiki/src/nand2doom/rtl-diagram/nand2doom-rtl-diagram.json",
     "src/nand2linux/cfg/showcase.json",
     "wiki/perf-history/n2l/records/2026-10-11-pr0544.json",
@@ -50,6 +51,7 @@ SELECTION_ANCHORS = (
     "wiki/showcase/nand2linux/project-stats.svg",
     "wiki/showcase/nand2linux/regress-level0-summary.json",
     "wiki/showcase/nand2linux/system-hierarchy.svg",
+    "wiki/src/nand2linux/perf-history.json",
     "wiki/src/nand2linux/rtl-diagram/nand2linux-rtl-diagram.json",
 )
 
@@ -191,17 +193,58 @@ class CountingTest(unittest.TestCase):
                 "m9k_total": "8", "setup_slack_ns": "1.5"}
         self.assertEqual(stats.fit(self.root, spec)["le"], "1,000")
         with self.assertRaisesRegex(ValueError, "le '9,999' not recorded"):
-            stats.fit(self.root, dict(spec, le="9,999"))
+            stats.fit(self.root, dict(spec, le="9,999"))  # only outside the section
+        no_regs = dict(spec)
+        del no_regs["registers"]
+        self.assertEqual(stats.fit(self.root, no_regs)["registers"], "")
+
+    def test_short_value_never_matches_inside_a_longer_number(self):
+        text = "Registers | 4,651 | 51,509 | 151 | 51.2 ns | 0.3351 | (51) of 182"
+        for value in ("51", "4,65", "0.335", "5", "18"):
+            self.assertFalse(stats.recorded(value, text.replace("(51)", "")), value)
+        for value in ("51", "4,651", "51,509", "151", "51.2", "182"):
+            self.assertTrue(stats.recorded(value, text), value)
+        doc = self.root / "fit.md"
+        doc.write_text("# D\n\n## Fit\n\nLE 10,022 of 49,760; regs 4,651 of 51,509; M9K 151 of 182; slack 0.3351 ns\n")
+        spec = {"kind": "markdown", "source": "fit.md", "section": "Fit", "board": "B", "device": "D", "recorded": "r",
+                "le": "10,022", "le_total": "49,760", "registers": "4,651", "m9k": "51", "m9k_total": "182",
+                "setup_slack_ns": "0.335"}
+        with self.assertRaisesRegex(ValueError, "m9k '51' not recorded"):
+            stats.fit(self.root, spec)
+        with self.assertRaisesRegex(ValueError, "setup_slack_ns '0.335' not recorded"):
+            stats.fit(self.root, dict(spec, m9k="151"))
+
+    def test_markdown_totals_from_another_section(self):
+        (self.root / "study.md").write_text("# S\n\n## Resource cost\n\n| LE | 25,895 |\n| M9K | 174 / 182 |\n| slack | 4.294 ns |\n")
+        (self.root / "mas.md").write_text("# M\n\n## Fitted results\n\n10M50 has 42,879 / 49,760 LEs and 169 / 182 M9Ks\n")
+        spec = {"kind": "markdown", "source": "study.md", "section": "Resource cost", "totals_source": "mas.md",
+                "totals_section": "Fitted results", "board": "DE10-Lite", "device": "10M50", "recorded": "#539",
+                "le": "25,895", "le_total": "49,760", "m9k": "174", "m9k_total": "182", "setup_slack_ns": "4.294"}
+        got = stats.fit(self.root, spec)
+        self.assertEqual((got["le_total"], got["registers"]), ("49,760", ""))
+        svg = stats.render({"project": "p", "area": "a", "accent": "#000"},
+                           {"revision": "r", "code": {k: {"files": 0, "loc": 0} for k, _ in stats.CATEGORIES},
+                            "common": {"files": 0, "loc": 0},
+                            "tests": {"levels": {lv: 0 for lv in stats.LEVELS}, "functions": 0}},
+                           stats.hardware(diagram(), "sys"), [got], "d.json")
+        self.assertIn("registers not recorded", svg)
+        with self.assertRaisesRegex(ValueError, "le_total '49,761' not recorded"):
+            stats.fit(self.root, dict(spec, le_total="49,761"))
 
     def test_perf_record_fit(self):
         (self.root / "r.json").write_text(json.dumps({"quartus": {
             "le": 67613, "regs": 30370, "m9k": 190, "measured": "40db2d6" + "0" * 33,
             "slack_ns": {"a": 0.884, "b": 1.5}}}))
-        (self.root / "totals.md").write_text("EP4CE115F29C7 has 114,480 LEs and 432 M9Ks")
-        spec = {"kind": "n2l-perf-record", "source": "r.json", "totals_source": "totals.md", "board": "DE2-115",
-                "device": "EP4CE115F29C7", "recorded": "r", "le_total": "114,480", "m9k_total": "432"}
+        row = lambda dev, le: {"fpga": {"device": dev, "utilization": {"le": {"total": le}, "m9k": {"total": 432}}}}
+        (self.root / "hist.json").write_text(json.dumps({"rows": [row("EP4CE115F29C7", 1), {"fpga": None},
+                                                                  row("EP4CE115F29C7", 114480), row("OTHER", 7)]}))
+        spec = {"kind": "n2l-perf-record", "source": "r.json", "totals_source": "hist.json", "board": "DE2-115",
+                "device": "EP4CE115F29C7", "recorded": "r"}
         got = stats.fit(self.root, spec)
-        self.assertEqual((got["le"], got["setup_slack_ns"], got["revision"]), ("67,613", "0.884", "40db2d6"))
+        self.assertEqual((got["le"], got["le_total"], got["m9k_total"], got["setup_slack_ns"], got["revision"]),
+                         ("67,613", "114,480", "432", "0.884", "40db2d6"))
+        with self.assertRaisesRegex(ValueError, "no fit row"):
+            stats.fit(self.root, dict(spec, device="NONE"))
 
     def test_snapshot_round_trips_through_svg_metadata(self):
         snap = stats.snapshot(self.root, self.cfg, entries=self.entries())
@@ -242,6 +285,19 @@ class RepositoryTest(unittest.TestCase):
             code, out = self.run_check("--root", tmp, "--project", "nand2tetris")
             self.assertEqual(code, 1)
             self.assertIn("system-hierarchy.svg is stale", out)
+
+    def test_fit_failure_names_the_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in set(SELECTION_ANCHORS):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(showcase.ROOT / rel, root / rel)
+            mas = root / "wiki/src/nand2mario/fpga/MAS.md"
+            mas.write_text(mas.read_text().replace("| 4,651 |", "| 4,652 |"))
+            code, out = self.run_check("--root", tmp, "--project", "nand2mario")
+            self.assertEqual(code, 1)
+            self.assertIn("src/nand2mario/cfg/showcase.json fits[0] (DE10-Lite)", out)
+            self.assertIn("registers '4,651' not recorded there", out)
 
 
 if __name__ == "__main__":

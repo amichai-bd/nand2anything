@@ -73,7 +73,7 @@ def inputs(cfg_rel: str, cfg: dict) -> list[str]:
     return sorted(paths)
 
 
-def render_project(root: Path, cfg: dict, *, snap=None) -> dict[str, str]:
+def render_project(root: Path, cfg_rel: str, cfg: dict, *, snap=None) -> dict[str, str]:
     """All three SVG texts. Without `snap`, reuse the committed stats snapshot."""
     out = root / cfg["output_dir"]
     hcfg = cfg["hierarchy"]
@@ -84,7 +84,13 @@ def render_project(root: Path, cfg: dict, *, snap=None) -> dict[str, str]:
     texts["replay"] = replay.render(summary, cfg["replay"], cfg["area"], summary_rel)
     if snap is None:
         snap = stats.read_snapshot((out / OUTPUTS["stats"]).read_text())
-    fits = [stats.fit(root, spec) for spec in cfg["fits"]]
+    fits = []
+    for n, spec in enumerate(cfg["fits"]):
+        try:
+            fits.append(stats.fit(root, spec))
+        except (OSError, ValueError, KeyError) as error:
+            raise ValueError(f"{cfg_rel} fits[{n}] ({spec.get('board', '?')}): {error}; "
+                             f"update the recorded value or source in {cfg_rel}") from error
     texts["stats"] = stats.render(cfg, snap, stats.hardware(diagram, hcfg["profile"]), fits, hcfg["diagram"])
     return texts
 
@@ -105,7 +111,7 @@ def cmd_render(args) -> int:
         snap = None
         if args.refresh_counts:
             snap = stats.snapshot(counts_root, cfg, allow_dirty=args.allow_dirty)
-        texts = render_project(root, cfg, snap=snap)
+        texts = render_project(root, rel, cfg, snap=snap)
         for kind, text in texts.items():
             bad = problems(kind, text)
             if bad:
@@ -121,7 +127,7 @@ def cmd_check(args) -> int:
     failed = 0
     for rel, cfg in configs(root, args.project):
         try:
-            texts = render_project(root, cfg)
+            texts = render_project(root, rel, cfg)
         except (OSError, ValueError, KeyError) as error:
             print(f"FAIL {cfg['project']}: {error}")
             failed += 1

@@ -190,32 +190,56 @@ def num(text: str) -> float:
     return float(text.replace(",", ""))
 
 
-FIT_VALUES = ("le", "le_total", "registers", "m9k", "m9k_total", "setup_slack_ns")
+FIT_VALUES = ("le", "m9k", "setup_slack_ns")
+TOTAL_VALUES = ("le_total", "m9k_total")
+
+
+def recorded(value: str, text: str) -> bool:
+    """`value` appears in `text` as a whole token: "51" matches "51 of" or "51)"
+    but not "151", "51,509" or "51.2"."""
+    pattern = r"(?<![\w.,])" + re.escape(value) + r"(?![\w]|[.,]\d)"
+    return re.search(pattern, text) is not None
+
+
+def require(value: str, text: str, where: str, key: str):
+    if not recorded(value, text):
+        raise ValueError(f"{where}: {key} {value!r} not recorded there")
 
 
 def fit(root: Path, spec: dict) -> dict:
     """One recorded fit, every shown number checked against its named source."""
-    src = root / spec["source"]
-    text = src.read_text()
+    text = (root / spec["source"]).read_text()
     out = {k: spec.get(k, "") for k in ("board", "device", "recorded", "source", "section")}
     if spec["kind"] == "markdown":
+        where = f"{spec['source']} § {spec['section']}"
         body = section(text, spec["section"])
-        for key in FIT_VALUES:
-            if spec[key] not in body:
-                raise ValueError(f"{spec['source']} § {spec['section']}: {key} {spec[key]!r} not recorded there")
-        for key in ("device", "revision"):
-            if spec.get(key) and spec[key] not in text:
-                raise ValueError(f"{spec['source']}: {key} {spec[key]!r} not recorded there")
-        out.update({k: spec[k] for k in FIT_VALUES})
+        for key in FIT_VALUES + (("registers",) if "registers" in spec else ()):
+            require(spec[key], body, where, key)
+        # Device capacity may be recorded in another section of the project's own docs.
+        t_src = spec.get("totals_source", spec["source"])
+        t_sec = spec.get("totals_section", spec["section"])
+        totals = section((root / t_src).read_text(), t_sec)
+        for key in TOTAL_VALUES:
+            require(spec[key], totals, f"{t_src} § {t_sec}", key)
+        if spec.get("revision"):
+            require(spec["revision"], text, spec["source"], "revision")
+        t_text = (root / t_src).read_text()
+        if not (recorded(spec["device"], text) or recorded(spec["device"], t_text)):
+            raise ValueError(f"{spec['source']} and {t_src}: device {spec['device']!r} not recorded there")
+        out.update({k: spec[k] for k in FIT_VALUES + TOTAL_VALUES})
+        out["registers"] = spec.get("registers", "")
         out["revision"] = spec.get("revision", "")[:7]
     elif spec["kind"] == "n2l-perf-record":
         q = json.loads(text)["quartus"]
-        totals = (root / spec["totals_source"]).read_text()
-        for key in ("le_total", "m9k_total", "device"):
-            if spec[key] not in totals:
-                raise ValueError(f"{spec['totals_source']}: {key} {spec[key]!r} not recorded there")
-        out.update(le=f"{q['le']:,}", registers=f"{q['regs']:,}", m9k=f"{q['m9k']:,}",
-                   le_total=spec["le_total"], m9k_total=spec["m9k_total"],
+        # Device totals come from the fitter reports summarized in the n2l
+        # performance history: the latest row fitted on the same device.
+        rows = json.loads((root / spec["totals_source"]).read_text())["rows"]
+        fpga = [r["fpga"] for r in rows if (r.get("fpga") or {}).get("device") == spec["device"]]
+        if not fpga:
+            raise ValueError(f"{spec['totals_source']}: no fit row for device {spec['device']!r}")
+        util = fpga[-1]["utilization"]
+        out.update(le=f"{q['le']:,}", registers=f"{q['regs']:,}" if q.get("regs") is not None else "",
+                   m9k=f"{q['m9k']:,}", le_total=f"{util['le']['total']:,}", m9k_total=f"{util['m9k']['total']:,}",
                    setup_slack_ns=f"{min(q['slack_ns'].values()):.3f}", revision=q["measured"][:7])
     else:
         raise ValueError(f"unknown fit kind {spec['kind']!r}")
@@ -321,7 +345,7 @@ def render(cfg: dict, snap: dict, hw: dict, fits: list[dict], diagram_path: str)
                     + f'<text x="{right + 180}" y="{fy + 25}" class="v">{f["le"]} / {f["le_total"]} ({round(100 * le / le_t)}%)</text>')
         body.append(f'<text x="{right + 18}" y="{fy + 43}" class="k">M9K</text>' + bar(right + 52, fy + 34, 120, m9 / m9_t, "#0E8A16")
                     + f'<text x="{right + 180}" y="{fy + 43}" class="v">{f["m9k"]} / {f["m9k_total"]} ({round(100 * m9 / m9_t)}%)</text>')
-        body.append(f'<text x="{right + 18}" y="{fy + 60}" class="v">registers {f["registers"]} · worst setup slack {f["setup_slack_ns"]} ns @25 MHz</text>')
+        body.append(f'<text x="{right + 18}" y="{fy + 60}" class="v">{"registers " + f["registers"] if f["registers"] else "registers not recorded"} · worst setup slack {f["setup_slack_ns"]} ns @25 MHz</text>')
         fy += 84
     srcs = sorted({f["source"] + (f' § {f["section"]}' if f["section"] else "") for f in fits})
     body.append(f'<text x="{right + 18}" y="{y2 + row2 - 10}" class="src">{escape("; ".join(srcs) or "no fit evidence in the repository")}</text>')
