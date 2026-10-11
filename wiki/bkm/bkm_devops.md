@@ -243,16 +243,20 @@ captures. Raw captures and build/run logs remain ignored. The webcam and
 UART-replay records retain their original evidence attribution.
 
 For the DE2-115 it additionally permits exactly
-`wiki/showcase/nand2linux/de2-115-boot.gif` and
-`wiki/showcase/nand2linux/de2-115-donut.gif`. These are 640x480 renderings of
+`wiki/showcase/nand2linux/de2-115-boot.gif`,
+`wiki/showcase/nand2linux/de2-115-donut.gif` and
+`wiki/showcase/nand2linux/de2-115-shell.gif`. These are 640x480 renderings of
 live FRAME readouts made by the
-[readout recorder](../tools/n2l-capture/SPEC.md#live-readout-recording). The
-two together must stay at or below 4 MiB. It also permits the unchanged
-1280x720 DV20 USB stills `de2-115-webcam-boot.jpg` and
-`de2-115-webcam-donut.jpg`, each at or below 256 KiB, which compare the monitor
+[readout recorder](../tools/n2l-capture/SPEC.md#live-readout-recording). It
+also permits `wiki/showcase/nand2linux/de2-115-uart-boot.gif`, the recorder's
+640x480 terminal rendering of a passive board console UART capture, which its
+caption labels as a UART capture, not VGA. The four together must stay at or
+below 4 MiB. It also permits the unchanged
+1280x720 DV20 USB stills `de2-115-webcam-boot.jpg`,
+`de2-115-webcam-donut.jpg` and `de2-115-webcam-shell.jpg`, each at or below 256 KiB, which compare the monitor
 with a recorded readout, and the sanitized `de2-115-vga-manifest.json`.
 Publication requires a matching board font check, zero lost readouts in
-the published range, and a caption that states any speed-up. Frame logs,
+the published range, and a caption that states any speed-up or editorial hold. Frame logs,
 console transcripts and run directories remain ignored.
 
 The Mario board showcase permits exactly
