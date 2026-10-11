@@ -71,40 +71,13 @@ RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
 }
 
 # Every typedef in product RTL belongs in a package (RTL BKM "Types and shared
-# constants live in packages"). These module-local typedefs predate the rule;
-# the migration issues (#273 nand2linux, #274 the other projects) move them into the project or subsystem
-# package and removes the entry. The inventory only shrinks: a typedef that is
-# not listed here by file and name fails, and its total is pinned by a test.
-TYPEDEF_INVENTORY: dict[str, tuple[str, ...]] = {
-    # common
-    'src/common/rtl/n2a_jtag_keyboard.sv': ('scan_t', 'phase_t', 'system_t'),
-    'src/common/rtl/n2a_ps2_rx.sv': ('state_t',),
-    'src/common/rtl/n2a_rv32_regfile.sv': ('register_word_t',),
-    'src/common/rtl/n2a_uart_rx.sv': ('state_t', 'protocol_t'),
-    'src/common/rtl/n2a_uart_tx.sv': ('state_t', 'protocol_t'),
-    # nand2doom
-    'src/nand2doom/rtl/core/n2d_csr.sv': ('t_csr_regs',),
-    'src/nand2doom/rtl/core/n2d_ctrl.sv': ('t_ctrl_regs',),
-    'src/nand2doom/rtl/core/n2d_if.sv': ('t_if_regs',),
-    'src/nand2doom/rtl/core/n2d_muldiv.sv': ('t_mul_issue', 't_mul_product', 't_div_state', 't_div_regs'),
-    'src/nand2doom/rtl/core/n2d_pmon.sv': ('pmon_regs_t',),
-    'src/nand2doom/rtl/core/n2d_rv32i_core_step.sv': ('state_t', 'regs_t'),
-    'src/nand2doom/rtl/core/n2d_rv32im_core.sv': ('t_pipe_regs',),
-    'src/nand2doom/rtl/ls/n2d_dcache.sv': ('state_t', 'regs_t'),
-    'src/nand2doom/rtl/ls/n2d_debug_memory_adapter.sv': ('state_t', 'regs_t'),
-    'src/nand2doom/rtl/ls/n2d_icache.sv': ('state_t', 'regs_t'),
-    'src/nand2doom/rtl/ls/n2d_sdram_controller.sv': ('state_t', 'regs_t'),
-    'src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv': ('state_t', 'regs_t'),
-    'src/nand2doom/rtl/other/n2d_framebuffer_vga.sv': ('cpu_t', 'pipe_t', 'pal_t'),
-    'src/nand2doom/rtl/other/n2d_pmon_platform_events.sv': ('track_t',),
-    'src/nand2doom/rtl/other/n2d_ps2_keyboard.sv': ('rx_t', 'fifo_t', 'scan_inject_t'),
-    'src/nand2doom/rtl/other/n2d_system.sv': ('data_owner_t', 'maint_t', 'debug_owner_t', 'sys_t'),
-    'src/nand2doom/rtl/other/n2d_uart_bulk.sv': ('state_t', 'regs_t'),
-    'src/nand2doom/rtl/other/n2d_uart_debug_engine.sv': (
-        'rx_state_t', 'exec_state_t', 'rx_t', 'busy_t', 'exec_t',
-    ),
-    'src/nand2doom/rtl/other/n2d_uart_stream.sv': ('rx_state_t', 'x_state_t', 'entry_t', 'regs_t'),
-}
+# constants live in packages"). This inventory listed the module-local
+# typedefs that predated the rule; the migration issues (#273 nand2linux, #274
+# the other projects) moved every one into its project or subsystem package,
+# so it is empty. It only shrinks: a typedef outside a package that is not a
+# parameter-dependent exception below fails, and a test pins the inventory
+# empty.
+TYPEDEF_INVENTORY: dict[str, tuple[str, ...]] = {}
 
 # Module-local typedefs sanctioned by the RTL BKM parameter-dependent type
 # exception: each type's shape is computed from its own module's parameters,

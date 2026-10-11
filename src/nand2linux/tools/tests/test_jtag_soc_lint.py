@@ -12,7 +12,7 @@ RESET = 'src/common/rtl/n2a_reset_sync.sv'
 ENDPOINT = 'src/common/rtl/n2a_jtag_keyboard.sv'
 PINS = {CONTROL: '93136d447b795feb45cd410eda9c24191d2c577949551e1827578d2d8dbba717',
         RESET: '205ede2e19864809f93f10432635971538ade842805cb5b3755dc9daf46f4160',
-        ENDPOINT: '7c982f4a2b0c650e5328f6757b143c70dc586acc9c43be02f255d3795a81a327'}
+        ENDPOINT: '729695429d0635c7016a905f5a71f363b3474c86b1514d7c581c9b8796ec29ff'}
 
 
 def check_rules(text):

@@ -80,14 +80,6 @@ module n2d_rv32im_core #(
     // Stage registers
     //----------------------------------------------------------
 
-    typedef struct packed {
-        t_fetch_slot slot_Q102H;
-        t_q103       q103;
-        t_retire     q104;
-        t_retire     q105;
-        logic [63:0] order;
-    } t_pipe_regs;
-
     t_pipe_regs pipe_q, pipe_d;
 
     //----------------------------------------------------------

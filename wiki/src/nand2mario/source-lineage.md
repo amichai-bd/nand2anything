@@ -288,3 +288,16 @@ snapshot, CRC, switch and reset behavior; donor RTL, PPU implementation and
 line-based host/flash tooling are not copied. The donor's lack of a repository
 license is not described as an open-source license: this is the specific
 owner-authorized intra-owner port. Existing MIT notices remain unchanged.
+
+## Licensed game programs
+
+The [game qualification manifest](../../../src/nand2mario/cfg/games.json)
+selects three unmodified author-release MIT game binaries from the standalone
+catalog at `d35a51a83eacc871247278843b0b2dc770e587aa`. Each has a source/release
+identity, binary hash and separately pinned license notice. The fetch helper
+retains the notices alongside downloaded images below `workdir/`; no game
+binary, foreign RTL or reference screenshot is imported. Original Springtrail
+and Stackdrop sources were inspected but are not adapted in this qualification.
+The [qualification contract](game-qualification.md) owns the source-independent
+title oracle, scope and limitations; standalone hardware results are not
+transferred to this implementation.

@@ -233,5 +233,14 @@ cartridge boundary. The backing contains a complete library, and a separate
 64 KiB active image serves the CPU. Library validity/reset joins the existing
 core reset condition; the library/backing remain in the system reset domain.
 `CART_LIBRARY=0` preserves the ordinary mapper and direct load behavior.
-The menu scenario enables the real path; DE2 board selection remains the
-explicit #396 dependency.
+The menu scenarios and maintained [DE2-115 library profile](../fpga/DE2-115.md#menu-library-profile)
+enable the same path explicitly.
+
+## Licensed game acceptance
+
+The [game qualification contract](../game-qualification.md) defines bounded
+real-program compatibility evidence on this composition. It keeps the
+specified direct-entry reset state and ordinary public ROM-load, button,
+retirement and pixel interfaces. Game qualification never permits special
+cases in product RTL or substitution of software-emulator pixels for RTL
+pixels. Physical acceptance remains a separate tier.

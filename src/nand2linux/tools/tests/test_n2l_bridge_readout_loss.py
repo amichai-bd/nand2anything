@@ -14,6 +14,7 @@ from tools.jtag import n2a_jtag_keyboard as jtag
 from src.nand2linux.tools import n2l_live_session as live
 from src.nand2linux.tools import n2l_console as core
 from .test_n2l_bridge_session import FakeBridgeTransport, FakeSession
+from .test_n2l_bridge_stream import WireClock
 from .test_n2l_jtag_keyboard import Device, configure, wait_for
 
 CHUNK = 274      # 16-byte header + 256 payload + CRC16 on the wire
@@ -152,19 +153,56 @@ def bounded(controls, limit=60):
 
 
 def fast(test):
-    """Shorten only the resync timing; the protocol bounds are unchanged."""
+    """Keep the real-clock Controller/TUI consumer's existing timing helper."""
     for name, value in (('RESYNC_QUIET_S', 0.02), ('RESYNC_PROBE_S', 0.02)):
         patcher = patch.object(stream, name, value)
         patcher.start()
         test.addCleanup(patcher.stop)
 
 
-class ReadoutLossTests(unittest.TestCase):
+def stop_reply_deadline(link):
+    # One 2400-byte frame: ten payload CRCs/headers, DONE, then the Stop ACK.
+    # Include five 2 ms idle polls, independent of host execution speed. At 115200
+    # baud this is ~237 ms; the old 50 ms wall-clock shortcut cannot fit the wire.
+    chunks = (hb.FRAME_BYTES + 255) // 256
+    return (hb.FRAME_BYTES + 18 * chunks + 16 + 16) * 10 / link.baudrate + 0.010
+
+
+class ClockedReadoutCase(unittest.TestCase):
     def setUp(self):
-        fast(self)
+        self.clock = WireClock()
+        self.enterContext(patch.object(stream, 'time', self.clock))
+        self.enterContext(patch.object(bridge, 'time', self.clock))
+
+    def session(self, link):
+        session = FakeSession(link)
+        session.sleep = self.clock.advance
+        original_read = link.read_binary
+        def read(count, *, deadline):
+            data = original_read(count, deadline=deadline)
+            self.clock.advance(10 * len(data) / link.baudrate)  # 8N1 RX; model writes are immediate
+            return data
+        link.read_binary = read
+        return session
+
+
+class ReadoutLossTests(ClockedReadoutCase):
+    def test_clock_advances_by_wire_bytes_and_idle_only(self):
+        link = LossyLink()
+        link.baudrate = 2000000
+        session = self.session(link)
+        link.rx += bytes(range(20))
+        self.assertEqual(link.read_binary(20, deadline=1.0), bytes(range(20)))
+        self.assertAlmostEqual(self.clock.monotonic(), 0.0001)
+        self.assertEqual(link.read_binary(20, deadline=1.0), b'')
+        self.assertAlmostEqual(self.clock.monotonic(), 0.0001)
+        session.sleep(0.002)
+        self.assertAlmostEqual(self.clock.monotonic(), 0.0021)
+        link.baudrate = 115200
+        self.assertAlmostEqual(stop_reply_deadline(link), 2612 * 10 / 115200 + 0.010)
 
     def run_frames(self, link, published_frames, *, on_publish=None):
-        session, controls = FakeSession(link), live.Controls()
+        session, controls = self.session(link), live.Controls()
         published = []
         def publish(kind, value):
             published.append((kind, value))
@@ -174,6 +212,72 @@ class ReadoutLossTests(unittest.TestCase):
                 controls.exit.set()
         result = bridge.run(session, controls, publish)
         return session, published, result
+
+    def test_host_parser_pause_does_not_drop_a_healthy_replacement(self):
+        # A separate clock injects host descheduling without a real sleep. The
+        # negative control charges that pause to UART time and must lose frame 2.
+        class HostClock:
+            offset = 0.0
+            def monotonic(host):
+                return self.clock.monotonic() + host.offset
+        for charge_host_pause in (False, True):
+            with self.subTest(charge_host_pause=charge_host_pause):
+                link = LossyLink({1: FAULTS['lost last chunk and DONE']}, fragment=512)
+                host = HostClock()
+                original_feed = hb.Splitter.feed
+                injected = False
+                def feed(splitter, data):
+                    nonlocal injected
+                    original_feed(splitter, data)
+                    if not injected and len(link.images) == 3 and splitter.readout is not None:
+                        # 512 bytes leave chunk 1 partial; read_at was already captured.
+                        self.assertEqual(len(data), 512)
+                        host.offset += 0.150
+                        injected = True
+                receiver_clock = host if charge_host_pause else self.clock
+                with patch.object(hb.Splitter, 'feed', feed), \
+                        patch.object(stream, 'time', receiver_clock), patch.object(bridge, 'time', receiver_clock):
+                    session, published, result = self.run_frames(link, 3)
+                indices = (0, 3, 4) if charge_host_pause else (0, 2, 3)
+                self.assertEqual([v for k, v in published if k == 'grid'], [link.images[i] for i in indices])
+                drops = [v for k, v in session.events if k == 'bridge-frame-dropped']
+                self.assertEqual([d['dropped'] for d in drops], [1, 2] if charge_host_pause else [1])
+                self.assertTrue(all(d['reason'] == 'partial block abandoned' for d in drops))
+                self.assertTrue(injected)
+                self.assertTrue(result['released'])
+
+    def test_delayed_wire_reply_still_obeys_the_frame_deadline(self):
+        for delay, accepted in ((0.5, True), (1.0, False)):
+            with self.subTest(delay=delay):
+                link = LossyLink()
+                session, controls = self.session(link), live.Controls()
+                original_read = link.read_binary
+                delayed = False
+                def read(count, *, deadline):
+                    nonlocal delayed
+                    data = original_read(count, deadline=deadline)
+                    if not delayed and link.images:
+                        self.clock.advance(delay)
+                        delayed = True
+                    return data
+                link.read_binary = read
+                published = []
+                def publish(kind, value):
+                    published.append((kind, value))
+                    if kind == 'grid':
+                        controls.exit.set()
+                if accepted:
+                    result = bridge.run(session, controls, publish)
+                    self.assertEqual([v for k, v in published if k == 'grid'], [link.images[0]])
+                    self.assertTrue(result['released'])
+                else:
+                    with self.assertRaisesRegex(core.ConsoleError, 'frame reply arrived after deadline'):
+                        bridge.run(session, controls, publish)
+                    self.assertNotIn('grid', [k for k, _ in published])
+                    self.assertIn('quarantine', [k for k, _ in published])
+                    self.assertFalse(session.events[-1][1]['frame_terminal_proven'])
+                    self.assertFalse(session.events[-1][1]['released'])
+                self.assertTrue(delayed)
 
     def test_each_link_fault_drops_one_frame_and_continues(self):
         for name, fault in FAULTS.items():
@@ -220,7 +324,7 @@ class ReadoutLossTests(unittest.TestCase):
 
     def test_probe_bound_faults_with_terminal_unproven(self):
         link = LossyLink({0: FAULTS['lost DONE']}, lose_probe_replies=99)
-        session, controls = FakeSession(link), live.Controls()
+        session, controls = self.session(link), live.Controls()
         published = []
         guard = bounded(controls)
         def publish(kind, value):
@@ -235,7 +339,7 @@ class ReadoutLossTests(unittest.TestCase):
 
     def test_consecutive_drop_bound_faults_but_interleaved_drops_do_not(self):
         link = LossyLink({n: FAULTS['payload bit flip'] for n in range(100)})
-        session, controls = FakeSession(link), live.Controls()
+        session, controls = self.session(link), live.Controls()
         with self.assertRaisesRegex(core.ConsoleError, 'consecutive'):
             bridge.run(session, controls, bounded(controls))
         self.assertEqual(len(link.images), bridge.MAX_CONSECUTIVE_DROPS)
@@ -248,7 +352,7 @@ class ReadoutLossTests(unittest.TestCase):
     def test_resync_discard_is_bounded(self):
         garbage = bytes(b for b in range(256) if b != hb.RESP_SOF) * 2
         link = LossyLink({0: insert(at(2, PAYLOAD + 5), garbage)})
-        session, controls = FakeSession(link), live.Controls()
+        session, controls = self.session(link), live.Controls()
         with patch.object(hb, 'HUNT_LIMIT', 200):
             with self.assertRaisesRegex(core.ConsoleError, 'resync failed'):
                 bridge.run(session, controls, bounded(controls))
@@ -261,6 +365,9 @@ class ReadoutLossTests(unittest.TestCase):
         link = LossyLink({n: fault for n, fault in enumerate(list(FAULTS.values()) * 3) if n % 3})
         typed, at_drop = [], []
         def on_publish(kind, value, controls):
+            if kind == 'grid' and not typed:
+                # UART time is modeled, but this worker really is asynchronous.
+                wait_for(lambda: controls.active)
             if kind == 'frame-dropped' and typed:
                 # The TUI gates keyboard mode on a running mirror with active JTAG input.
                 at_drop.append((session.status.mode, controls.active, controls.exit.is_set()))
@@ -270,7 +377,7 @@ class ReadoutLossTests(unittest.TestCase):
             if len(typed) == len(text):
                 wait_for(lambda: len(device.injected) >= len(expected))
                 controls.exit.set()
-        session, controls = FakeSession(link), live.Controls()
+        session, controls = self.session(link), live.Controls()
         configure(controls)
         published = []
         def publish(kind, value):
@@ -288,9 +395,7 @@ class ReadoutLossTests(unittest.TestCase):
         self.assertTrue(set(grids) <= set(link.images))
 
 
-class FailClosedTests(unittest.TestCase):
-    def setUp(self):
-        fast(self)
+class FailClosedTests(ClockedReadoutCase):
 
     def test_corrupt_exit_cancel_reply_still_faults(self):
         link = LossyLink()
@@ -300,21 +405,24 @@ class FailClosedTests(unittest.TestCase):
             if packet[2] == hb.CMD['FRAME_CANCEL']:
                 link.rx[-1] ^= 1
         link._execute = execute
-        session, controls = FakeSession(link), live.Controls()
+        session, controls = self.session(link), live.Controls()
         original_receive = stream.receive
         def receive(exchange, controls_, identity, **kwargs):
             link.faults[len(link.images)] = FAULTS['lost DONE']
             controls_.exit.set()
-            return original_receive(exchange, controls_, identity, deadline_s=0.05)
+            return original_receive(exchange, controls_, identity, deadline_s=stop_reply_deadline(link))
         with patch.object(stream, 'receive', side_effect=receive):
-            with self.assertRaisesRegex(core.ConsoleError, 'auxiliary response missing|deadline expired'):
+            with self.assertRaisesRegex(core.ConsoleError, 'frame auxiliary response missing'):
                 bridge.run(session, controls, bounded(controls))
+        self.assertGreaterEqual(self.clock.monotonic(), stop_reply_deadline(link))
+        self.assertEqual(link.cancels, 1)
+        self.assertFalse(session.events[-1][1]['frame_terminal_proven'])
         self.assertFalse(session.events[-1][1]['released'])
 
     def test_corrupt_release_reply_is_never_accepted(self):
         link = LossyLink()
         link.after_release = lambda reply: reply[:-1] + bytes([reply[-1] ^ 1])
-        session, controls = FakeSession(link), live.Controls()
+        session, controls = self.session(link), live.Controls()
         published = []
         def publish(kind, value):
             published.append((kind, value))
@@ -326,7 +434,7 @@ class FailClosedTests(unittest.TestCase):
 
     def test_non_readout_crc_errors_raise_after_and_outside_readout(self):
         link = LossyLink({0: FAULTS['payload bit flip']})
-        session, controls = FakeSession(link), live.Controls()
+        session, controls = self.session(link), live.Controls()
         controls.active, link.token = True, 1
         exchange = bridge.Exchange(session, hb.Splitter(strict=True), lambda *args: None)
         grid, timing = stream.receive(exchange, controls, 7)
@@ -375,13 +483,10 @@ class FailClosedTests(unittest.TestCase):
 
 
 
-class StrictAfterLossTests(unittest.TestCase):
+class StrictAfterLossTests(ClockedReadoutCase):
     """Review V08/V10/V12/V13/V15/V16: CRC-valid violations and Stop replies stay fail-closed after a loss."""
-    def setUp(self):
-        fast(self)
-
     def fails(self, link, pattern, *, exit_first=False, deadline_s=1.0, drops=0):
-        session, controls = FakeSession(link), live.Controls()
+        session, controls = self.session(link), live.Controls()
         original_receive = stream.receive
         def receive(exchange, controls_, identity, **kwargs):
             if exit_first:
@@ -402,9 +507,12 @@ class StrictAfterLossTests(unittest.TestCase):
     def test_missing_stop_cancel_reply_faults_as_missing_even_after_the_terminal(self):
         # The frame and its DONE arrive; only the Stop cancel reply is lost.
         link = LossyLink(lose_probe_replies=99)
-        session = self.fails(link, 'frame auxiliary response missing', exit_first=True, deadline_s=0.05)
+        session = self.fails(link, 'frame auxiliary response missing', exit_first=True,
+                             deadline_s=stop_reply_deadline(link))
+        self.assertGreaterEqual(self.clock.monotonic(), stop_reply_deadline(link))
         self.assertEqual(link.cancels, 1)
         self.assertFalse(session.events[-1][1]['frame_terminal_proven'])
+        self.assertFalse(session.events[-1][1]['released'])
 
     def test_busy_or_memory_terminal_after_loss_faults_not_drops(self):
         for status, name in ((9, 'BUSY'), (0x0b, 'MEMORY_ERROR')):

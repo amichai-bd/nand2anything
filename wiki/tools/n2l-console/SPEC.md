@@ -1780,17 +1780,30 @@ than wall time because wall includes instrumentation and HUD overhead.
 removes the deliberate sleep. Clock failure makes all timing values `N/A`
 for the rest of the run rather than silently treating failed reads as zero.
 
-On RV32, IPC is the sum of retired-instruction deltas divided by the sum of
-cycle deltas around the completed renders, including sampling/clock overhead.
-The `cycle` and `instret` user CSRs measure hardware-wide work on this board's
-single hart, including kernel and other scheduled work, not process-only
-execution. Each 64-bit RV32 counter uses high/low/high reads to handle low-word
-rollover; the pair is not simultaneous. Each sample has a temporary SIGILL
-guard that restores the previous signal disposition and mask. Unsupported or
-denied access, setup failure, or zero accumulated cycles yields `N/A`; denied
-access disables subsequent samples. Other architectures report counters as
-unavailable. The demo does not change counter permissions, guest/kernel
-configuration, geometry or RTL. Program frame measurements do not measure VGA
+On the qualified Linux guest, IPC is the sum of retired instructions divided
+by the sum of cycles in coherent perf groups around completed renders. Donut
+embeds the byte-identical [perf helper](../../../src/nand2linux/sw/pmon/perf.h)
+to preserve the single-source Build contract. It opens one pinned exclusive
+cycles/instructions group with `perf_event_open(pid=-1,cpu=0)`, then RESETs and
+ENABLEs before each render and DISABLEs and reads after it. The HUD explicitly
+says `CPU0 perf; U+S+M`: this is hart-wide work, including other scheduled
+userspace, kernel, interrupts and firmware while enabled, not process-only or
+user-only IPC. There is no hardware privilege filter. Clock reads around the
+renderer and the perf boundary overhead are inside the counted interval;
+health reads, HUD, output and deliberate sleep are outside it.
+
+The [PMON software contract](../../src/nand2linux/pmon/SOFTWARE.md) owns capability,
+permission, coherent-group and read validation. Only complete unscaled samples
+(`time_running > 0` and equal to `time_enabled`) with nonzero cycles enter the
+cumulative ratio. Missing capability, permission denial, group contention,
+start/stop/read/health failure, malformed or incomplete data, and zero cycles
+latch IPC `N/A` for the rest of the run and close the descriptors. The animation
+continues; a clock failure independently invalidates timing. Zero frames opens
+no perf descriptors. Normal exit and output-error exit close an open group.
+There is no raw-CSR fallback or change to perf sysctls, counter-enable registers,
+kernel/firmware configuration, geometry or RTL. A host or older guest without
+the qualified PMON capability displays `N/A`.
+Program frame measurements do not measure VGA
 mirror polling or display scanout; faster mirror refresh cannot prove faster
 program rendering.
 
@@ -2653,6 +2666,16 @@ chunk, `DONE` or whole reply. It checks one drop and later exact frames, probe
 retry, late probe replies, probe/hunt/consecutive bounds, and JTAG keys
 delivered exactly once in order while frames drop. It also checks that Stop
 cancel, release, Files bursts and non-readout headers still fail closed.
+Its synchronous UART fixture also advances a test-local clock only by 8N1 RX
+bytes and idle polls, with immediate model writes and unchanged production
+frame/resync bounds. A separately injected host-clock pause during a partial
+replacement frame must not create another drop; charging that pause to UART
+time is the negative control. Byte/idle progression and timely/late wire replies
+have independent oracles. Stop-ACK fault tests allow the baud-derived full-frame
+and ACK wire time plus bounded idle polls, then require the specific missing-ACK
+fault and unproven release. The real JTAG worker uses explicit readiness/delivery
+waits and retains its own real clock; the real-clock PTY deadline keeper above
+remains unchanged.
 `test_n2l_console_tui` runs `/bridge` through the real Controller and Session
 over that lossy link. Dropped frames never latch the unresolved guest state
 (`live_blocked`, "guest state unresolved"), and a later `/sync` is accepted.

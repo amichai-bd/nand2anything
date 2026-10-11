@@ -9,6 +9,13 @@ import build
 
 
 class ProjectTargetTests(unittest.TestCase):
+    def assert_source_order(self, sources, required):
+        """Each required source occurs once and precedes its consumer."""
+        for source in required:
+            self.assertEqual(sources.count(source), 1, source)
+        positions = [sources.index(source) for source in required]
+        self.assertEqual(positions, sorted(positions), required)
+
     def test_project_targets(self):
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
         self.temp_path = REPO_ROOT / "workdir/unit-tests"
@@ -154,10 +161,54 @@ class ProjectTargetTests(unittest.TestCase):
         self.assertTrue(consumers)
         for name, target in consumers.items():
             with self.subTest(target=name):
-                self.assertEqual(target.sources.count(package), 1)
-                self.assertEqual(target.sources.count(engine), 1)
-                self.assertLess(target.sources.index(package), target.sources.index(engine))
-                self.assertLess(target.sources.index(engine), target.sources.index(system))
+                self.assert_source_order(target.sources, (package, engine, system))
+
+    def test_every_mario_uart_consumer_lists_common_types(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        package = "src/common/rtl/n2a_types_pkg.sv"
+        checked = set()
+        for name, target in targets.items():
+            if not name.startswith("n2m_"):
+                continue
+            for uart in ("src/common/rtl/n2a_uart_rx.sv", "src/common/rtl/n2a_uart_tx.sv"):
+                if uart in target.sources:
+                    with self.subTest(target=name, uart=uart):
+                        self.assert_source_order(target.sources, (package, uart))
+                    checked.add(name)
+        self.assertTrue({"n2m_system_games", "n2m_system_menu", "n2m_system_menu_sdram"} <= checked)
+
+    def test_source_closure_rejects_missing_duplicate_and_late_dependencies(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        sources = targets["n2m_system_games"].sources
+        contracts = (
+            ("src/common/rtl/n2a_types_pkg.sv", "src/common/rtl/n2a_uart_rx.sv"),
+            ("src/common/rtl/n2a_types_pkg.sv", "src/common/rtl/n2a_uart_tx.sv"),
+            ("src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
+             "src/nand2mario/rtl/cartridge/n2m_library.sv",
+             "src/nand2mario/rtl/system/n2m_system.sv"),
+        )
+        for required in contracts:
+            for source in required:
+                for kind, mutant in (
+                    ("missing", tuple(s for s in sources if s != source)),
+                    ("duplicate", (*sources, source)),
+                ):
+                    with self.subTest(contract=required, source=source, kind=kind):
+                        with self.assertRaises(AssertionError):
+                            self.assert_source_order(mutant, required)
+            late = tuple(s for s in sources if s != required[0]) + (required[0],)
+            with self.subTest(contract=required, kind="late"):
+                with self.assertRaises(AssertionError):
+                    self.assert_source_order(late, required)
+
+    def test_licensed_games_keep_ordinary_cartridge_configuration(self):
+        targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)
+        games = targets["n2m_system_games"]
+        self.assertEqual(games.top, "n2m_system")
+        self.assertEqual(dict(games.parameters).get("CART_LIBRARY", 0), 0)
+        self.assertEqual(dict(games.parameters)["CART_ROM_BYTES"], 32768)
+        self.assertEqual(games.testcase, "game_program")
+        self.assertEqual(games.test_module, "src.nand2mario.dv.system.test_system_games")
 
     def test_enabled_menu_consumers(self):
         targets = build.load_targets(REPO_ROOT / "cfg/targets.json", REPO_ROOT)

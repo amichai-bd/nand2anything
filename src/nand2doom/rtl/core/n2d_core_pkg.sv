@@ -1,9 +1,11 @@
 // nand2doom pipelined RV32IM core package
 //----------------------------------------------------------
-// Opcode constants, the Q102H decode record, and the stage payload records
-// of the six-stage n2d_rv32im_core (Q100H fetch .. Q105H writeback). Stage
-// naming follows the nand2linux pipeline; the records carry only machine-mode
-// RV32IM state.
+// Opcode constants, the Q102H decode record, the stage payload records
+// of the six-stage n2d_rv32im_core (Q100H fetch .. Q105H writeback), and the
+// state records of the core blocks built on them (n2d_ctrl, n2d_if and the
+// core's stage registers). Stage naming follows the nand2linux pipeline; the
+// records carry only machine-mode RV32IM state. Core blocks compiled without
+// this package keep their state records in n2d_core_types_pkg.
 //----------------------------------------------------------
 
 package n2d_core_pkg;
@@ -31,8 +33,8 @@ package n2d_core_pkg;
     // "Fetch branch target buffer"); n2d_rv32im_core parameters default to
     // these, and 0 removes either predictor.
     localparam int RAS_DEPTH_DEFAULT = 8;
-    localparam int BTB_ENTRIES_DEFAULT = 256;
-    // Fetch BTB entry: one 36-bit word of one M9K. The partial tag is the PC
+    localparam int BTB_ENTRIES_DEFAULT = 1024;
+    // Fetch BTB entry: one 36-bit word (256 per M9K). The partial tag is the PC
     // bits above the index; the target is a word address in the 64 MiB
     // SDRAM, where all code lives. Q101H and Q102H verify every prediction,
     // so an alias or a stale entry costs a refetch, never correctness.
@@ -201,5 +203,37 @@ package n2d_core_pkg;
         logic        counted_at_commit;
         logic        is_mul;           // Q104H: rd_write_data is the muldiv product
     } t_retire;
+
+    // n2d_ctrl control state: run/halt state and the architectural PC.
+    typedef struct packed {
+        t_run_state  state;
+        logic [31:0] arch_pc;
+    } t_ctrl_regs;
+
+    // n2d_if fetch state: the next fetch PC, the one outstanding word and
+    // the two-entry fetch queue.
+    typedef struct packed {
+        logic [31:0] pc;
+        logic        outstanding;
+        logic        outstanding_stale;
+        logic [31:0] outstanding_pc;
+        // The fetch BTB entry seen when the outstanding word was requested
+        logic        outstanding_fetch_taken;
+        logic        outstanding_btb_hit;
+        logic [1:0]  outstanding_btb_counter;
+        logic [31:0] outstanding_target;
+        t_fetch_slot entry0;
+        t_fetch_slot entry1;
+    } t_if_regs;
+
+    // n2d_rv32im_core stage registers: Q102H slot, Q103H record, Q104H and
+    // Q105H retirement records and the retirement order counter.
+    typedef struct packed {
+        t_fetch_slot slot_Q102H;
+        t_q103       q103;
+        t_retire     q104;
+        t_retire     q105;
+        logic [63:0] order;
+    } t_pipe_regs;
 
 endpackage

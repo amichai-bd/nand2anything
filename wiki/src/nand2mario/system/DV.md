@@ -613,7 +613,7 @@ those are later tiers of the
 
 ## Original menu/library scenario
 
-The [menu/library verification contract](../sw/menu.md#verification-and-board-dependency)
+The [menu/library verification contract](../sw/menu.md#verification)
 owns `n2m_library`, `n2m_system_menu` and `n2m_system_menu_sdram`. The system
 scenarios build the unchanged menu and original test images, load the actual
 library backing through their public transports, and check
@@ -623,5 +623,20 @@ ordinary cartridge targets continue with the library option disabled.
 
 The project target unit tests require every registered `n2m_system` consumer
 to list the library package and engine before the system module, including
-ordinary cartridge and PPU-trace targets. The capacity assertion references
-the library package even when the library option is disabled.
+ordinary cartridge, licensed-game and PPU-trace targets. The capacity assertion
+references the library package even when the library option is disabled. Each
+Mario UART consumer also lists the common type package before both UART
+modules. Missing, duplicate and late dependencies are rejected by negative
+source-list tests; the licensed-game target retains its default-off library
+configuration and separately pinned program inputs.
+
+## Licensed game compatibility
+
+The `n2m_system_games` target and
+[`test_system_games.py`](../../../../src/nand2mario/dv/system/test_system_games.py)
+exercise unmodified pinned games on this same system. The
+[game qualification contract](../game-qualification.md) owns the finite
+scenarios, acquisition/license checks, independently generated DMG title
+oracles, input observations, evidence and hardware handoff. These compatibility
+runs complement the precise instruction and peripheral oracles above; they do
+not establish full game correctness or physical acceptance.

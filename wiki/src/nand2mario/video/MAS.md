@@ -56,6 +56,9 @@ the first enable edge after LCDC.7 rises ends dot 0 of line 0.
   line 143. It is the VBlank pulse and the extra mode 2 source cycle.
 - Coincidence is `ly_q == lyc_i` while on; a one-bit register tracks it so the
   value is retained while off.
+- The mode-2 STAT source uses the visible STAT mode directly, including
+  line 0; there is no CPU-latency or LY-read-lag compensation. The existing
+  VBlank-entry source and shared-line rising-edge detector are unchanged.
 - `stat_line` is the OR of the enabled sources (mode sources gated by the LCD
   enable); `stat_irq_o = stat_line && !stat_line_q`.
 - Blocking levels: `vram_blocked_o = lcd && mode == 3`,

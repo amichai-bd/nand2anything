@@ -1323,11 +1323,11 @@
      "--top-module",
      "n2m_cpu",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/cpu",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cpu",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cpu/n2m_cpu.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
      "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
@@ -1716,11 +1716,11 @@
      "--top-module",
      "n2m_dual_port_ram",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/memory",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory/n2m_dual_port_ram.meta.json",
      "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
      "src/nand2mario/dv/memory/n2m_dual_port_ram_single_fixture.sv"
     ],
@@ -2095,11 +2095,11 @@
      "--top-module",
      "n2m_timebase",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/timebase",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timebase",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timebase/n2m_timebase.meta.json",
      "src/nand2mario/rtl/core/n2m_timebase.sv"
     ],
     "diagnostics": [],
@@ -2918,11 +2918,11 @@
      "--top-module",
      "n2m_ppu",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/video",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/video",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/video/n2m_ppu.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/video/n2m_ppu.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/video/n2m_ppu.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/video/n2m_ppu.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/core/n2m_timebase.sv",
      "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -3611,11 +3611,11 @@
      "--top-module",
      "n2m_memory",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/memory-map",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory-map",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/memory-map/n2m_memory.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory-map/n2m_memory.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/memory-map/n2m_memory.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/memory-map/n2m_memory.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
      "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
@@ -4109,11 +4109,11 @@
      "--top-module",
      "n2m_dma",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/dma",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/dma",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/dma/n2m_dma.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/dma/n2m_dma.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/dma/n2m_dma.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/dma/n2m_dma.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/core/n2m_timebase.sv",
      "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
@@ -4192,6 +4192,7 @@
      "src/nand2mario/rtl/serial/n2m_serial.sv",
      "src/nand2mario/rtl/audio/n2m_apu.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
@@ -4206,7 +4207,7 @@
     "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing (the SDRAM backing is the other generate branch), UART cartridge loader on the common byte PHY, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store, VGA scanout on the common raster timing and RAM, and the frame snapshot reader the loader reads through).",
     "top": "n2m_system"
    },
-   "identity_sha256": "5c213a342c82ce4c33913fccc67b2f7abec5f941f19731aae179e9a28e86e10b",
+   "identity_sha256": "74e8cd87b84f0b614c630cfb2feb05e8cdec59daa7570153b9c859e1cd388a55",
    "instances": [
     {
      "children": [
@@ -4796,7 +4797,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 23,
-     "line": 78,
+     "line": 68,
      "module": "n2a_cdc_bit_sync__Rz1",
      "name": "rx_synchronizer",
      "nets": [
@@ -5523,7 +5524,7 @@
      "0": {
       "h": 102.57,
       "w": 205.14,
-      "x": 2621.06,
+      "x": 2619.27,
       "y": 40.0
      },
      "1": {
@@ -5577,19 +5578,19 @@
      "17": {
       "h": 66.84,
       "w": 133.67,
-      "x": 4826.42,
+      "x": 4822.83,
       "y": 214.57
      },
      "18": {
       "h": 68.79,
       "w": 137.57,
-      "x": 4591.44,
+      "x": 4587.85,
       "y": 214.57
      },
      "19": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4522.02,
+      "x": 4518.43,
       "y": 378.57
      },
      "2": {
@@ -5601,37 +5602,37 @@
      "20": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4674.22,
+      "x": 4670.63,
       "y": 378.57
      },
      "21": {
       "h": 92.0,
       "w": 184.0,
-      "x": 4175.03,
+      "x": 4173.23,
       "y": 214.57
      },
      "22": {
-      "h": 70.36,
-      "w": 140.72,
+      "h": 69.51,
+      "w": 139.02,
       "x": 4040.04,
       "y": 378.57
      },
      "23": {
       "h": 43.43,
       "w": 86.87,
-      "x": 4066.97,
+      "x": 4066.11,
       "y": 545.85
      },
      "24": {
-      "h": 66.53,
-      "w": 133.06,
-      "x": 4360.96,
+      "h": 65.59,
+      "w": 131.17,
+      "x": 4359.26,
       "y": 378.57
      },
      "25": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4208.76,
+      "x": 4207.06,
       "y": 378.57
      },
      "26": {
@@ -5643,7 +5644,7 @@
      "27": {
       "h": 54.23,
       "w": 108.46,
-      "x": 4988.09,
+      "x": 4984.5,
       "y": 214.57
      },
      "28": {
@@ -5655,7 +5656,7 @@
      "29": {
       "h": 78.87,
       "w": 157.74,
-      "x": 5124.55,
+      "x": 5120.96,
       "y": 214.57
      },
      "3": {
@@ -5667,7 +5668,7 @@
      "30": {
       "h": 48.49,
       "w": 96.98,
-      "x": 5310.29,
+      "x": 5306.7,
       "y": 214.57
      },
      "31": {
@@ -6194,7 +6195,7 @@
       6
      ]
     ],
-    "width": 5447.27
+    "width": 5443.68
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -6238,10 +6239,10 @@
     },
     "n2a_uart_rx": {
      "category": "common",
-     "end_line": 171,
+     "end_line": 165,
      "instance_count": 1,
      "line": 7,
-     "loc": 165,
+     "loc": 159,
      "opaque": false,
      "orig_name": "n2a_uart_rx",
      "source": "src/common/rtl/n2a_uart_rx.sv",
@@ -6251,10 +6252,10 @@
     },
     "n2a_uart_tx": {
      "category": "common",
-     "end_line": 143,
+     "end_line": 137,
      "instance_count": 1,
      "line": 5,
-     "loc": 139,
+     "loc": 133,
      "opaque": false,
      "orig_name": "n2a_uart_tx",
      "source": "src/common/rtl/n2a_uart_tx.sv",
@@ -6762,6 +6763,15 @@
    "opaque_modules": [],
    "packages": [
     {
+     "category": "common",
+     "end_line": 60,
+     "line": 6,
+     "loc": 55,
+     "name": "n2a_types_pkg",
+     "source": "src/common/rtl/n2a_types_pkg.sv",
+     "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
+    },
+    {
      "category": "product",
      "end_line": 108,
      "line": 8,
@@ -7131,16 +7141,22 @@
      "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
     },
     {
-     "lines": 171,
-     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "lines": 60,
+     "path": "src/common/rtl/n2a_types_pkg.sv",
      "role": "design",
-     "sha256": "5492e9a1183754af4d11700fabca9b3b62515f66ae402545e736fb557fdc9e36"
+     "sha256": "e497df9e5e7273e2527da5608d4928cd136c913b7f9e8b09c9b1bc04a8a4926a"
     },
     {
-     "lines": 143,
+     "lines": 165,
+     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "role": "design",
+     "sha256": "79790592f860b8d3fe3b0c61d78408b3e32ec546d0ba4b8214e251edc494300e"
+    },
+    {
+     "lines": 137,
      "path": "src/common/rtl/n2a_uart_tx.sv",
      "role": "design",
-     "sha256": "c02f77706557fe950a9722e4279ded0043089f79eede1560c9c4093e2c81e174"
+     "sha256": "818f758743c18415fd360b6597af66ff8b6c1c45cd54cf18a4484592bc028496"
     },
     {
      "lines": 106,
@@ -7220,7 +7236,7 @@
      "n2m_ppu_window",
      "n2m_vga_scanout"
     ],
-    "packages": 12,
+    "packages": 13,
     "unreached_modules": 3
    },
    "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing (the SDRAM backing is the other generate branch), UART cartridge loader on the common byte PHY, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store, VGA scanout on the common raster timing and RAM, and the frame snapshot reader the loader reads through).",
@@ -7258,11 +7274,11 @@
      "--top-module",
      "n2m_system",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/system",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/system",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/system/n2m_system.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/system/n2m_system.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/system/n2m_system.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/system/n2m_system.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
      "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
@@ -7306,6 +7322,7 @@
      "src/nand2mario/rtl/serial/n2m_serial.sv",
      "src/nand2mario/rtl/audio/n2m_apu.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
@@ -7721,11 +7738,11 @@
      "--top-module",
      "n2m_timer",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/timer",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timer",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/timer/n2m_timer.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timer/n2m_timer.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/timer/n2m_timer.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/timer/n2m_timer.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
      "src/nand2mario/rtl/timer/n2m_timer.sv"
@@ -8118,11 +8135,11 @@
      "--top-module",
      "n2m_interrupts",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/interrupts",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/interrupts",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/interrupts/n2m_interrupts.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/interrupts/n2m_interrupts.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/interrupts/n2m_interrupts.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/interrupts/n2m_interrupts.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/interrupts/n2m_interrupts.sv"
     ],
@@ -8514,11 +8531,11 @@
      "--top-module",
      "n2m_joypad",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/joypad",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/joypad",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/joypad/n2m_joypad.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/joypad/n2m_joypad.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/joypad/n2m_joypad.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/joypad/n2m_joypad.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     ],
@@ -8910,11 +8927,11 @@
      "--top-module",
      "n2m_serial",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/serial",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/serial",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/serial/n2m_serial.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/serial/n2m_serial.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/serial/n2m_serial.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/serial/n2m_serial.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/serial/n2m_serial.sv"
     ],
@@ -9308,11 +9325,11 @@
      "--top-module",
      "n2m_apu",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/audio",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/audio",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/audio/n2m_apu.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/audio/n2m_apu.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/audio/n2m_apu.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/audio/n2m_apu.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/audio/n2m_apu.sv"
     ],
@@ -9722,11 +9739,11 @@
      "--top-module",
      "n2m_cartridge",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/cartridge",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/cartridge/n2m_cartridge.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge/n2m_cartridge.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/cartridge/n2m_cartridge.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge/n2m_cartridge.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge.sv"
@@ -10670,11 +10687,11 @@
      "--top-module",
      "n2m_display",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/display",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/display",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/display/n2m_display.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/display/n2m_display.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/display/n2m_display.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/display/n2m_display.meta.json",
      "src/common/rtl/n2a_vga_timing.sv",
      "src/common/rtl/n2a_sdp_ram_portable.sv",
      "src/nand2mario/rtl/video/n2m_snapshot_pkg.sv",
@@ -11174,11 +11191,11 @@
      "--top-module",
      "n2m_sdram_backing",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/storage",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/storage",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/storage/n2m_sdram_backing.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/storage/n2m_sdram_backing.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/storage/n2m_sdram_backing.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/storage/n2m_sdram_backing.meta.json",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
      "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv",
@@ -11209,6 +11226,7 @@
     "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_uart_loader",
     "sources": [
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
@@ -11221,7 +11239,7 @@
     "summary": "UART cartridge loader elaborated alone from the n2m_uart_loader target sources (the fixture in that target is not the top): frame parser, commit and response sequencer over the common UART byte PHYs with the payload buffer on the project dual-port RAM, and the snapshot command path to the display.",
     "top": "n2m_uart_loader"
    },
-   "identity_sha256": "de835dc5e43e5cc7a4c6ca3ca4081dd80167738fd98b38fbbf26e13c35c525ef",
+   "identity_sha256": "f7dab8307b874860173d205f5cadc80e946ba91051f2a110a793ab6c687748fa",
    "instances": [
     {
      "children": [
@@ -11267,7 +11285,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 2,
-     "line": 78,
+     "line": 68,
      "module": "n2a_cdc_bit_sync__Rz1",
      "name": "rx_synchronizer",
      "nets": [
@@ -11325,36 +11343,36 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 429.79,
+    "height": 428.94,
     "nodes": {
      "0": {
       "h": 92.0,
       "w": 184.0,
-      "x": 174.99,
+      "x": 173.19,
       "y": 40.0
      },
      "1": {
-      "h": 70.36,
-      "w": 140.72,
+      "h": 69.51,
+      "w": 139.02,
       "x": 40.0,
       "y": 204.0
      },
      "2": {
       "h": 43.43,
       "w": 86.87,
-      "x": 66.92,
-      "y": 346.36
+      "x": 66.08,
+      "y": 345.51
      },
      "3": {
-      "h": 66.53,
-      "w": 133.06,
-      "x": 360.92,
+      "h": 65.59,
+      "w": 131.17,
+      "x": 359.22,
       "y": 204.0
      },
      "4": {
       "h": 62.1,
       "w": 124.2,
-      "x": 208.72,
+      "x": 207.02,
       "y": 204.0
      }
     },
@@ -11374,12 +11392,12 @@
       "top": 40.0
      },
      "1": {
-      "height": 70.36,
+      "height": 69.51,
       "top": 204.0
      },
      "2": {
       "height": 43.43,
-      "top": 346.36
+      "top": 345.51
      }
     },
     "sibling_links": [
@@ -11399,7 +11417,7 @@
       2
      ]
     ],
-    "width": 533.98
+    "width": 530.39
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -11417,10 +11435,10 @@
     },
     "n2a_uart_rx": {
      "category": "common",
-     "end_line": 171,
+     "end_line": 165,
      "instance_count": 1,
      "line": 7,
-     "loc": 165,
+     "loc": 159,
      "opaque": false,
      "orig_name": "n2a_uart_rx",
      "source": "src/common/rtl/n2a_uart_rx.sv",
@@ -11430,10 +11448,10 @@
     },
     "n2a_uart_tx": {
      "category": "common",
-     "end_line": 143,
+     "end_line": 137,
      "instance_count": 1,
      "line": 5,
-     "loc": 139,
+     "loc": 133,
      "opaque": false,
      "orig_name": "n2a_uart_tx",
      "source": "src/common/rtl/n2a_uart_tx.sv",
@@ -11473,6 +11491,15 @@
    "opaque_modules": [],
    "packages": [
     {
+     "category": "common",
+     "end_line": 60,
+     "line": 6,
+     "loc": 55,
+     "name": "n2a_types_pkg",
+     "source": "src/common/rtl/n2a_types_pkg.sv",
+     "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
+    },
+    {
      "category": "product",
      "end_line": 108,
      "line": 8,
@@ -11509,16 +11536,22 @@
      "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
     },
     {
-     "lines": 171,
-     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "lines": 60,
+     "path": "src/common/rtl/n2a_types_pkg.sv",
      "role": "design",
-     "sha256": "5492e9a1183754af4d11700fabca9b3b62515f66ae402545e736fb557fdc9e36"
+     "sha256": "e497df9e5e7273e2527da5608d4928cd136c913b7f9e8b09c9b1bc04a8a4926a"
     },
     {
-     "lines": 143,
+     "lines": 165,
+     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "role": "design",
+     "sha256": "79790592f860b8d3fe3b0c61d78408b3e32ec546d0ba4b8214e251edc494300e"
+    },
+    {
+     "lines": 137,
      "path": "src/common/rtl/n2a_uart_tx.sv",
      "role": "design",
-     "sha256": "c02f77706557fe950a9722e4279ded0043089f79eede1560c9c4093e2c81e174"
+     "sha256": "818f758743c18415fd360b6597af66ff8b6c1c45cd54cf18a4484592bc028496"
     },
     {
      "lines": 108,
@@ -11574,7 +11607,7 @@
     "max_depth": 2,
     "modules": 5,
     "modules_without_curated_summary": [],
-    "packages": 3,
+    "packages": 4,
     "unreached_modules": 34
    },
    "summary": "UART cartridge loader elaborated alone from the n2m_uart_loader target sources (the fixture in that target is not the top): frame parser, commit and response sequencer over the common UART byte PHYs with the payload buffer on the project dual-port RAM, and the snapshot command path to the display.",
@@ -11829,12 +11862,13 @@
      "--top-module",
      "n2m_uart_loader",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/uart",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/uart",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/uart/n2m_uart_loader.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/uart/n2m_uart_loader.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/uart/n2m_uart_loader.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/uart/n2m_uart_loader.meta.json",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
@@ -12477,11 +12511,11 @@
      "--top-module",
      "n2m_library",
      "--Mdir",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/cartridge-library",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge-library",
      "--json-only-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/cartridge-library/n2m_library.tree.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge-library/n2m_library.tree.json",
      "--json-only-meta-output",
-     "workdir/final-diagram/rtl_diagram/nand2mario/verilator/cartridge-library/n2m_library.meta.json",
+     "workdir/final-source/diagram/rtl_diagram/nand2mario/verilator/cartridge-library/n2m_library.meta.json",
      "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
      "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
@@ -12516,7 +12550,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "d04129daf4c50d48da879d79d7aef6995d821109",
+ "repository_head": "7ffdfcb63a2d717747f9cad601a4ee572594c6d9",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
@@ -12542,10 +12576,10 @@
    "sha256": "ef3086872df5cb5a086f4b4e81760a5b73134faa54ccbb3640cd43200176782e"
   },
   {
-   "lines": 18,
+   "lines": 19,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "39fbce2a51a6848d5df4ee85f4483bf5dae19c9ce44cdbd0f448013d0c622591"
+   "sha256": "5dd01d71dd75f2383e376fa1385dd5ac7e9bce2edb3bcabf9e93e2946dcee9c1"
   },
   {
    "lines": 29,

@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'tools/style'))
@@ -130,7 +131,12 @@ class ProductRuleTests(unittest.TestCase):
         self.assertEqual([], rules(text, 'src/nand2mario/rtl/core/p_pkg.sv'))
 
     def test_inventoried_typedef_passes_by_file_and_name(self):
-        path, names = next(iter(sorted(rtl_style.TYPEDEF_INVENTORY.items())))
+        # The inventory is empty (#274); a synthetic entry keeps the file and
+        # name matching it would apply covered.
+        path, names = 'src/nand2doom/rtl/ls/n2d_dcache.sv', ('state_t',)
+        patch = mock.patch.dict(rtl_style.TYPEDEF_INVENTORY, {path: names})
+        patch.start()
+        self.addCleanup(patch.stop)
         listed = f'module m; typedef logic [3:0] {names[0]}; endmodule'
         self.assertEqual([], rules(listed, path))
         unlisted = 'module m; typedef logic [3:0] brand_new_t; endmodule'
@@ -151,12 +157,13 @@ class ProductRuleTests(unittest.TestCase):
         for text, name in cases.items():
             with self.subTest(text=text):
                 self.assertEqual([name], [n for _, n in rtl_style.typedef_names(text)])
-        # The review repros against an inventoried name in a real listed file.
-        path = 'src/common/rtl/n2a_ps2_rx.sv'
-        self.assertIn('state_t', rtl_style.TYPEDEF_INVENTORY[path])
-        self.assertEqual(['module-typedef'],
-                         rules('module m; typedef logic brand_new_t [LUT[$bits(state_t)]]; endmodule', path))
-        self.assertEqual([], rules('module m; typedef logic state_t [LUT[0]]; endmodule', path))
+        # The review repros against an inventoried name in a real product
+        # file (a synthetic entry: the inventory itself is empty since #274).
+        path = 'src/nand2doom/rtl/ls/n2d_dcache.sv'
+        with mock.patch.dict(rtl_style.TYPEDEF_INVENTORY, {path: ('state_t',)}):
+            self.assertEqual(['module-typedef'],
+                             rules('module m; typedef logic brand_new_t [LUT[$bits(state_t)]]; endmodule', path))
+            self.assertEqual([], rules('module m; typedef logic state_t [LUT[0]]; endmodule', path))
 
     def test_typedef_inventory_only_shrinks(self):
         # Pinned at the rule's introduction (#272) and lowered by migrations
@@ -167,15 +174,16 @@ class ProductRuleTests(unittest.TestCase):
         # #384 removed n2l_icache and its three typedefs; #273 part 2: the
         # n2l MC read-queue entry moved into n2l_mc_types_pkg and the
         # parameter-dependent cache-pipe typedefs became
-        # PARAMETER_TYPEDEF_EXCEPTIONS).
-        # Migration PRs lower these numbers; any increase is a new
+        # PARAMETER_TYPEDEF_EXCEPTIONS; #274 common: the UART, PS/2 and JTAG
+        # keyboard records moved into n2a_types_pkg with their parameter-sized
+        # fields split into registers, and the register-file word alias was
+        # dropped; #274 nand2doom: every n2d typedef moved into n2d_core_pkg,
+        # n2d_core_types_pkg, n2d_ls_types_pkg or n2d_types_pkg, with their
+        # parameter-sized fields split into registers).
+        # The inventory is now empty in every project; any entry is a new
         # module-local typedef.
-        self.assertEqual(rtl_style.typedef_inventory_counts(), {
-            'common': {'files': 5, 'typedefs': 9},
-            'nand2doom': {'files': 19, 'typedefs': 43},
-            # nand2playground and nand2tetris: none left (#274: types moved into
-            # n2p_c2c_pkg, n2p_c2c_types_pkg, n2p_dma_pkg and hack_system_pkg).
-        })
+        self.assertEqual({}, rtl_style.TYPEDEF_INVENTORY)
+        self.assertEqual({}, rtl_style.typedef_inventory_counts())
 
     def test_typedef_inventory_entries_are_live(self):
         # A migrated typedef must leave the inventory: every entry still names

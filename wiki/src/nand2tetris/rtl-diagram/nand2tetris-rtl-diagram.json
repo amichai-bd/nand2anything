@@ -526,6 +526,7 @@
      "src/common/rtl/n2a_tdp_ram_portable.sv",
      "src/common/rtl/n2a_vga_timing.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_ps2_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/common/rtl/n2a_uart_rx.sv",
@@ -542,7 +543,7 @@
     "summary": "Complete Hack computer (CPU, ROM, RAM, screen RAM, VGA, PS/2, UART_TX, FRAME, debug hook) under the hack_system_smoke fixture.",
     "top": "hack_computer"
    },
-   "identity_sha256": "eb1a169e7391295d5861d6a10f1a6065ea0fcecbd43ef68365e1da42ba030197",
+   "identity_sha256": "0fccc3ae48dc55cb45e1f39b8046025e7fade71ce3c2af3ee75580ee9b61da2d",
    "instances": [
     {
      "children": [
@@ -620,7 +621,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 3,
-     "line": 78,
+     "line": 68,
      "module": "n2a_cdc_bit_sync__Rz2",
      "name": "rx_synchronizer",
      "nets": [
@@ -789,7 +790,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 11,
-     "line": 27,
+     "line": 25,
      "module": "n2a_cdc_bit_sync__Rz2",
      "name": "u_clock",
      "nets": [
@@ -807,7 +808,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 12,
-     "line": 29,
+     "line": 27,
      "module": "n2a_cdc_bit_sync__Rz2",
      "name": "u_data",
      "nets": [
@@ -918,108 +919,108 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 568.34,
+    "height": 567.49,
     "nodes": {
      "0": {
       "h": 83.57,
       "w": 167.15,
-      "x": 566.0,
+      "x": 565.05,
       "y": 40.0
      },
      "1": {
       "h": 73.72,
       "w": 147.43,
-      "x": 201.06,
+      "x": 199.17,
       "y": 195.57
      },
      "10": {
       "h": 54.44,
       "w": 108.89,
-      "x": 1103.83,
+      "x": 1101.94,
       "y": 342.55
      },
      "11": {
       "h": 43.43,
       "w": 86.87,
-      "x": 1057.41,
-      "y": 484.91
+      "x": 1055.52,
+      "y": 484.06
      },
      "12": {
       "h": 43.43,
       "w": 86.87,
-      "x": 1172.28,
-      "y": 484.91
+      "x": 1170.39,
+      "y": 484.06
      },
      "13": {
       "h": 51.81,
       "w": 103.63,
-      "x": 54.72,
+      "x": 53.77,
       "y": 195.57
      },
      "14": {
-      "h": 66.53,
-      "w": 133.06,
+      "h": 65.59,
+      "w": 131.17,
       "x": 40.0,
       "y": 342.55
      },
      "15": {
       "h": 60.68,
       "w": 121.37,
-      "x": 906.62,
+      "x": 904.73,
       "y": 195.57
      },
      "16": {
       "h": 62.1,
       "w": 124.2,
-      "x": 905.21,
+      "x": 903.32,
       "y": 342.55
      },
      "2": {
-      "h": 70.36,
-      "w": 140.72,
-      "x": 204.42,
+      "h": 69.51,
+      "w": 139.02,
+      "x": 203.38,
       "y": 342.55
      },
      "3": {
       "h": 43.43,
       "w": 86.87,
-      "x": 231.34,
-      "y": 484.91
+      "x": 229.45,
+      "y": 484.06
      },
      "4": {
       "h": 61.75,
       "w": 123.5,
-      "x": 376.49,
+      "x": 374.6,
       "y": 195.57
      },
      "5": {
       "h": 45.92,
       "w": 91.84,
-      "x": 392.32,
+      "x": 390.43,
       "y": 342.55
      },
      "6": {
       "h": 49.95,
       "w": 99.9,
-      "x": 527.99,
+      "x": 526.1,
       "y": 195.57
      },
      "7": {
       "h": 46.71,
       "w": 93.42,
-      "x": 655.89,
+      "x": 654.0,
       "y": 195.57
      },
      "8": {
       "h": 49.95,
       "w": 99.9,
-      "x": 777.31,
+      "x": 775.42,
       "y": 195.57
      },
      "9": {
       "h": 74.98,
       "w": 149.96,
-      "x": 1083.3,
+      "x": 1081.41,
       "y": 195.57
      }
     },
@@ -1067,12 +1068,12 @@
       "top": 195.57
      },
      "2": {
-      "height": 70.36,
+      "height": 69.51,
       "top": 342.55
      },
      "3": {
       "height": 43.43,
-      "top": 484.91
+      "top": 484.06
      }
     },
     "sibling_links": [
@@ -1107,7 +1108,7 @@
       2
      ]
     ],
-    "width": 1299.15
+    "width": 1297.26
    },
    "modules": {
     "hack_alu": {
@@ -1268,10 +1269,10 @@
     },
     "n2a_uart_rx": {
      "category": "common",
-     "end_line": 171,
+     "end_line": 165,
      "instance_count": 1,
      "line": 7,
-     "loc": 165,
+     "loc": 159,
      "opaque": false,
      "orig_name": "n2a_uart_rx",
      "source": "src/common/rtl/n2a_uart_rx.sv",
@@ -1281,10 +1282,10 @@
     },
     "n2a_uart_tx": {
      "category": "common",
-     "end_line": 143,
+     "end_line": 137,
      "instance_count": 1,
      "line": 5,
-     "loc": 139,
+     "loc": 133,
      "opaque": false,
      "orig_name": "n2a_uart_tx",
      "source": "src/common/rtl/n2a_uart_tx.sv",
@@ -1318,6 +1319,15 @@
      "name": "hack_system_pkg",
      "source": "src/nand2tetris/rtl/system/hack_system_pkg.sv",
      "tldr": "Type-only package of the nand2tetris system block (wiki/src/nand2tetris/system/). It holds no constants or functions, so a block compiled on its own (hack_ps2_keys, hack_uart_bridge) lists it without unused-parameter lint."
+    },
+    {
+     "category": "common",
+     "end_line": 60,
+     "line": 6,
+     "loc": 55,
+     "name": "n2a_types_pkg",
+     "source": "src/common/rtl/n2a_types_pkg.sv",
+     "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
     }
    ],
    "source_origin": "src/nand2tetris/cfg/targets.json#targets.hack_system_smoke",
@@ -1353,22 +1363,28 @@
      "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
     },
     {
+     "lines": 60,
+     "path": "src/common/rtl/n2a_types_pkg.sv",
+     "role": "design",
+     "sha256": "e497df9e5e7273e2527da5608d4928cd136c913b7f9e8b09c9b1bc04a8a4926a"
+    },
+    {
      "lines": 75,
      "path": "src/common/rtl/n2a_ps2_rx.sv",
      "role": "design",
-     "sha256": "4c895ac001de78b28ea0d9edd18c618a5948a8ec841049bd163a4cd2422b21f3"
+     "sha256": "e5223947178480d49cdc9cf68e7833f7084c5c65ba96eaea0a3eb9487346979e"
     },
     {
-     "lines": 143,
+     "lines": 137,
      "path": "src/common/rtl/n2a_uart_tx.sv",
      "role": "design",
-     "sha256": "c02f77706557fe950a9722e4279ded0043089f79eede1560c9c4093e2c81e174"
+     "sha256": "818f758743c18415fd360b6597af66ff8b6c1c45cd54cf18a4484592bc028496"
     },
     {
-     "lines": 171,
+     "lines": 165,
      "path": "src/common/rtl/n2a_uart_rx.sv",
      "role": "design",
-     "sha256": "5492e9a1183754af4d11700fabca9b3b62515f66ae402545e736fb557fdc9e36"
+     "sha256": "79790592f860b8d3fe3b0c61d78408b3e32ec546d0ba4b8214e251edc494300e"
     },
     {
      "lines": 36,
@@ -1442,7 +1458,7 @@
     "max_depth": 3,
     "modules": 15,
     "modules_without_curated_summary": [],
-    "packages": 1,
+    "packages": 2,
     "unreached_modules": 0
    },
    "summary": "Complete Hack computer (CPU, ROM, RAM, screen RAM, VGA, PS/2, UART_TX, FRAME, debug hook) under the hack_system_smoke fixture.",
@@ -1468,6 +1484,7 @@
      "src/common/rtl/n2a_tdp_ram_portable.sv",
      "src/common/rtl/n2a_vga_timing.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_ps2_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/common/rtl/n2a_uart_rx.sv",
@@ -1506,7 +1523,7 @@
   "wiki_dir": "wiki/src/nand2tetris/rtl-diagram"
  },
  "render_identity_sha256": "ba22862e78cb6682dad30ea616a8d2f03dc5c7a0f353af442fe68816d596259d",
- "repository_head": "aa9dd66df6f555046dedd39171ec8b46f6f72a37",
+ "repository_head": "d63c338a702b639386741ec1ecd6e3b345b122b3",
  "rtl_roots": [
   "src/nand2tetris/rtl"
  ],
@@ -1532,10 +1549,10 @@
    "sha256": "ef3086872df5cb5a086f4b4e81760a5b73134faa54ccbb3640cd43200176782e"
   },
   {
-   "lines": 18,
+   "lines": 19,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "39fbce2a51a6848d5df4ee85f4483bf5dae19c9ce44cdbd0f448013d0c622591"
+   "sha256": "5dd01d71dd75f2383e376fa1385dd5ac7e9bce2edb3bcabf9e93e2946dcee9c1"
   },
   {
    "lines": 11,

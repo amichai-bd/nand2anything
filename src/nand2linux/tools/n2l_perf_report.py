@@ -648,7 +648,13 @@ def check_same_work(a, b):
         check_schema(summary, side)
     problems = []
     ida, idb = a.get('identity', {}), b.get('identity', {})
-    for key in ('image', 'workload', 'tier', 'windows', 'phase_table'):
+    for key in ('measurement',):
+        left, right = a['identity'].get(key), b['identity'].get(key)
+        if (left is None) != (right is None):
+            raise ValueError('refusing to compare legacy and qualified measurement work')
+        if left and (left.get('schema'), left.get('inputs_sha256'), left.get('tools_sha256')) != (right.get('schema'), right.get('inputs_sha256'), right.get('tools_sha256')):
+            raise ValueError('refusing to compare different qualified measurement inputs')
+    for key in ('image', 'workload', 'tier', 'windows', 'phase_table', 'seed'):
         if ida.get(key) != idb.get(key):
             problems.append(f'{key} differs')
     if problems:

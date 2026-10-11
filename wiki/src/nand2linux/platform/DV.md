@@ -533,9 +533,10 @@ inventories above describe the sources they were captured from.
 
 ## Physically timed board-clock capture boundary
 
-`n2l_sdram_phase_capture_25mhz` and
-`n2l_sdram_phase_in_phase_negative` (`test_sdram_phase.py`, seed 222, 20,000
-aggregate cycles, 4 ms simulated-time and 60 s wall caps) compose the
+`n2l_sdram_phase_contract_25mhz` (`test_sdram_phase.py`, seed 222) composes the
+two unchanged scenarios in one build/invocation, with a separate reset and
+20,000-cycle bound per scenario, 40,000 aggregate cycles, an 8 ms simulated-time
+bound and a 240 s recommended wall bound. It uses the
 unchanged controller in `n2l_sdram_board_fixture` (capture CL-1; refresh
 160/195 at 25 MHz through the fixture parameters) with the
 independent public-pin Python device of the
@@ -3297,9 +3298,29 @@ random combinations use seed 101. Checks cover high halves, INT_MIN, overflow,
 division by zero, remainder signs, held DONE while live operands change,
 consumption, RUN and held-DONE reset cancellation, and a request held across
 reset. Live operands and operation are changed during RUN as well as DONE.
-Multiplication must complete after two
-edges including admission; division/remainder retain 33. The test has a
-40,000-cycle and 60-second wall bound and asserts product RTL invariants.
+Multiplication must complete after two edges including admission. Divider
+latency is checked exactly from Python integer bit lengths and an independent
+last-completed raw-pair/signedness model: 1 for reuse/divide-by-zero, 2 for
+zero or shorter dividends, otherwise 2 plus quotient width. Explicit
+DIV/REM and REM/DIV pairs cover matching operands, either changed operand,
+signedness changes, overflow, division by zero and intervening multiplies
+with an opposite result sign. Separate SETUP/RUN resets require fresh
+exact-latency completion after cancellation.
+Power-of-two operands and neighbors cover every width difference. Kill
+adversaries cover admission, SETUP, early/middle/final RUN, held DONE and
+fast paths; they require idle immediately, no stale valid, and a fresh
+(non-reused) exact-latency result afterward. The test has a 40,000-cycle and
+60-second wall bound and asserts product RTL invariants.
+
+`n2l_irq_core` additionally observes the real control/M-unit interface for
+three directed divide scenarios. A timer raised during division waits for
+its result, traps with no register side effect, and the instruction
+re-executes once after mret. An acknowledged debug halt holds DONE and its
+result stable with no retirement, then release produces the exact quotient
+and matching remainder. A first-touch S-mode load's late D-TLB miss kills
+its independent younger divide; replay restarts it and the quotient and
+remainder retire exactly once. These are CPU/control tests over ideal
+memory, not Linux or physical-board evidence.
 
 The fixture also composes the actual `n2l_cpu` with combinational instruction
 RAM and a registered data response. It uses documented ready/response and
@@ -3334,7 +3355,11 @@ The fixture's retiring start/stop marker stores delimit render initialization
 and arithmetic; startup/prologue before the first marker and digest calculation
 after the second are excluded. Hardware counters record cycles, retired
 instructions, each dynamic M opcode, and multiply/divide request wait cycles.
-The test asserts two wait cycles per multiply and 33 per divide/remainder.
+The test asserts two wait cycles per multiply. For operand-dependent
+division it checks the valid latency range and a strict reduction against
+the prior 33-wait-cycle cost on this fixed workload; direct arithmetic DV
+owns exact per-operand latency. The independent pixel digest and instruction
+counts remain architectural oracles.
 Reports `programs.json` and `donut-cpu.json` include source/binary hashes,
 compiler command/version, output digest, operation counts, IPC and simulation
 wall time. These are whole-core results with ideal memory, not Linux IPC,
@@ -3558,9 +3583,9 @@ substitutes for that evidence.
 | Four pending store misses | `n2l_four_store_misses`, CPU-facing D adapter | Withhold responses for 512 clocks, admit and retire four distinct stores within 16 admission clocks each. Before the first fill, require a warm unrelated hit, covered byte/halfword/word reads and a same-line byte store at quota. A fifth-line demand must stall then return its own data as older stores progress. In a second phase, a fifth distinct store must hold Q105 until an older fill installs, then resume. Check exact physical fill addresses/counts and all stored words; bound the complete test to 4,000 cycles. `STORE_CONCURRENCY` identifies serialization. |
 | Dirty replacement and randomized bytes | `n2l_dirty_store_pressure`, CPU-facing D adapter | Fill four dirty ways, withhold writeback credit, accept four same-set store misses and return their fills. Require no writeback or premature drain during 80 held cycles; buffered load remains usable. Release credit, require four dirty replacements, evict/reload all eight lines and check every byte. Then run 128 seeded masked operations without per-operation drain, with 1–9 cycle memory delays, comparing loads and final full-line contents to independent architectural bytes. Evidence includes seed, complete random stimulus and public transactions. |
 | Fill installation progress | `n2l_tq_forwarding_contract`, public cache/TQ | Offer a warm store every cycle across a cold fill return. Require observable backpressure and exactly one fill write within six cycles of return (three eligible competing lookups plus pipeline latency), then independently read both lines. Also return four old fills with installation credit withheld, release credit and continuously offer new cold misses to other sets for 64 cycles; every old set must install before the bound, with final data checked. This detects both core-priority and low-entry-reuse starvation. |
-| Early byte coverage | `n2l_tq_forward_byte`, cache/TQ | Store lane 1, load only lane 1, require one response within eight clocks while fill latency is 80. |
-| Early halfword coverage | `n2l_tq_forward_halfword`, cache/TQ | Store/load lanes 2–3; other word bytes remain unknown. |
-| Early word coverage | `n2l_tq_forward_word`, cache/TQ | Store/load all four word lanes, without waiting for other line words. |
+| Early byte coverage | `n2l_tq_forwarding_contract`, cache/TQ slow-fill matrix | Store lane 1, load only lane 1, require one response within eight clocks while fill latency is 80. |
+| Early halfword coverage | Same keeper, mask 12 | Store/load lanes 2–3; other word bytes remain unknown. |
+| Early word coverage | Same keeper, mask 15 | Store/load all four word lanes, without waiting for other line words. |
 | Entry survives early load | All three TQ targets | Drain original fill, require no duplicate response, then read full installed word/line against independent byte memory. |
 | Coverage and response ownership | `n2l_tq_forwarding_contract`, cache/TQ | All four word offsets with byte, aligned halfword and word masks; incomplete-coverage negatives; overlapping older stores; sequential early loads; younger-store snapshot isolation; verified Q2 overlap with fill arrival, fill-ready state and installation's data write. Require one fill and no duplicate response after drain; force early-answered dirty lines through eviction and full-line reload. |
 | Load mask and extraction | `n2l_load_byte_mask`, production bus | All legal byte/halfword/word offsets, signed and unsigned extraction, positioned read mask, held response metadata and no read obligation for stores. |
@@ -3938,3 +3963,9 @@ sticky-store/terminal path, no queued G execution and no framing error remain
 strict. The original five-clock stimulus can fail to cause OE when fetch service
 is faster; absence of OE establishes no after-OE behavior. Original five-clock
 and corrected four-clock receipts are distinct inputs, never equivalence evidence.
+
+The [bounded #392 audit](../perf/studies/392.md) maps the retired individual
+forwarding and phase declarations to their keepers. The former byte/half/word
+forwarding witness keeps its 80-cycle fill and at-most-eight ticks after send,
+all data/address/lifetime checks and final readback. The 8-way geometry,
+four-store concurrency and forwarded-hold cases remain distinct consumers.

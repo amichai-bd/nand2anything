@@ -201,3 +201,19 @@ capacity with the retained probe is rejected. A maximum observed bin never
 selects capacity; input without the probe may only report unknown capacity.
 Reparsing retained native evidence writes a separately pinned derived summary,
 leaving original run/build identity and raw artifact hashes untouched.
+
+## Qualified evidence and bounded consolidation
+
+`test_perf_evidence_reuse.py` builds real temporary Git histories and changes
+actual dependency/input/executable bytes. It covers outside-closure doc/test
+follow-ups, transitive includes and the cross-project encoder, driver/report
+and registry changes, new package initializers, missing/unsupported dependencies,
+forged current-source hashes, unknown receipt/record versions, strict legacy
+records, exact input bytes, seed/work identity, stale executable/tool stamps,
+new transitive imports/initializer imports, both A/B source receipts,
+unsupported runtime hooks and seed overrides, qualified re-summarization refusal,
+and a representative largest four-identity record within its versioned bound.
+External compiler installation is substituted only in the byte-level stamp
+unit test; behavioral mutation coverage belongs to the
+[#392 keeper/challenge ledger](studies/392.md). The unchanged full Fast tier is
+still measured on the final source; no short-window confidence claim is added.
