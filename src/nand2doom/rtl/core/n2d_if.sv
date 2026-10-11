@@ -59,7 +59,7 @@ module n2d_if #(
     // Return-address stack entries: 0 (disabled) or a power of two >= 2
     parameter int RAS_DEPTH = n2d_core_pkg::RAS_DEPTH_DEFAULT,
     // Fetch branch target buffer entries: 0 (disabled) or a power of two
-    // from 2 to 256 (one M9K of 36-bit entries)
+    // from 2 to 2048 (36-bit entries; 256 per M9K)
     parameter int BTB_ENTRIES = n2d_core_pkg::BTB_ENTRIES_DEFAULT
 ) (
     input  logic                      clk_i,
@@ -463,6 +463,6 @@ module n2d_if #(
     `N2A_ASSERT_PARAM(g_invalid_ras_depth, (RAS_DEPTH == 0) || ((RAS_DEPTH >= 2) &&
         ((RAS_DEPTH & (RAS_DEPTH - 1)) == 0)), "RAS_DEPTH must be 0 or a power of two >= 2")
     `N2A_ASSERT_PARAM(g_invalid_btb_entries, (BTB_ENTRIES == 0) || ((BTB_ENTRIES >= 2) &&
-        (BTB_ENTRIES <= 256) && ((BTB_ENTRIES & (BTB_ENTRIES - 1)) == 0)),
-        "BTB_ENTRIES must be 0 or a power of two from 2 to 256")
+        (BTB_ENTRIES <= 2048) && ((BTB_ENTRIES & (BTB_ENTRIES - 1)) == 0)),
+        "BTB_ENTRIES must be 0 or a power of two from 2 to 2048")
 endmodule

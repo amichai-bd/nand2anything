@@ -31,8 +31,8 @@ package n2d_core_pkg;
     // "Fetch branch target buffer"); n2d_rv32im_core parameters default to
     // these, and 0 removes either predictor.
     localparam int RAS_DEPTH_DEFAULT = 8;
-    localparam int BTB_ENTRIES_DEFAULT = 256;
-    // Fetch BTB entry: one 36-bit word of one M9K. The partial tag is the PC
+    localparam int BTB_ENTRIES_DEFAULT = 1024;
+    // Fetch BTB entry: one 36-bit word (256 per M9K). The partial tag is the PC
     // bits above the index; the target is a word address in the 64 MiB
     // SDRAM, where all code lives. Q101H and Q102H verify every prediction,
     // so an alias or a stale entry costs a refetch, never correctness.

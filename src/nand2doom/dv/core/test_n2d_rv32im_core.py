@@ -13,7 +13,7 @@ from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge, Timer
 
 from .observation import read_observation
 from .c_signature import compile_c_program, compile_signature_program
-from .core_runner import PortTiming, RunResult, run_program, word as _word
+from .core_runner import PortTiming, RunResult, btb_entries, run_program, word as _word
 from . import pipeline_cases
 from .rv32im_model import (
     MASK32,
@@ -575,19 +575,26 @@ async def _check_pmon_pipeline_events(dut) -> None:
     assert reads[14] >= 6, reads
 
 
-async def _count_events(dut, body: list[int], events: tuple[int, int, int, int],
-                       latency: int) -> tuple[int, ...]:
+async def _count_run(dut, body: list[int], events: tuple[int, int, int, int],
+                     latency: int = 1, **kwargs) -> tuple[tuple[int, ...], RunResult]:
     """Run ``body`` behind selector writes for four events (the same number
     of instructions for every selection, so the timing is identical) and
-    return the four counter reads (x11..x14) the body ends with."""
+    return the four counter reads (x11..x14) the body ends with, and the run."""
     csrrw = 1
     words: list[int] = []
     for index, event in enumerate(events):
         words += load_immediate(1, event) + [encode_csr(0x323 + index, 1, csrrw, 0)]
     result = await _run(dut, words + body, stop_cause=3, max_cycles=600,
-                        instruction_latency=latency)
+                        instruction_latency=latency, **kwargs)
     reads = {item.rd_address: item.rd_write_data for item in result.observations if item.rd_write}
-    return reads[11], reads[12], reads[13], reads[14]
+    return (reads[11], reads[12], reads[13], reads[14]), result
+
+
+async def _count_events(dut, body: list[int], events: tuple[int, int, int, int],
+                       latency: int) -> tuple[int, ...]:
+    """Counter reads of :func:`_count_run`."""
+    reads, _ = await _count_run(dut, body, events, latency)
+    return reads
 
 
 def _read_counters() -> list[int]:
@@ -701,17 +708,29 @@ async def _check_pmon_counter_btb_events(dut) -> None:
 async def _check_pmon_stale_btb_events(dut) -> None:
     """Fetch-BTB entries that do not match their word. A branch at B is
     trained by three calls (JAL x9, so the stack is untouched; its return
-    JALR changes target every call and mispredicts). Words 256, 512 and
-    768 KiB above B share its index and partial tag: a non-transfer, a
+    JALR changes target every call and mispredicts). One, two and three
+    alias spans above B (256, 512 and 768 KiB at 256 entries) share its
+    index and partial tag: a non-transfer, a
     never-taken branch with another target and a JAL with another target.
     Each is predicted at fetch and rejected in Q101H (FETCH_PREDICT_STALE,
     one refill clock), retiring only the architectural path; a rejected
     entry trains as a miss, so the never-taken alias leaves B's entry
-    intact and a fourth call to B is still predicted at fetch."""
+    intact and a fourth call to B is still predicted at fetch.
+
+    The JAL hops reach only 1 MiB, so this exact-count program needs three
+    alias spans within it: up to 256 entries (the n2d_rv32im_core_btb256
+    target). Larger tables check stale rejection in the alias class of
+    :func:`_check_btb_index_tag_boundaries`."""
     nop = encode_i(0, 0, 0, 0)
     selectors = 4 * 2  # four load_immediate + csrrw pairs precede the body
     main, second, b_word, report = selectors, 0x30, 0x40, 0x50
-    aliases = [b_word + k * 0x10000 for k in (1, 2, 3)]
+    entries = btb_entries(dut)
+    if entries > 256:
+        cocotb.log.info("stale_btb: BTB_ENTRIES=%d alias span beyond JAL reach; "
+                        "covered by the index/tag alias class", entries)
+        return
+    span = pipeline_cases.btb_alias_span(entries) // 4
+    aliases = [b_word + k * span for k in (1, 2, 3)]
     layout: dict[int, list[int]] = {
         main: [encode_j(4 * (b_word - main), 9),            # three calls to B
                encode_j(4 * (b_word - main - 1), 9),
@@ -820,6 +839,124 @@ async def _check_pmon_btb_events(dut) -> None:
     })
 
 
+# Fetch-BTB capacity checks (core/DV.md "Fetch BTB capacity"). Events:
+# FETCH_PREDICT_TAKEN 92, FETCH_PREDICT_STALE 93, BRANCH_PREDICT_TAKEN 78,
+# BRANCH_MISPREDICT 79.
+_BTB_SITE_EVENTS = (92, 93, 78, 79)
+_BTB_SELECTOR_WORDS = 4 * 2  # four load_immediate + csrrw pairs precede the body
+
+
+def _btb_site_program(calls: list[int], sites: list[int]) -> list[int]:
+    """Body (after the selectors) calling each address in ``calls`` with
+    JALR ra and reading the counters. Each site is an always-taken forward
+    branch (BEQ x0, x0, +8; not statically predicted), a skipped poison
+    word and a return predicted from the stack."""
+    poison = encode_s(0x5FC, 1, 0, 2)
+    main: list[int] = []
+    for address in calls:
+        load = load_immediate(5, address)
+        main += load + [encode_i(0, 0, 0, 0)] * (2 - len(load))
+        main.append(encode_i(0, 5, 0, 1, 0x67))      # jalr ra, 0(x5)
+    main += _read_counters()
+    end = max(sites) + 12
+    assert 4 * (_BTB_SELECTOR_WORDS + len(main)) <= min(sites)
+    body = main + [encode_i(0, 0, 0, 0)] * ((end - 4 * _BTB_SELECTOR_WORDS) // 4 - len(main))
+    for site in sites:
+        index = site // 4 - _BTB_SELECTOR_WORDS
+        body[index: index + 3] = [encode_b(8, 0, 0, 0), poison, pipeline_cases.RET]
+    return body
+
+
+async def _btb_pair_counts(dut, first: int, distance: int) -> tuple[int, ...]:
+    """Train a site twice, run a second site ``distance`` bytes above it,
+    then the first again; return the four event counts."""
+    second = first + distance
+    body = _btb_site_program([first, first, second, first], [first, second])
+    reads, result = await _count_run(dut, body, _BTB_SITE_EVENTS)
+    assert _word(result.memory, 0x5FC) == 0, "speculative poison store retired"
+    return reads
+
+
+async def _check_btb_index_tag_boundaries(dut) -> None:
+    """Index and partial-tag width at the core's BTB size N: a second site
+    at the top index bit (2N bytes) or with an alias span added (1024N + 2N)
+    has its own entry, like an adjacent site; one at the lowest or highest
+    tag bit (4N, 512N, 1024N + 4N) evicts the first site's entries; one a
+    full alias span above (1024N) shares their index and tag, so its fetch
+    predictions are rejected (stale) and it retrains the first site's
+    entry. Relative to separate entries, an eviction costs the first site's
+    final fetch predictions (branch and return: 92 -2) and makes its branch
+    a mispredict (78 -1, 79 +1); an alias predicts the second site's return
+    at fetch (92 +1) and rejects two fetch predictions (93 +2), the first
+    site's final branch mispredicting (92 -1, 78 -1, 79 +1). With no fetch
+    BTB (N = 0) every placement behaves alike and nothing is predicted at
+    fetch."""
+    entries = btb_entries(dut)
+    unit = entries or 256  # no fetch BTB: place the sites as 256 entries would
+    assert unit >= 64, "sites must clear the calling code"
+    first = 4 * unit
+    span = pipeline_cases.btb_alias_span(unit)
+    separate = await _btb_pair_counts(dut, first, 16)
+    cases = {
+        "top index bit": (2 * unit, "separate"),
+        "alias span + top index bit": (span + 2 * unit, "separate"),
+        "lowest tag bit": (4 * unit, "conflict"),
+        "highest tag bit": (span // 2, "conflict"),
+        "alias span + lowest tag bit": (span + 4 * unit, "conflict"),
+        "alias span": (span, "alias"),
+    }
+    if entries == 0:
+        expected = {"separate": separate, "conflict": separate, "alias": separate}
+        assert separate[:2] == (0, 0), separate
+    else:
+        expected = {
+            "separate": separate,
+            "conflict": (separate[0] - 2, separate[1], separate[2] - 1, separate[3] + 1),
+            "alias": (separate[0], separate[1] + 2, separate[2] - 1, separate[3] + 1),
+        }
+    for name, (distance, kind) in cases.items():
+        counts = await _btb_pair_counts(dut, first, distance)
+        cocotb.log.info("BTB_ENTRIES=%d %s (+0x%x): %s %s", entries, name, distance, kind, counts)
+        assert counts == expected[kind], (entries, name, hex(distance), kind, counts, expected[kind])
+
+
+async def _check_btb_reset_sweep(dut) -> None:
+    """The reset sweep clears the whole table and no lookup hits before it
+    ends (core/MAS.md "Reset sweep"). Sites at index N - 1 and index 0 are
+    trained (their second calls predicted at fetch); after a reset and the
+    N-clock sweep the same program sees cold entries again. A loop at the
+    top indices is predicted at fetch after the sweep; run again from reset
+    with no settle clocks, it finishes inside the sweep, before its trained
+    entries are cleared, and is never predicted at fetch."""
+    entries = btb_entries(dut)
+    if entries == 0:
+        return
+    top = 4 * entries + 4 * (entries - 1)         # index N - 1
+    bottom = 4 * entries * 3                      # index 0
+    body = _btb_site_program([top, top, bottom, bottom], [top, bottom])
+    cold, _ = await _count_run(dut, body, _BTB_SITE_EVENTS)
+    assert cold[0] >= 2, ("sites not trained", cold)
+    again, _ = await _count_run(dut, body, _BTB_SITE_EVENTS)
+    assert again == cold, ("entries survived the reset sweep", entries, cold, again)
+
+    # The loop sits at indices N - 3 .. N - 1, which the sweep clears last,
+    # so the trained entries of the swept run are still in the table while
+    # the run that starts at reset executes it.
+    start = entries - 3 - _BTB_SELECTOR_WORDS
+    loop = [encode_j(4 * start, 0)] + [encode_i(0, 0, 0, 0)] * (start - 1) + [
+        encode_i(8, 0, 0, 2),                 # x2 = 8
+        encode_i(-1, 2, 0, 2),                # loop: x2 -= 1
+        encode_b(-4, 0, 2, 1),                # bne x2, x0, loop
+    ] + _read_counters()
+    swept, _ = await _count_run(dut, loop, _BTB_SITE_EVENTS)
+    assert swept[0] > 0, swept
+    during, result = await _count_run(dut, loop, _BTB_SITE_EVENTS, settle_cycles=0)
+    if result.cycles < entries:
+        assert during[:2] == (0, 0), ("lookup hit during the reset sweep", entries, during)
+    cocotb.log.info("BTB_ENTRIES=%d sweep: cold %s again %s; loop swept %s, during %s (%d clocks)",
+                    entries, cold, again, swept, during, result.cycles)
+
+
 def _configure_window(elf_path: Path) -> tuple[int, int]:
     """Fetch range of pmon_configure_under_test before its inhibit restore."""
     objdump = shutil.which(os.environ.get("N2D_RISCV_OBJDUMP", "riscv64-unknown-elf-objdump"))
@@ -884,7 +1021,7 @@ async def _check_variable_latency_halt_drain(dut) -> None:
     assert any(item.pc == 8 and item.rd_write_data == 1 for item in result.observations)
 
 
-@cocotb.test(timeout_time=20, timeout_unit="ms")
+@cocotb.test(timeout_time=100, timeout_unit="ms")
 async def rv32im_architecture_contract(dut) -> None:
     assert int(os.environ["DV_CLOCK_HZ"]) == CLOCK_HZ
     seed = int(os.environ["DV_SEED"])
@@ -926,11 +1063,34 @@ async def rv32im_architecture_contract(dut) -> None:
     await pipeline_cases.check_static_prediction(dut, rng)
     await pipeline_cases.check_return_prediction(dut, rng)
     await pipeline_cases.check_btb_aliasing(dut, rng)
+    await _check_btb_index_tag_boundaries(dut)
+    await _check_btb_reset_sweep(dut)
     await pipeline_cases.check_halt_sweep(dut, rng, stride=1)
     await pipeline_cases.check_reset_pc(dut, rng)
     await pipeline_cases.check_random_streams(dut, seed, 12)
     await _report_ipc(dut)
     cocotb.log.info("RV32IM architectural regression PASS core=%s seed=%d", dut._name, seed)
+
+
+@cocotb.test(timeout_time=60, timeout_unit="ms")
+async def btb_capacity_contract(dut) -> None:
+    """Fetch-BTB size boundaries for one BTB_ENTRIES configuration: index
+    and partial-tag boundaries, the alias span, the reset sweep, and the
+    size-scaled alias recovery and halt sweep under random port timing."""
+    assert int(os.environ["DV_CLOCK_HZ"]) == CLOCK_HZ
+    seed = int(os.environ["DV_SEED"])
+    entries = btb_entries(dut)
+    cocotb.log.info("fetch BTB capacity contract BTB_ENTRIES=%d seed=%d", entries, seed)
+    cocotb.start_soon(Clock(dut.clk_i, CLOCK_PERIOD_NS, unit="ns").start())
+    rng = random.Random(seed)
+    await _check_btb_index_tag_boundaries(dut)
+    await _check_btb_reset_sweep(dut)
+    await pipeline_cases.check_btb_aliasing(dut, rng)
+    await pipeline_cases.check_static_prediction(dut, rng)
+    await pipeline_cases.check_return_prediction(dut, rng)
+    await pipeline_cases.check_halt_sweep(dut, rng, stride=1)
+    await pipeline_cases.check_random_streams(dut, seed, 4)
+    cocotb.log.info("fetch BTB capacity contract PASS BTB_ENTRIES=%d seed=%d", entries, seed)
 
 
 async def _report_ipc(dut) -> None:
