@@ -11,19 +11,17 @@ module n2a_ps2_rx #(
   output logic [7:0] byte_o,
   output logic parity_error_o, frame_error_o, timeout_o, activity_o
 );
+  import n2a_types_pkg::*;
+
   localparam longint unsigned TIMEOUT_CYCLES =
       (64'(CLOCK_HZ) * 64'(TIMEOUT_US) + 64'd999999) / 64'd1000000;
   localparam int unsigned TW = (TIMEOUT_CYCLES < 2) ? 1 : $clog2(TIMEOUT_CYCLES);
   logic clock_sync, data_sync, falling;
-  typedef struct packed {
-    logic previous, active;
-    logic [3:0] index;
-    logic [7:0] data;
-    logic parity;
-    logic [TW-1:0] elapsed;
-  } state_t;
-  state_t q, d;
-  localparam state_t RESET = '{previous:1'b1, default:'0};
+  // Frame state is one packaged record; the timeout counter's width follows
+  // the parameters, so it is a register of its own beside it.
+  ps2_rx_state_t q, d;
+  logic [TW-1:0] elapsed_q, elapsed_d;
+  localparam ps2_rx_state_t RESET = '{previous:1'b1, default:'0};
   n2a_cdc_bit_sync #(.RESET_VALUE(1'b1)) u_clock (
     .clk_i(clk_i), .reset_i(reset_i), .async_i(ps2_clk_i), .sync_o(clock_sync));
   n2a_cdc_bit_sync #(.RESET_VALUE(1'b1)) u_data (
@@ -39,17 +37,18 @@ module n2a_ps2_rx #(
   assign frame_error_o = activity_o &&
       ((q.active && q.index == 4'd9 && !data_sync) || (!q.active && data_sync));
   assign timeout_o = enable_i && !abort_i && !reset_i && q.active &&
-      !falling && q.elapsed == TW'(TIMEOUT_CYCLES - 1);
+      !falling && elapsed_q == TW'(TIMEOUT_CYCLES - 1);
   always_comb begin
     d = q;
+    elapsed_d = elapsed_q;
     d.previous = clock_sync;
     if (!enable_i || abort_i) begin
       d.active = 1'b0;
       d.index = '0;
-      d.elapsed = '0;
+      elapsed_d = '0;
     end else if (q.active) begin
       if (falling) begin
-        d.elapsed = '0;
+        elapsed_d = '0;
         if (q.index < 4'd8) begin
           d.data[q.index[2:0]] = data_sync;
           d.index = q.index + 1'b1;
@@ -63,13 +62,14 @@ module n2a_ps2_rx #(
       end else if (timeout_o) begin
         d.active = 1'b0;
         d.index = '0;
-        d.elapsed = '0;
-      end else d.elapsed = q.elapsed + 1'b1;
+        elapsed_d = '0;
+      end else elapsed_d = elapsed_q + 1'b1;
     end else if (falling && !data_sync) begin
       d.active = 1'b1;
       d.index = '0;
-      d.elapsed = '0;
+      elapsed_d = '0;
     end
   end
   `N2A_DFF_ARST_VAL(q, d, clk_i, reset_i, RESET)
+  `N2A_DFF_ARST_VAL(elapsed_q, elapsed_d, clk_i, reset_i, '0)
 endmodule

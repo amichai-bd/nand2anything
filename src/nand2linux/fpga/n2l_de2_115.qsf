@@ -45,6 +45,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_rom_i
 # Backend-neutral common blocks of the PS/2 keyboard window: the
 # two-flop synchroniser and the receive-only PS/2 receiver
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_cdc_bit_sync.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_types_pkg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_ps2_rx.sv
 
 # The core

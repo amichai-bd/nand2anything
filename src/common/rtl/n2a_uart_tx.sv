@@ -15,39 +15,29 @@ module n2a_uart_tx #(
     output logic       busy_o,
     output logic       tx_o
 );
+    import n2a_types_pkg::*;
+
     localparam int unsigned COUNTER_WIDTH = $clog2(CLKS_PER_BIT + 1);
     localparam int unsigned ACC_WIDTH = (FRAC_DEN < 2) ? 1 : $clog2(2 * FRAC_DEN);
     localparam logic [COUNTER_WIDTH-1:0] BIT_CLOCK_LAST =
         COUNTER_WIDTH'(CLKS_PER_BIT - 1);
 
-    typedef enum logic [1:0] {
-        IDLE,
-        START,
-        DATA,
-        STOP
-    } state_t;
-
-    // Protocol state: one struct register, one owner.
-    typedef struct packed {
-        state_t                   state;
-        logic [COUNTER_WIDTH-1:0] bit_clock;
-        logic [2:0]               bit_index;
-        logic [7:0]               shift;
-        logic [ACC_WIDTH-1:0]     frac_acc;
-        logic                     extra;
-    } protocol_t;
-
-    localparam protocol_t PROTOCOL_RESET = '{
-        state: IDLE,
-        bit_clock: '0,
+    // Protocol state: one packaged struct register, one owner. The bit clock
+    // and fractional remainder widths follow the parameters, so each is a
+    // register of its own beside it with the same reset value.
+    localparam uart_protocol_t PROTOCOL_RESET = '{
+        state: UART_IDLE,
         bit_index: '0,
         shift: '0,
-        frac_acc: '0,
         extra: 1'b0
     };
 
-    protocol_t protocol_q;
-    protocol_t protocol_d;
+    uart_protocol_t protocol_q;
+    uart_protocol_t protocol_d;
+    logic [COUNTER_WIDTH-1:0] bit_clock_q;
+    logic [COUNTER_WIDTH-1:0] bit_clock_d;
+    logic [ACC_WIDTH-1:0] frac_acc_q;
+    logic [ACC_WIDTH-1:0] frac_acc_d;
     logic bit_done;
     logic [ACC_WIDTH:0] frac_sum;
 
@@ -56,18 +46,18 @@ module n2a_uart_tx #(
     `N2A_ASSERT_PARAM(g_invalid_fraction, (FRAC_DEN >= 1) && (FRAC_NUM < FRAC_DEN),
         "n2a_uart_tx FRAC_NUM must be below FRAC_DEN")
 
-    assign bit_done = (protocol_q.bit_clock ==
+    assign bit_done = (bit_clock_q ==
                        (BIT_CLOCK_LAST + COUNTER_WIDTH'(protocol_q.extra)));
-    assign frac_sum = (ACC_WIDTH+1)'(protocol_q.frac_acc) + (ACC_WIDTH+1)'(FRAC_NUM);
+    assign frac_sum = (ACC_WIDTH+1)'(frac_acc_q) + (ACC_WIDTH+1)'(FRAC_NUM);
 
     always_comb begin
-        byte_ready_o = (protocol_q.state == IDLE);
-        busy_o = (protocol_q.state != IDLE);
+        byte_ready_o = (protocol_q.state == UART_IDLE);
+        busy_o = (protocol_q.state != UART_IDLE);
 
         unique case (protocol_q.state)
-            START:   tx_o = 1'b0;
-            DATA:    tx_o = protocol_q.shift[protocol_q.bit_index];
-            default: tx_o = 1'b1;
+            UART_START: tx_o = 1'b0;
+            UART_DATA:  tx_o = protocol_q.shift[protocol_q.bit_index];
+            default:    tx_o = 1'b1;
         endcase
     end
 
@@ -75,58 +65,60 @@ module n2a_uart_tx #(
     // for CLKS_PER_BIT cycles.
     always_comb begin
         protocol_d = protocol_q;
+        bit_clock_d = bit_clock_q;
+        frac_acc_d = frac_acc_q;
 
         unique case (protocol_q.state)
-            IDLE: begin
-                protocol_d.bit_clock = '0;
+            UART_IDLE: begin
+                bit_clock_d = '0;
                 protocol_d.bit_index = '0;
                 // The start bit is never stretched; its share seeds the remainder.
-                protocol_d.frac_acc = ACC_WIDTH'(FRAC_NUM);
+                frac_acc_d = ACC_WIDTH'(FRAC_NUM);
                 protocol_d.extra = 1'b0;
                 if (byte_valid_i) begin
                     protocol_d.shift = byte_i;
-                    protocol_d.state = START;
+                    protocol_d.state = UART_START;
                 end
             end
-            START: begin
+            UART_START: begin
                 if (bit_done) begin
-                    protocol_d.bit_clock = '0;
+                    bit_clock_d = '0;
                     protocol_d.extra = (frac_sum >= (ACC_WIDTH+1)'(FRAC_DEN));
-                    protocol_d.frac_acc = protocol_d.extra ?
+                    frac_acc_d = protocol_d.extra ?
                         ACC_WIDTH'(frac_sum - (ACC_WIDTH+1)'(FRAC_DEN)) : ACC_WIDTH'(frac_sum);
-                    protocol_d.state = DATA;
+                    protocol_d.state = UART_DATA;
                 end else begin
-                    protocol_d.bit_clock = protocol_q.bit_clock + 1'b1;
+                    bit_clock_d = bit_clock_q + 1'b1;
                 end
             end
-            DATA: begin
+            UART_DATA: begin
                 if (bit_done) begin
-                    protocol_d.bit_clock = '0;
+                    bit_clock_d = '0;
                     protocol_d.extra = (frac_sum >= (ACC_WIDTH+1)'(FRAC_DEN));
-                    protocol_d.frac_acc = protocol_d.extra ?
+                    frac_acc_d = protocol_d.extra ?
                         ACC_WIDTH'(frac_sum - (ACC_WIDTH+1)'(FRAC_DEN)) : ACC_WIDTH'(frac_sum);
                     if (protocol_q.bit_index == 3'd7) begin
-                        protocol_d.state = STOP;
+                        protocol_d.state = UART_STOP;
                     end else begin
                         protocol_d.bit_index = protocol_q.bit_index + 1'b1;
                     end
                 end else begin
-                    protocol_d.bit_clock = protocol_q.bit_clock + 1'b1;
+                    bit_clock_d = bit_clock_q + 1'b1;
                 end
             end
-            STOP: begin
+            UART_STOP: begin
                 if (bit_done) begin
-                    protocol_d.bit_clock = '0;
-                    protocol_d.state = IDLE;
+                    bit_clock_d = '0;
+                    protocol_d.state = UART_IDLE;
                 end else begin
-                    protocol_d.bit_clock = protocol_q.bit_clock + 1'b1;
+                    bit_clock_d = bit_clock_q + 1'b1;
                 end
             end
             default: begin
-                protocol_d.state = IDLE;
-                protocol_d.bit_clock = '0;
+                protocol_d.state = UART_IDLE;
+                bit_clock_d = '0;
                 protocol_d.bit_index = '0;
-                protocol_d.frac_acc = '0;
+                frac_acc_d = '0;
                 protocol_d.extra = 1'b0;
             end
         endcase
@@ -134,6 +126,8 @@ module n2a_uart_tx #(
 
     // Asynchronous reset per the UART HAS.
     `N2A_DFF_ARST_VAL(protocol_q, protocol_d, clk_i, reset_i, PROTOCOL_RESET)
+    `N2A_DFF_ARST_VAL(bit_clock_q, bit_clock_d, clk_i, reset_i, '0)
+    `N2A_DFF_ARST_VAL(frac_acc_q, frac_acc_d, clk_i, reset_i, '0)
 
     `N2A_ASSERT_CLOCKED_ARST_FATAL(clk_i, reset_i, !$isunknown(byte_valid_i),
         "n2a_uart_tx byte_valid_i is unknown")

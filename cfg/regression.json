@@ -1264,7 +1264,7 @@
       }
     },
     "registry:common_uart_byte_phy:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:common_uart_byte_phy:test",
         "run_id": "2c0415d56dcf49f5a498d58074ae10e3",
@@ -1641,7 +1641,7 @@
       }
     },
     "registry:n2a_ps2_rx_contract_12m5:test": {
-      "level": "level2",
+      "level": null,
       "measurement": {
         "entry": "registry:n2a_ps2_rx_contract_12m5:test",
         "run_id": "c08bde1a005b4910b86ab15b164688c6",
@@ -1654,7 +1654,7 @@
       }
     },
     "registry:n2a_ps2_rx_contract:test": {
-      "level": "level2",
+      "level": null,
       "measurement": {
         "entry": "registry:n2a_ps2_rx_contract:test",
         "run_id": "dede11ea8b124f4194d70567b913613d",
@@ -4131,7 +4131,7 @@
         "registry.json"
       ],
       "tools": {},
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_tetris:test",
         "run_id": "a49dea648ad448d885ff221c81f5c3c0",
@@ -4183,7 +4183,7 @@
       }
     },
     "registry:n2a_jtag_keyboard_contract:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2a_jtag_keyboard_contract:test",
         "run_id": "0daf25c8c1884120b96d5963a7fa2cb8",
@@ -4196,7 +4196,7 @@
       }
     },
     "registry:hack_jtag_keys:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_jtag_keys:test",
         "run_id": "3110b8cde5bb4cf78c415cfb7851f5d0",
@@ -4222,7 +4222,7 @@
       }
     },
     "registry:hack_system_smoke:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_system_smoke:test",
         "run_id": "933091dc11804e16be82e28ed93e64e3",
@@ -4248,7 +4248,7 @@
       }
     },
     "registry:hack_ps2_keys:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_ps2_keys:test",
         "run_id": "a043dd9737cd47d2874307b51cb6d62b",
@@ -4261,7 +4261,7 @@
       }
     },
     "registry:hack_uart_mmio:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_uart_mmio:test",
         "run_id": "506c5162456f42bca7664c14a15a6691",
@@ -4287,7 +4287,7 @@
       }
     },
     "registry:hack_uart_bridge:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_uart_bridge:test",
         "run_id": "fba309ad0cc4491abd0d6ecb7a71af46",
@@ -4370,7 +4370,7 @@
         "software/program.gb",
         "software/symbols.json"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system:test",
         "run_id": "549496b576614b83bbe704f1ec163de6",
@@ -4506,7 +4506,7 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system_background:test",
         "run_id": "fcb08f5fb00f4a5f91f87fbd20a52450",
@@ -4714,7 +4714,7 @@
         "software/program.gb",
         "software/cartridge.gb"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system_mbc1:test",
         "run_id": "aca241e4075c4327950da06e93f8fc51",
@@ -4811,7 +4811,7 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system_objects:test",
         "run_id": "17b54e36ed59479d9acad3e5a5d7cbc0",
@@ -4895,7 +4895,7 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system_vga:test",
         "run_id": "b1c20efd34b94593a584338cceef20f6",
@@ -4927,7 +4927,7 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system_snapshot:test",
         "run_id": "e0182954f7bf477abc934d269fcce1eb",
@@ -5025,7 +5025,7 @@
       }
     },
     "registry:n2l_ps2_bus_contract:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2l_ps2_bus_contract:test",
         "run_id": "dc554c16ee8a4b95af0936149c459156",
@@ -5038,7 +5038,7 @@
       }
     },
     "registry:n2l_ps2_contract:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2l_ps2_contract:test",
         "run_id": "d04009bd1400419589c30b0d5e6929b2",
@@ -5136,7 +5136,7 @@
         "software/program.gb",
         "software/cartridge.gb"
       ],
-      "level": "level2",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system_sdram:test",
         "run_id": "6820e4a2498a45d580c9cb2ce3bbf134",
@@ -5224,7 +5224,7 @@
         "recipe_sha256": "16dbe5375cd94e2bc4851b05a8146d4b479d86e982fa381d2f8edea7718d875f",
         "revision": "8cde5814e4126a8f0be931bf9c3888fe563e586b"
       },
-      "level": "level1"
+      "level": null
     },
     "registry:n2m_system_preload:test": {
       "argv": [
@@ -5248,7 +5248,7 @@
         "software/program.gb",
         "software/cartridge.gb"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system_preload:test",
         "run_id": "410c545b03ec48a391db0753ad2e5d8d",
@@ -5282,7 +5282,7 @@
         "software/program.gb",
         "software/cartridge.gb"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system_sdram_preload:test",
         "run_id": "9b55b1df401446f0ae1b2bbc65c6a7cd",
@@ -5314,7 +5314,7 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_de10_lite:test",
         "run_id": "30e8efdca0394f7fbcb68073e4c70d82",
@@ -5462,7 +5462,7 @@
       }
     },
     "registry:n2l_interrupt_take:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2l_interrupt_take:test",
         "run_id": "e6ab3f59f09845f2aa429a4fb4039181",
@@ -5533,7 +5533,7 @@
         "stackdrop/game-result.json",
         "springtrail/game-result.json"
       ],
-      "level": "level2",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system_sw_games:test",
         "run_id": "ebfa6c7fe7cb43d1bcdabe39e79b0418",
@@ -5575,7 +5575,7 @@
       "artifacts": [
         "smoke.json"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system_mooneye:test",
         "run_id": "233489ae67db4f899138ebe929bb5dee",
@@ -5633,7 +5633,7 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_de2_115:test",
         "run_id": "0ac872d63a414460a28703f2f955106d",
@@ -5766,7 +5766,7 @@
       "artifacts": [
         "trace.jsonl"
       ],
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2m_system_ppu_trace:test",
         "run_id": "aca33141f65145d8b27fc94fc9a006b7",

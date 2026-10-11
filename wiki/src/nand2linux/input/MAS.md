@@ -56,8 +56,8 @@ bus's `core_ps2_Q104H`. No `ps2_irq` output port (observable through the PLIC).
 
 Passes `.SOC_CLK_HZ(SOC_CLK_HZ)` (25 000 000: timeout 5000 clocks) and the
 `PS2_CLK`/`PS2_DAT` pins; LEDs unchanged. The QSF lists `n2a_cdc_bit_sync`,
-`n2a_ps2_rx` (backend-neutral, after the memory backends) and `n2l_ps2`
-(before `n2l_soc`) in the registry's order.
+the type-only `n2a_types_pkg`, `n2a_ps2_rx` (backend-neutral, after the memory
+backends) and `n2l_ps2` (before `n2l_soc`) in the registry's order.
 
 ## Deliberate limits
 

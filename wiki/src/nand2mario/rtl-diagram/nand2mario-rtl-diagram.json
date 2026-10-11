@@ -4130,6 +4130,7 @@
      "src/nand2mario/rtl/serial/n2m_serial.sv",
      "src/nand2mario/rtl/audio/n2m_apu.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
@@ -4142,7 +4143,7 @@
     "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing (the SDRAM backing is the other generate branch), UART cartridge loader on the common byte PHY, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store, VGA scanout on the common raster timing and RAM, and the frame snapshot reader the loader reads through).",
     "top": "n2m_system"
    },
-   "identity_sha256": "bb55e7489ce886f152a00e31152701e13b02c7ae4681d51bc287eaac3007dde2",
+   "identity_sha256": "764de0b689035214670eed0af9af477db9adf3da4db6c4d148111dafb8d3648e",
    "instances": [
     {
      "children": [
@@ -4731,7 +4732,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 23,
-     "line": 78,
+     "line": 68,
      "module": "n2a_cdc_bit_sync__Rz1",
      "name": "rx_synchronizer",
      "nets": [
@@ -5458,7 +5459,7 @@
      "0": {
       "h": 100.6,
       "w": 201.21,
-      "x": 2619.74,
+      "x": 2617.94,
       "y": 40.0
      },
      "1": {
@@ -5512,19 +5513,19 @@
      "17": {
       "h": 66.84,
       "w": 133.67,
-      "x": 4819.83,
+      "x": 4816.24,
       "y": 212.6
      },
      "18": {
       "h": 68.93,
       "w": 137.86,
-      "x": 4584.7,
+      "x": 4581.11,
       "y": 212.6
      },
      "19": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4515.43,
+      "x": 4511.84,
       "y": 376.6
      },
      "2": {
@@ -5536,37 +5537,37 @@
      "20": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4667.63,
+      "x": 4664.04,
       "y": 376.6
      },
      "21": {
       "h": 92.0,
       "w": 184.0,
-      "x": 4168.44,
+      "x": 4166.64,
       "y": 212.6
      },
      "22": {
-      "h": 70.36,
-      "w": 140.72,
+      "h": 69.51,
+      "w": 139.02,
       "x": 4033.45,
       "y": 376.6
      },
      "23": {
       "h": 43.43,
       "w": 86.87,
-      "x": 4060.38,
+      "x": 4059.52,
       "y": 543.88
      },
      "24": {
-      "h": 66.53,
-      "w": 133.06,
-      "x": 4354.37,
+      "h": 65.59,
+      "w": 131.17,
+      "x": 4352.67,
       "y": 376.6
      },
      "25": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4202.17,
+      "x": 4200.47,
       "y": 376.6
      },
      "26": {
@@ -5578,7 +5579,7 @@
      "27": {
       "h": 54.23,
       "w": 108.46,
-      "x": 4981.5,
+      "x": 4977.91,
       "y": 212.6
      },
      "28": {
@@ -5590,7 +5591,7 @@
      "29": {
       "h": 78.87,
       "w": 157.74,
-      "x": 5117.96,
+      "x": 5114.37,
       "y": 212.6
      },
      "3": {
@@ -5602,7 +5603,7 @@
      "30": {
       "h": 48.49,
       "w": 96.98,
-      "x": 5303.7,
+      "x": 5300.11,
       "y": 212.6
      },
      "31": {
@@ -6134,7 +6135,7 @@
       6
      ]
     ],
-    "width": 5440.68
+    "width": 5437.09
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -6178,10 +6179,10 @@
     },
     "n2a_uart_rx": {
      "category": "common",
-     "end_line": 171,
+     "end_line": 165,
      "instance_count": 1,
      "line": 7,
-     "loc": 165,
+     "loc": 159,
      "opaque": false,
      "orig_name": "n2a_uart_rx",
      "source": "src/common/rtl/n2a_uart_rx.sv",
@@ -6191,10 +6192,10 @@
     },
     "n2a_uart_tx": {
      "category": "common",
-     "end_line": 143,
+     "end_line": 137,
      "instance_count": 1,
      "line": 5,
-     "loc": 139,
+     "loc": 133,
      "opaque": false,
      "orig_name": "n2a_uart_tx",
      "source": "src/common/rtl/n2a_uart_tx.sv",
@@ -6702,6 +6703,15 @@
    "opaque_modules": [],
    "packages": [
     {
+     "category": "common",
+     "end_line": 60,
+     "line": 6,
+     "loc": 55,
+     "name": "n2a_types_pkg",
+     "source": "src/common/rtl/n2a_types_pkg.sv",
+     "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
+    },
+    {
      "category": "product",
      "end_line": 108,
      "line": 8,
@@ -7062,16 +7072,22 @@
      "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
     },
     {
-     "lines": 171,
-     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "lines": 60,
+     "path": "src/common/rtl/n2a_types_pkg.sv",
      "role": "design",
-     "sha256": "5492e9a1183754af4d11700fabca9b3b62515f66ae402545e736fb557fdc9e36"
+     "sha256": "e497df9e5e7273e2527da5608d4928cd136c913b7f9e8b09c9b1bc04a8a4926a"
     },
     {
-     "lines": 143,
+     "lines": 165,
+     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "role": "design",
+     "sha256": "79790592f860b8d3fe3b0c61d78408b3e32ec546d0ba4b8214e251edc494300e"
+    },
+    {
+     "lines": 137,
      "path": "src/common/rtl/n2a_uart_tx.sv",
      "role": "design",
-     "sha256": "c02f77706557fe950a9722e4279ded0043089f79eede1560c9c4093e2c81e174"
+     "sha256": "818f758743c18415fd360b6597af66ff8b6c1c45cd54cf18a4484592bc028496"
     },
     {
      "lines": 106,
@@ -7139,7 +7155,7 @@
      "n2m_ppu_window",
      "n2m_vga_scanout"
     ],
-    "packages": 11,
+    "packages": 12,
     "unreached_modules": 2
    },
    "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing (the SDRAM backing is the other generate branch), UART cartridge loader on the common byte PHY, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store, VGA scanout on the common raster timing and RAM, and the frame snapshot reader the loader reads through).",
@@ -7218,6 +7234,7 @@
      "src/nand2mario/rtl/serial/n2m_serial.sv",
      "src/nand2mario/rtl/audio/n2m_apu.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
@@ -11063,6 +11080,7 @@
     "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_uart_loader",
     "sources": [
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
@@ -11075,7 +11093,7 @@
     "summary": "UART cartridge loader elaborated alone from the n2m_uart_loader target sources (the fixture in that target is not the top): frame parser, commit and response sequencer over the common UART byte PHYs with the payload buffer on the project dual-port RAM, and the snapshot command path to the display.",
     "top": "n2m_uart_loader"
    },
-   "identity_sha256": "de835dc5e43e5cc7a4c6ca3ca4081dd80167738fd98b38fbbf26e13c35c525ef",
+   "identity_sha256": "f7dab8307b874860173d205f5cadc80e946ba91051f2a110a793ab6c687748fa",
    "instances": [
     {
      "children": [
@@ -11121,7 +11139,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 2,
-     "line": 78,
+     "line": 68,
      "module": "n2a_cdc_bit_sync__Rz1",
      "name": "rx_synchronizer",
      "nets": [
@@ -11179,36 +11197,36 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 429.79,
+    "height": 428.94,
     "nodes": {
      "0": {
       "h": 92.0,
       "w": 184.0,
-      "x": 174.99,
+      "x": 173.19,
       "y": 40.0
      },
      "1": {
-      "h": 70.36,
-      "w": 140.72,
+      "h": 69.51,
+      "w": 139.02,
       "x": 40.0,
       "y": 204.0
      },
      "2": {
       "h": 43.43,
       "w": 86.87,
-      "x": 66.92,
-      "y": 346.36
+      "x": 66.08,
+      "y": 345.51
      },
      "3": {
-      "h": 66.53,
-      "w": 133.06,
-      "x": 360.92,
+      "h": 65.59,
+      "w": 131.17,
+      "x": 359.22,
       "y": 204.0
      },
      "4": {
       "h": 62.1,
       "w": 124.2,
-      "x": 208.72,
+      "x": 207.02,
       "y": 204.0
      }
     },
@@ -11228,12 +11246,12 @@
       "top": 40.0
      },
      "1": {
-      "height": 70.36,
+      "height": 69.51,
       "top": 204.0
      },
      "2": {
       "height": 43.43,
-      "top": 346.36
+      "top": 345.51
      }
     },
     "sibling_links": [
@@ -11253,7 +11271,7 @@
       2
      ]
     ],
-    "width": 533.98
+    "width": 530.39
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -11271,10 +11289,10 @@
     },
     "n2a_uart_rx": {
      "category": "common",
-     "end_line": 171,
+     "end_line": 165,
      "instance_count": 1,
      "line": 7,
-     "loc": 165,
+     "loc": 159,
      "opaque": false,
      "orig_name": "n2a_uart_rx",
      "source": "src/common/rtl/n2a_uart_rx.sv",
@@ -11284,10 +11302,10 @@
     },
     "n2a_uart_tx": {
      "category": "common",
-     "end_line": 143,
+     "end_line": 137,
      "instance_count": 1,
      "line": 5,
-     "loc": 139,
+     "loc": 133,
      "opaque": false,
      "orig_name": "n2a_uart_tx",
      "source": "src/common/rtl/n2a_uart_tx.sv",
@@ -11327,6 +11345,15 @@
    "opaque_modules": [],
    "packages": [
     {
+     "category": "common",
+     "end_line": 60,
+     "line": 6,
+     "loc": 55,
+     "name": "n2a_types_pkg",
+     "source": "src/common/rtl/n2a_types_pkg.sv",
+     "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
+    },
+    {
      "category": "product",
      "end_line": 108,
      "line": 8,
@@ -11363,16 +11390,22 @@
      "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
     },
     {
-     "lines": 171,
-     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "lines": 60,
+     "path": "src/common/rtl/n2a_types_pkg.sv",
      "role": "design",
-     "sha256": "5492e9a1183754af4d11700fabca9b3b62515f66ae402545e736fb557fdc9e36"
+     "sha256": "e497df9e5e7273e2527da5608d4928cd136c913b7f9e8b09c9b1bc04a8a4926a"
     },
     {
-     "lines": 143,
+     "lines": 165,
+     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "role": "design",
+     "sha256": "79790592f860b8d3fe3b0c61d78408b3e32ec546d0ba4b8214e251edc494300e"
+    },
+    {
+     "lines": 137,
      "path": "src/common/rtl/n2a_uart_tx.sv",
      "role": "design",
-     "sha256": "c02f77706557fe950a9722e4279ded0043089f79eede1560c9c4093e2c81e174"
+     "sha256": "818f758743c18415fd360b6597af66ff8b6c1c45cd54cf18a4484592bc028496"
     },
     {
      "lines": 108,
@@ -11428,7 +11461,7 @@
     "max_depth": 2,
     "modules": 5,
     "modules_without_curated_summary": [],
-    "packages": 3,
+    "packages": 4,
     "unreached_modules": 33
    },
    "summary": "UART cartridge loader elaborated alone from the n2m_uart_loader target sources (the fixture in that target is not the top): frame parser, commit and response sequencer over the common UART byte PHYs with the payload buffer on the project dual-port RAM, and the snapshot command path to the display.",
@@ -11682,6 +11715,7 @@
      "--json-only-meta-output",
      "workdir/rtl_diagram/nand2mario/verilator/uart/n2m_uart_loader.meta.json",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
@@ -11716,7 +11750,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "e68bbc8238b162c1b0567a885e3fceb241f9e90b",
+ "repository_head": "d63c338a702b639386741ec1ecd6e3b345b122b3",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
@@ -11742,10 +11776,10 @@
    "sha256": "ef3086872df5cb5a086f4b4e81760a5b73134faa54ccbb3640cd43200176782e"
   },
   {
-   "lines": 18,
+   "lines": 19,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "39fbce2a51a6848d5df4ee85f4483bf5dae19c9ce44cdbd0f448013d0c622591"
+   "sha256": "5dd01d71dd75f2383e376fa1385dd5ac7e9bce2edb3bcabf9e93e2946dcee9c1"
   },
   {
    "lines": 28,

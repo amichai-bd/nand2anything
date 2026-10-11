@@ -154,6 +154,7 @@
     "src/nand2mario/rtl/serial/n2m_serial.sv",
     "src/nand2mario/rtl/audio/n2m_apu.sv",
     "src/common/rtl/n2a_cdc_bit_sync.sv",
+    "src/common/rtl/n2a_types_pkg.sv",
     "src/common/rtl/n2a_uart_rx.sv",
     "src/common/rtl/n2a_uart_tx.sv",
     "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
