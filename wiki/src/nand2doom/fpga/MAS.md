@@ -105,9 +105,10 @@ are `g_framebuffer[0..7]` (bank 0 lanes 0 to 3, then bank 1), sixteen
 16,384x8 CPU/scan lane copies of 16 M9Ks each, and its four-way D-cache has
 four data and four tag arrays (36 M9Ks). Its 30 arrays need 316 of its
 432 M9Ks, leaving 116; its board entry in `n2d_quartus.json` overrides the RAM
-requirements with these counts. On both boards the core's 256x36 fetch BTB
-table is one more simple-dual-port M9K, a named requirement
-([BTB storage](#btb-storage)). The [fitted images](#fitted-results) predate
+requirements with these counts. On both boards the core's 1024x36 fetch BTB
+table is four more simple-dual-port M9Ks, a named requirement
+([BTB storage](#btb-storage)): 174 of 182 M9Ks (8 left) on the DE10-Lite and
+320 of 432 on the DE2-115. The [fitted images](#fitted-results) predate
 it: they used 169 and 315 blocks, one of them a Quartus copy of the former
 16x14 BTB tag array, before the palette moved to the two palette arrays,
 which add two blocks on each board.
@@ -126,8 +127,10 @@ capacity and byte-write/read-first semantics remain unchanged.
 ### BTB storage
 
 The [fetch BTB](../core/MAS.md#fetch-branch-target-buffer) is one
-`n2a_sdp_ram` of 256 36-bit entries (`u_if|n2a_sdp_ram:g_btb.u_table`),
-fitted as one simple-dual-port M9K with old-data read-during-write. Its
+`n2a_sdp_ram` of 1024 36-bit entries (`u_if|n2a_sdp_ram:g_btb.u_table`),
+fitted as four simple-dual-port M9Ks (1024x36, 36,864 bits) with old-data
+read-during-write. The [#364 capacity study](../performance-btb-capacity-364.md)
+records its fits against the former 256-entry table (one M9K). Its
 registered read address is the next fetch PC. Valid bits live in the RAM and
 a reset sweep clears them, so no per-entry flops remain. It replaced a
 16-entry register BTB whose tag array Quartus Auto RAM Replacement also
@@ -135,7 +138,7 @@ copied into an M9K (warning 276020, no longer reviewed). Quartus Std 25.1
 silently ignores `ramstyle "logic"` for such a copy; `AUTO_RAM_RECOGNITION
 OFF` on the module removes it.
 
-Fitted at 25 MHz on base `ff6a5f2` and on the fetch-BTB source (Quartus Prime
+Fitted at 25 MHz, at the original 256 entries, on base `ff6a5f2` and on the fetch-BTB source (Quartus Prime
 25.1std.0, fitter seed 1, full hardware gate passed on both):
 
 | Fit | DE10-Lite base | DE10-Lite fetch BTB | DE2-115 base | DE2-115 fetch BTB |
@@ -526,11 +529,11 @@ must be zero. Unconstrained-path setup/hold counts
 must all be zero. Unsupported attributes, incomplete pin assignments and
 unused dynamic-phase constraints are fixed, not classified as safe warnings.
 
-The DE10-Lite fitted RAM table must account for all 171 M9Ks: I-cache 16,
+The DE10-Lite fitted RAM table must account for all 174 M9Ks: I-cache 16,
 D-cache 18, framebuffer CPU/scan lane copies 64 each, bulk staging four,
-stream payload two, palette two and the fetch BTB table one, leaving 11 of
+stream payload two, palette two and the fetch BTB table four, leaving 8 of
 182 blocks; on the DE2-115 the framebuffer copies are 128 each and the
-four-way D-cache 36, 317 of 432 blocks. Validate
+four-way D-cache 36, 320 of 432 blocks. Validate
 each array's count, both used port geometries, mode and Single Clock setting.
 I-cache, framebuffer CPU, and bulk staging arrays require Single Port with Port A RDW
 `Old data`; D-cache, framebuffer scan, stream payload and fetch BTB arrays require Simple Dual Port with

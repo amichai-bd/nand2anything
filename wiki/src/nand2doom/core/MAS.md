@@ -215,11 +215,14 @@ entry costs one mispredict and nothing else.
 
 The fetch BTB predicts at the fetch PC, so a correctly predicted transfer
 costs no refill clock. It is a direct-mapped table of `BTB_ENTRIES` entries
-(an `n2d_rv32im_core` parameter, default 256 from `BTB_ENTRIES_DEFAULT`; a
-power of two up to 256, and 0 removes it) in one `n2a_sdp_ram` (one M9K on
-the FPGA). Each 36-bit `t_btb_entry` holds a valid bit, a two-bit counter,
-a return flag, an 8-bit partial tag (`pc[17:10]` at 256 entries) and a word
-target `target[25:2]`: all code is in the 64 MiB SDRAM at address 0.
+(an `n2d_rv32im_core` parameter, default 1024 from `BTB_ENTRIES_DEFAULT`; a
+power of two from 2 to 2048, and 0 removes it) in one `n2a_sdp_ram` (four
+M9Ks on the FPGA, 256 entries each). It is indexed by `pc[INDEX+1:2]`
+(`pc[11:2]` at 1024 entries). Each 36-bit `t_btb_entry` holds a valid bit, a
+two-bit counter, a return flag, an 8-bit partial tag (the next eight PC bits,
+`pc[19:12]` at 1024 entries) and a word target `target[25:2]`: all code is
+in the 64 MiB SDRAM at address 0. The
+[#364 capacity study](../performance-btb-capacity-364.md) selected 1024.
 
 - **Lookup.** The RAM's registered read address is `if_d.pc`, the next fetch
   PC, so the entry for `if_q.pc` is ready in the clock that PC is requested.
@@ -261,8 +264,9 @@ target `target[25:2]`: all code is in the 64 MiB SDRAM at address 0.
   at one refill clock.
 
 Q102H checks every prediction, so an alias, a stale target or a JALR whose
-register changed costs at most a mispredict and nothing else. The 8-bit tag
-covers 256 KiB of code at 256 entries.
+register changed costs at most a mispredict and nothing else. Index plus
+8-bit tag cover 1 KiB of code per entry (1 MiB at 1024 entries); addresses a
+multiple of that apart alias.
 
 ### Forwarding and hazards
 
