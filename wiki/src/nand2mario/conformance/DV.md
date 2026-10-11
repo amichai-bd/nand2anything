@@ -30,7 +30,7 @@ Measure the unmodified `n2m_system` against the freely licensed [Mooneye Test Su
 
 ## Pinned passing set and known failures
 
-`known_failures` in `src/nand2mario/cfg/mooneye.json` lists the explicitly owned exceptions to the selected passing set, each with its owning issue. Every other selected ROM is the pinned passing set. `mooneye.py run` exits non-zero when a ROM outside `known_failures` fails, times out or errors, so the full run is a regression check. It also prints any known failure that now passes, so the entry can be removed. The historical #530 baseline measured 58 PASS, 6 FAIL and 2 TIMEOUT of 66. The three #497 CPU exceptions have since passed the focused corrected-source run and are now mandatory PASS; the remaining baseline gaps are:
+`known_failures` in `src/nand2mario/cfg/mooneye.json` lists the explicitly owned exceptions to the selected passing set, each with its owning issue. Every other selected ROM is the pinned passing set. `mooneye.py run` exits non-zero when a ROM outside `known_failures` fails, times out or errors, so the full run is a regression check. It also prints any known failure that now passes, so the entry can be removed. The #530 baseline measured 58 PASS, 6 FAIL and 2 TIMEOUT of 66. With #497 the full run measures 61 PASS, 3 FAIL and 2 TIMEOUT: the three CPU interrupt-timing ROMs now pass and nothing else changes. The remaining gaps are:
 
 | ROM | Result | Gap | Issue |
 |---|---|---|---|
@@ -55,5 +55,9 @@ and [literal public-port checks](../video/DV.md#focused-target-n2m_ppu_stat-lite
 
 The three-control diagnosis and the rejected combined dot4 candidate are
 recorded in [PR #535](https://github.com/amichai-bd/nand2anything/pull/535).
-ROM bytes, hashes, licences, long-target routing, mode0/LY offsets and the
-known-failure regression rule are unchanged by this reconciliation.
+Removing the extra HALT wake cycle also moves a mode-2 STAT wake one machine
+cycle earlier. `intr_2_*` and `hblank_ly_scx_timing` measure the line from
+that wake, so the CPU-visible mode-3, transfer-end, mode-0 and LY-read points
+move four dots earlier with it (see the [video contract](../video/HAS.md#cpu-visible-timing)).
+ROM bytes, hashes, licences, long-target routing and the known-failure
+regression rule are unchanged.
