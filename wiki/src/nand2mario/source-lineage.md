@@ -269,3 +269,16 @@ Original CPU smoke sources live under `src/nand2mario/sw/cpu/`.
 No external oracle, vendor library, commercial image or sibling checkout is a
 runtime dependency. The [software PRD](../../tools/n2m-sw/PRD.md) and
 [SPEC](../../tools/n2m-sw/SPEC.md) own the runnable tool contract.
+
+## Licensed game programs
+
+The [game qualification manifest](../../../src/nand2mario/cfg/games.json)
+selects three unmodified author-release MIT game binaries from the standalone
+catalog at `d35a51a83eacc871247278843b0b2dc770e587aa`. Each has a source/release
+identity, binary hash and separately pinned license notice. The fetch helper
+retains the notices alongside downloaded images below `workdir/`; no game
+binary, foreign RTL or reference screenshot is imported. Original Springtrail
+and Stackdrop sources were inspected but are not adapted in this qualification.
+The [qualification contract](game-qualification.md) owns the source-independent
+title oracle, scope and limitations; standalone hardware results are not
+transferred to this implementation.

@@ -5790,6 +5790,30 @@
         "profile": "cloud-linux-x86_64-python31214-cocotb210-verilator5052-gcc142-adapter1-workers2-v1",
         "cache": "clean"
       }
+    },
+    "registry:n2m_system_games:test": {
+      "argv": [
+        "python3",
+        "-m",
+        "src.nand2mario.tools.game_qualification",
+        "run",
+        "all",
+        "--output",
+        "{output}"
+      ],
+      "timeout": 11000,
+      "stage": null,
+      "inputs": [
+        "src/nand2mario/cfg/games.json",
+        "src/nand2mario/tools/game_qualification.py"
+      ],
+      "artifacts": [
+        "summary.json",
+        "results/max-pirate/game-result.json",
+        "results/square-fall/game-result.json",
+        "results/unstoppable-knight/game-result.json"
+      ],
+      "level": null
     }
   }
 }
