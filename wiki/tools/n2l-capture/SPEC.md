@@ -139,13 +139,17 @@ the running board's 2400 text cells through the hardware
 It needs no guest helper and does not stop Linux. Unlike the fixed artifact
 above, each readout is one progressive pass, so it suits animation.
 
-`session --firmware FW --kernel IMAGE --dtb DTB [--program ELF --arguments A]
-[--interval S] [--quiet S] [--boot-seconds S] [--run-seconds S] [--yes]`
-without `--yes` prints the plan and opens no port. With it, it refuses like the
+`session --firmware FW --kernel IMAGE --dtb DTB [--boot-record vga|uart]
+[--program ELF --arguments A | --script FILE [--seed N]] [--interval S]
+[--quiet S] [--boot-seconds S] [--run-seconds S] [--yes]`
+without `--yes` prints the plan and opens no port or JTAG cable. With it, it
+refuses like the
 [headless boot](../n2l-console/SPEC.md#headless-board-actions). It then runs
-the same DMA plan and Session, and records in two phases:
+the same DMA plan and Session, and records in two phases. The first is the
+boot, recorded one of two ways (`--boot-record`, default `vga`); the second is
+an optional program run or typed shell script:
 
-- **boot.** Directly after its own DMA load (`observe_boot=False`, so the load
+- **boot (`vga`).** Directly after its own DMA load (`observe_boot=False`, so the load
   returns at CPU release instead of draining the boot log), while the Session is
   `boot-pending` at 2 Mbaud, it claims the bridge. This is the only bridge
   claim before a checked prompt, and only this explicit phase makes it.
@@ -159,6 +163,16 @@ the same DMA plan and Session, and records in two phases:
   then stayed quiet for `--quiet` seconds (default 2). Kernel messages such as
   `random: crng init done` may follow the prompt. The recorder then
   releases the token, and the ordinary post-DMA `sync_linux` proves the prompt.
+- **boot (`uart`).** Directly after the same DMA load, still `boot-pending` at
+  2 Mbaud, `uart_boot` claims nothing and sends nothing. It keeps every
+  console byte from CPU release, through the OpenSBI banner and the kernel log,
+  to the prompt, logging each driver read with its host monotonic and UTC
+  arrival time. It ends, like the VGA boot phase, once a line-start prompt has
+  appeared and the console has stayed quiet for `--quiet` seconds. The bytes
+  extend the boot transcript and the ordinary post-DMA `sync_linux` proves the
+  prompt. Arrival times are host read times: they include the USB serial
+  adapter's buffering (its latency timer), not the board's transmit instants.
+  This boot is never perturbed by a readout, because none is taken.
 - **run** (with `--program`). The ELF is staged into the FPGA Inbox by checked
   base64 shell lines, decoded and hashed on the guest, then checked by the
   image's Run preparation (`n2l_build_run`). A bridge probe and an approved
@@ -166,6 +180,30 @@ the same DMA plan and Session, and records in two phases:
   recorder stream until the console text ends with the prompt and stays quiet
   for `--quiet` seconds.
   A final `sync_linux` proves the shell.
+- **script** (with `--script`, instead of `--program`). After the font check
+  the JTAG keyboard ([common endpoint](../../src/common/jtag/HAS.md), console
+  Settings' exact cable and device, as `n2l_headless type`) opens. It cannot
+  open earlier: the endpoint is held in the SoC's functional reset while the
+  boot loader owns the board, and its status reads invalid. The recorder claims the bridge with the console's
+  normal admission (checked Linux) and streams FRAME readouts while a thread
+  types the script's steps through the JTAG keyboard, so the UART carries only
+  readouts and the shell's echoed console text. `type TEXT` waits for the
+  console text to end with the prompt, pauses 0.8 s, then types TEXT and Enter;
+  `press TEXT` types at once without Enter (for example `q` to quit `top`);
+  `wait S` holds. No console text since the claim counts as
+  the prompt, which the sync and font check just proved. Each key is a press (make codes, 30 ms, break codes), and the
+  next key starts a seeded uniform 0.12 to 0.22 s after the previous one
+  (`--seed`, default 533, recorded). Every step and key is logged with host
+  monotonic and UTC times. The phase ends once the script has finished and the
+  console text ends with the prompt and has stayed quiet for `--quiet`
+  seconds. A typing error (for example uncertain JTAG delivery) ends the
+  script, is recorded and makes the run unpublishable; on any exit the typist
+  stops between keys, never leaving a key pressed by choice. A typist that
+  does not stop in time is recorded as `stop_error`, which also makes the run
+  unpublishable, without hiding the phase's own error; the logs are closed and
+  the keyboard transport is closed either way. A final
+  `sync_linux` proves the shell. The showcase script is
+  [`n2l_vga_shell_demo.txt`](../../../src/nand2linux/tools/n2l_vga_shell_demo.txt).
 
 Each readout starts at least `--interval` (default 0.1 s) after the previous
 one. A readout is 2740 wire bytes, about 14 ms at 2 Mbaud, so the default uses
@@ -177,12 +215,15 @@ never published. Twenty consecutive losses fault the run. Resync discards
 are counted too, because bytes discarded while hunting include console text.
 Each phase is bounded (`--boot-seconds`, `--run-seconds`).
 
-Output goes below `workdir/vga-record/<time>/`: `boot.jsonl` and `run.jsonl`
-(one object per complete readout, with index, host monotonic request/receive
-times, UTC time and the grid as hex), `boot-console.raw`, `run-console.raw`,
-raw RX/TX, events and `result.json`. The result records image hashes, frame,
-drop and resync counts, the claim and prompt times after DMA, and the font
-check.
+Output goes below `workdir/vga-record/<time>/`: `boot.jsonl`, `run.jsonl` and
+`script.jsonl` (one object per complete readout, with index, host monotonic
+request/receive times, UTC time and the grid as hex), `uart.jsonl` (one object
+per UART read: index, host monotonic and UTC arrival time, bytes as hex; the
+first, possibly empty, holds bytes already pending at CPU release),
+`keys.jsonl` (script steps and keys), `boot-console.raw`, `run-console.raw`,
+`script-console.raw`, raw RX/TX, events and `result.json`. The result records
+image hashes, frame, drop and resync counts, the claim and prompt times after
+DMA, the script identity, seed, key count and error, and the font check.
 
 The bridge cannot read the font RAM or the registers. Rendering therefore
 assumes the
@@ -197,8 +238,8 @@ reads and hash the printed words with `sha256sum`. The reference quarters are
 hashed in the same text form. Two more lines read CTRL and COLOR with `devmem`.
 The result records each quarter's board and reference hash and both registers.
 A mismatch, a wrong register or a run phase that did not end at the prompt
-sets `publishable: false` and the exit status 1; the recordings are still
-kept. Nothing is written to the VGA windows.
+sets `publishable: false` and the exit status 1, as does a UART boot that did
+not end at the prompt, a script error or a typist stop error; the recordings are still kept. Nothing is written to the VGA windows.
 
 `render FRAMES --out GIF [--start N] [--end N] [--speed X] [--min-delay MS]
 [--hold MS]` is offline and deterministic. It merges consecutive identical
@@ -213,6 +254,23 @@ opening frame. Pixels come from `n2l_capture_media.indices` and `palette`
 (exact IRGB, no quantization). `verify_gif` decodes every frame and compares
 pixels and delays before anything is written. Any speed-up must appear in the
 caption.
+
+`render-uart CHUNKS --out GIF [--speed X] [--min-delay MS] [--hold MS] [--pause TEXT=MS ...]`
+replays `uart.jsonl` through an 80x30 serial terminal and renders one screen
+per arrival with the same merging, scheduling, font, palette and decode-back
+check as `render`, in color `0xa0` (bright green on black) so that it is never
+mistaken for a VGA readout. The terminal prints bytes from 0x20 (CP437 glyphs
+above 0x7f) with deferred autowrap at column 80, and handles CR, LF with
+scrolling, BS and TAB. CSI cursor position (`H`/`f`), erase in display (`J`)
+and erase in line (`K`) are applied, and every other escape sequence is
+consumed without effect. The GIF starts with the empty screen at CPU release.
+Each `--pause TEXT=MS` (1 to 30000 ms) holds the screen of the first chunk
+whose cumulative bytes first contain TEXT for MS more, so that a banner can be
+read; every later frame moves by the same amount, and a TEXT that never
+appears is refused. The summary lists each pause
+by text, chunk and milliseconds, and the caption must name these holds as
+editorial, like any speed-up. It is a rendering of real board UART bytes at their host arrival times, not a
+VGA capture.
 
 `transcript LEFT RIGHT` compares two boot transcripts from `Linux version` to
 the first line-start prompt, with CRs and printk timestamps removed. It
@@ -246,13 +304,18 @@ gallery changes only after these gates; webcam and UART-replay
 assets and their evidence are not relabelled as these captures.
 
 Live readout recordings publish only as the policy's
-`de2-115-boot.gif` and `de2-115-donut.gif`. They need a font check that
+`de2-115-boot.gif`, `de2-115-donut.gif` and `de2-115-shell.gif`, and a UART
+boot capture only as `de2-115-uart-boot.gif`, whose caption says it is a board
+UART capture, not VGA, and names its editorial holds. They need a font check that
 matches the board (all four quarters, COLOR `0x70`, CTRL `1`) and no lost
 readout or resync byte in the rendered range. Each needs a caption that states
-real-time or speed-up playback and the progressive-readout limitation, and
-unchanged webcam stills (`de2-115-webcam-{boot,donut}.jpg`) taken while the
-matching readouts stayed identical. The sanitized `de2-115-vga-manifest.json`
-records source and image identities, capture UTC times, readout counts, the
+real-time or speed-up playback and the progressive-readout limitation. A
+recorded session is accompanied by an unchanged webcam still
+(`de2-115-webcam-{boot,donut,shell}.jpg`) taken while the matching readouts
+stayed identical, unless the owner waives it for that capture; the manifest
+then records the waiver. The published shell capture has no still by such a
+waiver. The sanitized `de2-115-vga-manifest.json`
+records source and image identities, the recorder revision, capture UTC times, readout counts, the
 font and color check, the comparison with an unrecorded boot (transcript,
 kernel times, prompt time), render parameters and media hashes, without local
 paths. Frame logs and console transcripts stay in `workdir/`.
@@ -283,4 +346,17 @@ admission refusals (wrong mode, wrong baud, run without admission). It also
 covers grid merging with real intervals, speed scaling and short-frame folding,
 deterministic GIF bytes with exact decoded pixels and delays, frame-log
 round trip and refusals, the reference font bit order, and the transcript
-comparison with printk timestamps removed and a lost byte detected.
+comparison with printk timestamps removed and a lost byte detected. For the UART
+boot and script phases it covers passive capture until prompt and quiet (a
+late kernel line restarts the quiet, nothing is sent), its admission and bound,
+the chunk log round trip and refusals, the terminal's wrapping, scrolling,
+control bytes and escape sequences, `render-uart` delays, editorial pauses and
+exact last-screen pixels, script parsing (including the committed showcase script), the typist's
+prompt wait, key sequence, seeded intervals, error and stop paths, the script
+phase ending only after the script and a trailing prompt, its admission, the
+publication gate, a `--script` plan that opens neither board nor keyboard,
+and the `--yes --script` orchestration with a fake console session and
+keyboard: the keyboard opens only after `sync_linux` and the font check, the
+typed keys and result fields are recorded, and on a typing error or a failing
+phase the typist is stopped, the logs closed and the transport closed; a typist that
+fails to stop is recorded as `stop_error` without masking the phase error.

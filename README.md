@@ -40,6 +40,26 @@ measured real-time FPS. The earlier
 [DE10-Lite gallery of September 18, 2026](wiki/showcase/doom/README.md#uart-framebuffer-samples)
 keeps its original files and webcam photograph.
 
+### Linux · DE2-115 OpenSBI boot and a live shell
+
+<a href="wiki/showcase/nand2linux/README.md#opensbi-boot-and-a-live-shell"><img src="wiki/showcase/nand2linux/de2-115-uart-boot.gif" width="640" alt="Board UART capture, not VGA: the OpenSBI v1.3 banner and boot tables on the DE2-115, then the Linux kernel log up to the shell prompt, rendered as a green terminal"></a>
+
+<a href="wiki/showcase/nand2linux/README.md#opensbi-boot-and-a-live-shell"><img src="wiki/showcase/nand2linux/de2-115-shell.gif" width="640" alt="A live shell on the DE2-115 Linux VGA console: pwd, ls, ls /, uname -a, cat /proc/cpuinfo, free and top typed at human speed, read live from VGA text memory"></a>
+
+**Top: board UART capture, not VGA.** OpenSBI prints only to the UART in
+this design; the VGA monitor stays dark until the Linux VGA console driver loads
+its font. The GIF replays the real console bytes the **DE2-115** sent from CPU
+release to the shell prompt, at their real arrival times, drawn in green so
+it is never mistaken for a VGA readout. Two editorial holds are added, 4 s on
+the complete OpenSBI banner and 3 s on its domain and hart table; the rest
+plays in real time with no speed-up. **Bottom: the VGA console, read live, in
+real time.** The commands were typed at human speed through the JTAG keyboard
+and the 80x30 text memory was read out while Linux ran (1281 readouts, none
+lost). Each readout is a sequential memory read of about 14 ms, **not an
+atomic raster or a photograph**. Captured **October 11, 2026**, from main `58334368`.
+[Capture method and evidence](wiki/showcase/nand2linux/README.md#opensbi-boot-and-a-live-shell) ·
+[Manifest](wiki/showcase/nand2linux/de2-115-vga-manifest.json)
+
 ### Linux · DE2-115 boot and donut, read live from VGA memory
 
 <a href="wiki/showcase/nand2linux/README.md"><img src="wiki/showcase/nand2linux/de2-115-boot.gif" width="640" alt="Linux 6.12 booting on the DE2-115: the VGA text console takes over, the kernel log scrolls and the shell prompt appears, read live from VGA text memory"></a>
