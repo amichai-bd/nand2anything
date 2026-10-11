@@ -17,6 +17,8 @@ module n2a_uart_rx #(
     output logic       busy_o,
     output logic       framing_error_o
 );
+    import n2a_types_pkg::*;
+
     localparam int unsigned COUNTER_WIDTH = $clog2(CLKS_PER_BIT + 1);
     localparam int unsigned ACC_WIDTH = (FRAC_DEN < 2) ? 1 : $clog2(2 * FRAC_DEN);
     localparam int unsigned HALF_CLKS_PER_BIT =
@@ -26,34 +28,22 @@ module n2a_uart_rx #(
     localparam logic [COUNTER_WIDTH-1:0] HALF_BIT_CLOCK_LAST =
         COUNTER_WIDTH'(HALF_CLKS_PER_BIT - 1);
 
-    typedef enum logic [1:0] {
-        IDLE,
-        START,
-        DATA,
-        STOP
-    } state_t;
-
-    // Protocol state: one struct register, one owner.
-    typedef struct packed {
-        state_t                   state;
-        logic [COUNTER_WIDTH-1:0] bit_clock;
-        logic [2:0]               bit_index;
-        logic [7:0]               shift;
-        logic [ACC_WIDTH-1:0]     frac_acc;
-        logic                     extra;
-    } protocol_t;
-
-    localparam protocol_t PROTOCOL_RESET = '{
-        state: IDLE,
-        bit_clock: '0,
+    // Protocol state: one packaged struct register, one owner. The bit clock
+    // and fractional remainder widths follow the parameters, so each is a
+    // register of its own beside it with the same reset value.
+    localparam uart_protocol_t PROTOCOL_RESET = '{
+        state: UART_IDLE,
         bit_index: '0,
         shift: '0,
-        frac_acc: '0,
         extra: 1'b0
     };
 
-    protocol_t  protocol_q;
-    protocol_t  protocol_d;
+    uart_protocol_t protocol_q;
+    uart_protocol_t protocol_d;
+    logic [COUNTER_WIDTH-1:0] bit_clock_q;
+    logic [COUNTER_WIDTH-1:0] bit_clock_d;
+    logic [ACC_WIDTH-1:0] frac_acc_q;
+    logic [ACC_WIDTH-1:0] frac_acc_d;
     logic       rx_sync;
     logic [7:0] byte_d;
     logic       byte_valid_d;
@@ -68,9 +58,9 @@ module n2a_uart_rx #(
 
     // End of the current full bit, including its optional stretch clock, and
     // the remainder that decides whether the next bit is stretched.
-    assign bit_done = (protocol_q.bit_clock ==
+    assign bit_done = (bit_clock_q ==
                        (BIT_CLOCK_LAST + COUNTER_WIDTH'(protocol_q.extra)));
-    assign frac_sum = (ACC_WIDTH+1)'(protocol_q.frac_acc) + (ACC_WIDTH+1)'(FRAC_NUM);
+    assign frac_sum = (ACC_WIDTH+1)'(frac_acc_q) + (ACC_WIDTH+1)'(FRAC_NUM);
 
     n2a_cdc_bit_sync #(
         .STAGES(2),
@@ -82,61 +72,63 @@ module n2a_uart_rx #(
         .sync_o(rx_sync)
     );
 
-    assign busy_o = (protocol_q.state != IDLE);
+    assign busy_o = (protocol_q.state != UART_IDLE);
 
     // Sample the start bit at mid-bit, then each data and stop bit one bit
     // period later. Valid and error are one-cycle pulses at the stop sample.
     always_comb begin
         protocol_d = protocol_q;
+        bit_clock_d = bit_clock_q;
+        frac_acc_d = frac_acc_q;
         byte_d = byte_o;
         byte_valid_d = 1'b0;
         framing_error_d = 1'b0;
 
         unique case (protocol_q.state)
-            IDLE: begin
-                protocol_d.bit_clock = '0;
+            UART_IDLE: begin
+                bit_clock_d = '0;
                 protocol_d.bit_index = '0;
-                protocol_d.frac_acc = '0;
+                frac_acc_d = '0;
                 protocol_d.extra = 1'b0;
                 if (!rx_sync) begin
-                    protocol_d.state = START;
+                    protocol_d.state = UART_START;
                 end
             end
-            START: begin
-                if (protocol_q.bit_clock == HALF_BIT_CLOCK_LAST) begin
-                    protocol_d.bit_clock = '0;
+            UART_START: begin
+                if (bit_clock_q == HALF_BIT_CLOCK_LAST) begin
+                    bit_clock_d = '0;
                     protocol_d.extra = (frac_sum >= (ACC_WIDTH+1)'(FRAC_DEN));
-                    protocol_d.frac_acc = protocol_d.extra ?
+                    frac_acc_d = protocol_d.extra ?
                         ACC_WIDTH'(frac_sum - (ACC_WIDTH+1)'(FRAC_DEN)) : ACC_WIDTH'(frac_sum);
                     if (!rx_sync) begin
-                        protocol_d.state = DATA;
+                        protocol_d.state = UART_DATA;
                     end else begin
-                        protocol_d.state = IDLE;
+                        protocol_d.state = UART_IDLE;
                     end
                 end else begin
-                    protocol_d.bit_clock = protocol_q.bit_clock + 1'b1;
+                    bit_clock_d = bit_clock_q + 1'b1;
                 end
             end
-            DATA: begin
+            UART_DATA: begin
                 if (bit_done) begin
-                    protocol_d.bit_clock = '0;
+                    bit_clock_d = '0;
                     protocol_d.extra = (frac_sum >= (ACC_WIDTH+1)'(FRAC_DEN));
-                    protocol_d.frac_acc = protocol_d.extra ?
+                    frac_acc_d = protocol_d.extra ?
                         ACC_WIDTH'(frac_sum - (ACC_WIDTH+1)'(FRAC_DEN)) : ACC_WIDTH'(frac_sum);
                     protocol_d.shift[protocol_q.bit_index] = rx_sync;
                     if (protocol_q.bit_index == 3'd7) begin
-                        protocol_d.state = STOP;
+                        protocol_d.state = UART_STOP;
                     end else begin
                         protocol_d.bit_index = protocol_q.bit_index + 1'b1;
                     end
                 end else begin
-                    protocol_d.bit_clock = protocol_q.bit_clock + 1'b1;
+                    bit_clock_d = bit_clock_q + 1'b1;
                 end
             end
-            STOP: begin
+            UART_STOP: begin
                 if (bit_done) begin
-                    protocol_d.bit_clock = '0;
-                    protocol_d.state = IDLE;
+                    bit_clock_d = '0;
+                    protocol_d.state = UART_IDLE;
                     if (rx_sync) begin
                         byte_d = protocol_q.shift;
                         byte_valid_d = 1'b1;
@@ -144,14 +136,14 @@ module n2a_uart_rx #(
                         framing_error_d = 1'b1;
                     end
                 end else begin
-                    protocol_d.bit_clock = protocol_q.bit_clock + 1'b1;
+                    bit_clock_d = bit_clock_q + 1'b1;
                 end
             end
             default: begin
-                protocol_d.state = IDLE;
-                protocol_d.bit_clock = '0;
+                protocol_d.state = UART_IDLE;
+                bit_clock_d = '0;
                 protocol_d.bit_index = '0;
-                protocol_d.frac_acc = '0;
+                frac_acc_d = '0;
                 protocol_d.extra = 1'b0;
             end
         endcase
@@ -159,6 +151,8 @@ module n2a_uart_rx #(
 
     // Asynchronous reset per the UART HAS; every register shares it.
     `N2A_DFF_ARST_VAL(protocol_q, protocol_d, clk_i, reset_i, PROTOCOL_RESET)
+    `N2A_DFF_ARST_VAL(bit_clock_q, bit_clock_d, clk_i, reset_i, '0)
+    `N2A_DFF_ARST_VAL(frac_acc_q, frac_acc_d, clk_i, reset_i, '0)
     `N2A_DFF_ARST_VAL(byte_o, byte_d, clk_i, reset_i, 8'h00)
     `N2A_DFF_ARST_VAL(byte_valid_o, byte_valid_d, clk_i, reset_i, 1'b0)
     `N2A_DFF_ARST_VAL(framing_error_o, framing_error_d, clk_i, reset_i, 1'b0)

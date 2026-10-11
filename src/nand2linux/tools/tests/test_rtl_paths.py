@@ -482,7 +482,7 @@ WARM_SOC_LINT = 'src/nand2linux/dv/reset/n2l_warm_soc_lint.v'
 WARM_SOC_LINT_SHA256 = 'f1daf5c7681ed776d6b4bfbf08e684fabbe1d8c628c9060785f491889c0e4ddd'
 # The warm closure includes n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge, n2l_ps2 (inject
 # port) and n2l_soc (mux/bridge instances, bridge-first host port select).
-WARM_SOC_CLOSURE_SHA256 = 'bf0833086152700eacb3c092740e0f47bbca76412b6c61e6b8da12da5c5b037d'
+WARM_SOC_CLOSURE_SHA256 = '71176034dfd7c6217c32eab30a56188bebfe0483b2b53bdb8795f4c1cbffd405'
 # The board-only Virtual JTAG wrapper is a common module (src/common/rtl); it is the one
 # common QSF extra, so the project-only comparison below filters it out.
 CACHED_QSF_ONLY += ('src/common/rtl/n2a_jtag_virtual.sv',)
@@ -561,7 +561,7 @@ def check_warm_soc_admission(targets, read_bytes):
 # description digest.
 ROM_LINT = 'src/nand2linux/dv/platform/n2l_rom_shell_lint.v'
 ROM_LINT_SHA256 = '807722b341ec59ad28445ed0c1a9493da17b980580ec0e9f2f82461cf9f0099d'
-ROM_LINT_CLOSURE_SHA256 = 'db8bdae290b96b1ba5100a9485b571be388cc8f164d25a5eadb5210c822bde0a'
+ROM_LINT_CLOSURE_SHA256 = 'fcc1749aa69847746d62c91d06573064c849544270286f80fc7461ec572fbe01'
 HALT_LINT_SHA256 = 'd51543fc564e5816b34a80d20024444fa4308d6b12a7a98282a669672353af14'
 HALT_LINT_BODY_SHA256 = '1373e61cce9844bc595ba376754c43a430e3c104006a0bd273608608c0698993'
 HALT_LINT_RULES, HALT_LINT_LINES = 161, 322

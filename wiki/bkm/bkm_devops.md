@@ -85,7 +85,11 @@ for documentation, configuration and tool-only changes; `level0` plus `level1`
 for the affected areas when RTL, DV or integration behavior changes; and
 `level2` or longer levels when the issue or owning DV plan requires them.
 Record the exact command, results summary path and any non-PASS entries with
-their diagnosis.
+their diagnosis. n2l full Linux-shell simulation is explicit diagnostic/calibration
+work, not part of routine level0/1; an issue requiring actual guest behavior
+still runs that behavior. New performance evidence may avoid an identical
+simulation only through the versioned [history rule](../perf-history/README.md#the-rule-nand2linux-prs);
+this never waives exact-head regression or changes legacy/active acceptance.
 
 The gate is no new failures relative to the base commit: every non-PASS entry
 at the head also fails on the base commit and is reported in the PR with its

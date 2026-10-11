@@ -1,5 +1,9 @@
 # Endpoint implementation
 
+Both domains' records are `n2a_types_pkg` types (`jtag_keyboard_scan_t`,
+`jtag_keyboard_system_t` and its `jtag_keyboard_phase_t` phase), so their
+register names, which the board SDCs match, are unchanged by the package.
+
 The TCK domain (`scan_q`) holds the shift register, the last admitted command,
 the held response and a toggling request. Capture-DR loads the response with
 live `busy`/`error` bits; Shift-DR shifts TDI in while counting up to 65 bits;
@@ -11,10 +15,11 @@ reads the node's first 64 TDO bits because TDO is the shift register's LSB from
 Capture-DR on. IR0/3 are a one-bit bypass flop.
 
 The system domain (`q`) captures the command after `u_req` synchronization
-(`IDLE` to `DECODE`), validates identity, count, reserved byte and sequence,
-then for each byte offers one registered byte/valid (`OFFER`) and samples the
-consumer's `inject_ready_i` into a register; `ACCOUNT` increments the accepted
-prefix and cumulative total or terminates on refusal. `FINISH` holds the
+(`KBD_IDLE` to `KBD_DECODE`), validates identity, count, reserved byte and
+sequence, then for each byte offers one registered byte/valid (`KBD_OFFER`) and
+samples the consumer's `inject_ready_i` into a register; `KBD_ACCOUNT`
+increments the accepted prefix and cumulative total or terminates on refusal.
+`KBD_FINISH` holds the
 completion before the acknowledgement passes through `u_ack`. A duplicate
 compares all 64 command bits and only acknowledges the already held response;
 there is no separate replay register. Malformed and sequence errors preserve

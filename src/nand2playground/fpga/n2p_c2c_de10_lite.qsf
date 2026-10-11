@@ -13,6 +13,7 @@ set_instance_assignment -name GLOBAL_SIGNAL GLOBAL_CLOCK -to "u_board|clk_q"
 set_global_assignment -name INTERNAL_FLASH_UPDATE_MODE "SINGLE IMAGE WITH ERAM"
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_reset_sync.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_cdc_bit_sync.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_types_pkg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_rx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_tx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_sync_ram_intel.sv

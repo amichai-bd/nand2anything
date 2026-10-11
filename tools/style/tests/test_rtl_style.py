@@ -152,7 +152,7 @@ class ProductRuleTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual([name], [n for _, n in rtl_style.typedef_names(text)])
         # The review repros against an inventoried name in a real listed file.
-        path = 'src/common/rtl/n2a_ps2_rx.sv'
+        path = 'src/nand2doom/rtl/ls/n2d_dcache.sv'
         self.assertIn('state_t', rtl_style.TYPEDEF_INVENTORY[path])
         self.assertEqual(['module-typedef'],
                          rules('module m; typedef logic brand_new_t [LUT[$bits(state_t)]]; endmodule', path))
@@ -167,14 +167,17 @@ class ProductRuleTests(unittest.TestCase):
         # #384 removed n2l_icache and its three typedefs; #273 part 2: the
         # n2l MC read-queue entry moved into n2l_mc_types_pkg and the
         # parameter-dependent cache-pipe typedefs became
-        # PARAMETER_TYPEDEF_EXCEPTIONS).
+        # PARAMETER_TYPEDEF_EXCEPTIONS; #274 common: the UART, PS/2 and JTAG
+        # keyboard records moved into n2a_types_pkg with their parameter-sized
+        # fields split into registers, and the register-file word alias was
+        # dropped).
         # Migration PRs lower these numbers; any increase is a new
         # module-local typedef.
         self.assertEqual(rtl_style.typedef_inventory_counts(), {
-            'common': {'files': 5, 'typedefs': 9},
             'nand2doom': {'files': 19, 'typedefs': 43},
-            # nand2playground and nand2tetris: none left (#274: types moved into
-            # n2p_c2c_pkg, n2p_c2c_types_pkg, n2p_dma_pkg and hack_system_pkg).
+            # common, nand2playground and nand2tetris: none left (#274: types
+            # moved into n2a_types_pkg, n2p_c2c_pkg, n2p_c2c_types_pkg,
+            # n2p_dma_pkg and hack_system_pkg).
         })
 
     def test_typedef_inventory_entries_are_live(self):

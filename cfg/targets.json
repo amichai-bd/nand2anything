@@ -263,6 +263,7 @@
       "top": "n2a_uart_loopback_fixture",
       "sources": [
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_uart_tx.sv",
         "src/common/rtl/n2a_uart_rx.sv",
         "src/common/dv/uart/n2a_uart_loopback_fixture.sv"
@@ -280,6 +281,7 @@
       "top": "n2a_uart_loopback_frac_fixture",
       "sources": [
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_uart_tx.sv",
         "src/common/rtl/n2a_uart_rx.sv",
         "src/common/dv/uart/n2a_uart_loopback_fixture.sv",
@@ -953,6 +955,7 @@
       "top": "n2a_ps2_rx_fixture",
       "sources": [
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_ps2_rx.sv",
         "src/common/dv/ps2/n2a_ps2_rx_fixture.sv"
       ],
@@ -970,6 +973,7 @@
       "top": "n2a_ps2_rx_12m5_fixture",
       "sources": [
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_ps2_rx.sv",
         "src/common/dv/ps2/n2a_ps2_rx_fixture.sv",
         "src/common/dv/ps2/n2a_ps2_rx_12m5_fixture.sv"
@@ -989,6 +993,7 @@
       "sources": [
         "src/common/rtl/n2a_cdc_bit_sync.sv",
         "src/common/rtl/n2a_reset_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_jtag_keyboard.sv",
         "src/common/dv/jtag/n2a_jtag_keyboard_fixture.sv"
       ],

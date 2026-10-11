@@ -88,6 +88,19 @@ class VerdictTests(unittest.TestCase):
         self.assertIn('| `a.gb` | PASS | 1 |', text)
         self.assertIn('PASS 1, TIMEOUT 1', text)
 
+    def test_known_failures_pin_the_passing_set(self):
+        pins = {'known_failures': [{'rom': 'acceptance/b.gb', 'issue': 1}]}
+        results = {'acceptance/a.gb': {'verdict': 'PASS'}, 'acceptance/b.gb': {'verdict': 'FAIL'},
+                   'acceptance/c.gb': {'verdict': 'TIMEOUT'}}
+        self.assertEqual(mooneye.regressions(results, pins), ['acceptance/c.gb'])
+        self.assertEqual(mooneye.regressions({'acceptance/b.gb': {'verdict': 'TIMEOUT'}}, pins), [])
+
+    def test_committed_known_failures_are_selected_and_owned(self):
+        pins = mooneye.load()
+        selected = {i['rom'] for i in pins['selected']}
+        self.assertEqual(len(pins['known_failures']), 8)
+        self.assertTrue(all(i['rom'] in selected and i['issue'] > 0 for i in pins['known_failures']))
+
 
 if __name__ == '__main__':
     unittest.main()

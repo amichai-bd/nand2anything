@@ -21,11 +21,10 @@
  * before every frame, ESC[?25h once at exit. A frame is thirty rows of exactly
  * DEMO_COLS printable ASCII bytes separated by newlines; the last row carries
  * no newline so the console never scrolls. */
+#define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <stdint.h>
-#include <setjmp.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -209,57 +208,163 @@ static void render(char cells[DEMO_ROWS][DEMO_COLS], int spin_x, int spin_z)
     }
 }
 
-/* Counter CSRs count the whole hart, including kernel/other scheduled work.
- * Each RV32 counter uses high/low/high to reject a low-word rollover. The two
- * counters are sampled in sequence, not atomically as a pair. */
-struct counters { uint64_t cycles, instructions; };
+/* BEGIN embedded src/nand2linux/sw/pmon/perf.h; verbatim for single-file Build. */
+/* SPDX-License-Identifier: MIT
+ * nand2linux counting-only perf API. Single-threaded, exclusive campaign.
+ * May be embedded verbatim in a single-file demo; no machine CSR access.
+ */
+#ifndef N2L_PERF_H
+#define N2L_PERF_H
+#include <errno.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/ioctl.h>
+#include <sys/syscall.h>
+#include <linux/perf_event.h>
 
-static int counters_raw(struct counters *sample)
+#define N2L_PERF_MAX 6
+struct n2l_perf {
+    int fd[N2L_PERF_MAX], count, active, health_fd;
+    uint64_t id[N2L_PERF_MAX], enabled, running;
+};
+struct n2l_perf_sample {
+    uint64_t value[N2L_PERF_MAX], enabled, running;
+    int complete;
+};
+
+/* Patched-driver capability AND sticky SBI failure status. Read outside ROI.
+ * Missing node rejects an unqualified/stock kernel; a driver fault returns EIO.
+ */
+static int n2l_perf_health(struct n2l_perf *p)
 {
-#if defined(__riscv) && __riscv_xlen == 32
-    uint32_t high, low, again;
-    do {
-        __asm__ volatile ("rdcycleh %0\nrdcycle %1\nrdcycleh %2"
-                          : "=&r"(high), "=&r"(low), "=&r"(again) :: "memory");
-    } while (high != again);
-    sample->cycles = ((uint64_t)high << 32) | low;
-    do {
-        __asm__ volatile ("rdinstreth %0\nrdinstret %1\nrdinstreth %2"
-                          : "=&r"(high), "=&r"(low), "=&r"(again) :: "memory");
-    } while (high != again);
-    sample->instructions = ((uint64_t)high << 32) | low;
+    char value[3];
+    ssize_t n;
+    do { n = pread(p->health_fd, value, sizeof(value), 0); } while (n < 0 && errno == EINTR);
+    if (n < 0) return -1;
+    if (n != 2 || value[0] != '1' || value[1] != '\n') {
+        errno = EOPNOTSUPP; return -1;
+    }
     return 0;
-#else
-    (void)sample;
-    return -1;
+}
+
+static int n2l_perf_close(struct n2l_perf *p)
+{
+    int error = 0;
+    for (int i = p->count - 1; i >= 0; --i) {
+        if (close(p->fd[i]) != 0 && !error) error = errno;
+        p->fd[i] = -1;
+    }
+    if (p->health_fd >= 0 && close(p->health_fd) != 0 && !error) error = errno;
+    p->health_fd = -1;
+    p->count = p->active = 0;
+    if (error) { errno = error; return -1; }
+    return 0;
+}
+
+/* cpu_scope=0: calling task, 1: CPU0. Raw IDs1..35, at most4.
+ * cycles/instructions consume fixed counters0/2; raw uses counters3..6.
+ * Run only against the qualified coherent-group kernel/firmware campaign.
+ */
+static int n2l_perf_open(struct n2l_perf *p, int cpu_scope,
+                         const uint32_t *raw, unsigned nr_raw)
+{
+    memset(p, 0, sizeof(*p));
+    p->health_fd = -1;
+    for (int i = 0; i < N2L_PERF_MAX; ++i) p->fd[i] = -1;
+    if ((cpu_scope != 0 && cpu_scope != 1) || nr_raw > 4 || (nr_raw && !raw)) {
+        errno = EINVAL; return -1;
+    }
+    for (unsigned i = 0; i < nr_raw; ++i) {
+        if (raw[i] < 1 || raw[i] > 35) { errno = EINVAL; return -1; }
+        for (unsigned j = 0; j < i; ++j)
+            if (raw[i] == raw[j]) { errno = EINVAL; return -1; }
+    }
+    p->health_fd = open("/sys/bus/event_source/devices/cpu/n2l_coherent", O_RDONLY | O_CLOEXEC);
+    if (p->health_fd < 0 || n2l_perf_health(p) != 0) goto fail;
+    for (unsigned i = 0; i < 2 + nr_raw; ++i) {
+        struct perf_event_attr a;
+        memset(&a, 0, sizeof(a));
+        a.size = sizeof(a);
+        a.type = i < 2 ? PERF_TYPE_HARDWARE : PERF_TYPE_RAW;
+        a.config = i < 2 ? (i ? PERF_COUNT_HW_INSTRUCTIONS : PERF_COUNT_HW_CPU_CYCLES)
+                         : raw[i - 2];
+        a.disabled = i == 0;
+        a.pinned = i == 0;
+        a.exclusive = i == 0;
+        a.read_format = PERF_FORMAT_GROUP | PERF_FORMAT_ID |
+                        PERF_FORMAT_TOTAL_TIME_ENABLED | PERF_FORMAT_TOTAL_TIME_RUNNING;
+        /* All exclude, inherit, freq and sample fields deliberately zero. */
+        int fd = (int)syscall(SYS_perf_event_open, &a, cpu_scope ? -1 : 0,
+                             cpu_scope ? 0 : -1, i ? p->fd[0] : -1,
+                             PERF_FLAG_FD_CLOEXEC);
+        if (fd < 0) goto fail;
+        p->fd[p->count++] = fd;
+        if (ioctl(fd, PERF_EVENT_IOC_ID, &p->id[i]) != 0) goto fail;
+    }
+    return 0;
+fail: {
+        int error = errno;
+        (void)n2l_perf_close(p);
+        errno = error;
+        return -1;
+    }
+}
+
+static int n2l_perf_start(struct n2l_perf *p)
+{
+    if (p->count < 2 || p->active) { errno = EINVAL; return -1; }
+    if (n2l_perf_health(p) != 0) return -1;
+    if (ioctl(p->fd[0], PERF_EVENT_IOC_RESET, PERF_IOC_FLAG_GROUP) != 0) return -1;
+    if (ioctl(p->fd[0], PERF_EVENT_IOC_ENABLE, PERF_IOC_FLAG_GROUP) != 0) return -1;
+    p->active = 1;
+    return 0;
+}
+
+/* Returns0 for well-formed data; complete=0 means unavailable as an unscaled
+ * sample. Retain values/times, do not scale. Returns-1 for operation/protocol
+ * error with errno. Close the group after any -1, never fallback to raw CSRs.
+ * Perf times accumulate across RESET; return interval deltas. Task context
+ * clock excludes offCPU time, so ordinary descheduling does not itself lower
+ * running/enabled. These are perf accounting times, not exact CSR gate time.
+ */
+static int n2l_perf_stop(struct n2l_perf *p, struct n2l_perf_sample *sample)
+{
+    uint64_t data[3 + 2 * N2L_PERF_MAX];
+    unsigned seen = 0;
+    memset(sample, 0, sizeof(*sample));
+    if (p->count < 2 || !p->active) { errno = EINVAL; return -1; }
+    if (ioctl(p->fd[0], PERF_EVENT_IOC_DISABLE, PERF_IOC_FLAG_GROUP) != 0) return -1;
+    p->active = 0;
+    size_t bytes = (3 + 2 * (size_t)p->count) * sizeof(uint64_t);
+    ssize_t n;
+    do { n = read(p->fd[0], data, bytes); } while (n < 0 && errno == EINTR);
+    if (n < 0) return -1;
+    if (n2l_perf_health(p) != 0) return -1;
+    if (n == 0) { errno = ENODATA; return -1; }
+    if ((size_t)n != bytes || data[0] != (uint64_t)p->count ||
+        data[1] < p->enabled || data[2] < p->running) { errno = EPROTO; return -1; }
+    for (int i = 0; i < p->count; ++i) {
+        int j;
+        for (j = 0; j < p->count && data[4 + 2*i] != p->id[j]; ++j) {}
+        if (j == p->count || (seen & (1u << j))) { errno = EPROTO; return -1; }
+        seen |= 1u << j;
+        sample->value[j] = data[3 + 2*i];
+    }
+    sample->enabled = data[1] - p->enabled;
+    sample->running = data[2] - p->running;
+    p->enabled = data[1]; p->running = data[2];
+    if (sample->running > sample->enabled) { errno = EPROTO; return -1; }
+    sample->complete = sample->running > 0 && sample->running == sample->enabled;
+    return 0;
+}
 #endif
-}
+/* END embedded perf.h */
 
-/* Single-threaded, temporary SIGILL guard on EVERY sample: unsupported CSRs
- * or revoked user access must not kill the demo. Restore the signal mask and
- * old disposition even after a trap. No counter-enable/privilege changes. */
-static sigjmp_buf counter_jump;
-static void counter_fault(int signal_number)
-{
-    (void)signal_number;
-    siglongjmp(counter_jump, 1);
-}
-
-static int counters_read(struct counters *sample)
-{
-    struct sigaction action = {0}, previous;
-    action.sa_handler = counter_fault;
-    sigemptyset(&action.sa_mask);
-    if (sigaction(SIGILL, &action, &previous) != 0)
-        return -1;
-    int result = -1;
-    if (sigsetjmp(counter_jump, 1) == 0)
-        result = counters_raw(sample);
-    if (sigaction(SIGILL, &previous, NULL) != 0)
-        return -1;
-    return result;
-}
-
+/* CPU0 scope preserves hart-wide attribution: all scheduled U/S work and
+ * firmware during each enabled render interval. Linux owns counter access;
+ * failure never retries raw CSRs or changes perf permissions. */
 static int clock_us(uint64_t *value)
 {
     struct timespec now;
@@ -350,7 +455,7 @@ static void hud(char cells[DEMO_ROWS][DEMO_COLS], uint32_t frame, uint32_t frame
             remainder = next;
         }
     }
-    hud_text(&line, " (includes kernel; N/A if denied)");
+    hud_text(&line, " (CPU0 perf; U+S+M; N/A if denied)");
 }
 
 int main(int argc, char **argv)
@@ -360,22 +465,38 @@ int main(int argc, char **argv)
     int status = demo_parse_args(argc, argv, 2, &frames, &period_ms, NULL);
     if (status != 0)
         return status;
-    if (fputs(DEMO_ESC_BEGIN, stdout) == EOF)
+    struct n2l_perf perf;
+    struct metrics m = {.timing_ok = 1, .counters_ok = 0};
+    /* No counter setup for an empty stream. Open failure already closes every
+     * descriptor. A later failure closes once and latches IPC unavailable. */
+    if (frames > 0)
+        m.counters_ok = n2l_perf_open(&perf, 1, NULL, 0) == 0;
+    if (fputs(DEMO_ESC_BEGIN, stdout) == EOF) {
+        if (m.counters_ok) (void)n2l_perf_close(&perf);
         return 1;
-    struct metrics m = {.timing_ok = 1, .counters_ok = 1};
+    }
     for (long frame = 0; frame < frames; frame++) {
         uint64_t begin = 0, render_begin = 0, render_end = 0, output_begin = 0, output_end = 0, end = 0;
-        struct counters before = {0}, after = {0};
+        struct n2l_perf_sample sample = {0};
         if (clock_us(&begin) != 0) m.timing_ok = 0;
-        if (m.counters_ok && counters_read(&before) != 0) m.counters_ok = 0;
+        if (m.counters_ok && n2l_perf_start(&perf) != 0) {
+            (void)n2l_perf_close(&perf);
+            m.counters_ok = 0;
+        }
         if (clock_us(&render_begin) != 0) m.timing_ok = 0;
         render(cells, (int)(frame * 3), (int)(frame * 5));
         if (clock_us(&render_end) != 0) m.timing_ok = 0;
-        if (m.counters_ok && counters_read(&after) != 0) m.counters_ok = 0;
+        if (m.counters_ok && (n2l_perf_stop(&perf, &sample) != 0 ||
+                              !sample.complete || !sample.value[0])) {
+            (void)n2l_perf_close(&perf);
+            m.counters_ok = 0;
+        }
         hud(cells, (uint32_t)frame + 1, (uint32_t)frames, (uint32_t)period_ms, &m);
         if (clock_us(&output_begin) != 0) m.timing_ok = 0;
-        if (demo_emit(cells) != 0)
+        if (demo_emit(cells) != 0) {
+            if (m.counters_ok) (void)n2l_perf_close(&perf);
             return 1;
+        }
         if (clock_us(&output_end) != 0) m.timing_ok = 0;
         demo_pace(period_ms);
         if (clock_us(&end) != 0) m.timing_ok = 0;
@@ -386,10 +507,12 @@ int main(int argc, char **argv)
             m.sleep += end - output_end;
         }
         if (m.counters_ok) {
-            m.cycles += after.cycles - before.cycles;
-            m.instructions += after.instructions - before.instructions;
+            m.cycles += sample.value[0];
+            m.instructions += sample.value[1];
         }
         ++m.completed;
     }
-    return fputs(DEMO_ESC_END, stdout) == EOF || fflush(stdout) != 0;
+    status = fputs(DEMO_ESC_END, stdout) == EOF || fflush(stdout) != 0;
+    if (m.counters_ok && n2l_perf_close(&perf) != 0) status = 1;
+    return status;
 }

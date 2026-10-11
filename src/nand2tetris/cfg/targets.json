@@ -68,6 +68,7 @@
       "top": "hack_ps2_keys",
       "sources": [
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_ps2_rx.sv",
         "src/nand2tetris/rtl/system/hack_system_pkg.sv",
         "src/nand2tetris/rtl/system/hack_ps2_keys.sv"
@@ -84,6 +85,7 @@
       "description": "nand2tetris UART_TX register: busy semantics and bridge-priority shared transmitter",
       "top": "hack_uart_mmio",
       "sources": [
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_uart_tx.sv",
         "src/nand2tetris/rtl/system/hack_uart_mmio.sv"
       ],
@@ -121,6 +123,7 @@
         "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/common/rtl/n2a_vga_timing.sv",
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_ps2_rx.sv",
         "src/common/rtl/n2a_uart_tx.sv",
         "src/common/rtl/n2a_uart_rx.sv",
@@ -154,6 +157,7 @@
         "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/common/rtl/n2a_vga_timing.sv",
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_ps2_rx.sv",
         "src/common/rtl/n2a_uart_tx.sv",
         "src/common/rtl/n2a_uart_rx.sv",
@@ -187,6 +191,7 @@
         "src/common/rtl/n2a_tdp_ram_portable.sv",
         "src/common/rtl/n2a_vga_timing.sv",
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_ps2_rx.sv",
         "src/common/rtl/n2a_uart_tx.sv",
         "src/common/rtl/n2a_uart_rx.sv",
@@ -214,6 +219,7 @@
       "sources": [
         "src/common/rtl/n2a_cdc_bit_sync.sv",
         "src/common/rtl/n2a_reset_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_ps2_rx.sv",
         "src/common/rtl/n2a_jtag_keyboard.sv",
         "src/nand2tetris/rtl/system/hack_system_pkg.sv",

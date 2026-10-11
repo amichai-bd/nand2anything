@@ -325,7 +325,9 @@ unredistributable tool output.
   records in [`wiki/perf-history/`](wiki/perf-history/README.md), and n2l
   performance studies and decisions in
   [`wiki/src/nand2linux/perf/`](wiki/src/nand2linux/perf/decisions.md).
-  `agent-flow` owns the procedure.
+  `agent-flow` owns the procedure. Newly qualified n2l performance records
+  use the versioned source-equivalence rule in that owner; legacy records
+  retain their original strict measured-source rule.
 
 ## Skills
 

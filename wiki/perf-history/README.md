@@ -28,8 +28,8 @@ record was made and the zero-padded PR number. Names therefore sort
 chronologically. There is no shared index file, so concurrent PRs never
 conflict; readers list `records/`. The authoritative format is
 [`n2l/schema/record.schema.json`](n2l/schema/record.schema.json)
-(`schema_version` 2; version 1 records, which hold only `tiers`, remain
-valid and are upgraded when a fit or board section is added). In short:
+(`schema_version` 3 for newly qualified tier runs; versions 1 and 2 remain
+valid with their original strict measured-source rule). In short:
 
 | Field | Content |
 | --- | --- |
@@ -52,7 +52,9 @@ rounding. Phases with no retired instructions in a window tier are omitted.
 `quartus` is parsed from the fit's `output_files/` (fit and timing summaries,
 plus M9K and Fmax from the fit and timing reports); `board` values are copied
 from the board run's output. A value that was not measured is null, never
-estimated. A record is under 10 KB and holds no logs or binaries.
+estimated. Legacy records remain bounded to 10,000 bytes. Version 3 permits 14,000 bytes
+for four compact receipts in a Fast+Standard/base record, without embedding a
+per-file manifest, logs or binaries. Detailed input maps remain local evidence.
 
 ## The rule (nand2linux PRs)
 
@@ -62,10 +64,19 @@ executes (`src/nand2linux/rtl/`, `src/common/rtl/`, `src/nand2linux/sw/` or
 (documentation, tools, DV only) commits no record; that is the single skip
 rule.
 
-A record cannot name the commit that contains it, so it names its **measured
-source**: the last commit of the PR without the record, at a clean tree. Every
-commit after the measured source may only add or change files under
-`wiki/perf-history/`.
+A record names its truthful **measured source**, at a clean tree. Versions 1
+and 2 retain the original rule: every later commit may only change
+`wiki/perf-history/`. They cannot be upgraded to evidence reuse by adding a
+receipt after the run. Active acceptance under those versions is unchanged.
+
+Version 3 is emitted only from a new run carrying the qualified measurement
+receipt described in the [performance HAS](../src/nand2linux/perf/HAS.md#qualified-evidence-reuse).
+Both sides of a matched comparison require qualified receipts and strict same-work identities. The base receipt is independently bound to its own measured source. The head measured source must still be an ancestor of the reviewed head. The
+validator reconstructs the mandatory source closure at both commits and requires
+it to match both the receipt and each other. Documentation or host-unit-test
+changes outside that closure do not require another identical simulation.
+Changing a dependency requires a new run. No receipt-supplied file list can
+exclude a dependency. Review and local regression still cover the exact head.
 
 1. With the code final, run the Fast tier at the measured source, and at the
    base commit when the PR claims a performance change (that gives the
@@ -99,12 +110,15 @@ schema, memory image, workload, tier, windows, phase table, plus the cache
 profile), a schema violation and an oversized record. `validate-records`
 checks every committed record; with `--pr <N>` it also checks that PR's record
 against the reviewed head (default `HEAD`). A retroactive record is checked
-against its own PR's merge commit and head instead. The measured source must be an
-ancestor of it, and `git diff <measured> <head>` may touch only
-`wiki/perf-history/`. The reviewer reviews and regresses the exact head as
-always ([agent-flow](../../.agents/skills/agent-flow/SKILL.md)) and runs that
-check. A later push that changes anything else moves the measured source, so
-the PR re-runs Fast and replaces its record.
+against its own PR's merge commit and head instead. The measured source must be an ancestor of it. Versions 1/2 permit only
+`wiki/perf-history/` changes after measurement; version 3 proves unchanged
+measurement closure as specified above. The author runs the validator and
+exact-head scoped regression; the independent reviewer audits that evidence
+without rerunning tests ([agent-flow](../../.agents/skills/agent-flow/SKILL.md)).
+A changed closure, incomplete receipt or unknown version requires new evidence,
+never relabeling the old run. Qualified and legacy run summaries cannot be
+combined into a matched comparison; new qualified pairs also bind auxiliary
+snapshot input bytes and seed.
 
 ### Fit and board numbers
 
