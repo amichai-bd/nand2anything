@@ -57,6 +57,11 @@ python3 src/nand2mario/tools/game_library.py run --output workdir/menu-scenario
 python3 src/nand2mario/tools/game_library.py run --backing sdram --output workdir/menu-sdram
 ```
 
+The two scenarios are the regression entries `registry:n2m_system_menu:test`
+and `registry:n2m_system_menu_sdram:test`. Each takes several minutes, so both
+sit in mario `level2` (`regress.py run --area mario --level level2`); the
+engine-only `registry:n2m_library:test` is in `level1`.
+
 All output remains in `workdir`. The existing UART `cart_loader.py` can upload
 `library.bin` with HOLD, WRITE/readback and RELEASE. It addresses the library
 backing, not the active cartridge. The enabled consumer boots slot 16 after
