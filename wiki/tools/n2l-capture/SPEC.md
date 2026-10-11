@@ -252,7 +252,7 @@ opening frame. Pixels come from `n2l_capture_media.indices` and `palette`
 pixels and delays before anything is written. Any speed-up must appear in the
 caption.
 
-`render-uart CHUNKS --out GIF [--speed X] [--min-delay MS] [--hold MS]`
+`render-uart CHUNKS --out GIF [--speed X] [--min-delay MS] [--hold MS] [--pause TEXT=MS ...]`
 replays `uart.jsonl` through an 80x30 serial terminal and renders one screen
 per arrival with the same merging, scheduling, font, palette and decode-back
 check as `render`, in color `0xa0` (bright green on black) so that it is never
@@ -261,7 +261,12 @@ above 0x7f) with deferred autowrap at column 80, and handles CR, LF with
 scrolling, BS and TAB. CSI cursor position (`H`/`f`), erase in display (`J`)
 and erase in line (`K`) are applied, and every other escape sequence is
 consumed without effect. The GIF starts with the empty screen at CPU release.
-It is a rendering of real board UART bytes at their host arrival times, not a
+Each `--pause TEXT=MS` (1 to 30000 ms) holds the screen of the first chunk
+whose cumulative bytes first contain TEXT for MS more, so that a banner can be
+read; every later frame moves by the same amount, and a TEXT that never
+appears is refused. The summary lists each pause
+by text, chunk and milliseconds, and the caption must name these holds as
+editorial, like any speed-up. It is a rendering of real board UART bytes at their host arrival times, not a
 VGA capture.
 
 `transcript LEFT RIGHT` compares two boot transcripts from `Linux version` to
@@ -337,8 +342,8 @@ comparison with printk timestamps removed and a lost byte detected. For the UART
 boot and script phases it covers passive capture until prompt and quiet (a
 late kernel line restarts the quiet, nothing is sent), its admission and bound,
 the chunk log round trip and refusals, the terminal's wrapping, scrolling,
-control bytes and escape sequences, `render-uart` delays and exact last-screen
-pixels, script parsing (including the committed showcase script), the typist's
+control bytes and escape sequences, `render-uart` delays, editorial pauses and
+exact last-screen pixels, script parsing (including the committed showcase script), the typist's
 prompt wait, key sequence, seeded intervals, error and stop paths, the script
 phase ending only after the script and a trailing prompt, its admission, the
 publication gate, and a `--script` plan that opens neither board nor keyboard.
