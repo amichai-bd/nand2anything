@@ -228,6 +228,7 @@ def fit(root: Path, spec: dict) -> dict:
             raise ValueError(f"{spec['source']} and {t_src}: device {spec['device']!r} not recorded there")
         out.update({k: spec[k] for k in FIT_VALUES + TOTAL_VALUES})
         out["registers"] = spec.get("registers", "")
+        out["totals"] = f"{t_src} § {t_sec}"
         out["revision"] = spec.get("revision", "")[:7]
     elif spec["kind"] == "n2l-perf-record":
         q = json.loads(text)["quartus"]
@@ -238,6 +239,7 @@ def fit(root: Path, spec: dict) -> dict:
         if not fpga:
             raise ValueError(f"{spec['totals_source']}: no fit row for device {spec['device']!r}")
         util = fpga[-1]["utilization"]
+        out["totals"] = spec["totals_source"]
         out.update(le=f"{q['le']:,}", registers=f"{q['regs']:,}" if q.get("regs") is not None else "",
                    m9k=f"{q['m9k']:,}", le_total=f"{util['le']['total']:,}", m9k_total=f"{util['m9k']['total']:,}",
                    setup_slack_ns=f"{min(q['slack_ns'].values()):.3f}", revision=q["measured"][:7])
@@ -322,7 +324,7 @@ def render(cfg: dict, snap: dict, hw: dict, fits: list[dict], diagram_path: str)
     y2 = y1 + code_h + 16
     hw_h = 48 + 58 + 62
     fit_rows = max(len(fits), 1)
-    fit_h = 52 + 84 * fit_rows + 14
+    fit_h = 52 + 84 * fit_rows + 28
     row2 = max(hw_h, fit_h)
     body.append(panel(left, y2, colw, row2, accent, "Hardware size · elaborated RTL"))
     hw_tiles = (("instances", hw["instances"]), ("modules", hw["modules"]), ("depth", hw["depth"]), ("packages", hw["packages"]))
@@ -348,6 +350,9 @@ def render(cfg: dict, snap: dict, hw: dict, fits: list[dict], diagram_path: str)
         body.append(f'<text x="{right + 18}" y="{fy + 60}" class="v">{"registers " + f["registers"] if f["registers"] else "registers not recorded"} · worst setup slack {f["setup_slack_ns"]} ns @25 MHz</text>')
         fy += 84
     srcs = sorted({f["source"] + (f' § {f["section"]}' if f["section"] else "") for f in fits})
+    caps = sorted({f["totals"] for f in fits if f.get("totals")} - set(srcs))
+    if caps:
+        body.append(f'<text x="{right + 18}" y="{y2 + row2 - 24}" class="src">{escape("capacity: " + "; ".join(caps))}</text>')
     body.append(f'<text x="{right + 18}" y="{y2 + row2 - 10}" class="src">{escape("; ".join(srcs) or "no fit evidence in the repository")}</text>')
 
     height = y2 + row2 + 40
