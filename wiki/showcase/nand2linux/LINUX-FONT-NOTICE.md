@@ -17,12 +17,14 @@ that independently checked mapping, SHA256
 `503e5eead5a450625cceb8d3870ab285ebd2719cb6bcf78b96ea979b0b3e4f88`.
 No font source modifications, substituted glyphs or smoothing were applied.
 This notice concerns the font contribution to `linux-vga-text.png`,
-`linux-vga-text-sampled.gif`, `de2-115-boot.gif` and `de2-115-donut.gif`.
-The two DE2-115 GIFs are rendered from live text-memory readouts with this
+`linux-vga-text-sampled.gif`, `de2-115-boot.gif`, `de2-115-donut.gif`,
+`de2-115-shell.gif` and `de2-115-uart-boot.gif`. The DE2-115 VGA GIFs are rendered from live text-memory readouts with this
 reference font in the same bit-reversed mapping (SHA256 `503e5eea…` above),
 because the bridge cannot read the font RAM. On that board the font RAM was
 read back after the boot as four 1 KiB quarters with BusyBox `devmem`, and all
 four matched the mapping ([manifest](de2-115-vga-manifest.json)). The UART
+boot GIF draws the board's console bytes with the same font, in a terminal
+rendering rather than a VGA readout. The UART
 replay's DejaVu notice is
 separate and unchanged. The GPL-covered font/source contribution is conveyed
 under GPL version 2; no broader exclusive or proprietary rights are asserted
