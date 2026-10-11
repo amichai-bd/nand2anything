@@ -179,8 +179,8 @@
    "recorder": {
     "file": "src/nand2linux/tools/n2l_vga_record.py",
     "git_blob": "76edcbcbe946edd8514f11622e4d2a2f191efac1",
-    "commit": "c1f78927",
-    "note": "the session and both renders ran from branch commit c1f78927 (on 58334368, before the branch was rebased); the same recorder blob is in PR head e1ce1422. Later changes in this PR touch only the script-phase cleanup, not capture or rendering"
+    "commit": "e1ce14226a7cf19a0da1e6b02434723474851d51",
+    "note": "the session and both renders ran this recorder blob (from a branch commit on 58334368 that was later rebased); commit e1ce1422 on the remote carries the identical blob. Later changes touch only the script-phase cleanup, not capture or rendering"
    },
    "script": {
     "file": "src/nand2linux/tools/n2l_vga_shell_demo.txt",
@@ -288,6 +288,7 @@
     "loop_seconds": 36.75
    }
   ],
-  "webcam": []
+  "webcam": [],
+  "webcam_waiver": "no webcam still: the owner waived it for this capture because the board webcam delivered no frames; it is deferred to a later capture"
  }
 }

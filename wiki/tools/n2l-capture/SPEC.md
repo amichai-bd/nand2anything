@@ -309,10 +309,13 @@ boot capture only as `de2-115-uart-boot.gif`, whose caption says it is a board
 UART capture, not VGA, and names its editorial holds. They need a font check that
 matches the board (all four quarters, COLOR `0x70`, CTRL `1`) and no lost
 readout or resync byte in the rendered range. Each needs a caption that states
-real-time or speed-up playback and the progressive-readout limitation, and
-unchanged webcam stills (`de2-115-webcam-{boot,donut,shell}.jpg`) taken while the
-matching readouts stayed identical. The sanitized `de2-115-vga-manifest.json`
-records source and image identities, capture UTC times, readout counts, the
+real-time or speed-up playback and the progressive-readout limitation. A
+recorded session is accompanied by an unchanged webcam still
+(`de2-115-webcam-{boot,donut,shell}.jpg`) taken while the matching readouts
+stayed identical, unless the owner waives it for that capture; the manifest
+then records the waiver. The published shell capture has no still by such a
+waiver. The sanitized `de2-115-vga-manifest.json`
+records source and image identities, the recorder revision, capture UTC times, readout counts, the
 font and color check, the comparison with an unrecorded boot (transcript,
 kernel times, prompt time), render parameters and media hashes, without local
 paths. Frame logs and console transcripts stay in `workdir/`.
