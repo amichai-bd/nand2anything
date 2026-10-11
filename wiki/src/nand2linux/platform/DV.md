@@ -3298,9 +3298,29 @@ random combinations use seed 101. Checks cover high halves, INT_MIN, overflow,
 division by zero, remainder signs, held DONE while live operands change,
 consumption, RUN and held-DONE reset cancellation, and a request held across
 reset. Live operands and operation are changed during RUN as well as DONE.
-Multiplication must complete after two
-edges including admission; division/remainder retain 33. The test has a
-40,000-cycle and 60-second wall bound and asserts product RTL invariants.
+Multiplication must complete after two edges including admission. Divider
+latency is checked exactly from Python integer bit lengths and an independent
+last-completed raw-pair/signedness model: 1 for reuse/divide-by-zero, 2 for
+zero or shorter dividends, otherwise 2 plus quotient width. Explicit
+DIV/REM and REM/DIV pairs cover matching operands, either changed operand,
+signedness changes, overflow, division by zero and intervening multiplies
+with an opposite result sign. Separate SETUP/RUN resets require fresh
+exact-latency completion after cancellation.
+Power-of-two operands and neighbors cover every width difference. Kill
+adversaries cover admission, SETUP, early/middle/final RUN, held DONE and
+fast paths; they require idle immediately, no stale valid, and a fresh
+(non-reused) exact-latency result afterward. The test has a 40,000-cycle and
+60-second wall bound and asserts product RTL invariants.
+
+`n2l_irq_core` additionally observes the real control/M-unit interface for
+three directed divide scenarios. A timer raised during division waits for
+its result, traps with no register side effect, and the instruction
+re-executes once after mret. An acknowledged debug halt holds DONE and its
+result stable with no retirement, then release produces the exact quotient
+and matching remainder. A first-touch S-mode load's late D-TLB miss kills
+its independent younger divide; replay restarts it and the quotient and
+remainder retire exactly once. These are CPU/control tests over ideal
+memory, not Linux or physical-board evidence.
 
 The fixture also composes the actual `n2l_cpu` with combinational instruction
 RAM and a registered data response. It uses documented ready/response and
@@ -3335,7 +3355,11 @@ The fixture's retiring start/stop marker stores delimit render initialization
 and arithmetic; startup/prologue before the first marker and digest calculation
 after the second are excluded. Hardware counters record cycles, retired
 instructions, each dynamic M opcode, and multiply/divide request wait cycles.
-The test asserts two wait cycles per multiply and 33 per divide/remainder.
+The test asserts two wait cycles per multiply. For operand-dependent
+division it checks the valid latency range and a strict reduction against
+the prior 33-wait-cycle cost on this fixed workload; direct arithmetic DV
+owns exact per-operand latency. The independent pixel digest and instruction
+counts remain architectural oracles.
 Reports `programs.json` and `donut-cpu.json` include source/binary hashes,
 compiler command/version, output digest, operation counts, IPC and simulation
 wall time. These are whole-core results with ideal memory, not Linux IPC,

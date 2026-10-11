@@ -52,7 +52,8 @@ ACK = 0x904
 PASS, FAIL = 0x600d, 0xbad
 TAPS = ('irq_take', 'dmem_wait', 'mmu_wait', 'mmu_data_walk', 'settle_ctrl', 'settle_source',
         'replay', 'data_lookup', 'walk_request', 'valid_Q102H', 'pc_Q102H', 'redirect',
-        'ready_Q101H', 'q103_replay', 'q103_replay_miss', 'replay_kill', 'q103_issue')
+        'ready_Q101H', 'q103_replay', 'q103_replay_miss', 'replay_kill', 'q103_issue',
+        'debug_halted', 'muldiv_start', 'muldiv_busy', 'muldiv_valid', 'muldiv_result')
 
 TAIL = f'''
 pass_end:
@@ -116,6 +117,7 @@ async def run(dut, words, table, driver, bound=3000):
     cycle's taps and retire record and returns the inputs for the next cycle."""
     dut.rst.value = 1
     dut.data_ready.value = 1
+    dut.debug_halt.value = 0
     dut.timer_irq.value = 0
     dut.ext_irq.value = 0
     dut.rdata_flip.value = 0
@@ -478,7 +480,7 @@ cone_loop:
     j pass_end
 """, ())
     dut.rst.value = 1
-    for name, value in (('data_ready', 1), ('timer_irq', 0), ('ext_irq', 0), ('rdata_flip', 0),
+    for name, value in (('debug_halt', 0), ('data_ready', 1), ('timer_irq', 0), ('ext_irq', 0), ('rdata_flip', 0),
                         ('fault_force', 0)):
         getattr(dut, name).value = value
     for index, word in enumerate(words):
@@ -561,10 +563,112 @@ async def irq_core(dut):
     dut.load_word.value = 0
     results = {}
     scenarios = (scenario_dmem_wait, scenario_tlb, scenario_settle, scenario_memory_chain, scenario_latency,
-                 scenario_cone)
+                 scenario_cone, scenario_divider_control)
     selected = os.environ.get('IRQ_CORE_SCENARIOS')
     for scenario in scenarios:
         if selected and scenario.__name__ not in selected.split(','):
             continue
         results[scenario.__name__] = await scenario(dut)
     dut._log.info('IRQ_CORE PASS %s', results)
+
+
+async def scenario_divider_control(dut):
+    """A live divider across architectural trap, late replay and debug hold."""
+    counts = {}
+    arithmetic = '''
+    li s0, -1
+    li s1, 3
+target:
+    divu a0, s0, s1
+    remu a1, s0, s1
+    li t2, 0x55555555
+    bne a0, t2, fail
+    bnez a1, fail
+    j pass_end
+'''
+    words, table = compile_core(M_ENTRY + '''
+    li t0, 0x80
+    csrw mie, t0
+    csrsi mstatus, 8
+''' + arithmetic, ('target',))
+    state = dict(raised=False, acked=False)
+
+    def interrupt_driver(sample):
+        if sample['pc_Q102H'] == table['target'] and sample['muldiv_busy'] and not sample['muldiv_valid']:
+            state['raised'] = True
+        record = sample['record']
+        if record and record['mem_valid'] and record['mem_write'] and record['mem_addr'] == ACK:
+            state['acked'] = True
+        return dict(timer_irq=int(state['raised'] and not state['acked']))
+
+    oracle, samples = await run(dut, words, table, interrupt_driver)
+    assert state['raised'] and state['acked']
+    assert oracle.traps == [(table['target'], MTI)], oracle.traps
+    assert all(s['muldiv_valid'] for s in takes(samples)), takes(samples)
+    target_records = [s['record'] for s in samples if s['record'] and s['record']['pc'] == table['target']]
+    assert len(target_records) == 2 and [r['trap'] for r in target_records] == [1, 0]
+    assert target_records[1]['rf_data'] == 0x55555555
+    counts['interrupt_suppressed_result'] = 1
+
+    words, table = compile_core(M_ENTRY + arithmetic, ('target',))
+    state = dict(started=False, held=0)
+
+    def debug_driver(sample):
+        if not state['started'] and sample['pc_Q102H'] == table['target'] and sample['muldiv_busy']:
+            state['started'] = True
+        if state['started'] and state['held'] < 40:
+            state['held'] += 1
+            return dict(debug_halt=1)
+        return dict(debug_halt=0)
+
+    oracle, samples = await run(dut, words, table, debug_driver)
+    held_done = [s for s in samples if s['debug_halted'] and s['muldiv_valid']]
+    assert len(held_done) >= 5 and all(s['record'] is None and s['muldiv_result'] == 0x55555555 for s in held_done)
+    assert not oracle.traps
+    counts['debug_held_done_cycles'] = len(held_done)
+
+    # A first-touch S-mode load's Q103 D-TLB miss replays and kills its
+    # independent younger divide. The restarted pair must retire exactly once.
+    words, table = compile_core(M_ENTRY + '''
+    li t0, 0x4000
+    li t1, 0xcf
+    sw t1, 0(t0)
+    li t1, 0x1401
+    sw t1, 0x400(t0)
+    li t0, 0x5000
+    li t1, 0x18c7
+    sw t1, 0(t0)
+    li t0, 0x6000
+    li t1, 0x1234
+    sw t1, 0(t0)
+    li s0, -1
+    li s1, 3
+    li s2, 0x40000000
+    li t0, 0x80000004
+    csrw satp, t0
+    sfence.vma
+    li t0, 0x800
+    csrw mstatus, t0
+    la t0, s_code
+    csrw mepc, t0
+    mret
+s_code:
+    lw a2, 0(s2)
+target:
+    divu a0, s0, s1
+    remu a1, s0, s1
+    li t2, 0x55555555
+    bne a0, t2, fail
+    bnez a1, fail
+    li t2, 0x1234
+    bne a2, t2, fail
+    j pass_end
+''', ('target',))
+    oracle, samples = await run(dut, words, table, lambda sample: {}, bound=4000)
+    killed = [s for s in samples if s['replay_kill'] and s['muldiv_busy']]
+    assert killed and not oracle.traps, (killed, oracle.traps)
+    retired = [s['record'] for s in samples if s['record'] and s['record']['pc'] == table['target']]
+    assert len(retired) == 1 and retired[0]['rf_data'] == 0x55555555
+    assert sum(s['muldiv_start'] and s['pc_Q102H'] == table['target'] for s in samples) == 2
+    counts['late_replay_kills'] = len(killed)
+    return counts

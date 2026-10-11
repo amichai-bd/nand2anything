@@ -88,3 +88,101 @@ A separate required witness records an unrelated public demand waiting while
 two pre-edge owners remain reserved, with no new cache acceptance; this is
 owner-credit pressure, not event 27. Full traces retain terminal-edge ownership
 and channel transitions.
+
+## Donut Linux counter policy
+
+`test_donut_metrics` compiles the actual single-file source with a mocked syscall
+boundary. It requires CPU0/all-task selection, zero privilege exclusions, pinned
+exclusive grouping, exact `perf.h` embedding, ratio-of-sums and previous-completed-
+frame display. Negative cases cover missing capability, EACCES, partial group
+allocation, ENABLE/DISABLE failure, short/duplicate-ID reads, multiplexed/zero
+samples and revoked health/access; descriptors close once and no further
+measurement or raw-CSR fallback occurs. Timing failures remain independent.
+
+`n2l_donut_check.py` is the bounded integration check. It uses the existing
+`n2l_perf_linux` Verilator composition and an unchanged qualified shell snapshot.
+It validates the image/phase/workload identity, full index membership, memory
+hash, state metadata, generated restore-stub bytes and architectural continuity.
+A separate restored pre-PMU window observes the real `CSRWI scounteren,2`
+retirement at pinned Linux PC `0xc01fc8a0`, requires supervisor privilege and
+no trap, and checks the before/after enable/inhibit masks. The main check
+finishes the canonical shell oracle, then transfers two SDK-built
+single-source ELFs through the public UART as compressed base64 and checks their
+SHA256 in the guest. It never patches the snapshot, rootfs, kernel or firmware.
+The decoder starts before the payload, consuming canonical lines of at most
+240 base64 characters; a final newline and one VEOF end only that reader.
+The sustained sender derives its minimum byte spacing from the restored divisor
+and framing and checks the fixture's live bit period: divisor 14 times prescale
+16 gives 224 clocks/bit, and 8N1 gives 2,240 clocks/character at the default
+25 MHz. It mirrors `n2l_pkg::uart16550_char_bits_of`; the short shell gate's
+1,000-cycle injection interval is insufficient for sustained uploads. After
+every injected byte it reads the documented side-effect-free UART diagnostic
+word (+8) and rejects the first RX-drop or PHY-frame-error change. It honors
+XOFF/XON and fails after a 20M-cycle uninterrupted pause or the whole-guest
+limit (200M cycles by default). `--max-cycles` accepts a positive decimal integer
+up to 400M; `--timeout` is independently bounded to 1..21,600 seconds, default
+7,200. The selected limits are recorded, never extended during a run. Progress
+is logged every 1,024 transmitted bytes, at flow-control arrivals, and every 5M
+cycles while waiting for a command. Guest terminal mode remains canonical with software input
+flow control enabled and is restored on success. No large shell heredoc is
+buffered. Native PTY tests hold the decoder while filling 3,856 of 4,096 input
+bytes, explicitly emit TCIOFF/TCION at fixture watermarks, and require sender
+pause/resume, exact decoded SHA, shell prompt after EOF, malformed-input failure,
+wrong-SHA rejection and a missing-XON timeout. This host protocol proof is
+separate from actual guest UART/hash and privilege evidence.
+The `uart_transport` testcase uses this same sender for bounded deterministic
+raw `cat` and base64 controls. It checks restored continuity, exact guest byte
+counts and SHA256, and records transmitted hashes/counts, line/EOF boundaries,
+modeled flow-control arrival cycles and diagnostic counters even on failure.
+Its 384-byte source creates 407 gzip bytes; larger controls span the 4 KiB TTY
+watermark. Transport controls do not claim the Donut or privilege assertions.
+The 4,608-byte source control on `ad6222de` passed raw 6,202-byte and decoded
+4,631-byte wc/SHA checks in 66,597,956 cycles with zero RX/PHY errors. It required
+no XOFF/XON; repeated forced-pause coverage remains the separate native PTY test.
+A prior 1,000-cycle control lost an RX FIFO byte before base64 was involved;
+that failure and the earlier truncated full upload remain failed evidence.
+
+```sh
+python3 -m unittest src.nand2linux.tools.tests.test_terminal_demos \
+  src.nand2linux.tools.tests.test_donut_metrics \
+  src.nand2linux.tools.tests.test_donut_renderer \
+  src.nand2linux.tools.tests.test_donut_check \
+  src.nand2linux.tools.tests.test_donut_uart
+MAKEFLAGS='OPT_FAST=-O3' python3 src/nand2linux/tools/n2l_donut_check.py \
+  --sdk <qualified-adapter-manifest.json> --snapshots <qualified-snapshots> \
+  --images <qualified-shell-images> --vmlinux <matching-vmlinux> \
+  --out workdir/donut-linux --seed 212 --max-cycles 400000000 --timeout 21600
+```
+
+The full-proof budget uses the unchanged two ELF payloads (39,499 UART bytes
+including EOF, 88.48M minimum character cycles) and measured control costs:
+8.14M setup, 20.74M base64 receiver/transfer for 6,203 transmitted bytes, and
+3.78M byte-count/SHA check. Conservatively scaling the whole receiver cost to
+both payloads budgets about 133M cycles, including fixed costs more than twice;
+reserve 40M for two decompress/chmod/SHA commands and 80M for the remaining
+shell, policy and probe work. Five full-density renders are budgeted at 100M:
+the existing 768-point isolated-core current-renderer sample (231,083 cycles on
+the original divider) projects about 49.3M for five 32,768-point frames, doubled
+for pose, Linux and memory effects. This is a planning projection, not measured
+Linux render performance. The resulting roughly 353M estimate has 47M margin
+within the explicit 400M cap. At the control's observed throughput the cap is
+about five hours, within the independent six-hour wall bound. The final receipt
+must report actual costs and failures; neither bound is a success criterion.
+
+The guest run requires two numeric HUD IPC observations from actual Donut after
+its initial `N/A` frame. `counter_access.c` separately catches SIGILL for all
+four cycle/instret halves and both counter-enable CSRs. A child process drops to
+UID/GID65534, confirms CPU0 perf is denied by Linux, and executes Donut again,
+which must render `N/A` without error. Pre/post architectural captures require
+`mcounteren=0x7f`, `scounteren=0x2`, `mcountinhibit=0x7d`; the user-access and perf
+permission sysctls and coherent health flag must stay unchanged. No other work
+is intentionally run concurrently in the guest. The three normal frames have
+no added sleep; output is redirected to a guest file and only HUD lines are
+returned to keep UART cost bounded. Geometry/frame/output invariants remain
+owned by the native terminal/renderer suites.
+
+A matching stamped simulator may be reused with `--build-dir`; mismatch is
+refused. SDK and image recovery require their verified retained artifacts.
+The result records build source/ELF/SDK hashes, upload checks, restore and policy
+evidence, displayed IPC, cycles, wall time and peak RSS. These are simulation
+results, not a physical-board or whole-image requalification claim.
