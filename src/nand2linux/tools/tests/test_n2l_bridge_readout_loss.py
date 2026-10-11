@@ -152,6 +152,14 @@ def bounded(controls, limit=60):
     return publish
 
 
+def fast(test):
+    """Keep the real-clock Controller/TUI consumer's existing timing helper."""
+    for name, value in (('RESYNC_QUIET_S', 0.02), ('RESYNC_PROBE_S', 0.02)):
+        patcher = patch.object(stream, name, value)
+        patcher.start()
+        test.addCleanup(patcher.stop)
+
+
 def stop_reply_deadline(link):
     # One 2400-byte frame: ten payload CRCs/headers, DONE, then the Stop ACK.
     # Include five 2 ms idle polls, independent of host execution speed. At 115200
