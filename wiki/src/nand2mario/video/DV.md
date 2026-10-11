@@ -91,13 +91,21 @@ or widened pulses fail the exact lists.
 - Mode1 plus mode2 keeps the shared line high across VBlank and frame wrap,
   suppressing a wrap edge; line1 rearms after line0's low interval.
 - LYC0 plus mode2 blocks the adjacent line1 edge and rearms at line2.
+- For every `SCX[2:0]` residue on lines 0 and 1, sampled with a held
+  register read on the same edge as the public ports: STAT and `mode_o` read
+  mode 2 at dot 79 and mode 3 at dot 80 with VRAM blocked; mode 3 and both
+  blocks hold at `251 + fine` and release at `252 + fine`; the mode-0 source
+  edges are exactly `(0, 255 + fine)` and `(1, 255 + fine)`; LY reads 1 at
+  dot 451 of line 1 and 2 from dot 452 through dot 4 of line 2.
+- LY reads 144 from dot 452 of line 143 and 0 from dot 452 of line 153.
 - Enabling mode2 inside its active interval gives one edge; LCD off returns
   the raster to origin, clears blocking and suppresses further mode pulses.
 
 The bound is 1,000,000 system edges and a 50ms simulated-time guard, covering
-two complete frame walks plus short phases. The original randomized
-background target and its 2M-edge bound are unchanged. A source mutation
-restoring only the line0 dot4 gate must fail the literal origin assertion.
+two complete frame walks plus short phases (889,900 edges at seed 71). The
+original randomized background target and its 2M-edge bound are unchanged.
+Source mutations restoring only the line0 dot4 gate, only the dot-84 mode-3
+start, or only the old dot-0..3 LY lag must each fail a literal assertion.
 The independent composed oracle remains the pinned `intr_1_2_timing-GS` ROM's
 D=`$14`/E=`$15`; it constrains sampling order rather than uniquely proving a
 physical dot0 source position.
