@@ -306,6 +306,86 @@ side's accepted walks equal its fills, faults and drops up to one walk in
 flight at each counting edge. `summarize` recomputes every check and the run's pass from
 the raw counters. A failed check fails the run.
 
+## Qualified evidence reuse
+
+New complete Fast/Standard runs carry `n2l-perf-measurement/2`;
+the development-only `/1` receipt omitted executed external package dependencies
+and is rejected, never upgraded post hoc; partial
+`--phase` diagnostics cannot become performance records. Fast11 and Standard18
+selection/warmup/work sizes are unchanged. This receipt enables version 3
+[history records](../../../perf-history/README.md#the-rule-nand2linux-prs), not
+new or shorter performance tiers. The original #392 WSL 120/600/900-second
+budgets are not achieved by the bounded implementation; its
+[study](studies/392.md) records the scope and measured outcome.
+
+`n2l_perf_identity.py` owns the explicit audited runtime dependency list. It
+covers the selected registry (including defaults/parameters), every declared
+HDL source and recursively resolved literal include, performance orchestration,
+child runner, driver, snapshot encoder (including the Doom instruction encoder),
+report/trace/history helpers, image contract, shared builder/adapter/history,
+package initializers, software sources and tool/package pins. Missing or
+nonliteral includes fail closed. A new runtime dependency must join that list
+in the same change; changing the list owner itself invalidates older reuse.
+A small import-completeness guard follows local Python imports (including the
+selected child test module, relative subpackages and initializer imports). Unresolved
+relative imports, unqualified external imports and dynamic import/exec/eval forms
+refuse qualification. External imports are limited to Python standard-library
+roots and the explicitly byte-qualified third-party distributions. Nonempty
+target `runtime_inputs` are unsupported and refuse qualification. The validator derives
+this closure from authoritative Git/source files at both revisions, never from
+a receipt's dependency list.
+
+Executable reuse is same-host only and explicitly non-hermetic: the unchanged
+host system runtime is trusted. Hostname, OS/kernel, architecture and libc version
+join the tool identity. Any known host runtime update invalidates reuse and
+requires a fresh build/measurement, even if those coarse facts did not change.
+All inherited `LD_*`, `DYLD_*` and `GLIBC_TUNABLES` loader overrides are rejected;
+this supported Verilator setup works with `LD_LIBRARY_PATH` unset. The helper
+makes no whole-OS or cross-host reproducibility claim. Forwarded source-equivalent
+records retain the original measurement's host/tools, never claim execution on
+the validator's host, and cannot justify reuse after a known measurement-runtime
+change.
+
+Actual run admission separately fingerprints the Python/compiler/make/Verilator
+executables, Verilator runtime includes, installed cocotb/validation dependency
+files, the actual find_libpython-selected runtime library and relevant
+compiler/runtime environment; the compiled executable; all pinned image inputs;
+and each selected snapshot's index, JSON metadata, memory, stub and console
+bytes. `measurement-inputs.json` retains the exact input map below the run
+output. Source, tools, executable and input bytes are checked again after the
+run. Inherited cocotb/GPI/PYGPI hooks, random-seed overrides, explicit
+LIBPYTHON_LOC, simulation prefix/suffix commands, GUI/WAVES and LD_PRELOAD are
+unsupported and rejected before admission. Imported cocotb/runner, find_libpython
+and every loaded non-stdlib module must belong to an installed distribution
+inventory. Standard-library admission excludes nested site-packages/dist-packages.
+The installed `Requires-Dist` dependency graph is closed transitively with
+environment-marker/version checks, including packaging itself; already-loaded
+optional handlers also join. Installed source, metadata, bytecode and native-library
+files are hashed. Missing distributions/files or undeclared loaded paths refuse
+qualification. Detailed source/tool file hashes remain in the local
+`measurement-identity.json`; committed records retain only aggregate hashes.
+A change fails qualification and the run; it cannot produce a passing
+receipt. All this work counts in `host_wall_seconds`, starting before input
+resolution. Cold compilation remains included; explicit `--build-dir` reuse is
+reported separately.
+
+Build stamps use `n2l-perf-build/2` and bind the actual executable, tool/options
+and audited source closure. Legacy stamps are not trusted by the new tool;
+rebuild once. Compilation checks dependencies before and after. Historical
+branches and records keep their old validation behavior. Forwarding a version 3
+record to an unchanged-source head preserves its historical tool/input facts;
+it does not authorize running a stale executable on today's environment.
+
+The compact committed receipt contains source/tool/binary/input/window/work hashes and
+the original measured SHA, while the run directory holds detailed inputs. It is
+provenance checked by the tool and independent review, not a cryptographic
+attestation that substitutes for author execution evidence. Unknown/missing
+qualification, changed work/seed, or mixed qualified/legacy comparisons are
+rejected. Re-summarizing a qualified run is refused rather than attaching its
+old receipt to new calculations or mutable telemetry. The same-work guard
+compares all auxiliary snapshot input bytes and tools for
+qualified pairs; it never relabels older measurements.
+
 ## Optional streams
 
 Off by default and written only while counting, capped by `--trace-limit`

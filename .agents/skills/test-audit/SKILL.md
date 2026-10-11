@@ -66,7 +66,9 @@ Before each edit record:
 - Risk and exact scoped validation command.
 
 Mark each inspected declaration retain, repair, consolidate or delete. For
-consolidation, name the keeper and move any unique assertion there first. Do
+consolidation, name the keeper and move any unique assertion there first,
+including its stimulus latency, exact response bound and post-drain lifetime
+checks. A larger scenario matrix alone does not preserve a tighter witness. Do
 not call an inventory a complete audit unless every scoped declaration was read
 and classified. Report uncertain candidates as retained.
 

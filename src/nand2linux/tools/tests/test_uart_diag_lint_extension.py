@@ -44,8 +44,7 @@ CONTROL_TARGETS = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': ('n2l_vga_hos
                                                      'n2l_boot_dma_pin_scan_abort',
                                                      'n2l_boot_dma_pin_cold_500k',
                                                      'n2l_boot_dma_pin_25mhz',
-                                                     'n2l_sdram_phase_capture_25mhz',
-                                                     'n2l_sdram_phase_in_phase_negative'),
+                                                     'n2l_sdram_phase_contract_25mhz'),
  'src/nand2linux/dv/memory/n2l_mc_g3_lint.v': ('n2l_mc_g3_directed',
                                                'n2l_mc_queued_sdram'),
  'src/nand2linux/dv/memory/n2l_sdram_g3_lint.v': ('n2l_sdram_g3_directed',),
@@ -76,9 +75,6 @@ CONTROL_TARGETS = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': ('n2l_vga_hos
                                                   'n2l_pipeline_tq_8way',
                                                   'n2l_dcache_tq_admission',
                                                   'n2l_four_store_misses',
-                                                  'n2l_tq_forward_byte',
-                                                  'n2l_tq_forward_halfword',
-                                                  'n2l_tq_forward_word',
                                                   'n2l_tq_forwarding_contract',
                                                   'n2l_tq_forwarding_contract_8way',
                                                   'n2l_forwarded_hold',
@@ -97,7 +93,6 @@ CONTROL_TARGETS = {'src/nand2linux/dv/display/n2l_vga_bus_lint.v': ('n2l_vga_hos
 
 # The transaction-queue compositions close over n2l_cache_pkg only, not n2l_pkg.
 NO_PACKAGE = {'n2l_pipeline_tq', 'n2l_pipeline_tq_8way', 'n2l_dcache_tq_admission',
-              'n2l_tq_forward_byte', 'n2l_tq_forward_halfword', 'n2l_tq_forward_word',
               'n2l_tq_forwarding_contract', 'n2l_tq_forwarding_contract_8way'}
 
 EXTENSION = ''.join(
@@ -121,7 +116,7 @@ class UARTDiagnosticLintExtension(unittest.TestCase):
         check_extension(lambda path: (ROOT/path).read_bytes())
         targets = json.loads((ROOT/'src/nand2linux/cfg/targets.json').read_text())['targets']
         self.assertEqual(len(CONTROL_TARGETS), 9)
-        self.assertEqual(sum(map(len, CONTROL_TARGETS.values())), 76)
+        self.assertEqual(sum(map(len, CONTROL_TARGETS.values())), 72)
         # #361 adds these exact controller-only consumers; original controls
         # remain byte-identical and the fast admission guard binds their closure.
         from src.nand2linux.tools.tests.test_sdram_fast_lint import check as check_fast, MANIFEST

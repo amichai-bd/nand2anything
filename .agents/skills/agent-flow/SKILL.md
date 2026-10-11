@@ -84,13 +84,14 @@ which covers only seconds-fast Python suites and static checks.
 Generated output stays under that worktree's `workdir/`.
 
 A nand2linux PR whose diff changes anything the simulated SoC executes also
-commits a performance-history record of its measured source: the last commit
-without the record, after which only `wiki/perf-history/` files change. Run
+commits a performance-history record of its measured source: the truthful measured commit. Legacy versions permit only
+`wiki/perf-history/` changes after it; newly qualified version 3 records may
+prove unchanged measurement closure at a later head. Run
 the Fast tier, `n2l_perf.py record` and `n2l_perf.py validate-records --pr <N>`.
 The
 [performance history](../../../wiki/perf-history/README.md#the-rule-nand2linux-prs)
-owns this rule and its single skip rule. A later push that changes anything
-else re-runs Fast and replaces the record. Review and regression still cover
+owns this rule and its single skip rule. A later push follows that versioned rule: changed measurement dependencies
+require new Fast evidence; only qualified outside-closure changes may reuse it. Review and regression still cover
 the exact PR head. A nand2linux PR accepted with a DE2-115 fit or board run
 also records those numbers in the record with `n2l_perf.py record-hw`, per
 [fit and board numbers](../../../wiki/perf-history/README.md#fit-and-board-numbers).

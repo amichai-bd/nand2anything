@@ -26,7 +26,11 @@ Every implemented project must ultimately have a bounded end-to-end smoke test,
 while important sub-IPs retain focused tests that diagnose failures quickly.
 Common blocks have project-neutral tests plus integration coverage in each
 materially different consumer. Do not replace useful sub-IP tests with one
-slow system test.
+slow system test. The n2l complete Linux-shell simulation is an explicit
+boot-only diagnostic or snapshot calibration, not a default level0/1 step.
+Run it for a boot-only failure, a material image/tool change requiring snapshot
+recalibration, or an owning issue's explicit acceptance. Required guest behavior
+still needs actual execution; a short host test cannot establish it.
 
 ## Test value and maintenance
 
@@ -36,6 +40,9 @@ existing tests cannot catch it. Use the
 [test-audit skill](../../.agents/skills/test-audit/SKILL.md) for evidence-backed
 removal or consolidation. Preserve distinct protocol, timing, safety, provenance
 and architecture checks; unchanged line coverage alone does not justify removal.
+Consolidation preserves stimulus and response bounds, negative controls and
+after-drain checks, with independent challenges before retiring a declaration.
+Report reduced invocations/builds separately from retained scenarios.
 
 ## Determinism and failure quality
 

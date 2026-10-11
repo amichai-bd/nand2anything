@@ -1207,3 +1207,17 @@ When omitted, the adapter does not pass a timescale argument and existing
 behavior is unchanged. PS/2 receiver and Linux peripheral verification need
 this contract to retain 1 ns stimulus offsets with a 40 ns clock; their registry
 declarations remain owned by the PS/2 integration issue.
+
+### n2l qualified performance reuse and consolidated witnesses
+
+The [performance HAS](../../src/nand2linux/perf/HAS.md#qualified-evidence-reuse)
+owns the new run/build receipt checks. This is an n2l performance-tool admission
+rule, not a generic cache or a regression-level timing qualification. New
+combined regression recipes discard old measurements and need fresh admission.
+The [platform DV plan](../../src/nand2linux/platform/DV.md#physically-timed-board-clock-capture-boundary)
+owns the single SDRAM phase keeper; the TQ forwarding keeper also preserves the
+old 80-cycle-fill/eight-tick response witnesses. These reduce six independent
+build/test invocations to two while retaining their scenarios. Full shell boot
+remains explicitly selectable and outside routine level0/1. Unchanged tiers
+and all performed setup/build/provenance costs are reported honestly; this
+change does not qualify the original #392 120/600/900-second WSL goals.

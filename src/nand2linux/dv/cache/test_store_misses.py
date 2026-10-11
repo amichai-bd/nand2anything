@@ -11,7 +11,6 @@ from pathlib import Path
 
 import cocotb
 
-from src.nand2linux.dv.performance.test_pipeline_tq import Transactions
 from src.nand2linux.dv.pmon.test_pmon_cache import BASE, Cache, pattern
 
 
@@ -210,64 +209,3 @@ async def dirty_store_pressure(dut):
     finally:
         save("dirty-store-pressure", dict(cycles=b.n, seed=seed, random_ops=random_ops, reads=b.reads,
              writes=b.writes, tail=list(b.trace)))
-
-
-async def forward_case(dut, mask):
-    b = Transactions(dut)
-    b.latency = 80
-    b.cycle_bound = 2000
-    for name in ("request_valid", "request_write", "request_probe", "request_address",
-                 "request_data", "request_mask", "fill_valid", "fill_address", "fill_data"):
-        getattr(dut, name).value = 0
-    dut.rst.value = 1
-    try:
-        await b.tick()
-        dut.rst.value = 0
-        for _ in range(512):
-            await b.tick()
-            if int(dut.tags_ready.value):
-                break
-        else:
-            raise AssertionError("tag initialization timeout")
-        # Byte lanes are word-positioned. The selected bytes include sign bits.
-        value = 0x81FE80A5
-        await b.send(BASE, value, mask, write=True)
-        for _ in range(4):
-            await b.tick()
-        assert len(b.pending) == 1, ("unique store fill", b.pending)
-        due = b.pending[0][0]
-        await b.send(BASE, mask=mask)
-        for _ in range(8):
-            await b.tick()
-            if b.responses:
-                break
-        assert b.cycle < due, ("test accidentally allowed fill", b.cycle, due)
-        assert len(b.responses) == 1, (
-            "TQ_EARLY_FORWARD", hex(mask), b.cycle, due, b.responses, b.trace[-12:])
-        rsp = b.responses[0]
-        byte_mask = sum(0xff << (8 * lane) for lane in range(4) if mask & (1 << lane))
-        assert not rsp["miss"] and rsp["address"] == BASE, rsp
-        assert rsp["data"] & byte_mask == value & byte_mask, (rsp, mask, value)
-        # The store must still fill/install; the answered load must not reappear.
-        await b.drain()
-        assert len(b.responses) == 1, ("duplicate response after fill", b.responses)
-        await b.read(BASE)
-    finally:
-        save(f"tq-forward-{mask:x}", dict(cycles=b.cycle, mask=mask,
-             accepted=b.accepted, responses=b.responses, pending=b.pending,
-             evictions=b.evictions, trace=b.trace))
-
-
-@cocotb.test()
-async def tq_forward_byte(dut):
-    await forward_case(dut, 2)
-
-
-@cocotb.test()
-async def tq_forward_halfword(dut):
-    await forward_case(dut, 12)
-
-
-@cocotb.test()
-async def tq_forward_word(dut):
-    await forward_case(dut, 15)
