@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "project": "nand2doom",
+  "area": "doom",
+  "accent": "#9A6700",
+  "output_dir": "wiki/showcase/doom",
+  "hierarchy": {
+    "diagram": "wiki/src/nand2doom/rtl-diagram/nand2doom-rtl-diagram.json",
+    "profile": "system-simulation",
+    "expand": [],
+    "lanes": [
+      {"title": "RV32IM core and monitors", "color": "#1D76DB", "sources": ["src/nand2doom/rtl/core/*", "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv"]},
+      {"title": "Caches and memory", "color": "#B60205", "sources": ["src/nand2doom/rtl/ls/*"]},
+      {"title": "Video and input", "color": "#0E8A16", "sources": ["src/nand2doom/rtl/other/n2d_framebuffer_vga.sv", "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv", "src/nand2doom/rtl/other/n2d_jtag_tap*", "src/common/rtl/n2a_jtag_keyboard.sv"]},
+      {"title": "UART debug", "color": "#8250DF", "sources": ["src/nand2doom/rtl/other/n2d_uart_debug.sv", "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv"]}
+    ]
+  },
+  "replay": {"revision": "6749097", "host": "cloud agent container", "jobs": 2},
+  "fits": [
+    {"kind": "markdown", "source": "wiki/src/nand2doom/fpga/MAS.md", "section": "Fitted results",
+     "board": "DE10-Lite", "device": "10M50DAF484C7G", "revision": "939c653", "recorded": "#278 · 2026-10-07",
+     "le": "42,879", "le_total": "49,760", "registers": "20,351", "m9k": "169", "m9k_total": "182", "setup_slack_ns": "2.329"},
+    {"kind": "markdown", "source": "wiki/src/nand2doom/fpga/MAS.md", "section": "Fitted results",
+     "board": "DE2-115", "device": "EP4CE115F29C7", "revision": "c506a56", "recorded": "#278 · 2026-10-07",
+     "le": "51,349", "le_total": "114,480", "registers": "24,026", "m9k": "315", "m9k_total": "432", "setup_slack_ns": "6.265"}
+  ]
+}

@@ -40,6 +40,10 @@ measured real-time FPS. The earlier
 [DE10-Lite gallery of September 18, 2026](wiki/showcase/doom/README.md#uart-framebuffer-samples)
 keeps its original files and webcam photograph.
 
+<a href="wiki/showcase/doom/README.md#architecture-and-tests"><img src="wiki/showcase/doom/project-stats.svg" width="720" alt="nand2doom project stats: lines of code and files by category, regression entries by level, elaborated hardware size and the recorded FPGA fit"></a>
+
+**nand2doom in numbers, repository data, not board evidence:** code and tests counted at commit `6749097`, hardware size from the RTL diagram, FPGA fit from recorded evidence only. The [nand2doom showcase page](wiki/showcase/doom/README.md#architecture-and-tests) adds its elaborated hierarchy and a level0 regression replay.
+
 ### Linux · DE2-115 OpenSBI boot and a live shell
 
 <a href="wiki/showcase/nand2linux/README.md#opensbi-boot-and-a-live-shell"><img src="wiki/showcase/nand2linux/de2-115-uart-boot.gif" width="640" alt="Board UART capture, not VGA: the OpenSBI v1.3 banner and boot tables on the DE2-115, then the Linux kernel log up to the shell prompt, rendered as a green terminal"></a>
@@ -101,6 +105,10 @@ GIF versions: [boot](wiki/showcase/nand2linux/simulation/boot-banner.gif) ·
 [top](wiki/showcase/nand2linux/simulation/top.gif) ·
 [donut](wiki/showcase/nand2linux/simulation/donut.gif)
 
+<a href="wiki/showcase/nand2linux/README.md#architecture-and-tests"><img src="wiki/showcase/nand2linux/project-stats.svg" width="720" alt="nand2linux project stats: lines of code and files by category, regression entries by level, elaborated hardware size and the recorded FPGA fit"></a>
+
+**nand2linux in numbers, repository data, not board evidence:** code and tests counted at commit `6749097`, hardware size from the RTL diagram, FPGA fit from recorded evidence only. The [nand2linux showcase page](wiki/showcase/nand2linux/README.md#architecture-and-tests) adds its elaborated hierarchy and a level0 regression replay.
+
 ### Tetris · emulator screen-memory simulation
 
 <a href="wiki/showcase/tetris/README.md"><img src="wiki/showcase/tetris/sampled.gif" width="512" alt="Three Hack emulator screen-memory samples of the original Tetris program: spawn, gravity drop and left move"></a>
@@ -115,6 +123,10 @@ rendered from its 1-bit screen memory. The loop uses 1000 ms editorial samples,
 not real-time FPS, Verilator raster capture or physical FPGA readback.
 The separately recorded [physical Tetris run](wiki/src/nand2tetris/fpga/DE2-115.md)
 is a different evidence class.
+
+<a href="wiki/showcase/tetris/README.md#architecture-and-tests"><img src="wiki/showcase/tetris/project-stats.svg" width="720" alt="nand2tetris project stats: lines of code and files by category, regression entries by level, elaborated hardware size and the recorded FPGA fit"></a>
+
+**nand2tetris in numbers, repository data, not board evidence:** code and tests counted at commit `6749097`, hardware size from the RTL diagram, FPGA fit from recorded evidence only. The [nand2tetris showcase page](wiki/showcase/tetris/README.md#architecture-and-tests) adds its elaborated hierarchy and a level0 regression replay.
 
 ### Super Mario Land · BOARD: DE2-115, frame-store snapshots
 
@@ -184,18 +196,13 @@ rendered by the full `n2m_system` RTL in **Verilator simulation**, sampled at sc
 the board captures are the separately labelled section above.
 See the [current project checkpoint](src/nand2mario/README.md).
 
+<a href="wiki/showcase/nand2mario/README.md#architecture-and-tests"><img src="wiki/showcase/nand2mario/project-stats.svg" width="720" alt="nand2mario project stats: lines of code and files by category, regression entries by level, elaborated hardware size and the recorded FPGA fit"></a>
+
 <a href="wiki/src/nand2mario/rtl-diagram/README.md"><img src="wiki/showcase/nand2mario/system-hierarchy.svg" width="720" alt="n2m_system elaborated RTL instance hierarchy generated from the tools/rtl_diagram system profile"></a>
 
-The block diagram is the Verilator-elaborated `n2m_system` instance hierarchy
-from the published [RTL diagram](wiki/src/nand2mario/rtl-diagram/README.md)
-(containment only, no invented connections).
+<a href="wiki/showcase/nand2mario/regress-level0-summary.json"><img src="wiki/showcase/nand2mario/build-and-tests.svg" width="720" alt="Animated replay of a real nand2mario level0 regression run: 56 of 56 entries passed"></a>
 
-<a href="wiki/showcase/nand2mario/regress-level0-summary.json"><img src="wiki/showcase/nand2mario/build-and-tests.svg" width="720" alt="Animated replay of a real nand2mario level0 regression run: 44 of 44 entries passed"></a>
-
-A compressed replay of one recorded `regress.py run --area mario --level level0`
-on the agent box at commit `7c99f77` (44/44 PASS; diagram freshness restored on main by
-[#457](https://github.com/amichai-bd/nand2anything/pull/457)); the [raw summary](wiki/showcase/nand2mario/regress-level0-summary.json)
-is the record.
+**nand2mario in numbers, repository data, not board evidence:** code and tests counted at commit `6749097`, hardware size from the RTL diagram, FPGA fit from recorded evidence only. The block diagram is the Verilator-elaborated `n2m_system` instance hierarchy from the published [RTL diagram](wiki/src/nand2mario/rtl-diagram/README.md) (containment only, no invented connections). The replay is one recorded `regress.py run --area mario --level level0 --jobs 2` at main commit `6749097` (56/56 PASS); the [raw summary](wiki/showcase/nand2mario/regress-level0-summary.json) is the record. The [nand2mario showcase page](wiki/showcase/nand2mario/README.md#architecture-and-tests) owns the panel captions.
 
 Each demonstration identifies its recorded revision in the linked provenance;
 it does not automatically qualify today's source. The

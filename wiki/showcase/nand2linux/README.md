@@ -255,3 +255,31 @@ these media. Donor-code provenance is owned by the
 [Linux source provenance](../../../src/nand2linux/cfg/provenance.json).
 The [media policy](../../bkm/bkm_devops.md#output-and-evidence) names every
 Linux asset on this page and its sanitized provenance and notices.
+
+## Architecture and tests
+
+**Repository data, not board evidence.** The three panels are rendered by the
+shared [showcase tool](../../tools/showcase/SPEC.md) from simulation, tooling
+and synthesis records; `python3 -B tools/showcase/showcase.py check` fails when
+one no longer matches its inputs.
+
+![n2l_de2_115 elaborated hierarchy](system-hierarchy.svg)
+
+`system-hierarchy.svg` draws the `de2-115-synthesis` profile of
+[nand2linux-rtl-diagram.json](../../src/nand2linux/rtl-diagram/nand2linux-rtl-diagram.json).
+Boxes are elaborated instances, lanes group them by RTL source, and no
+connections are drawn. The board top's `u_n2l_soc` is expanded into its blocks; the board-level clock, reset, JTAG and UART PHY instances form the last lane.
+
+![Regression replay](build-and-tests.svg)
+
+`build-and-tests.svg` replays [regress-level0-summary.json](regress-level0-summary.json),
+the summary of one real `python3 tools/build/regress.py run --area linux --level level0 --jobs 2`
+at main commit `6749097` in the cloud agent container (41/41 PASS, 12.9 s wall).
+Entries are ordered by recorded duration on a compressed timeline.
+
+![nand2linux project stats](project-stats.svg)
+
+`project-stats.svg` counts code and tests at commit `6749097` by the
+[counting rules](../../tools/showcase/SPEC.md#counting-rules). Hardware size is
+the same diagram profile; the FPGA fit is the DE2-115 Quartus section of the performance-history record [2026-10-11-pr0544.json](../../perf-history/n2l/records/2026-10-11-pr0544.json) (fitted commit `40db2d6`); the device totals come from the same EP4CE115F29C7 in the [nand2tetris DE2-115 results](../../src/nand2tetris/fpga/DE2-115.md#synthesis-results). No fit was run for this
+panel.

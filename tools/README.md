@@ -110,6 +110,11 @@ Available entry points:
   [PRD](../wiki/tools/rtl-diagram/PRD.md) and
   [SPEC](../wiki/tools/rtl-diagram/SPEC.md) own the profile configuration,
   metrics, viewer behavior and freshness check.
+- [`showcase/showcase.py`](showcase/showcase.py) renders each product project's
+  showcase panels (elaborated hierarchy, level0 regression replay and project
+  stats) and `check` fails when a committed panel is stale. Its
+  [PRD](../wiki/tools/showcase/PRD.md) and [SPEC](../wiki/tools/showcase/SPEC.md)
+  own the configuration, counting rules and freshness design.
 - [`dashboard/observations.py`](dashboard/observations.py) validates and explicitly
   imports sanitized measured gate history; dry-run by default, no test execution
   or automatic git commit. See the dashboard SPEC for metadata and bounds.

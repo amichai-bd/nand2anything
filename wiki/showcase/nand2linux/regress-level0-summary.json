@@ -1,0 +1,964 @@
+{
+  "outcomes": {
+    "python:src/nand2linux/tools/tests/test_abi_regression.py": {
+      "result": "PASS",
+      "elapsed": 0.5619813609999937,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.2394871220000141,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "78e0a3c0a007e63724556d17dcd9225af433c84ddd690e9443f0168291123483",
+          "after": "78e0a3c0a007e63724556d17dcd9225af433c84ddd690e9443f0168291123483",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_console_input_contract.py": {
+      "result": "PASS",
+      "elapsed": 0.6229850170000191,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.2727666409999756,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "3f9a46b65ee2a01510c68aaaa3601ed690f4cdc4e8b96181d2968be707fb916d",
+          "after": "3f9a46b65ee2a01510c68aaaa3601ed690f4cdc4e8b96181d2968be707fb916d",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_dcache_drain.py": {
+      "result": "PASS",
+      "elapsed": 0.4870945099999062,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.13359265000008236,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "c36ac09f36b1755e4527d06236cbee6e312ff40c693f038588cdbe4dbbb34c07",
+          "after": "c36ac09f36b1755e4527d06236cbee6e312ff40c693f038588cdbe4dbbb34c07",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_dead_locals.py": {
+      "result": "PASS",
+      "elapsed": 0.44967059499992956,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.10030393399995319,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "a1480647cb345557c770694d658587e2f3df7fd96e7f04314e173492c41efec8",
+          "after": "a1480647cb345557c770694d658587e2f3df7fd96e7f04314e173492c41efec8",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_halt_fixture_image.py": {
+      "result": "PASS",
+      "elapsed": 0.39330463099997814,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.09617393300004551,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "5ae50f35d099fb2fb6f4fc0f3518d319e8cbfebdf3d125e5e1e9755f0a3e22f3",
+          "after": "5ae50f35d099fb2fb6f4fc0f3518d319e8cbfebdf3d125e5e1e9755f0a3e22f3",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_halt_fixture_reset_retire.py": {
+      "result": "PASS",
+      "elapsed": 0.41583018100004665,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.11201091199995972,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "58ab2a1c9c4338bd256ab30f71f4c54a0bc12eeb71926819bf692e97fa6adf87",
+          "after": "58ab2a1c9c4338bd256ab30f71f4c54a0bc12eeb71926819bf692e97fa6adf87",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_halt_fixture_warm_request.py": {
+      "result": "PASS",
+      "elapsed": 0.39051426900005026,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.08376625400001103,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "371ed5803ec365b617fb87d74decab38597b1bfe233c9021185615c1ea051a67",
+          "after": "371ed5803ec365b617fb87d74decab38597b1bfe233c9021185615c1ea051a67",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_halt_placement.py": {
+      "result": "PASS",
+      "elapsed": 0.42028917199991156,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.1002117890000136,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "4271483e66488d15ea50912f39b59156b7dce0a8ced89339a9e25469f0e249b0",
+          "after": "4271483e66488d15ea50912f39b59156b7dce0a8ced89339a9e25469f0e249b0",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_memory_map_consumers.py": {
+      "result": "PASS",
+      "elapsed": 0.47404397800005427,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.17276014200001555,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "e59ad151f2697c0e858490a503cb5afebb4cb6303dbb352f17901bd660044722",
+          "after": "e59ad151f2697c0e858490a503cb5afebb4cb6303dbb352f17901bd660044722",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_loader_regression.py": {
+      "result": "PASS",
+      "elapsed": 0.6385994839999967,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.29771295899990946,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "1bfa606684ef8e963724fa52ea95273816215925512dc7629f9aba0b41e661ff",
+          "after": "1bfa606684ef8e963724fa52ea95273816215925512dc7629f9aba0b41e661ff",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_mmu_reset_history.py": {
+      "result": "PASS",
+      "elapsed": 0.40618962099995315,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.09816540100007387,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "63df9ee805eb3d3ea7891f737472b7cda2037718857a62cc5d3191def397cee5",
+          "after": "63df9ee805eb3d3ea7891f737472b7cda2037718857a62cc5d3191def397cee5",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_memory_map_regions.py": {
+      "result": "PASS",
+      "elapsed": 0.5821540929999856,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.24299322399997436,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "2cbe4ed60f15d6fee189c44a3460bd254acd593abb78a1cfff15592baf65f1ec",
+          "after": "2cbe4ed60f15d6fee189c44a3460bd254acd593abb78a1cfff15592baf65f1ec",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_boot.py": {
+      "result": "PASS",
+      "elapsed": 0.3791952990000027,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.12675397300006352,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "ae60aa246eaf19d60d649a2044e8a9a9fee2b924f26a0b3bb9a51f7a0849022c",
+          "after": "ae60aa246eaf19d60d649a2044e8a9a9fee2b924f26a0b3bb9a51f7a0849022c",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l1_clock_owner.py": {
+      "result": "PASS",
+      "elapsed": 0.7333663510000861,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.44083050800009005,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 3,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "95d6e605ff5cda5fbf27d30c90f3f87f1e47fc8d25bb0cf116a2822bf1274d3f",
+          "after": "95d6e605ff5cda5fbf27d30c90f3f87f1e47fc8d25bb0cf116a2822bf1274d3f",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_console_text_output.py": {
+      "result": "PASS",
+      "elapsed": 0.9711277950000294,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.5992522809999627,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "a0a371bee8d11497d7241a5c1cab232e47a9c9d9332bd6f55ddff67ab26bf31c",
+          "after": "a0a371bee8d11497d7241a5c1cab232e47a9c9d9332bd6f55ddff67ab26bf31c",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_console_loader.py": {
+      "result": "PASS",
+      "elapsed": 1.2937799610000411,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.9799706989999777,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "a9689c26511f047316c2ff35b61861c029188aea753ad74fb816a34a6ceb9b84",
+          "after": "a9689c26511f047316c2ff35b61861c029188aea753ad74fb816a34a6ceb9b84",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_file_service.py": {
+      "result": "PASS",
+      "elapsed": 0.7013557139999875,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.30306838500007416,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "666f0bccfb58f2e4288146b94e14c8d2f913736dd56980bbca1f8585412bebd8",
+          "after": "666f0bccfb58f2e4288146b94e14c8d2f913736dd56980bbca1f8585412bebd8",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_live_pacing.py": {
+      "result": "PASS",
+      "elapsed": 0.8931484280000177,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.5367904710000175,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "c38d365eadefc46c1d1a892fa63f466f749c7339b5bc6c097b91c4a963ab7478",
+          "after": "c38d365eadefc46c1d1a892fa63f466f749c7339b5bc6c097b91c4a963ab7478",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_live_version.py": {
+      "result": "PASS",
+      "elapsed": 0.4896981429999414,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.13389309599995158,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "e1248bed0e12bb162fa54721b055e2c919ee61734ec93f5909c32077f0625cbb",
+          "after": "e1248bed0e12bb162fa54721b055e2c919ee61734ec93f5909c32077f0625cbb",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_live_session.py": {
+      "result": "PASS",
+      "elapsed": 0.935603011000012,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.5508046370000557,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "742e48120de14475f08d511cef7ff96fe5231a01725ab09f4556e0fa24fcd775",
+          "after": "742e48120de14475f08d511cef7ff96fe5231a01725ab09f4556e0fa24fcd775",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_pll_phase.py": {
+      "result": "PASS",
+      "elapsed": 0.44879253900001004,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.1412412500000073,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "48272c5f614678260cdcf2308f60a3e4a9ab58fea4236d8f5f4e29bf25200a7e",
+          "after": "48272c5f614678260cdcf2308f60a3e4a9ab58fea4236d8f5f4e29bf25200a7e",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_sim_showcase_render.py": {
+      "result": "PASS",
+      "elapsed": 0.5207553840000401,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.17662885100003223,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "4cb0157a4097dd06820969ec5364636a0838acdf203234d9ce72074d067bdbd2",
+          "after": "4cb0157a4097dd06820969ec5364636a0838acdf203234d9ce72074d067bdbd2",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_child_wire.py": {
+      "result": "PASS",
+      "elapsed": 0.4641178200000695,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.14908496600003218,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "6aa11e769880f5cbd162848e5ef934a67e68539299630985bb9ef805b5a8be5b",
+          "after": "6aa11e769880f5cbd162848e5ef934a67e68539299630985bb9ef805b5a8be5b",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_child_channel.py": {
+      "result": "PASS",
+      "elapsed": 0.7348915219999981,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.41213052000000516,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "4b1cfc195276eccc072026810b77c318732fa9a9da7d3829f4947c0384b48964",
+          "after": "4b1cfc195276eccc072026810b77c318732fa9a9da7d3829f4947c0384b48964",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_preview.py": {
+      "result": "PASS",
+      "elapsed": 0.7773398699999916,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.4667974519999234,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "35fb92831c36912a9cca0045e89220b184df06ea7c65c37575f0e022d7fad9e4",
+          "after": "35fb92831c36912a9cca0045e89220b184df06ea7c65c37575f0e022d7fad9e4",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_session.py": {
+      "result": "PASS",
+      "elapsed": 0.8246970799999644,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.47801163799999813,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "61e433dbf613dd82f6e38efe97655c60b6ae9a4652cd4b4d7bcc0f0352501fbe",
+          "after": "61e433dbf613dd82f6e38efe97655c60b6ae9a4652cd4b4d7bcc0f0352501fbe",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_workbench_wire.py": {
+      "result": "PASS",
+      "elapsed": 0.4245281170000226,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.10897766099992623,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "4490ae75f43c14a33967194df41cda5078d672d0876ef7fcc6c71001a3eb2415",
+          "after": "4490ae75f43c14a33967194df41cda5078d672d0876ef7fcc6c71001a3eb2415",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_reset_input_composition.py": {
+      "result": "PASS",
+      "elapsed": 0.5311566729999413,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.13358708900000238,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "7a2f32bfdcdee68328780f0243af3c587cff520a60c1b18cf973514b74c84673",
+          "after": "7a2f32bfdcdee68328780f0243af3c587cff520a60c1b18cf973514b74c84673",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_rom_handoff.py": {
+      "result": "PASS",
+      "elapsed": 0.7206816220000292,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.3721999760000472,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "2e4a5de447c04d2b2518ff359767076611fd437045f3f38997693626070cb78e",
+          "after": "2e4a5de447c04d2b2518ff359767076611fd437045f3f38997693626070cb78e",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_sdram_g3_lint.py": {
+      "result": "PASS",
+      "elapsed": 0.5646434080000517,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.22655382100003862,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "7bc3e5d1fb7bf605bd169f5f36d374c9e6733db16274c560147ae537812a1c9f",
+          "after": "7bc3e5d1fb7bf605bd169f5f36d374c9e6733db16274c560147ae537812a1c9f",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_soc_cleanup.py": {
+      "result": "PASS",
+      "elapsed": 0.5008770499999855,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.16920457499998065,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "4493bdeb05ace08a002d14098e676c914182f33fa083c8b178217bd7d2ddf2c8",
+          "after": "4493bdeb05ace08a002d14098e676c914182f33fa083c8b178217bd7d2ddf2c8",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_shell_image.py": {
+      "result": "PASS",
+      "elapsed": 0.5525893789999827,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.24925739399998292,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "ed17501751358b6fc8aabb78d52478ebffa826c83ccc27f3f5f90d952bcb657b",
+          "after": "ed17501751358b6fc8aabb78d52478ebffa826c83ccc27f3f5f90d952bcb657b",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_software.py": {
+      "result": "PASS",
+      "elapsed": 0.875241636999931,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.5360079900000301,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "7a0cebafae9bb65aedfe27495dd2fceb8d9593819a80afe746dec4194fc3380e",
+          "after": "7a0cebafae9bb65aedfe27495dd2fceb8d9593819a80afe746dec4194fc3380e",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_vga_width.py": {
+      "result": "PASS",
+      "elapsed": 0.40639162299999043,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.1043661470000643,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "f80bd9b840e77bb9ec6b60c04cceee5a29e399a407c28c47563864005546ac41",
+          "after": "f80bd9b840e77bb9ec6b60c04cceee5a29e399a407c28c47563864005546ac41",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_vendor_inputs.py": {
+      "result": "PASS",
+      "elapsed": 1.313198271000033,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.9605364999999892,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 10,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "18dc7590596c8d3ee0a211c23ceece4e0503faf1a1fe902841d7a51b925b4855",
+          "after": "18dc7590596c8d3ee0a211c23ceece4e0503faf1a1fe902841d7a51b925b4855",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/tools/tests/test_warm_stall_fixture.py": {
+      "result": "PASS",
+      "elapsed": 0.43399463799994464,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.09807489299998906,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "64bf6f9b01f9d1fbd2598e335af26ec4de882f402f56e89b6f7375f75761aa83",
+          "after": "64bf6f9b01f9d1fbd2598e335af26ec4de882f402f56e89b6f7375f75761aa83",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/dv/display/test_vga_scanout_oracle.py": {
+      "result": "PASS",
+      "elapsed": 0.5246907910000118,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.13725090599996292,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "e95366d23c7b18928e9c2b5c8070c0cbf6655849a8553f8048da10c4a0ca22f9",
+          "after": "e95366d23c7b18928e9c2b5c8070c0cbf6655849a8553f8048da10c4a0ca22f9",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/dv/platform/test_interrupt_take_oracle.py": {
+      "result": "PASS",
+      "elapsed": 0.40838581899993187,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.0868374249999988,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "becf2919652bbc8f102d98bd292f13f6e3363639a9c38bef26ffd442643e53d5",
+          "after": "becf2919652bbc8f102d98bd292f13f6e3363639a9c38bef26ffd442643e53d5",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/dv/reset/test_warm_reset.py": {
+      "result": "PASS",
+      "elapsed": 0.4016783099999657,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.10831610699995053,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "e048f6dd1ae48f7737e7fea415f220c3d4a83e091b187fc3ef23020216ff9d79",
+          "after": "e048f6dd1ae48f7737e7fea415f220c3d4a83e091b187fc3ef23020216ff9d79",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2linux/dv/reset/test_engine_sample_timing.py": {
+      "result": "PASS",
+      "elapsed": 0.716186644000004,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.41420721700001195,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "00806946823a35eea5ed08a8ab444c9e906e6e99e50be3f21d85ba4530263876",
+          "after": "00806946823a35eea5ed08a8ab444c9e906e6e99e50be3f21d85ba4530263876",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-freshness:linux": {
+      "result": "PASS",
+      "elapsed": 0.5843336099999306,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.24264639099999386,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "0e8502c733762b66ce1915c13a3781588c4a6b2c99a58096d490ab31af81ebec",
+          "after": "0e8502c733762b66ce1915c13a3781588c4a6b2c99a58096d490ab31af81ebec",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    }
+  },
+  "groups": [
+    {
+      "area": "linux",
+      "level": "level0",
+      "elapsed": 12.864530866999985,
+      "members": [
+        "check:diagram-freshness:linux",
+        "python:src/nand2linux/dv/display/test_vga_scanout_oracle.py",
+        "python:src/nand2linux/dv/platform/test_interrupt_take_oracle.py",
+        "python:src/nand2linux/dv/reset/test_engine_sample_timing.py",
+        "python:src/nand2linux/dv/reset/test_warm_reset.py",
+        "python:src/nand2linux/tools/tests/test_abi_regression.py",
+        "python:src/nand2linux/tools/tests/test_console_input_contract.py",
+        "python:src/nand2linux/tools/tests/test_dcache_drain.py",
+        "python:src/nand2linux/tools/tests/test_dead_locals.py",
+        "python:src/nand2linux/tools/tests/test_halt_fixture_image.py",
+        "python:src/nand2linux/tools/tests/test_halt_fixture_reset_retire.py",
+        "python:src/nand2linux/tools/tests/test_halt_fixture_warm_request.py",
+        "python:src/nand2linux/tools/tests/test_halt_placement.py",
+        "python:src/nand2linux/tools/tests/test_loader_regression.py",
+        "python:src/nand2linux/tools/tests/test_memory_map_consumers.py",
+        "python:src/nand2linux/tools/tests/test_memory_map_regions.py",
+        "python:src/nand2linux/tools/tests/test_mmu_reset_history.py",
+        "python:src/nand2linux/tools/tests/test_n2l1_clock_owner.py",
+        "python:src/nand2linux/tools/tests/test_n2l_boot.py",
+        "python:src/nand2linux/tools/tests/test_n2l_console_loader.py",
+        "python:src/nand2linux/tools/tests/test_n2l_console_text_output.py",
+        "python:src/nand2linux/tools/tests/test_n2l_file_service.py",
+        "python:src/nand2linux/tools/tests/test_n2l_live_pacing.py",
+        "python:src/nand2linux/tools/tests/test_n2l_live_session.py",
+        "python:src/nand2linux/tools/tests/test_n2l_live_version.py",
+        "python:src/nand2linux/tools/tests/test_n2l_pll_phase.py",
+        "python:src/nand2linux/tools/tests/test_n2l_sim_showcase_render.py",
+        "python:src/nand2linux/tools/tests/test_n2l_workbench_child_channel.py",
+        "python:src/nand2linux/tools/tests/test_n2l_workbench_child_wire.py",
+        "python:src/nand2linux/tools/tests/test_n2l_workbench_preview.py",
+        "python:src/nand2linux/tools/tests/test_n2l_workbench_session.py",
+        "python:src/nand2linux/tools/tests/test_n2l_workbench_wire.py",
+        "python:src/nand2linux/tools/tests/test_reset_input_composition.py",
+        "python:src/nand2linux/tools/tests/test_rom_handoff.py",
+        "python:src/nand2linux/tools/tests/test_sdram_g3_lint.py",
+        "python:src/nand2linux/tools/tests/test_shell_image.py",
+        "python:src/nand2linux/tools/tests/test_soc_cleanup.py",
+        "python:src/nand2linux/tools/tests/test_software.py",
+        "python:src/nand2linux/tools/tests/test_vendor_inputs.py",
+        "python:src/nand2linux/tools/tests/test_vga_width.py",
+        "python:src/nand2linux/tools/tests/test_warm_stall_fixture.py"
+      ],
+      "membership_sha256": "b6b8eb9b29c02eb652f98d617637c5d0ec3d671f1b3722c7aa6899c08a6dc3c4",
+      "budget_seconds": 30,
+      "over_budget": false,
+      "result": "PASS"
+    }
+  ],
+  "elapsed": 12.867317447000005,
+  "adapters": 2,
+  "returncode": 0,
+  "empty": false
+}

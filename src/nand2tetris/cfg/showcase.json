@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "project": "nand2tetris",
+  "area": "tetris",
+  "accent": "#0969DA",
+  "output_dir": "wiki/showcase/tetris",
+  "hierarchy": {
+    "diagram": "wiki/src/nand2tetris/rtl-diagram/nand2tetris-rtl-diagram.json",
+    "profile": "hack-computer",
+    "expand": [],
+    "lanes": [
+      {"title": "Hack CPU", "color": "#1D76DB", "sources": ["src/nand2tetris/rtl/core/*"]},
+      {"title": "ROM, RAM and screen memory", "color": "#1B7C83", "sources": ["src/common/rtl/n2a_rom*", "src/common/rtl/n2a_sync_ram*", "src/common/rtl/n2a_tdp_ram*"]},
+      {"title": "I/O: keyboard, UART and VGA", "color": "#0E8A16", "sources": ["src/nand2tetris/rtl/system/*"]}
+    ]
+  },
+  "replay": {"revision": "6749097", "host": "cloud agent container", "jobs": 2},
+  "fits": [
+    {"kind": "markdown", "source": "wiki/src/nand2tetris/fpga/DE2-115.md", "section": "Synthesis results",
+     "board": "DE2-115", "device": "EP4CE115F29C7", "recorded": "#227 · 2026-10-06",
+     "le": "1,546", "le_total": "114,480", "registers": "800", "m9k": "112", "m9k_total": "432", "setup_slack_ns": "14.97"}
+  ]
+}
