@@ -230,9 +230,12 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
     iterations: unpredicted on the first, predicted taken at fetch on the
     next three (the third and fourth mispredict, each decrementing the
     counter), not predicted on the fifth: (8, 4, 6) and (1, 8, 0, 7, 0).
-  - **Stale BTB** (one-cycle only): a branch B trained by three `JAL x9`
+  - **Stale BTB** (one-cycle only; at most 256 entries, run by the
+    `n2d_rv32im_core_btb256` target, because its JAL hops reach only 1 MiB):
+    a branch B trained by three `JAL x9`
     calls (its return `JALR` changes target every call and mispredicts),
-    then words 256, 512 and 768 KiB above B that alias it: a non-transfer, a
+    then words one, two and three alias spans (256, 512 and 768 KiB at 256
+    entries) above B that alias it: a non-transfer, a
     never-taken branch with another target and a JAL with another target,
     each predicted at fetch and rejected in Q101H; a hop JAL also aliases an
     earlier trained hop with another target. A fourth call to B is still
@@ -257,8 +260,37 @@ from the [HAS](HAS.md#performance-monitor) rules. They cover:
 
   Assertions in `n2d_ctrl` check every clock that the IFETCH_WAIT causes are
   exclusive and lie inside IFETCH_WAIT. Every core DV run holds `enable_i`
-  low for the BTB reset sweep (256 clocks), as the product does, so all
-  architecture cases also run with the fetch BTB active.
+  low for the BTB reset sweep (`BTB_ENTRIES` clocks, read from the core
+  parameter), as the product does, so all architecture cases also run with
+  the fetch BTB active.
+
+- fetch-BTB capacity boundaries at the core's `BTB_ENTRIES` N, with events
+  (92, 93, 78, 79). A site is an always-taken forward branch, a skipped
+  poison word and a stack-predicted return, called by `JALR ra`; a program
+  trains one site twice, runs a second site, then the first again.
+  - **Index and tag:** against a second site 16 bytes away (separate
+    entries), one at the top index bit (2N bytes) or an alias span plus that
+    (1024N + 2N) behaves identically; one at the lowest tag bit (4N), the
+    highest tag bit (512N) or an alias span plus the lowest (1024N + 4N)
+    evicts the first site's entries (-2, 0, -1, +1); one a full alias span
+    above (1024N) shares index and tag (0, +2, -1, +1: the second return is
+    predicted at fetch, two fetch predictions are rejected). With N = 0
+    every placement behaves alike and nothing is predicted at fetch.
+  - **Reset sweep:** sites at index N - 1 and index 0 are trained, then the
+    same program after a reset and the N-clock sweep gives exactly the
+    cold counts. A loop at indices N - 3 .. N - 1 is predicted at fetch after
+    the sweep, and run again from reset with no settle clocks (finishing
+    before the sweep reaches its trained entries) is never predicted at
+    fetch.
+
+  The `btb_capacity_contract` testcase runs these with the scaled alias
+  recovery, static and return prediction, the halt sweep and four random
+  streams, on targets `n2d_rv32im_core_btb0`, `_btb512` and `_btb2048`; the
+  default target (1024 entries) and `n2d_rv32im_core_btb256` run them
+  inside the full architecture contract. Five mutants of `n2d_if`, each
+  killed at 512 entries: a sweep that ends after 256 entries, an index one
+  bit narrower, a tag shifted up one bit, a tag ignoring its top bit, and a
+  lookup that hits during the sweep.
 
 - the `n2d_pmon.h` configure sequence, compiled from
   `programs/pmon_configure.c` with the production header: ICACHE_DEMAND_ACCESS
@@ -362,8 +394,9 @@ Directed cases (`dv/core/pipeline_cases.py`):
   trapping with cause 0, and back-to-back calls to a bare return; under the
   one-cycle responder, 16 seeds of random port timing, and a debug halt
   at every second clock offset, all model-checked with exact memory markers;
-- branch-target-buffer aliasing: code 1 MiB and 2 MiB above a trained
-  forward branch and a trained indirect jump shares their index and
+- branch-target-buffer aliasing: code one and two strides above a trained
+  forward branch and a trained indirect jump (a stride is the larger of
+  1 MiB and the core's alias span, 1 KiB per entry) shares their index and
   partial tag, so the fetch BTB predicts a never-taken branch taken, a taken
   branch to another target, an indirect jump to another register target and
   a non-transfer word taken; the direct aliases and the non-transfer are

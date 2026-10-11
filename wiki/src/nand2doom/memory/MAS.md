@@ -396,8 +396,13 @@ the reserve to cover it, and a simulation assertion enforces the hard
 bounds how long a row stays open.
 
 Every controller in this block keeps its registers in one packed struct
-(`regs_q`), computes the next value in a blocking `always_comb` block and
-registers it through one common `N2A_DFF_RST_VAL`; I-cache per-set valid and
+(`regs_q`) of the type-only `n2d_ls_types_pkg`, computes the next value in a
+blocking `always_comb` block and registers it through one common
+`N2A_DFF_RST_VAL`. Fields whose widths follow a block parameter are
+registers of their own beside `regs_q`, with the same zero reset: the
+D-cache victim, forward and maintenance ways, its miss and forward metadata
+words and its prefetch buffer (`WAYS`, `PREFETCH_LINES`), and the debug
+adapter's staged-word counts and indices (`MAX_WORDS`); I-cache per-set valid and
 replacement bits use `N2A_DFF_RST_EN`, while D-cache per-set state is the
 swept metadata RAM word; the debug adapter's staged words and
 saved lines use the reset-clearing indexed array write. Pulse outputs are

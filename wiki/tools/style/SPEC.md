@@ -67,13 +67,13 @@ the project that owns the bus; ordinary `wire` is never inventoried. Every
 The typedef inventory (`TYPEDEF_INVENTORY`) maps each product file to the
 names of the module-local typedefs that predate the
 [types-in-packages rule](../../bkm/bkm_rtl.md#types-and-shared-constants-live-in-packages).
-It covers 108 typedefs in 55 files at introduction: common 9 (5 files),
+It covered 108 typedefs in 55 files at introduction: common 9 (5 files),
 nand2doom 45 (19), nand2linux 38 (20), nand2mario 6 (5), nand2playground 6
-(3) and nand2tetris 4 (3). It only shrinks: a migration PR (#273 for nand2linux,
-#274 for the other projects) moves a typedef into
-its project or subsystem package and deletes the entry, and a unit test pins
-the per-project counts and requires every entry to still name a live
-out-of-package typedef. A new name, or a listed name in another file, fails.
+(3) and nand2tetris 4 (3). The migrations (#273 for nand2linux, #274 for the
+other projects) moved every one into its project or subsystem package, so the
+inventory is now empty. It only shrinks: a unit test pins it empty, and the
+file-and-name matching it would apply stays covered with a synthetic entry. A
+module-local typedef that is not a parameter-dependent exception fails.
 
 The parameter-dependent exception list (`PARAMETER_TYPEDEF_EXCEPTIONS`) maps a
 product file to the module-local typedefs the
@@ -110,7 +110,7 @@ silent on the positive forms, that comments and strings are ignored, that
 macro bodies are exempt while the macro file's top level is not, that DV
 allows processes but not legacy names, that the resolved-net inventory gates
 `tri`, that typedefs pass only in packages or by inventoried file and name,
-that the typedef inventory counts are pinned and every entry is live, that
+that the typedef inventory is pinned empty and every entry is live, that
 parameter-dependent exceptions are live, name a module parameter and stay off
 the port list, and that
 `common`, `nand2tetris`, and `nand2mario` are violation-free in this checkout.

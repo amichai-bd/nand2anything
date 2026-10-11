@@ -21,18 +21,24 @@ Owner-authored designs and upstream software retain their authorship and license
 
 ## Screens from the machines
 
-### Doom · physical framebuffer readback
+### Doom · BOARD: DE2-115, physical framebuffer readback
 
-<a href="wiki/showcase/doom/README.md"><img src="wiki/showcase/doom/sampled.gif" width="320" alt="Three sampled Doom framebuffer captures from the physical DE10-Lite, showing Freedoom rooms after Right input"></a>
+<a href="wiki/showcase/doom/2026-10-08/README.md"><img src="wiki/showcase/doom/2026-10-08/sampled.gif" width="320" alt="Three sampled Doom framebuffer readbacks from the physical DE2-115: the Freedoom starting room, the room after a Right turn, and a side alcove after a second Right turn"></a>
 
-[Static PNG](wiki/showcase/doom/frame-005.png) ·
-[Capture recipe and evidence](wiki/showcase/doom/README.md#reconstructing-the-media) ·
-[Recorded build](wiki/showcase/doom/provenance.json) ·
+[Static PNG](wiki/showcase/doom/2026-10-08/frame-041.png) ·
+[Acquisition and qualification](wiki/showcase/doom/2026-10-08/README.md#acquisition-and-qualification) ·
+[Recorded build](wiki/showcase/doom/2026-10-08/provenance.json) ·
 [Freedoom notice](wiki/showcase/doom/FREEDOOM-COPYING.txt)
 
-Three coherent UART framebuffer snapshots from the **DE10-Lite, September 18,
-2026**. The loop uses 1000 ms editorial samples; capture pauses execution.
-It is hardware memory readback, not a photograph or measured real-time FPS.
+**BOARD: physical Terasic DE2-115, October 8, 2026**, from source commit
+`206b4f74` at 25 MHz after a fresh SOF program and verified firmware/Freedoom
+load. Three coherent framebuffer and palette snapshots, read back over the UART
+at completed gameplay frames 41, 81 and 126, with one Right turn between each.
+The loop uses 1000 ms editorial samples; capture pauses execution. It is
+hardware memory readback, not a photograph, an electrical VGA capture or
+measured real-time FPS. The earlier
+[DE10-Lite gallery of September 18, 2026](wiki/showcase/doom/README.md#uart-framebuffer-samples)
+keeps its original files and webcam photograph.
 
 ### Linux · DE2-115 boot and donut, read live from VGA memory
 
@@ -174,8 +180,8 @@ is the record.
 Each demonstration identifies its recorded revision in the linked provenance;
 it does not automatically qualify today's source. The
 [screen showcase](wiki/showcase/README.md) owns acquisition limits and notices.
-The remaining gallery work is tracked in
-[#358](https://github.com/amichai-bd/nand2anything/issues/358).
+Board media of the Linux OpenSBI banner and shell is tracked separately in
+[#533](https://github.com/amichai-bd/nand2anything/issues/533).
 
 ## Pick a destination
 

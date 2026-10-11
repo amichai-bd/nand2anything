@@ -124,15 +124,19 @@ def _initial_inputs(dut) -> None:
     dut.pmon_platform_events_i.value = 0
 
 
-# Clocks after reset in which the fetch BTB's reset sweep clears its
-# default 256 entries (core/HAS.md). Products hold the core stopped far
-# longer (SDRAM initialization and host resume), so runs start after it.
-BTB_SWEEP_CYCLES = 256
+def btb_entries(dut) -> int:
+    """The core's ``BTB_ENTRIES`` parameter: 0 (no fetch BTB) or the table size."""
+    return int(dut.BTB_ENTRIES.value)
 
 
-async def reset_core(dut, settle_cycles: int = BTB_SWEEP_CYCLES) -> None:
+async def reset_core(dut, settle_cycles: int | None = None) -> None:
     """Reset, then hold enable_i low for ``settle_cycles`` clocks so the
-    program starts with the fetch BTB swept, as in the product."""
+    program starts with the fetch BTB swept, as in the product. The default
+    is the sweep length, one clock per entry (core/MAS.md "Reset sweep");
+    products hold the core stopped far longer (SDRAM initialization and
+    host resume)."""
+    if settle_cycles is None:
+        settle_cycles = btb_entries(dut)
     dut.rst_i.value = 1
     _initial_inputs(dut)
     dut.enable_i.value = int(settle_cycles == 0)
@@ -163,12 +167,16 @@ async def run_program(
     halts: tuple[HaltPlan, ...] = (),
     halt_on_first_data: bool = False,
     reset: bool = True,
+    settle_cycles: int | None = None,
     platform_events: dict[int, int] | None = None,
     platform_observe_mask: int = 0,
     platform_observe_legal: int = 0,
     platform_fetch_window: tuple[int, int, int] | None = None,
 ) -> RunResult:
     """Run ``words`` from PC zero until a stop condition, checking every step.
+
+    With ``reset`` the core is reset and held for ``settle_cycles`` clocks
+    (default: the fetch BTB reset sweep) before it runs.
 
     ``platform_events`` drives ``pmon_platform_events_i`` per cycle, and
     ``platform_fetch_window`` (low, high, events) adds events in cycles whose
@@ -198,7 +206,7 @@ async def run_program(
         return address in data_errors or (address & ~3) + 4 > memory_size
 
     if reset:
-        await reset_core(dut)
+        await reset_core(dut, settle_cycles)
 
     pending_instruction: list | None = None  # [address, remaining]
     pending_data: list | None = None  # [write, address, data, mask, remaining]

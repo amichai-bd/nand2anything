@@ -131,3 +131,20 @@ a restart from a write during a running transfer (the write is a restricted
 I/O access here),
 CGB HDMA/GDMA, and the PPU's behavior when a transfer overlaps the OAM scan
 beyond the sampling rule above.
+
+These are known gaps, each with a reason:
+
+- **OAM corruption.** The DMG OAM corruption bug (16-bit increment/decrement
+  in `$FE00-$FEFF` during mode 2) is not modeled. No pinned game or passing
+  Mooneye ROM depends on it, and modeling it needs per-row PPU scan state.
+- **Conflict-read values.** A conflicting CPU read returns open-bus `$FF`, not
+  the byte the DMA is moving. This is a project choice (#471). No passing
+  Mooneye ROM or pinned game observes the difference.
+- **Mooneye `oam_dma/sources-GS`.** It times out because its header declares
+  cartridge type `$1B` (MBC5+RAM+BATTERY), and the cartridge implements
+  ROM-only and MBC1 only. The sources it banks in are never mapped, so this
+  gap is in the mapper, not in DMA. It is listed in Mooneye `known_failures`
+  ([conformance DV](../conformance/DV.md#pinned-passing-set-and-known-failures)).
+
+The DMA behavior that is modeled stays pinned by `n2m_dma` (level1) and by
+the passing `oam_dma/` Mooneye ROMs.

@@ -359,7 +359,7 @@
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
-    "sha256": "6ba3fe50e1a2221712f49766fdbc607aa1d69cf18bdd6f226ec7d7a5f8c84bc2"
+    "sha256": "580d2d6e9c9dc29d334f52a66e6944f84bf5e7b97e2eb2072da5e53e76efd97e"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_registers.sv",
@@ -367,7 +367,7 @@
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
-    "sha256": "f47c43dc4ff4ec27ab9b46e84a1fc211d5abb1c6b281ed77ade74861750096f4"
+    "sha256": "6019e99f67b2bf30cf193a62bc055daef486d3205ad3f867711700111cf57479"
    },
    {
     "path": "src/nand2mario/rtl/video/n2m_ppu_window.sv",
@@ -576,7 +576,7 @@
     "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
    },
    {
-    "end_line": 133,
+    "end_line": 132,
     "line": 10,
     "name": "n2m_ppu_timing",
     "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
@@ -595,7 +595,7 @@
    }
   ]
  },
- "inventory_sha256": "cb1f565908cfdcb8367fe70a206039511d7ff533d3281abccb160a449e86bc05",
+ "inventory_sha256": "9ecd49c832026bdb8efa0e0ddef54751486fc916123b9065d4f21f8795577a90",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -1266,9 +1266,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -1652,9 +1652,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -2024,9 +2024,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -2322,7 +2322,7 @@
      "0": {
       "h": 76.08,
       "w": 152.16,
-      "x": 414.31,
+      "x": 414.15,
       "y": 40.0
      },
      "1": {
@@ -2332,33 +2332,33 @@
       "y": 188.08
      },
      "2": {
-      "h": 64.13,
-      "w": 128.26,
+      "h": 63.96,
+      "w": 127.93,
       "x": 191.85,
       "y": 188.08
      },
      "3": {
       "h": 55.9,
       "w": 111.79,
-      "x": 522.51,
+      "x": 522.18,
       "y": 188.08
      },
      "4": {
       "h": 77.5,
       "w": 155.0,
-      "x": 662.3,
+      "x": 661.97,
       "y": 188.08
      },
      "5": {
       "h": 73.2,
       "w": 146.4,
-      "x": 348.11,
+      "x": 347.78,
       "y": 188.08
      },
      "6": {
       "h": 47.74,
       "w": 95.48,
-      "x": 845.3,
+      "x": 844.97,
       "y": 188.08
      }
     },
@@ -2444,7 +2444,7 @@
       3
      ]
     ],
-    "width": 980.78
+    "width": 980.45
    },
    "modules": {
     "n2m_ppu": {
@@ -2514,10 +2514,10 @@
     },
     "n2m_ppu_timing": {
      "category": "product",
-     "end_line": 133,
+     "end_line": 132,
      "instance_count": 1,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "opaque": false,
      "orig_name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
@@ -2554,9 +2554,9 @@
     },
     {
      "category": "product",
-     "end_line": 177,
+     "end_line": 176,
      "line": 8,
-     "loc": 170,
+     "loc": 169,
      "name": "n2m_ppu_pkg",
      "source": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "tldr": "Video facts: LCD register addresses, raster geometry in dots and lines, the STAT mode encoding, LCDC/STAT bit positions and the pure palette and tile/map addressing helpers."
@@ -2583,10 +2583,10 @@
      "sha256": "0d065080a267da2a35f989d94cb7399e570f7cb9eaf4869d68a0ae83e547e20a"
     },
     {
-     "lines": 177,
+     "lines": 176,
      "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "role": "design",
-     "sha256": "6ba3fe50e1a2221712f49766fdbc607aa1d69cf18bdd6f226ec7d7a5f8c84bc2"
+     "sha256": "580d2d6e9c9dc29d334f52a66e6944f84bf5e7b97e2eb2072da5e53e76efd97e"
     },
     {
      "lines": 121,
@@ -2595,10 +2595,10 @@
      "sha256": "6e35240c9900050769d0c55192f742678a917ef307ccd3a2b06c12adf88c7e27"
     },
     {
-     "lines": 133,
+     "lines": 132,
      "path": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
      "role": "design",
-     "sha256": "f47c43dc4ff4ec27ab9b46e84a1fc211d5abb1c6b281ed77ade74861750096f4"
+     "sha256": "6019e99f67b2bf30cf193a62bc055daef486d3205ad3f867711700111cf57479"
     },
     {
      "lines": 93,
@@ -3526,9 +3526,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -4017,9 +4017,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -4131,6 +4131,7 @@
      "src/nand2mario/rtl/serial/n2m_serial.sv",
      "src/nand2mario/rtl/audio/n2m_apu.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
@@ -4143,7 +4144,7 @@
     "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing (the SDRAM backing is the other generate branch), UART cartridge loader on the common byte PHY, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store, VGA scanout on the common raster timing and RAM, and the frame snapshot reader the loader reads through).",
     "top": "n2m_system"
    },
-   "identity_sha256": "bb55e7489ce886f152a00e31152701e13b02c7ae4681d51bc287eaac3007dde2",
+   "identity_sha256": "764de0b689035214670eed0af9af477db9adf3da4db6c4d148111dafb8d3648e",
    "instances": [
     {
      "children": [
@@ -4733,7 +4734,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 23,
-     "line": 78,
+     "line": 68,
      "module": "n2a_cdc_bit_sync__Rz1",
      "name": "rx_synchronizer",
      "nets": [
@@ -5460,7 +5461,7 @@
      "0": {
       "h": 100.6,
       "w": 201.21,
-      "x": 2623.19,
+      "x": 2621.24,
       "y": 40.0
      },
      "1": {
@@ -5514,19 +5515,19 @@
      "17": {
       "h": 66.84,
       "w": 133.67,
-      "x": 4826.75,
+      "x": 4822.83,
       "y": 212.6
      },
      "18": {
       "h": 68.93,
       "w": 137.86,
-      "x": 4591.62,
+      "x": 4587.7,
       "y": 212.6
      },
      "19": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4522.35,
+      "x": 4518.43,
       "y": 376.6
      },
      "2": {
@@ -5538,37 +5539,37 @@
      "20": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4674.55,
+      "x": 4670.63,
       "y": 376.6
      },
      "21": {
       "h": 92.0,
       "w": 184.0,
-      "x": 4175.36,
+      "x": 4173.23,
       "y": 212.6
      },
      "22": {
-      "h": 70.36,
-      "w": 140.72,
-      "x": 4040.37,
+      "h": 69.51,
+      "w": 139.02,
+      "x": 4040.04,
       "y": 376.6
      },
      "23": {
       "h": 43.43,
       "w": 86.87,
-      "x": 4067.3,
+      "x": 4066.11,
       "y": 543.88
      },
      "24": {
-      "h": 66.53,
-      "w": 133.06,
-      "x": 4361.29,
+      "h": 65.59,
+      "w": 131.17,
+      "x": 4359.26,
       "y": 376.6
      },
      "25": {
       "h": 62.1,
       "w": 124.2,
-      "x": 4209.09,
+      "x": 4207.06,
       "y": 376.6
      },
      "26": {
@@ -5580,7 +5581,7 @@
      "27": {
       "h": 54.23,
       "w": 108.46,
-      "x": 4988.42,
+      "x": 4984.5,
       "y": 212.6
      },
      "28": {
@@ -5592,7 +5593,7 @@
      "29": {
       "h": 78.87,
       "w": 157.74,
-      "x": 5124.88,
+      "x": 5120.96,
       "y": 212.6
      },
      "3": {
@@ -5604,13 +5605,13 @@
      "30": {
       "h": 48.49,
       "w": 96.98,
-      "x": 5310.62,
+      "x": 5306.7,
       "y": 212.6
      },
      "31": {
       "h": 76.08,
       "w": 152.16,
-      "x": 2658.65,
+      "x": 2658.48,
       "y": 212.6
      },
      "32": {
@@ -5620,45 +5621,45 @@
       "y": 376.6
      },
      "33": {
-      "h": 64.13,
-      "w": 128.26,
+      "h": 63.96,
+      "w": 127.93,
       "x": 2436.19,
       "y": 376.6
      },
      "34": {
       "h": 55.9,
       "w": 111.79,
-      "x": 2766.85,
+      "x": 2766.52,
       "y": 376.6
      },
      "35": {
       "h": 77.5,
       "w": 155.0,
-      "x": 2906.64,
+      "x": 2906.31,
       "y": 376.6
      },
      "36": {
       "h": 73.2,
       "w": 146.4,
-      "x": 2592.45,
+      "x": 2592.12,
       "y": 376.6
      },
      "37": {
       "h": 47.74,
       "w": 95.48,
-      "x": 3089.64,
+      "x": 3089.31,
       "y": 376.6
      },
      "38": {
       "h": 63.46,
       "w": 126.93,
-      "x": 3549.28,
+      "x": 3548.95,
       "y": 212.6
      },
      "39": {
       "h": 62.27,
       "w": 124.55,
-      "x": 3514.38,
+      "x": 3514.05,
       "y": 376.6
      },
      "4": {
@@ -5670,61 +5671,61 @@
      "40": {
       "h": 49.23,
       "w": 98.46,
-      "x": 3790.42,
+      "x": 3790.09,
       "y": 376.6
      },
      "41": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3673.5,
+      "x": 3673.17,
       "y": 543.88
      },
      "42": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3666.93,
+      "x": 3666.6,
       "y": 678.15
      },
      "43": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3797.98,
+      "x": 3797.65,
       "y": 543.88
      },
      "44": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3791.41,
+      "x": 3791.08,
       "y": 678.15
      },
      "45": {
       "h": 41.67,
       "w": 83.34,
-      "x": 3922.46,
+      "x": 3922.13,
       "y": 543.88
      },
      "46": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3915.89,
+      "x": 3915.56,
       "y": 678.15
      },
      "47": {
       "h": 67.14,
       "w": 134.29,
-      "x": 3213.12,
+      "x": 3212.79,
       "y": 376.6
      },
      "48": {
       "h": 62.1,
       "w": 124.2,
-      "x": 3218.16,
+      "x": 3217.84,
       "y": 543.88
      },
      "49": {
       "h": 55.49,
       "w": 110.97,
-      "x": 3375.41,
+      "x": 3375.08,
       "y": 376.6
      },
      "5": {
@@ -6136,7 +6137,7 @@
       6
      ]
     ],
-    "width": 5447.6
+    "width": 5443.68
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -6180,10 +6181,10 @@
     },
     "n2a_uart_rx": {
      "category": "common",
-     "end_line": 171,
+     "end_line": 165,
      "instance_count": 1,
      "line": 7,
-     "loc": 165,
+     "loc": 159,
      "opaque": false,
      "orig_name": "n2a_uart_rx",
      "source": "src/common/rtl/n2a_uart_rx.sv",
@@ -6193,10 +6194,10 @@
     },
     "n2a_uart_tx": {
      "category": "common",
-     "end_line": 143,
+     "end_line": 137,
      "instance_count": 1,
      "line": 5,
-     "loc": 139,
+     "loc": 133,
      "opaque": false,
      "orig_name": "n2a_uart_tx",
      "source": "src/common/rtl/n2a_uart_tx.sv",
@@ -6596,10 +6597,10 @@
     },
     "n2m_ppu_timing": {
      "category": "product",
-     "end_line": 133,
+     "end_line": 132,
      "instance_count": 1,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "opaque": false,
      "orig_name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
@@ -6704,6 +6705,15 @@
    "opaque_modules": [],
    "packages": [
     {
+     "category": "common",
+     "end_line": 60,
+     "line": 6,
+     "loc": 55,
+     "name": "n2a_types_pkg",
+     "source": "src/common/rtl/n2a_types_pkg.sv",
+     "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
+    },
+    {
      "category": "product",
      "end_line": 108,
      "line": 8,
@@ -6768,9 +6778,9 @@
     },
     {
      "category": "product",
-     "end_line": 177,
+     "end_line": 176,
      "line": 8,
-     "loc": 170,
+     "loc": 169,
      "name": "n2m_ppu_pkg",
      "source": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "tldr": "Video facts: LCD register addresses, raster geometry in dots and lines, the STAT mode encoding, LCDC/STAT bit positions and the pure palette and tile/map addressing helpers."
@@ -6938,10 +6948,10 @@
      "sha256": "1017a48f1bc6805cd3ddea0dbe992380380c8e84b0de39ef23ce00f909e2156f"
     },
     {
-     "lines": 177,
+     "lines": 176,
      "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
      "role": "design",
-     "sha256": "6ba3fe50e1a2221712f49766fdbc607aa1d69cf18bdd6f226ec7d7a5f8c84bc2"
+     "sha256": "580d2d6e9c9dc29d334f52a66e6944f84bf5e7b97e2eb2072da5e53e76efd97e"
     },
     {
      "lines": 121,
@@ -6950,10 +6960,10 @@
      "sha256": "6e35240c9900050769d0c55192f742678a917ef307ccd3a2b06c12adf88c7e27"
     },
     {
-     "lines": 133,
+     "lines": 132,
      "path": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
      "role": "design",
-     "sha256": "f47c43dc4ff4ec27ab9b46e84a1fc211d5abb1c6b281ed77ade74861750096f4"
+     "sha256": "6019e99f67b2bf30cf193a62bc055daef486d3205ad3f867711700111cf57479"
     },
     {
      "lines": 93,
@@ -7064,16 +7074,22 @@
      "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
     },
     {
-     "lines": 171,
-     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "lines": 60,
+     "path": "src/common/rtl/n2a_types_pkg.sv",
      "role": "design",
-     "sha256": "5492e9a1183754af4d11700fabca9b3b62515f66ae402545e736fb557fdc9e36"
+     "sha256": "e497df9e5e7273e2527da5608d4928cd136c913b7f9e8b09c9b1bc04a8a4926a"
     },
     {
-     "lines": 143,
+     "lines": 165,
+     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "role": "design",
+     "sha256": "79790592f860b8d3fe3b0c61d78408b3e32ec546d0ba4b8214e251edc494300e"
+    },
+    {
+     "lines": 137,
      "path": "src/common/rtl/n2a_uart_tx.sv",
      "role": "design",
-     "sha256": "c02f77706557fe950a9722e4279ded0043089f79eede1560c9c4093e2c81e174"
+     "sha256": "818f758743c18415fd360b6597af66ff8b6c1c45cd54cf18a4484592bc028496"
     },
     {
      "lines": 106,
@@ -7141,7 +7157,7 @@
      "n2m_ppu_window",
      "n2m_vga_scanout"
     ],
-    "packages": 11,
+    "packages": 12,
     "unreached_modules": 2
    },
    "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing (the SDRAM backing is the other generate branch), UART cartridge loader on the common byte PHY, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store, VGA scanout on the common raster timing and RAM, and the frame snapshot reader the loader reads through).",
@@ -7220,6 +7236,7 @@
      "src/nand2mario/rtl/serial/n2m_serial.sv",
      "src/nand2mario/rtl/audio/n2m_apu.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
@@ -7595,9 +7612,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -7985,9 +8002,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -8374,9 +8391,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -8763,9 +8780,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -9154,9 +9171,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -9561,9 +9578,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -10509,9 +10526,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -10999,9 +11016,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -11065,6 +11082,7 @@
     "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_uart_loader",
     "sources": [
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
@@ -11077,7 +11095,7 @@
     "summary": "UART cartridge loader elaborated alone from the n2m_uart_loader target sources (the fixture in that target is not the top): frame parser, commit and response sequencer over the common UART byte PHYs with the payload buffer on the project dual-port RAM, and the snapshot command path to the display.",
     "top": "n2m_uart_loader"
    },
-   "identity_sha256": "de835dc5e43e5cc7a4c6ca3ca4081dd80167738fd98b38fbbf26e13c35c525ef",
+   "identity_sha256": "f7dab8307b874860173d205f5cadc80e946ba91051f2a110a793ab6c687748fa",
    "instances": [
     {
      "children": [
@@ -11123,7 +11141,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 2,
-     "line": 78,
+     "line": 68,
      "module": "n2a_cdc_bit_sync__Rz1",
      "name": "rx_synchronizer",
      "nets": [
@@ -11181,36 +11199,36 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 429.79,
+    "height": 428.94,
     "nodes": {
      "0": {
       "h": 92.0,
       "w": 184.0,
-      "x": 174.99,
+      "x": 173.19,
       "y": 40.0
      },
      "1": {
-      "h": 70.36,
-      "w": 140.72,
+      "h": 69.51,
+      "w": 139.02,
       "x": 40.0,
       "y": 204.0
      },
      "2": {
       "h": 43.43,
       "w": 86.87,
-      "x": 66.92,
-      "y": 346.36
+      "x": 66.08,
+      "y": 345.51
      },
      "3": {
-      "h": 66.53,
-      "w": 133.06,
-      "x": 360.92,
+      "h": 65.59,
+      "w": 131.17,
+      "x": 359.22,
       "y": 204.0
      },
      "4": {
       "h": 62.1,
       "w": 124.2,
-      "x": 208.72,
+      "x": 207.02,
       "y": 204.0
      }
     },
@@ -11230,12 +11248,12 @@
       "top": 40.0
      },
      "1": {
-      "height": 70.36,
+      "height": 69.51,
       "top": 204.0
      },
      "2": {
       "height": 43.43,
-      "top": 346.36
+      "top": 345.51
      }
     },
     "sibling_links": [
@@ -11255,7 +11273,7 @@
       2
      ]
     ],
-    "width": 533.98
+    "width": 530.39
    },
    "modules": {
     "n2a_cdc_bit_sync__Rz1": {
@@ -11273,10 +11291,10 @@
     },
     "n2a_uart_rx": {
      "category": "common",
-     "end_line": 171,
+     "end_line": 165,
      "instance_count": 1,
      "line": 7,
-     "loc": 165,
+     "loc": 159,
      "opaque": false,
      "orig_name": "n2a_uart_rx",
      "source": "src/common/rtl/n2a_uart_rx.sv",
@@ -11286,10 +11304,10 @@
     },
     "n2a_uart_tx": {
      "category": "common",
-     "end_line": 143,
+     "end_line": 137,
      "instance_count": 1,
      "line": 5,
-     "loc": 139,
+     "loc": 133,
      "opaque": false,
      "orig_name": "n2a_uart_tx",
      "source": "src/common/rtl/n2a_uart_tx.sv",
@@ -11329,6 +11347,15 @@
    "opaque_modules": [],
    "packages": [
     {
+     "category": "common",
+     "end_line": 60,
+     "line": 6,
+     "loc": 55,
+     "name": "n2a_types_pkg",
+     "source": "src/common/rtl/n2a_types_pkg.sv",
+     "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
+    },
+    {
      "category": "product",
      "end_line": 108,
      "line": 8,
@@ -11365,16 +11392,22 @@
      "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
     },
     {
-     "lines": 171,
-     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "lines": 60,
+     "path": "src/common/rtl/n2a_types_pkg.sv",
      "role": "design",
-     "sha256": "5492e9a1183754af4d11700fabca9b3b62515f66ae402545e736fb557fdc9e36"
+     "sha256": "e497df9e5e7273e2527da5608d4928cd136c913b7f9e8b09c9b1bc04a8a4926a"
     },
     {
-     "lines": 143,
+     "lines": 165,
+     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "role": "design",
+     "sha256": "79790592f860b8d3fe3b0c61d78408b3e32ec546d0ba4b8214e251edc494300e"
+    },
+    {
+     "lines": 137,
      "path": "src/common/rtl/n2a_uart_tx.sv",
      "role": "design",
-     "sha256": "c02f77706557fe950a9722e4279ded0043089f79eede1560c9c4093e2c81e174"
+     "sha256": "818f758743c18415fd360b6597af66ff8b6c1c45cd54cf18a4484592bc028496"
     },
     {
      "lines": 108,
@@ -11430,7 +11463,7 @@
     "max_depth": 2,
     "modules": 5,
     "modules_without_curated_summary": [],
-    "packages": 3,
+    "packages": 4,
     "unreached_modules": 33
    },
    "summary": "UART cartridge loader elaborated alone from the n2m_uart_loader target sources (the fixture in that target is not the top): frame parser, commit and response sequencer over the common UART byte PHYs with the payload buffer on the project dual-port RAM, and the snapshot command path to the display.",
@@ -11647,9 +11680,9 @@
      "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv"
     },
     {
-     "end_line": 133,
+     "end_line": 132,
      "line": 10,
-     "loc": 124,
+     "loc": 123,
      "name": "n2m_ppu_timing",
      "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv"
     },
@@ -11684,6 +11717,7 @@
      "--json-only-meta-output",
      "workdir/rtl_diagram/nand2mario/verilator/uart/n2m_uart_loader.meta.json",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
      "src/common/rtl/n2a_uart_rx.sv",
      "src/common/rtl/n2a_uart_tx.sv",
      "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
@@ -11718,7 +11752,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "672fa077450226111112fdd2b2490dfc0a449832",
+ "repository_head": "8ec8c07ae2d6d917b516489480544b0bfac608c0",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
@@ -11744,10 +11778,10 @@
    "sha256": "ef3086872df5cb5a086f4b4e81760a5b73134faa54ccbb3640cd43200176782e"
   },
   {
-   "lines": 18,
+   "lines": 19,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "39fbce2a51a6848d5df4ee85f4483bf5dae19c9ce44cdbd0f448013d0c622591"
+   "sha256": "5dd01d71dd75f2383e376fa1385dd5ac7e9bce2edb3bcabf9e93e2946dcee9c1"
   },
   {
    "lines": 28,

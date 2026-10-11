@@ -40,9 +40,15 @@ bulk framer. The engine-only start, version, input-address and status constants
 are exempt from Verilator's unused-parameter rule inside the package, because a
 composition that elaborates the bulk framer without the engine (the bulk-router
 fixture) legitimately uses none of them. The engine's request parser, discard-only parser and executor
-each keep their registers in one packed struct with asynchronous reset; the
-request and response payload images are packed byte vectors inside those
-structs. The response start bundle is applied last in the executor's
+each keep their registers in one packed struct of the type-only
+`n2d_types_pkg` with asynchronous reset. Fields whose widths follow the
+engine parameters are asynchronously reset registers of their own beside
+those structs: the request and response payload images (packed byte vectors
+sized by `MAX_WORDS`), the payload and response indices, the word index and
+the inter-byte, operation and halt timeout counters. The bulk framer's gap
+and frame timers, the stream session's gap, idle and operation timers and
+the PS/2 receiver's frame timeout counter are split the same way. The
+response start bundle is applied last in the executor's
 next-state block, giving it last-assignment priority over the
 serializer's index/CRC advance.
 

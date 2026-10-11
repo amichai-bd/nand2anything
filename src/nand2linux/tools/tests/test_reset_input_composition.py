@@ -61,6 +61,7 @@ class ResetInputComposition(unittest.TestCase):
         # Lint-control and closure admission pins of these targets belong to
         # their owner test, test_warm_soc_admission (pin re-qualification: #203)
         for path in ('src/common/rtl/n2a_cdc_bit_sync.sv',
+                     'src/common/rtl/n2a_types_pkg.sv',
                      'src/common/rtl/n2a_ps2_rx.sv',
                      'src/nand2linux/rtl/other/n2l_ps2.sv',
                      'src/nand2linux/rtl/other/n2l_warm_reset.sv'):

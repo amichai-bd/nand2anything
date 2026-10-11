@@ -105,8 +105,7 @@ module n2m_ppu_timing (
                         !(visible_line && dot_q < dot_t'(transfer_end + 9'd3));
   assign mode1_source = stat_enables_i[STAT_MODE1_ENABLE] && (stat_mode == MODE_VBLANK);
   assign mode2_source = stat_enables_i[STAT_MODE2_ENABLE] &&
-                        ((stat_mode == MODE_OAM_SCAN && !(ly_q == '0 && dot_q < dot_t'(LINE0_MODE2_DELAY))) ||
-                         vblank_entry_q);
+                        ((stat_mode == MODE_OAM_SCAN) || vblank_entry_q);
   assign lyc_source = stat_enables_i[STAT_LYC_ENABLE] && coincidence;
   assign stat_line = (lcd_enable_i && (mode0_source || mode1_source || mode2_source)) ||
                      lyc_source;

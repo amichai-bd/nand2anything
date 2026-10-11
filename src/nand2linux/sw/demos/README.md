@@ -98,8 +98,11 @@ completed frames: wall, render, output and actual sleep time, plus the requested
 sleep delay and hardware-wide render IPC. The first frame has no completed
 samples and shows `N/A`. Later displays report through the preceding frame;
 `period_ms=0` removes the deliberate delay. Counter access denied by Linux also
-shows `N/A`, without stopping the animation. IPC includes kernel and other work
-on the hart during rendering, and is not process-only IPC. Program timing is
+shows `N/A`, without stopping the animation. The HUD says `CPU0 perf; U+S+M`:
+IPC uses the qualified coherent Linux perf group and includes kernel, firmware
+and other scheduled work on the hart during rendering. It is not process-only
+IPC. Incomplete/multiplexed samples also stay `N/A`; no direct-CSR fallback or
+permission changes are attempted. Program timing is
 independent of the VGA mirror refresh rate. The precise intervals and failure
 behavior are owned by the [measurement contract](../../../../wiki/tools/n2l-console/SPEC.md#donut-performance-measurements).
 
@@ -166,8 +169,10 @@ between keys. The existing suite checks Donut/Matrix
 compilation, exact frames, deterministic geometry/seed behavior, numeric parsing
 and pacing. Donut metric tests use controlled clocks and counter fixtures to
 verify completed-frame averages, the ratio of cumulative instruction/cycle
-deltas, SIGILL recovery and signal restoration. These fixtures do not prove
-target CSR access or hardware counter behavior. The renderer regression checks
+counts, CPU0/all-privilege requests, permission/capability refusal, read protocol
+errors, incomplete samples and descriptor cleanup. These fixtures do not prove
+target counter behavior. The separate [restored Linux check](../../../../wiki/src/nand2linux/pmon/DV.md#donut-linux-counter-policy)
+executes the built Donut and negative access probe in Verilator. The renderer regression checks
 all 256 reachable poses against the frozen original geometry's complete-byte
 hash, both normally and with UBSan arithmetic range checks.
 The output regression compares complete renderer streams with pre-optimization

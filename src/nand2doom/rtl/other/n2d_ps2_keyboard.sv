@@ -29,6 +29,8 @@ module n2d_ps2_keyboard #(
   output logic [31:0] mmio_response_read_data_o,
   output logic        mmio_response_error_o
 );
+  import n2d_types_pkg::*;
+
   localparam int unsigned FIFO_DEPTH = 8;
   localparam int unsigned TIMEOUT_WIDTH = $clog2(FRAME_TIMEOUT_CYCLES);
   localparam logic [3:0] FIFO_COUNT_LIMIT = 4'd8;
@@ -41,59 +43,31 @@ module n2d_ps2_keyboard #(
 
   logic ps2_clk_sync;
   logic ps2_data_sync;
-  // Physical receiver: synchronized-clock edge history, frame assembly,
-  // prefix tracking and sticky diagnostics (asynchronous reset per io/HAS).
-  typedef struct packed {
-    logic                      ps2_clk_previous;
-    logic                      receiver_enable;
-    logic                      frame_active;
-    logic [3:0]                frame_bit_index;
-    logic [7:0]                frame_data;
-    logic                      frame_parity;
-    logic [TIMEOUT_WIDTH-1:0]  frame_timeout;
-    logic                      extended_prefix;
-    logic                      break_prefix;
-    logic                      parity_error;
-    logic                      frame_error;
-    logic                      timeout_error;
-  } rx_t;
-  localparam rx_t RX_RESET = '{
+  localparam ps2_rx_t RX_RESET = '{
     ps2_clk_previous: 1'b1,
     receiver_enable: 1'b1,
     frame_active: 1'b0,
     frame_bit_index: 4'b0,
     frame_data: 8'b0,
     frame_parity: 1'b0,
-    frame_timeout: '0,
     extended_prefix: 1'b0,
     break_prefix: 1'b0,
     parity_error: 1'b0,
     frame_error: 1'b0,
     timeout_error: 1'b0};
-  rx_t rx_q, rx_d;
+  ps2_rx_t rx_q, rx_d;
+  // Frame timeout counter: its width follows FRAME_TIMEOUT_CYCLES, so it is
+  // a register of its own beside the packaged receiver record.
+  logic [TIMEOUT_WIDTH-1:0] frame_timeout_q, frame_timeout_d;
   logic [9:0] fifo_memory [0:FIFO_DEPTH-1];
-  // Event FIFO bookkeeping (asynchronous reset); the entries themselves are
-  // an unreset flop array written through the canonical indexed write.
-  typedef struct packed {
-    logic [2:0]  fifo_read_pointer;
-    logic [2:0]  fifo_write_pointer;
-    logic [3:0]  fifo_count;
-    logic        overflow_error;
-  } fifo_t;
-  localparam fifo_t FIFO_RESET = '{
+  localparam ps2_fifo_t FIFO_RESET = '{
     fifo_read_pointer: 3'b0,
     fifo_write_pointer: 3'b0,
     fifo_count: 4'b0,
     overflow_error: 1'b0};
-  fifo_t fifo_q, fifo_d;
-  // Byte-stream prefix qualifiers, independent of the physical receiver's:
-  // only reset or the byte that completes the event clears them.
-  typedef struct packed {
-    logic extended_prefix;
-    logic break_prefix;
-  } scan_inject_t;
-  localparam scan_inject_t SCAN_INJECT_RESET = '{extended_prefix: 1'b0, break_prefix: 1'b0};
-  scan_inject_t scan_inject_q, scan_inject_d;
+  ps2_fifo_t fifo_q, fifo_d;
+  localparam ps2_scan_inject_t SCAN_INJECT_RESET = '{extended_prefix: 1'b0, break_prefix: 1'b0};
+  ps2_scan_inject_t scan_inject_q, scan_inject_d;
   logic fifo_write;
   logic mmio_response_valid_q;
   logic [31:0] mmio_response_read_data_q;
@@ -252,6 +226,7 @@ module n2d_ps2_keyboard #(
 
   always_comb begin
     rx_d = rx_q;
+    frame_timeout_d = frame_timeout_q;
     rx_d.ps2_clk_previous = ps2_clk_sync;
     if (clear_diagnostics) begin
       rx_d.parity_error = 1'b0;
@@ -265,14 +240,14 @@ module n2d_ps2_keyboard #(
       // survive the priority operation and later report a ghost timeout.
       rx_d.frame_active = 1'b0;
       rx_d.frame_bit_index = 4'b0;
-      rx_d.frame_timeout = '0;
+      frame_timeout_d = '0;
       rx_d.extended_prefix = 1'b0;
       rx_d.break_prefix = 1'b0;
     end
     if (rx_q.receiver_enable && !control_write_accept) begin
       if (rx_q.frame_active) begin
         if (ps2_falling_edge) begin
-          rx_d.frame_timeout = '0;
+          frame_timeout_d = '0;
           if (rx_q.frame_bit_index < 4'd8) begin
             rx_d.frame_data[rx_q.frame_bit_index[2:0]] = ps2_data_sync;
             rx_d.frame_bit_index = rx_q.frame_bit_index + 1'b1;
@@ -296,19 +271,19 @@ module n2d_ps2_keyboard #(
               rx_d.break_prefix = 1'b0;
             end
           end
-        end else if (rx_q.frame_timeout == FRAME_TIMEOUT_LIMIT) begin
+        end else if (frame_timeout_q == FRAME_TIMEOUT_LIMIT) begin
           rx_d.frame_active = 1'b0;
           rx_d.frame_bit_index = 4'b0;
-          rx_d.frame_timeout = '0;
+          frame_timeout_d = '0;
           rx_d.extended_prefix = 1'b0;
           rx_d.break_prefix = 1'b0;
           rx_d.timeout_error = 1'b1;
-        end else rx_d.frame_timeout = rx_q.frame_timeout + 1'b1;
+        end else frame_timeout_d = frame_timeout_q + 1'b1;
       end else if (ps2_falling_edge) begin
         if (!ps2_data_sync) begin
           rx_d.frame_active = 1'b1;
           rx_d.frame_bit_index = 4'b0;
-          rx_d.frame_timeout = '0;
+          frame_timeout_d = '0;
         end else begin
           rx_d.frame_error = 1'b1;
           rx_d.extended_prefix = 1'b0;
@@ -319,6 +294,7 @@ module n2d_ps2_keyboard #(
   end
 
   `N2A_DFF_ARST_VAL(rx_q, rx_d, clk_i, reset_i, RX_RESET)
+  `N2A_DFF_ARST_VAL(frame_timeout_q, frame_timeout_d, clk_i, reset_i, '0)
 
   always_comb begin
     scan_inject_d = scan_inject_q;

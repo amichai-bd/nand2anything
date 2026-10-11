@@ -488,11 +488,18 @@ def generated_warning(line: str, map_report: Path, config: dict) -> dict | None:
             "minimum": 0, "maximum": 1, "count": 1}
 
 
+def standard_key(standard: str) -> str:
+    """An I/O-standard name for comparison: Quartus reports vary its case and spacing."""
+    return " ".join(standard.split()).casefold()
+
+
 def electrical_warnings(report: str, config: dict) -> list[dict]:
     """Require the complete AN447 child set with exact ports, pads and standards."""
     source = f'src/nand2doom/rtl/other/{config["top"]}.sv'
-    expected = {(pin, config["pins"][pin], standard) for pin, standard
-                in config["reviewed_warnings"]["electrical_pins"].items()}
+    # Standards match by standard_key(); evidence keeps the configured spelling.
+    canonical = {(pin, config["pins"][pin], standard_key(standard)): standard for pin, standard
+                 in config["reviewed_warnings"]["electrical_pins"].items()}
+    expected = set(canonical)
     summary = next(rule["pattern"] for rule in warning_rules(config) if rule["code"] == 169177)
     summaries, observed, active = 0, [], False
     for raw in report.splitlines():
@@ -508,7 +515,7 @@ def electrical_warnings(report: str, config: dict) -> list[dict]:
             if not active or not row:
                 raise RuntimeError("malformed or unowned electrical advisory detail")
             pin, standard, pad = row.groups()
-            item = (pin, pad, standard)
+            item = (pin, pad, standard_key(standard))
             if item not in expected or item in observed:
                 raise RuntimeError(f"unreviewed or duplicate electrical advisory pin: {item}")
             observed.append(item)
@@ -516,8 +523,8 @@ def electrical_warnings(report: str, config: dict) -> list[dict]:
             active = False
     if summaries != 1 or set(observed) != expected:
         raise RuntimeError("missing or incomplete electrical advisory pin set")
-    return [{"pin": pin, "pad": pad, "io_standard": standard, "source": source}
-            for pin, pad, standard in observed]
+    return [{"pin": pin, "pad": pad, "io_standard": canonical[(pin, pad, key)], "source": source}
+            for pin, pad, key in observed]
 
 
 def reviewed_warnings(warnings: list[str], map_report: Path, config: dict, *,

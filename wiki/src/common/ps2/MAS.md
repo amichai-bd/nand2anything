@@ -1,7 +1,9 @@
 # Receiver implementation and provenance
 
 n2a_ps2_rx instantiates n2a_cdc_bit_sync twice with idle-high reset. A packed
-state holds edge history, partial byte, parity, bit index and elapsed clocks.
+`n2a_types_pkg::ps2_rx_state_t` register holds edge history, partial byte,
+parity and bit index; the elapsed-clock counter, whose width follows the
+timeout parameters, is a separate register reset to zero.
 Timeout arithmetic uses 64-bit constant multiplication and ceiling division;
 200us is 2500 clocks at 12.5MHz and 5000 at 25MHz. The caller MUST supply its
 actual clock frequency; the default is not board-frequency evidence.

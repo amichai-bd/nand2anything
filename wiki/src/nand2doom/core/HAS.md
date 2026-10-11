@@ -126,7 +126,7 @@ and restart ([reset and debug behavior](#reset-and-debug-behavior)); reset
 cancels either transaction epoch.
 
 Instruction requests are speculative along the predicted path and may be
-discarded. Fetch predicts at the fetch PC from a 256-entry branch target
+discarded. Fetch predicts at the fetch PC from a 1024-entry branch target
 buffer trained by committed branches, JALs and JALRs: a two-bit counter
 decides a branch's direction, the target is the one it last committed taken
 with, and a return entry takes its target from the return-address stack.

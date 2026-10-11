@@ -42,39 +42,15 @@ module n2d_sdram_controller #(
     output logic         sdram_dq_oe_o,
     input  logic [15:0]  sdram_dq_i
 );
-    typedef enum logic [4:0] {
-        ST_POWERUP, ST_INIT_PRE, ST_INIT_PRE_WAIT, ST_INIT_REF1,
-        ST_INIT_REF1_WAIT, ST_INIT_REF2, ST_INIT_REF2_WAIT, ST_INIT_MRS,
-        ST_INIT_MRS_WAIT, ST_IDLE, ST_PRECHARGE, ST_ACTIVE, ST_READ,
-        ST_READ_CAPTURE, ST_WRITE, ST_PRECHARGE_ALL, ST_REFRESH
-    } state_t;
-    // Controller state, open-row table, captured request and registered
-    // read data/response/init outputs. read_data is both the DQ capture
-    // register and the response payload; a write clears it at acceptance.
-    typedef struct packed {
-        state_t            state;
-        logic [12:0]       wait_count;
-        logic [8:0]        refresh;
-        logic              refresh_tracking;
-        logic [3:0]        open;
-        logic [3:0][12:0]  open_row;
-        logic              write;
-        logic [25:1]       address;
-        logic [127:0]      write_data;
-        logic [15:0]       byte_enable;
-        logic [127:0]      read_data;
-        logic [2:0]        beat;
-        logic              init_done;
-        logic              response_valid;
-        logic              response_error;
-    } regs_t;
-    localparam regs_t REGS_RESET = '{
-        state: ST_POWERUP, wait_count: '0, refresh: '0,
+    import n2d_ls_types_pkg::*;
+
+    localparam sdram_regs_t REGS_RESET = '{
+        state: SDRAM_POWERUP, wait_count: '0, refresh: '0,
         refresh_tracking: 1'b0, open: '0, open_row: '0, write: 1'b0,
         address: '0, write_data: '0, byte_enable: '0, read_data: '0,
         beat: '0, init_done: 1'b0, response_valid: 1'b0,
         response_error: 1'b0};
-    regs_t regs_q, regs_d;
+    sdram_regs_t regs_q, regs_d;
     localparam logic [12:0] POWERUP_LIMIT = 13'(POWERUP_CYCLES - 1);
     localparam logic [8:0] REFRESH_LIMIT = 9'(REFRESH_CYCLES - 1);
     localparam logic [8:0] REFRESH_START =
@@ -89,7 +65,7 @@ module n2d_sdram_controller #(
     assign request_bank = request_address_i[12:11] ^ request_address_i[14:13];
     assign request_row = request_address_i[25:13];
 
-    assign request_ready_o = (regs_q.state == ST_IDLE) && (regs_q.refresh < REFRESH_START);
+    assign request_ready_o = (regs_q.state == SDRAM_IDLE) && (regs_q.refresh < REFRESH_START);
 
     always_comb begin
         sdram_address_o = 13'b0;
@@ -103,32 +79,32 @@ module n2d_sdram_controller #(
         sdram_dq_o = regs_q.write_data[regs_q.beat*16 +: 16];
         sdram_dq_oe_o = 1'b0;
         case (regs_q.state)
-            ST_INIT_PRE, ST_PRECHARGE_ALL: begin
+            SDRAM_INIT_PRE, SDRAM_PRECHARGE_ALL: begin
                 sdram_address_o[10] = 1'b1;
                 sdram_ras_n_o = 1'b0; sdram_we_n_o = 1'b0;
             end
-            ST_PRECHARGE: begin
+            SDRAM_PRECHARGE: begin
                 // A10 low: precharge only the addressed bank.
                 sdram_ras_n_o = 1'b0; sdram_we_n_o = 1'b0;
             end
-            ST_INIT_REF1, ST_INIT_REF2, ST_REFRESH: begin
+            SDRAM_INIT_REF1, SDRAM_INIT_REF2, SDRAM_REFRESH: begin
                 sdram_ras_n_o = 1'b0; sdram_cas_n_o = 1'b0;
             end
-            ST_INIT_MRS: begin
+            SDRAM_INIT_MRS: begin
                 sdram_address_o = MODE_VALUE;
                 sdram_bank_o = 2'b00;
                 sdram_ras_n_o = 1'b0; sdram_cas_n_o = 1'b0; sdram_we_n_o = 1'b0;
             end
-            ST_ACTIVE: begin
+            SDRAM_ACTIVE: begin
                 sdram_address_o = row;
                 sdram_ras_n_o = 1'b0;
             end
-            ST_READ: begin
+            SDRAM_READ: begin
                 // Line-aligned start column, auto-precharge (A10) off.
                 sdram_address_o[9:0] = regs_q.address[10:1];
                 sdram_cas_n_o = 1'b0;
             end
-            ST_WRITE: begin
+            SDRAM_WRITE: begin
                 // WRITE with beat zero, then beats one to seven on NOP
                 // cycles; every beat drives DQ and its own byte mask.
                 sdram_address_o[9:0] = regs_q.address[10:1];
@@ -151,33 +127,33 @@ module n2d_sdram_controller #(
         regs_d = regs_q;
         regs_d.response_valid = 1'b0;
         regs_d.response_error = 1'b0;
-        if (regs_q.refresh_tracking && regs_q.state != ST_REFRESH && regs_q.state != ST_INIT_REF2) begin
+        if (regs_q.refresh_tracking && regs_q.state != SDRAM_REFRESH && regs_q.state != SDRAM_INIT_REF2) begin
             if (regs_q.refresh <= REFRESH_LIMIT) regs_d.refresh = regs_q.refresh + 1'b1;
         end
         case (regs_q.state)
-            ST_POWERUP: begin
-                if (regs_q.wait_count == POWERUP_LIMIT) begin regs_d.wait_count = '0; regs_d.state = ST_INIT_PRE; end
+            SDRAM_POWERUP: begin
+                if (regs_q.wait_count == POWERUP_LIMIT) begin regs_d.wait_count = '0; regs_d.state = SDRAM_INIT_PRE; end
                 else regs_d.wait_count = regs_q.wait_count + 1'b1;
             end
-            ST_INIT_PRE: regs_d.state = ST_INIT_PRE_WAIT;
-            ST_INIT_PRE_WAIT: if (regs_q.wait_count == 1) begin regs_d.wait_count = '0; regs_d.state = ST_INIT_REF1; end else regs_d.wait_count = regs_q.wait_count + 1'b1;
-            ST_INIT_REF1: regs_d.state = ST_INIT_REF1_WAIT;
-            ST_INIT_REF1_WAIT: if (regs_q.wait_count == 1) begin regs_d.wait_count = '0; regs_d.state = ST_INIT_REF2; end else regs_d.wait_count = regs_q.wait_count + 1'b1;
-            ST_INIT_REF2: begin
+            SDRAM_INIT_PRE: regs_d.state = SDRAM_INIT_PRE_WAIT;
+            SDRAM_INIT_PRE_WAIT: if (regs_q.wait_count == 1) begin regs_d.wait_count = '0; regs_d.state = SDRAM_INIT_REF1; end else regs_d.wait_count = regs_q.wait_count + 1'b1;
+            SDRAM_INIT_REF1: regs_d.state = SDRAM_INIT_REF1_WAIT;
+            SDRAM_INIT_REF1_WAIT: if (regs_q.wait_count == 1) begin regs_d.wait_count = '0; regs_d.state = SDRAM_INIT_REF2; end else regs_d.wait_count = regs_q.wait_count + 1'b1;
+            SDRAM_INIT_REF2: begin
                 regs_d.refresh = '0;
                 regs_d.refresh_tracking = 1'b1;
-                regs_d.state = ST_INIT_REF2_WAIT;
+                regs_d.state = SDRAM_INIT_REF2_WAIT;
             end
-            ST_INIT_REF2_WAIT: if (regs_q.wait_count == 1) begin regs_d.wait_count = '0; regs_d.state = ST_INIT_MRS; end else regs_d.wait_count = regs_q.wait_count + 1'b1;
-            ST_INIT_MRS: regs_d.state = ST_INIT_MRS_WAIT;
-            ST_INIT_MRS_WAIT: if (regs_q.wait_count == 1) begin
+            SDRAM_INIT_REF2_WAIT: if (regs_q.wait_count == 1) begin regs_d.wait_count = '0; regs_d.state = SDRAM_INIT_MRS; end else regs_d.wait_count = regs_q.wait_count + 1'b1;
+            SDRAM_INIT_MRS: regs_d.state = SDRAM_INIT_MRS_WAIT;
+            SDRAM_INIT_MRS_WAIT: if (regs_q.wait_count == 1) begin
                 regs_d.wait_count = '0;
                 regs_d.init_done = 1'b1;
-                regs_d.state = ST_IDLE;
+                regs_d.state = SDRAM_IDLE;
             end else regs_d.wait_count = regs_q.wait_count + 1'b1;
-            ST_IDLE: begin
+            SDRAM_IDLE: begin
                 if (regs_q.refresh >= REFRESH_START) begin
-                    regs_d.state = (regs_q.open != 4'b0) ? ST_PRECHARGE_ALL : ST_REFRESH;
+                    regs_d.state = (regs_q.open != 4'b0) ? SDRAM_PRECHARGE_ALL : SDRAM_REFRESH;
                 end else if (request_valid_i) begin
                     if ((request_address_i[3:0] != 4'b0) ||
                         (!request_write_i && request_byte_enable_i != 16'b0)) begin
@@ -190,62 +166,62 @@ module n2d_sdram_controller #(
                         regs_d.byte_enable = request_byte_enable_i;
                         regs_d.read_data = '0;
                         regs_d.beat = '0;
-                        if (!regs_q.open[request_bank]) regs_d.state = ST_ACTIVE;
-                        else if (regs_q.open_row[request_bank] != request_row) regs_d.state = ST_PRECHARGE;
-                        else regs_d.state = request_write_i ? ST_WRITE : ST_READ;
+                        if (!regs_q.open[request_bank]) regs_d.state = SDRAM_ACTIVE;
+                        else if (regs_q.open_row[request_bank] != request_row) regs_d.state = SDRAM_PRECHARGE;
+                        else regs_d.state = request_write_i ? SDRAM_WRITE : SDRAM_READ;
                     end
                 end
             end
             // Row miss: close this bank; ACTIVE on the next clock meets tRP.
-            ST_PRECHARGE: begin
+            SDRAM_PRECHARGE: begin
                 regs_d.open[bank] = 1'b0;
-                regs_d.state = ST_ACTIVE;
+                regs_d.state = SDRAM_ACTIVE;
             end
             // The column command on the next clock meets tRCD.
-            ST_ACTIVE: begin
+            SDRAM_ACTIVE: begin
                 regs_d.open[bank] = 1'b1;
                 regs_d.open_row[bank] = row;
-                regs_d.state = regs_q.write ? ST_WRITE : ST_READ;
+                regs_d.state = regs_q.write ? SDRAM_WRITE : SDRAM_READ;
             end
             // READ launches after controller edge C0; the inverted device
             // clock registers it at C0+20 ns. CL2 beat zero is driven
             // after C0+60 ns+tAC and captured at C0+80 ns.
-            ST_READ: regs_d.state = ST_READ_CAPTURE;
-            ST_READ_CAPTURE: begin
+            SDRAM_READ: regs_d.state = SDRAM_READ_CAPTURE;
+            SDRAM_READ_CAPTURE: begin
                 regs_d.read_data[regs_q.beat*16 +: 16] = sdram_dq_i;
                 regs_d.beat = regs_q.beat + 1'b1;
                 if (regs_q.beat == 3'd7) begin
                     regs_d.response_valid = 1'b1;
-                    regs_d.state = ST_IDLE;
+                    regs_d.state = SDRAM_IDLE;
                 end
             end
             // The final beat is written at the edge that leaves this state;
             // IDLE then leaves at least two clocks before any precharge (tWR
             // needs one).
-            ST_WRITE: begin
+            SDRAM_WRITE: begin
                 regs_d.beat = regs_q.beat + 1'b1;
                 if (regs_q.beat == 3'd7) begin
                     regs_d.response_valid = 1'b1;
-                    regs_d.state = ST_IDLE;
+                    regs_d.state = SDRAM_IDLE;
                 end
             end
             // REFRESH on the next clock meets tRP.
-            ST_PRECHARGE_ALL: begin
+            SDRAM_PRECHARGE_ALL: begin
                 regs_d.open = '0;
-                regs_d.state = ST_REFRESH;
+                regs_d.state = SDRAM_REFRESH;
             end
             // IDLE follows, so the next ACTIVE is at least two clocks later
             // (tRFC).
-            ST_REFRESH: begin regs_d.refresh = '0; regs_d.state = ST_IDLE; end
-            default: begin regs_d.state = ST_POWERUP; regs_d.init_done = 1'b0; end
+            SDRAM_REFRESH: begin regs_d.refresh = '0; regs_d.state = SDRAM_IDLE; end
+            default: begin regs_d.state = SDRAM_POWERUP; regs_d.init_done = 1'b0; end
         endcase
     end
 
     `N2A_DFF_RST_VAL(regs_q, regs_d, clk_i, reset_i, REGS_RESET)
 
-    `N2A_ASSERT_CLOCKED(clk_i, reset_i, !(sdram_dq_oe_o && regs_q.state != ST_WRITE))
-    `N2A_ASSERT_CLOCKED(clk_i, reset_i, !(regs_q.state == ST_ACTIVE && regs_q.open[bank]))
-    `N2A_ASSERT_CLOCKED(clk_i, reset_i, !(regs_q.state == ST_REFRESH && regs_q.open != 4'b0))
+    `N2A_ASSERT_CLOCKED(clk_i, reset_i, !(sdram_dq_oe_o && regs_q.state != SDRAM_WRITE))
+    `N2A_ASSERT_CLOCKED(clk_i, reset_i, !(regs_q.state == SDRAM_ACTIVE && regs_q.open[bank]))
+    `N2A_ASSERT_CLOCKED(clk_i, reset_i, !(regs_q.state == SDRAM_REFRESH && regs_q.open != 4'b0))
     `N2A_ASSERT_CLOCKED_FATAL_WHEN(clk_i, reset_i, regs_q.refresh_tracking,
         regs_q.refresh <= REFRESH_LIMIT, "SDRAM refresh deadline exceeded")
     // A newly presented request may differ from the preceding idle payload.

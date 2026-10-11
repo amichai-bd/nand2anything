@@ -39,6 +39,33 @@ class Forwarding(Transactions):
                 return
         raise AssertionError("tag initialization timeout")
 
+    async def slow_fill_witness(self, address, mask):
+        """The former issue-175 byte/halfword/word witness, unchanged bounds."""
+        self.latency = 80
+        value = 0x81FE80A5
+        start = len(self.responses)
+        await self.send(address, value, mask, write=True)
+        for _ in range(4):
+            await self.tick()
+        assert len(self.pending) == 1, ("unique store fill", self.pending)
+        due = self.pending[0][0]
+        await self.send(address, mask=mask)
+        for _ in range(8):
+            await self.tick()
+            if len(self.responses) != start:
+                break
+        assert self.cycle < due, ("test accidentally allowed fill", self.cycle, due)
+        assert len(self.responses) == start + 1, (
+            "TQ_EARLY_FORWARD", hex(mask), self.cycle, due, self.responses[start:], self.trace[-12:])
+        response = self.responses[-1]
+        lanes = sum(255 << (8 * lane) for lane in range(4) if mask & (1 << lane))
+        assert not response["miss"] and response["address"] == address, response
+        assert response["data"] & lanes == value & lanes, (response, mask, value)
+        await self.drain()
+        assert len(self.responses) == start + 1, ("duplicate response after fill", self.responses[start:])
+        await self.read(address)
+        self.cases.append(dict(address=address, mask=mask, slow_fill=80, response=response))
+
     async def waiting_fill(self, address):
         for _ in range(8):
             matches = [due for due, line, _ in self.pending if line & ~15 == address & ~15]
@@ -83,6 +110,9 @@ async def tq_forwarding_contract(dut):
     b = Forwarding(dut)
     try:
         await b.initialize()
+        for index, mask in enumerate((2, 12, 15)):
+            await b.slow_fill_witness(BASE + 0x40000 + 16 * index, mask)
+        b.latency = 24
         # All aligned byte/halfword/word masks at each word offset. Store only
         # those bytes: the test cannot accidentally rely on a full-word buffer.
         index = 0

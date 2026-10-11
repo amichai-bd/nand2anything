@@ -47,7 +47,9 @@ the bank that becomes visible.
 
 Software-port bookkeeping and bank control, palette control, the two-stage
 pixel pipeline and the frame counter are packed register structs with blocking next-state logic
-and one common register macro each.
+and one common register macro each; the record types live in the type-only
+`n2d_types_pkg`. The scan-lane select, whose width follows `FULL_WIDTH`, is
+a register of its own beside the software-port record, reset to zero.
 
 Two `256 x 12` RGB444 palette banks live in two block RAMs addressed by
 `{bank, index}`: `u_palette_low` (512x8, bits 7:0, written under strobe 0)
