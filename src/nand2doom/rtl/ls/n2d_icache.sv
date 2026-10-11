@@ -36,34 +36,14 @@ module n2d_icache (
     output logic         hit_event_o,
     output logic         miss_event_o
 );
+    import n2d_ls_types_pkg::*;
+
     localparam int unsigned SET_COUNT = 512;
     localparam int unsigned SET_WIDTH = 9;
     localparam int unsigned TAG_WIDTH = 13;
 
-    typedef enum logic [2:0] {
-        STATE_IDLE,
-        STATE_LOOKUP,
-        STATE_LINE_REQUEST,
-        STATE_LINE_RESPONSE,
-        STATE_INVALIDATE
-    } state_t;
-
-    // Control state, captured request and registered (miss/error) CPU and
-    // maintenance outputs (pulses reset low like every other field).
-    typedef struct packed {
-        state_t                state;
-        logic [31:0]           request_address;
-        logic                  victim_way;
-        logic [SET_WIDTH-1:0]  invalidate_set;
-        logic                  cpu_response_valid;
-        logic [31:0]           cpu_response_data;
-        logic                  cpu_response_error;
-        logic                  maintenance_done;
-        logic                  hit_event;
-        logic                  miss_event;
-    } regs_t;
-    localparam regs_t REGS_RESET = '{
-        state: STATE_IDLE,
+    localparam icache_regs_t REGS_RESET = '{
+        state: ICACHE_IDLE,
         request_address: 32'b0,
         victim_way: 1'b0,
         invalidate_set: '0,
@@ -73,7 +53,7 @@ module n2d_icache (
         maintenance_done: 1'b0,
         hit_event: 1'b0,
         miss_event: 1'b0};
-    regs_t regs_q, regs_d;
+    icache_regs_t regs_q, regs_d;
 
     logic [TAG_WIDTH-1:0] tag_read_q [0:1];
     logic [SET_COUNT-1:0] valid_q [0:1];
@@ -102,24 +82,24 @@ module n2d_icache (
     assign hit_way0 = valid_q[0][request_set] && (tag_read_q[0] == request_tag);
     assign hit_way1 = valid_q[1][request_set] && (tag_read_q[1] == request_tag);
     assign selected_hit_way = hit_way1;
-    assign lookup = regs_q.state == STATE_LOOKUP;
+    assign lookup = regs_q.state == ICACHE_LOOKUP;
     assign lookup_hit = lookup && (hit_way0 || hit_way1);
     assign lookup_miss = lookup && !(hit_way0 || hit_way1);
     assign hit_word = data_read_q[selected_hit_way][request_word * 32 +: 32];
-    assign refill_ok = regs_q.state == STATE_LINE_RESPONSE &&
+    assign refill_ok = regs_q.state == ICACHE_LINE_RESPONSE &&
         line_response_valid_i && !line_response_error_i;
-    assign invalidate = regs_q.state == STATE_INVALIDATE;
+    assign invalidate = regs_q.state == ICACHE_INVALIDATE;
 
     // A request is accepted from idle, or on the edge that samples a hit.
     // Ready never depends on request valid, so withdrawing an unaccepted
     // instruction request has no effect.
     assign cpu_request_ready_o = !maintenance_valid_i &&
-        ((regs_q.state == STATE_IDLE) || lookup_hit);
+        ((regs_q.state == ICACHE_IDLE) || lookup_hit);
     assign request_accept = cpu_request_valid_i && cpu_request_ready_o;
     assign request_address_error = (cpu_request_address_i[31:26] != 6'b0) ||
         (cpu_request_address_i[1:0] != 2'b0);
-    assign maintenance_ready_o = regs_q.state == STATE_IDLE;
-    assign line_request_valid_o = regs_q.state == STATE_LINE_REQUEST;
+    assign maintenance_ready_o = regs_q.state == ICACHE_IDLE;
+    assign line_request_valid_o = regs_q.state == ICACHE_LINE_REQUEST;
     assign line_request_write_o = 1'b0;
     assign line_request_address_o = {regs_q.request_address[25:4], 4'b0000};
     assign line_request_write_data_o = 128'b0;
@@ -127,7 +107,7 @@ module n2d_icache (
 
     // The RAM address comes straight from the request address so the accept
     // edge performs the read; only a refill write addresses the captured set.
-    assign ram_set = (regs_q.state == STATE_LINE_RESPONSE) ? request_set :
+    assign ram_set = (regs_q.state == ICACHE_LINE_RESPONSE) ? request_set :
         cpu_request_address_i[12:4];
 
     logic [SET_WIDTH-1:0] metadata_set;
@@ -190,17 +170,17 @@ module n2d_icache (
         regs_d.hit_event = lookup_hit;
         regs_d.miss_event = lookup_miss;
         case (regs_q.state)
-            STATE_IDLE, STATE_LOOKUP: begin
+            ICACHE_IDLE, ICACHE_LOOKUP: begin
                 if (lookup_miss) begin
                     if (!valid_q[0][request_set]) regs_d.victim_way = 1'b0;
                     else if (!valid_q[1][request_set]) regs_d.victim_way = 1'b1;
                     else regs_d.victim_way = replacement_q[request_set];
-                    regs_d.state = STATE_LINE_REQUEST;
+                    regs_d.state = ICACHE_LINE_REQUEST;
                 end else if (lookup && !request_accept) begin
-                    regs_d.state = STATE_IDLE;
+                    regs_d.state = ICACHE_IDLE;
                 end else if (!lookup && maintenance_valid_i) begin
                     regs_d.invalidate_set = '0;
-                    regs_d.state = STATE_INVALIDATE;
+                    regs_d.state = ICACHE_INVALIDATE;
                 end
                 if (request_accept) begin
                     regs_d.request_address = cpu_request_address_i;
@@ -208,18 +188,18 @@ module n2d_icache (
                         regs_d.cpu_response_data = 32'b0;
                         regs_d.cpu_response_error = 1'b1;
                         regs_d.cpu_response_valid = 1'b1;
-                        regs_d.state = STATE_IDLE;
+                        regs_d.state = ICACHE_IDLE;
                     end else begin
-                        regs_d.state = STATE_LOOKUP;
+                        regs_d.state = ICACHE_LOOKUP;
                     end
                 end
             end
 
-            STATE_LINE_REQUEST: begin
-                if (line_request_ready_i) regs_d.state = STATE_LINE_RESPONSE;
+            ICACHE_LINE_REQUEST: begin
+                if (line_request_ready_i) regs_d.state = ICACHE_LINE_RESPONSE;
             end
 
-            STATE_LINE_RESPONSE: begin
+            ICACHE_LINE_RESPONSE: begin
                 if (line_response_valid_i) begin
                     if (line_response_error_i) begin
                         regs_d.cpu_response_data = 32'b0;
@@ -228,20 +208,20 @@ module n2d_icache (
                         regs_d.cpu_response_data = line_response_data_i[request_word * 32 +: 32];
                     end
                     regs_d.cpu_response_valid = 1'b1;
-                    regs_d.state = STATE_IDLE;
+                    regs_d.state = ICACHE_IDLE;
                 end
             end
 
-            STATE_INVALIDATE: begin
+            ICACHE_INVALIDATE: begin
                 if (regs_q.invalidate_set == 9'd511) begin
                     regs_d.maintenance_done = 1'b1;
-                    regs_d.state = STATE_IDLE;
+                    regs_d.state = ICACHE_IDLE;
                 end else begin
                     regs_d.invalidate_set = regs_q.invalidate_set + 1'b1;
                 end
             end
 
-            default: regs_d.state = STATE_IDLE;
+            default: regs_d.state = ICACHE_IDLE;
         endcase
     end
 

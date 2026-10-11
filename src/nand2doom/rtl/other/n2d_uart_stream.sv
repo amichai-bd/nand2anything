@@ -44,6 +44,8 @@ module n2d_uart_stream
     output n2d_debug_mem_req_t    mem_req_o,
     input  n2d_debug_mem_rsp_t    mem_rsp_i
 );
+    import n2d_types_pkg::*;
+
     localparam int unsigned GAP_WIDTH = $clog2(GAP_TIMEOUT_CYCLES);
     localparam int unsigned IDLE_WIDTH = $clog2(SESSION_IDLE_CYCLES);
     localparam int unsigned OP_WIDTH = $clog2(OP_TIMEOUT_CYCLES);
@@ -55,78 +57,25 @@ module n2d_uart_stream
     `N2A_ASSERT_PARAM(g_op_timeout, OP_TIMEOUT_CYCLES >= 2,
         "n2d_uart_stream OP_TIMEOUT_CYCLES must be at least 2")
 
-    typedef enum logic [1:0] {RX_HUNT, RX_HEADER, RX_PAYLOAD, RX_CRC} rx_state_t;
-    typedef enum logic [2:0] {
-        X_IDLE, X_ARB, X_FETCH, X_REQ, X_RSP, X_COMMIT, X_ABORT
-    } x_state_t;
-
-    // One received frame: header fields, the digest seed and the receive
-    // verdict that decides whether the executor touches memory.
-    typedef struct packed {
-        logic [7:0]  kind;
-        logic [15:0] seq;
-        logic [31:0] address;
-        logic [31:0] length;
-        logic [31:0] seed;
-        logic [7:0]  status;
-    } entry_t;
-
-    // All block state: session/receive parser, two-entry in-order queue,
-    // executor and reply serializer.
-    typedef struct packed {
-        logic                  session;
-        logic                  closing;
-        rx_state_t             rx_state;
-        logic [3:0]            header_index;
-        logic [7:0]            header_crc;
-        logic [31:0]           crc;
-        entry_t                frame;
-        logic [10:0]           payload_bytes;
-        logic [10:0]           payload_index;
-        logic [31:0]           word_acc;
-        logic [1:0]            crc_index;
-        logic [23:0]           received_crc;
-        logic                  store;
-        logic [GAP_WIDTH-1:0]  gap;
-        logic [IDLE_WIDTH-1:0] idle;
-        entry_t [1:0]          entries;
-        logic                  wr_ptr;
-        logic                  rd_ptr;
-        logic [1:0]            count;
-        x_state_t              x_state;
-        logic [31:0]           x_address;
-        logic [31:0]           x_remaining;
-        logic [7:0]            x_word;
-        logic [3:0]            x_chunk_left;
-        logic [31:0]           x_crc;
-        logic [7:0]            x_abort_status;
-        logic [OP_WIDTH-1:0]   op_counter;
-        logic                  txn_begin;
-        logic                  txn_commit;
-        logic                  txn_abort;
-        logic [31:0]           committed;
-        logic                  reply_active;
-        logic [3:0]            reply_index;
-        logic [7:0]            reply_crc;
-        logic [7:0]            reply_kind;
-        logic [15:0]           reply_seq;
-        logic [7:0]            reply_status;
-        logic [31:0]           reply_value;
-    } regs_t;
-    localparam regs_t REGS_RESET = '{
-        session: 1'b0, closing: 1'b0, rx_state: RX_HUNT, header_index: '0,
+    localparam stream_regs_t REGS_RESET = '{
+        session: 1'b0, closing: 1'b0, rx_state: STREAM_RX_HUNT, header_index: '0,
         header_crc: '0, crc: '1, frame: '0, payload_bytes: '0,
         payload_index: '0, word_acc: '0, crc_index: '0, received_crc: '0,
-        store: 1'b0, gap: '0, idle: '0, entries: '0, wr_ptr: 1'b0,
-        rd_ptr: 1'b0, count: '0, x_state: X_IDLE, x_address: '0,
+        store: 1'b0, entries: '0, wr_ptr: 1'b0,
+        rd_ptr: 1'b0, count: '0, x_state: STREAM_X_IDLE, x_address: '0,
         x_remaining: '0, x_word: '0, x_chunk_left: '0, x_crc: '0,
-        x_abort_status: '0, op_counter: '0, txn_begin: 1'b0,
+        x_abort_status: '0, txn_begin: 1'b0,
         txn_commit: 1'b0, txn_abort: 1'b0, committed: '0,
         reply_active: 1'b0, reply_index: '0, reply_crc: '0, reply_kind: '0,
         reply_seq: '0, reply_status: '0, reply_value: '0};
-    regs_t regs_q, regs_d;
+    stream_regs_t regs_q, regs_d;
+    // Gap, session-idle and operation timers: their widths follow the timeout
+    // parameters, so they are registers of their own beside the packaged state.
+    logic [GAP_WIDTH-1:0]  gap_q, gap_d;
+    logic [IDLE_WIDTH-1:0] idle_q, idle_d;
+    logic [OP_WIDTH-1:0]   op_counter_q, op_counter_d;
 
-    entry_t head;
+    stream_entry_t head;
     logic claim, halted, head_write;
     logic [2:0] word_bytes;
     logic [3:0] chunk_words;
@@ -138,7 +87,7 @@ module n2d_uart_stream
     logic push, pop, start_reply, header_good, kind_known, length_good;
     logic [7:0] start_status;
     logic [31:0] start_value;
-    entry_t push_entry;
+    stream_entry_t push_entry;
 
     assign head = regs_q.entries[regs_q.rd_ptr];
     assign head_write = (head.kind == N2D_STREAM_WRITE);
@@ -168,7 +117,7 @@ module n2d_uart_stream
 
     // Two 1 KiB payload slots, one write port for receive and one read port
     // for commit. The read address changes only when the executor advances,
-    // and X_FETCH waits for the synchronous read.
+    // and STREAM_X_FETCH waits for the synchronous read.
     n2a_sdp_ram #(.DATA_WIDTH(32), .DEPTH(512)) u_payload (
         .clk_i,
         .write_enable_i(ram_write),
@@ -204,12 +153,12 @@ module n2d_uart_stream
     assign tx_byte_o = regs_q.session ? reply_byte : down_tx_byte_i;
 
     assign txn_req_o = '{
-        arb_req: (regs_q.x_state != X_IDLE),
+        arb_req: (regs_q.x_state != STREAM_X_IDLE),
         txn_begin: regs_q.txn_begin,
         txn_commit: regs_q.txn_commit,
         txn_abort: regs_q.txn_abort};
     assign mem_req_o = '{
-        valid: (regs_q.x_state == X_REQ) && txn_status_i.arb_grant,
+        valid: (regs_q.x_state == STREAM_X_REQ) && txn_status_i.arb_grant,
         write: head_write,
         addr: regs_q.x_address,
         wdata: ram_read_data,
@@ -218,6 +167,9 @@ module n2d_uart_stream
 
     always_comb begin
         regs_d = regs_q;
+        op_counter_d = op_counter_q;
+        idle_d = idle_q;
+        gap_d = gap_q;
         regs_d.txn_begin = 1'b0;
         regs_d.txn_commit = 1'b0;
         regs_d.txn_abort = 1'b0;
@@ -234,29 +186,32 @@ module n2d_uart_stream
         // ---------------- Session open and receive parser ----------------
         if (claim) begin
             regs_d = REGS_RESET;
+            gap_d = '0;
+            idle_d = '0;
+            op_counter_d = '0;
             regs_d.session = 1'b1;
-            regs_d.rx_state = RX_HEADER;
+            regs_d.rx_state = STREAM_RX_HEADER;
             regs_d.header_index = 4'd1;
         end else if (regs_q.session) begin
-            if ((regs_q.rx_state != RX_HUNT) && !rx_valid_i)
-                regs_d.gap = regs_q.gap + 1'b1;
+            if ((regs_q.rx_state != STREAM_RX_HUNT) && !rx_valid_i)
+                gap_d = gap_q + 1'b1;
             else
-                regs_d.gap = '0;
+                gap_d = '0;
             if (rx_error_i ||
-                ((regs_q.rx_state != RX_HUNT) && !rx_valid_i &&
-                 (regs_q.gap == GAP_WIDTH'(GAP_TIMEOUT_CYCLES - 1)))) begin
+                ((regs_q.rx_state != STREAM_RX_HUNT) && !rx_valid_i &&
+                 (gap_q == GAP_WIDTH'(GAP_TIMEOUT_CYCLES - 1)))) begin
                 // A broken byte or a stalled frame abandons only that frame.
-                regs_d.rx_state = RX_HUNT;
-                regs_d.gap = '0;
+                regs_d.rx_state = STREAM_RX_HUNT;
+                gap_d = '0;
             end else if (rx_valid_i) begin
                 case (regs_q.rx_state)
-                    RX_HUNT: if (rx_byte_i == N2D_STREAM_REQUEST_SOF) begin
-                        regs_d.rx_state = RX_HEADER;
+                    STREAM_RX_HUNT: if (rx_byte_i == N2D_STREAM_REQUEST_SOF) begin
+                        regs_d.rx_state = STREAM_RX_HEADER;
                         regs_d.header_index = 4'd1;
                         regs_d.header_crc = '0;
                         regs_d.crc = '1;
                     end
-                    RX_HEADER: begin
+                    STREAM_RX_HEADER: begin
                         regs_d.crc = n2d_crc32_byte(regs_q.crc, rx_byte_i);
                         regs_d.header_index = regs_q.header_index + 1'b1;
                         if (regs_q.header_index != 4'd12)
@@ -284,24 +239,24 @@ module n2d_uart_stream
                                     (regs_q.frame.kind == N2D_STREAM_DIGEST) ? 11'd4 : 11'd0;
                                 if (!header_good) begin
                                     // Untrusted header: resynchronize silently.
-                                    regs_d.rx_state = RX_HUNT;
+                                    regs_d.rx_state = STREAM_RX_HUNT;
                                 end else if (!kind_known || !length_good) begin
                                     // Trusted header without a usable length:
                                     // answer in order, then resynchronize.
                                     push = (regs_q.count != 2'd2);
                                     push_entry.status = !kind_known ? N2D_ST_COMMAND :
                                                                       N2D_ST_LENGTH;
-                                    regs_d.rx_state = RX_HUNT;
+                                    regs_d.rx_state = STREAM_RX_HUNT;
                                 end else if ((regs_q.frame.kind == N2D_STREAM_WRITE) ||
                                              (regs_q.frame.kind == N2D_STREAM_DIGEST)) begin
-                                    regs_d.rx_state = RX_PAYLOAD;
+                                    regs_d.rx_state = STREAM_RX_PAYLOAD;
                                 end else begin
-                                    regs_d.rx_state = RX_CRC;
+                                    regs_d.rx_state = STREAM_RX_CRC;
                                 end
                             end
                         endcase
                     end
-                    RX_PAYLOAD: begin
+                    STREAM_RX_PAYLOAD: begin
                         regs_d.crc = n2d_crc32_byte(regs_q.crc, rx_byte_i);
                         regs_d.payload_index = regs_q.payload_index + 1'b1;
                         regs_d.word_acc = next_word;
@@ -311,13 +266,13 @@ module n2d_uart_stream
                                  (regs_q.payload_index == regs_q.payload_bytes - 1'b1)))
                             ram_write = 1'b1;
                         if (regs_q.payload_index == regs_q.payload_bytes - 1'b1)
-                            regs_d.rx_state = RX_CRC;
+                            regs_d.rx_state = STREAM_RX_CRC;
                     end
-                    RX_CRC: begin
+                    STREAM_RX_CRC: begin
                         regs_d.received_crc = {rx_byte_i, regs_q.received_crc[23:8]};
                         regs_d.crc_index = regs_q.crc_index + 1'b1;
                         if (regs_q.crc_index == 2'd3) begin
-                            regs_d.rx_state = RX_HUNT;
+                            regs_d.rx_state = STREAM_RX_HUNT;
                             push = regs_q.store;
                             if ({rx_byte_i, regs_q.received_crc} != ~regs_q.crc)
                                 push_entry.status = N2D_ST_CHECKSUM;
@@ -334,7 +289,7 @@ module n2d_uart_stream
                                 push_entry.status = N2D_ST_OK;
                         end
                     end
-                    default: regs_d.rx_state = RX_HUNT;
+                    default: regs_d.rx_state = STREAM_RX_HUNT;
                 endcase
             end
         end
@@ -342,7 +297,7 @@ module n2d_uart_stream
         // ---------------- In-order executor ----------------
         if (regs_q.session && !claim) begin
             case (regs_q.x_state)
-                X_IDLE: if ((regs_q.count != 0) && !regs_q.reply_active && !regs_q.closing) begin
+                STREAM_X_IDLE: if ((regs_q.count != 0) && !regs_q.reply_active && !regs_q.closing) begin
                     if (head.status != N2D_ST_OK) begin
                         start_reply = 1'b1;
                         start_status = head.status;
@@ -357,52 +312,52 @@ module n2d_uart_stream
                         start_reply = 1'b1;
                         start_status = N2D_ST_NOT_HALTED;
                     end else begin
-                        regs_d.x_state = X_ARB;
+                        regs_d.x_state = STREAM_X_ARB;
                         regs_d.x_address = head.address;
                         regs_d.x_remaining = head.length;
                         regs_d.x_word = '0;
                         regs_d.x_crc = head.seed;
-                        regs_d.op_counter = '0;
+                        op_counter_d = '0;
                     end
                 end
-                X_ARB: begin
+                STREAM_X_ARB: begin
                     if (txn_status_i.arb_grant) begin
                         regs_d.txn_begin = 1'b1;
                         regs_d.x_chunk_left = chunk_words;
-                        regs_d.op_counter = '0;
-                        regs_d.x_state = head_write ? X_FETCH : X_REQ;
-                    end else if (regs_q.op_counter == OP_WIDTH'(OP_TIMEOUT_CYCLES - 1)) begin
+                        op_counter_d = '0;
+                        regs_d.x_state = head_write ? STREAM_X_FETCH : STREAM_X_REQ;
+                    end else if (op_counter_q == OP_WIDTH'(OP_TIMEOUT_CYCLES - 1)) begin
                         start_reply = 1'b1;
                         start_status = N2D_ST_GRANT;
-                        regs_d.x_state = X_IDLE;
-                    end else regs_d.op_counter = regs_q.op_counter + 1'b1;
+                        regs_d.x_state = STREAM_X_IDLE;
+                    end else op_counter_d = op_counter_q + 1'b1;
                 end
-                X_FETCH: regs_d.x_state = X_REQ;
-                X_REQ: begin
+                STREAM_X_FETCH: regs_d.x_state = STREAM_X_REQ;
+                STREAM_X_REQ: begin
                     if (!txn_status_i.arb_grant) begin
                         regs_d.txn_abort = 1'b1;
                         regs_d.x_abort_status = N2D_ST_GRANT;
-                        regs_d.x_state = X_ABORT;
+                        regs_d.x_state = STREAM_X_ABORT;
                     end else if (mem_rsp_i.ready) begin
-                        regs_d.op_counter = '0;
-                        regs_d.x_state = X_RSP;
-                    end else if (regs_q.op_counter == OP_WIDTH'(OP_TIMEOUT_CYCLES - 1)) begin
+                        op_counter_d = '0;
+                        regs_d.x_state = STREAM_X_RSP;
+                    end else if (op_counter_q == OP_WIDTH'(OP_TIMEOUT_CYCLES - 1)) begin
                         regs_d.txn_abort = 1'b1;
                         regs_d.x_abort_status = N2D_ST_TIMEOUT;
-                        regs_d.x_state = X_ABORT;
-                    end else regs_d.op_counter = regs_q.op_counter + 1'b1;
+                        regs_d.x_state = STREAM_X_ABORT;
+                    end else op_counter_d = op_counter_q + 1'b1;
                 end
-                X_RSP: begin
+                STREAM_X_RSP: begin
                     if (!txn_status_i.arb_grant) begin
                         regs_d.txn_abort = 1'b1;
                         regs_d.x_abort_status = N2D_ST_GRANT;
-                        regs_d.x_state = X_ABORT;
+                        regs_d.x_state = STREAM_X_ABORT;
                     end else if (mem_rsp_i.rsp_valid) begin
-                        regs_d.op_counter = '0;
+                        op_counter_d = '0;
                         if (mem_rsp_i.rsp_error) begin
                             regs_d.txn_abort = 1'b1;
                             regs_d.x_abort_status = N2D_ST_MEMORY;
-                            regs_d.x_state = X_ABORT;
+                            regs_d.x_state = STREAM_X_ABORT;
                         end else begin
                             if (!head_write)
                                 regs_d.x_crc = n2d_crc32_word(regs_q.x_crc, mem_rsp_i.rdata,
@@ -413,45 +368,45 @@ module n2d_uart_stream
                             regs_d.x_chunk_left = regs_q.x_chunk_left - 1'b1;
                             if (regs_q.x_chunk_left == 4'd1) begin
                                 regs_d.txn_commit = 1'b1;
-                                regs_d.x_state = X_COMMIT;
-                            end else regs_d.x_state = head_write ? X_FETCH : X_REQ;
+                                regs_d.x_state = STREAM_X_COMMIT;
+                            end else regs_d.x_state = head_write ? STREAM_X_FETCH : STREAM_X_REQ;
                         end
-                    end else if (regs_q.op_counter == OP_WIDTH'(OP_TIMEOUT_CYCLES - 1)) begin
+                    end else if (op_counter_q == OP_WIDTH'(OP_TIMEOUT_CYCLES - 1)) begin
                         regs_d.txn_abort = 1'b1;
                         regs_d.x_abort_status = N2D_ST_TIMEOUT;
-                        regs_d.x_state = X_ABORT;
-                    end else regs_d.op_counter = regs_q.op_counter + 1'b1;
+                        regs_d.x_state = STREAM_X_ABORT;
+                    end else op_counter_d = op_counter_q + 1'b1;
                 end
-                X_COMMIT: begin
+                STREAM_X_COMMIT: begin
                     if (!txn_status_i.arb_grant) begin
                         regs_d.txn_abort = 1'b1;
                         regs_d.x_abort_status = N2D_ST_GRANT;
-                        regs_d.x_state = X_ABORT;
+                        regs_d.x_state = STREAM_X_ABORT;
                     end else if (txn_status_i.txn_done) begin
-                        regs_d.op_counter = '0;
+                        op_counter_d = '0;
                         if (txn_status_i.txn_error) begin
                             start_reply = 1'b1;
                             start_status = N2D_ST_MEMORY;
-                            regs_d.x_state = X_IDLE;
+                            regs_d.x_state = STREAM_X_IDLE;
                         end else if (regs_q.x_remaining == 0) begin
                             start_reply = 1'b1;
                             start_value = head_write ? head.address : regs_q.x_crc;
                             if (head_write) regs_d.committed = regs_q.committed + 1'b1;
-                            regs_d.x_state = X_IDLE;
-                        end else regs_d.x_state = X_ARB;
-                    end else if (regs_q.op_counter == OP_WIDTH'(OP_TIMEOUT_CYCLES - 1)) begin
+                            regs_d.x_state = STREAM_X_IDLE;
+                        end else regs_d.x_state = STREAM_X_ARB;
+                    end else if (op_counter_q == OP_WIDTH'(OP_TIMEOUT_CYCLES - 1)) begin
                         regs_d.txn_abort = 1'b1;
                         regs_d.x_abort_status = N2D_ST_TIMEOUT;
-                        regs_d.x_state = X_ABORT;
-                    end else regs_d.op_counter = regs_q.op_counter + 1'b1;
+                        regs_d.x_state = STREAM_X_ABORT;
+                    end else op_counter_d = op_counter_q + 1'b1;
                 end
-                X_ABORT: if (txn_status_i.txn_done) begin
+                STREAM_X_ABORT: if (txn_status_i.txn_done) begin
                     // The adapter has discarded or rolled back the chunk.
                     start_reply = 1'b1;
                     start_status = regs_q.x_abort_status;
-                    regs_d.x_state = X_IDLE;
+                    regs_d.x_state = STREAM_X_IDLE;
                 end
-                default: regs_d.x_state = X_IDLE;
+                default: regs_d.x_state = STREAM_X_IDLE;
             endcase
         end
 
@@ -484,19 +439,26 @@ module n2d_uart_stream
 
         // ---------------- Session close ----------------
         if (regs_q.session && !claim) begin
-            if ((regs_q.rx_state == RX_HUNT) && (regs_q.count == 0) &&
-                (regs_q.x_state == X_IDLE) && !regs_q.reply_active && !regs_q.closing &&
+            if ((regs_q.rx_state == STREAM_RX_HUNT) && (regs_q.count == 0) &&
+                (regs_q.x_state == STREAM_X_IDLE) && !regs_q.reply_active && !regs_q.closing &&
                 !rx_valid_i && !rx_error_i && !rx_busy_i && !tx_busy_i)
-                regs_d.idle = regs_q.idle + 1'b1;
+                idle_d = idle_q + 1'b1;
             else
-                regs_d.idle = '0;
+                idle_d = '0;
             if ((regs_q.closing && !regs_q.reply_active && !tx_busy_i) ||
-                (regs_q.idle == IDLE_WIDTH'(SESSION_IDLE_CYCLES - 1)))
+                (idle_q == IDLE_WIDTH'(SESSION_IDLE_CYCLES - 1))) begin
                 regs_d = REGS_RESET;
+                gap_d = '0;
+                idle_d = '0;
+                op_counter_d = '0;
+            end
         end
     end
 
     `N2A_DFF_ARST_VAL(regs_q, regs_d, clk_i, reset_i, REGS_RESET)
+    `N2A_DFF_ARST_VAL(gap_q, gap_d, clk_i, reset_i, '0)
+    `N2A_DFF_ARST_VAL(idle_q, idle_d, clk_i, reset_i, '0)
+    `N2A_DFF_ARST_VAL(op_counter_q, op_counter_d, clk_i, reset_i, '0)
 
     `N2A_ASSERT_CLOCKED_ARST_FATAL(clk_i, reset_i, regs_q.count <= 2'd2,
         "stream queue overflow")

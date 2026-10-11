@@ -78,6 +78,8 @@ module n2d_dcache #(
     output logic         write_buffer_pending_o,
     output logic         write_buffer_wait_o
 );
+    import n2d_ls_types_pkg::*;
+
     localparam int unsigned SET_COUNT = 512;
     localparam int unsigned SET_WIDTH = 9;
     localparam int unsigned TAG_WIDTH = 13;
@@ -98,100 +100,17 @@ module n2d_dcache #(
     `N2A_ASSERT_INITIAL(WAYS == 2 || WAYS == 4)
     `N2A_ASSERT_INITIAL(PREFETCH_LINES <= 2)
 
-    // The maintenance states stay last: the RAM read address selects the
-    // walk set for every state at or after STATE_MAINTENANCE_READ.
-    typedef enum logic [3:0] {
-        STATE_IDLE,
-        STATE_LOOKUP,
-        STATE_REFILL_REQUEST,
-        STATE_REFILL_RESPONSE,
-        STATE_MAINTENANCE_DRAIN,
-        STATE_MAINTENANCE_READ,
-        STATE_MAINTENANCE_SCAN,
-        STATE_MAINTENANCE_WRITEBACK_REQUEST,
-        STATE_MAINTENANCE_WRITEBACK_RESPONSE
-    } state_t;
-
-    // Control state, captured request, victim capture, the store-hit forward
-    // record, the maintenance walk and registered (miss/error) CPU and
-    // maintenance outputs (pulses reset low like every field).
-    // line_buffer holds the dirty victim on a miss; after a store hit it holds
-    // the written line for the forward record. The two uses never overlap: a
-    // miss captures its victim on the edge that ends the forwarded lookup.
-    typedef struct packed {
-        state_t                state;
-        logic [31:2]           request_address;
-        logic                  request_write;
-        logic [31:0]           request_write_data;
-        logic [3:0]            request_byte_enable;
-        logic [WAY_WIDTH-1:0]  victim_way;
-        // The miss set's word, captured by LOOKUP; a successful refill
-        // rewrites it with the new tag and transfers its dirty victim.
-        logic [SET_WORD_WIDTH-1:0] miss_word;
-        // Post-reset metadata sweep: init_set is the next word to clear.
-        logic                  init_done;
-        logic [SET_WIDTH-1:0]  init_set;
-        // The set the metadata RAM read on the last edge and the word, if
-        // any, written on that same edge.
-        logic [SET_WIDTH-1:0]  meta_read_set;
-        logic                  meta_forward_valid;
-        logic [SET_WIDTH-1:0]  meta_forward_set;
-        logic [SET_WORD_WIDTH-1:0] meta_forward_word;
-        logic [127:0]          line_buffer;
-        // One displaced dirty line. An install transfers ownership only
-        // after the refill succeeds; on refill error the array still owns it.
-        logic                  miss_dirty;
-        logic                  write_buffer_valid;
-        logic [LINE_WIDTH-1:0] write_buffer_line;
-        logic [127:0]          write_buffer_data;
-        // Once selected, the drain holds its payload through acceptance and
-        // response, even if a new demand appears. Failed drains retain data.
-        logic                  write_buffer_active;
-        logic                  write_buffer_accepted;
-        logic                  write_buffer_failed;
-        logic                  forward_valid;
-        logic [WAY_WIDTH-1:0]  forward_way;
-        logic [SET_WIDTH-1:0]  forward_set;
-        logic [SET_WIDTH-1:0]  maintenance_set;
-        logic [WAY_WIDTH-1:0]  maintenance_way;
-        logic                  cpu_response_valid;
-        logic [31:0]           cpu_response_data;
-        logic                  cpu_response_error;
-        logic                  maintenance_done;
-        logic                  maintenance_error;
-        logic                  hit_event;
-        logic                  miss_event;
-        // The one prefetch line transaction: presented until accepted, then
-        // owed one response; discard drops that response (maintenance).
-        logic                  prefetch_valid;
-        logic                  prefetch_presented;
-        logic                  prefetch_accepted;
-        logic                  prefetch_discard;
-        logic [LINE_WIDTH-1:0] prefetch_line;
-        logic [BUFFER_SLOTS-1:0] buffer_valid;
-        logic [BUFFER_SLOTS-1:0][LINE_WIDTH-1:0] buffer_line;
-        logic [BUFFER_SLOTS-1:0][127:0] buffer_data;
-        logic [SLOT_WIDTH-1:0] buffer_next;
-        logic                  prefetch_issue_event;
-        logic                  prefetch_useful_event;
-        logic                  prefetch_cancel_event;
-        // Dropped lines not yet reported; one is reported per clock.
-        logic [2:0]            prefetch_drop_backlog;
-    } regs_t;
-    localparam regs_t REGS_RESET = '{
-        state: STATE_IDLE,
+    localparam dcache_regs_t REGS_RESET = '{
+        state: DCACHE_IDLE,
         request_address: 30'b0,
         request_write: 1'b0,
         request_write_data: 32'b0,
         request_byte_enable: 4'b0,
-        victim_way: '0,
-        miss_word: '0,
         init_done: 1'b0,
         init_set: '0,
         meta_read_set: '0,
         meta_forward_valid: 1'b0,
         meta_forward_set: '0,
-        meta_forward_word: '0,
         line_buffer: '0,
         miss_dirty: 1'b0,
         write_buffer_valid: 1'b0,
@@ -201,10 +120,8 @@ module n2d_dcache #(
         write_buffer_accepted: 1'b0,
         write_buffer_failed: 1'b0,
         forward_valid: 1'b0,
-        forward_way: '0,
         forward_set: '0,
         maintenance_set: '0,
-        maintenance_way: '0,
         cpu_response_valid: 1'b0,
         cpu_response_data: 32'b0,
         cpu_response_error: 1'b0,
@@ -217,15 +134,27 @@ module n2d_dcache #(
         prefetch_accepted: 1'b0,
         prefetch_discard: 1'b0,
         prefetch_line: '0,
-        buffer_valid: '0,
-        buffer_line: '0,
-        buffer_data: '0,
-        buffer_next: '0,
         prefetch_issue_event: 1'b0,
         prefetch_useful_event: 1'b0,
         prefetch_cancel_event: 1'b0,
         prefetch_drop_backlog: 3'b0};
-    regs_t regs_q, regs_d;
+    dcache_regs_t regs_q, regs_d;
+    // Fields whose widths follow WAYS or PREFETCH_LINES are registers of
+    // their own beside the packaged cache state (same zero reset).
+    // The miss victim way and the miss set's metadata word, captured by
+    // LOOKUP; a successful refill rewrites the word with the new tag and
+    // transfers its dirty victim.
+    logic [WAY_WIDTH-1:0]      victim_way_q, victim_way_d;
+    logic [SET_WORD_WIDTH-1:0] miss_word_q, miss_word_d;
+    // The metadata word, if any, written on the edge that read meta_read_set.
+    logic [SET_WORD_WIDTH-1:0] meta_forward_word_q, meta_forward_word_d;
+    logic [WAY_WIDTH-1:0]      forward_way_q, forward_way_d;
+    logic [WAY_WIDTH-1:0]      maintenance_way_q, maintenance_way_d;
+    // Prefetch buffer slots and the next slot to load.
+    logic [BUFFER_SLOTS-1:0]                  buffer_valid_q, buffer_valid_d;
+    logic [BUFFER_SLOTS-1:0][LINE_WIDTH-1:0] buffer_line_q, buffer_line_d;
+    logic [BUFFER_SLOTS-1:0][127:0]          buffer_data_q, buffer_data_d;
+    logic [SLOT_WIDTH-1:0]                    buffer_next_q, buffer_next_d;
 
     logic [127:0] data_read_q [0:WAYS-1];
     logic [127:0] lookup_line [0:WAYS-1];
@@ -234,7 +163,7 @@ module n2d_dcache #(
     logic [SET_WORD_WIDTH-1:0] set_word;
     assign set_word = (regs_q.meta_forward_valid &&
         regs_q.meta_forward_set == regs_q.meta_read_set) ?
-        regs_q.meta_forward_word : set_word_read;
+        meta_forward_word_q : set_word_read;
     logic [WAYS-1:0][TAG_WIDTH-1:0] set_tag;
     logic [WAYS-1:0] set_valid;
     logic [WAYS-1:0] set_dirty;
@@ -242,9 +171,9 @@ module n2d_dcache #(
     assign {set_tag, set_valid, set_dirty, set_plru} = set_word;
     // The captured miss word's fields.
     logic [WAYS-1:0][TAG_WIDTH-1:0] miss_tag;
-    assign miss_tag = regs_q.miss_word[SET_WORD_WIDTH-1 -: WAYS * TAG_WIDTH];
+    assign miss_tag = miss_word_q[SET_WORD_WIDTH-1 -: WAYS * TAG_WIDTH];
     logic [PLRU_WIDTH-1:0] miss_plru;
-    assign miss_plru = regs_q.miss_word[PLRU_WIDTH-1:0];
+    assign miss_plru = miss_word_q[PLRU_WIDTH-1:0];
 
     logic [SET_WIDTH-1:0] request_set;
     logic [TAG_WIDTH-1:0] request_tag;
@@ -270,7 +199,7 @@ module n2d_dcache #(
     assign request_word = regs_q.request_address[3:2];
     assign accept_set = cpu_request_address_i[12:4];
     logic [TAG_WIDTH-1:0] victim_tag;
-    assign victim_tag = miss_tag[regs_q.victim_way];
+    assign victim_tag = miss_tag[victim_way_q];
     // The pseudo-LRU victim follows the node bits from the root.
     logic [WAY_WIDTH-1:0] plru_victim_way;
     always_comb begin
@@ -298,7 +227,7 @@ module n2d_dcache #(
                 selected_victim_way = WAY_WIDTH'(way_index);
         end
     end
-    assign lookup = regs_q.state == STATE_LOOKUP;
+    assign lookup = regs_q.state == DCACHE_LOOKUP;
     assign lookup_hit = lookup && (hit_ways != '0);
     assign lookup_miss = lookup && (hit_ways == '0);
     assign store_hit = lookup_hit && regs_q.request_write;
@@ -311,7 +240,7 @@ module n2d_dcache #(
         logic forward_match;
         assign forward_match = regs_q.forward_valid &&
             (regs_q.forward_set == request_set) &&
-            (regs_q.forward_way == WAY_WIDTH'(fwd_way));
+            (forward_way_q == WAY_WIDTH'(fwd_way));
         assign lookup_line[fwd_way] = forward_match ? regs_q.line_buffer :
             data_read_q[fwd_way];
     end
@@ -327,8 +256,8 @@ module n2d_dcache #(
     always_comb begin
         buffer_match_slot = '0;
         for (int slot = 0; slot < int'(BUFFER_SLOTS); slot++) begin
-            buffer_match[slot] = PREFETCH && regs_q.buffer_valid[slot] &&
-                regs_q.buffer_line[slot] == request_line;
+            buffer_match[slot] = PREFETCH && buffer_valid_q[slot] &&
+                buffer_line_q[slot] == request_line;
             if (buffer_match[slot]) buffer_match_slot = SLOT_WIDTH'(slot);
         end
     end
@@ -338,13 +267,13 @@ module n2d_dcache #(
     logic write_buffer_block;
     assign write_buffer_block = regs_q.write_buffer_valid &&
         (regs_q.miss_dirty || regs_q.write_buffer_line == request_line);
-    assign buffer_refill = regs_q.state == STATE_REFILL_REQUEST &&
+    assign buffer_refill = regs_q.state == DCACHE_REFILL_REQUEST &&
         !write_buffer_block && (buffer_match != '0);
     logic refill_ok;
-    assign refill_ok = (regs_q.state == STATE_REFILL_RESPONSE &&
+    assign refill_ok = (regs_q.state == DCACHE_REFILL_RESPONSE &&
         line_response_valid_i && !line_response_error_i) || buffer_refill;
     logic [127:0] refill_line;
-    assign refill_line = buffer_refill ? regs_q.buffer_data[buffer_match_slot] :
+    assign refill_line = buffer_refill ? buffer_data_q[buffer_match_slot] :
         line_response_data_i;
     logic write_buffer_enqueue;
     assign write_buffer_enqueue = refill_ok && regs_q.miss_dirty;
@@ -352,18 +281,18 @@ module n2d_dcache #(
     assign write_buffer_response = regs_q.write_buffer_active &&
         regs_q.write_buffer_accepted && line_response_valid_i;
     logic maintenance_entry_dirty;
-    assign maintenance_entry_dirty = set_valid[regs_q.maintenance_way] &&
-        set_dirty[regs_q.maintenance_way];
+    assign maintenance_entry_dirty = set_valid[maintenance_way_q] &&
+        set_dirty[maintenance_way_q];
     logic maintenance_clear;
-    assign maintenance_clear = (regs_q.state == STATE_MAINTENANCE_SCAN &&
+    assign maintenance_clear = (regs_q.state == DCACHE_MAINTENANCE_SCAN &&
          !maintenance_entry_dirty) ||
-        (regs_q.state == STATE_MAINTENANCE_WRITEBACK_RESPONSE &&
+        (regs_q.state == DCACHE_MAINTENANCE_WRITEBACK_RESPONSE &&
          line_response_valid_i && !line_response_error_i);
 
     // A hit or an installing refill makes its way the most recently used:
     // every node on the way's path points at the other subtree.
     logic [WAY_WIDTH-1:0] touched_way;
-    assign touched_way = lookup_hit ? selected_hit_way : regs_q.victim_way;
+    assign touched_way = lookup_hit ? selected_hit_way : victim_way_q;
     logic [PLRU_WIDTH-1:0] touched_plru;
     always_comb begin
         int unsigned node;
@@ -391,7 +320,7 @@ module n2d_dcache #(
     logic [WAYS-1:0] write_dirty;
     logic [PLRU_WIDTH-1:0] write_plru;
     always_comb begin
-        {write_tag, write_valid, write_dirty, write_plru} = regs_q.miss_word;
+        {write_tag, write_valid, write_dirty, write_plru} = miss_word_q;
         if (!regs_q.init_done) begin
             {write_tag, write_valid, write_dirty, write_plru} = '0;
         end else if (lookup_hit) begin
@@ -399,14 +328,14 @@ module n2d_dcache #(
             write_plru = touched_plru;
             if (store_hit) write_dirty[selected_hit_way] = 1'b1;
         end else if (refill_ok) begin
-            write_tag[regs_q.victim_way] = request_tag;
-            write_valid[regs_q.victim_way] = 1'b1;
-            write_dirty[regs_q.victim_way] = regs_q.request_write;
+            write_tag[victim_way_q] = request_tag;
+            write_valid[victim_way_q] = 1'b1;
+            write_dirty[victim_way_q] = regs_q.request_write;
             write_plru = touched_plru;
         end else begin
             {write_tag, write_valid, write_dirty, write_plru} = set_word;
-            write_valid[regs_q.maintenance_way] = 1'b0;
-            write_dirty[regs_q.maintenance_way] = 1'b0;
+            write_valid[maintenance_way_q] = 1'b0;
+            write_dirty[maintenance_way_q] = 1'b0;
         end
     end
     logic [SET_WORD_WIDTH-1:0] meta_write_word;
@@ -415,7 +344,7 @@ module n2d_dcache #(
     // Read the next set while retiring the current last-way entry. This keeps
     // the clean maintenance walk at one entry per cycle with synchronous RAM.
     logic maintenance_last_way;
-    assign maintenance_last_way = regs_q.maintenance_way == WAY_WIDTH'(WAYS - 1);
+    assign maintenance_last_way = maintenance_way_q == WAY_WIDTH'(WAYS - 1);
     logic maintenance_last_set;
     assign maintenance_last_set = regs_q.maintenance_set == SET_WIDTH'(SET_COUNT - 1);
     assign maintenance_advance_set = maintenance_last_way && maintenance_clear;
@@ -442,10 +371,10 @@ module n2d_dcache #(
     // A request is accepted from idle, or on the edge that samples a hit,
     // once the reset sweep has finished.
     assign cpu_request_ready_o = regs_q.init_done && !maintenance_valid_i &&
-        ((regs_q.state == STATE_IDLE) || lookup_hit);
+        ((regs_q.state == DCACHE_IDLE) || lookup_hit);
     assign request_accept = cpu_request_valid_i && cpu_request_ready_o;
     assign request_address_error = cpu_request_address_i[31:26] != 6'b0;
-    assign maintenance_ready_o = regs_q.init_done && regs_q.state == STATE_IDLE;
+    assign maintenance_ready_o = regs_q.init_done && regs_q.state == DCACHE_IDLE;
     // One line transaction at a time: a demand request is presented only
     // while no prefetch is presented or owed a response, and a presented
     // prefetch holds its payload until accepted.
@@ -458,13 +387,13 @@ module n2d_dcache #(
     // response may finish on this edge, but any new CPU request wins.
     // Once offered, the line request holds until accepted.
     assign select_prefetch = regs_q.prefetch_valid && !regs_q.prefetch_presented &&
-        (regs_q.state == STATE_IDLE || lookup_hit) && !cpu_request_valid_i &&
+        (regs_q.state == DCACHE_IDLE || lookup_hit) && !cpu_request_valid_i &&
         !maintenance_valid_i &&
         !regs_q.write_buffer_valid && !regs_q.write_buffer_active;
     logic demand_request;
     assign demand_request = !prefetch_inflight && !regs_q.write_buffer_active &&
-        ((regs_q.state == STATE_REFILL_REQUEST && !buffer_refill && !write_buffer_block) ||
-         (regs_q.state == STATE_MAINTENANCE_WRITEBACK_REQUEST));
+        ((regs_q.state == DCACHE_REFILL_REQUEST && !buffer_refill && !write_buffer_block) ||
+         (regs_q.state == DCACHE_MAINTENANCE_WRITEBACK_REQUEST));
     logic demand_request_ready;
     assign demand_request_ready = demand_request && line_request_ready_i;
     logic write_buffer_present;
@@ -475,27 +404,27 @@ module n2d_dcache #(
     assign start_write_buffer = regs_q.write_buffer_valid &&
         !regs_q.write_buffer_active && !prefetch_inflight &&
         !demand_request &&
-        (regs_q.state == STATE_IDLE || regs_q.state == STATE_LOOKUP ||
-         regs_q.state == STATE_REFILL_REQUEST || regs_q.state == STATE_MAINTENANCE_DRAIN) &&
-        (!regs_q.write_buffer_failed || regs_q.state == STATE_MAINTENANCE_DRAIN ||
-         (regs_q.state == STATE_REFILL_REQUEST && write_buffer_block));
+        (regs_q.state == DCACHE_IDLE || regs_q.state == DCACHE_LOOKUP ||
+         regs_q.state == DCACHE_REFILL_REQUEST || regs_q.state == DCACHE_MAINTENANCE_DRAIN) &&
+        (!regs_q.write_buffer_failed || regs_q.state == DCACHE_MAINTENANCE_DRAIN ||
+         (regs_q.state == DCACHE_REFILL_REQUEST && write_buffer_block));
     assign line_request_valid_o = prefetch_present || demand_request || write_buffer_present;
     assign line_request_prefetch_o = prefetch_present;
     assign line_request_background_o = write_buffer_present;
     assign line_request_write_o = write_buffer_present ||
-        (!prefetch_present && regs_q.state == STATE_MAINTENANCE_WRITEBACK_REQUEST);
+        (!prefetch_present && regs_q.state == DCACHE_MAINTENANCE_WRITEBACK_REQUEST);
     assign line_request_address_o = write_buffer_present ?
         {regs_q.write_buffer_line, 4'b0000} :
         prefetch_present ? {regs_q.prefetch_line, 4'b0000} :
-        (regs_q.state == STATE_REFILL_REQUEST) ?
+        (regs_q.state == DCACHE_REFILL_REQUEST) ?
         {regs_q.request_address[25:4], 4'b0000} :
-        (regs_q.state == STATE_MAINTENANCE_WRITEBACK_REQUEST) ?
-        {set_tag[regs_q.maintenance_way], regs_q.maintenance_set, 4'b0000} :
+        (regs_q.state == DCACHE_MAINTENANCE_WRITEBACK_REQUEST) ?
+        {set_tag[maintenance_way_q], regs_q.maintenance_set, 4'b0000} :
         {victim_tag, request_set, 4'b0000};
     assign line_request_write_data_o = write_buffer_present ? regs_q.write_buffer_data :
         !line_request_write_o ? 128'b0 :
-        (regs_q.state == STATE_MAINTENANCE_WRITEBACK_REQUEST) ?
-        data_read_q[regs_q.maintenance_way] : regs_q.line_buffer;
+        (regs_q.state == DCACHE_MAINTENANCE_WRITEBACK_REQUEST) ?
+        data_read_q[maintenance_way_q] : regs_q.line_buffer;
     assign line_request_byte_enable_o = line_request_write_o ? 16'hffff : 16'h0000;
 
     // The CPU-side read address comes straight from the request address so
@@ -504,7 +433,7 @@ module n2d_dcache #(
     logic [SET_WIDTH-1:0] maintenance_read_set;
     assign maintenance_read_set = regs_q.maintenance_set + 9'(maintenance_advance_set);
     logic [SET_WIDTH-1:0] read_set;
-    assign read_set = (regs_q.state >= STATE_MAINTENANCE_READ) ?
+    assign read_set = (regs_q.state >= DCACHE_MAINTENANCE_READ) ?
         maintenance_read_set : accept_set;
 
     // One synchronous read and one full-line write per way, plus the shared
@@ -514,7 +443,7 @@ module n2d_dcache #(
     generate
     for (way = 0; way < WAYS; way = way + 1) begin : g_way
         logic refill_write;
-        assign refill_write = !rst_i && refill_ok && regs_q.victim_way == WAY_WIDTH'(way);
+        assign refill_write = !rst_i && refill_ok && victim_way_q == WAY_WIDTH'(way);
         logic hit_write;
         assign hit_write = !rst_i && store_hit && selected_hit_way == WAY_WIDTH'(way);
         logic data_write;
@@ -552,13 +481,13 @@ module n2d_dcache #(
     assign prefetch_response = regs_q.prefetch_valid && regs_q.prefetch_accepted &&
         line_response_valid_i;
     logic maintenance_start;
-    assign maintenance_start = regs_q.init_done && regs_q.state == STATE_IDLE &&
+    assign maintenance_start = regs_q.init_done && regs_q.state == DCACHE_IDLE &&
         maintenance_valid_i;
     logic next_line_held;
     always_comb begin
         next_line_held = regs_q.prefetch_valid && regs_q.prefetch_line == next_line;
         for (int slot = 0; slot < int'(BUFFER_SLOTS); slot++) begin
-            if (regs_q.buffer_valid[slot] && regs_q.buffer_line[slot] == next_line)
+            if (buffer_valid_q[slot] && buffer_line_q[slot] == next_line)
                 next_line_held = 1'b1;
         end
     end
@@ -581,10 +510,10 @@ module n2d_dcache #(
         !(regs_q.write_buffer_valid && regs_q.write_buffer_line == regs_q.prefetch_line) &&
         !(write_buffer_enqueue && victim_line == regs_q.prefetch_line);
     logic [BUFFER_SLOTS-1:0] buffer_free;
-    assign buffer_free = ~regs_q.buffer_valid | (buffer_refill ? buffer_match : '0);
+    assign buffer_free = ~buffer_valid_q | (buffer_refill ? buffer_match : '0);
     logic [SLOT_WIDTH-1:0] load_slot;
     always_comb begin
-        load_slot = regs_q.buffer_next;
+        load_slot = buffer_next_q;
         for (int slot = int'(BUFFER_SLOTS) - 1; slot >= 0; slot--) begin
             if (buffer_free[slot]) load_slot = SLOT_WIDTH'(slot);
         end
@@ -596,8 +525,8 @@ module n2d_dcache #(
     logic [BUFFER_SLOTS-1:0] writeback_match;
     always_comb begin
         for (int slot = 0; slot < int'(BUFFER_SLOTS); slot++) begin
-            writeback_match[slot] = write_buffer_enqueue && regs_q.buffer_valid[slot] &&
-                regs_q.buffer_line[slot] == victim_line;
+            writeback_match[slot] = write_buffer_enqueue && buffer_valid_q[slot] &&
+                buffer_line_q[slot] == victim_line;
         end
     end
     // Lines dropped unused this clock: a discarded or failed response, a
@@ -608,7 +537,7 @@ module n2d_dcache #(
             3'(buffer_load && !buffer_free[load_slot]);
         for (int slot = 0; slot < int'(BUFFER_SLOTS); slot++) begin
             drop_count += 3'(writeback_match[slot]) +
-                3'(maintenance_start && regs_q.buffer_valid[slot]);
+                3'(maintenance_start && buffer_valid_q[slot]);
         end
     end
 
@@ -616,6 +545,15 @@ module n2d_dcache #(
     // as the defaults are applied ahead of the reset value selection.
     always_comb begin
         regs_d = regs_q;
+        buffer_next_d = buffer_next_q;
+        buffer_data_d = buffer_data_q;
+        buffer_line_d = buffer_line_q;
+        buffer_valid_d = buffer_valid_q;
+        maintenance_way_d = maintenance_way_q;
+        forward_way_d = forward_way_q;
+        meta_forward_word_d = meta_forward_word_q;
+        miss_word_d = miss_word_q;
+        victim_way_d = victim_way_q;
         regs_d.cpu_response_valid = 1'b0;
         regs_d.cpu_response_error = 1'b0;
         regs_d.maintenance_done = 1'b0;
@@ -631,7 +569,7 @@ module n2d_dcache #(
         regs_d.meta_read_set = read_set;
         regs_d.meta_forward_valid = meta_write;
         regs_d.meta_forward_set = meta_write_set;
-        regs_d.meta_forward_word = meta_write_word;
+        meta_forward_word_d = meta_write_word;
         if (!regs_q.init_done) begin
             regs_d.init_set = regs_q.init_set + 1'b1;
             regs_d.init_done = regs_q.init_set == SET_WIDTH'(SET_COUNT - 1);
@@ -670,16 +608,16 @@ module n2d_dcache #(
             regs_d.prefetch_discard = 1'b0;
         end
         if (maintenance_start) begin
-            regs_d.buffer_valid = '0;
+            buffer_valid_d = '0;
             regs_d.prefetch_discard = prefetch_inflight && !prefetch_response;
         end
-        regs_d.buffer_valid &= ~writeback_match;
-        if (buffer_refill) regs_d.buffer_valid &= ~buffer_match;
+        buffer_valid_d &= ~writeback_match;
+        if (buffer_refill) buffer_valid_d &= ~buffer_match;
         if (buffer_load) begin
-            regs_d.buffer_valid[load_slot] = 1'b1;
-            regs_d.buffer_line[load_slot] = regs_q.prefetch_line;
-            regs_d.buffer_data[load_slot] = line_response_data_i;
-            regs_d.buffer_next = SLOT_WIDTH'(BUFFER_SLOTS > 1 ? int'(load_slot) + 1 : 0);
+            buffer_valid_d[load_slot] = 1'b1;
+            buffer_line_d[load_slot] = regs_q.prefetch_line;
+            buffer_data_d[load_slot] = line_response_data_i;
+            buffer_next_d = SLOT_WIDTH'(BUFFER_SLOTS > 1 ? int'(load_slot) + 1 : 0);
         end
         if (start_prefetch) begin
             regs_d.prefetch_valid = 1'b1;
@@ -690,27 +628,27 @@ module n2d_dcache #(
         end
 
         case (regs_q.state)
-            STATE_IDLE, STATE_LOOKUP: begin
+            DCACHE_IDLE, DCACHE_LOOKUP: begin
                 if (lookup_miss) begin
-                    regs_d.victim_way = selected_victim_way;
-                    regs_d.miss_word = set_word;
+                    victim_way_d = selected_victim_way;
+                    miss_word_d = set_word;
                     regs_d.line_buffer = lookup_line[selected_victim_way];
                     regs_d.miss_dirty = set_valid[selected_victim_way] &&
                         set_dirty[selected_victim_way];
-                    regs_d.state = STATE_REFILL_REQUEST;
+                    regs_d.state = DCACHE_REFILL_REQUEST;
                 end else begin
                     if (store_hit) begin
                         regs_d.line_buffer = merged_hit_line;
                         regs_d.forward_valid = 1'b1;
-                        regs_d.forward_way = selected_hit_way;
+                        forward_way_d = selected_hit_way;
                         regs_d.forward_set = request_set;
                     end
                     if (lookup && !request_accept) begin
-                        regs_d.state = STATE_IDLE;
+                        regs_d.state = DCACHE_IDLE;
                     end else if (!lookup && maintenance_start) begin
                         regs_d.maintenance_set = '0;
-                        regs_d.maintenance_way = '0;
-                        regs_d.state = STATE_MAINTENANCE_DRAIN;
+                        maintenance_way_d = '0;
+                        regs_d.state = DCACHE_MAINTENANCE_DRAIN;
                     end
                 end
                 if (request_accept) begin
@@ -722,30 +660,30 @@ module n2d_dcache #(
                         regs_d.cpu_response_data = 32'b0;
                         regs_d.cpu_response_error = 1'b1;
                         regs_d.cpu_response_valid = 1'b1;
-                        regs_d.state = STATE_IDLE;
+                        regs_d.state = DCACHE_IDLE;
                     end else begin
-                        regs_d.state = STATE_LOOKUP;
+                        regs_d.state = DCACHE_LOOKUP;
                     end
                 end
             end
 
-            STATE_REFILL_REQUEST: begin
+            DCACHE_REFILL_REQUEST: begin
                 if (write_buffer_response && line_response_error_i && write_buffer_block) begin
                     regs_d.cpu_response_data = 32'b0;
                     regs_d.cpu_response_error = 1'b1;
                     regs_d.cpu_response_valid = 1'b1;
-                    regs_d.state = STATE_IDLE;
+                    regs_d.state = DCACHE_IDLE;
                 end else if (buffer_refill) begin
                     regs_d.cpu_response_data = regs_q.request_write ? 32'b0 :
                         refill_line[request_word * 32 +: 32];
                     regs_d.cpu_response_valid = 1'b1;
-                    regs_d.state = STATE_IDLE;
+                    regs_d.state = DCACHE_IDLE;
                 end else if (demand_request_ready) begin
-                    regs_d.state = STATE_REFILL_RESPONSE;
+                    regs_d.state = DCACHE_REFILL_RESPONSE;
                 end
             end
 
-            STATE_REFILL_RESPONSE: begin
+            DCACHE_REFILL_RESPONSE: begin
                 if (line_response_valid_i) begin
                     if (line_response_error_i) begin
                         regs_d.cpu_response_data = 32'b0;
@@ -755,74 +693,83 @@ module n2d_dcache #(
                             line_response_data_i[request_word * 32 +: 32];
                     end
                     regs_d.cpu_response_valid = 1'b1;
-                    regs_d.state = STATE_IDLE;
+                    regs_d.state = DCACHE_IDLE;
                 end
             end
 
-            STATE_MAINTENANCE_DRAIN: begin
+            DCACHE_MAINTENANCE_DRAIN: begin
                 if (write_buffer_response && line_response_error_i) begin
                     regs_d.maintenance_error = 1'b1;
                     regs_d.maintenance_done = 1'b1;
-                    regs_d.state = STATE_IDLE;
+                    regs_d.state = DCACHE_IDLE;
                 end else if (!regs_q.write_buffer_valid) begin
-                    regs_d.state = STATE_MAINTENANCE_READ;
+                    regs_d.state = DCACHE_MAINTENANCE_READ;
                 end
             end
 
-            STATE_MAINTENANCE_READ: regs_d.state = STATE_MAINTENANCE_SCAN;
+            DCACHE_MAINTENANCE_READ: regs_d.state = DCACHE_MAINTENANCE_SCAN;
 
-            STATE_MAINTENANCE_SCAN: begin
-                regs_d.state = STATE_MAINTENANCE_SCAN;
+            DCACHE_MAINTENANCE_SCAN: begin
+                regs_d.state = DCACHE_MAINTENANCE_SCAN;
                 if (maintenance_entry_dirty) begin
-                    regs_d.state = STATE_MAINTENANCE_WRITEBACK_REQUEST;
+                    regs_d.state = DCACHE_MAINTENANCE_WRITEBACK_REQUEST;
                 end else begin
                     if (maintenance_last_way) begin
                         if (maintenance_last_set) begin
                             regs_d.maintenance_done = 1'b1;
-                            regs_d.state = STATE_IDLE;
+                            regs_d.state = DCACHE_IDLE;
                         end else begin
                             regs_d.maintenance_set = regs_q.maintenance_set + 1'b1;
-                            regs_d.maintenance_way = '0;
+                            maintenance_way_d = '0;
                         end
                     end else begin
-                        regs_d.maintenance_way = regs_q.maintenance_way + 1'b1;
+                        maintenance_way_d = maintenance_way_q + 1'b1;
                     end
                 end
             end
 
-            STATE_MAINTENANCE_WRITEBACK_REQUEST: begin
-                if (demand_request_ready) regs_d.state = STATE_MAINTENANCE_WRITEBACK_RESPONSE;
+            DCACHE_MAINTENANCE_WRITEBACK_REQUEST: begin
+                if (demand_request_ready) regs_d.state = DCACHE_MAINTENANCE_WRITEBACK_RESPONSE;
             end
 
-            STATE_MAINTENANCE_WRITEBACK_RESPONSE: begin
+            DCACHE_MAINTENANCE_WRITEBACK_RESPONSE: begin
                 if (line_response_valid_i) begin
                     if (line_response_error_i) begin
                         regs_d.maintenance_error = 1'b1;
                         regs_d.maintenance_done = 1'b1;
-                        regs_d.state = STATE_IDLE;
+                        regs_d.state = DCACHE_IDLE;
                     end else begin
                         if (maintenance_last_way) begin
                             if (maintenance_last_set) begin
                                 regs_d.maintenance_done = 1'b1;
-                                regs_d.state = STATE_IDLE;
+                                regs_d.state = DCACHE_IDLE;
                             end else begin
                                 regs_d.maintenance_set = regs_q.maintenance_set + 1'b1;
-                                regs_d.maintenance_way = '0;
-                                regs_d.state = STATE_MAINTENANCE_SCAN;
+                                maintenance_way_d = '0;
+                                regs_d.state = DCACHE_MAINTENANCE_SCAN;
                             end
                         end else begin
-                            regs_d.maintenance_way = regs_q.maintenance_way + 1'b1;
-                            regs_d.state = STATE_MAINTENANCE_SCAN;
+                            maintenance_way_d = maintenance_way_q + 1'b1;
+                            regs_d.state = DCACHE_MAINTENANCE_SCAN;
                         end
                     end
                 end
             end
 
-            default: regs_d.state = STATE_IDLE;
+            default: regs_d.state = DCACHE_IDLE;
         endcase
     end
 
     `N2A_DFF_RST_VAL(regs_q, regs_d, clk_i, rst_i, REGS_RESET)
+    `N2A_DFF_RST(victim_way_q, victim_way_d, clk_i, rst_i)
+    `N2A_DFF_RST(miss_word_q, miss_word_d, clk_i, rst_i)
+    `N2A_DFF_RST(meta_forward_word_q, meta_forward_word_d, clk_i, rst_i)
+    `N2A_DFF_RST(forward_way_q, forward_way_d, clk_i, rst_i)
+    `N2A_DFF_RST(maintenance_way_q, maintenance_way_d, clk_i, rst_i)
+    `N2A_DFF_RST(buffer_valid_q, buffer_valid_d, clk_i, rst_i)
+    `N2A_DFF_RST(buffer_line_q, buffer_line_d, clk_i, rst_i)
+    `N2A_DFF_RST(buffer_data_q, buffer_data_d, clk_i, rst_i)
+    `N2A_DFF_RST(buffer_next_q, buffer_next_d, clk_i, rst_i)
     // A hit responds combinationally in LOOKUP (stores return zero data); a
     // refill or local error responds from the registered fields. They never
     // coincide.
@@ -841,7 +788,7 @@ module n2d_dcache #(
         !regs_q.prefetch_presented && !select_prefetch;
     assign prefetch_cancel_event_o = regs_q.prefetch_cancel_event;
     assign write_buffer_pending_o = regs_q.write_buffer_valid;
-    assign write_buffer_wait_o = regs_q.state == STATE_REFILL_REQUEST && write_buffer_block;
+    assign write_buffer_wait_o = regs_q.state == DCACHE_REFILL_REQUEST && write_buffer_block;
 
     // Diagnostic at the request capture: request clock, unguarded by reset,
     // $error action, always present.
@@ -855,14 +802,14 @@ module n2d_dcache #(
         "D-cache tag present in more than one way")
     `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
         !(prefetch_inflight && (regs_q.write_buffer_active ||
-          regs_q.state == STATE_REFILL_RESPONSE ||
-          regs_q.state == STATE_MAINTENANCE_WRITEBACK_RESPONSE)),
+          regs_q.state == DCACHE_REFILL_RESPONSE ||
+          regs_q.state == DCACHE_MAINTENANCE_WRITEBACK_RESPONSE)),
         "D-cache prefetch owed while a demand line response is owed")
     `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
         !line_response_valid_i || prefetch_response ||
         write_buffer_response ||
-        regs_q.state == STATE_REFILL_RESPONSE ||
-        regs_q.state == STATE_MAINTENANCE_WRITEBACK_RESPONSE,
+        regs_q.state == DCACHE_REFILL_RESPONSE ||
+        regs_q.state == DCACHE_MAINTENANCE_WRITEBACK_RESPONSE,
         "D-cache line response without an accepted transaction")
     `N2A_ASSERT_CLOCKED_ERROR_UNGUARDED(clk_i, rst_i,
         {1'b0, regs_q.prefetch_drop_backlog} + {1'b0, drop_count} <= 4'd7,

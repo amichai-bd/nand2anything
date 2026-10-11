@@ -42,48 +42,10 @@ module n2d_rv32i_core_step (
     output logic [31:0] observation_trap_value_o,
     output logic        halted_o
 );
-    typedef enum logic [2:0] {
-        STATE_FETCH_REQUEST,
-        STATE_FETCH_RESPONSE,
-        STATE_EXECUTE,
-        STATE_DATA_RESPONSE,
-        STATE_HALTED
-    } state_t;
+    import n2d_core_types_pkg::*;
 
-    // Step-core state, in-flight memory operation and the registered
-    // retirement observation record (observation pulses reset low).
-    typedef struct packed {
-        state_t                state;
-        logic [31:0]           pc;
-        logic [31:0]           instruction;
-        logic [31:0]           instruction_pc;
-        logic [63:0]           order;
-        logic                  memory_is_load;
-        logic [4:0]            memory_rd;
-        logic [31:0]           memory_address;
-        logic [31:0]           memory_write_data;
-        logic [31:0]           memory_next_pc;
-        logic                  observation_valid;
-        logic [63:0]           observation_order;
-        logic [31:0]           observation_pc;
-        logic [31:0]           observation_instruction;
-        logic [31:0]           observation_next_pc;
-        logic [4:0]            observation_rd_address;
-        logic                  observation_rd_write;
-        logic [31:0]           observation_rd_write_data;
-        logic                  observation_memory_valid;
-        logic                  observation_memory_write;
-        logic [31:0]           observation_memory_address;
-        logic [31:0]           observation_memory_read_data;
-        logic [31:0]           observation_memory_write_data;
-        logic [3:0]            observation_memory_read_mask;
-        logic [3:0]            observation_memory_write_mask;
-        logic                  observation_trap;
-        logic [31:0]           observation_cause;
-        logic [31:0]           observation_trap_value;
-    } regs_t;
-    localparam regs_t REGS_RESET = '{
-        state: STATE_FETCH_REQUEST,
+    localparam step_regs_t REGS_RESET = '{
+        state: STEP_FETCH_REQUEST,
         pc: 32'h0000_0000,
         instruction: 32'h0000_0013,
         instruction_pc: 32'h0000_0000,
@@ -111,7 +73,7 @@ module n2d_rv32i_core_step (
         observation_trap: 1'b0,
         observation_cause: 32'h0000_0000,
         observation_trap_value: 32'h0000_0000};
-    regs_t regs_q, regs_d;
+    step_regs_t regs_q, regs_d;
 
     localparam logic [6:0] OPCODE_BRANCH = 7'b1100011;
     localparam logic [6:0] OPCODE_LOAD   = 7'b0000011;
@@ -214,10 +176,10 @@ module n2d_rv32i_core_step (
             ((opcode == OPCODE_OP) ? alu_rs2_read : !alu_rs2_read) &&
             ((opcode != OPCODE_OP_IMM) || (alu_immediate == load_immediate));
 
-        instruction_request_valid_o = enable_i && (regs_q.state == STATE_FETCH_REQUEST);
+        instruction_request_valid_o = enable_i && (regs_q.state == STEP_FETCH_REQUEST);
         instruction_request_address_o = regs_q.pc;
 
-        data_request_valid_o = enable_i && (regs_q.state == STATE_EXECUTE) &&
+        data_request_valid_o = enable_i && (regs_q.state == STEP_EXECUTE) &&
             (load_legal || store_legal) && memory_aligned;
         data_request_write_o = store_legal;
         data_request_address_o = effective_address;
@@ -227,11 +189,11 @@ module n2d_rv32i_core_step (
         register_write_enable = 1'b0;
         register_write_index = 5'd0;
         register_write_data = 32'h0000_0000;
-        if ((regs_q.state == STATE_EXECUTE) && alu_contract_valid) begin
+        if ((regs_q.state == STEP_EXECUTE) && alu_contract_valid) begin
             register_write_enable = alu_rd_write;
             register_write_index = rd_index;
             register_write_data = alu_result;
-        end else if ((regs_q.state == STATE_DATA_RESPONSE) &&
+        end else if ((regs_q.state == STEP_DATA_RESPONSE) &&
                      data_response_valid_i && regs_q.memory_is_load &&
                      !data_response_error_i) begin
             register_write_enable = regs_q.memory_rd != 5'd0;
@@ -258,13 +220,13 @@ module n2d_rv32i_core_step (
         regs_d.observation_trap_value = 32'h0000_0000;
 
         case (regs_q.state)
-            STATE_FETCH_REQUEST: begin
+            STEP_FETCH_REQUEST: begin
                 if (enable_i && instruction_request_ready_i) begin
-                    regs_d.state = STATE_FETCH_RESPONSE;
+                    regs_d.state = STEP_FETCH_RESPONSE;
                 end
             end
 
-            STATE_FETCH_RESPONSE: begin
+            STEP_FETCH_RESPONSE: begin
                 if (instruction_response_valid_i) begin
                     if (instruction_response_error_i) begin
                         regs_d.observation_valid = 1'b1;
@@ -276,16 +238,16 @@ module n2d_rv32i_core_step (
                         regs_d.observation_cause = 32'd1;
                         regs_d.observation_trap_value = regs_q.pc;
                         regs_d.order = regs_q.order + 64'd1;
-                        regs_d.state = STATE_HALTED;
+                        regs_d.state = STEP_HALTED;
                     end else begin
                         regs_d.instruction = instruction_response_data_i;
                         regs_d.instruction_pc = regs_q.pc;
-                        regs_d.state = STATE_EXECUTE;
+                        regs_d.state = STEP_EXECUTE;
                     end
                 end
             end
 
-            STATE_EXECUTE: begin
+            STEP_EXECUTE: begin
                 if (alu_contract_valid) begin
                     regs_d.observation_valid = 1'b1;
                     regs_d.observation_order = regs_q.order;
@@ -297,7 +259,7 @@ module n2d_rv32i_core_step (
                     regs_d.observation_rd_write_data = alu_result;
                     regs_d.pc = regs_q.instruction_pc + 32'd4;
                     regs_d.order = regs_q.order + 64'd1;
-                    regs_d.state = STATE_FETCH_REQUEST;
+                    regs_d.state = STEP_FETCH_REQUEST;
                 end else if (branch_legal) begin
                     if (branch_taken &&
                         ((regs_q.instruction_pc + branch_immediate) & 32'h0000_0003) != 32'd0) begin
@@ -310,7 +272,7 @@ module n2d_rv32i_core_step (
                         regs_d.observation_cause = 32'd0;
                         regs_d.observation_trap_value = regs_q.instruction_pc + branch_immediate;
                         regs_d.order = regs_q.order + 64'd1;
-                        regs_d.state = STATE_HALTED;
+                        regs_d.state = STEP_HALTED;
                     end else begin
                         regs_d.observation_valid = 1'b1;
                         regs_d.observation_order = regs_q.order;
@@ -323,7 +285,7 @@ module n2d_rv32i_core_step (
                             ? regs_q.instruction_pc + branch_immediate
                             : regs_q.instruction_pc + 32'd4;
                         regs_d.order = regs_q.order + 64'd1;
-                        regs_d.state = STATE_FETCH_REQUEST;
+                        regs_d.state = STEP_FETCH_REQUEST;
                     end
                 end else if (load_legal || store_legal) begin
                     if (!memory_aligned) begin
@@ -336,14 +298,14 @@ module n2d_rv32i_core_step (
                         regs_d.observation_cause = load_legal ? 32'd4 : 32'd6;
                         regs_d.observation_trap_value = effective_address;
                         regs_d.order = regs_q.order + 64'd1;
-                        regs_d.state = STATE_HALTED;
+                        regs_d.state = STEP_HALTED;
                     end else if (enable_i && data_request_ready_i) begin
                         regs_d.memory_is_load = load_legal;
                         regs_d.memory_rd = rd_index;
                         regs_d.memory_address = effective_address;
                         regs_d.memory_write_data = rs2_data;
                         regs_d.memory_next_pc = regs_q.instruction_pc + 32'd4;
-                        regs_d.state = STATE_DATA_RESPONSE;
+                        regs_d.state = STEP_DATA_RESPONSE;
                     end
                 end else begin
                     regs_d.observation_valid = 1'b1;
@@ -355,11 +317,11 @@ module n2d_rv32i_core_step (
                     regs_d.observation_cause = 32'd2;
                     regs_d.observation_trap_value = regs_q.instruction;
                     regs_d.order = regs_q.order + 64'd1;
-                    regs_d.state = STATE_HALTED;
+                    regs_d.state = STEP_HALTED;
                 end
             end
 
-            STATE_DATA_RESPONSE: begin
+            STEP_DATA_RESPONSE: begin
                 if (data_response_valid_i) begin
                     regs_d.observation_valid = 1'b1;
                     regs_d.observation_order = regs_q.order;
@@ -371,7 +333,7 @@ module n2d_rv32i_core_step (
                         regs_d.observation_trap = 1'b1;
                         regs_d.observation_cause = regs_q.memory_is_load ? 32'd5 : 32'd7;
                         regs_d.observation_trap_value = regs_q.memory_address;
-                        regs_d.state = STATE_HALTED;
+                        regs_d.state = STEP_HALTED;
                     end else begin
                         regs_d.observation_rd_address = regs_q.memory_is_load
                             ? regs_q.memory_rd : 5'd0;
@@ -391,13 +353,13 @@ module n2d_rv32i_core_step (
                         regs_d.observation_memory_write_mask = regs_q.memory_is_load
                             ? 4'b0000 : 4'b1111;
                         regs_d.pc = regs_q.memory_next_pc;
-                        regs_d.state = STATE_FETCH_REQUEST;
+                        regs_d.state = STEP_FETCH_REQUEST;
                     end
                     regs_d.order = regs_q.order + 64'd1;
                 end
             end
 
-            default: regs_d.state = STATE_HALTED;
+            default: regs_d.state = STEP_HALTED;
         endcase
     end
 
@@ -421,5 +383,5 @@ module n2d_rv32i_core_step (
     assign observation_cause_o = regs_q.observation_cause;
     assign observation_trap_value_o = regs_q.observation_trap_value;
 
-    assign halted_o = regs_q.state == STATE_HALTED;
+    assign halted_o = regs_q.state == STEP_HALTED;
 endmodule
