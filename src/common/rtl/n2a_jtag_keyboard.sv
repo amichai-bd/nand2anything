@@ -12,19 +12,15 @@ module n2a_jtag_keyboard (
   output logic [7:0] inject_byte_o,
   input logic inject_ready_i
 );
+  import n2a_types_pkg::*;
+
   localparam logic [63:0] RESET_RESPONSE = 64'h5a00_0000_0000_0000;
   logic sys_reset, scan_reset;
   n2a_reset_sync u_sys_reset (.clk_i(clk_i), .async_reset_i(reset_i), .reset_o(sys_reset));
   n2a_reset_sync u_scan_reset (.clk_i(tck_i), .async_reset_i(reset_i), .reset_o(scan_reset));
 
-  typedef struct packed {
-    logic [63:0] shift_data, command, response;
-    logic [6:0] bits_shifted;
-    logic [1:0] instruction;
-    logic scan_open, request, busy, error_seen, bypass;
-  } scan_t;
-  scan_t scan_q, scan_d;
-  localparam scan_t SCAN_RESET = '{response: RESET_RESPONSE, default: '0};
+  jtag_keyboard_scan_t scan_q, scan_d;
+  localparam jtag_keyboard_scan_t SCAN_RESET = '{response: RESET_RESPONSE, default: '0};
   logic ack_sync, req_sync, ack_q;
   logic [63:0] response_q;
   n2a_cdc_bit_sync u_req (.clk_i(clk_i), .reset_i(sys_reset),
@@ -76,17 +72,8 @@ module n2a_jtag_keyboard (
   `N2A_DFF_ARST_VAL(scan_q, scan_d, tck_i, scan_reset, SCAN_RESET)
   assign tdo_o = (ir_i == 2'd1 || ir_i == 2'd2) ? scan_q.shift_data[0] : scan_q.bypass;
 
-  typedef enum logic [2:0] {IDLE, DECODE, OFFER, ACCOUNT, FINISH} phase_t;
-  typedef struct packed {
-    phase_t phase;
-    logic [63:0] command, last_command, response;
-    logic ack, have_last, fault, valid, take;
-    logic [7:0] expected_seq, byte_data;
-    logic [2:0] accepted, code;
-    logic [31:0] total;
-  } system_t;
-  system_t q, d;
-  localparam system_t SYSTEM_RESET = '{phase: IDLE, response: RESET_RESPONSE, default: '0};
+  jtag_keyboard_system_t q, d;
+  localparam jtag_keyboard_system_t SYSTEM_RESET = '{phase: KBD_IDLE, response: RESET_RESPONSE, default: '0};
   logic [63:0] completion;
   logic [7:0] command_seq;
   assign command_seq = q.command[47:40];
@@ -102,68 +89,68 @@ module n2a_jtag_keyboard (
     d = q;
     d.valid = 1'b0;
     case (q.phase)
-      IDLE: if (req_sync != q.ack) begin
+      KBD_IDLE: if (req_sync != q.ack) begin
         d.command = scan_q.command;
         d.accepted = '0;
-        d.phase = DECODE;
+        d.phase = KBD_DECODE;
       end
-      DECODE: begin
+      KBD_DECODE: begin
         if (q.fault) begin
           // Preserve the first protocol failure until a system reset.
           d.ack = req_sync;
-          d.phase = IDLE;
+          d.phase = KBD_IDLE;
         end else if (q.command[63:56] != 8'ha3 || q.command[55:48] < 8'd1 ||
             q.command[55:48] > 8'd4 || q.command[39:32] != 0) begin
           d.code = 3'd3;
           d.fault = 1'b1;
-          d.phase = FINISH;
+          d.phase = KBD_FINISH;
         end else if (q.have_last && q.command == q.last_command) begin
           d.ack = req_sync;
-          d.phase = IDLE;
+          d.phase = KBD_IDLE;
         end else if (command_seq != q.expected_seq) begin
           d.code = 3'd4;
           d.fault = 1'b1;
-          d.phase = FINISH;
+          d.phase = KBD_FINISH;
         end else begin
           d.expected_seq = q.expected_seq + 1'b1;
           d.code = 3'd1;
           d.byte_data = q.command[7:0];
           d.valid = 1'b1;
-          d.phase = OFFER;
+          d.phase = KBD_OFFER;
         end
       end
-      OFFER: begin
+      KBD_OFFER: begin
         d.take = inject_ready_i;
-        d.phase = ACCOUNT;
+        d.phase = KBD_ACCOUNT;
       end
-      ACCOUNT: begin
+      KBD_ACCOUNT: begin
         if (!q.take) begin
           d.code = 3'd2;
-          d.phase = FINISH;
+          d.phase = KBD_FINISH;
         end else begin
           d.accepted = q.accepted + 1'b1;
           d.total = q.total + 1'b1;
-          if ({5'b0, d.accepted} == q.command[55:48]) d.phase = FINISH;
+          if ({5'b0, d.accepted} == q.command[55:48]) d.phase = KBD_FINISH;
           else begin
             d.byte_data = q.command[8*int'(d.accepted) +: 8];
             d.valid = 1'b1;
-            d.phase = OFFER;
+            d.phase = KBD_OFFER;
           end
         end
       end
-      FINISH: begin
+      KBD_FINISH: begin
         d.response = completion;
         d.ack = req_sync;
         if (q.code == 3'd1 || q.code == 3'd2) begin
           d.last_command = q.command;
           d.have_last = 1'b1;
         end
-        d.phase = IDLE;
+        d.phase = KBD_IDLE;
       end
-      default: d.phase = IDLE;
+      default: d.phase = KBD_IDLE;
     endcase
   end
   `N2A_DFF_ARST_VAL(q, d, clk_i, sys_reset, SYSTEM_RESET)
   `N2A_ASSERT_CLOCKED_ARST_FATAL(clk_i, sys_reset, q.accepted <= 3'd4, "Prefix exceeded batch limit")
-  `N2A_ASSERT_CLOCKED_ARST_FATAL(clk_i, sys_reset, !q.valid || q.phase == OFFER, "Byte outside offer phase")
+  `N2A_ASSERT_CLOCKED_ARST_FATAL(clk_i, sys_reset, !q.valid || q.phase == KBD_OFFER, "Byte outside offer phase")
 endmodule

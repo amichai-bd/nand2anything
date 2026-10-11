@@ -79,6 +79,7 @@
   "sources": [
     "src/common/rtl/n2a_rv32_regfile.sv",
     "src/common/rtl/n2a_cdc_bit_sync.sv",
+    "src/common/rtl/n2a_types_pkg.sv",
     "src/common/rtl/n2a_uart_rx.sv",
     "src/common/rtl/n2a_uart_tx.sv",
     "src/common/rtl/n2a_vga_timing.sv",

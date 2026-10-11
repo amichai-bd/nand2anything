@@ -30,6 +30,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_sync_
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_tdp_ram_intel.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_vga_timing.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_cdc_bit_sync.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_types_pkg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_ps2_rx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_tx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_rx.sv

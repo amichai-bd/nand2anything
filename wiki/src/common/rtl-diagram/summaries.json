@@ -1,6 +1,7 @@
 {
   "n2a_cdc_bit_sync": "Parameterized multi-stage flop chain that brings one stable asynchronous level into the local clock domain; STAGES below 2 is rejected at elaboration.",
   "n2a_reset_sync": "Reset synchronizer: asserts asynchronously and releases synchronously after STAGES clocks so consumers see a clean deasserting edge.",
+  "n2a_types_pkg": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block.",
   "n2a_ps2_rx": "Receive-only PS2 frame receiver: synchronizes clock/data, samples falling edges, emits completed raw bytes with parity/stop error tags and reports activity or incomplete-frame timeout. Enable/abort control reception; no scan-code interpretation, FIFO or transmit path.",
   "n2a_rom": "Common synchronous ROM: one-edge registered read on every clock, no enable, reset or write port. The source list selects the portable hex-image backend (optional required simulation image plusarg) or Intel altsyncram ROM backend with fixed initialization file; the image producer owns complete contents.",
   "n2a_rv32_regfile": "Shared RV32 integer register file with two read ports and one write port; x0 reads as zero and is never written.",

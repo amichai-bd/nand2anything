@@ -11,9 +11,7 @@ module n2a_rv32_regfile (
     input  logic [4:0]  write_index_i,
     input  logic [31:0] write_data_i
 );
-    typedef logic [31:0] register_word_t;
-
-    register_word_t registers_q [1:31];
+    logic [31:0] registers_q [1:31];
     logic write_x1_to_x31;
 
     always_comb begin
