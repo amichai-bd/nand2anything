@@ -429,11 +429,11 @@
    },
    {
     "path": "src/nand2linux/rtl/core/n2l_muldiv.sv",
-    "sha256": "517d380b84d56778c3590175125657e6843c92a26cabedd0005f8da0c435ddec"
+    "sha256": "38153477c29a9d51d396384e19dba55fdad8d1121243553ff20226b454ecb117"
    },
    {
     "path": "src/nand2linux/rtl/core/n2l_pkg.sv",
-    "sha256": "111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053"
+    "sha256": "a053c63f399aef06f288c0c69e487e628c93a7bb358819daab2b37452cae158e"
    },
    {
     "path": "src/nand2linux/rtl/core/n2l_regfile.sv",
@@ -722,8 +722,8 @@
     "source": "src/nand2linux/rtl/core/n2l_if.sv"
    },
    {
-    "end_line": 240,
-    "line": 14,
+    "end_line": 313,
+    "line": 15,
     "name": "n2l_muldiv",
     "source": "src/nand2linux/rtl/core/n2l_muldiv.sv"
    },
@@ -1059,7 +1059,7 @@
    }
   ]
  },
- "inventory_sha256": "af196c6b0b25dfeb274a24660a814235cf0e507587b62c0991fbd6a7cb9e06a3",
+ "inventory_sha256": "b4d908c3da45d9700c325d92542a10f200b27d098d2be1b3be8a17722fe03801",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -4599,9 +4599,9 @@
       "y": 769.75
      },
      "8": {
-      "h": 78.19,
-      "w": 156.38,
-      "x": 4373.1,
+      "h": 85.57,
+      "w": 171.14,
+      "x": 4365.72,
       "y": 769.75
      },
      "80": {
@@ -6040,15 +6040,15 @@
     },
     "n2l_muldiv": {
      "category": "product",
-     "end_line": 240,
+     "end_line": 313,
      "instance_count": 1,
-     "line": 14,
-     "loc": 227,
+     "line": 15,
+     "loc": 299,
      "opaque": false,
      "orig_name": "n2l_muldiv",
      "source": "src/nand2linux/rtl/core/n2l_muldiv.sv",
      "specialization": "",
-     "tldr": "Canonical RV32M unit: registered inferred 32x32 multiplication with two wait cycles, 32-step restoring division, signed/high-half results and held completion.",
+     "tldr": "Canonical RV32M unit: two-wait-cycle inferred 32x32 multiply; registered quotient-width divider setup, completed DIV/REM pair reuse, RV32M corners and held completion.",
      "tldr_source": "curated"
     },
     "n2l_plic": {
@@ -6302,9 +6302,9 @@
     },
     {
      "category": "product",
-     "end_line": 2263,
+     "end_line": 2264,
      "line": 5,
-     "loc": 2259,
+     "loc": 2260,
      "name": "n2l_pkg",
      "source": "src/nand2linux/rtl/core/n2l_pkg.sv",
      "tldr": "Canonical shared package: architectural constants, memory-map constants generated from cfg/memory_map.yaml, enums, structs and helpers."
@@ -6349,10 +6349,10 @@
      "sha256": "6d5274ce7ab2eda7ba52125185010ee4d9d38ac63ac5556bf6d66511cab48947"
     },
     {
-     "lines": 2263,
+     "lines": 2264,
      "path": "src/nand2linux/rtl/core/n2l_pkg.sv",
      "role": "design",
-     "sha256": "111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053"
+     "sha256": "a053c63f399aef06f288c0c69e487e628c93a7bb358819daab2b37452cae158e"
     },
     {
      "lines": 156,
@@ -6457,10 +6457,10 @@
      "sha256": "0ebd5b8954e4ecd1e203fceb8c186870647969a32ffc9b6ae42e063a48266d00"
     },
     {
-     "lines": 240,
+     "lines": 313,
      "path": "src/nand2linux/rtl/core/n2l_muldiv.sv",
      "role": "design",
-     "sha256": "517d380b84d56778c3590175125657e6843c92a26cabedd0005f8da0c435ddec"
+     "sha256": "38153477c29a9d51d396384e19dba55fdad8d1121243553ff20226b454ecb117"
     },
     {
      "lines": 268,
@@ -7092,8 +7092,8 @@
      "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
      "    5 | module n2l_loader_fixture #(",
      "      |        ^~~~~~~~~~~~~~~~~~",
-     "%Warning-TIMESCALEMOD: src/nand2linux/rtl/core/n2l_muldiv.sv:14:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
-     "   14 | module n2l_muldiv",
+     "%Warning-TIMESCALEMOD: src/nand2linux/rtl/core/n2l_muldiv.sv:15:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
+     "   15 | module n2l_muldiv",
      "      |        ^~~~~~~~~~",
      "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
      "    5 | module n2l_loader_fixture #(",
@@ -11377,9 +11377,9 @@
       "y": 208.99
      },
      "14": {
-      "h": 78.19,
-      "w": 156.38,
-      "x": 4637.45,
+      "h": 85.57,
+      "w": 171.14,
+      "x": 4630.07,
       "y": 793.54
      },
      "15": {
@@ -13532,15 +13532,15 @@
     },
     "n2l_muldiv": {
      "category": "product",
-     "end_line": 240,
+     "end_line": 313,
      "instance_count": 1,
-     "line": 14,
-     "loc": 227,
+     "line": 15,
+     "loc": 299,
      "opaque": false,
      "orig_name": "n2l_muldiv",
      "source": "src/nand2linux/rtl/core/n2l_muldiv.sv",
      "specialization": "",
-     "tldr": "Canonical RV32M unit: registered inferred 32x32 multiplication with two wait cycles, 32-step restoring division, signed/high-half results and held completion.",
+     "tldr": "Canonical RV32M unit: two-wait-cycle inferred 32x32 multiply; registered quotient-width divider setup, completed DIV/REM pair reuse, RV32M corners and held completion.",
      "tldr_source": "curated"
     },
     "n2l_plic": {
@@ -13837,9 +13837,9 @@
     },
     {
      "category": "product",
-     "end_line": 2263,
+     "end_line": 2264,
      "line": 5,
-     "loc": 2259,
+     "loc": 2260,
      "name": "n2l_pkg",
      "source": "src/nand2linux/rtl/core/n2l_pkg.sv",
      "tldr": "Canonical shared package: architectural constants, memory-map constants generated from cfg/memory_map.yaml, enums, structs and helpers."
@@ -13884,10 +13884,10 @@
      "sha256": "6d5274ce7ab2eda7ba52125185010ee4d9d38ac63ac5556bf6d66511cab48947"
     },
     {
-     "lines": 2263,
+     "lines": 2264,
      "path": "src/nand2linux/rtl/core/n2l_pkg.sv",
      "role": "design",
-     "sha256": "111c6c22fb31527d305b407ee9ec79219476eb6d6656ede7d6d8c0597f340053"
+     "sha256": "a053c63f399aef06f288c0c69e487e628c93a7bb358819daab2b37452cae158e"
     },
     {
      "lines": 156,
@@ -14004,10 +14004,10 @@
      "sha256": "0ebd5b8954e4ecd1e203fceb8c186870647969a32ffc9b6ae42e063a48266d00"
     },
     {
-     "lines": 240,
+     "lines": 313,
      "path": "src/nand2linux/rtl/core/n2l_muldiv.sv",
      "role": "design",
-     "sha256": "517d380b84d56778c3590175125657e6843c92a26cabedd0005f8da0c435ddec"
+     "sha256": "38153477c29a9d51d396384e19dba55fdad8d1121243553ff20226b454ecb117"
     },
     {
      "lines": 268,
@@ -14697,7 +14697,7 @@
   "wiki_dir": "wiki/src/nand2linux/rtl-diagram"
  },
  "render_identity_sha256": "6f84d603015064eb5cd95a61b4be37fc29b4817d159844341f17b3832bdbda51",
- "repository_head": "d63c338a702b639386741ec1ecd6e3b345b122b3",
+ "repository_head": "af22e7510875c8ad68b9441322741568c3003b6c",
  "rtl_roots": [
   "src/nand2linux/rtl"
  ],
@@ -14732,7 +14732,7 @@
    "lines": 74,
    "path": "wiki/src/nand2linux/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "dbd1ece2f202997d966a076465add0143bafd4ddbc8604ba7539921c8c0332de"
+   "sha256": "162dc82ba81475bcd3a3c31aedf474b9c1d6d3c2382c54cdd0a496d5560ccde5"
   }
  ]
 }

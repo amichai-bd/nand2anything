@@ -671,7 +671,8 @@ package n2l_pkg;
     typedef enum logic [1:0] {
         MULDIV_IDLE,
         MULDIV_RUN,
-        MULDIV_DONE
+        MULDIV_DONE,
+        MULDIV_DIV_SETUP
     } t_muldiv_state;
 
     // RV32A operation of a held Q102H slot: lr.w, sc.w, and the nine amo*.w.

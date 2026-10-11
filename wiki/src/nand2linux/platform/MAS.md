@@ -238,14 +238,42 @@ compatible with the Cyclone IV E embedded multipliers; actual resource mapping
 and timing are synthesis acceptance evidence, not a simulation claim.
 
 Multiplication spends one RUN cycle after admission and then presents DONE:
-two Q102H wait cycles including admission. DIV, DIVU, REM and REMU retain
-32 restoring-division iterations and 33 wait cycles including admission.
-Divide-by-zero, signed overflow and remainder sign follow RV32M. No divider
-algorithm, CPU clock or pipeline forwarding/control contract changes.
+two Q102H wait cycles including admission. DIV, DIVU, REM and REMU use
+unsigned restoring division on captured magnitudes. One registered SETUP
+cycle finds the leading ones and initializes `{remainder, quotient}` to
+`|dividend| << (32 - iterations)`, where
+`iterations = msb(|dividend|) - msb(|divisor|) + 1`. The skipped high
+quotient bits are necessarily zero and the initial remainder is below the
+divisor. Each RUN cycle produces one quotient bit. Normal latency is
+`2 + iterations` Q102H wait cycles (3–34), including admission and SETUP;
+a full-width quotient therefore costs one more cycle than fixed 32-step
+division. Zero dividends and dividends with fewer significant bits than the
+divisor finish after SETUP (2 wait cycles); divide by zero finishes on
+admission (1 wait cycle).
+
+The unit retains the last completed division's raw operands, signedness,
+quotient and remainder. A DIV/REM or DIVU/REMU with the same raw pair and
+signedness returns either retained result on admission (1 wait cycle; 2 edges
+through consumption). Changed operands or signedness always miss, including
+signed and unsigned operations whose bit patterns happen to agree.
+Multiplication preserves this single entry. A new nonmatching divide
+invalidates it until completion; reset or `kill_Q102H` invalidates it even
+when DONE is held. Reuse is an arithmetic optimization, with no new
+architectural state or pipeline forwarding/control contract.
+
+Divide-by-zero, INT_MIN/-1 signed overflow and remainder sign follow RV32M.
+The SETUP register boundary separates operand magnitude negation from
+leading-one detection and alignment; final DE2-115 timing must qualify that
+registered path at the unchanged 25 MHz clock.
 
 DONE holds busy, valid and the captured result until `ready_Q102H` consumes
 it; changing live operands cannot affect the result. Synchronous reset cancels
-both RUN and held DONE without producing a later stale result. Control admits
+SETUP, RUN and held DONE without producing a later stale result. A late
+replay's kill has priority over admission, iteration and consumption. A debug
+hold may let arithmetic finish internally but cannot consume or retire its
+result; an interrupt is accepted only once the held divide has a result,
+and suppresses that instruction's architectural write before re-execution.
+Control admits
 no operation during replay or pipeline hold, and architectural retirement
 is owned by the Q105H boundary. Consumers are the canonical
 CPU in `n2l_soc` and the direct arithmetic/CPU verification fixture described

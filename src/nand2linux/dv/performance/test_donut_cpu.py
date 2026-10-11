@@ -20,6 +20,7 @@ async def donut_cpu(dut):
     dut.unit_rst.value = 1
     dut.unit_req.value = 0
     dut.unit_ready.value = 0
+    dut.unit_kill.value = 0
     dut.unit_op.value = 0
     dut.unit_a.value = 0
     dut.unit_b.value = 0
@@ -61,9 +62,13 @@ async def donut_cpu(dut):
         assert result["mul_wait"] == 2 * sum(result["mcounts"][n] for n in names[:4]), (
             result
         )
-        assert result["div_wait"] == 33 * sum(
-            result["mcounts"][n] for n in names[4:]
-        ), result
+        # Operand-dependent divider latency is checked exactly by the direct
+        # arithmetic test. Here the real instruction stream must still match
+        # the independent digest and beat the previous 33-wait-cycle divider.
+        divides = sum(result["mcounts"][n] for n in names[4:])
+        assert divides <= result["div_wait"] <= 34 * divides, result
+        if divides:
+            assert result["div_wait"] < 33 * divides, result
         assert result["mcounts"]["mul"] > 0 and result["retired"] > 0, result
         results.append(result)
         dut._log.info("DONUT_CPU %s", json.dumps(result))
