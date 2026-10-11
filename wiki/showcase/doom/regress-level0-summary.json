@@ -1,0 +1,513 @@
+{
+  "outcomes": {
+    "python:src/nand2doom/tools/tests/test_doom_gameplay.py": {
+      "result": "PASS",
+      "elapsed": 0.4913634590000129,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.14412585499997022,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "5a8fa3e4babf881a87840b390342b7c064713bff7ef6fe774e4574f6a469b56e",
+          "after": "5a8fa3e4babf881a87840b390342b7c064713bff7ef6fe774e4574f6a469b56e",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_c_signature.py": {
+      "result": "PASS",
+      "elapsed": 0.5848979479999343,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.19027346600000783,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "63a39de319072bec4196a8327b1518ddebf5988273ac351146709ac34b6ba475",
+          "after": "63a39de319072bec4196a8327b1518ddebf5988273ac351146709ac34b6ba475",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_control.py": {
+      "result": "PASS",
+      "elapsed": 1.0914037539999981,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.8167396510000344,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 5,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "cbb49be5e09d3975aeb21c7d870df7e96692c25b30ee390a365dedba78b8e5ae",
+          "after": "cbb49be5e09d3975aeb21c7d870df7e96692c25b30ee390a365dedba78b8e5ae",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_doom.py": {
+      "result": "SKIPPED",
+      "elapsed": 2.0232257289999325,
+      "detail": "unittest has zero/ambiguous/skipped coverage",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 1.7435417650000318,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 8,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "c2645daad71bcca0db3d7aa6995a7e51eaaf903d5f5078d37343524778e35b4e",
+          "after": "c2645daad71bcca0db3d7aa6995a7e51eaaf903d5f5078d37343524778e35b4e",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_frame_decode.py": {
+      "result": "PASS",
+      "elapsed": 1.624643442999968,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 1.3569168620000482,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 3,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "b443ccfb7b97026bfdf087140172c27c72c8529a18a5545c1272886830130e1a",
+          "after": "b443ccfb7b97026bfdf087140172c27c72c8529a18a5545c1272886830130e1a",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_capture.py": {
+      "result": "PASS",
+      "elapsed": 4.882040950000032,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 4.554771591999952,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 3,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "b932c6218edc90a97245a8a1552585c40200c7fcba8675cd13c327787f6bcdb2",
+          "after": "b932c6218edc90a97245a8a1552585c40200c7fcba8675cd13c327787f6bcdb2",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_uart_bulk.py": {
+      "result": "PASS",
+      "elapsed": 0.5470450059999621,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.23070346800000152,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "28d2dbd0a854dc61961e21ca40c0e59168314627bce2de2a9292b0bb6f95eaa1",
+          "after": "28d2dbd0a854dc61961e21ca40c0e59168314627bce2de2a9292b0bb6f95eaa1",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_n2d_uart.py": {
+      "result": "PASS",
+      "elapsed": 1.51439923800001,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 1.2324314639998875,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 9,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "2a6d6808f305ac11e0aa049667789e875bb38fd69871fddbde046bd1729f6aa3",
+          "after": "2a6d6808f305ac11e0aa049667789e875bb38fd69871fddbde046bd1729f6aa3",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:doom:system-simulation": {
+      "result": "PASS",
+      "elapsed": 1.6758236450000368,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 1.3657437619999655,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 5,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.json": {
+            "size": 123631,
+            "sha256": "fa5167871d3b9051d0497084bde5c1ea4ecda1e97840685ba68cd0be4fa32ae0"
+          },
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.html": {
+            "size": 126575,
+            "sha256": "685e06c3e941803a8f70b113b57364048c4fc6327897fdfb5d049c8f28c6d9fe"
+          }
+        },
+        "identity_stability": {
+          "before": "e7e6976ede6dfd1fc6436f323881b47e61b162cbd49dddf99ec4e4c5143c27c9",
+          "after": "e7e6976ede6dfd1fc6436f323881b47e61b162cbd49dddf99ec4e4c5143c27c9",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2doom/tools/tests/test_nand2doom_targets.py": {
+      "result": "PASS",
+      "elapsed": 3.748313545999963,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 3.416928674000019,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "a4b1f7473a1d7d2073c75a25029768a8b075d918b6afb9950a5cdc5c98383029",
+          "after": "a4b1f7473a1d7d2073c75a25029768a8b075d918b6afb9950a5cdc5c98383029",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:doom:system-synthesis-guards": {
+      "result": "PASS",
+      "elapsed": 1.5588504559999592,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 1.2430224569999382,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 4,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.json": {
+            "size": 124013,
+            "sha256": "d40478225875a74275cb015658ad1d09a9d59aeb2923249385842a755f49bd21"
+          },
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.html": {
+            "size": 126931,
+            "sha256": "5b0f587319875391779ab20b096d243329cfbd1d0a5fac2f4523cfa65ba7853a"
+          }
+        },
+        "identity_stability": {
+          "before": "b4d739891ae681710108dc95de47be2beb55af0b41ddea9c878d90dff32a1234",
+          "after": "b4d739891ae681710108dc95de47be2beb55af0b41ddea9c878d90dff32a1234",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:doom:de10-lite-synthesis": {
+      "result": "PASS",
+      "elapsed": 1.411874742000009,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 1.1289755999999898,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 5,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.json": {
+            "size": 145386,
+            "sha256": "bb8821797fa7aa4b70d49d683abc1b531790f5d2175cc2ce703048306b4c0fe7"
+          },
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.html": {
+            "size": 142917,
+            "sha256": "4215f62f16ac5b5f6bdafb49d9d7366f41fa81812999edadda3cba52d32f1a8d"
+          }
+        },
+        "identity_stability": {
+          "before": "bafd696bd898aa0bc126ebdfb03deb267a8477db3966e5396da02cc5fae70551",
+          "after": "bafd696bd898aa0bc126ebdfb03deb267a8477db3966e5396da02cc5fae70551",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:doom:integrated-simulation": {
+      "result": "PASS",
+      "elapsed": 1.367044404000012,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 1.0965388509999912,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 5,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.json": {
+            "size": 134012,
+            "sha256": "d450e4788013910806861ba3c112eebf8ff566fa19498831315a013e03ea9e1c"
+          },
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.html": {
+            "size": 134826,
+            "sha256": "d12a47ff1f1f6307de59071ca67bfd5bb50096315dcc2d451e3b3228839e49d8"
+          }
+        },
+        "identity_stability": {
+          "before": "bb18c95e2431cbf91cc9d635cc3d88abbcd188d20f1c7d3cccf8c635960f686c",
+          "after": "bb18c95e2431cbf91cc9d635cc3d88abbcd188d20f1c7d3cccf8c635960f686c",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:doom:cached-core-simulation": {
+      "result": "PASS",
+      "elapsed": 0.8915106460000288,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.6225456249999297,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 4,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.json": {
+            "size": 67459,
+            "sha256": "1dc9ada4a07034c8c7a58e6d94b4b7b75929f3380ade43c2080559a5b102535b"
+          },
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.html": {
+            "size": 85496,
+            "sha256": "24b360469839fb4b2e89fb9382cf046497b542618ea588598365c6dd927e20d4"
+          }
+        },
+        "identity_stability": {
+          "before": "da2df2ce1c8515f9be6aaba995795b8270c43d352bb4c28f61371d5024386aea",
+          "after": "da2df2ce1c8515f9be6aaba995795b8270c43d352bb4c28f61371d5024386aea",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:doom:rv32i-step-simulation": {
+      "result": "PASS",
+      "elapsed": 0.7486034680000557,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.43405751299997064,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 4,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.json": {
+            "size": 32286,
+            "sha256": "127141806e6a939920050314363743d981e392cefa6368e0625f398d8bcd0eac"
+          },
+          "rtl_diagram/nand2doom/nand2doom-rtl-diagram.html": {
+            "size": 59489,
+            "sha256": "2c314281629ba3a10756311fa6def2522d5100c1d4e9396ed0e3f6913e214a59"
+          }
+        },
+        "identity_stability": {
+          "before": "5ba1541506313bafb18aa61e1be1d7afad688dc8c971b9394945a2daab72f402",
+          "after": "5ba1541506313bafb18aa61e1be1d7afad688dc8c971b9394945a2daab72f402",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:rtl-style:doom": {
+      "result": "PASS",
+      "elapsed": 1.0054983080000284,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.7153678209999725,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "51ca21130c30d6e965a62da3f70ddb4c7e19bbe37a8b7a4f456ce0149b37269b",
+          "after": "51ca21130c30d6e965a62da3f70ddb4c7e19bbe37a8b7a4f456ce0149b37269b",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-freshness:doom": {
+      "result": "PASS",
+      "elapsed": 1.5603868839999677,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.5889894350000304,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "c5c6cd981d581fe115f1e049064b6e36222d12775b107266e41ffa9dcc2c1a03",
+          "after": "c5c6cd981d581fe115f1e049064b6e36222d12775b107266e41ffa9dcc2c1a03",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:doom:validation-image": {
+      "result": "PASS",
+      "elapsed": 3.265545238999948,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 2.3961387360000117,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 11,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "n2d_validation.elf": {
+            "size": 9544,
+            "sha256": "6ea6fdd8905e87a72e6fbe2f6309a619dfcbb1b149a2d4c46b7c7c0fbd8b61a4"
+          },
+          "n2d_validation.bin": {
+            "size": 1264,
+            "sha256": "71a34ca39b41902351c6810e319488029cd2fcebd21269833bed0357596f42cd"
+          },
+          "n2d_validation.map": {
+            "size": 3847,
+            "sha256": "d9e4ab9ea60583d11e4131d5ddedf04c8d6aaac11ed22f45c693f1ed9f945ae6"
+          },
+          "manifest.json": {
+            "size": 917,
+            "sha256": "d72ff695058d26e53987d671b1aac6e7b7922f5e4fdc7c0f579e34e84182c451"
+          }
+        },
+        "identity_stability": {
+          "before": "de506730b1fb31bf4cc110df57eb2f794395e04a187549e62b6f714bed3763f3",
+          "after": "de506730b1fb31bf4cc110df57eb2f794395e04a187549e62b6f714bed3763f3",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    }
+  },
+  "groups": [
+    {
+      "area": "doom",
+      "level": "level0",
+      "elapsed": 15.505540957999983,
+      "members": [
+        "check:diagram-build:doom:cached-core-simulation",
+        "check:diagram-build:doom:de10-lite-synthesis",
+        "check:diagram-build:doom:integrated-simulation",
+        "check:diagram-build:doom:rv32i-step-simulation",
+        "check:diagram-build:doom:system-simulation",
+        "check:diagram-build:doom:system-synthesis-guards",
+        "check:diagram-freshness:doom",
+        "check:doom:validation-image",
+        "check:rtl-style:doom",
+        "python:src/nand2doom/tools/tests/test_c_signature.py",
+        "python:src/nand2doom/tools/tests/test_doom_gameplay.py",
+        "python:src/nand2doom/tools/tests/test_n2d_capture.py",
+        "python:src/nand2doom/tools/tests/test_n2d_control.py",
+        "python:src/nand2doom/tools/tests/test_n2d_doom.py",
+        "python:src/nand2doom/tools/tests/test_n2d_frame_decode.py",
+        "python:src/nand2doom/tools/tests/test_n2d_uart.py",
+        "python:src/nand2doom/tools/tests/test_n2d_uart_bulk.py",
+        "python:src/nand2doom/tools/tests/test_nand2doom_targets.py"
+      ],
+      "membership_sha256": "15aa06cd923f6f7059677d4a3b97c09cec03bddf53ecd54626fe1d30a80b9443",
+      "budget_seconds": 30,
+      "over_budget": false,
+      "result": "INCOMPLETE_OR_FAILED"
+    }
+  ],
+  "elapsed": 15.507550110000011,
+  "adapters": 2,
+  "returncode": 1,
+  "empty": false
+}

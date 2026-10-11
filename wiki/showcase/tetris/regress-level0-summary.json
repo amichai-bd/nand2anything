@@ -1,0 +1,432 @@
+{
+  "outcomes": {
+    "python:src/nand2tetris/tools/tests/test_de2_115_board.py": {
+      "result": "PASS",
+      "elapsed": 2.1501101240000366,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 1.103990715000009,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 4,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "7bfb1054cd939d48982bf819cc599b13016481d3d09fcd5c7a2b67d9936493db",
+          "after": "7bfb1054cd939d48982bf819cc599b13016481d3d09fcd5c7a2b67d9936493db",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_hack_asm.py": {
+      "result": "PASS",
+      "elapsed": 0.6546703120000075,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.23132792699999527,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "1867f4b7ff37a3c6456587c09811a4dcbe1f21184d6f40c9fdd8ad490779009a",
+          "after": "1867f4b7ff37a3c6456587c09811a4dcbe1f21184d6f40c9fdd8ad490779009a",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py": {
+      "result": "PASS",
+      "elapsed": 0.8295307770000022,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.17069519100004982,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "02a5729d0baa70896b1bad9db24336894d0cf840470133303b182f0c0f0a3056",
+          "after": "02a5729d0baa70896b1bad9db24336894d0cf840470133303b182f0c0f0a3056",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_hack_emu.py": {
+      "result": "PASS",
+      "elapsed": 2.264240369000049,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 1.911919356999988,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "e5bf764a47cd31c5215fdb5920e29753e98a4695f1a583655eae36d2d13128c5",
+          "after": "e5bf764a47cd31c5215fdb5920e29753e98a4695f1a583655eae36d2d13128c5",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_hack_uart.py": {
+      "result": "PASS",
+      "elapsed": 0.6370333140000071,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.26875810299998193,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "171d454100f1fd9d20ab800d0dd5f08eedaa51d159cdb85daf88ce904eb2cea0",
+          "after": "171d454100f1fd9d20ab800d0dd5f08eedaa51d159cdb85daf88ce904eb2cea0",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "registry:hack_program_smoke:test": {
+      "result": "PASS",
+      "elapsed": 22.074093726999934,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 21.104626921000033,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 32,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "be1331545ad006bbe5eed5f79d9bf5a064b9ee15e600aa32dffbd7e7fc15752b",
+          "after": "be1331545ad006bbe5eed5f79d9bf5a064b9ee15e600aa32dffbd7e7fc15752b",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_jack_compiler.py": {
+      "result": "PASS",
+      "elapsed": 0.6318532139999888,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.3279825020000544,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "2e34eca8014ed398082bb0928f0ed2edb70eef28272160ffa0ace81dbb0379ae",
+          "after": "2e34eca8014ed398082bb0928f0ed2edb70eef28272160ffa0ace81dbb0379ae",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_n2t_build.py": {
+      "result": "PASS",
+      "elapsed": 0.6221480359999987,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.32789014800005134,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "881baed3747f6256e49e435c4024fc4d2001e134ee559a1cfad6f33725a1f277",
+          "after": "881baed3747f6256e49e435c4024fc4d2001e134ee559a1cfad6f33725a1f277",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_n2t_quartus.py": {
+      "result": "PASS",
+      "elapsed": 5.96045911300007,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 5.663682668999968,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 10,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "b5d8015f962b0a2e30029c30bc1932d1d9d4031801ce42a70eac87a5bf5192ea",
+          "after": "b5d8015f962b0a2e30029c30bc1932d1d9d4031801ce42a70eac87a5bf5192ea",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_hack_vm.py": {
+      "result": "PASS",
+      "elapsed": 24.47825543099998,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 24.16122895000001,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "d3d5c6877b62bad44025dc71487a4d1dfa107020dfebd3b19e15933ab22cf45e",
+          "after": "d3d5c6877b62bad44025dc71487a4d1dfa107020dfebd3b19e15933ab22cf45e",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_nand2tetris_targets.py": {
+      "result": "PASS",
+      "elapsed": 4.673811962000059,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 3.8600650420000875,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "af89842c5f00e1af1f4d02dc397e6c14f95068676a77071f8e47d310ec429372",
+          "after": "af89842c5f00e1af1f4d02dc397e6c14f95068676a77071f8e47d310ec429372",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_tetris_sim.py": {
+      "result": "PASS",
+      "elapsed": 0.6896059150000156,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.40074404800009233,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "c3744a15f9b996931a93a01ddb18f15bc5ec0e24f066cf5dafde78612335b27f",
+          "after": "c3744a15f9b996931a93a01ddb18f15bc5ec0e24f066cf5dafde78612335b27f",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:tetris:hack-smoke": {
+      "result": "PASS",
+      "elapsed": 0.7504944109999769,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.43952922099992975,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 4,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2tetris/nand2tetris-rtl-diagram.json": {
+            "size": 15211,
+            "sha256": "c4c1172e69423c663495e80ab1ce8a0a22bab7f35609c7014b848b5ee038684a"
+          },
+          "rtl_diagram/nand2tetris/nand2tetris-rtl-diagram.html": {
+            "size": 46180,
+            "sha256": "36147a26ece11fe2107c707fe2045bbb9ae5e18ab38cc49f3e57fc96a90cbcb8"
+          }
+        },
+        "identity_stability": {
+          "before": "99e4ad37f177e5e7abc2b82887a27113f14276150a25e72fdb6a5bed974b414a",
+          "after": "99e4ad37f177e5e7abc2b82887a27113f14276150a25e72fdb6a5bed974b414a",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-build:tetris:hack-computer": {
+      "result": "PASS",
+      "elapsed": 0.8446570479999309,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.55502973199998,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 5,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "artifacts": {
+          "rtl_diagram/nand2tetris/nand2tetris-rtl-diagram.json": {
+            "size": 32677,
+            "sha256": "e4c4b285a1bcd192fa75e69947731a217e66cb763b5228ae087d7335aa18f92b"
+          },
+          "rtl_diagram/nand2tetris/nand2tetris-rtl-diagram.html": {
+            "size": 59151,
+            "sha256": "16e96f8b1aa4fb35cceb2e165605f55d3ef2eee4a6767dc8c27c24878eb6beb2"
+          }
+        },
+        "identity_stability": {
+          "before": "7186bdeaf26ec517c3c684a1df5016f27bdc3b2893ca91e50baedbeb38827042",
+          "after": "7186bdeaf26ec517c3c684a1df5016f27bdc3b2893ca91e50baedbeb38827042",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:rtl-style:tetris": {
+      "result": "PASS",
+      "elapsed": 0.48982000700004846,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.1907750530000385,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "4c029d50e33ca3250efa0a9b46b9fc93eaabe982f2c5c83d466483f8aee98316",
+          "after": "4c029d50e33ca3250efa0a9b46b9fc93eaabe982f2c5c83d466483f8aee98316",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "check:diagram-freshness:tetris": {
+      "result": "PASS",
+      "elapsed": 0.4773798720000286,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 0.19155003099990608,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "602f9c2214f039e4637aaad09ee6b006276de1fc5ebf78c904441d7d30dbffce",
+          "after": "602f9c2214f039e4637aaad09ee6b006276de1fc5ebf78c904441d7d30dbffce",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    },
+    "python:src/nand2tetris/tools/tests/test_tetris_showcase_capture.py": {
+      "result": "PASS",
+      "elapsed": 6.267656365999983,
+      "detail": "",
+      "metrics": {
+        "cancelled": false,
+        "elapsed": 5.981988771000033,
+        "leftover_owned": {},
+        "monitor_error": null,
+        "owned_recorded": 1,
+        "result": "PASS",
+        "returncode": 0,
+        "unexpected_descendants": false,
+        "identity_stability": {
+          "before": "bcf6598e7ef408d7ea06d171f8a4eba6da8e7cab6f2e5408d0ff99d3a8495a1e",
+          "after": "bcf6598e7ef408d7ea06d171f8a4eba6da8e7cab6f2e5408d0ff99d3a8495a1e",
+          "unchanged": true,
+          "clean_before": true,
+          "clean_after": true
+        }
+      }
+    }
+  },
+  "groups": [
+    {
+      "area": "tetris",
+      "level": "level0",
+      "elapsed": 37.467921170999944,
+      "members": [
+        "check:diagram-build:tetris:hack-computer",
+        "check:diagram-build:tetris:hack-smoke",
+        "check:diagram-freshness:tetris",
+        "check:rtl-style:tetris",
+        "python:src/nand2tetris/tools/tests/test_de2_115_board.py",
+        "python:src/nand2tetris/tools/tests/test_hack_asm.py",
+        "python:src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py",
+        "python:src/nand2tetris/tools/tests/test_hack_emu.py",
+        "python:src/nand2tetris/tools/tests/test_hack_uart.py",
+        "python:src/nand2tetris/tools/tests/test_hack_vm.py",
+        "python:src/nand2tetris/tools/tests/test_jack_compiler.py",
+        "python:src/nand2tetris/tools/tests/test_n2t_build.py",
+        "python:src/nand2tetris/tools/tests/test_n2t_quartus.py",
+        "python:src/nand2tetris/tools/tests/test_nand2tetris_targets.py",
+        "python:src/nand2tetris/tools/tests/test_tetris_showcase_capture.py",
+        "python:src/nand2tetris/tools/tests/test_tetris_sim.py",
+        "registry:hack_program_smoke:test"
+      ],
+      "membership_sha256": "a64180df3c3e474976894ab3c5dae19e1f19ad70f74c77a9e8e1d0e04f31f30e",
+      "budget_seconds": 30,
+      "over_budget": true,
+      "result": "PASS"
+    }
+  ],
+  "elapsed": 37.46917800700004,
+  "adapters": 2,
+  "returncode": 0,
+  "empty": false
+}

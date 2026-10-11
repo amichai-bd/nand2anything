@@ -287,6 +287,14 @@ retained from the first DE2-115 Tetris board run (63694 bytes), with sanitized
 distinguishes that historical photograph from simulation and current software.
 No other raw captures or vendor output are allowed.
 
+Each product project's showcase directory (`wiki/showcase/{tetris,nand2mario,doom,nand2linux}/`)
+additionally permits exactly the generated panels `system-hierarchy.svg`,
+`build-and-tests.svg` and `project-stats.svg` and the raw level0
+`regress-level0-summary.json` they replay. Each SVG stays below 200 KiB with
+no embedded raster, and the [showcase tool](../tools/showcase/SPEC.md) `check`
+keeps it equal to a fresh render of its named inputs. They are
+simulation, tooling and synthesis data, never board evidence.
+
 Durable evidence in a PR records the exact command, version,
 seed where relevant, pass/fail result, and concise limitation; it does not
 commit logs or build databases.
