@@ -326,6 +326,13 @@ report/trace/history helpers, image contract, shared builder/adapter/history,
 package initializers, software sources and tool/package pins. Missing or
 nonliteral includes fail closed. A new runtime dependency must join that list
 in the same change; changing the list owner itself invalidates older reuse.
+The supported Donut full-proof and runtime-capture entrypoints, their selected
+PMON DV modules and the raw-counter probe source are explicit consumers of
+this closure. The [counter DV contract](../pmon/DV.md#source-qualified-runtime-capture-integration)
+owns their acceptance and hash-pinned external inputs. Generated external
+scripts are not admitted by renaming, a preflight-only subprocess or stamp
+retrofit; an added diagnostic needs an explicit audited source dependency and
+fresh build qualification.
 A small import-completeness guard follows local Python imports (including the
 selected child test module, relative subpackages and initializer imports). Unresolved
 relative imports, unqualified external imports and dynamic import/exec/eval forms

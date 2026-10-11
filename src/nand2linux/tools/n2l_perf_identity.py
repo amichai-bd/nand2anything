@@ -29,6 +29,13 @@ RUNTIME = (
     'src/nand2linux/tools/n2l_perf_report.py',
     'src/nand2linux/tools/n2l_perf_history.py',
     'src/nand2linux/tools/n2l_perf_trace.py',
+    # Supported counter-consumer callers and their explicitly selected DV jobs.
+    # Their entrypoints must be admitted, not masked as an external __main__.
+    'src/nand2linux/tools/n2l_donut_check.py',
+    'src/nand2linux/tools/n2l_counter_integration.py',
+    'src/nand2linux/dv/pmon/test_donut_linux.py',
+    'src/nand2linux/dv/pmon/test_counter_integration.py',
+    'src/nand2linux/dv/pmon/counter_access.c',
     'src/nand2linux/dv/performance/test_perf_linux.py',
     'src/nand2linux/dv/performance/perf_snapshot.py',
     'src/nand2linux/dv/platform/linux_driver.py',
