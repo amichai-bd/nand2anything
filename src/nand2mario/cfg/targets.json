@@ -280,6 +280,31 @@
       "default_seed": 71,
       "max_cycles": 2000000
     },
+    "n2m_ppu_stat": {
+      "kind": "cocotb",
+      "description": "nand2mario literal STAT source boundaries and shared-line blocking through public PPU ports",
+      "top": "n2m_ppu_fixture",
+      "sources": [
+        "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+        "src/nand2mario/rtl/core/n2m_timebase.sv",
+        "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
+        "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
+        "src/nand2mario/rtl/video/n2m_ppu_registers.sv",
+        "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
+        "src/nand2mario/rtl/video/n2m_ppu_window.sv",
+        "src/nand2mario/rtl/video/n2m_ppu_objects.sv",
+        "src/nand2mario/rtl/video/n2m_ppu_background.sv",
+        "src/nand2mario/rtl/video/n2m_ppu_mix.sv",
+        "src/nand2mario/rtl/video/n2m_ppu.sv",
+        "src/nand2mario/dv/video/n2m_ppu_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "test_module": "src.nand2mario.dv.video.test_ppu_stat",
+      "testcase": "ppu_stat_contract",
+      "default_seed": 71,
+      "max_cycles": 1000000
+    },
     "n2m_ppu_objects": {
       "kind": "cocotb",
       "description": "nand2mario PPU window and objects: OAM scan, 8x8/8x16 objects, flips, palettes, priority, the ten-per-line limit, X ordering and the window against the Python renderer",
@@ -1642,6 +1667,7 @@
         "src/nand2mario/rtl/serial/n2m_serial.sv",
         "src/nand2mario/rtl/audio/n2m_apu.sv",
         "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
         "src/common/rtl/n2a_uart_rx.sv",
         "src/common/rtl/n2a_uart_tx.sv",
         "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",

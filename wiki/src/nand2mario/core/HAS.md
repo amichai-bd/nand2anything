@@ -131,26 +131,37 @@ base opcodes enter a persistent `locked_o` state without retirement until reset.
 `request_o` and `response_i` use the project interface records. A valid request is
 held until a response is sampled on a system edge. Both reads and writes require
 one response; the responder applies a write exactly once on that edge. The CPU
-latches early responses, withdraws valid after acceptance, and changes
-architectural state only on a machine enable with a completed response. Missing
+latches early responses and withdraws valid after acceptance. Instruction
+retirement and executing bus-phase advance require a machine enable with a
+completed response. The already admitted IME-disabled HALT wake fetch fills
+the opcode pipeline on its response system edge, without retiring; interrupt
+vector selection is the other explicitly defined system-edge exception below. Missing
 responses stall indefinitely in hardware and fail finite DV bounds. A response
 fault sets sticky `fault_o`, suppresses requests and retirement until reset.
-Once HALT wake launches a request, it completes even if the interrupt mask
+Once an IME-disabled HALT wake launches a request, it completes even if the interrupt mask
 clears during the response wait; the request is never withdrawn prematurely.
 Opcode and operand fetches map to ACCESS_FETCH, memory accesses to ACCESS_DATA,
 stack accesses to ACCESS_STACK. Idle cycles have no request. No effects are
 qualified by a generated clock or a donor T4 commit signal.
 
-`interrupt_enable_i` and `interrupt_flags_i` are five-bit masks sampled at the
-machine-cycle boundary. Priority is bit 0 first, vectors $40/$48/$50/$58/$60.
+`interrupt_enable_i` and `interrupt_flags_i` are five-bit masks. Entry is
+recognized at a machine-cycle boundary. Priority is bit 0 first, vectors
+$40/$48/$50/$58/$60.
 `interrupt_ack_o` pulses on the low-byte interrupt stack completion. Interrupt
 entry takes five machine cycles; RETI enables IME immediately. EI enables IME
-after the following instruction; DI cancels a pending enable. HALT sleeps until
+after the following instruction; DI disables IME immediately and cancels a
+pending enable. An interrupt recognized before DI begins prevents DI from
+executing; a request at DI completion cannot override its immediate disable.
+HALT sleeps until
 an enabled interrupt, with IME=0 wake and the pending-interrupt HALT bug preserved.
-The low-byte stack completion samples the enabled pending mask for vector
-selection and acknowledgement. If every request clears after entry recognition,
+Vector selection samples the enabled pending mask after the high-byte stack
+write has completed and before the low-byte write can change IE. A high-byte
+push to IE ($FFFF) can cancel dispatch or change its priority; a low-byte push
+to IE is too late to do either. The chosen acknowledgement is retained through
+low-byte response waits and pulses on low-byte stack completion. If every
+request clears before selection,
 entry still pushes the return PC and completes five cycles, selecting $0000
-without an acknowledgement. A late IME-enabled HALT wake returns to the opcode
+without an acknowledgement and with IME disabled. A late IME-enabled HALT wake returns to the opcode
 after HALT; an interrupt already pending while HALT executes with IME enabled
 (including EI maturation) returns to the HALT address.
 
@@ -163,8 +174,14 @@ restart and peripheral implementation are outside this CPU boundary. A
 one-system-edge qualified wake is accepted even when it coincides with a
 machine enable; the resumed fetch begins after that edge. Initial HALT wake
 admission requires an enabled IRQ at a machine-enable edge. An IRQ pulse wholly
-between those edges does not wake HALT or launch a request. Once admitted, the
-bus retains the request until acknowledgement even if the IRQ is withdrawn.
+between those edges does not wake HALT or launch a request. With IME=1 that
+edge enters dispatch directly, with the same timing as waiting in NOPs and no
+discarded opcode read. With IME=0 the wake fetch is retained until response
+even if the IRQ is withdrawn. It fetches fresh opcode bytes, not the discarded
+pre-HALT byte. Response acceptance fills the decode pipeline on that system
+edge, allowing execution on the next machine boundary without an extra decode
+cycle. A response coincident with a boundary cannot also execute the fetched
+instruction on that edge. Faults and reset suppress wake-fetch completion.
 
 `retirement_o` is the compact 143-bit record, valid for one system
 cycle after a completed instruction or interrupt entry. Byte order, PC before/

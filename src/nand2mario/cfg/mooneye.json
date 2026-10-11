@@ -322,18 +322,6 @@
   ],
   "known_failures": [
     {
-      "rom": "acceptance/di_timing-GS.gb",
-      "issue": 497
-    },
-    {
-      "rom": "acceptance/halt_ime1_timing2-GS.gb",
-      "issue": 497
-    },
-    {
-      "rom": "acceptance/interrupts/ie_push.gb",
-      "issue": 497
-    },
-    {
       "rom": "acceptance/oam_dma/sources-GS.gb",
       "issue": 496
     },

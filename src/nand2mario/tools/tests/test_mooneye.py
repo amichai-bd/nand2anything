@@ -98,7 +98,8 @@ class VerdictTests(unittest.TestCase):
     def test_committed_known_failures_are_selected_and_owned(self):
         pins = mooneye.load()
         selected = {i['rom'] for i in pins['selected']}
-        self.assertEqual(len(pins['known_failures']), 8)
+        self.assertEqual(len(pins['known_failures']), 5)
+        self.assertNotIn(497, {i['issue'] for i in pins['known_failures']})
         self.assertTrue(all(i['rom'] in selected and i['issue'] > 0 for i in pins['known_failures']))
 
 

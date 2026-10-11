@@ -49,13 +49,18 @@ the first enable edge after LCDC.7 rises ends dot 0 of line 0.
 
 - `transfer_end = 252 + fine_q`; mode is combinational: VBlank for
   `ly >= 144`, else OAM scan for `dot < 80`, transfer for `dot < transfer_end`,
-  else HBlank; HBlank with the LCD off.
+  else HBlank; HBlank with the LCD off. STAT and the blocking levels use it.
+- `ly_read_o` is `ly_q` until dot 452, then the next line (`0` after 153).
+  The mode-0 source is mode 0 from `transfer_end + 3` on a visible line.
 - `fine_q` captures `scx_fine_i` at the edge ending dot 80 of a visible line
   and holds across lines; the renderer and the mode share it.
 - `vblank_entry_q` is a one-cycle register set by the edge ending dot 455 of
   line 143. It is the VBlank pulse and the extra mode 2 source cycle.
 - Coincidence is `ly_q == lyc_i` while on; a one-bit register tracks it so the
   value is retained while off.
+- The mode-2 STAT source uses the visible STAT mode directly, including
+  line 0; there is no CPU-latency or LY-read compensation. The existing
+  VBlank-entry source and shared-line rising-edge detector are unchanged.
 - `stat_line` is the OR of the enabled sources (mode sources gated by the LCD
   enable); `stat_irq_o = stat_line && !stat_line_q`.
 - Blocking levels: `vram_blocked_o = lcd && mode == 3`,

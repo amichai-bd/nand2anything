@@ -77,6 +77,39 @@ Bounds: 2,000,000 counted edges, the builder's 300-second wall timeout, a
 frames are written as `frame1.png` and `frame3.png` under the target's
 test directory in `workdir/`.
 
+## Focused target `n2m_ppu_stat` (literal STAT boundaries)
+
+[`test_ppu_stat.py`](../../../../src/nand2mario/dv/video/test_ppu_stat.py)
+uses the same public fixture and register driver, but no `stat_line`,
+`stat_edges`, mode schedule model or RTL timing constants for its expectations.
+Seed 71 initializes the unspecified RAM contents; register stimulus and edge
+lists are deterministic. Every IRQ-high system edge is counted, so duplicate
+or widened pulses fail the exact lists.
+
+- Isolated mode2 starts at modeled LCD-enable origin `(0,0)`, every visible
+  `(line,0)`, VBlank entry `(144,0)`, and the next frame's `(0,0)`.
+- Mode1 plus mode2 keeps the shared line high across VBlank and frame wrap,
+  suppressing a wrap edge; line1 rearms after line0's low interval.
+- LYC0 plus mode2 blocks the adjacent line1 edge and rearms at line2.
+- For every `SCX[2:0]` residue on lines 0 and 1, sampled with a held
+  register read on the same edge as the public ports: STAT and `mode_o` read
+  mode 2 at dot 79 and mode 3 at dot 80 with VRAM blocked; mode 3 and both
+  blocks hold at `251 + fine` and release at `252 + fine`; the mode-0 source
+  edges are exactly `(0, 255 + fine)` and `(1, 255 + fine)`; LY reads 1 at
+  dot 451 of line 1 and 2 from dot 452 through dot 4 of line 2.
+- LY reads 144 from dot 452 of line 143 and 0 from dot 452 of line 153.
+- Enabling mode2 inside its active interval gives one edge; LCD off returns
+  the raster to origin, clears blocking and suppresses further mode pulses.
+
+The bound is 1,000,000 system edges and a 50ms simulated-time guard, covering
+two complete frame walks plus short phases (889,900 edges at seed 71). The
+original randomized background target and its 2M-edge bound are unchanged.
+Source mutations restoring only the line0 dot4 gate, only the dot-84 mode-3
+start, or only the old dot-0..3 LY lag must each fail a literal assertion.
+The independent composed oracle remains the pinned `intr_1_2_timing-GS` ROM's
+D=`$14`/E=`$15`; it constrains sampling order rather than uniquely proving a
+physical dot0 source position.
+
 ## Focused target `n2m_ppu_objects` (window and objects)
 
 [`test_ppu_objects.py`](../../../../src/nand2mario/dv/video/test_ppu_objects.py),

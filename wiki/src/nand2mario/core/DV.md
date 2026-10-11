@@ -114,3 +114,46 @@ one-edge wake immediately before and exactly on an enable; both resume at the
 post-padding PC. An IRQ wholly between enables must leave HALT asleep with no
 new read. A boundary-qualified IRQ starts a read delayed beyond another enable;
 withdrawal then cannot cancel the request or duplicate its effects.
+An IME=0 phase sweep delays only the fresh wake response by 0, 1, 4, 23, 24,
+29 and 48 system edges. With subsequent accesses unstalled, the first
+instruction must retire on the first machine boundary strictly after that
+response, never on the response edge. Changing the post-HALT opcode from NOP
+to INC B before wake rejects a stale-prefetch shortcut; withdrawing IF just
+after admission checks retained wake. Faulted wake responses cannot retire,
+and reset cancels a waiting wake. Public read/retirement events retain exact
+system-edge and machine-boundary coordinates for these checks.
+
+Interrupt ordering checks in the same `n2m_cpu` target use a synchronous IE/IF
+responder model and observe public bus transactions, acknowledgements and
+retirements. With return PC $0205 they verify upper-byte cancellation
+(IE=$02 disables timer), upper-byte redirection (VBlank/STAT selects STAT), and
+lower-byte non-cancellation (IE=$05 cannot cancel the selected serial IRQ).
+Each runs with response delays 0, 23 and 29 system edges at a 24-edge machine
+cadence, covering early, boundary-coincident and multi-cycle responses. Check
+both stack bytes, the exact vector, remaining IF, and IME after cancellation;
+record the event sequence with system and machine-cycle coordinates.
+Two more stalled-push cases withdraw the selected IF bit or add a higher-priority
+IF bit after selection. Neither may change the chosen vector/acknowledgement;
+acknowledgement clears only the selected flag and preserves a new request.
+Adjacent machine-enable cases complete the upper and lower pushes on
+consecutive system edges. They verify all five vectors and their ACK masks,
+upper-write cancellation to vector zero, and fault/reset suppression. This
+specifically distinguishes ACK decoded from the newly selected vector from
+ACK decoded from the previous PC on a coincident selection/completion edge.
+
+A paired NOP-wait/HALT test injects the same IME-enabled request with 1- and
+4-edge response latency. Both must enter on the qualified boundary and finish
+five cycles later; the halted case must not add a fetch wait. Complementary
+DI cases check an IRQ recognized before DI (DI must not execute) and at DI
+completion (IME must disable immediately, with no stack write or ack).
+
+The pinned Mooneye `interrupts/ie_push`, `di_timing-GS` and
+`halt_ime1_timing2-GS` and `halt_ime0_nointr_timing` ROMs are the integration counterparts, under the
+[conformance plan](../conformance/DV.md). Their source requirements at commit
+`31510e12eea6286d36eea060a6adde755e1067aa` are
+[IE push](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/interrupts/ie_push.s),
+[DI](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/di_timing-GS.s), and
+[IME=1 HALT](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/halt_ime1_timing2-GS.s), and
+[IME=0 HALT](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/halt_ime0_nointr_timing.s).
+The directed stimuli are original; the unmodified MIT ROMs and their license
+remain hash-verified, generated inputs under `workdir/`.

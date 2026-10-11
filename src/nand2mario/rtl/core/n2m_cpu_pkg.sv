@@ -175,6 +175,7 @@ package n2m_cpu_pkg;
         logic [15:0] instruction_pc;
         logic [15:0] temporary;
         logic [15:0] irq_pc;
+        logic irq_select_pending;
         logic [7:0] opcode;
         logic [23:0] fetched;
         logic [1:0] length;

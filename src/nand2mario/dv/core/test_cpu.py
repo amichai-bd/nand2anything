@@ -36,6 +36,8 @@ class Bench:
         self.fault_response = False
         self.fault_on_write = False
         self.divider_resets = 0
+        self.map_interrupt_registers = False
+        self.events = []
 
     async def edge(self, enable=None):
         d = self.dut
@@ -50,6 +52,7 @@ class Bench:
         valid, write = (request >> 27) & 1, (request >> 26) & 1
         address, data = (request >> 8) & 65535, request & 255
         kind = (request >> 24) & 3
+        ie_write = None
         if valid:
             assert kind != 3 and (not write or kind in (1, 2)), 'invalid bus access kind'
             if self.pending is None:
@@ -63,8 +66,12 @@ class Bench:
                     if write:
                         self.mem[address] = data
                         self.writes.append((address, data))
+                        self.events.append((self.cycles, self.enables + int(ce), 'write', address, data))
+                        if self.map_interrupt_registers and address == 0xFFFF:
+                            ie_write = data & 31
                     else:
                         self.reads.append(address)
+                        self.events.append((self.cycles, self.enables + int(ce), 'read', address, self.mem[address]))
                 self.pending = None
             else:
                 self.remaining -= 1
@@ -72,12 +79,22 @@ class Bench:
             assert self.pending is None, 'request withdrawn before response'
         await Timer(10, unit='ns')
         ack = int(d.interrupt_ack_o.value)
-        if ack: self.acks.append(ack)
+        if ack:
+            self.acks.append(ack)
+            self.events.append((self.cycles, self.enables + int(ce), 'ack', ack))
         self.divider_resets += int(d.divider_reset_o.value)
         if ce: self.enables += 1
         d.clk_i.value = 1
         await Timer(20, unit='ns')
+        # Model synchronous IE/IF writes: the CPU sees the old value on the
+        # response edge and the new value on the next edge, as in the system.
+        if self.map_interrupt_registers:
+            if ie_write is not None: d.interrupt_enable_i.value = ie_write
+            if ack: d.interrupt_flags_i.value = int(d.interrupt_flags_i.value) & ~ack
         record = unpack(int(d.retirement_o.value))
+        if record['valid']:
+            self.events.append((self.cycles, self.enables, 'retire', record['pc_before'],
+                                record['pc_after'], record['is_interrupt']))
         return record if record['valid'] else None
 
     async def reset(self, mem):
@@ -93,6 +110,8 @@ class Bench:
         self.writes, self.reads, self.acks = [], [], []
         self.enables = 0
         self.divider_resets = 0
+        self.map_interrupt_registers = False
+        self.events = []
         self.delay = 0
         self.fault_response = False
         self.fault_on_write = False
@@ -181,6 +200,12 @@ async def cpu_contract(dut):
     assert int(dut.fault_o.value) and not bench.writes
     await sleep_interrupt_protocol(bench)
     await wake_sampling_boundaries(bench)
+    await interrupt_stack_selection(bench)
+    await interrupt_selection_hold(bench)
+    await interrupt_selection_adjacent(bench)
+    await interrupt_wake_timing(bench)
+    await halt_ime0_resume_timing(bench)
+    await di_interrupt_boundary(bench)
     await original_image(bench)
     cocotb.log.info('Base/CB/original generated/illegal/fault checks passed cycles=%d', bench.cycles)
 
@@ -366,6 +391,277 @@ async def wake_sampling_boundaries(b):
     assert (got['pc_before'], got['pc_after'], got['a']) == (0x101, 0x103, 0x42)
     assert b.reads.count(0x101) == 2  # discarded pre-HALT fetch, then fresh wake
     assert not b.acks and not b.writes
+    b.period = 3
+
+
+async def interrupt_stack_selection(b):
+    """IE changes by the upper push affect selection; lower push is too late."""
+    d = b.dut
+    b.period = 24
+    # Independent expected vectors/ack masks come from the specified push
+    # ordering, not the implementation's microsteps. PC at dispatch is $0205.
+    for delay in (0, 23, 29):
+        for sp, pending, vector, ack, remaining in (
+                (0x0000, 4, 0x0000, 0, 4),
+                (0x0000, 3, 0x0048, 2, 1),
+                (0x0001, 8, 0x0058, 8, 0)):
+            mem = bytearray(65536)
+            mem[0x100:0x103] = bytes([0xC3, 0x00, 0x02])
+            mem[0x200:0x206] = bytes([0x31, sp & 255, sp >> 8, 0xFB, 0, 0])
+            await b.reset(mem)
+            b.map_interrupt_registers = True
+            d.interrupt_enable_i.value = pending
+            d.interrupt_flags_i.value = pending
+            for _ in range(4): await b.retire()
+            b.delay = delay
+            got = await b.retire(bound=400)
+            label = ('IE stack selection', sp, pending, delay, b.events)
+            assert (got['is_interrupt'], got['pc_before'], got['pc_after'], got['ime']) == (1, 0x205, vector, 0), label
+            assert b.writes == [((sp-1) & 65535, 2), ((sp-2) & 65535, 5)], label
+            assert b.acks == ([ack] if ack else []), label
+            assert int(d.interrupt_flags_i.value) == remaining, label
+            assert int(d.interrupt_enable_i.value) == (2 if sp == 0 else 5), label
+            cocotb.log.info('interrupt stack boundary sp=%04x pending=%02x delay=%d events=%s',
+                            sp, pending, delay, b.events)
+            # Cancellation still disables IME; another pending source must
+            # not dispatch before software explicitly enables interrupts.
+            d.interrupt_enable_i.value = 16
+            d.interrupt_flags_i.value = 16
+            got = await b.retire(bound=400)
+            assert not got['is_interrupt'] and not got['ime'], label
+    b.period = 3
+
+
+async def interrupt_selection_adjacent(b):
+    """Selection and low-push completion may share the next system edge."""
+    d = b.dut
+    b.period = 1
+    for bit, vector in enumerate((0x40, 0x48, 0x50, 0x58, 0x60)):
+        mem = bytearray(65536)
+        mem[0x100:0x103] = bytes([0xFB, 0, 0])
+        await b.reset(mem)
+        b.map_interrupt_registers = True
+        d.interrupt_enable_i.value = 31
+        d.interrupt_flags_i.value = 1 << bit
+        await b.retire(); await b.retire()
+        got = await b.retire()
+        writes = [e for e in b.events if e[2] == 'write']
+        acks = [e for e in b.events if e[2] == 'ack']
+        assert (got['is_interrupt'], got['pc_after'], got['ime']) == (1, vector, 0), b.events
+        assert b.writes == [(0xFFFD, 1), (0xFFFC, 2)], b.events
+        assert b.acks == [1 << bit] and int(d.interrupt_flags_i.value) == 0, b.events
+        assert writes[1][0] == writes[0][0] + 1 == acks[0][0], b.events
+        cocotb.log.info('interrupt adjacent vector=%04x events=%s', vector, b.events)
+    # An upper IE write may cancel on the same edge that the lower push
+    # completes. A fault or reset on that edge must suppress acknowledgement.
+    for action in ('cancel', 'fault', 'reset'):
+        mem = bytearray(65536)
+        mem[0x100:0x106] = bytes([0x31, 0, 0, 0xFB, 0, 0])
+        await b.reset(mem)
+        b.map_interrupt_registers = True
+        d.interrupt_enable_i.value = 4 if action == 'cancel' else 1
+        d.interrupt_flags_i.value = 4 if action == 'cancel' else 1
+        for _ in range(3): await b.retire()
+        for _ in range(20):
+            await b.edge()
+            if b.writes: break
+        else: raise AssertionError('upper push did not complete')
+        assert b.writes == [(0xFFFF, 1)], b.events
+        upper_cycle = b.cycles
+        if action == 'cancel':
+            got = await b.retire()
+            assert (got['is_interrupt'], got['pc_after'], got['ime']) == (1, 0, 0), b.events
+            assert b.writes == [(0xFFFF, 1), (0xFFFE, 5)], b.events
+            assert [e[0] for e in b.events if e[2] == 'write'] == [upper_cycle, upper_cycle + 1], b.events
+            assert int(d.interrupt_flags_i.value) == 4, b.events
+        else:
+            if action == 'fault': b.fault_on_write = True
+            else: d.reset_i.value = 1
+            for _ in range(3): assert await b.edge() is None, b.events
+            assert b.writes == [(0xFFFF, 1)], b.events
+            assert int(d.fault_o.value) == (action == 'fault'), b.events
+            assert not int(d.request_o.value) >> 27, b.events
+        assert not b.acks, b.events
+        cocotb.log.info('interrupt adjacent action=%s events=%s', action, b.events)
+    b.period = 3
+
+
+async def interrupt_wake_timing(b):
+    """HALT with IME=1 has the same dispatch boundary as waiting with NOPs."""
+    d = b.dut
+    b.period = 24
+    for delay in (1, 4):
+        elapsed = []
+        for sleeping in (False, True):
+            mem = bytearray(65536)
+            mem[0x100:0x105] = bytes([0xFB, 0, 0x76 if sleeping else 0, 0, 0])
+            await b.reset(mem)
+            b.delay = delay
+            await b.retire(); await b.retire(); got = await b.retire()
+            assert got['halted'] == sleeping and got['ime']
+            # Let the ordinary next fetch finish before the IRQ boundary.
+            for _ in range(delay+1): await b.edge(False)
+            d.interrupt_enable_i.value = 1
+            d.interrupt_flags_i.value = 1
+            before = b.enables
+            await b.edge(True)
+            got = await b.retire(bound=400)
+            assert got['is_interrupt'] and got['pc_after'] == 0x40, b.events
+            elapsed.append(b.enables-before)
+            cocotb.log.info('interrupt wake sleeping=%s delay=%d machine_cycles=%d events=%s',
+                            sleeping, delay, elapsed[-1], b.events)
+        assert elapsed == [6, 6], ('HALT adds a dispatch cycle', delay, elapsed)
+    b.period = 3
+
+
+async def halt_ime0_resume_timing(b):
+    """A qualified IME=0 wake fetch must not cost another decode boundary."""
+    d = b.dut
+    b.period = 24
+    for delay in (0, 1, 4, 23, 24, 29, 48):
+        mem = bytearray(65536)
+        mem[0x100] = 0x76
+        await b.reset(mem)
+        got = await b.retire()
+        assert got['halted'] and not got['ime'] and b.reads.count(0x101) == 1
+        # The pre-HALT pipeline byte was NOP. Wake must fetch the changed
+        # INC B, rather than silently using the stale prefetch to save time.
+        b.mem[0x101] = 0x04
+        for _ in range(23): assert await b.edge(False) is None
+        d.interrupt_enable_i.value = 1
+        d.interrupt_flags_i.value = 1
+        b.delay = delay
+        response_at = None
+        before = b.enables
+        for offset in range(100):
+            got = await b.edge(offset % 24 == 0)
+            if b.reads.count(0x101) == 2 and response_at is None:
+                response_at = offset
+                # Isolate wake-response latency; following accesses are
+                # unstalled, so retirement belongs to the next boundary.
+                b.delay = 0
+            if offset == 0:
+                d.interrupt_flags_i.value = 0
+            if got:
+                break
+        else:
+            raise AssertionError(('IME=0 wake did not retire', delay, b.events))
+        label = ('IME=0 wake phase', delay, response_at, offset, b.events)
+        assert response_at == delay, label
+        assert offset == (delay // 24 + 1) * 24, label
+        assert (got['pc_before'], got['pc_after'], got['opcode'], got['opcode_length'],
+                got['b'], got['sp'], got['ime'], got['halted'], got['is_interrupt']) == (
+                    0x101, 0x102, 0x04, 1, 1, 0xFFFE, 0, 0, 0), label
+        assert b.reads.count(0x101) == 2 and not b.acks and not b.writes, label
+        cocotb.log.info('IME0 wake delay=%d response_offset=%d retire_offset=%d machine_cycles=%d events=%s',
+                        delay, response_at, offset, b.enables-before, b.events)
+
+    # A faulted wake response cannot decode or retire an instruction.
+    await b.reset(mem)
+    await b.retire()
+    b.delay = 4
+    b.fault_response = True
+    d.interrupt_enable_i.value = 1
+    d.interrupt_flags_i.value = 1
+    for offset in range(72):
+        assert await b.edge(offset % 24 == 0) is None
+        if offset == 0: d.interrupt_flags_i.value = 0
+    assert int(d.fault_o.value) and not int(d.request_o.value) >> 27
+    assert b.reads.count(0x101) == 1 and not b.acks and not b.writes
+
+    # Reset cancels a qualified but uncompleted wake and its fault state.
+    await b.reset(mem)
+    await b.retire()
+    b.delay = 29
+    d.interrupt_enable_i.value = 1
+    d.interrupt_flags_i.value = 1
+    assert await b.edge(True) is None and b.pending is not None
+    mem[0x100] = 0
+    await b.reset(mem)
+    got = await b.retire()
+    assert got['pc_before'] == 0x100 and got['opcode'] == 0 and not got['halted']
+    assert not int(d.fault_o.value) and not b.acks and not b.writes
+    b.period = 3
+
+
+async def interrupt_selection_hold(b):
+    """IF changes after selection cannot cancel or reprioritize a held push."""
+    d = b.dut
+    b.period = 24
+    for late_flags in (0, 9):
+        mem = bytearray(65536)
+        mem[0x100:0x103] = bytes([0xFB, 0, 0])
+        await b.reset(mem)
+        b.map_interrupt_registers = True
+        d.interrupt_enable_i.value = 31
+        d.interrupt_flags_i.value = 8
+        await b.retire(); await b.retire()
+        b.delay = 29
+        for _ in range(200):
+            await b.edge()
+            if b.writes: break
+        else: raise AssertionError('upper push did not complete')
+        # The first response has completed. Advance to its machine boundary,
+        # then one system edge: selection precedes the held lower response.
+        while b.cycles % b.period: await b.edge()
+        await b.edge(False)
+        assert b.pending is not None and len(b.writes) == 1, b.events
+        d.interrupt_flags_i.value = late_flags
+        got = await b.retire(bound=400)
+        assert (got['is_interrupt'], got['pc_after']) == (1, 0x58), b.events
+        assert b.acks == [8] and int(d.interrupt_flags_i.value) == late_flags & ~8, b.events
+        assert b.writes == [(0xFFFD, 1), (0xFFFC, 2)], b.events
+        cocotb.log.info('interrupt frozen selection late_flags=%02x events=%s', late_flags, b.events)
+    b.period = 3
+
+
+@cocotb.test()
+async def interrupt_timing_probe(dut):
+    """Focused development entry; every check also runs in cpu_contract."""
+    bench = Bench(dut, int(os.environ['DV_SEED']))
+    await interrupt_stack_selection(bench)
+    await interrupt_selection_hold(bench)
+    await interrupt_selection_adjacent(bench)
+    await interrupt_wake_timing(bench)
+    await halt_ime0_resume_timing(bench)
+    await di_interrupt_boundary(bench)
+
+
+@cocotb.test()
+async def interrupt_wake_probe(dut):
+    await interrupt_wake_timing(Bench(dut, int(os.environ['DV_SEED'])))
+
+
+@cocotb.test()
+async def halt_ime0_resume_probe(dut):
+    await halt_ime0_resume_timing(Bench(dut, int(os.environ['DV_SEED'])))
+
+
+async def di_interrupt_boundary(b):
+    """An IRQ before DI preempts it; an IRQ at DI completion is suppressed."""
+    d = b.dut
+    b.period = 24
+    for before_di in (True, False):
+        mem = bytearray(65536)
+        mem[0x100:0x105] = bytes([0xFB, 0, 0, 0xF3, 0])
+        await b.reset(mem)
+        b.delay = 4
+        await b.retire(); await b.retire()
+        if not before_di: await b.retire()
+        d.interrupt_enable_i.value = 1
+        d.interrupt_flags_i.value = 1
+        got = await b.retire()
+        if before_di:
+            assert got['pc_before'] == 0x102 and got['ime'], b.events
+            got = await b.retire()
+            assert got['is_interrupt'] and got['pc_before'] == 0x103, b.events
+            assert b.writes == [(0xFFFD, 1), (0xFFFC, 3)], b.events
+        else:
+            assert got['pc_before'] == 0x103 and not got['ime'], b.events
+            got = await b.retire()
+            assert got['pc_before'] == 0x104 and not got['is_interrupt'], b.events
+            assert not b.writes and not b.acks, b.events
+        cocotb.log.info('DI pending before_di=%s events=%s', before_di, b.events)
     b.period = 3
 
 

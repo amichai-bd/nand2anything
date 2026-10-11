@@ -5814,6 +5814,19 @@
         "results/unstoppable-knight/game-result.json"
       ],
       "level": null
+    },
+    "registry:n2m_ppu_stat:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_ppu_stat:test",
+        "run_id": "dc0f6b1dc6aa4c549aa2edccd840ea73",
+        "elapsed": 40.12641327502206,
+        "result": "PASS",
+        "recipe_sha256": "42bc8b8e1893a94f40d16be094cf61c5d66ba49ff50f28713aa0c580916c2456",
+        "revision": "53c29cde0eed6fcae2ea2536645b31fdd7d71ac8",
+        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
+        "cache": "clean"
+      }
     }
   }
 }

@@ -187,7 +187,7 @@ def smoke(output, lane=None):
     return 0 if (results['pass']['verdict'], results['fail']['verdict']) == ('PASS', 'FAIL') else 1
 
 
-TRACE_SMOKE_MODES = [(2, 0), (3, 84), (0, 256)]  # (STAT mode, dot) on line 0 with SCX 0
+TRACE_SMOKE_MODES = [(2, 0), (3, 80), (0, 252)]  # (STAT mode, dot) on line 0 with SCX 0
 
 
 def trace_smoke(output, lane=None):
