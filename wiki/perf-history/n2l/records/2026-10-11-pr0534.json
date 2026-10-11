@@ -1,0 +1,305 @@
+{
+  "schema_version": 3,
+  "project": "n2l",
+  "provenance": "pr",
+  "pr": {
+    "number": 534,
+    "title": "Divider leading-zero skip and DIV/REM reuse",
+    "url": "https://github.com/amichai-bd/nand2anything/pull/534"
+  },
+  "commits": {
+    "measured": "26a3d6beb8502f04ff3a49e456db0a2c94c93cd6",
+    "base": "383374191cafc25cfc2b8b6bae72ee752c9db60e",
+    "merge": null
+  },
+  "date": "2026-10-11",
+  "perf_tldr": "Registered quotient-width setup skips guaranteed-zero bits, and matching signed/unsigned operand pairs reuse both quotient and remainder; normal worst-case latency rises from 33 to 34 edges while shortcuts take two and reuse takes one edge to valid. Matched Fast11 improves weighted IPC only 0.1007% despite 30.7% fewer PMON 6 hold cycles; shell IPC falls 0.1849%. All native corners close, but worst global setup reserve drops from 0.884 to 0.332 ns, a material tradeoff despite SoC Fmax increasing from 26.80 to 26.91 MHz.",
+  "tiers": [
+    {
+      "tier": "fast",
+      "head": {
+        "identity": {
+          "git_sha": "26a3d6beb8502f04ff3a49e456db0a2c94c93cd6",
+          "source_dirty": false,
+          "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+          "seed": 221,
+          "profile": "16k",
+          "tier": "fast",
+          "phase_table": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+          "image": {
+            "memory_sha256": "d7feb1e8040f4a7ad4ad3e399a0c02d5b3b5a599e3c928df0d59ad1e820732d7"
+          },
+          "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198",
+          "host": "cloud-verilator",
+          "wall_seconds": 755.1,
+          "passed": true,
+          "measurement": {
+            "schema": "n2l-perf-measurement/2",
+            "target": "n2l_perf_linux",
+            "source_sha256": "ae1cfa080d60e803a64fcf4745dc87ddc6866710b216d109cf5a79051a93192f",
+            "tools_sha256": "91095211a034f4b1017f6d01a852ec2b9cd7b4f8243472b6b67af2f95afc76a3",
+            "binary_sha256": "c43a0cd9d48b540a22122107b8516ef9407ea5be72ffd9d51ac5095f7879897d",
+            "inputs_sha256": "6bf54ce67946124f126dbf8d21f52bc4a55d4da19bec310bf51254c0d50d947d",
+            "windows_sha256": "bb57c06f28addb2b17bf96544a31415ea477829d40b9290934da4b876d581dc2",
+            "work_sha256": "87418794919cdd1d43e78eb6fa67c6ce1c2cc2a6d9676c0d1e6977b34f058630",
+            "verified_unchanged": true
+          }
+        },
+        "metrics": {
+          "weighted": {
+            "ipc": 0.5309,
+            "cpi": 1.884,
+            "cpi_group_share": {
+              "atomic": 0.01384,
+              "dcache_miss": 0.05104,
+              "frontend": 0.1846,
+              "load_use": 0.04432,
+              "mem_admission": 0.0512,
+              "muldiv": 0.004818,
+              "redirect": 0.04364,
+              "retire": 0.5309,
+              "serialize": 0.002042,
+              "translation": 0.07348,
+              "trap": 0.0001043
+            }
+          },
+          "total": {
+            "cycles": 10146638,
+            "instret": 5498429,
+            "ipc": 0.5419,
+            "cpi": 1.845,
+            "cpi_group_share": {
+              "atomic": 0.01299,
+              "dcache_miss": 0.03954,
+              "frontend": 0.1889,
+              "load_use": 0.04565,
+              "mem_admission": 0.04534,
+              "muldiv": 0.004596,
+              "redirect": 0.04772,
+              "retire": 0.5419,
+              "serialize": 0.002586,
+              "translation": 0.07065,
+              "trap": 0.0001547
+            },
+            "cpi_class_share": {
+              "CPI_ATOMIC": 0.01299,
+              "CPI_DCACHE_MISS": 0.03954,
+              "CPI_FE_ADMIT": 0.03972,
+              "CPI_FE_FENCE": 0.005585,
+              "CPI_FE_L1": 0.04585,
+              "CPI_FE_MEM": 0.09772,
+              "CPI_LOAD_USE": 0.04565,
+              "CPI_MEM_ADMIT": 0.04534,
+              "CPI_MULDIV": 0.004596,
+              "CPI_REDIRECT_BRANCH": 0.04513,
+              "CPI_REDIRECT_REFETCH": 0.001974,
+              "CPI_REDIRECT_TRAP": 0.0006193,
+              "CPI_REPLAY_OTHER": 4.238e-06,
+              "CPI_RETIRE": 0.5419,
+              "CPI_SERIAL_CSR": 0.0007992,
+              "CPI_SERIAL_GUARD": 0.001667,
+              "CPI_SERIAL_IRQ": 0.0001194,
+              "CPI_STORE_QUOTA": 2.464e-06,
+              "CPI_TRAP_RETIRE": 0.0001547,
+              "CPI_XLATE_DWALK": 0.01954,
+              "CPI_XLATE_HELD": 0.004119,
+              "CPI_XLATE_ITLB": 0.03622,
+              "CPI_XLATE_REPLAY": 0.01077
+            },
+            "mpki": {
+              "fetch_buffer_miss": 71.42,
+              "icache_demand_miss": 6.229,
+              "icache_refill": 30.9,
+              "dcache_read_miss": 12.01,
+              "dcache_write_miss": 33.04,
+              "dcache_writeback": 12.15,
+              "itlb_miss": 4.898,
+              "dtlb_miss": 4.702,
+              "walk_attempt": 10.9,
+              "sdram_line_transfer": 62.34
+            }
+          },
+          "phases": {
+            "linux_early": {
+              "cycles": 374717,
+              "instret": 247486,
+              "ipc": 0.6605,
+              "cpi": 1.514
+            },
+            "mm_init": {
+              "cycles": 1054823,
+              "instret": 751909,
+              "ipc": 0.7128,
+              "cpi": 1.403
+            },
+            "kernel_setup": {
+              "cycles": 592517,
+              "instret": 367263,
+              "ipc": 0.6198,
+              "cpi": 1.613
+            },
+            "kernel_init": {
+              "cycles": 2044725,
+              "instret": 1132342,
+              "ipc": 0.5538,
+              "cpi": 1.806
+            },
+            "initramfs": {
+              "cycles": 1723040,
+              "instret": 999805,
+              "ipc": 0.5803,
+              "cpi": 1.723
+            },
+            "user_init": {
+              "cycles": 2331159,
+              "instret": 999807,
+              "ipc": 0.4289,
+              "cpi": 2.332
+            },
+            "shell": {
+              "cycles": 2025657,
+              "instret": 999817,
+              "ipc": 0.4936,
+              "cpi": 2.026
+            },
+            "warmup": {
+              "cycles": 4695407,
+              "instret": 2749389,
+              "ipc": 0.5855,
+              "cpi": 1.708
+            }
+          }
+        }
+      },
+      "base": {
+        "identity": {
+          "git_sha": "383374191cafc25cfc2b8b6bae72ee752c9db60e",
+          "source_dirty": false,
+          "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+          "seed": 221,
+          "profile": "16k",
+          "tier": "fast",
+          "phase_table": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+          "image": {
+            "memory_sha256": "d7feb1e8040f4a7ad4ad3e399a0c02d5b3b5a599e3c928df0d59ad1e820732d7"
+          },
+          "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198",
+          "host": "cloud-verilator",
+          "wall_seconds": 762.5,
+          "passed": true,
+          "measurement": {
+            "schema": "n2l-perf-measurement/2",
+            "target": "n2l_perf_linux",
+            "source_sha256": "2f20c90dc1463d8fc23d2bd41b7f375ba2923dfb0ed173e6a2b75184be2330a9",
+            "tools_sha256": "91095211a034f4b1017f6d01a852ec2b9cd7b4f8243472b6b67af2f95afc76a3",
+            "binary_sha256": "095d07ab9c4da22626185dbcd7e04e7b83d9b0828a0d4de1185fec0c2473fbf5",
+            "inputs_sha256": "6bf54ce67946124f126dbf8d21f52bc4a55d4da19bec310bf51254c0d50d947d",
+            "windows_sha256": "bb57c06f28addb2b17bf96544a31415ea477829d40b9290934da4b876d581dc2",
+            "work_sha256": "87418794919cdd1d43e78eb6fa67c6ce1c2cc2a6d9676c0d1e6977b34f058630",
+            "verified_unchanged": true
+          }
+        },
+        "metrics": {
+          "weighted": {
+            "ipc": 0.5304
+          },
+          "phases": {
+            "linux_early": {
+              "cycles": 375001,
+              "instret": 247486,
+              "ipc": 0.66
+            },
+            "mm_init": {
+              "cycles": 1054912,
+              "instret": 751909,
+              "ipc": 0.7128
+            },
+            "kernel_setup": {
+              "cycles": 594673,
+              "instret": 367263,
+              "ipc": 0.6176
+            },
+            "kernel_init": {
+              "cycles": 2050468,
+              "instret": 1132342,
+              "ipc": 0.5522
+            },
+            "initramfs": {
+              "cycles": 1723797,
+              "instret": 999805,
+              "ipc": 0.58
+            },
+            "user_init": {
+              "cycles": 2337109,
+              "instret": 999810,
+              "ipc": 0.4278
+            },
+            "shell": {
+              "cycles": 2021911,
+              "instret": 999817,
+              "ipc": 0.4945
+            },
+            "warmup": {
+              "cycles": 4705025,
+              "instret": 2749388,
+              "ipc": 0.5844
+            }
+          }
+        }
+      },
+      "delta": {
+        "weighted_ipc_relative": 0.001007,
+        "phases": {
+          "linux_early": {
+            "ipc_relative": 0.0007579,
+            "cycles_relative": -0.0007573
+          },
+          "mm_init": {
+            "ipc_relative": 8.437e-05,
+            "cycles_relative": -8.437e-05
+          },
+          "kernel_setup": {
+            "ipc_relative": 0.003639,
+            "cycles_relative": -0.003626
+          },
+          "kernel_init": {
+            "ipc_relative": 0.002809,
+            "cycles_relative": -0.002801
+          },
+          "initramfs": {
+            "ipc_relative": 0.0004393,
+            "cycles_relative": -0.0004391
+          },
+          "user_init": {
+            "ipc_relative": 0.002549,
+            "cycles_relative": -0.002546
+          },
+          "shell": {
+            "ipc_relative": -0.001849,
+            "cycles_relative": 0.001853
+          },
+          "warmup": {
+            "ipc_relative": 0.002049,
+            "cycles_relative": -0.002044
+          }
+        }
+      }
+    }
+  ],
+  "quartus": {
+    "measured": "26a3d6beb8502f04ff3a49e456db0a2c94c93cd6",
+    "board": "de2_115",
+    "version": "25.1std.0 Build 1129 10/21/2025 SC Lite Edition",
+    "le": 67490,
+    "regs": 30407,
+    "m9k": 190,
+    "memory_bits": 1526784,
+    "slack_ns": {
+      "slow_1200mv_85c": 0.332,
+      "slow_1200mv_0c": 1.049,
+      "fast_1200mv_0c": 2.859
+    },
+    "fmax_mhz": 26.91,
+    "new_warnings": 0
+  }
+}

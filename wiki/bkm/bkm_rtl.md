@@ -88,8 +88,10 @@ project timing policy, and board policy remain in thin project wrappers.
   functions) for blocks compiled in closures that do not otherwise list its
   main package. Pulling the main package in would add unused-parameter lint
   there; a type-only package never does. Examples: `n2l_boot_types_pkg`
-  beside `n2l_boot_dma_pkg`, `n2l_ps2_pkg`, `n2l_mc_types_pkg`, and the
-  common blocks' `n2a_types_pkg`.
+  beside `n2l_boot_dma_pkg`, `n2l_ps2_pkg`, `n2l_mc_types_pkg`, the
+  common blocks' `n2a_types_pkg`, and nand2doom's `n2d_core_types_pkg`,
+  `n2d_ls_types_pkg` and `n2d_types_pkg` beside `n2d_core_pkg` and
+  `n2d_pkg`.
 
 **Parameter-dependent exception.** Splitting parameter-sized fields out of a
 packaged struct (above) is the preferred form. A whole typedef may stay
@@ -120,11 +122,10 @@ type moves into a package and the module drops the parameter (for example
 D-cache and I-cache geometries.
 
 The style checker's `module-typedef` rule rejects a typedef outside a package
-unless it is listed for that file in the typedef inventory or the
-parameter-dependent exceptions. Typedefs that predate the rule are listed by
-file and name in its typedef inventory, which only shrinks: each project's
-migration issue moves them into the right package, or, when they meet the
-exception above, into the exception list, and deletes the inventory entry
+unless it is listed for that file in the parameter-dependent exceptions. Its
+typedef inventory of pre-rule typedefs is empty: each project's migration
+issue moved them into the right package, splitting parameter-sized fields
+into registers of their own, and the inventory only shrinks
 ([checker spec](../tools/style/SPEC.md)).
 
 ### Registers: blocking next-state plus canonical macros

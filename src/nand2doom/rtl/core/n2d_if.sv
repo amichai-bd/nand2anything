@@ -100,20 +100,6 @@ module n2d_if #(
 );
     import n2d_core_pkg::*;
 
-    typedef struct packed {
-        logic [31:0]               pc;
-        logic                      outstanding;
-        logic                      outstanding_stale;
-        logic [31:0]               outstanding_pc;
-        // The fetch BTB entry seen when the outstanding word was requested
-        logic                      outstanding_fetch_taken;
-        logic                      outstanding_btb_hit;
-        logic [1:0]                outstanding_btb_counter;
-        logic [31:0]               outstanding_target;
-        n2d_core_pkg::t_fetch_slot entry0;
-        n2d_core_pkg::t_fetch_slot entry1;
-    } t_if_regs;
-
     localparam t_if_regs IF_RESET = '{
         pc: 32'h0000_0000,
         outstanding: 1'b0,
