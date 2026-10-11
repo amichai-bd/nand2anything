@@ -270,7 +270,7 @@
   "files": [
    {
     "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
-    "sha256": "d7f9005acea3e0f73a022a4cf149ad18a44acfb7ba509e04b5a889ff63d9430d"
+    "sha256": "499ced623d2ee161a8e46f2eb38193e368e2fda4f2d0b58d8e42e04d09a6dd8e"
    },
    {
     "path": "src/nand2doom/rtl/core/n2d_csr.sv",
@@ -290,7 +290,7 @@
    },
    {
     "path": "src/nand2doom/rtl/core/n2d_if.sv",
-    "sha256": "483c779c35bff141b863aeb8ca929c06f82cc702570eca2295b49fd22efbb561"
+    "sha256": "1b917449fb96c491715924f3c85ab2b097744b906b5eae4674e4599ef9e81119"
    },
    {
     "path": "src/nand2doom/rtl/core/n2d_ma.sv",
@@ -640,7 +640,7 @@
    }
   ]
  },
- "inventory_sha256": "4af596c6b6dc67e46d0fe45d02db75960f4904cc5c4fa594a2707aed0aef283a",
+ "inventory_sha256": "492085bf2086830d287bd67ca462dd7c727da4b7ba658911c180e612421c4d97",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -843,7 +843,7 @@
      "gen_scope": "",
      "id": 3,
      "line": 173,
-     "module": "n2d_if__R8_B100",
+     "module": "n2d_if__R8_B400",
      "name": "u_if",
      "nets": [
       "btb_update",
@@ -882,7 +882,7 @@
      "gen_scope": "g_btb",
      "id": 4,
      "line": 417,
-     "module": "n2a_sdp_ram__D24",
+     "module": "n2a_sdp_ram__D24_DB400",
      "name": "u_table",
      "nets": [
       "clk_i",
@@ -902,7 +902,7 @@
      "gen_scope": "",
      "id": 5,
      "line": 74,
-     "module": "n2a_sdp_ram_enabled__D24_A8",
+     "module": "n2a_sdp_ram_enabled__pi6",
      "name": "u_enabled",
      "nets": [
       "clk_i",
@@ -3701,7 +3701,7 @@
      "tldr": "Shared RV32 integer register file with two read ports and one write port; x0 reads as zero and is never written.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram__D24": {
+    "n2a_sdp_ram__D24_DB400": {
      "category": "common",
      "end_line": 80,
      "instance_count": 1,
@@ -3710,7 +3710,7 @@
      "opaque": false,
      "orig_name": "n2a_sdp_ram",
      "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
-     "specialization": "D24",
+     "specialization": "D24_DB400",
      "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
      "tldr_source": "curated"
     },
@@ -3766,19 +3766,6 @@
      "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram_enabled__D24_A8": {
-     "category": "common",
-     "end_line": 57,
-     "instance_count": 1,
-     "line": 13,
-     "loc": 45,
-     "opaque": false,
-     "orig_name": "n2a_sdp_ram_enabled",
-     "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
-     "specialization": "D24_A8",
-     "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
-     "tldr_source": "curated"
-    },
     "n2a_sdp_ram_enabled__DB200_A9": {
      "category": "common",
      "end_line": 57,
@@ -3828,6 +3815,19 @@
      "orig_name": "n2a_sdp_ram_enabled",
      "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
      "specialization": "pi5",
+     "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
+     "tldr_source": "curated"
+    },
+    "n2a_sdp_ram_enabled__pi6": {
+     "category": "common",
+     "end_line": 57,
+     "instance_count": 1,
+     "line": 13,
+     "loc": 45,
+     "opaque": false,
+     "orig_name": "n2a_sdp_ram_enabled",
+     "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
+     "specialization": "pi6",
      "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
      "tldr_source": "curated"
     },
@@ -4052,7 +4052,7 @@
      "tldr": "16 KiB two-way blocking instruction cache: 512 sets, 13-bit tags, pseudo-LRU victim bit per set; each way is one common single-port RAM of TAG_WIDTH+128 = 141 bits by 512 entries (Quartus maps each to M9K blocks through the Intel backend), with 128-bit line fills and maintenance invalidate.",
      "tldr_source": "curated"
     },
-    "n2d_if__R8_B100": {
+    "n2d_if__R8_B400": {
      "category": "product",
      "end_line": 468,
      "instance_count": 1,
@@ -4061,7 +4061,7 @@
      "opaque": false,
      "orig_name": "n2d_if",
      "source": "src/nand2doom/rtl/core/n2d_if.sv",
-     "specialization": "R8_B100",
+     "specialization": "R8_B400",
      "tldr": "Q100H fetch stage and Q101H two-entry instruction queue: owns the fetch PC, drops stale responses after a flush, and statically predicts JAL, backward branches and stacked returns.",
      "tldr_source": "curated"
     },
@@ -4319,7 +4319,7 @@
      "lines": 205,
      "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
      "role": "design",
-     "sha256": "d7f9005acea3e0f73a022a4cf149ad18a44acfb7ba509e04b5a889ff63d9430d"
+     "sha256": "499ced623d2ee161a8e46f2eb38193e368e2fda4f2d0b58d8e42e04d09a6dd8e"
     },
     {
      "lines": 179,
@@ -4361,7 +4361,7 @@
      "lines": 468,
      "path": "src/nand2doom/rtl/core/n2d_if.sv",
      "role": "design",
-     "sha256": "483c779c35bff141b863aeb8ca929c06f82cc702570eca2295b49fd22efbb561"
+     "sha256": "1b917449fb96c491715924f3c85ab2b097744b906b5eae4674e4599ef9e81119"
     },
     {
      "lines": 88,
@@ -4865,7 +4865,7 @@
      "gen_scope": "",
      "id": 3,
      "line": 173,
-     "module": "n2d_if__R8_B100",
+     "module": "n2d_if__R8_B400",
      "name": "u_if",
      "nets": [
       "btb_update",
@@ -4904,7 +4904,7 @@
      "gen_scope": "g_btb",
      "id": 4,
      "line": 417,
-     "module": "n2a_sdp_ram__D24",
+     "module": "n2a_sdp_ram__D24_DB400",
      "name": "u_table",
      "nets": [
       "clk_i",
@@ -4924,7 +4924,7 @@
      "gen_scope": "",
      "id": 5,
      "line": 74,
-     "module": "n2a_sdp_ram_enabled__D24_A8",
+     "module": "n2a_sdp_ram_enabled__pi6",
      "name": "u_enabled",
      "nets": [
       "clk_i",
@@ -7723,7 +7723,7 @@
      "tldr": "Shared RV32 integer register file with two read ports and one write port; x0 reads as zero and is never written.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram__D24": {
+    "n2a_sdp_ram__D24_DB400": {
      "category": "common",
      "end_line": 80,
      "instance_count": 1,
@@ -7732,7 +7732,7 @@
      "opaque": false,
      "orig_name": "n2a_sdp_ram",
      "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
-     "specialization": "D24",
+     "specialization": "D24_DB400",
      "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
      "tldr_source": "curated"
     },
@@ -7788,19 +7788,6 @@
      "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram_enabled__D24_A8": {
-     "category": "common",
-     "end_line": 57,
-     "instance_count": 1,
-     "line": 13,
-     "loc": 45,
-     "opaque": false,
-     "orig_name": "n2a_sdp_ram_enabled",
-     "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
-     "specialization": "D24_A8",
-     "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
-     "tldr_source": "curated"
-    },
     "n2a_sdp_ram_enabled__DB200_A9": {
      "category": "common",
      "end_line": 57,
@@ -7850,6 +7837,19 @@
      "orig_name": "n2a_sdp_ram_enabled",
      "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
      "specialization": "pi5",
+     "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
+     "tldr_source": "curated"
+    },
+    "n2a_sdp_ram_enabled__pi6": {
+     "category": "common",
+     "end_line": 57,
+     "instance_count": 1,
+     "line": 13,
+     "loc": 45,
+     "opaque": false,
+     "orig_name": "n2a_sdp_ram_enabled",
+     "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
+     "specialization": "pi6",
      "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
      "tldr_source": "curated"
     },
@@ -8074,7 +8074,7 @@
      "tldr": "16 KiB two-way blocking instruction cache: 512 sets, 13-bit tags, pseudo-LRU victim bit per set; each way is one common single-port RAM of TAG_WIDTH+128 = 141 bits by 512 entries (Quartus maps each to M9K blocks through the Intel backend), with 128-bit line fills and maintenance invalidate.",
      "tldr_source": "curated"
     },
-    "n2d_if__R8_B100": {
+    "n2d_if__R8_B400": {
      "category": "product",
      "end_line": 468,
      "instance_count": 1,
@@ -8083,7 +8083,7 @@
      "opaque": false,
      "orig_name": "n2d_if",
      "source": "src/nand2doom/rtl/core/n2d_if.sv",
-     "specialization": "R8_B100",
+     "specialization": "R8_B400",
      "tldr": "Q100H fetch stage and Q101H two-entry instruction queue: owns the fetch PC, drops stale responses after a flush, and statically predicts JAL, backward branches and stacked returns.",
      "tldr_source": "curated"
     },
@@ -8341,7 +8341,7 @@
      "lines": 205,
      "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
      "role": "design",
-     "sha256": "d7f9005acea3e0f73a022a4cf149ad18a44acfb7ba509e04b5a889ff63d9430d"
+     "sha256": "499ced623d2ee161a8e46f2eb38193e368e2fda4f2d0b58d8e42e04d09a6dd8e"
     },
     {
      "lines": 179,
@@ -8383,7 +8383,7 @@
      "lines": 468,
      "path": "src/nand2doom/rtl/core/n2d_if.sv",
      "role": "design",
-     "sha256": "483c779c35bff141b863aeb8ca929c06f82cc702570eca2295b49fd22efbb561"
+     "sha256": "1b917449fb96c491715924f3c85ab2b097744b906b5eae4674e4599ef9e81119"
     },
     {
      "lines": 88,
@@ -8996,7 +8996,7 @@
      "gen_scope": "",
      "id": 7,
      "line": 173,
-     "module": "n2d_if__R8_B100",
+     "module": "n2d_if__R8_B400",
      "name": "u_if",
      "nets": [
       "btb_update",
@@ -9035,7 +9035,7 @@
      "gen_scope": "g_btb",
      "id": 8,
      "line": 417,
-     "module": "n2a_sdp_ram__D24",
+     "module": "n2a_sdp_ram__D24_DB400",
      "name": "u_table",
      "nets": [
       "clk_i",
@@ -9057,7 +9057,7 @@
      "gen_scope": "",
      "id": 9,
      "line": 123,
-     "module": "n2a_sdp_ram_enabled__D24_A8",
+     "module": "n2a_sdp_ram_enabled__pi10",
      "name": "u_enabled",
      "nets": [
       "clk_i",
@@ -9077,7 +9077,7 @@
      "gen_scope": "",
      "id": 10,
      "line": 78,
-     "module": "altsyncram__pi14",
+     "module": "altsyncram__pi15",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -9619,7 +9619,7 @@
      "gen_scope": "",
      "id": 29,
      "line": 78,
-     "module": "altsyncram__pi11",
+     "module": "altsyncram__pi12",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -9684,7 +9684,7 @@
      "gen_scope": "",
      "id": 32,
      "line": 78,
-     "module": "altsyncram__pi11",
+     "module": "altsyncram__pi12",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -9749,7 +9749,7 @@
      "gen_scope": "",
      "id": 35,
      "line": 78,
-     "module": "altsyncram__pi12",
+     "module": "altsyncram__pi13",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -9942,7 +9942,7 @@
      "gen_scope": "",
      "id": 42,
      "line": 78,
-     "module": "altsyncram__pi13",
+     "module": "altsyncram__pi14",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -10047,7 +10047,7 @@
      "gen_scope": "",
      "id": 47,
      "line": 78,
-     "module": "altsyncram__pi13",
+     "module": "altsyncram__pi14",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -10152,7 +10152,7 @@
      "gen_scope": "",
      "id": 52,
      "line": 78,
-     "module": "altsyncram__pi13",
+     "module": "altsyncram__pi14",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -10257,7 +10257,7 @@
      "gen_scope": "",
      "id": 57,
      "line": 78,
-     "module": "altsyncram__pi13",
+     "module": "altsyncram__pi14",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -10795,7 +10795,7 @@
      "gen_scope": "",
      "id": 80,
      "line": 78,
-     "module": "altsyncram__pi15",
+     "module": "altsyncram__pi16",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -10872,7 +10872,7 @@
      "gen_scope": "",
      "id": 83,
      "line": 65,
-     "module": "altsyncram__pi10",
+     "module": "altsyncram__pi11",
      "name": "u_ram",
      "nets": [
       "address_i",
@@ -12228,23 +12228,10 @@
      "tldr": "Opaque vendor boundary: only the stub's parameter and port names were elaborated; the megafunction internals are not part of this diagram.",
      "tldr_source": "opaque-boundary"
     },
-    "altsyncram__pi10": {
-     "category": "vendor-opaque",
-     "end_line": 76,
-     "instance_count": 1,
-     "line": 19,
-     "loc": 58,
-     "opaque": true,
-     "orig_name": "altsyncram",
-     "source": "tools/rtl_diagram/stubs/altsyncram_opaque.sv",
-     "specialization": "pi10",
-     "tldr": "Opaque vendor boundary: only the stub's parameter and port names were elaborated; the megafunction internals are not part of this diagram.",
-     "tldr_source": "opaque-boundary"
-    },
     "altsyncram__pi11": {
      "category": "vendor-opaque",
      "end_line": 76,
-     "instance_count": 2,
+     "instance_count": 1,
      "line": 19,
      "loc": 58,
      "opaque": true,
@@ -12257,7 +12244,7 @@
     "altsyncram__pi12": {
      "category": "vendor-opaque",
      "end_line": 76,
-     "instance_count": 1,
+     "instance_count": 2,
      "line": 19,
      "loc": 58,
      "opaque": true,
@@ -12270,7 +12257,7 @@
     "altsyncram__pi13": {
      "category": "vendor-opaque",
      "end_line": 76,
-     "instance_count": 4,
+     "instance_count": 1,
      "line": 19,
      "loc": 58,
      "opaque": true,
@@ -12283,7 +12270,7 @@
     "altsyncram__pi14": {
      "category": "vendor-opaque",
      "end_line": 76,
-     "instance_count": 1,
+     "instance_count": 4,
      "line": 19,
      "loc": 58,
      "opaque": true,
@@ -12303,6 +12290,19 @@
      "orig_name": "altsyncram",
      "source": "tools/rtl_diagram/stubs/altsyncram_opaque.sv",
      "specialization": "pi15",
+     "tldr": "Opaque vendor boundary: only the stub's parameter and port names were elaborated; the megafunction internals are not part of this diagram.",
+     "tldr_source": "opaque-boundary"
+    },
+    "altsyncram__pi16": {
+     "category": "vendor-opaque",
+     "end_line": 76,
+     "instance_count": 1,
+     "line": 19,
+     "loc": 58,
+     "opaque": true,
+     "orig_name": "altsyncram",
+     "source": "tools/rtl_diagram/stubs/altsyncram_opaque.sv",
+     "specialization": "pi16",
      "tldr": "Opaque vendor boundary: only the stub's parameter and port names were elaborated; the megafunction internals are not part of this diagram.",
      "tldr_source": "opaque-boundary"
     },
@@ -12449,7 +12449,7 @@
      "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram__D24": {
+    "n2a_sdp_ram__D24_DB400": {
      "category": "common",
      "end_line": 129,
      "instance_count": 1,
@@ -12458,7 +12458,7 @@
      "opaque": false,
      "orig_name": "n2a_sdp_ram",
      "source": "src/common/rtl/n2a_sdp_ram_intel.sv",
-     "specialization": "D24",
+     "specialization": "D24_DB400",
      "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
      "tldr_source": "curated"
     },
@@ -12501,19 +12501,6 @@
      "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram_enabled__D24_A8": {
-     "category": "common",
-     "end_line": 102,
-     "instance_count": 1,
-     "line": 18,
-     "loc": 85,
-     "opaque": false,
-     "orig_name": "n2a_sdp_ram_enabled",
-     "source": "src/common/rtl/n2a_sdp_ram_intel.sv",
-     "specialization": "D24_A8",
-     "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
-     "tldr_source": "curated"
-    },
     "n2a_sdp_ram_enabled__DB200_A9": {
      "category": "common",
      "end_line": 102,
@@ -12524,6 +12511,19 @@
      "orig_name": "n2a_sdp_ram_enabled",
      "source": "src/common/rtl/n2a_sdp_ram_intel.sv",
      "specialization": "DB200_A9",
+     "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
+     "tldr_source": "curated"
+    },
+    "n2a_sdp_ram_enabled__pi10": {
+     "category": "common",
+     "end_line": 102,
+     "instance_count": 1,
+     "line": 18,
+     "loc": 85,
+     "opaque": false,
+     "orig_name": "n2a_sdp_ram_enabled",
+     "source": "src/common/rtl/n2a_sdp_ram_intel.sv",
+     "specialization": "pi10",
      "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
      "tldr_source": "curated"
     },
@@ -12813,7 +12813,7 @@
      "tldr": "16 KiB two-way blocking instruction cache: 512 sets, 13-bit tags, pseudo-LRU victim bit per set; each way is one common single-port RAM of TAG_WIDTH+128 = 141 bits by 512 entries (Quartus maps each to M9K blocks through the Intel backend), with 128-bit line fills and maintenance invalidate.",
      "tldr_source": "curated"
     },
-    "n2d_if__R8_B100": {
+    "n2d_if__R8_B400": {
      "category": "product",
      "end_line": 468,
      "instance_count": 1,
@@ -12822,7 +12822,7 @@
      "opaque": false,
      "orig_name": "n2d_if",
      "source": "src/nand2doom/rtl/core/n2d_if.sv",
-     "specialization": "R8_B100",
+     "specialization": "R8_B400",
      "tldr": "Q100H fetch stage and Q101H two-entry instruction queue: owns the fetch PC, drops stale responses after a flush, and statically predicts JAL, backward branches and stacked returns.",
      "tldr_source": "curated"
     },
@@ -13134,7 +13134,7 @@
      "lines": 205,
      "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
      "role": "design",
-     "sha256": "d7f9005acea3e0f73a022a4cf149ad18a44acfb7ba509e04b5a889ff63d9430d"
+     "sha256": "499ced623d2ee161a8e46f2eb38193e368e2fda4f2d0b58d8e42e04d09a6dd8e"
     },
     {
      "lines": 179,
@@ -13176,7 +13176,7 @@
      "lines": 468,
      "path": "src/nand2doom/rtl/core/n2d_if.sv",
      "role": "design",
-     "sha256": "483c779c35bff141b863aeb8ca929c06f82cc702570eca2295b49fd22efbb561"
+     "sha256": "1b917449fb96c491715924f3c85ab2b097744b906b5eae4674e4599ef9e81119"
     },
     {
      "lines": 88,
@@ -13786,7 +13786,7 @@
      "gen_scope": "",
      "id": 4,
      "line": 173,
-     "module": "n2d_if__R8_B100",
+     "module": "n2d_if__R8_B400",
      "name": "u_if",
      "nets": [
       "btb_update",
@@ -13825,7 +13825,7 @@
      "gen_scope": "g_btb",
      "id": 5,
      "line": 417,
-     "module": "n2a_sdp_ram__D24",
+     "module": "n2a_sdp_ram__D24_DB400",
      "name": "u_table",
      "nets": [
       "clk_i",
@@ -13845,7 +13845,7 @@
      "gen_scope": "",
      "id": 6,
      "line": 74,
-     "module": "n2a_sdp_ram_enabled__D24_A8",
+     "module": "n2a_sdp_ram_enabled__pi6",
      "name": "u_enabled",
      "nets": [
       "clk_i",
@@ -16795,7 +16795,7 @@
      "tldr": "Shared RV32 integer register file with two read ports and one write port; x0 reads as zero and is never written.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram__D24": {
+    "n2a_sdp_ram__D24_DB400": {
      "category": "common",
      "end_line": 80,
      "instance_count": 1,
@@ -16804,7 +16804,7 @@
      "opaque": false,
      "orig_name": "n2a_sdp_ram",
      "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
-     "specialization": "D24",
+     "specialization": "D24_DB400",
      "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
      "tldr_source": "curated"
     },
@@ -16860,19 +16860,6 @@
      "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram_enabled__D24_A8": {
-     "category": "common",
-     "end_line": 57,
-     "instance_count": 1,
-     "line": 13,
-     "loc": 45,
-     "opaque": false,
-     "orig_name": "n2a_sdp_ram_enabled",
-     "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
-     "specialization": "D24_A8",
-     "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
-     "tldr_source": "curated"
-    },
     "n2a_sdp_ram_enabled__DB200_A9": {
      "category": "common",
      "end_line": 57,
@@ -16922,6 +16909,19 @@
      "orig_name": "n2a_sdp_ram_enabled",
      "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
      "specialization": "pi5",
+     "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
+     "tldr_source": "curated"
+    },
+    "n2a_sdp_ram_enabled__pi6": {
+     "category": "common",
+     "end_line": 57,
+     "instance_count": 1,
+     "line": 13,
+     "loc": 45,
+     "opaque": false,
+     "orig_name": "n2a_sdp_ram_enabled",
+     "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
+     "specialization": "pi6",
      "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
      "tldr_source": "curated"
     },
@@ -17146,7 +17146,7 @@
      "tldr": "16 KiB two-way blocking instruction cache: 512 sets, 13-bit tags, pseudo-LRU victim bit per set; each way is one common single-port RAM of TAG_WIDTH+128 = 141 bits by 512 entries (Quartus maps each to M9K blocks through the Intel backend), with 128-bit line fills and maintenance invalidate.",
      "tldr_source": "curated"
     },
-    "n2d_if__R8_B100": {
+    "n2d_if__R8_B400": {
      "category": "product",
      "end_line": 468,
      "instance_count": 1,
@@ -17155,7 +17155,7 @@
      "opaque": false,
      "orig_name": "n2d_if",
      "source": "src/nand2doom/rtl/core/n2d_if.sv",
-     "specialization": "R8_B100",
+     "specialization": "R8_B400",
      "tldr": "Q100H fetch stage and Q101H two-entry instruction queue: owns the fetch PC, drops stale responses after a flush, and statically predicts JAL, backward branches and stacked returns.",
      "tldr_source": "curated"
     },
@@ -17465,7 +17465,7 @@
      "lines": 205,
      "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
      "role": "design",
-     "sha256": "d7f9005acea3e0f73a022a4cf149ad18a44acfb7ba509e04b5a889ff63d9430d"
+     "sha256": "499ced623d2ee161a8e46f2eb38193e368e2fda4f2d0b58d8e42e04d09a6dd8e"
     },
     {
      "lines": 179,
@@ -17507,7 +17507,7 @@
      "lines": 468,
      "path": "src/nand2doom/rtl/core/n2d_if.sv",
      "role": "design",
-     "sha256": "483c779c35bff141b863aeb8ca929c06f82cc702570eca2295b49fd22efbb561"
+     "sha256": "1b917449fb96c491715924f3c85ab2b097744b906b5eae4674e4599ef9e81119"
     },
     {
      "lines": 88,
@@ -17957,7 +17957,7 @@
      "gen_scope": "",
      "id": 2,
      "line": 173,
-     "module": "n2d_if__R8_B100",
+     "module": "n2d_if__R8_B400",
      "name": "u_if",
      "nets": [
       "btb_update",
@@ -17996,7 +17996,7 @@
      "gen_scope": "g_btb",
      "id": 3,
      "line": 417,
-     "module": "n2a_sdp_ram__D24",
+     "module": "n2a_sdp_ram__D24_DB400",
      "name": "u_table",
      "nets": [
       "clk_i",
@@ -18016,7 +18016,7 @@
      "gen_scope": "",
      "id": 4,
      "line": 74,
-     "module": "n2a_sdp_ram_enabled__D24_A8",
+     "module": "n2a_sdp_ram_enabled__pi3",
      "name": "u_enabled",
      "nets": [
       "clk_i",
@@ -19053,7 +19053,7 @@
      "tldr": "Shared RV32 integer register file with two read ports and one write port; x0 reads as zero and is never written.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram__D24": {
+    "n2a_sdp_ram__D24_DB400": {
      "category": "common",
      "end_line": 80,
      "instance_count": 1,
@@ -19062,7 +19062,7 @@
      "opaque": false,
      "orig_name": "n2a_sdp_ram",
      "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
-     "specialization": "D24",
+     "specialization": "D24_DB400",
      "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
      "tldr_source": "curated"
     },
@@ -19092,19 +19092,6 @@
      "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram_enabled__D24_A8": {
-     "category": "common",
-     "end_line": 57,
-     "instance_count": 1,
-     "line": 13,
-     "loc": 45,
-     "opaque": false,
-     "orig_name": "n2a_sdp_ram_enabled",
-     "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
-     "specialization": "D24_A8",
-     "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
-     "tldr_source": "curated"
-    },
     "n2a_sdp_ram_enabled__pi1": {
      "category": "common",
      "end_line": 57,
@@ -19128,6 +19115,19 @@
      "orig_name": "n2a_sdp_ram_enabled",
      "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
      "specialization": "pi2",
+     "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
+     "tldr_source": "curated"
+    },
+    "n2a_sdp_ram_enabled__pi3": {
+     "category": "common",
+     "end_line": 57,
+     "instance_count": 1,
+     "line": 13,
+     "loc": 45,
+     "opaque": false,
+     "orig_name": "n2a_sdp_ram_enabled",
+     "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
+     "specialization": "pi3",
      "tldr": "Common same-clock simple-dual-port RAM with a read enable: an enabled edge returns the pre-edge word; when disabled the read data holds. Portable and Intel backends share the name.",
      "tldr_source": "curated"
     },
@@ -19235,7 +19235,7 @@
      "tldr": "16 KiB two-way blocking instruction cache: 512 sets, 13-bit tags, pseudo-LRU victim bit per set; each way is one common single-port RAM of TAG_WIDTH+128 = 141 bits by 512 entries (Quartus maps each to M9K blocks through the Intel backend), with 128-bit line fills and maintenance invalidate.",
      "tldr_source": "curated"
     },
-    "n2d_if__R8_B100": {
+    "n2d_if__R8_B400": {
      "category": "product",
      "end_line": 468,
      "instance_count": 1,
@@ -19244,7 +19244,7 @@
      "opaque": false,
      "orig_name": "n2d_if",
      "source": "src/nand2doom/rtl/core/n2d_if.sv",
-     "specialization": "R8_B100",
+     "specialization": "R8_B400",
      "tldr": "Q100H fetch stage and Q101H two-entry instruction queue: owns the fetch PC, drops stale responses after a flush, and statically predicts JAL, backward branches and stacked returns.",
      "tldr_source": "curated"
     },
@@ -19365,7 +19365,7 @@
      "lines": 205,
      "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
      "role": "design",
-     "sha256": "d7f9005acea3e0f73a022a4cf149ad18a44acfb7ba509e04b5a889ff63d9430d"
+     "sha256": "499ced623d2ee161a8e46f2eb38193e368e2fda4f2d0b58d8e42e04d09a6dd8e"
     },
     {
      "lines": 179,
@@ -19407,7 +19407,7 @@
      "lines": 468,
      "path": "src/nand2doom/rtl/core/n2d_if.sv",
      "role": "design",
-     "sha256": "483c779c35bff141b863aeb8ca929c06f82cc702570eca2295b49fd22efbb561"
+     "sha256": "1b917449fb96c491715924f3c85ab2b097744b906b5eae4674e4599ef9e81119"
     },
     {
      "lines": 88,
@@ -20181,7 +20181,7 @@
   "wiki_dir": "wiki/src/nand2doom/rtl-diagram"
  },
  "render_identity_sha256": "b4721a40be5f7c75d36112f9593f413f13e268ea7c7f7786ed0bcd817314ec9e",
- "repository_head": "1aca7ea6bc45761fa3dbfef973b04971f2de7b0b",
+ "repository_head": "672fa077450226111112fdd2b2490dfc0a449832",
  "rtl_roots": [
   "src/nand2doom/rtl"
  ],

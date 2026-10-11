@@ -6,8 +6,9 @@ Builds one small JSON record per pull request from #221 run summaries
 committed history: the JSON
 Schema, the tier and commit identities, the file name, one record per PR and
 per measured commit, and the size bound. A record names its measured source:
-the last commit of the PR without the record; only performance-history files
-may change after it (`measured_source_problems`). Values are copied from the
+the actual clean source commit. Legacy records permit only history changes
+after it; new version 3 records reconstruct an unchanged audited measurement
+closure (`measured_source_problems`). Values are copied from the
 summaries; the only arithmetic is the base-to-head relative difference and
 rounding.
 """
@@ -21,6 +22,7 @@ from pathlib import Path
 import jsonschema
 
 from src.nand2linux.tools import n2l_perf_report as report
+from src.nand2linux.tools import n2l_perf_identity as qualification
 
 ROOT = Path(__file__).resolve().parents[3]
 HISTORY = ROOT / 'wiki/perf-history/n2l'
@@ -28,6 +30,7 @@ RECORDS = HISTORY / 'records'
 SCHEMA = HISTORY / 'schema/record.schema.json'
 SCHEMA_VERSION = 2
 MAX_BYTES = 10_000
+QUALIFIED_MAX_BYTES = 14_000
 NAME = re.compile(r'^(\d{4}-\d{2}-\d{2})-pr(\d{4})\.json$')
 REPO_URL = 'https://github.com/amichai-bd/nand2anything/pull/'
 HISTORY_PREFIX = 'wiki/perf-history/'
@@ -60,6 +63,8 @@ def run_identity(summary, host):
     out['host'] = host
     out['wall_seconds'] = summary.get('run', {}).get('host_wall_seconds')
     out['passed'] = summary.get('run', {}).get('passed')
+    if 'measurement' in ident:
+        out['measurement'] = ident['measurement']
     return out
 
 
@@ -167,7 +172,7 @@ def board_section(measured, *, sof_sha256=None, load_s=None, boot_s=None, donut_
 def with_hardware(record, *, quartus=None, board=None):
     """Return the record upgraded to the current version with these sections
     added or replaced (a performance-history-only change)."""
-    record = dict(record, schema_version=SCHEMA_VERSION)
+    record = dict(record, schema_version=max(2, record.get('schema_version', 1)))
     if quartus is not None:
         record['quartus'] = quartus
     if board is not None:
@@ -183,6 +188,8 @@ def build_record(*, pr, title, tldr, date, tiers, host, merge=None, provenance='
     be clean and agree on one head commit; the bases on one base commit. A
     record without tiers carries quartus and/or board, and its measured
     commit is theirs."""
+    if any(run and run.get('identity', {}).get('partial_tier') for pair in tiers for run in pair):
+        raise ValueError('partial diagnostic tiers cannot become performance records')
     entries = [tier_entry(h, b, host) for h, b in tiers]
     if [e['tier'] for e in entries] not in ([], ['fast'], ['fast', 'standard']):
         raise ValueError('a record holds one Fast run, optionally followed by one Standard run')
@@ -204,7 +211,11 @@ def build_record(*, pr, title, tldr, date, tiers, host, merge=None, provenance='
                 raise ValueError(f'{e["tier"]} {side} run is from a dirty tree')
             if e[side] and not e[side]['identity'].get('passed'):
                 raise ValueError(f'{e["tier"]} {side} run did not pass')
-    record = {'schema_version': SCHEMA_VERSION, 'project': 'n2l', 'provenance': provenance,
+    qualified = ['measurement' in e['head']['identity'] for e in entries]
+    if any(qualified) and not all(qualified):
+        raise ValueError('cannot mix qualified and legacy head measurements')
+    version = 3 if all(qualified) else SCHEMA_VERSION
+    record = {'schema_version': version, 'project': 'n2l', 'provenance': provenance,
               'pr': {'number': pr, 'title': title, 'url': f'{REPO_URL}{pr}'},
               'commits': {'measured': heads.pop(), 'base': bases.pop() if bases else None, 'merge': merge},
               'date': date, 'perf_tldr': tldr, 'tiers': entries}
@@ -213,6 +224,10 @@ def build_record(*, pr, title, tldr, date, tiers, host, merge=None, provenance='
 
 def record_name(record):
     return f'{record["date"]}-pr{record["pr"]["number"]:04d}.json'
+
+
+def max_record_bytes(record):
+    return QUALIFIED_MAX_BYTES if record.get('schema_version') == 3 else MAX_BYTES
 
 
 def dumps(record):
@@ -229,6 +244,9 @@ def schema_errors(record, schema=None):
 def record_problems(record):
     """Identity rules the schema cannot express."""
     problems = []
+    version = record.get('schema_version')
+    if type(version) is not int or version not in (1, 2, 3):
+        return ['unknown performance record version']
     tiers = [t.get('tier') for t in record.get('tiers', [])]
     commits = record.get('commits', {})
     if tiers == [] and record.get('schema_version', 1) >= 2:
@@ -240,6 +258,10 @@ def record_problems(record):
     for entry in record.get('tiers', []):
         head, base = entry.get('head') or {}, entry.get('base')
         ident = head.get('identity', {})
+        if version == 3:
+            problems += qualified_identity_problems(ident)
+        elif 'measurement' in ident:
+            problems.append('legacy records cannot opt in to qualified reuse')
         if ident.get('git_sha') != commits.get('measured'):
             problems.append(f"{entry.get('tier')}: run commit {ident.get('git_sha')} is not the measured commit")
         if ident.get('tier') != entry.get('tier'):
@@ -248,6 +270,12 @@ def record_problems(record):
             problems.append(f"{entry.get('tier')}: a base run and its delta come together")
         if base is not None:
             bident = base.get('identity', {})
+            if version == 3:
+                problems += qualified_identity_problems(bident)
+                if (ident.get('measurement', {}).get('work_sha256') != bident.get('measurement', {}).get('work_sha256')
+                        or ident.get('measurement', {}).get('inputs_sha256') != bident.get('measurement', {}).get('inputs_sha256')
+                        or ident.get('measurement', {}).get('tools_sha256') != bident.get('measurement', {}).get('tools_sha256')):
+                    problems.append('qualified base and head work/inputs/tools differ')
             if bident.get('git_sha') != commits.get('base'):
                 problems.append(f"{entry.get('tier')}: base run commit is not commits.base")
             for key in ('image', 'workload_sha256', 'phase_table', 'profile', 'tier'):
@@ -262,12 +290,65 @@ def _git(*args, cwd=ROOT):
     return subprocess.run(['git', *args], cwd=cwd, capture_output=True, text=True)
 
 
+def qualified_identity_problems(ident):
+    receipt = ident.get('measurement')
+    if not isinstance(receipt, dict) or receipt.get('schema') != qualification.SCHEMA:
+        return ['missing or unsupported measurement receipt']
+    expected = {'schema', 'target', 'source_sha256', 'tools_sha256', 'binary_sha256',
+                'inputs_sha256', 'windows_sha256', 'work_sha256', 'verified_unchanged'}
+    if set(receipt) != expected or receipt.get('verified_unchanged') is not True:
+        return ['incomplete or unverified measurement receipt']
+    if any(not isinstance(receipt[k], str) or not re.fullmatch('[0-9a-f]{64}', receipt[k])
+           for k in expected if k.endswith('_sha256')):
+        return ['invalid measurement digest']
+    try:
+        if qualification.record_work_digest(ident) != receipt['work_sha256']:
+            return ['measured-work identity digest mismatch']
+    except (KeyError, TypeError, ValueError):
+        return ['malformed measured-work identity']
+    return []
+
+
 def measured_source_problems(record, head='HEAD', cwd=ROOT):
-    """The measured commit is an ancestor of `head` and every later change
-    is a performance-history file (the record itself)."""
+    """Legacy history-only ancestry, or v3 independently reconstructed closure."""
+    version = record.get('schema_version')
+    if type(version) is not int or version not in (1, 2, 3):
+        return ['unknown performance record version']
     measured = record.get('commits', {}).get('measured')
     if _git('merge-base', '--is-ancestor', str(measured), head, cwd=cwd).returncode != 0:
         return [f'measured commit {measured} is not an ancestor of {head}']
+    if version == 3:
+        problems = record_problems(record)
+        if not record.get('tiers'):
+            problems.append('qualified source reuse requires tier evidence')
+        if problems:
+            return problems
+        for entry in record['tiers']:
+            ident = entry['head']['identity']
+            try:
+                before = qualification.source_identity(ident['profile'], revision=measured, root=cwd)
+                after = qualification.source_identity(ident['profile'], revision=head, root=cwd)
+            except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+                problems.append(f'cannot reconstruct measured closure: {error}')
+                continue
+            receipt = ident['measurement']
+            if before['target'] != receipt['target'] or before['sha256'] != receipt['source_sha256']:
+                problems.append('receipt does not match the independently reconstructed measured source')
+            base = entry.get('base')
+            if base is not None:
+                try:
+                    base_source = qualification.source_identity(base['identity']['profile'], revision=record['commits']['base'], root=cwd)
+                    base_receipt = base['identity']['measurement']
+                    if (base_receipt['source_sha256'] != base_source['sha256']
+                            or base_receipt['target'] != base_source['target']):
+                        problems.append('base receipt does not match independently reconstructed base source')
+                except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+                    problems.append(f'cannot reconstruct base closure: {error}')
+            if before != after:
+                changed = sorted(p for p in before['files'].keys() | after['files'].keys()
+                                 if before['files'].get(p) != after['files'].get(p))
+                problems.append('measurement closure changed: ' + ', '.join(changed))
+        return problems
     changed = _git('diff', '--name-only', str(measured), head, cwd=cwd)
     if changed.returncode != 0:
         return [f'cannot diff {measured}..{head}: {changed.stderr.strip()}']
@@ -306,13 +387,17 @@ def validate_history(directory=RECORDS, schema=None):
         if not match:
             problems.append(f'{path.name}: name is not <YYYY-MM-DD>-pr<NNNN>.json')
             continue
-        if path.stat().st_size > MAX_BYTES:
-            problems.append(f'{path.name}: {path.stat().st_size} bytes exceeds {MAX_BYTES}')
+        if path.stat().st_size > QUALIFIED_MAX_BYTES:
+            problems.append(f'{path.name}: {path.stat().st_size} bytes exceeds {QUALIFIED_MAX_BYTES}')
+            continue
         try:
             record = json.loads(path.read_text())
         except json.JSONDecodeError as error:
             problems.append(f'{path.name}: not JSON ({error})')
             continue
+        limit = max_record_bytes(record) if isinstance(record, dict) else MAX_BYTES
+        if path.stat().st_size > limit:
+            problems.append(f'{path.name}: {path.stat().st_size} bytes exceeds {limit}')
         problems += [f'{path.name}: {e}' for e in schema_errors(record, schema)]
         if not isinstance(record, dict) or not isinstance(record.get('pr'), dict):
             continue

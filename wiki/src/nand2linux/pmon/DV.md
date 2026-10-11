@@ -186,3 +186,50 @@ refused. SDK and image recovery require their verified retained artifacts.
 The result records build source/ELF/SDK hashes, upload checks, restore and policy
 evidence, displayed IPC, cycles, wall time and peak RSS. These are simulation
 results, not a physical-board or whole-image requalification claim.
+
+### Source-qualified runtime-capture integration
+
+The current performance build qualification explicitly admits both counter
+entrypoints and their selected DV modules through its authoritative runtime
+closure. An arbitrary script below `workdir/` is not a qualified caller: do
+not hide its `__main__`, retrofit a stamp, or validate only a different CLI in
+a subprocess. A changed closure requires a fresh normal build qualification.
+
+A successful full Donut checker exports `capture241-manifest.json`, binding
+the accepted result, exact ELF identities and authentic memory/state/console
+capture. Failed or incomplete runs do not export an accepted runtime manifest.
+`n2l_counter_integration.py` consumes that manifest with an explicit expected
+SHA256, requires both original stages to have passed at clean source, verifies
+all capture/input hashes and exact current ELF-source identity, and invokes
+the unchanged current `check_build` guard. It is a separate source-bound
+integration check, never a relabelled full-upload result or calibration window.
+It writes a new restore stub through the existing architectural restore API;
+it does not edit captured memory/state or a qualified calibration index.
+
+```sh
+python3 src/nand2linux/tools/n2l_counter_integration.py \
+  --accepted-run <completed-full-run> \
+  --capture-manifest <completed-full-run>/capture241-manifest.json \
+  --manifest-sha256 <verified-manifest-SHA256> --build-dir <current-qualified-model> \
+  --out workdir/counter-integration --seed 212
+```
+
+Capture241 precedes the full run's final policy readback and terminal-mode
+restoration. The saved shell variable `n2l_tty` still owns the original mode;
+the restored terminal is canonical/no-echo/IXOFF. The integration checker
+preserves that variable, checks all three named policy values and both guest
+ELF hashes, reruns the six-CSR probe and three root Donut frames (one initial
+N/A and two positive numeric observations), then the dropped-UID probe and two
+N/A frames. It repeats both guest hashes, all policy values and the raw-CSR
+denials, restores the original saved TTY mode with `stty -g` readback, and
+captures final masks. Existing restore continuity, public UART pacing/error
+checks and finite flow-control waits remain required. All input/source/model
+identities are rechecked after the run, and drift is a failed receipt.
+
+The fixed default and maximum bounds are 120M modeled cycles and 7,200 wall
+seconds; positive smaller overrides are supported and recorded. No upload is
+repeated. This budget reserves about twice the observed 60.1M-cycle original
+post-upload region for the five frames and added file/TTY checks; it is a
+safety bound, not claimed new-source performance. Native admission tests reject
+failed/dirty/incomplete proof, changed files or source, altered masks/policy,
+capture provenance mismatch and unexpected filenames.

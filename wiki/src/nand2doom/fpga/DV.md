@@ -91,7 +91,9 @@ raw order and multiplicity while reporting the exact category/code counts.
 AN447 negatives change a child pin, pad, standard, source and severity,
 remove or duplicate children, detach them from their summary, and change or
 duplicate the headline. Both exact 20-pin Cyclone IV and 21-pin MAX 10 sets
-(including the Schmitt-trigger reset) must pass. Generated-discovery fixtures
+(including the Schmitt-trigger reset) must pass; the reset standard also
+passes in mixed case and with extra spacing, while another standard on
+`RESET_N` fails. Generated-discovery fixtures
 exercise all four supported families, absent discovery, duplicate files,
 family limits, unknown/missing files, wrong Source Files Read provenance,
 and a mismatched primitive or SUBDESIGN. Elaboration fixtures prove that

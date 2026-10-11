@@ -334,6 +334,21 @@ class QuartusTests(unittest.TestCase):
                 reset = next(row for row in result if row["pin"] == "RESET_N")
                 self.assertEqual((reset["pad"], reset["io_standard"]), ("B8", "3.3 V SCHMITT TRIGGER"))
 
+    def test_electrical_advisory_standard_ignores_report_case_and_spacing(self):
+        config = quartus.load_config(ROOT, "src/nand2doom/cfg/n2d_quartus.json", "de10_lite")
+        _, original = warning_fixture(config)
+        reported = "standard 3.3 V SCHMITT TRIGGER at"
+        self.assertIn(reported, original)
+        # Quartus 25.1std.0 prints the configured standard in mixed case.
+        for spelling in ("3.3 V Schmitt Trigger", "3.3  V  schmitt\ttrigger"):
+            with self.subTest(spelling=spelling):
+                text = original.replace(reported, f"standard {spelling} at")
+                reset = next(row for row in quartus.electrical_warnings(text, config) if row["pin"] == "RESET_N")
+                self.assertEqual(reset["io_standard"], "3.3 V SCHMITT TRIGGER")
+        for wrong in ("3.3-V LVTTL", "3.3 V Schmitt", "2.5 V Schmitt Trigger"):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(RuntimeError, 'electrical'):
+                quartus.electrical_warnings(original.replace(reported, f"standard {wrong} at"), config)
+
     def test_full_gate_keeps_raw_order_and_detects_cross_log_duplicates(self):
         reports = self.reports()
         warnings, _ = warning_fixture(self.config)
@@ -511,7 +526,7 @@ class QuartusTests(unittest.TestCase):
                         4 if "u_dcache" in prefix else r["count"])
         expected = [de2_115_ram(r) for r in self.config["ram_requirements"]]
         self.assertEqual(config["ram_requirements"], expected)
-        self.assertEqual(sum(r["count"] * r["m9ks_each"] for r in expected), 315)
+        self.assertEqual(sum(r["count"] * r["m9ks_each"] for r in expected), 318)
         simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de2_115"]["sources"]
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
@@ -889,11 +904,11 @@ class QuartusTests(unittest.TestCase):
         reports = self.reports()
         report = (reports / f'{self.config["project"]}.fit.rpt').read_text()
         result = quartus.fitted_resources(report, self.config)
-        self.assertEqual(result["M9Ks"]["remaining"], 13)
+        self.assertEqual(result["M9Ks"]["remaining"], 10)
         self.assertEqual(len(result["ram_summary"]), 16)
         for bad in (report.replace("g_framebuffer[3].u_scan_ram", "missing_bank"),
                     report.replace("Total PLLs ; 1 / 4", "Total PLLs ; 0 / 4"),
-                    report.replace("169 / 182", "183 / 182"),
+                    report.replace("172 / 182", "183 / 182"),
                     report.replace("; 16384 ; 8 ;", "; 8192 ; 8 ;")):
             with self.assertRaises(RuntimeError):
                 quartus.fitted_resources(bad, self.config)
@@ -935,7 +950,7 @@ class QuartusTests(unittest.TestCase):
                 with self.subTest(name=name, row=bad_row), self.assertRaisesRegex(RuntimeError, "RAM timing/mode"):
                     quartus.fitted_resources(original.replace(row, bad_row), self.config)
             cells = row.split(";")
-            cells[7] = " 257 "  # Wrong even for the 256-deep BTB; also reject unused single-port B.
+            cells[7] = " 257 "  # A depth no requirement uses; also reject unused single-port B.
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "RAM geometry"):
                 quartus.fitted_resources(original.replace(row, ";".join(cells)), self.config)
 

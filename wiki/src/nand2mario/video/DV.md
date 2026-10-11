@@ -186,3 +186,10 @@ stretch by window and objects, the DMG WX 0 and WX 166 hardware glitches
 (the clipped and single-pixel windows are the contract) and OAM DMA
 overlapping the scan are not covered; the [display tier](../display/DV.md)
 owns the VGA bridge checks and the board is a later tier.
+
+Mooneye `ppu/` ROMs that still fail are the known gaps of this block:
+`intr_2_mode0_timing_sprites` (object fetch penalty in mode 3),
+`lcdon_timing-GS` and `lcdon_write_timing-GS` (first line after LCD on) and
+`stat_lyc_onoff` (LY=LYC on the delayed LY, line-153 quirk). They are pinned as
+`known_failures` and every other `ppu/` ROM is pinned as passing; see the
+[conformance DV](../conformance/DV.md#pinned-passing-set-and-known-failures).

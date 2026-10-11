@@ -171,7 +171,6 @@ class Driver:
 
 async def campaign(dut, shift_ps, expect_match):
     clock_hz = int(os.environ['DV_CLOCK_HZ'])
-    assert int(os.environ['DV_MAX_CYCLES']) == MAX_CYCLES
     driver = Driver(dut, clock_hz, shift_ps)
     await driver.reset(clock_hz)
     value = pattern(17)
@@ -210,17 +209,10 @@ async def campaign(dut, shift_ps, expect_match):
                   get_sim_time('ns'))
 
 
-@cocotb.test(timeout_time=4, timeout_unit='ms')
-async def pll_phase_capture(dut):
-    """The board's own PLL phase at this clock; the capture must match."""
-    clock_hz = int(os.environ['DV_CLOCK_HZ'])
-    assert clock_hz == 25_000_000
-    await campaign(dut, 20_000, True)
-
-
-@cocotb.test(timeout_time=4, timeout_unit='ms')
-async def in_phase_device_clock_misses_cl2(dut):
-    """A device clock in phase with the controller (a whole-period shift, the
-    #161 DE2-115 PLL at 25 MHz) makes CL-1 capture a released bus."""
+@cocotb.test(timeout_time=8, timeout_unit='ms')
+async def phase_capture_contract(dut):
+    """Positive physical-phase capture and independent wrong-phase control."""
     assert int(os.environ['DV_CLOCK_HZ']) == 25_000_000
+    assert int(os.environ['DV_MAX_CYCLES']) == 2 * MAX_CYCLES
+    await campaign(dut, 20_000, True)
     await campaign(dut, 0, False)

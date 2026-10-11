@@ -166,14 +166,15 @@ and every other warning matched by a reviewed pattern below.
 ### Timing risk
 
 The worst system-clock setup path is existing PPU logic, not board logic:
-`n2m_ppu_timing`'s dot counter through `n2m_ppu_mix` to its registered
-pixel shade in one 40 ns cycle. On the first SDRAM board fit it met with
-0.213 ns of slack at Slow 1200 mV 85 C (restricted Fmax 25.13 MHz), so any
-growth of that path can break 25 MHz closure. The frame-snapshot fit (same
-path, unchanged logic, different placement) met with 0.883 ns (25.56 MHz);
-the margin moves with placement, not only with the path's logic. The board does not change
-the PPU; the margin is tracked in
-[issue #332](https://github.com/amichai-bd/nand2anything/issues/332).
+`n2m_ppu_timing`'s dot position (`dot_q`, or its fine-scroll counter
+`fine_q`) through `n2m_ppu_mix` to its registered pixel shade in one 40 ns
+cycle. Its Slow 1200 mV 85 C margin has stayed below 1 ns in every fit:
+0.213 ns (25.13 MHz) on the first SDRAM board fit, 0.883 ns (25.56 MHz) on
+the frame-snapshot fit with unchanged logic and different placement, and
+0.335 ns (25.21 MHz) in the [current fit](#fitted-results). The margin moves
+with placement, not only with the path's logic, so any growth of that path
+can break 25 MHz closure. The board does not change the PPU; the margin is
+tracked in [issue #332](https://github.com/amichai-bd/nand2anything/issues/332).
 
 ## Reviewed diagnostics
 
@@ -191,4 +192,39 @@ file.
 | 169177, 28 pins | MAX 10 AN 447 advisory for the 3.3 V LVTTL input and bidirectional pins (`DRAM_DQ[15:0]`, `SW[7:0]`, `MAX10_CLK1_50`, `UART_RXD`, `KEY[1:0]`); compilation does not establish electrical acceptance. |
 | 292013 | Lite does not support the optional LogicLock; the design has no LogicLock assignment. |
 
-The fitted results below record the exact source revision, tool and seed.
+The [fitted results](#fitted-results) record the exact source revision, tool and seed.
+
+## Fitted results
+
+Fresh fit of the committed tree at source
+`2c669dced5cc4608d16805782690d74a4abab70a`: Quartus Prime Lite 25.1std.0
+Build 1129, 10M50DAF484C7G, fitter seed 1, 25 MHz. The report gate passed;
+all 124 fitted pins match the manifest locations and standards. The compile
+emitted 19 warnings, every one matching the
+[reviewed diagnostics](#reviewed-diagnostics), and the audit emitted none;
+0 critical warnings, 0 ignored constraints and 0 unconstrained clocks or ports.
+
+| Resource | Used | Available | First SDRAM fit |
+| --- | ---: | ---: | ---: |
+| Logic elements | 10,022 (20%) | 49,760 | 8,361 |
+| Registers | 4,651 | 51,509 | 4,172 |
+| M9K | 51 (28%) | 182 | 51 |
+| Memory bits | 398,336 | 1,677,312 | 398,336 |
+| 9-bit multipliers | 0 | 288 | 0 |
+| PLL | 1 | 4 | 1 |
+
+| Corner | System setup | System hold | `jtag_tck` setup / hold | `sdram_clock` setup / hold | Restricted Fmax |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Slow 1200 mV 85 C | 0.335 ns | 0.346 ns | 27.953 / 0.321 ns | 10.289 / 19.689 ns | 25.21 MHz |
+| Slow 1200 mV 0 C | 3.536 ns | 0.300 ns | 28.753 / 0.289 ns | 10.682 / 19.503 ns | 27.42 MHz |
+| Fast 1200 mV 0 C | 9.450 ns | 0.155 ns | 33.794 / 0.139 ns | 13.079 / 18.782 ns | 62.56 MHz |
+
+The first SDRAM fit had 0.213 ns system setup at Slow 85 C and restricted
+Fmax 25.13, 27.22 and 62.5 MHz. Every recovery, removal and pulse-width
+check is nonnegative, worst removal 0.563 ns (`jtag_tck`, Fast 0 C), and TNS is zero at
+every corner. The worst SDRAM path margins are read setup 6.299 ns and write
+setup 10.289 ns (Slow 85 C), read hold 23.589 ns and write hold 18.782 ns
+(Fast 0 C). The worst setup path is `u_timing|dot_q[2]` to
+`u_mix|pixel_shade_o[0]`: 39.684 ns of data delay against the 40 ns
+relationship with 0.026 ns of clock skew ([timing risk](#timing-risk)).
+These are static timing results; they do not establish board operation.

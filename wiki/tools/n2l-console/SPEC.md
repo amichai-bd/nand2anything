@@ -2666,6 +2666,16 @@ chunk, `DONE` or whole reply. It checks one drop and later exact frames, probe
 retry, late probe replies, probe/hunt/consecutive bounds, and JTAG keys
 delivered exactly once in order while frames drop. It also checks that Stop
 cancel, release, Files bursts and non-readout headers still fail closed.
+Its synchronous UART fixture also advances a test-local clock only by 8N1 RX
+bytes and idle polls, with immediate model writes and unchanged production
+frame/resync bounds. A separately injected host-clock pause during a partial
+replacement frame must not create another drop; charging that pause to UART
+time is the negative control. Byte/idle progression and timely/late wire replies
+have independent oracles. Stop-ACK fault tests allow the baud-derived full-frame
+and ACK wire time plus bounded idle polls, then require the specific missing-ACK
+fault and unproven release. The real JTAG worker uses explicit readiness/delivery
+waits and retains its own real clock; the real-clock PTY deadline keeper above
+remains unchanged.
 `test_n2l_console_tui` runs `/bridge` through the real Controller and Session
 over that lossy link. Dropped frames never latch the unresolved guest state
 (`live_blocked`, "guest state unresolved"), and a later `/sync` is accepted.

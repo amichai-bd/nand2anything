@@ -46,6 +46,7 @@ from src.nand2linux.dv.platform.shell_image import checked_image  # noqa: E402
 from src.nand2linux.dv.platform.shell_oracle import COMMANDS  # noqa: E402
 from src.nand2linux.tools import n2l_perf_report as report  # noqa: E402
 from src.nand2linux.tools import n2l_perf_history as history  # noqa: E402
+from src.nand2linux.tools import n2l_perf_identity as qualification  # noqa: E402
 
 CONFIG = ROOT / 'src/nand2linux/cfg/perf.json'
 REGISTRY = 'src/nand2linux/cfg/targets.json'
@@ -209,22 +210,43 @@ def build_digest(target):
     return digest.hexdigest()
 
 
-def stamp_build(build_dir, target):
-    """Record which target and source closure a compiled simulator was built from."""
-    write_json(Path(build_dir) / BUILD_STAMP, {'target': target, 'source_digest': build_digest(target),
-                                               **ident_sha()})
+def build_qualification(target):
+    profiles = load_config()['profiles']
+    profile = next((p for p, spec in profiles.items() if spec['target'] == target), None)
+    if profile is None:
+        raise ValueError(f'not a qualified performance target: {target}')
+    source = qualification.source_identity(profile)
+    return {'source_digest': source['sha256'],
+            'tools_digest': qualification.digest(qualification.tool_identity(source_files=source['files']))}
+
+
+def stamp_build(build_dir, target, *, expected=None):
+    """New stamps bind actual executable bytes, tools and audited dependencies."""
+    binary = Path(build_dir) / 'n2l_perf_fixture'
+    actual = build_qualification(target)
+    if expected is not None and actual != expected:
+        raise SystemExit('build dependencies changed during compilation; discard this build')
+    write_json(Path(build_dir) / BUILD_STAMP, {'schema': 'n2l-perf-build/2', 'target': target,
+               **actual, 'binary_sha256': sha256(binary), **ident_sha()})
 
 
 def check_build(build_dir, target):
-    """Refuse a reused simulator unless it was built from this target and closure."""
+    """Refuse legacy, stale, incomplete or modified simulator reuse."""
     stamp_path = Path(build_dir) / BUILD_STAMP
     if not stamp_path.is_file():
         raise SystemExit(f'{build_dir} has no {BUILD_STAMP}: not a build this tool recorded')
     stamp = json.loads(stamp_path.read_text())
+    if stamp.get('schema') != 'n2l-perf-build/2':
+        raise SystemExit('unsupported build qualification; rebuild with this tool')
     if stamp.get('target') != target:
         raise SystemExit(f'{build_dir} was built for {stamp.get("target")}, not {target}')
-    if stamp.get('source_digest') != build_digest(target):
+    expected = build_qualification(target)
+    if stamp.get('source_digest') != expected['source_digest']:
         raise SystemExit(f'{build_dir} was built from a different source closure; rebuild')
+    if stamp.get('tools_digest') != expected['tools_digest']:
+        raise SystemExit(f'{build_dir} was built with different tools/options; rebuild')
+    if stamp.get('binary_sha256') != sha256(Path(build_dir) / 'n2l_perf_fixture'):
+        raise SystemExit(f'{build_dir} executable identity changed; rebuild')
     return stamp
 
 
@@ -235,11 +257,12 @@ def precompile(target, out):
     out.mkdir(parents=True, exist_ok=True)
     command = [sys.executable, 'tools/build/build.py', '--registry', REGISTRY,
                '--workdir', str((out / 'build').resolve().relative_to(ROOT)), 'compile', target]
+    expected = build_qualification(target) if target in {p['target'] for p in load_config()['profiles'].values()} else None
     with open(out / 'precompile.out', 'w') as log:
         code = subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT).returncode
     if code:
         raise SystemExit(f'precompile of {target} failed; see {out / "precompile.out"}')
-    stamp_build(out / 'build' / 'cocotb' / target / 'build', target)
+    stamp_build(out / 'build' / 'cocotb' / target / 'build', target, expected=expected)
     return round(time.monotonic() - started, 1)
 
 
@@ -357,6 +380,7 @@ def run_job(name, spec, target, out, timeout, seed, build_dir=None):
     spec_path = job / 'spec.json'
     spec_path.write_text(json.dumps(spec, indent=2) + '\n')
     env = dict(os.environ, N2L_PERF_SPEC=str(spec_path.resolve()))
+    expected_build = build_qualification(target) if build_dir is None else None
     if build_dir is None:
         command = [sys.executable, 'tools/build/build.py', '--registry', REGISTRY,
                    '--workdir', str(job.resolve().relative_to(ROOT)), 'test', target,
@@ -373,7 +397,7 @@ def run_job(name, spec, target, out, timeout, seed, build_dir=None):
         code, peak = run_group(command, env, log, timeout + GROUP_GRACE_SECONDS)
     wall = time.monotonic() - started
     if build_dir is None and code == 0 and (job / 'cocotb' / target / 'build' / 'n2l_perf_fixture').is_file():
-        stamp_build(job / 'cocotb' / target / 'build', target)
+        stamp_build(job / 'cocotb' / target / 'build', target, expected=expected_build)
     facts = {'name': name, 'returncode': code, 'host_wall_seconds': round(wall, 1), 'test_dir': str(test),
              'peak_rss_mib': peak['group'], 'peak_simulator_rss_mib': peak['simulator'],
              'peak_rss_by_process_mib': peak['by_process']}
@@ -450,6 +474,7 @@ def phase_weights(summary):
 
 
 def cmd_run(args):
+    started = time.monotonic()
     config = load_config()
     tier_name = args.tier
     tier = config['tiers'][tier_name]
@@ -457,8 +482,8 @@ def cmd_run(args):
     images, manifest, vmlinux = resolve_inputs(args, config)
     ident = identity(config, images, manifest, vmlinux, args.profile, args.seed)
     ident['tier'] = tier_name
+    ident['partial_tier'] = bool(args.phase)
     out = output_dir(args.out)
-    started = time.monotonic()
     names = phase_names(config)
     trace = {'trace_events': args.trace_events, 'trace_retire': args.trace_retire,
              'trace_limit': args.trace_limit}
@@ -490,6 +515,10 @@ def cmd_run(args):
             index['phase_cpi'] = {p: m['cpi'] for p, m in summary['phases'].items() if m.get('cpi')}
             write_json(index_path, index)
     else:
+        source_details = qualification.source_identity(args.profile)
+        tools_details = qualification.tool_identity(source_files=source_details['files'])
+        source_before = source_details['sha256']
+        tools_before = qualification.digest(tools_details)
         snaps = Path(args.snapshots).resolve()
         index = json.loads((snaps / 'index.json').read_text())
         expected = {'image': ident['image'], 'workload': ident['workload'], 'phase_table': ident['phase_table']}
@@ -497,13 +526,24 @@ def cmd_run(args):
             raise SystemExit('snapshot set identity does not match this image/workload/phase table; '
                              'regenerate snapshots with a Long run')
         windows = select_windows(index, tier)
+        expected_phases = {p['name'] for p in config['phases'] if 1 <= p['index'] <= 7}
+        if ({w['phase_name'] for w in windows} != expected_phases
+                or len(windows) != sum(window_counts(index, tier).values())):
+            raise ValueError('snapshot set cannot supply the complete configured tier')
         if args.phase:
             windows = [w for w in windows if w['phase_name'] in args.phase]
         ident['windows'] = {'snapshots_index_sha256': sha256(snaps / 'index.json'),
                             'warmup_instret': tier['warmup_instret'], 'window_instret': tier['window_instret'],
                             'selected': [(w['phase_name'], w['index']) for w in windows]}
+        input_paths = {f'image/{n}': images / n for n in ('manifest.json', 'memory.hex', 'nand2linux.dtb')}
+        if vmlinux:
+            input_paths['image/vmlinux'] = Path(vmlinux)
+        input_paths['snapshots/index.json'] = snaps / 'index.json'
         specs = {}
         for w in windows:
+            for suffix in ('json', 'mem', 'stub', 'console'):
+                name = f"snap_{w['index']}.{suffix}"
+                input_paths[f'snapshots/{name}'] = snaps / name
             meta = json.loads((snaps / f"snap_{w['index']}.json").read_text())
             perf_snapshot.check_identity(meta, expected)
             if sha256(snaps / f"snap_{w['index']}.mem") != meta['mem_sha256']:
@@ -519,6 +559,7 @@ def cmd_run(args):
                 'max_cycles': 60 * (tier['warmup_instret'] + tier['window_instret']) + 2_000_000,
                 'commands': len(COMMANDS), 'triggers': triggers(config), 'marker_phases': config['markers'],
                 'snapshot': meta['index'], 'phase_name': meta['phase_name'], **trace}
+        input_before = qualification.input_identity(input_paths)
         jobs = []
         if args.build_dir:
             # Reuse an already compiled simulator of this profile's target.
@@ -530,6 +571,7 @@ def cmd_run(args):
         else:
             ident['precompile_seconds'] = precompile(profile['target'], out)
             build_dir = out / 'build' / 'cocotb' / profile['target'] / 'build'
+        binary_before = sha256(build_dir / 'n2l_perf_fixture')
         # Longest windows first (instructions x the Long phase CPI) so the
         # bounded worker pool finishes together.
         cpi = index.get('phase_cpi', {})
@@ -557,6 +599,25 @@ def cmd_run(args):
         for job in jobs:
             run_facts = job.get('run', {})
             job['window_phase'] = specs[job['name']]['phase']
+        source_after = qualification.source_identity(args.profile)
+        unchanged = (source_before == source_after['sha256']
+                     and tools_before == qualification.digest(qualification.tool_identity(source_files=source_after['files']))
+                     and input_before == qualification.input_identity(input_paths)
+                     and binary_before == sha256(build_dir / 'n2l_perf_fixture'))
+        # Receipt only qualifies a whole tier, with inputs checked on both sides
+        # of execution. Partial diagnostics keep their results but cannot record.
+        if not unchanged:
+            summary['consistency']['pass'] = False
+            summary['consistency']['checks'].append({'check': 'measurement dependencies unchanged', 'pass': False})
+        if not args.phase and unchanged:
+            ident['measurement'] = {
+                'schema': qualification.SCHEMA, 'target': profile['target'],
+                'source_sha256': source_before, 'tools_sha256': tools_before,
+                'binary_sha256': binary_before, 'inputs_sha256': qualification.digest(input_before),
+                'windows_sha256': qualification.digest(ident['windows']),
+                'work_sha256': qualification.work_digest(ident), 'verified_unchanged': True}
+            write_json(out / 'measurement-inputs.json', input_before)
+            write_json(out / 'measurement-identity.json', {'source': source_details, 'tools': tools_details})
     wall = time.monotonic() - started
     run = {'schema': RUN_SCHEMA, 'identity': ident, 'tier': tier_name, 'host': host_facts(),
            'host_wall_seconds': round(wall, 1), 'jobs': jobs,
@@ -735,6 +796,8 @@ def cmd_summarize(args):
     config = load_config()
     out = Path(args.run)
     run = json.loads((out / 'run.json').read_text())
+    if 'measurement' in run.get('identity', {}):
+        raise SystemExit('qualified measurements cannot be resummarized; preserve the original evidence or remeasure')
     # Every job that dumped telemetry (a Long stopped by its cycle bound still has
     # complete counters for the phases it reached).
     raws = [report.parse_counters((Path(j['test_dir']) / 'perf_counters.txt').read_text())
@@ -824,8 +887,8 @@ def cmd_record(args):
         raise SystemExit('error: record fails the schema:\n' + '\n'.join(errors))
     out = Path(args.records) / history.record_name(record)
     text = history.dumps(record)
-    if len(text.encode()) > history.MAX_BYTES:
-        raise SystemExit(f'error: record is {len(text.encode())} bytes (limit {history.MAX_BYTES})')
+    if len(text.encode()) > history.max_record_bytes(record):
+        raise SystemExit(f'error: record is {len(text.encode())} bytes (limit {history.max_record_bytes(record)})')
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text)
     print(f'{out} ({len(text.encode())} bytes)')
@@ -867,8 +930,8 @@ def cmd_record_hw(args):
     if errors:
         raise SystemExit('error: record fails validation:\n' + '\n'.join(errors))
     text = history.dumps(record)
-    if len(text.encode()) > history.MAX_BYTES:
-        raise SystemExit(f'error: record is {len(text.encode())} bytes (limit {history.MAX_BYTES})')
+    if len(text.encode()) > history.max_record_bytes(record):
+        raise SystemExit(f'error: record is {len(text.encode())} bytes (limit {history.max_record_bytes(record)})')
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text)
     print(f'{out} ({len(text.encode())} bytes)')

@@ -1153,6 +1153,126 @@
       "default_seed": 29,
       "max_cycles": 4096
     },
+    "n2d_rv32im_core_btb256": {
+      "kind": "cocotb",
+      "description": "nand2doom RV32IM machine-mode regression at the previous 256-entry fetch BTB (BTB_ENTRIES=256), including the exact-count stale-BTB case",
+      "top": "n2d_rv32im_core",
+      "sources": [
+        "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2doom/rtl/core/n2d_core_pkg.sv",
+        "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
+        "src/nand2doom/rtl/core/n2d_dec.sv",
+        "src/nand2doom/rtl/core/n2d_exe.sv",
+        "src/nand2doom/rtl/core/n2d_csr.sv",
+        "src/nand2doom/rtl/core/n2d_muldiv.sv",
+        "src/nand2doom/rtl/core/n2d_if.sv",
+        "src/nand2doom/rtl/core/n2d_ma.sv",
+        "src/nand2doom/rtl/core/n2d_wb.sv",
+        "src/nand2doom/rtl/core/n2d_ctrl.sv",
+        "src/nand2doom/rtl/core/n2d_rv32im_core.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 180,
+      "test_module": "src.nand2doom.dv.core.test_n2d_rv32im_core",
+      "testcase": "rv32im_architecture_contract",
+      "default_seed": 29,
+      "max_cycles": 4096,
+      "parameters": {
+        "BTB_ENTRIES": 256
+      }
+    },
+    "n2d_rv32im_core_btb0": {
+      "kind": "cocotb",
+      "description": "nand2doom core with the fetch BTB removed (BTB_ENTRIES=0): no fetch prediction, static/return prediction and recovery",
+      "top": "n2d_rv32im_core",
+      "sources": [
+        "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2doom/rtl/core/n2d_core_pkg.sv",
+        "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
+        "src/nand2doom/rtl/core/n2d_dec.sv",
+        "src/nand2doom/rtl/core/n2d_exe.sv",
+        "src/nand2doom/rtl/core/n2d_csr.sv",
+        "src/nand2doom/rtl/core/n2d_muldiv.sv",
+        "src/nand2doom/rtl/core/n2d_if.sv",
+        "src/nand2doom/rtl/core/n2d_ma.sv",
+        "src/nand2doom/rtl/core/n2d_wb.sv",
+        "src/nand2doom/rtl/core/n2d_ctrl.sv",
+        "src/nand2doom/rtl/core/n2d_rv32im_core.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "test_module": "src.nand2doom.dv.core.test_n2d_rv32im_core",
+      "testcase": "btb_capacity_contract",
+      "default_seed": 29,
+      "max_cycles": 4096,
+      "parameters": {
+        "BTB_ENTRIES": 0
+      }
+    },
+    "n2d_rv32im_core_btb512": {
+      "kind": "cocotb",
+      "description": "nand2doom fetch-BTB capacity boundaries (index, tag, alias span, reset sweep) with BTB_ENTRIES=512",
+      "top": "n2d_rv32im_core",
+      "sources": [
+        "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2doom/rtl/core/n2d_core_pkg.sv",
+        "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
+        "src/nand2doom/rtl/core/n2d_dec.sv",
+        "src/nand2doom/rtl/core/n2d_exe.sv",
+        "src/nand2doom/rtl/core/n2d_csr.sv",
+        "src/nand2doom/rtl/core/n2d_muldiv.sv",
+        "src/nand2doom/rtl/core/n2d_if.sv",
+        "src/nand2doom/rtl/core/n2d_ma.sv",
+        "src/nand2doom/rtl/core/n2d_wb.sv",
+        "src/nand2doom/rtl/core/n2d_ctrl.sv",
+        "src/nand2doom/rtl/core/n2d_rv32im_core.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "test_module": "src.nand2doom.dv.core.test_n2d_rv32im_core",
+      "testcase": "btb_capacity_contract",
+      "default_seed": 29,
+      "max_cycles": 4096,
+      "parameters": {
+        "BTB_ENTRIES": 512
+      }
+    },
+    "n2d_rv32im_core_btb2048": {
+      "kind": "cocotb",
+      "description": "nand2doom fetch-BTB capacity boundaries (index, tag, alias span, reset sweep) with BTB_ENTRIES=2048",
+      "top": "n2d_rv32im_core",
+      "sources": [
+        "src/common/rtl/n2a_rv32_regfile.sv",
+        "src/common/rtl/n2a_sdp_ram_portable.sv",
+        "src/nand2doom/rtl/core/n2d_core_pkg.sv",
+        "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
+        "src/nand2doom/rtl/core/n2d_pmon.sv",
+        "src/nand2doom/rtl/core/n2d_dec.sv",
+        "src/nand2doom/rtl/core/n2d_exe.sv",
+        "src/nand2doom/rtl/core/n2d_csr.sv",
+        "src/nand2doom/rtl/core/n2d_muldiv.sv",
+        "src/nand2doom/rtl/core/n2d_if.sv",
+        "src/nand2doom/rtl/core/n2d_ma.sv",
+        "src/nand2doom/rtl/core/n2d_wb.sv",
+        "src/nand2doom/rtl/core/n2d_ctrl.sv",
+        "src/nand2doom/rtl/core/n2d_rv32im_core.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "test_module": "src.nand2doom.dv.core.test_n2d_rv32im_core",
+      "testcase": "btb_capacity_contract",
+      "default_seed": 29,
+      "max_cycles": 4096,
+      "parameters": {
+        "BTB_ENTRIES": 2048
+      }
+    },
     "n2d_muldiv": {
       "kind": "cocotb",
       "description": "nand2doom RV32M unit: pipelined multiply, early-out divider with quotient/remainder reuse, corner and random vectors against the RV32M model",

@@ -1,25 +1,25 @@
 {
-"schema_version":2,
+"schema_version":3,
 "project":"n2l",
 "provenance":"pr",
 "pr":{
-"number":513,
-"title":"n2l: report Donut render IPC through coherent CPU0 perf",
-"url":"https://github.com/amichai-bd/nand2anything/pull/513"
+"number":538,
+"title":"Reduce redundant validation with safe evidence reuse",
+"url":"https://github.com/amichai-bd/nand2anything/pull/538"
 },
 "commits":{
-"measured":"ee78e0b240523e9397b370b5a9816e30709fc225",
+"measured":"7278ed7dfc1489ae9ae4d09cab8305cb39b69250",
 "base":null,
 "merge":null
 },
 "date":"2026-10-11",
-"perf_tldr":"Donut measures render intervals through the existing coherent CPU0 Linux perf group, replacing denied raw user CSR reads. Failed or denied measurements stay N/A, with no kernel, firmware or privilege-policy changes. The Fast suite is recorded for source provenance; no performance improvement is claimed.",
+"perf_tldr":"Six selected directed targets consolidate into two keepers. Fast11 work is unchanged; new source-bound receipt/2 evidence permits only verified outside-closure follow-up changes.",
 "tiers":[
 {
 "tier":"fast",
 "head":{
 "identity":{
-"git_sha":"ee78e0b240523e9397b370b5a9816e30709fc225",
+"git_sha":"7278ed7dfc1489ae9ae4d09cab8305cb39b69250",
 "source_dirty":false,
 "simulator":"Verilator 5.052 2026-09-05 rev v5.052",
 "seed":221,
@@ -30,9 +30,20 @@
 "memory_sha256":"d7feb1e8040f4a7ad4ad3e399a0c02d5b3b5a599e3c928df0d59ad1e820732d7"
 },
 "workload_sha256":"ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198",
-"host":"cloud-verilator",
-"wall_seconds":737.2,
-"passed":true
+"host":"shared-cloud-linux-x86_64-jobs2",
+"wall_seconds":438.6,
+"passed":true,
+"measurement":{
+"schema":"n2l-perf-measurement/2",
+"target":"n2l_perf_linux",
+"source_sha256":"ef03a45e25e131ef1b0002a2d4f246570334dd2070fcdda17f8e37ca42751d68",
+"tools_sha256":"fe97f43917dc12235a69833622edb156e0ebe165b2ec079bbc995e1247943e98",
+"binary_sha256":"5a893f0f3d3f5bcf813ebd0ffb41a6a6eb5798b191395ff061209fcb3050c5ed",
+"inputs_sha256":"6bf54ce67946124f126dbf8d21f52bc4a55d4da19bec310bf51254c0d50d947d",
+"windows_sha256":"bb57c06f28addb2b17bf96544a31415ea477829d40b9290934da4b876d581dc2",
+"work_sha256":"87418794919cdd1d43e78eb6fa67c6ce1c2cc2a6d9676c0d1e6977b34f058630",
+"verified_unchanged":true
+}
 },
 "metrics":{
 "weighted":{

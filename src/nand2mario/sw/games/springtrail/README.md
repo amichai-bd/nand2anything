@@ -6,7 +6,7 @@ The silent image uses the existing32 KiB mapperless profile and standard JOYP.
 
 `tiles.json` contains42 tiles. Its first16 tiles retain the foundation artwork;
 the added pairs provide the enemy, items, goal, score digits and mode marks.
-The [literal scene artwork](../../dv/springtrail/scene_art.py) records their
+The [literal scene artwork](https://github.com/amichai-bd/nand2mario/blob/510be34b49f5bc666ad828260ed0e193546736dd/src/dv/springtrail/scene_art.py) records their
 independent expected pixels. Eight-pixel objects have a blank lower tile in
 8x16 mode. Palette E4 maps shades directly. The atlas occupies672 bytes at
 0C00; the title map follows it. World collision terrain is unchanged.

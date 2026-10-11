@@ -36,6 +36,7 @@ comments and PRs. Keep it short; the study page holds the tables.
 | [#354](studies/354.md) | Fetch-buffer capacity and registered fetch-ahead | D10 |
 | [#371](studies/371.md) | Eight retained vs fixed 8+2 after controller100 / MC25 | D10 |
 | [#362](studies/362.md) | Memory controller at 50 MHz (cancelled) | D11 |
+| [#392](studies/392.md) | Validation duplication and evidence reuse | D12 |
 
 ## D1: fence.i owns I/D coherence; the I-miss D-cache probe is removed (2026-10-06)
 
@@ -283,3 +284,23 @@ comments and PRs. Keep it short; the study page holds the tables.
 - **Links.** [#362](https://github.com/amichai-bd/nand2anything/issues/362),
   [PR #398](https://github.com/amichai-bd/nand2anything/pull/398),
   [study](studies/362.md), [#465](https://github.com/amichai-bd/nand2anything/issues/465).
+
+## D12: preserve contracts while reducing repeated validation (2026-10-11)
+
+- **Question.** Can repeated build/test work and evidence-only Fast reruns be
+  removed without claiming less sampling gives equivalent confidence?
+- **Decision (firstmate, under owner-authorized acceptance amendment).** Keep
+  Fast11/Standard18 unchanged. Consolidate six audited directed targets into two
+  named keepers, with transferred timing witnesses and hostile mutations. Permit
+  only newly qualified version-3 historical records to advance across verified
+  outside-closure changes; legacy records retain strict ancestry. Actual build
+  reuse remains same-host and explicitly non-hermetic.
+- **Measured.** Selected cold invocation wall fell from 69.758s to 23.689s
+  (66.0%) with one adapter/two compiler workers; all three intended behavioral
+  mutations failed. Corrected Fast11 passed in 438.801s, so the original WSL
+  120/600/900s goals are not achieved and are retired from revised acceptance.
+  A one-window actual build-reuse diagnostic passed with zero precompile; it
+  provides no full-tier timing or qualified tier receipt.
+- **Links.** [#392](https://github.com/amichai-bd/nand2anything/issues/392),
+  [PR #538](https://github.com/amichai-bd/nand2anything/pull/538),
+  [study and keeper/challenge ledger](studies/392.md).

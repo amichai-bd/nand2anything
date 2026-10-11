@@ -49,6 +49,11 @@ Product RTL under `nand2linux` and `nand2doom` is HDL-only beneath `rtl/{core,ls
 with the project prefix. Non-HDL files under those trees fail the layout check.
 [Linux provenance](../../src/nand2linux/cfg/provenance.json) records owner-authorized
 baseline adaptations without an external copy-license notice beside the RTL.
+Every other project's `rtl/` tree is likewise HDL-only (`.sv`, `.svh`, `.v`), with one
+exception: an adapted third-party block keeps its licence notice beside it as
+`LICENSE-<name>.txt` (for example nand2mario's
+`rtl/storage/LICENSE-sdram-controller.txt`); the layout check accepts only that
+pattern.
 
 Common synthesizable RTL and canonical `macros.vh`/`assertion_macros.vh`
 live directly in `src/common/rtl/`; common DV is grouped in

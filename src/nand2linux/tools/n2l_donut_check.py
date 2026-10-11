@@ -163,6 +163,29 @@ def bounded_positive(value, maximum):
     return result
 
 
+def write_runtime_manifest(out, result):
+    """Export only a completed full-proof capture, separate from calibration."""
+    if result.get('passed') is not True:
+        raise ValueError('runtime manifest requires full acceptance PASS')
+    out = Path(out)
+    guest = result['checks']['guest']['result']
+    captures = [c for c in guest['captures'] if c['index'] == 241]
+    if len(captures) != 1:
+        raise ValueError('runtime manifest requires one authentic capture241')
+    files = {}
+    for suffix in ('mem', 'state', 'console'):
+        path = out / 'guest/test' / f'snap_241.{suffix}'
+        files[path.name] = dict(bytes=path.stat().st_size, sha256=perf.sha256(path))
+    manifest = dict(source=result['identity']['git_sha'], passed=True,
+        cycles=guest['cycles'], wall_seconds=guest['wall_seconds'], capture=captures[0],
+        artifacts=result['artifacts'], files=files,
+        receipts={'result.json': dict(bytes=(out / 'result.json').stat().st_size,
+                                     sha256=perf.sha256(out / 'result.json'))})
+    path = out / 'capture241-manifest.json'
+    perf.write_json(path, manifest)
+    return path
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdk', type=Path, required=True)
@@ -228,10 +251,14 @@ def main(argv=None):
         if code != 0 or not result.get('passed'):
             break
     passed = len(results) == 2 and all(r['returncode'] == 0 and r['result'].get('passed') for r in results.values())
-    perf.write_json(out / 'result.json', dict(passed=passed,
+    result = dict(passed=passed,
                     identity=identity, snapshot_index_sha256=perf.sha256(args.snapshots / 'index.json'),
                     simulator=stamp, artifacts=spec['artifacts'], checks=results,
-                    limits=dict(max_cycles=args.max_cycles, wall_seconds=args.timeout)))
+                    limits=dict(max_cycles=args.max_cycles, wall_seconds=args.timeout))
+    perf.write_json(out / 'result.json', result)
+    if passed:
+        manifest_path = write_runtime_manifest(out, result)
+        print(f'Accepted runtime capture: {manifest_path} SHA256 {perf.sha256(manifest_path)}')
     print(f'Donut Linux {"PASS" if passed else "FAIL"}: {out / "result.json"}')
     return 0 if passed else 1
 

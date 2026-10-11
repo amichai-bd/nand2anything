@@ -43,7 +43,17 @@ def load(path=PINS):
         seen.add(rom)
     if seen & {item['rom'] for item in pins['excluded']}:
         raise ValueError('mooneye pins: a rom is both selected and excluded')
+    known = [item['rom'] for item in pins.get('known_failures', [])]
+    if len(set(known)) != len(known) or not set(known) <= seen \
+            or any(type(item.get('issue')) is not int for item in pins.get('known_failures', [])):
+        raise ValueError('mooneye pins: known_failures must name distinct selected roms with an issue')
     return pins
+
+
+def regressions(results, pins):
+    """Selected ROMs outside known_failures that did not PASS (the pinned passing set)."""
+    known = {item['rom'] for item in pins.get('known_failures', [])}
+    return sorted(rom for rom, r in results.items() if rom not in known and r['verdict'] != 'PASS')
 
 
 def generated(path):
@@ -137,8 +147,15 @@ def run(roms, output, pins, jobs, only, resume=False):
     (output / 'summary.json').write_text(json.dumps(summary, indent=2, sort_keys=True) + '\n')
     (output / 'table.md').write_text(table(results))
     print(table(results))
-    # Conformance FAIL/TIMEOUT are results; a harness ERROR is a failure.
-    return 1 if any(r['verdict'] == 'ERROR' for r in results.values()) else 0
+    # A harness ERROR, or any non-PASS outside the pinned known_failures, fails the run.
+    known = {item['rom'] for item in pins.get('known_failures', [])}
+    fixed = sorted(rom for rom in known if results.get(rom, {}).get('verdict') == 'PASS')
+    if fixed:
+        print('known failures now passing (remove from known_failures): ' + ', '.join(fixed))
+    bad = regressions(results, pins)
+    if bad:
+        print('regressions against the pinned passing set: ' + ', '.join(bad))
+    return 1 if bad or any(r['verdict'] == 'ERROR' for r in results.values()) else 0
 
 
 def protocol_rom(registers):
@@ -170,9 +187,35 @@ def smoke(output, lane=None):
     return 0 if (results['pass']['verdict'], results['fail']['verdict']) == ('PASS', 'FAIL') else 1
 
 
+TRACE_SMOKE_MODES = [(2, 0), (3, 84), (0, 256)]  # (STAT mode, dot) on line 0 with SCX 0
+
+
+def trace_smoke(output, lane=None):
+    """Run the PPU trace aid (n2m_system_ppu_trace) on a generated protocol
+    ROM for one pass of line 0 and check that it writes the STAT mode changes
+    of the fitted CPU-visible timing. Needs no download."""
+    output = generated(output)
+    rom = output / 'roms' / 'trace_smoke.gb'
+    rom.parent.mkdir(parents=True, exist_ok=True)
+    rom.write_bytes(protocol_rom((3, 5, 8, 13, 21, 34)))
+    trace = output / 'trace.jsonl'
+    env = dict(os.environ, N2M_SYSTEM_IMAGE=str(rom), N2M_TRACE_OUT=str(trace),
+               N2M_TRACE_LINES='0', N2M_TRACE_FRAMES='1')
+    status = subprocess.run([sys.executable, '-B', 'tools/build/build.py', '--workdir',
+                             str(Path(lane) if lane else output / 'lane0'), 'test', 'n2m_system_ppu_trace'],
+                            cwd=ROOT, env=env).returncode
+    if status or not trace.is_file():
+        print(f'error: trace simulation exit {status}', file=sys.stderr)
+        return 1
+    events = [json.loads(line) for line in trace.read_text().splitlines()]
+    modes = [(e['mode'], e['dot']) for e in events if 'mode' in e and e['ly'] == 0]
+    print(f'line 0 modes: {modes}', flush=True)
+    return 0 if modes == TRACE_SMOKE_MODES else 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('fetch', 'run', 'smoke'))
+    parser.add_argument('command', choices=('fetch', 'run', 'smoke', 'trace-smoke'))
     parser.add_argument('--roms', default='workdir/mooneye/roms', help='fetched ROM directory below workdir')
     parser.add_argument('--output', default='workdir/mooneye/run', help='run output below workdir')
     parser.add_argument('--jobs', type=int, default=2, choices=range(1, 5))
@@ -187,6 +230,8 @@ def main(argv=None):
             return fetch(args.roms, pins)
         if args.command == 'smoke':
             return smoke(args.output, args.workdir)
+        if args.command == 'trace-smoke':
+            return trace_smoke(args.output, args.workdir)
         return run(args.roms, args.output, pins, args.jobs, args.only, args.resume)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
         print(f'error: {error}', file=sys.stderr)

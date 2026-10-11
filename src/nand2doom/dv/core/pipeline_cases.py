@@ -905,15 +905,24 @@ async def check_return_prediction(dut, rng: random.Random) -> None:
                     reference.cycles, (reference.cycles + 1) // 2)
 
 
-# BTB alias sites: the same index and partial tag (PC bits 17..2) at 1 MiB
-# and 2 MiB strides, so the default 256-entry, 8-bit-tag fetch BTB confuses
-# them.
+# BTB alias sites: the same index and partial tag at one and two strides.
+# A stride is a multiple of the bytes an index plus 8-bit partial tag covers
+# (1024 per entry: PC bits 17..2 at the default 256 entries), at least 1 MiB,
+# so every fetch BTB size confuses them.
 ALIAS_BRANCH = 0x400
 ALIAS_JUMP = 0x440
 MIB = 0x10_0000
+BTB_TAG_BITS = 8
 
 
-def btb_alias_program() -> list[int]:
+def btb_alias_span(entries: int) -> int:
+    """Bytes of code one index plus partial tag covers: addresses this far
+    apart share an entry and its tag (core/MAS.md "Fetch branch target
+    buffer"). Zero entries (no fetch BTB) has no aliasing; one word."""
+    return max(entries, 1) * 4 << BTB_TAG_BITS
+
+
+def btb_alias_program(stride: int = MIB) -> list[int]:
     """Train BTB entries, then execute different control transfers that
     alias them: a never-taken forward branch hitting a taken entry, a taken
     branch whose target differs, an indirect jump whose register target
@@ -932,14 +941,14 @@ def btb_alias_program() -> list[int]:
         encode_i(0, 0, 0, 6),
         *link_to(8, "t1"),
         *call_abs(ALIAS_BRANCH), *call_abs(ALIAS_BRANCH),        # train: taken to +12
-        *call_abs(ALIAS_BRANCH + MIB),                           # alias, not taken
+        *call_abs(ALIAS_BRANCH + stride),                        # alias, not taken
         *call_abs(ALIAS_BRANCH), *call_abs(ALIAS_BRANCH),        # retrain
-        *call_abs(ALIAS_BRANCH + 2 * MIB),                       # alias, taken to +8
+        *call_abs(ALIAS_BRANCH + 2 * stride),                    # alias, taken to +8
         *call_abs(ALIAS_BRANCH),                                 # entry now holds +8 target
         *call_abs(ALIAS_JUMP), *call_abs(ALIAS_JUMP),            # train: jump to t1
         *link_to(8, "t2"),
-        *call_abs(ALIAS_JUMP + MIB),                             # alias jump to t2
-        *call_abs(ALIAS_JUMP + 2 * MIB),                         # alias non-transfer
+        *call_abs(ALIAS_JUMP + stride),                          # alias jump to t2
+        *call_abs(ALIAS_JUMP + 2 * stride),                      # alias non-transfer
         encode_s(0x600, 6, 0, 2),
         EBREAK,
         "t1:", encode_i(16, 6, 0, 6), ret, poison,
@@ -948,13 +957,13 @@ def btb_alias_program() -> list[int]:
     assert 4 * len(main) <= ALIAS_BRANCH
     blocks = {
         ALIAS_BRANCH: [encode_b(12, 0, 0, 0), poison, poison, encode_i(1024, 6, 0, 6), ret],
-        ALIAS_BRANCH + MIB: [encode_b(12, 0, 0, 1), encode_i(1, 6, 0, 6), ret, poison],
-        ALIAS_BRANCH + 2 * MIB: [encode_b(8, 0, 0, 0), poison, encode_i(4, 6, 0, 6), ret],
+        ALIAS_BRANCH + stride: [encode_b(12, 0, 0, 1), encode_i(1, 6, 0, 6), ret, poison],
+        ALIAS_BRANCH + 2 * stride: [encode_b(8, 0, 0, 0), poison, encode_i(4, 6, 0, 6), ret],
         ALIAS_JUMP: [encode_i(0, 8, 0, 0, 0x67), poison],
-        ALIAS_JUMP + MIB: [encode_i(0, 8, 0, 0, 0x67), poison],
-        ALIAS_JUMP + 2 * MIB: [encode_i(2, 6, 0, 6), ret, poison],
+        ALIAS_JUMP + stride: [encode_i(0, 8, 0, 0, 0x67), poison],
+        ALIAS_JUMP + 2 * stride: [encode_i(2, 6, 0, 6), ret, poison],
     }
-    words = main + [NOP] * ((ALIAS_JUMP + 2 * MIB) // 4 + 8 - len(main))
+    words = main + [NOP] * ((ALIAS_JUMP + 2 * stride) // 4 + 8 - len(main))
     for address, block in blocks.items():
         words[address // 4: address // 4 + len(block)] = block
     return words
@@ -969,8 +978,11 @@ async def check_btb_aliasing(dut, rng: random.Random) -> None:
     """Partial-tag BTB aliases and stale targets recover in Q102H: a hit on
     a not-taken branch, a taken branch with another target and an indirect
     jump with another register target each retire only the architectural
-    path, under the one-cycle responder and random port timing."""
-    program = btb_alias_program()
+    path, under the one-cycle responder and random port timing, at the
+    core's BTB size."""
+    from .core_runner import btb_entries
+
+    program = btb_alias_program(max(MIB, btb_alias_span(btb_entries(dut))))
     for seed in range(6):
         if seed == 0:
             instruction, data = PortTiming(), PortTiming()
