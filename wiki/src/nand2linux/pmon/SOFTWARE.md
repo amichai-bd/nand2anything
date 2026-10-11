@@ -18,8 +18,22 @@ Linux's SBI driver inhibits fixed counters and clears user cycle/instret access
 at startup. Direct CSR reads are not free-running CPU measurements on this
 guest. The benchmark uses perf; its explicit legacy CSR control is for an older
 image or separately qualified reference. There is no automatic fallback.
-Donut's existing per-read SIGILL guard safely displays IPC N/A on this guest;
-rendering and Files/VGA services retain their existing behavior.
+Donut uses the same coherent helper in CPU0 scope, with no raw-CSR fallback.
+Its HUD states `CPU0 perf; U+S+M`: all scheduled user, supervisor and firmware
+work while the render group is enabled. Permission/capability failures or
+incomplete samples display IPC `N/A` while rendering continues. Linux policy is
+unchanged; CPU-scoped perf may require root or the applicable capability. See the
+[Donut measurement contract](../../../tools/n2l-console/SPEC.md#donut-performance-measurements).
+
+The canonical simulated guest delegates counters in OpenSBI (`mcounteren=0x7f`),
+then Linux's `pmu_sbi_starting_cpu` writes `scounteren=0x2` and stops the counters
+through SBI (`mcountinhibit=0x7d`). Only time remains directly readable in U-mode.
+Thus enabling user CSR reads alone would also give misleading stopped-counter
+measurements. The coherent driver deliberately disables perf mmap/direct-user
+access; setting `perf_user_access` is not a substitute for a perf counting group.
+The [guest check](DV.md#donut-linux-counter-policy) observes this boundary without
+widening it. This explains the qualified simulation image; it does not retrospectively
+validate a different historical FPGA image.
 
 `exclude_user`, `exclude_kernel`, `exclude_hv`, `exclude_idle`, `exclude_host`
 and `exclude_guest` are rejected with EINVAL. Nonzero sampling period is rejected
@@ -72,7 +86,7 @@ report interval deltas for repeated regions.
 ## API and consumers
 
 [`perf.h`](../../../../src/nand2linux/sw/pmon/perf.h) is the small self-contained
-API. The single-file benchmark embeds the same bytes with provenance. Open
+API. The single-file benchmark and Donut embed the same bytes with provenance. Open
 creates a pinned exclusive cycles leader, instructions sibling and zero to four
 distinct raw IDs. All excludes, inheritance and sampling fields are zero.
 Group RESET and ENABLE precede work; DISABLE and group read follow it. The read
