@@ -1,35 +1,30 @@
-# Common RV32 register-file design-verification plan
+# Common RV32 register-file verification
 
-## Oracle and coverage
+## Strategy
 
-The cocotb test drives only public ports and maintains an independent 32-word
-Python model. It proves:
+The cocotb test drives public ports against an independent 32-word Python
+model. Verilator with warnings enabled, 25 MHz; waves opt-in; output under
+`workdir/`. The two-state flow claims no X/Z coverage; assertions keep the
+interface intent.
 
-1. two reset edges clear every observable register;
-2. every ordered pair of read indices works on both ports;
-3. boundary and mixed-bit writes to `x0` are suppressed;
-4. every nonzero register stores a distinct value;
-5. a same-index read sees old state before a write edge and new state after it;
-6. reset wins over a simultaneous enabled write; and
-7. 128 deterministic randomized transitions agree before and after each edge.
+## Test map
 
-The common and nand2doom-wrapper targets run the same oracle against different
-tops. The nand2linux smoke independently checks the project wrapper's reset,
-`x0`, ordinary update, same-cycle visibility, and reset-priority mapping.
+| Check | `common_rv32_regfile`, `n2d_rv32_regfile` | `n2l_shared_regfile_consumer` |
+| --- | --- | --- |
+| Two reset edges clear every register | yes | reset |
+| Every ordered read-index pair on both ports | yes | |
+| Boundary and mixed-bit writes to `x0` suppressed | yes | `x0` |
+| Distinct value in every nonzero register | yes | ordinary update |
+| Same-index read: old before, new after the edge | yes | same-cycle visibility |
+| Reset wins over a simultaneous write | yes | reset priority |
+| 128 seeded random transitions, before and after each edge | yes | |
+| Seed / bound / sim timeout | `20260917` / 192 edges / 25 us; builder 30 s | `17` / 8 edges / 5 us |
 
-## Bounded regressions
-
-All targets use Verilator with warnings enabled and a 25 MHz clock. The full
-contract uses seed `20260917`, a 192-edge bound, a 25-microsecond simulation
-timeout, and a 30-second builder timeout. The nand2linux smoke uses seed `17`,
-an eight-edge bound, and a five-microsecond simulation timeout.
+The common and nand2doom targets run the same oracle on different tops; the
+nand2linux smoke checks the wrapper's mapping independently.
 
 ```text
 python3 tools/build/build.py test common_rv32_regfile
 python3 tools/build/build.py test n2d_rv32_regfile
 python3 tools/build/build.py test n2l_shared_regfile_consumer
 ```
-
-Waves are opt-in and all generated outputs remain under `workdir/`. The
-two-state flow does not claim X/Z behavioral coverage; common assertions retain
-the interface intent.

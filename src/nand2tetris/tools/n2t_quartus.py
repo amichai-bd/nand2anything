@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Quartus flow for the nand2tetris DE2-115 board (wiki/src/nand2tetris/fpga/DE2-115.md).
+"""Quartus flow for the nand2tetris DE2-115 board (wiki/src/nand2tetris/system/HAS.md).
 
 `stage` copies the checked-in project and its source closure to a fresh
 directory below `workdir/`, keeping repository-relative paths so the QSF is
@@ -343,7 +343,7 @@ def program(sof: Path | str, cable: str | None = None, timeout: float = PROGRAM_
     log = out / "program.log"
     # Firstmate decision: programming holds only the Quartus lock. It is a
     # seconds-long JTAG action with no build memory, and the heavy queue can
-    # exceed half an hour (wiki/src/nand2tetris/fpga/DE2-115.md, Build flow).
+    # exceed half an hour (wiki/src/nand2tetris/system/HAS.md, Build flow).
     with locked(heavy=False):   # the whole transaction: log, cable, tool, then the record
         log.write_text("")
         cable = cable or detect_cable(log)

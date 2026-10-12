@@ -1,7 +1,7 @@
 # CPU pipeline comparison verification
 
 The [platform architecture](platform/MAS.md) owns pipeline/cache timing and
-the [common RAM contract](../common/memory/SHARED_CONTRACTS.md) owns memory
+the [common RAM contract](../common/memory/HAS.md) owns memory
 latency and collision behavior. Comparison tests distinguish the ideal-memory
 core, actual cache composition, and full platform; none establishes physical
 timing, RAM packing, power savings or Linux performance.

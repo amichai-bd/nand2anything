@@ -28,7 +28,7 @@ SELECTION_ANCHORS = (
     "wiki/showcase/tetris/project-stats.svg",
     "wiki/showcase/tetris/regress-level0-summary.json",
     "wiki/showcase/tetris/system-hierarchy.svg",
-    "wiki/src/nand2tetris/fpga/DE2-115.md",
+    "wiki/src/nand2tetris/system/HAS.md",
     "wiki/src/nand2tetris/rtl-diagram/nand2tetris-rtl-diagram.json",
     "src/nand2mario/cfg/showcase.json",
     "wiki/showcase/nand2mario/build-and-tests.svg",

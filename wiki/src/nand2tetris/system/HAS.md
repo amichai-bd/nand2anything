@@ -1,199 +1,231 @@
-# Hack computer high-level architecture
-
-This is the **Hack checkpoint** system contract: the complete Hack computer
-running in Verilator simulation. The
-[project architecture](../../../project/architecture.md) owns the Tetris
-destination; the [core HAS](../core/HAS.md) owns the CPU and ALU this system
-composes. The [MAS](MAS.md) owns the implementation and the [DV plan](DV.md)
-owns verification. The Hack toolchain, Jack OS and the board top are
-separate deliverables that consume this contract.
-
-## System
+# Hack computer architecture
 
 `hack_computer` ([`hack_computer.sv`](../../../../src/nand2tetris/rtl/system/hack_computer.sv))
-is the Hack computer: `hack_cpu`, a 32Kx16 instruction ROM, 16Kx16 RAM, an
-8Kx16 screen RAM scanned out as 640x480 VGA, a PS/2 keyboard decoder, a UART
-transmitter register, a frame counter and the UART debug bridge through
-which a host peeks and pokes the data space. It runs from one 25 MHz clock
-with a synchronous active-high reset `rst_i`, which clears every register
-except RAM, screen and ROM contents. Reset holds the CPU at PC 0 and
-suppresses every memory write.
+is the complete Hack computer: [`hack_cpu`](../core/HAS.md), a 32Kx16 ROM,
+16Kx16 RAM, an 8Kx16 screen RAM scanned out as 640x480 VGA, a PS/2 keyboard
+decoder, a UART transmitter register, a frame counter and a UART debug bridge.
+One 25 MHz clock; synchronous active-high `rst_i` clears every register except
+memory contents, holds the CPU at PC 0 and suppresses every write. The
+DE2-115 board top is specified [below](#de2-115-board-port).
 
 ## Memory map
 
-The shared n2t system contract (memory map, key codes, FRAME rate, ROM image
-format) is owned by the
-[software tools specification](../../../tools/n2t-sw/SPEC.md#system-contract);
-this page states how the RTL realises it. The CPU and the debug port address
-one 15-bit data space:
-
-| Address | Name | Read | Write |
-| --- | --- | --- | --- |
-| `0x0000`-`0x3FFF` | RAM | 16Kx16 word | 16Kx16 word |
-| `0x4000`-`0x5FFF` | SCREEN | 8Kx16 word | 8Kx16 word |
-| `0x6000` | KBD | Hack key code of the key held, 0 for none | ignored |
-| `0x6001` | UART_TX | bit 0 = busy, other bits 0 | low byte is transmitted |
-| `0x6002` | FRAME | completed VGA frames since reset, modulo 2^16 | ignored |
-| `0x6003`-`0x7FFF` | reserved | 0 | ignored |
-
-The ROM is a separate 32Kx16 space read by PC. Its image is the common
-`n2a_rom` portable `$readmemh` word image defined by
-[`tools/build/rom_image.py`](../../../../tools/build/rom_image.py): exactly
-32768 lines of four hex digits. `ROM_INIT_FILE` names the image and
-`ROM_INIT_PLUSARG_FORMAT` optionally selects it by simulation plusarg, both
-passed through unchanged to the
-[common ROM contract](../../common/memory/SHARED_CONTRACTS.md#synchronous-rom-with-initial-contents).
+The [software tools spec](../../../tools/n2t-sw/SPEC.md#system-contract) owns
+the memory map (RAM, SCREEN, KBD, UART_TX, FRAME, reserved), key codes, FRAME
+rate and ROM image. The CPU and debug port share its 15-bit data space; the ROM
+is a separate 32Kx16 [`n2a_rom`](../../common/memory/HAS.md#synchronous-rom-with-initial-contents)
+named by `ROM_INIT_FILE` and optionally selected by `ROM_INIT_PLUSARG_FORMAT`.
 
 ## Instruction timing
 
-The CPU retires one instruction every two clocks. Phase 0 presents PC to the
-ROM and A to the data space; both are registered reads. Phase 1 executes the
-instruction with the fetched word and the fetched M operand: memory writes
-land and A, D and PC update at its edge. Every data read therefore returns
-the word selected at one rising edge on the following cycle, for the CPU and
-the debug port alike. A read at the same edge as a write to the same address
-returns the old word.
-
-Standard VGA timing at 25 MHz gives 420000 clocks per frame, so FRAME
-advances every 210000 instructions while the CPU is not stalled; the Python
-emulator uses the same ratio.
+One instruction every two clocks. Phase 0 presents PC to the ROM and A to the
+data space (registered reads); phase 1 executes with the fetched word and M
+operand, landing writes and updating A, D and PC at its edge. Every data read
+returns the word selected at one edge on the next cycle, for CPU and debug
+alike; a same-edge read of a written address returns the old word. A frame is
+420000 clocks (210000 unstalled instructions).
 
 ## Screen and VGA
 
-SCREEN holds the 512x256 one-bit Hack screen: 32 words per row, row `y` at
-words `32*y` to `32*y+31`, bit 0 of each word the leftmost of its 16 pixels.
-A set bit is white, a clear bit black. The screen is shown letterboxed in a
-640x480 raster with its top-left pixel at VGA (64, 112); the surround is
-black.
+The 512x256 SCREEN is letterboxed in 640x480 with its top-left at VGA
+(64, 112); the surround is black.
 
 | Port | Width | Contract |
 | --- | ---: | --- |
-| `vga_r_o`, `vga_g_o`, `vga_b_o` | 8 each | `0xFF` for a white pixel, `0x00` otherwise and whenever blanked. |
-| `vga_hs_o`, `vga_vs_o` | 1 | Active-low sync per the common 640x480 [VGA timing](../../common/vga/HAS.md) (96 clocks, 2 lines). |
-| `vga_blank_o` | 1 | High outside the 640x480 visible region. |
+| `vga_r_o`, `vga_g_o`, `vga_b_o` | 8 each | `0xFF` white, `0x00` otherwise and when blanked. |
+| `vga_hs_o`, `vga_vs_o` | 1 | Active-low common 640x480 [VGA timing](../../common/vga/HAS.md) (96 clocks, 2 lines). |
+| `vga_blank_o` | 1 | High outside the visible region. |
 
-The six outputs are mutually aligned: the colour on a clock belongs to the
-raster position whose sync and blank state is on the same clock.
+All six outputs are mutually aligned.
 
 ## Keyboard
 
-`ps2_clk_i` and `ps2_data_i` are a PS/2 keyboard in scan-code set 2,
-received by the common [`n2a_ps2_rx`](../../common/ps2/HAS.md). The
-`scan_inject_*` port offers one further set-2 scan byte per cycle
-(`scan_inject_valid_i`, `scan_inject_byte_i`, taken when `scan_inject_ready_o`
-is high in that cycle) into the same decoder: on the DE2-115 the common
-[Virtual JTAG keyboard endpoint](../../common/jtag/HAS.md) drives it, so host
-scan codes typed over the USB-Blaster cable are indistinguishable from a
-physical keyboard. A physical frame completing in the offered cycle wins and
-refuses the offer; the endpoint resubmits the refused byte. Simulation tops
-may tie the port off. KBD holds the Hack code of the key currently held and 0
-when none is held. The last key
-made wins; releasing it returns 0 even when another key remains pressed;
-releasing a key that is not the reported one changes nothing. Shift
-(`0x12`, `0x59`) selects the shifted code of the held key and is never
-itself reported. Frames with parity or stop errors are ignored.
+`ps2_clk_i`/`ps2_data_i` carry a Set-2 keyboard into the common
+[`n2a_ps2_rx`](../../common/ps2/HAS.md). `scan_inject_*` offers one more Set-2
+byte per cycle (`scan_inject_valid_i`, `scan_inject_byte_i`, taken when
+`scan_inject_ready_o` is high) into the same decoder; on the DE2-115 the common
+[JTAG keyboard endpoint](../../common/jtag/HAS.md) drives it. A physical frame
+completing that cycle wins and refuses the offer; the endpoint resubmits.
+Simulation tops may tie it off.
 
-Hack key codes: printable ASCII for letters (lowercase, uppercase with
-shift), digits and punctuation with their US shifted symbols, space 32;
-128 newline (Enter, keypad Enter), 129 backspace, 130 left, 131 up,
-132 right, 133 down, 134 home, 135 end, 136 page up, 137 page down,
-138 insert, 139 delete, 140 escape, 141-152 F1-F12. Other keys are held as
-code 0.
+KBD holds the code of the last key made; releasing it returns 0 even if another
+key is held; releasing another key changes nothing. Shift (`0x12`, `0x59`)
+selects US shifted symbols and uppercase and is never reported; Enter and
+keypad Enter give 128; unmapped keys hold 0; parity or stop errors are ignored.
 
 ## UART transmitter
 
-UART_TX drives `uart_tx_o` through the common
-[`n2a_uart_tx`](../../common/uart/HAS.md) at 115200 baud (217 clocks per
-bit, 8-N-1). A write stores the low byte in a single holding register; busy
-reads 1 from that write until the byte's stop bit has completed. Software
-polls busy before writing: a write while busy replaces the pending byte.
+UART_TX drives `uart_tx_o` through the common [`n2a_uart_tx`](../../common/uart/HAS.md)
+at 115200 baud (217 clocks per bit, 8-N-1). A write stores the low byte in one
+holding register; busy reads 1 until its stop bit completes. A write while busy
+replaces the pending byte.
 
 ## UART debug bridge
 
-`uart_rx_i` receives host commands at the UART_TX rate and framing (115200
-baud, 8-N-1, common [`n2a_uart_rx`](../../common/uart/HAS.md)); responses
-leave on `uart_tx_o`. Fields are bytes; 16-bit fields are big-endian.
+`uart_rx_i` takes host commands at the same rate and framing (common
+`n2a_uart_rx`); responses leave on `uart_tx_o`. 16-bit fields are big-endian.
 
-| Command | Bytes from the host | Response |
+| Command | Host bytes | Response |
 | --- | --- | --- |
-| peek | `'R'` `addr_hi` `addr_lo` | `data_hi` `data_lo`: the word at the address. |
-| poke | `'W'` `addr_hi` `addr_lo` `data_hi` `data_lo` | `'K'` after the write has landed. |
-| block read | `'B'` `addr_hi` `addr_lo` `count_hi` `count_lo` | `count` words from the address upwards, `data_hi` `data_lo` each, `2 * count` bytes. |
+| peek | `'R'` `addr_hi` `addr_lo` | `data_hi` `data_lo` |
+| poke | `'W'` `addr_hi` `addr_lo` `data_hi` `data_lo` | `'K'` after the write lands |
+| block read | `'B'` `addr_hi` `addr_lo` `count_hi` `count_lo` | `count` words upward, two bytes each |
 
-The address field carries the 15-bit word address of the memory map above;
-its bit 15 is ignored. A block read advances the address by one word per
-response and wraps from `0x7FFF` to `0x0000`; a count of zero reads nothing
-and sends no response. The whole 8K-word screen is one block read of
-16384 bytes, about 1.4 s at 115200 baud. Any other byte received while the
-bridge waits for a command is ignored, and a byte with a framing error is
-dropped. A command
-whose next byte has not arrived within 32 bit periods (`IDLE_LIMIT_BITS`,
-about 0.28 ms) of the previous one is abandoned without a response and
-without an access, and the bridge waits for a new command. A host therefore
-sends each command's bytes back to back and resynchronises after a missing
-response by pausing longer than that limit and sending a complete command;
-the retry is never completed by the remains of the earlier one. Bytes that
-arrive while a command is being executed are also ignored: the host waits
-for each response before sending the next command.
-
-Each peek or poke performs exactly one data-space access, and a block read
-one access per word, through the memory map above including KBD, UART_TX
-and FRAME, while the CPU is held between two instructions: the CPU loses
-one cycle per word accessed and otherwise keeps its timing; between the
-words of a block it runs freely while the previous word is on the line. The
-response has priority on the shared transmitter over UART_TX prints: a
-pending print byte waits, with busy staying high, and is never dropped. A
-print byte already being transmitted completes first, so the host sees it
-before the response; the response bytes, all `2 * count` of a block, are
-consecutive.
-Peek and poke of the UART_TX word work like CPU accesses: a poke queues the
-low byte for transmission after the `'K'`.
-
-Reset drops a partly received command, or a block read in progress, and
-never lands a write; the receiver then waits for a new command. `uart_rx_i` high leaves the CPU and
-transmitter entirely to software.
+- Address bit 15 is ignored; blocks wrap `0x7FFF` to `0x0000`; count 0 sends
+  nothing. The whole screen is one 16384-byte block, about 1.4 s.
+- Non-command bytes, framing errors and bytes during execution are ignored; the
+  host waits for each response.
+- A gap over 32 bit periods (`IDLE_LIMIT_BITS`, about 0.28 ms) abandons a
+  command without response or access; the host resynchronizes by pausing longer.
+- Each word is one data-space access (I/O words included) with the CPU held
+  between instructions for one cycle. A poke of UART_TX queues it after `'K'`.
+- Responses beat pending prints (busy stays high, never dropped); a print on
+  the line finishes first; a block's `2 * count` bytes are consecutive.
+- Reset drops a partial command or block without writing.
 
 ## Debug hook
 
-The bridge reaches the data space through the system's debug hook, which the
-top also exposes as an external port group for simulation observation:
+The bridge uses this hook, also exposed for simulation:
 
-| Port | Direction | Width | Contract |
+| Port | Dir | Width | Contract |
 | --- | --- | ---: | --- |
-| `dbg_stall_i` | input | 1 | While high, the CPU does not start another instruction; an instruction already in phase 1 completes first. |
-| `dbg_stalled_o` | output | 1 | High exactly while the CPU is held between instructions, by this port or by the bridge. The data port belongs to the debug side only then. |
-| `dbg_address_i` | input | 15 | Data-space address read on every rising edge while stalled. |
-| `dbg_read_data_o` | output | 16 | The word at the address presented at the previous rising edge (one-cycle read latency, same decode as the CPU). |
-| `dbg_write_i` | input | 1 | Writes `dbg_write_data_i` to `dbg_address_i` at the rising edge, when stalled. |
-| `dbg_write_data_i` | input | 16 | Write data. |
-| `dbg_tx_valid_i`, `dbg_tx_byte_i` | input | 1, 8 | Byte to transmit; accepted at a rising edge with `dbg_tx_ready_o` high. |
-| `dbg_tx_ready_o` | output | 1 | High when the transmitter can accept a byte from this port. |
+| `dbg_stall_i` | in | 1 | High: no new instruction starts; one in phase 1 completes. |
+| `dbg_stalled_o` | out | 1 | High exactly while the CPU is held (by this port or the bridge); only then the data port is the debug side's. |
+| `dbg_address_i` | in | 15 | Read every edge while stalled. |
+| `dbg_read_data_o` | out | 16 | Word at the previous edge's address (CPU decode). |
+| `dbg_write_i`, `dbg_write_data_i` | in | 1, 16 | Write at the edge when stalled. |
+| `dbg_tx_valid_i`, `dbg_tx_byte_i` | in | 1, 8 | Byte to transmit, taken when `dbg_tx_ready_o` is high. |
+| `dbg_tx_ready_o` | out | 1 | Transmitter can accept from this port. |
 
-Debug bytes have priority on the shared transmitter exactly as bridge
-responses do. The bridge has priority over the external port: while the
-bridge holds a stall, the data port carries its access and
-`dbg_read_data_o` returns its word; while it offers a byte,
-`dbg_tx_ready_o` is low. The external port is meant for use while the
-bridge is idle (`uart_rx_i` high). The VGA scanout and the FRAME counter
-keep running while the CPU is stalled. `pc_o` exposes the current PC for
-observation; `dbg_stall_i` low and `dbg_tx_valid_i` low leave the hook to
-the bridge.
+Debug bytes beat prints; the bridge beats the external port (use it with
+`uart_rx_i` high). VGA and FRAME run while stalled; `pc_o` exposes PC.
+`dbg_stall_i` and `uart_rx_i` must be known; debug writes when not stalled or
+in reset are ignored; a stall held through reset keeps PC 0.
 
-## Invalid and unknown inputs
+## Architecture
 
-`dbg_stall_i` and `uart_rx_i` must be known. Unknown CPU inputs are excluded
-by the core contract while stepping. A debug write while not stalled is
-ignored (the data port belongs to the CPU), and a debug write while `rst_i`
-is high is ignored like every other write; `dbg_stall_i` may stay high
-through reset and the CPU is then held at PC 0 afterwards.
+[`src/nand2tetris/rtl/system/`](../../../../src/nand2tetris/rtl/system/) holds
+thin wrappers around the CPU and common `n2a_rom`, `n2a_sync_ram`,
+`n2a_tdp_ram`, `n2a_vga_timing`, `n2a_ps2_rx`, `n2a_uart_tx`, `n2a_uart_rx`;
+state types live in `hack_system_pkg`, listed first in every source list.
 
-## Acceptance
+| Module | Design |
+| --- | --- |
+| `hack_computer` | `phase_q` drives `step_i`; next phase `phase_q ? 0 : !stall_request` with stall request = bridge `stall_o` OR `dbg_stall_i`, and `dbg_stalled_o = !phase_q && stall_request`. PC and A hold across both phases, so a stall only lengthens phase 0. The data port is muxed by `dbg_stalled_o` (bridge while its `stall_o`, else `dbg_*`), write gated by `!rst_i`. Decode: bit 14 clear RAM, `14:13 = 10` SCREEN, `11` I/O word `12:0` (0 KBD, 1 UART_TX, 2 FRAME). RAM `n2a_sync_ram` 16384x16; screen `n2a_tdp_ram` 8192x16 (A data, B VGA); the I/O word and source select (`SOURCE_RAM`, `SOURCE_SCREEN`, `SOURCE_IO`) are registered for uniform one-cycle reads. |
+| `hack_vga` | `in_box` is x 64..575, y 112..367; word `{box_y, box_x[8:4]}`, bit `box_x[3:0]`. Two register stages align pixel, sync and blank two clocks after the counters; one read per pixel, no FIFO. `frame_o` counts `frame_end_o`. |
+| `hack_ps2_keys` | Takes a clean frame or, with no frame event that cycle, the injected byte (`inject_ready_o = !rx_valid`). State: `break_pending`, `extended_pending`, two shift flags, held `{held_extended, held_scan}`; `F0`/`E0` set flags that the next byte consumes; makes store the raw identity, matching breaks clear it, so a release matches its press across shift changes. A table maps identity to code; `\` and `"` are spelled `8'h5C`, `8'h22` (Quartus rejects those escapes). |
+| `hack_uart_mmio` | `pending_q`/`byte_q` hold one CPU byte. TX valid is `dbg_tx_valid_i \|\| pending_q`, bridge byte first; the CPU byte is accepted only with the bridge idle and TX ready, clearing `pending_q`; a write in the acceptance cycle leaves the new byte pending. `busy_o = pending_q \|\| uart busy`. |
+| `hack_uart_bridge` | State: `is_write`, `is_block`, 15-bit address, 16-bit `word` and `count`, plus an `idle` counter. `IDLE` (left only on `'R'`, `'W'`, `'B'`) → `ADDR_HI` → `ADDR_LO` → `DATA_HI` → `DATA_LO`; while collecting, `idle` reaching `IDLE_LIMIT_BITS * CLKS_PER_BIT - 1` returns to `IDLE`; count 0 returns from `DATA_LO`. `ACCESS` holds `stall_o` until `stalled_i`; reads then `CAPTURE` the word; `SEND_HI`/`SEND_LO` offer `'K'` or the word until `tx_ready_i` (a poke's `'K'` beats a just-poked UART_TX byte). A block with `count > 1` steps the address and returns to `ACCESS`. `write_o` is gated by `rst_i`. |
 
-- The composition and each block compile warning-free under Verilator
-  `--Wall --timing --assert` and pass the [DV plan](DV.md) targets.
-- The memory map, two-clock timing, screen mapping, key codes and UART
-  register behave exactly as above.
-- A bounded ROM program observes RAM, SCREEN, KBD, FRAME and UART_TX through
-  the public ports and the debug hook.
-- A host peeks, pokes and block-reads RAM, SCREEN, KBD, FRAME and UART_TX over UART while
-  the program runs and prints, with the protocol and priority above.
+Common PS/2 and UART blocks use `rst_i` asynchronously (its release is already
+synchronous): `SYNCASYNCNET` is waived in `hack_computer.sv`, and unused common
+outputs have scoped `PINCONNECTEMPTY` waivers. Asserted: no CPU write while
+`dbg_stalled_o`; zero RGB while blank; bridge writes only while stalled and
+outside reset, offered byte stable until accepted.
+
+## DE2-115 board port
+
+Board top [`hack_de2_115`](../../../../src/nand2tetris/fpga/hack_de2_115.sv) on a
+Cyclone IV E `EP4CE115F29C7`, project
+[`hack_de2_115.qsf`](../../../../src/nand2tetris/fpga/hack_de2_115.qsf) and
+[`hack_de2_115.sdc`](../../../../src/nand2tetris/fpga/hack_de2_115.sdc). Synthesized
+and timed; Tetris shown on the board ([board run](#board-run)).
+
+| Area | Mapping |
+| --- | --- |
+| Clock | `CLOCK_50` into [`hack_de2_115_pll`](../../../../src/nand2tetris/fpga/hack_de2_115_pll.sv): c0 25 MHz system (one domain), c1 25 MHz at 180 degrees on `VGA_CLK` for the ADV7123. |
+| Reset | `KEY[0]` or PLL unlocked asserts `n2a_reset_sync`; release synchronous. |
+| VGA | 8-bit R/G/B, HS, VS direct; `VGA_BLANK_N` inverted blank; `VGA_SYNC_N` low. |
+| PS/2 | On-board connector into `hack_computer`. |
+| JTAG keyboard | `n2a_jtag_virtual` (instance 0) and `n2a_jtag_keyboard` on the system clock into `scan_inject`; host [`tools/jtag`](../../../tools/jtag/SPEC.md) `type_text`. |
+| UART | JP5 `GPIO[0]` = `UART_RX`, `GPIO[1]` = `UART_TX`, 3.3 V, 115200; same pins as the nand2linux console. |
+| Memories | Intel backends (64 KB ROM from staged `hack_rom.mif`, 32 KB RAM, 16 KB screen in M9K); the qsf sets `INTEL_DEVICE_FAMILY` to `Cyclone IV E` per instance with `set_parameter`. |
+| Timing | 25 MHz system plus `jtag_tck` (10 MHz). RGB and `VGA_BLANK_N` timed against `VGA_CLK` with the nand2linux ADV7123 budget; mailbox buses timed (max 80 ns / 100 ns, min 0), only named first synchronizer stages false-pathed; JTAG collections required (`hack_jtag_required`, skipped only under `quartus_map`). |
+| LEDs, 7-segment | Driven off (`LEDR`, `LEDG` low, `HEX0`-`HEX7` high), false-pathed. |
+
+Other unused pins stay tri-stated (`RESERVE_ALL_UNUSED_PINS`). Every pin and
+electrical line is copied verbatim from the reviewed nand2linux
+[DE2-115 project](../../nand2linux/fpga/DE2-115.md) (Terasic manual plus two
+System Builder QSFs); none is entered from memory.
+
+### Lint
+
+`python3 -m unittest src/nand2tetris/tools/tests/test_de2_115_board.py` checks
+pin lines verbatim against nand2linux, LEDs driven off, Cyclone IV E on every
+Intel memory, sources present, and `verilator --lint-only -Wall` clean with
+portable memory twins, a port-only `altpll`
+[stub](../../../../src/nand2tetris/dv/fpga/altpll_lint_stub.sv) and the common
+`sld_virtual_jtag` [stub](../../../../src/common/dv/jtag/sld_virtual_jtag_lint_stub.sv).
+[`hack_de2_115_lint.vlt`](../../../../src/nand2tetris/dv/fpga/hack_de2_115_lint.vlt)
+waives exactly the two stub file names, the system reset consumed
+asynchronously by common PS/2 and UART but synchronously by `hack_computer`,
+and the JTAG endpoint's two local reset synchronizers.
+
+### Build flow
+
+[`n2t_quartus.py`](../../../../src/nand2tetris/tools/n2t_quartus.py) offers
+`stage`, `compile`, `update_mif` and `program` functions and this CLI, run from
+the repository root with every run directory under `workdir/`:
+
+```sh
+python3 src/nand2tetris/tools/n2t_quartus.py build   -o workdir/n2t/quartus/<run> [sources...]
+python3 src/nand2tetris/tools/n2t_quartus.py update  -o workdir/n2t/quartus/<run> [sources...]
+python3 src/nand2tetris/tools/n2t_quartus.py program -o workdir/n2t/quartus/<run> [--cable NAME]
+python3 src/nand2tetris/tools/n2t_quartus.py <action> --dry-run -o <run>   # print the vendor commands
+```
+
+| Action | Behavior | Timeout |
+| --- | --- | --- |
+| `build` | Builds the program (default `sw/tetris` + `sw/os`, `n2t_build.py` sources, or one `rom.hex`) into `<run>/program/`, stages QSF, QPF, SDC and every source with its `` `include `` closure at repository paths, writes `hack_rom.mif`, runs `quartus_sh --flow compile hack_de2_115`; `stage.json` and `compile.json` record hashes and the review below. | 3600 s |
+| `update` | New MIF, then `quartus_cdb --update_mif` and `quartus_asm`; `update.json` records MIF and SOF hashes. | 900 s |
+| `program` | `quartus_pgm -c <cable> -m jtag -o "p;<sof>@1"` (default first `jtagconfig` cable); needs exit 0 and the success line. SRAM only. | 120 s |
+
+Each action holds its locks for its whole transaction: `/tmp/n2l-quartus.lock`
+on every host, plus `/tmp/n2l-heavy.lock` for `build` and `update` on the board
+host only ([host BKM](../../../bkm/bkm_host.md)); WSL (`host_check.py` `is_wsl`)
+takes no heavy lock. `--dry-run` prints locks as `flock` prefixes. Each vendor
+tool runs in its own process group, killed and reaped on timeout before locks
+release; output appends to `compile.log`, `update.log` or `program.log`.
+
+`compile.json` holds Fitter Summary resources, worst slack per check over both
+corners, Fmax per clock, each memory's `INTEL_DEVICE_FAMILY` with
+`family_override_applied`, `timing_met`, and distinct (including nested)
+warning codes.
+
+### Synthesis results
+
+Tetris (`build` defaults), Quartus Prime 25.1std.0 Build 1129 Lite,
+EP4CE115F29C7. All 118 pins at QSF locations; the post-fit netlist shows each
+of the 83 LED and segment pins driven by a constant buffer with constant output
+enable, not tri-stated.
+
+| Item | Result |
+| --- | --- |
+| Logic | 1,546 of 114,480 logic elements (800 registers), 118 pins, 1 PLL. |
+| Memory | 917,504 bits in 112 of 432 M9Ks: ROM 32768 x 16 (`hack_rom.mif`), RAM 16384 x 16, screen 8192 x 16 true dual port, each one `altsyncram`. |
+| Family override | `INTEL_DEVICE_FAMILY = Cyclone IV E` for `n2a_rom:u_rom`, `n2a_sync_ram:u_ram`, `n2a_tdp_ram:u_screen`. |
+| Timing | Met at every corner. Worst setup 14.97 ns (RGB/BLANK vs `vga_dac_clk`; system clock 19.15 ns, `jtag_tck` 26.79 ns), hold 0.12 ns, recovery 15.58 ns, removal 0.56 ns, minimum pulse width 9.4 ns. System Fmax 47.97 MHz at slow 85 C vs 25 MHz. No unconstrained clocks or ports. |
+| Compile time | 122 s on the WSL host under load; first compile 836 s. |
+| Fast MIF update | 26.3 s with a 2300-word demo (SOF `2b803ac6…` vs `0803ff39…`). |
+
+No critical warning; eight warning codes (13410 nested under 13024):
+
+| Code | Disposition |
+| --- | --- |
+| 10036 | `unused_pll_clocks` holds unused PLL c2-c4, never read. |
+| 12241 | Only `u_vjtag`'s 21 unused optional outputs (`tms`, 16 `jtag_state_*`, `virtual_state_e1dr`, `_pdr`, `_e2dr`, `_cir`); any other port fails ([nand2linux](../../nand2linux/fpga/QUARTUS_WARNINGS.md)). |
+| 13024, 13410 | 84 constant outputs by design: `VGA_SYNC_N`, `LEDR`, `LEDG` at GND, `HEX0`-`HEX7` at VCC. |
+| 15064 | PLL c1 reaches `VGA_CLK` by general routing; DAC paths are timed (18.54 ns worst hold slack vs a 20 ns half-pixel window); jitter unmeasured. |
+| 15714 | 113 outputs use board default drive. |
+| 169177 | AN 447 advisory for the four LVTTL inputs. |
+| 292013 | LogicLock licence note; unused. |
+
+### Board run
+
+SOF `0803ff39…` (byte-identical after `update` back to Tetris) programmed over
+`USB-Blaster [1-1]` onto `020F70DD` (EP4CE115) in 8.7 s. Webcam stills 20 s and
+56 s later show the Tetris well with pieces falling and stacking (no keyboard).
+Over JP5, `hack_uart.py peek FRAME` returned `0x0301`, `0x030c`, `0x0aa9` and
+`peek 0` read SP `0x0117`. PS/2 input was not tested. The LEDs-off image has synthesis and post-fit
+evidence only; its webcam check is
+[issue 230](https://github.com/amichai-bd/nand2anything/issues/230).
