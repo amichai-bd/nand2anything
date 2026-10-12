@@ -656,15 +656,6 @@
       "items": [
         "wiki/perf-history/README.md",
         {
-          "dir": "wiki/perf-history/n2l",
-          "items": [
-            {
-              "dir": "wiki/perf-history/n2l/retroactive",
-              "items": []
-            }
-          ]
-        },
-        {
           "label": "n2l performance dashboard",
           "href": "n2l-perf/index.html"
         }
