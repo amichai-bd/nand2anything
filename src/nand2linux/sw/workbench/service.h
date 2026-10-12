@@ -5,7 +5,7 @@
 #ifdef N2L_MAILBOX_BLOCK
 #define WB_CHUNK 65400
 /* Slot capacity. Each mailbox session selects its credit (v2: 1; v3: streaming
- * 2 and ordered chains up to this capacity); see hostbridge/FILES.md. */
+ * 2 and ordered chains up to this capacity); see hostbridge/HAS.md "Mailbox Files service". */
 #define WA_WINDOW 3
 #else
 #define WB_CHUNK 128
@@ -20,7 +20,7 @@
 #define WB_HASH_MS 55000u
 #ifdef N2L_MAILBOX_BLOCK
 /* Mailbox builds add this per BEGIN-length byte and identity rehash to a hash
- * request's deadline (hostbridge/FILES.md limits); a full chain stays <600 s. */
+ * request's deadline (hostbridge/HAS.md "Limits"); a full chain stays <600 s. */
 #define WB_HASH_US_PER_BYTE 100u
 /* ... this per CHUNK length byte to a CHUNK's deadline, and this per block byte to a
  * NEXT's: the guest CPU is shared with the daemon's own records, and a NEXT runs
@@ -29,7 +29,7 @@
 #define WB_NEXT_US_PER_BYTE 200u
 /* A v4 session's rehash computes xxHash32 instead of SHA-256 and gets this
  * per BEGIN-length byte and pass instead of WB_HASH_US_PER_BYTE: about twice
- * the board-derived 19 us/B (hostbridge/FILES.md "Version 4"). */
+ * the board-derived 19 us/B (hostbridge/HAS.md "Version 4: xxHash32 digests"). */
 #define WB_XXH_US_PER_BYTE 40u
 #endif
 enum wb_child { WB_IDLE, WB_RESERVED, WB_RUNNING, WB_EXITED, WB_CHILD_UNKNOWN };

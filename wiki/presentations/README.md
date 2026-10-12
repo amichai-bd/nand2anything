@@ -20,4 +20,4 @@ linked specifications remain the source of truth.
   static block diagrams, one box per instance (135 board / 101 simulation),
   with full path indexes. No JavaScript or checkout required. Nested boxes show
   RTL hierarchy, not pin connectivity; vendor internals remain opaque. Derived
-  from the [canonical RTL model](../src/nand2linux/rtl-diagram/README.md).
+  from the [canonical RTL model](../src/nand2linux/README.md#rtl-diagram).

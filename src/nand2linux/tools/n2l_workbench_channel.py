@@ -28,7 +28,7 @@ HASH_READY = b'N2LW2\0' + CAPABILITY + b';file-burst-v1/4;file-hash-v1/55/60\0ID
 # sends kind 5 otherwise, because an older relay faults the whole session on it.
 DELETE_READY = b'N2LW2\0' + CAPABILITY + b';file-burst-v1/4;file-hash-v1/55/60;file-delete-v1\0IDLE'
 STREAMING = (wire.Operation.CHUNK, wire.Operation.NEXT)
-# Mailbox v3 chain successors (hostbridge/FILES.md); the guest enforces the same set.
+# Mailbox v3 chain successors (hostbridge/HAS.md "Request identity, credit and chains"); the guest enforces the same set.
 SUCCESSORS = {wire.Operation.BEGIN: (wire.Operation.PATH,),
               wire.Operation.PATH: (wire.Operation.PATH, wire.Operation.COMMIT),
               wire.Operation.SEAL: (wire.Operation.MODE, wire.Operation.PUBLISH),

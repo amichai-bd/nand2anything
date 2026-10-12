@@ -1796,7 +1796,7 @@ user-only IPC. There is no hardware privilege filter. Clock reads around the
 renderer and the perf boundary overhead are inside the counted interval;
 health reads, HUD, output and deliberate sleep are outside it.
 
-The [PMON software contract](../../src/nand2linux/pmon/SOFTWARE.md) owns capability,
+The [PMON software contract](../../src/nand2linux/pmon/HAS.md#linux-software) owns capability,
 permission, coherent-group and read validation. Only complete unscaled samples
 (`time_running > 0` and equal to `time_enabled`) with nonzero cycles enter the
 cumulative ratio. Missing capability, permission denial, group contention,
@@ -2833,7 +2833,7 @@ shell or next owner. Only a fresh successful release result retaining Linux
 mode permits checked shell sync. The selected legacy relay backend then performs
 the pinned relay build/presence/identity check and exact activation confirmation.
 The mailbox backend instead claims the bridge for the qualified daemon
-[HELLO/OPEN/READY handshake](../../src/nand2linux/hostbridge/FILES.md), with no
+[HELLO/OPEN/READY handshake](../../src/nand2linux/hostbridge/HAS.md#mailbox-files-service), with no
 relay upload or shell replacement. Neither opens another UART owner.
 
 Files controls are fresh for every interval. Only matched workbench READY
@@ -3655,7 +3655,7 @@ Readiness refusal leaves the checked shell intact; malformed reply, changed
 epoch, timeout or unproven release quarantine the session and preserve the
 guard for explicit recovery.
 
-[Mailbox Files](../../src/nand2linux/hostbridge/FILES.md) owns the shared-window
+[Mailbox Files](../../src/nand2linux/hostbridge/HAS.md#mailbox-files-service) owns the shared-window
 transport and Linux daemon contract. Its host adapter exposes the same typed
 file/child completion interface described here. Relay-specific lease, shell
 launch and interactive child behavior apply only to the explicitly selected
@@ -3765,7 +3765,7 @@ with the actual packaged ELF is required before physical handoff; plan success
 alone neither uploads nor authorizes device takeover.
 
 
-Mailbox Files negotiates the [block service](../../src/nand2linux/hostbridge/FILES.md)
+Mailbox Files negotiates the [block service](../../src/nand2linux/hostbridge/HAS.md#mailbox-files-service)
 before setting its one-credit block capability. Files, Build Copy and CLI use the
 same Pump and supervised worker, with one CHUNK/NEXT per up-to65400-byte block.
 Legacy relay keeps its existing fragment sizes and credits. Single native
