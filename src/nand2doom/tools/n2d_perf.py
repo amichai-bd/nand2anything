@@ -293,7 +293,7 @@ def cycle_breakdown(events: dict[str, int], classes: dict[str, int],
     stack["uncached_wait_per_access"] = ratio(
         events.get("UNCACHED_WAIT", 0),
         events.get("UNCACHED_FB_STORE", 0) + events.get("UNCACHED_MMIO_ACCESS", 0), 2)
-    # Next-line D-prefetch (memory/MAS.md): share of issued lines a miss used.
+    # Next-line D-prefetch (memory/HAS.md): share of issued lines a miss used.
     stack["dcache_prefetch_accuracy"] = ratio(events.get("DCACHE_PREFETCH_USEFUL", 0),
                                               events.get("DCACHE_PREFETCH_ISSUE", 0), 4)
     return stack

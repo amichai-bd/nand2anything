@@ -1,143 +1,126 @@
 # nand2doom indexed-framebuffer video architecture
 
-## Purpose
+`n2d_framebuffer_vga` presents a double-buffered 320x200 framebuffer of
+eight-bit palette indices (stored at half horizontal resolution on the
+DE10-Lite) and a programmable RGB444 palette, scanned out 2x on a 640x480 VGA
+raster at the 25 MHz system clock. No character cells, glyphs or fonts. The
+common `n2a_vga_timing` block owns only counters and sync timing; this block
+owns geometry, storage, palette, scaling, borders and video control. The
+[platform](../platform/HAS.md#address-map) owns the windows; the
+[DV plan](DV.md) owns verification.
 
-nand2doom presents a 320x200 framebuffer with one eight-bit palette index
-per pixel, stored at half horizontal resolution on the DE10-Lite. It does not
-use character cells, glyph RAM, a text renderer, or a font path. A
-programmable palette converts each index to four-bit red, green, and blue VGA
-outputs.
+## Requirements
 
-The video block consumes the common VGA raster timing contract but owns all
-nand2doom image geometry, framebuffer storage, palette state, scaling, border
-policy, and software-visible video control.
+| ID | Requirement |
+| --- | --- |
+| VID-R1 | Software draws the back bank while VGA scans the front bank; a swap takes effect only at the next vertical blank, so a displayed frame never tears. |
+| VID-R2 | The CPU and host see one row-major 320x200 image, `address = y * 320 + x`, in a 64 KiB window; offsets 64,000..65,535 read zero and ignore writes. |
+| VID-R3 | The framebuffer and palette ports are always ready and respond exactly one clock after every accepted request; stores never stall the core and take effect in program order with swaps. |
+| VID-R4 | A palette commit swaps active and inactive banks only at vertical blank; a commit and swap armed on the same clock flip on the same edge. |
+| VID-R5 | The display is black from reset until the first palette commit takes effect, including after a warm reset. |
+| VID-R6 | Scanout uses only embedded RAM and never consumes SDRAM bandwidth. |
 
 ## Framebuffer and palette
-
-The framebuffer is double-buffered: two on-chip banks each hold a complete
-image. Software draws a frame into the back bank while VGA scans the front
-bank, then requests a swap. The swap takes effect at the next vertical-blank
-boundary, so a displayed frame never mixes two images and never tears. The
-CPU and host address one 320x200 row-major index image, `address = y * 320 +
-x`, through a 64 KiB window; offsets 64,000 through 65,535 are reserved and
-read as zero.
 
 | Geometry | Bank contents | Board | Embedded RAM |
 | --- | --- | --- | --- |
 | Full width | 320x200 indices per bank | DE2-115 | two 64,000-byte banks |
 | Half width | 160x200 indices per bank | DE10-Lite | two 32,000-byte banks, the size of one full-width image |
 
-A geometry parameter on each board top selects the bank geometry; the
-portable platform defaults to full width. At half width a bank stores only
-even-x pixels: a write to an odd-x byte is dropped and a write to an even-x
-byte stores the pixel that is displayed for both `x` and `x + 1`. Within a
-32-bit word that is bytes 0 and 2, each under its own byte enable. A read of
-any byte returns the stored pixel displayed at that position, so reads always
-see a 320-wide image with each half-width pixel doubled. Scanout shows each
-stored pixel for two source pixels, keeping the same 640x400 centered display.
+The board top selects the geometry (`FULL_WIDTH`, from `n2d_system`
+`FRAMEBUFFER_FULL_WIDTH`); the portable platform defaults to full width. At
+half width a bank keeps only even-x pixels: a write to an odd-x byte is
+dropped, an even-x byte (word bytes 0 and 2, each with its own strobe) stores
+the pixel shown at `x` and `x + 1`, and a read of any byte returns the pixel
+displayed there, so software always sees a doubled 320-wide image. The
+[memory budget](../memory/HAS.md#framebuffer-placement) selects half width
+on the DE10-Lite.
 
-The framebuffer request presents a word-aligned 16-bit byte offset, 32-bit
-write data, four byte strobes, and a front-view select. It is always ready and
-returns exactly one response on the clock after every accepted request. Writes
-and ordinary reads use the back bank; reads are read-first relative to writes
-on the same request. A front-view request reads the bank being scanned and
-never writes. The front bank therefore cannot change while it is displayed.
+### Interfaces
 
-A swap request is a one-clock pulse. It is retained until horizontal
-coordinate zero of line 480, the first vertical-blank line, where the banks
-exchange roles; a request on that exact clock also swaps. Status exposes the
-front bank and whether a swap is pending. A write accepted before the swap
-takes effect belongs to the bank that becomes visible; software waits for the
-pending flag to clear before drawing the next frame.
+| Interface | Direction from video | Contract |
+| --- | --- | --- |
+| CPU/host framebuffer port | input/output | Word-aligned 16-bit byte offset, 32-bit data, four strobes, front-view select; one response next clock. Writes and ordinary reads use the back bank, read-first; a front-view request reads the scanned bank and never writes. |
+| Bank control | input/output | One-clock swap request pulse; status front bank and swap pending. |
+| Palette port | input/output | Eight-bit index, one response next clock; strobes 0 and 1 update the twelve stored bits, 2 and 3 none; readback names the inactive bank; `{20'b0, high, low}` defined only while `palette_response_valid_o`. |
+| Palette control | input/output | `palette_commit_i` one-clock pulse; status active bank, commit pending, 32-bit frame sequence. |
+| VGA | output | RGB444, active-low HSYNC and VSYNC. |
+| Frame observation | output | Frame-start/end pulses and displayed-frame sequence for DV. |
 
-Software stores complete without waiting: the port is always ready and its
-one-clock response lands in the core's memory-completion slot, so the core
-never holds for a framebuffer store and no write buffer is needed. Stores,
-reads and swap requests take effect in program order.
+Palette entries are 32-bit words `{20'b0, red[3:0], green[3:0], blue[3:0]}`.
+Software writes all 256 inactive entries before each commit.
 
-The [memory-resource budget](../memory/HAS.md#de10-lite-embedded-memory-budget)
-selects half width on the DE10-Lite, where two full-width banks do not fit.
+### Storage
 
-Palette indices select twelve-bit RGB444 values. Software writes the inactive
-256-entry palette bank through 32-bit entries whose low twelve bits are
-`{red[3:0], green[3:0], blue[3:0]}` and whose upper bits read zero. A commit
-request swaps active and inactive banks only at the next vertical-blank
-boundary, making a palette update atomic to complete displayed frames. The
-displayed image is black from reset until the first commit takes effect.
-Palette storage is not cleared by reset: an entry not written since reset
-reads an undefined value, so software writes every entry of a bank before
-committing it, as the Doom platform does (all 256 entries per upload).
-
-The palette request addresses one entry by its eight-bit index, is always
-ready, and returns one response on the following clock. Byte strobes zero and
-one update the stored twelve bits; strobes two and three have no stored bits.
-Readback always names the inactive bank. `palette_commit_i` is a one-clock
-request pulse. Status exposes the active bank and whether a commit is pending.
-A palette commit and a framebuffer swap pending at the same vertical-blank
-boundary take effect on the same clock. Requests armed on the same clock are
-therefore always taken at the same vertical blank; the platform arms both
-from one register write so a frame and its palette are never shown apart.
+- Each bank holds `LANES` byte RAMs of 16,384 entries indexed by
+  `address[15:2]`: four lanes (bytes 0..3) at full width, two (bytes 0 and 2)
+  at half width. Words ≥16,000 read zero and write nothing; an assertion
+  checks word alignment.
+- Each lane has two identical copies with identical writes: CPU copy
+  `g_framebuffer[k].u_cpu_ram`, single-port `n2a_sync_ram`, and scan copy
+  `g_framebuffer[k].u_scan_ram`, simple-dual-port `n2a_sdp_ram`, both
+  16,384x8 ([common contracts](../../common/memory/HAS.md#same-clock-cycle-model));
+  `k` holds bank `k / LANES`, lane `k % LANES`. Sixteen RAMs at full width,
+  eight at half ([packing](../fpga/HAS.md#memory-implementation)).
+- A lane is written for a back-bank write with its strobe set to a live
+  word. The registered response selects the bank and lane `i` (full) or
+  `i / 2` (half) per byte.
+- The bank-control register holds the front bank and swap pending. A request
+  is retained until horizontal 0 of line 480 (the first vertical-blank line),
+  where the front bank toggles and pending clears; a request on that clock
+  also toggles. A write accepted on the toggle clock goes to the old back
+  bank, which becomes visible.
+- Palette: two banks in `u_palette_low` (512x8, bits 7:0, strobe 0) and
+  `u_palette_high` (512x4, bits 11:8, strobe 1), true-dual-port `n2a_tdp_ram`
+  addressed `{bank, index}`. Port A (software) reads and writes
+  `{~active_bank, index}`; port B reads `{active_bank, scan_index}` and never
+  writes, so the ports never collide. Writes are disabled under reset. A
+  commit is retained until horizontal 0 of line 480.
+- Palette RAM is not reset (zero after configuration, old value after a warm
+  reset). A `committed` flag, cleared by reset and set when a commit takes
+  effect, forces image pixels black until then, so output equals black-reset
+  banks for software that writes each entry before showing it.
+- Control records are packed structs in `n2d_types_pkg`; the
+  `FULL_WIDTH`-sized scan-lane select is its own zero-reset register.
 
 ## VGA timing and scaling
-
-The pixel clock is the 25 MHz system clock. The raster uses 800 total clocks by
-525 total lines:
 
 | Dimension | Active | Front porch | Active-low sync | Back porch | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Horizontal | 640 | 16 | 96 | 48 | 800 |
 | Vertical | 480 | 10 | 2 | 33 | 525 |
 
-At exactly 25 MHz this is approximately 59.52 frames per second. Source pixel
-`(x, y)` is displayed as the 2x2 output square beginning at `(2*x, 40+2*y)`,
-producing 640x400 image pixels with 40 black lines above and below. Porch,
-sync, and border pixels drive RGB zero. Sync timing continues even when the
-framebuffer is being modified.
+About 59.52 frames per second at 25 MHz; every rising edge advances one
+position (no derived clock or enable). Source pixel `(x, y)` is the 2x2 square
+at `(2*x, 40+2*y)`: a 640x400 image with black lines 0..39 and 440..479.
+Porches, sync and borders drive zero; sync never stops.
 
-The scan port reads the raster word on every clock and selects the source
-byte for the current output pixel. The front bank is immutable during scanout,
-so duplicated pixels need no hold register. Repeated horizontal and vertical
-reads stay in embedded RAM and consume no SDRAM bandwidth. An implementation pipeline delays RGB, active indication,
-and sync together so the externally observed coordinates remain aligned.
-The implemented pipeline is exactly two 25 MHz clocks: one synchronous
-front-bank read followed by one synchronous palette block-RAM read. Coordinates,
-visibility, syncs, and frame events carry that same delay. There is no derived
-pixel clock or pixel enable; each 25 MHz rising edge advances one VGA raster
-position.
+The scan copy reads word `(((output_y - 40) >> 1) * 320 + (output_x >> 1)) >> 2`
+every clock; a registered lane select (low two address bits full width, bit 1
+half width) picks the byte. The front bank is never written, so there is no
+collision or hold register. The pipeline is exactly two clocks:
 
-## Interfaces and ownership
+1. synchronous indexed fetch from the front bank;
+2. synchronous RGB444 lookup on palette port B at that index and the active
+   bank.
 
-| Interface | Direction from video | Contract |
-| --- | --- | --- |
-| CPU/host framebuffer port | input/output | Uncached back-bank word request with byte enables, front-bank read view, and one completion. |
-| Bank control | input/output | Swap request pulse, front bank, and swap pending. |
-| Palette/control port | input/output | Inactive-bank entries, palette commit, status, and frame counter. |
-| VGA | output | RGB444, active-low HSYNC, and active-low VSYNC. |
-| Frame observation | output | Frame-start/frame-complete pulse and displayed-frame sequence for DV. |
+Coordinates, visibility, syncs and frame events (and `committed`, with stage
+2) are delayed to match. RGB is black unless inside the image rectangle with a
+commit taken effect. The frame sequence increments when frame start enters
+stage 2 and wraps.
 
-The [platform](../platform/HAS.md#address-map) owns the windows. The common VGA
-block owns only counters and sync timing; it contains no nand2doom pixel memory
-or palette policy.
+## Reset and invariants
 
-## Verification obligations
+Synchronous active-high reset clears palette control (bank 0 active, nothing
+pending, not committed), response state, front bank 0, swap pending, the scan
+pipeline and the frame sequence, not storage. Outputs are black with idle
+syncs while the pipeline refills. Assertions: the timing block's frame end
+coincides with a line end; every framebuffer request is word aligned.
 
-Focused Python/Verilator tests cover both geometries: linear address
-boundaries, every byte lane, half-width odd-byte dropping and read doubling,
-reserved-tail zero/ignore behavior, the read-only front view, palette bank
-isolation and frame-boundary commit, representative palette values, 2x
-horizontal/vertical mapping, black borders, sync edges, pipeline alignment,
-frame sequencing, and black output from reset until the first palette commit,
-including after a warm reset over a written palette. Actual-geometry frame tests prove a
-swap only at vertical blank, posted-write ordering against the swap request,
-back-bank invisibility until the swap, and a deterministic RGB frame hash for
-each geometry. Smaller parameterized timings may accelerate development but
-cannot replace the actual 800x525 gate.
+## Files
 
-System tests take a frame at a bank swap: the front bank after the swap is
-the complete frame software submitted.
-
-## Owned implementation documents
-
-- [Microarchitecture](MAS.md)
-- [Verification plan](DV.md)
-- RTL: `src/nand2doom/rtl/other/n2d_framebuffer_vga.sv`
+| Path | Role |
+| --- | --- |
+| `src/nand2doom/rtl/other/n2d_framebuffer_vga.sv` | Framebuffer, palette, scanout |
+| `src/nand2doom/dv/video/test_n2d_framebuffer_vga.py` | Python DV |
+| `src/nand2doom/cfg/targets.json` | `n2d_framebuffer_vga*` (full) and `n2d_framebuffer_vga_half*` (half) targets |

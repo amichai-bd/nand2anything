@@ -186,7 +186,6 @@
               "dir": "wiki/src/nand2doom/core",
               "items": [
                 "wiki/src/nand2doom/core/HAS.md",
-                "wiki/src/nand2doom/core/MAS.md",
                 "wiki/src/nand2doom/core/DV.md"
               ]
             },
@@ -194,7 +193,6 @@
               "dir": "wiki/src/nand2doom/fpga",
               "items": [
                 "wiki/src/nand2doom/fpga/HAS.md",
-                "wiki/src/nand2doom/fpga/MAS.md",
                 "wiki/src/nand2doom/fpga/DV.md"
               ]
             },
@@ -202,7 +200,6 @@
               "dir": "wiki/src/nand2doom/io",
               "items": [
                 "wiki/src/nand2doom/io/HAS.md",
-                "wiki/src/nand2doom/io/MAS.md",
                 "wiki/src/nand2doom/io/DV.md"
               ]
             },
@@ -210,7 +207,6 @@
               "dir": "wiki/src/nand2doom/memory",
               "items": [
                 "wiki/src/nand2doom/memory/HAS.md",
-                "wiki/src/nand2doom/memory/MAS.md",
                 "wiki/src/nand2doom/memory/DV.md"
               ]
             },
@@ -218,7 +214,6 @@
               "dir": "wiki/src/nand2doom/platform",
               "items": [
                 "wiki/src/nand2doom/platform/HAS.md",
-                "wiki/src/nand2doom/platform/MAS.md",
                 "wiki/src/nand2doom/platform/DV.md"
               ]
             },
@@ -232,7 +227,6 @@
               "dir": "wiki/src/nand2doom/software",
               "items": [
                 "wiki/src/nand2doom/software/HAS.md",
-                "wiki/src/nand2doom/software/MAS.md",
                 "wiki/src/nand2doom/software/DV.md"
               ]
             },
@@ -240,7 +234,6 @@
               "dir": "wiki/src/nand2doom/video",
               "items": [
                 "wiki/src/nand2doom/video/HAS.md",
-                "wiki/src/nand2doom/video/MAS.md",
                 "wiki/src/nand2doom/video/DV.md"
               ]
             }

@@ -174,7 +174,7 @@ def decode_bulk_response(packet: bytes) -> BulkResponse:
 
 
 # ---------------------------------------------------------------------------
-# Streaming load session (io/MAS.md "Streaming load session").
+# Streaming load session (io/HAS.md "Streaming load session").
 # ---------------------------------------------------------------------------
 STREAM_SOF = 0xA7
 STREAM_REPLY_SOF = 0x7A

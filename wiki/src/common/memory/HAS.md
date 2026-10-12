@@ -212,8 +212,8 @@ arrays; only a fresh fit proves the explicit backends.
 | nand2doom D-cache way tag (x2) | 512 x 13 | `read_set` | refill | `n2a_sdp_ram` | 1 M9K each. |
 | nand2doom framebuffer `cpu_ram` (x4) | 16,384 x 8 | `byte_address[15:2]` (= write) | lane write | `n2a_sync_ram` | 16 M9Ks each. |
 | nand2doom framebuffer `scan_ram` (x4) | 16,384 x 8 | `scan_address[15:2]` | same lane write | `n2a_sdp_ram` | 16 M9Ks each. |
-| nand2doom palette (`u_palette_low`, `u_palette_high`) | 512 x 8, 512 x 4 as `{bank, index}` | A `{~active_bank, index}`, B `{active_bank, scan_index}` | A only | `n2a_tdp_ram` ([video MAS](../../nand2doom/video/MAS.md)) | Ports address different banks; black until first commit. |
-| nand2doom bulk UART staging | 4096 x 8 | shared | phase-selected | `n2a_sync_ram` | [io MAS](../../nand2doom/io/MAS.md#bulk-wire-extension) |
+| nand2doom palette (`u_palette_low`, `u_palette_high`) | 512 x 8, 512 x 4 as `{bank, index}` | A `{~active_bank, index}`, B `{active_bank, scan_index}` | A only | `n2a_tdp_ram` ([video HAS](../../nand2doom/video/HAS.md)) | Ports address different banks; black until first commit. |
+| nand2doom bulk UART staging | 4096 x 8 | shared | phase-selected | `n2a_sync_ram` | [io HAS](../../nand2doom/io/HAS.md#bulk-wire-extension) |
 | nand2linux VGA bus lanes (`g_lane[*].u_bus`, 4 each, text and font) | 1024 x 8 | shared, `rd_en` | `wr_en && lane_wr_en[lane]`, no reset gating | `n2a_sync_ram_held` | Hold under stall, OLD data on collision; `rst` qualifies assertions only; oracle `n2l_vga_ram_contract` ([display](../../nand2linux/platform/MAS.md#display-and-software-baseline)). |
 | nand2linux VGA pixel replicas (`g_lane[*].u_pix`) | 1024 x 8 | `pix_word_idx` on `pix_clk` | lane write on `clk` | `n2a_sdp_ram_dc` | QSF selects Intel. |
 | nand2linux cache arrays (`n2l_cache_array u_ram`) | `2**SET_ADRS_WIDTH` x `4*(31-SET_ADRS_WIDTH)` tag (256x92 DE2-115, 64x100 DE10-Lite); `4*2**SET_ADRS_WIDTH` x 128 line | `rd_address` | `!rst && (clearing_Q1H \|\| wr_en)` | `n2a_sdp_ram_enabled` | Consumer clear sweep; oracle `n2l_array_contract`. |
@@ -261,7 +261,7 @@ Both systems move 128-bit lines over an x16 device; neither controller is common
 | Initialization | 5000 power-up cycles (400 us at 12.5 MHz, kept as a count), eight refreshes | Two refreshes |
 
 The Linux [platform MAS](../../nand2linux/platform/MAS.md) and Doom
-[memory MAS](../../nand2doom/memory/MAS.md#sdram-controller) own each profile;
+[memory HAS](../../nand2doom/memory/HAS.md#sdram-controller) own each profile;
 neither inherits the other's timing, and no merge or BL1-to-BL8 conversion is
 authorized. Promotion needs a compatible consumer, a thin wrapper and
 pin-level evidence for capture, masks, beat order, initialization, phase,

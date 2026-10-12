@@ -1,217 +1,368 @@
 # nand2doom host-debug and input architecture
 
-## Purpose
+Three external transports: one 25 MHz UART endpoint for host control, image
+loading, memory peek/poke and bounded debug; one receive-only PS/2 Set-2
+keyboard; and a host keyboard over the USB-Blaster Virtual JTAG cable. PS/2,
+UART `CMD_INPUT`, CPU INJECT and JTAG all produce the same ten-bit Set-2 event
+in one eight-entry FIFO. No path changes the ISA; the
+[platform](../platform/HAS.md#address-map) owns address decode. The
+[host CLI](../../../tools/n2d-uart/SPEC.md) owns serial transport, identity
+gating, manifest validation and acknowledged loading; the [DV plan](DV.md)
+owns verification.
 
-The platform has three external transport paths:
+<!-- wiki-budget: three wire protocols (version 1, bulk, stream), their bounds and the input arbitration are register-level contracts for RTL and host tools -->
 
-- one 25 MHz UART endpoint for deterministic host control, image loading,
-  memory peek/poke, and bounded debug;
-- one receive-only PS/2 Set-2 keyboard endpoint for game input;
-- one host keyboard over the USB-Blaster Virtual JTAG cable, so the game is
-  playable without a PS/2 keyboard attached.
+## Requirements
 
-PS/2, the bounded UART input command and the JTAG keyboard converge before
-software: all produce the same ten-bit Set-2 event stream in one eight-entry
-FIFO. UART and JTAG injection are host transports, not further software input
-devices.
-
-Neither path changes the CPU ISA. Address decode and CPU-visible registers are
-owned by the [platform](../platform/HAS.md#address-map).
-
-## UART host debug
-
-The [host CLI](../../../tools/n2d-uart/SPEC.md) owns optional serial transport,
-identity gating, pre-open manifest validation, acknowledged loading, and explicit
-resume. Its dry-run and mock tests require no hardware or serial dependency.
-
-The physical UART is 8-N-1, LSB first. Its rate is a build parameter whose
-bit period follows the system clock: the default is 1 Mbaud, exactly 25 system
-clocks per bit, and a load-rate build runs the whole link at 3 Mbaud, the
-FTDI FT232R maximum, as 8 1/3 clocks per bit
-([link rate](MAS.md#link-rate)). The byte PHY is the common
-`n2a_uart_rx`/`n2a_uart_tx`. Packet framing and debug policy remain
-nand2doom-owned.
-
-The packet protocol carries a version, command, sequence number, 32-bit byte
-address, 32-bit data words, four byte enables, a bounded word count, response
-status, and an integrity check. The exact version-1 encoding is owned by the
-[UART debug MAS](MAS.md#version-1-wire-protocol), and the matching codec is
-`src/nand2doom/tools/n2d_uart_debug_host.py`. The required command semantics
-are:
-
-| Command | Semantics |
+| ID | Requirement |
 | --- | --- |
-| Ping/status | Available regardless of CPU state; reports implementation and halt state. |
-| Halt | Requests a precise stop and responds only after cache maintenance and halt acknowledgement. |
-| Resume | Releases a halted CPU with invalid caches. |
-| Reset PC | Selects the reset vector while halted; it does not silently resume. |
-| Load | Performs acknowledged ascending word writes while the CPU is held. |
-| Peek | Reads one or a bounded burst of words while halt is acknowledged. |
-| Poke | Applies legal byte enables to one or a bounded burst of words while halt is acknowledged. |
-| Input | Enqueues exactly one Set-2 event while the CPU runs or is halted, without debug-memory or cache-maintenance traffic. |
+| IO-R1 | UART 8-N-1, LSB first, common PHY, at the [link rate](#link-rate). |
+| IO-R2 | One decoded host operation outstanding; requests and responses carry the same sequence. |
+| IO-R3 | Version-1 memory writes are atomic: malformed, unsupported, timed-out, misaligned, out-of-range, busy and memory-error requests return an explicit failure with no partial write. A publication failure restores every earlier published line. |
+| IO-R4 | Peek/Poke/Load need an acknowledged, cache-maintained Halt and never snoop a running cache. Host memory windows: SDRAM, framebuffer, palette only. |
+| IO-R5 | Resume invalidates caches before releasing halt and before its OK response. Reset-PC never resumes. Reset starts with halt requested. |
+| IO-R6 | A Halt timeout leaves the stop request asserted and maintenance active; Ping reports only core halt acknowledgement. |
+| IO-R7 | [Bulk](#bulk-wire-extension) packets commit as ascending atomic eight-word transactions; any failure quarantines until hardware reset. |
+| IO-R8 | [Stream](#streaming-load-session) loads resynchronize, accept idempotent resends and digest stored memory. |
+| IO-R9 | Every input source produces `{extended, break, scan_code}` in one FIFO with fixed priority; UART, CPU INJECT and JTAG input are never silently lost. |
+| IO-R10 | Host tools refuse game assets without the manifest and provenance of the [software policy](../software/HAS.md#doom-source-and-assets). |
 
-Only one decoded host operation is outstanding, and a version-1 burst contains at most
-eight aligned 32-bit words. Requests and responses carry the same sequence
-number. For version-1 memory writes, malformed, unsupported, timed-out,
-misaligned, out-of-range, busy, and memory-error requests return explicit
-failure without a partial memory-write side effect. A Halt timeout instead
-leaves the stop request asserted and maintenance active: it is not a promise
-that CPU execution state stayed unchanged. Ping reports only core halt
-acknowledgement, not cache coherence or software clock continuity.
-One complete valid request arriving while an operation or response is active
-is preserved in a rejection slot and receives a same-sequence BUSY response
-after the active response; it cannot replace or modify the active operation.
-The bridge obtains an exclusive transaction grant before issuing a memory
-request. Writes become visible only after transaction commit completes; the
-bridge retains its grant and emits no host response while commit or rollback
-is active. A later publication failure restores every earlier published line
-before returning a memory error, so the host observes either the entire burst
-or its pre-transaction image. Grant loss, timeout, or a memory error aborts the
-staged transaction and likewise waits for rollback completion. A retry policy, if later
-added, must make duplicate writes detectable rather than silently repeating
-them.
+## UART bridge
 
-Initial reset holds the CPU stopped. Once SDRAM initialization completes, the
-host may load SDRAM and optionally framebuffer/palette contents, select reset
-PC, and resume. Runtime peek/poke requires a completed halt; it never snoops a
-running cache. Side-effecting input reads and write-only control/injection
-registers are not general peek targets. Host tools refuse game assets without the manifest
-and provenance required by the [software policy](../software/HAS.md#doom-source-and-assets).
+`src/nand2doom/rtl/other/n2d_uart_debug.sv` owns the shared PHY and routes
+bytes through three routers in fixed order: the
+[stream session](#streaming-load-session), the
+[bulk framer](#bulk-wire-extension) and the version-1 engine
+(`n2d_uart_debug_engine`). No software UART, GDB protocol or board policy.
+Reset is asynchronous active high: it clears packet and transaction state and
+asserts `halt_req`. Everything else advances on `clk_i`.
 
-Version 1 host memory access is restricted to SDRAM, framebuffer, and palette
-windows from the platform address map. System, video-control, PS/2, UART, and
-unmapped addresses are rejected. Reset starts with `halt_req_o` asserted.
-Resume first emits cache invalidation and then releases halt; an OK response
-cannot begin before that invalidation event. Reset-PC is accepted only while a
-precise cache-maintained halt is acknowledged and does not resume execution.
+### Port groups
 
-## Bulk transport
+Packed one-direction groups from `n2d_pkg` (`src/nand2doom/rtl/other/n2d_pkg.sv`),
+plus `clk_i`, `reset_i`, `uart_rx_i`, `uart_tx_o` and the scalar
+`input_event_ready_i`. Cocotb targets use the stateless flat-pin wrapper
+`src/nand2doom/dv/io/n2d_uart_debug_pins.sv`.
 
-The capability-discovered [bulk extension](MAS.md#bulk-wire-extension) adds
-up to 4096 bytes per serial write/read without changing version-1 atomicity.
-Bulk writes target SDRAM only; bulk reads target SDRAM or framebuffer. Each
-write packet passes CRC32 before any memory action and executes as ascending,
-individually atomic eight-word transactions. A later memory failure leaves the
-completed prefix committed and rolls back the failing subtransaction; the
-error reports the committed byte count. Whole-bulk rollback is not promised.
-Reads publish no data on a failed block. Both paths require maintained Halt.
-The host must independently read back stored bytes to verify loading: a valid
-received-packet CRC alone does not establish memory correctness.
+| Port | Type | Fields |
+| --- | --- | --- |
+| `debug_control_o` | `n2d_debug_control_t` | `halt_req`, `cache_invalidate`, `reset_pc_valid`, `reset_pc[31:0]` |
+| `debug_status_i` | `n2d_debug_status_t` | `halt_ack`, `cache_maint_done` |
+| `input_event_o` | `n2d_input_event_t` | `valid`, `code[9:0]` |
+| `txn_req_o` | `n2d_debug_txn_req_t` | `arb_req`, `txn_begin`, `txn_commit`, `txn_abort` |
+| `txn_status_i` | `n2d_debug_txn_status_t` | `arb_grant`, `txn_done`, `txn_error` |
+| `mem_req_o` | `n2d_debug_mem_req_t` | `valid`, `write`, `addr[31:0]`, `wdata[31:0]`, `wstrb[3:0]` |
+| `mem_rsp_i` | `n2d_debug_mem_rsp_t` | `ready`, `rsp_valid`, `rdata[31:0]`, `rsp_error` |
 
-Bulk readout does not itself establish a completed gameplay frame or matching
-active palette. The capture owner retains frame/sequence/palette and clock
-history handshakes, reading its SDRAM palette shadow rather than inactive MMIO.
+`n2d_pkg` also owns command and status codes, start bytes, the INJECT address
+and the pure CRC-8, CRC-32, range and command helpers. Engine-only constants
+are exempt from unused-parameter lint because the bulk-router fixture
+elaborates the framer alone. Parser, discard parser and executor state are
+packed structs in `n2d_types_pkg` with asynchronous reset; parameter-sized
+fields (payload images sized by `MAX_WORDS`, indices, timeout counters) are
+separate registers. The response-start bundle is last in the executor's
+next-state block, so it wins over the serializer advance.
 
-## Streaming load
+## Version-1 wire protocol
 
-A [stream session](MAS.md#streaming-load-session) loads an image into SDRAM at
-close to wire speed while the CPU is held in maintained Halt. The host opens it
-with a stream frame at an idle legacy boundary; until the session ends, every
-received byte belongs to the stream, so no legacy command can be formed from
-image data. Each frame carries an absolute SDRAM address, a CRC-8 header and a
-CRC-32 over the whole frame, and only a frame whose CRC passes is stored, as
-ascending atomic eight-word transactions through the same debug memory port.
-Frames are sent back to back with no per-frame stop-and-wait; two receive
-slots let one frame commit while the next arrives. Replies return in frame
-order with a status per frame.
+Little-endian. CRC-8/ATM: polynomial `0x07`, init 0, no reflection, no final
+XOR. Codec: `src/nand2doom/tools/n2d_uart_debug_host.py`.
 
-Recovery is resynchronizing: a corrupt header, a dropped or corrupt byte, a
-UART framing error or a stalled frame loses only the affected frames, after
-which the receiver hunts for the next start byte. Because writes are
-idempotent, the host resends every frame that was rejected, lost, or not
-answered in time. A digest frame returns a CRC-32 of stored SDRAM bytes that
-chains across segments into one whole-image digest, which the host compares
-with the image before it selects the reset PC. The session ends with an End
-frame or after two seconds of silence, returning the link to the bulk and
-version-1 protocols. Physical board loads are a later acceptance step; the
-simulation evidence is in the [DV plan](DV.md#streaming-load).
+| Request byte | Field | Response byte | Field |
+| ---: | --- | ---: | --- |
+| 0 | `0xa5` (not in CRC) | 0 | `0x5a` (not in CRC) |
+| 1 | Version `0x01` | 1 | Version `0x01` |
+| 2 | Command | 2 | Command OR `0x80` |
+| 3 | Sequence | 3 | Sequence |
+| 4-7 | Byte address | 4 | Status |
+| 8 | Word count `0..8` | 5 | Returned words (0 on errors and non-data commands) |
+| 9 | Byte enables `[3:0]` | 6... | Four bytes per word |
+| 10... | Four bytes per word (Load, Poke) | last | CRC over bytes 1..end |
+| last | CRC over bytes 1..end | | |
 
-## PS/2 keyboard
+| Command | Code | Semantics |
+| --- | --- | --- |
+| Ping | `0x01` | Any state. Two words: identity `0x3144_324e` (`N2D1`) and bit 0 halt-acknowledged. |
+| Halt | `0x02` | Precise stop; OK only after halt acknowledgement and cache maintenance. |
+| Resume | `0x03` | Needs maintained halt; pulses `cache_invalidate_o`, deasserts halt, waits one clock, then responds OK. |
+| Reset-PC | `0x04` | Needs maintained halt; address field, aligned SDRAM; pulses `reset_pc_valid_o`, stays halted. |
+| Capabilities | `0x05` | Zero address/count/enables; any state; three words: `0x3242324e` (`N2B2`), max payload 4096, flags 3 (bit0 write, bit1 read). |
+| Peek | `0x10` | 1..8 words; byte enables ignored. |
+| Poke | `0x11` | 1..8 words; ≥1 enable, same enables per word. |
+| Load | `0x12` | 1..8 words; enables must be `0xf`. |
+| Input | `0x20` | Address exactly `0x2000_200c`, count 1, enables `0xf`, bits 31:10 zero, bits 9:0 the event. Misaligned → alignment; other address → range; other shape → length. Waits on FIFO ready: OK on acceptance, BUSY after `OP_TIMEOUT_CYCLES`. No halt, maintenance, arbitration or memory traffic. |
 
-Both asynchronous PS/2 pins pass through tagged two-flop synchronizers before
-falling-edge detection. The receiver consumes the standard eleven-bit Set-2
-frame: low start, eight LSB-first data bits, odd parity, and high stop.
-Malformed frames are discarded and recorded in sticky diagnostics. The
-receiver consumes `E0` extended and `F0` break prefixes; each following scan
-code enters an eight-entry FIFO as a compact `{extended, break, scan_code}`
-event. This preserves the boundary Doom needs for arrows and ordinary
-make/release controls without embedding a keyboard layout or game policy in
-hardware.
+Statuses: OK `0x00`, version `0x01`, unsupported `0x02`, checksum `0x03`,
+alignment `0x04`, range `0x05`, length/byte-enable `0x06`, not halted `0x07`,
+timeout `0x08`, memory `0x09`, UART framing `0x0a`, grant `0x0b`, busy `0x0c`,
+internal protocol failure `0x0d` (bulk only).
 
-The CPU reads the oldest entry and explicitly pops it. The UART `CMD_INPUT`
-command and write-only INJECT register provide the identical event format;
-neither depends on physical-receiver enable. Status exposes valid,
-empty, full, count, and sticky overflow/parity/frame/timeout errors. Control
-enables the receiver and clears the FIFO or diagnostics. Every accepted valid
-control write establishes a clean receive boundary by abandoning any partial
-frame and pending prefixes. A receive while full drops the new
-entry and sets overflow; a simultaneous pop permits the new entry. A partial
-frame with no falling edge for 5,000 system clocks is discarded, clears prefix
-state, and sets a sticky timeout diagnostic.
-When operations coincide, CONTROL clear/enable is first, a completed physical
-PS/2 event is next, UART injection is next, and a CPU INJECT write is last. A
-same-cycle CPU DATA pop frees one slot. Physical input arriving while full is
-dropped and sets sticky overflow. UART input holds valid under backpressure
-and receives a bounded BUSY response if space never becomes available; it is
-never silently lost. A legal CPU INJECT write is backpressured until its exact
-event can be stored.
+### Parser and bounded progress
 
-PS/2 transmit, layout translation, typematic policy, interrupts, and hot-plug
-recovery are excluded from the first Doom milestone. Software maps qualified
-Set-2 events to Doom controls.
+- The parser waits for `0xa5`, collects the nine-byte header, at most 32
+  payload bytes and the CRC; nothing happens before the CRC passes. A framing
+  error discards the request; a 512-cycle gap inside a packet returns timeout
+  with the command and sequence captured so far.
+- A discard-only parser consumes one complete CRC-valid frame arriving while
+  an operation or response is active into a one-entry rejection slot; a
+  same-sequence BUSY follows the active response. Malformed overlap frames
+  are discarded.
+- `OP_TIMEOUT_CYCLES` is 1,024 standalone and 4,096 in the platform.
+  `HALT_TIMEOUT_CYCLES` follows it standalone and is **65,536** in the
+  platform ([maintained Halt bound](../memory/HAS.md#maintained-halt-bound)).
+  Halt expiry returns one timeout and sends nothing later.
+- The platform asserts `cache_maint_done_i` only after both caches'
+  maintenance succeeds, retries failures while halted (Peek/Poke/Load get
+  `ST_NOT_HALTED` until then) and acknowledges no host transaction during the
+  pre-resume invalidation.
+
+### Host-memory transaction boundary
+
+Legal bursts are 1..8 aligned words inside one window: SDRAM
+`0x0000_0000..0x03ff_ffff`, framebuffer `0x1000_0000..0x1000_ffff`, palette
+`0x1001_0000..0x1001_0fff`. System, video control, PS/2, UART and unmapped
+addresses are rejected.
+
+1. Assert `arb_req_o`; no memory request before `arb_grant_i`, which must
+   stay high throughout.
+2. `txn_begin` opens an exclusive transaction; one word at a time; write
+   responses acknowledge staging, not commit.
+3. After every word succeeds, `txn_commit` starts publication; the bridge
+   holds `arb_req_o` and sends nothing until `txn_done`; `txn_error` then
+   selects memory error.
+4. Grant loss, memory error or a 1,024-cycle request/response/commit timeout
+   emits `txn_abort` and waits for `txn_done` (discard or reverse rollback)
+   before the error response.
+
+Assertions (`N2A_ASSERT_CLOCKED_ARST_FATAL*`) reject memory traffic outside
+halt and grant, simultaneous commit and abort, unknown PHY busy state and
+resume invalidation while halted; the bulk framer's two history properties use
+`N2A_ASSERT_AFTER_RESET`.
+
+## Bulk wire extension
+
+`n2d_uart_bulk` owns version-2 framing over the shared PHY and issues internal
+eight-word legacy requests to the unchanged engine. Clients must discover it
+with Capabilities; there is no automatic fallback or retry.
+
+CRC32 is IEEE reflected `0xedb88320`, init and final XOR `0xffffffff`
+(`zlib.crc32`) over every byte after the delimiter, sent little-endian.
+
+| Request byte | Meaning | Response byte | Meaning |
+| --- | --- | --- | --- |
+| 0 | `0xa6` | 0 | `0x6a` |
+| 1 | Version 2 | 1 | Version 2 |
+| 2 | `0x31` write, `0x32` read | 2 | Command OR `0x80` |
+| 3 | Sequence u8 | 3 | Sequence |
+| 4..7 | Address u32 | 4 | Status |
+| 8..9 | Length u16, 4..4096, multiple of four | 5..8 | Echoed address |
+| 10.. | Write payload | 9..10 | Payload length (read success only) |
+| final 4 | CRC32 | 11..12 | Completed memory bytes |
+| | | 13.. | Read payload |
+| | | final 4 | CRC32 |
+
+- Address word-aligned; 33-bit end arithmetic, no wrap. Writes: 64 MiB SDRAM
+  only. Reads: SDRAM or the 64 KiB framebuffer. Byte tails use masked Poke.
+- Staging: one 4096x8 `n2a_sync_ram` (synchronous read, no array reset); RX,
+  internal read-response writes and TX reads use disjoint phases with a
+  three-cycle per-byte scheduler; UART stalls hold address and data.
+- At a legacy frame boundary a bulk SOF claims routing even while the old
+  executor is busy; the old response drains, then receives BUSY. A delimiter
+  inside a legacy frame is legacy data. During bulk service no byte reaches
+  either legacy parser.
+- Framing, CRC and length errors before publication have zero memory effect.
+  Writes execute as ascending atomic eight-word transactions: a failure keeps
+  the committed prefix, rolls back the failing chunk and reports the
+  committed byte count. Read failure returns no payload. The adapter waits for
+  commit or rollback and never releases memory mid-rollback.
+- Any failed response, receive framing or timeout error, or unsolicited RX
+  latches **quarantine** until hardware reset: the error response finishes
+  but no later byte reaches the engine. Reset is an operator action.
+- Bounds: 1,000,000 cycles (40 ms) between bulk bytes (legacy gap stays 512);
+  50,000,000 cycles (2 s) for the whole receive phase, stopped before memory
+  execution. A maximal malformed write (65,535 payload, 65,549 wire bytes)
+  takes 655.49 ms at 1 Mbaud and is discarded by its declared length. Host
+  defaults: 1 s per command (may poison, never retry), 1800 s whole load.
+  Per-direction wire time is at most 41 ms; the 1,024/4,096-clock watchdogs
+  apply per internal operation.
+- A valid packet CRC is not storage proof: the host reads back. Bulk readout
+  is not a frame/palette capture handshake; the capture owner reads its SDRAM
+  palette shadow.
+
+## Link rate
+
+`n2d_uart_debug` derives the bit period from `CLOCK_HZ` (default
+`N2D_SYSTEM_CLOCK_HZ`, 25 MHz) and `BAUD` (default `N2D_UART_BAUD`, 1 Mbaud) as
+whole clocks plus a remainder fed to the common PHYs' fractional accumulator
+([fractional period](../../common/uart/HAS.md#fractional-period)), so the
+average rate is exact. `n2d_system` exposes `UART_BAUD` (default 1 Mbaud: the
+DE10-Lite and simulation fixtures). The DE2-115 selects `N2D_UART_LOAD_BAUD`,
+**3 Mbaud** (8 1/3 clocks/bit) for the whole link.
+`src/nand2doom/cfg/uart.json` records `board_baudrates`; every host `--baud`
+accepts a board name.
+
+3 Mbaud is the FT232R maximum and an exactly generated rate (3 MHz /
+(n + k/8), n ≥ 2, plus 3 and 2 Mbaud). Integer-divisor rates 3.125 Mbaud and
+2.083 Mbaud sit 4.2% from the nearest FT232R rate, too close to the last-bit
+edge.
+
+### Bit-timing error budget
+
+Each frame resynchronizes on its start edge. Assumptions: FT232R internal
+oscillator ±1667 ppm
+([datasheet](https://ftdichip.com/wp-content/uploads/2020/08/DS_FT232R.pdf)
+§5.4-5.5); device oscillator ±100 ppm (<0.4 ns effect); FT232R sampler
+(undocumented) 0..20.8 ns detection, centre sample, ±20.8 ns vote. At
+3 Mbaud the device samples bit k (start 0, stop 9) at `4, 12, 20, 29, 37, 45,
+54, 62, 70, 79` clocks after capturing the start edge and transmits bit k at
+`0, 8, 16, 25, 33, 41, 50, 58, 66, 75` (frame end 83); at 2 Mbaud
+`6, 18, 31, 43, 56, 68, 81, 93, 106, 118` and `0, 12, 25, ..., 112` (end 125). Worst case over all
+four tolerance corners:
+
+| Rate | Path | Margin, ideal clocks | Margin with tolerances | Share of a bit |
+| --- | --- | ---: | ---: | ---: |
+| 3 Mbaud (333.3 ns) | Device receive | 133.3 ns | 127.5 ns | 38% |
+| 3 Mbaud | Host receive | 98.3 ns | **93.9 ns** | **28%** |
+| 2 Mbaud (500 ns) | Device receive | 220.0 ns | 212.0 ns | 42% |
+| 2 Mbaud | Host receive | 188.3 ns | 180.8 ns | 36% |
+
+The load rate stays 3 Mbaud (Doom manifest wire time 98.9 s, plus USB
+scheduling and one 7.3-million-word digest scan). If bring-up shows errors
+resends cannot absorb, the fallback is exactly 2 Mbaud by changing
+`N2D_UART_LOAD_BAUD` alone (148 s wire time).
+
+## Streaming load session
+
+`src/nand2doom/rtl/other/n2d_uart_stream.sv` is the first router. A `0xa7`
+arriving while the bulk framer (`idle_o`), the engine (`idle_o`,
+`frame_idle_o`) and the transmitter are idle opens a session and is consumed
+as a frame start; any other `0xa7` is legacy data. During a session no byte,
+framing error or transmit grant reaches bulk or the engine, the stream owns
+the transmitter and debug memory port, and the engine must not request memory
+(asserted). A bulk quarantine keeps the stream from opening.
+
+| Byte | Host frame field |
+| ---: | --- |
+| 0 | `0xa7` |
+| 1 | Kind: `0x48` Hello, `0x57` Write, `0x56` Digest, `0x45` End |
+| 2..3 | Sequence u16, echoed |
+| 4..7 | SDRAM byte address |
+| 8..11 | Length: Write 1..1024; Digest 1 byte..64 MiB; Hello/End 0 |
+| 12 | CRC-8/ATM over bytes 1..11 |
+| 13.. | Write payload; Digest 4-byte seed |
+| last 4 | CRC-32 (zlib) over bytes 1..last payload byte |
+
+Replies are ten bytes: `0x7a`, kind OR `0x80`, sequence (2), status (version-1
+codes), u32 value, CRC-8 over bytes 1..8. Values: Hello `0x3153324e`
+(`N2S1`); Write the frame address; Digest the raw CRC-32 register; End the
+number of Writes committed OK. A Digest scans stored SDRAM from `address`
+through the debug port, continuing the reflected CRC-32 from `seed` without
+inversion: chaining from `0xffffffff` yields the complement of the whole-image
+CRC-32.
+
+- **Receive.** Hunt for `0xa7`; a bad header CRC is dropped silently. A good
+  header with unknown kind or illegal length is answered command or length
+  status. Otherwise the payload and CRC-32 are consumed exactly; failures are
+  answered checksum, alignment or range (33-bit end, SDRAM only). A framing
+  error or 1,000,000 clocks (40 ms) without a byte abandons only that frame.
+  A dropped byte costs that frame (checksum reply) and the next (no reply).
+- **Queue.** Two 1 KiB slots in one 512x32 `n2a_sdp_ram`; a slot is reserved
+  on a good header; a frame finding both full is dropped without reply. Only
+  CRC-valid frames do memory work, and only in maintained Halt (else
+  not-halted). No credit gates transmission (a 1 KiB frame is ~87,000 clocks
+  at 3 Mbaud); only a Digest makes the host wait for its reply.
+- **Commit.** Ascending eight-word transactions through the unchanged
+  `n2d_debug_memory_adapter`; a short final word uses low byte enables. Grant
+  loss, word error or an `OP_TIMEOUT_CYCLES` timeout aborts, waits for
+  rollback and answers grant, memory or timeout; earlier transactions stay
+  committed and the host resends. Replies leave in frame order.
+- **End.** End is answered with the committed count and the session closes
+  after the reply leaves; frames behind End are discarded. 50,000,000 idle
+  clocks (2 s, nothing received, queued or in flight) or reset also close it.
+  A killed host's partial frame is dropped after 40 ms; a restarted host's
+  Hello or End is then parsed normally.
+- **Assertions.** Queue above two, a byte reaching the legacy path, memory
+  access outside maintained Halt, simultaneous commit and abort, a write into
+  an occupied slot, and an engine memory request during a session.
+
+## PS/2 keyboard receiver
+
+`src/nand2doom/rtl/other/n2d_ps2_keyboard.sv`, receive-only at 25 MHz. Board
+tops wire `PS2_CLK`/`PS2_DAT` straight through `n2d_system`; no pin adapter.
+
+- Each pin passes its own `n2a_cdc_bit_sync`; data is sampled on registered
+  falling clock edges. Frame: low start, eight LSB-first bits, odd parity,
+  high stop. Bad start, parity or stop discards the frame and sets its sticky
+  diagnostic; no falling edge for 5,000 clocks (200 µs) discards and sets
+  timeout. Every discard clears pending prefixes.
+- `E0`/`F0` set pending extended/break; the next byte forms the event (bit 9
+  extended, bit 8 break, bits 7:0 code) into an eight-entry circular FIFO.
+- Full: the new event is dropped and overflow set; a same-edge pop makes room.
+- Push priority: CONTROL (suppresses all pushes), physical PS/2 (suppresses
+  the rest even when dropped), UART injection (held valid until ready), CPU
+  INJECT (not ready until it owns a slot), scan-inject (JTAG). A DATA pop
+  counts in the space calculation. At most one push per edge (asserted).
+- Every accepted CONTROL write abandons the active frame and pending
+  prefixes, including an event whose stop edge is on that clock. Disabling
+  receive keeps queued events and diagnostics. Reset enables receive and
+  clears everything.
+- Excluded: transmit, layout translation, typematic, interrupts, hot plug.
+
+### PS/2 MMIO registers
+
+12-bit offset in window `0x2000_2000`; single-outstanding ready/valid channel;
+responses stable under backpressure.
+
+| Offset | Access | Definition |
+| ---: | --- | --- |
+| `0x000` DATA | read | Bit 31 valid; bit 9 extended; bit 8 break; bits 7:0 scan code. A valid read pops one event; empty reads zero. |
+| `0x004` STATUS | read | Bit 0 valid, 1 empty, 2 full, 6:3 count, 8/9/10/11 sticky overflow/parity/frame/timeout, 12 receiver enabled. |
+| `0x008` CONTROL | read/write | Read bit 0 enabled. A lane-0 write sets enable from bit 0, clears the FIFO with bit 1, clears diagnostics with bit 2; clears beat simultaneous receive. |
+| `0x00c` INJECT | write | Full-word only; bits 31:10 zero, bits 9:0 one event. Backpressures until it owns a slot. Reads and malformed writes error. |
+
+Writes to DATA or STATUS, unmapped offsets and CONTROL writes to upper lanes
+error with no effect; a CONTROL write with no lane is accepted with no effect.
 
 ## JTAG keyboard
 
-The common [Virtual JTAG keyboard endpoint](../../common/jtag/HAS.md) gives
-a host on the USB-Blaster a held command mailbox that offers raw Set-2 bytes,
-up to four per command, exactly as a keyboard would send them. The input
-block folds `E0` and `F0` bytes into qualifiers of the next byte with its own
-prefix state, so a host stream forms the same `{extended, break, scan_code}`
-events as physical input and enters the same FIFO. It is the lowest-priority
-producer: CONTROL, a completed physical event, UART injection and a CPU INJECT
-write each own the edge first, and no completing byte is taken without a free
-slot. A prefix byte is always taken. A refused byte is never lost: the
-endpoint reports the accepted prefix of the command and the host resubmits
-only the refused suffix. The JTAG prefix state is cleared only by reset and by
-the byte that completes its event; CONTROL operations do not touch it.
+The common [Virtual JTAG keyboard endpoint](../../common/jtag/HAS.md) lets a
+host offer up to four raw Set-2 bytes per command through a held mailbox. The
+[host tool](../../../tools/n2d-jtag-keyboard/SPEC.md) sends Doom actions, raw
+events or text through the shared [JTAG transport](../../../tools/jtag/SPEC.md).
 
-The [host tool](../../../tools/n2d-jtag-keyboard/SPEC.md) sends Doom actions,
-raw events or text through the shared
-[JTAG keyboard host transport](../../../tools/jtag/SPEC.md). The vendor
-`sld_virtual_jtag` primitive is selected by the Quartus source list; Verilator
-targets select an idle portable TAP, so simulated systems behave as with the
-cable unused.
+Scan-inject port (`scan_inject_valid_i`, `scan_inject_byte_i`,
+`scan_inject_ready_o`): an offer lasts one cycle and is accepted only when
+ready. `E0`/`F0` set the port's own pending qualifiers and are always ready.
+Any other byte is ready only when no CONTROL, physical completion, UART valid
+or accepted INJECT owns the edge and a slot is free (a same-edge pop counts);
+acceptance clears the qualifiers, refusal keeps them, so the host resubmits
+only the refused suffix (the endpoint reports the accepted prefix). Only reset
+and the completing byte clear these qualifiers; CONTROL, disable and physical
+errors do not, and a refusal never sets overflow.
 
-## Verification obligations
+### JTAG keyboard composition
 
-Python drives UART at the serial-pin level and independently constructs/checks
-packets, CRC-8 integrity values, sequences, byte enables, errors, cache-safe
-halt, resume/invalidation ordering, image loading, and readback. It injects
-framing, checksum, address, length, inter-byte-timeout, grant-denial, request-
-backpressure, later-word rollback, BUSY overlap, memory-error, and running
-`CMD_INPUT` cases. Input coverage proves delayed FIFO readiness, bounded full
-behavior, malformed encodings, and absence of halt, cache-maintenance,
-arbitration, or debug-memory traffic. The
-integrated serial/memory test injects a failure after one published word,
-checks that no response starts and grant remains requested until reverse
-rollback completes, proves the original line is intact, and then recovers. A
-faster typed-transaction test may diagnose the debug bridge but cannot replace
-one bounded serial load/peek/poke test.
+`n2d_system` instantiates `n2d_jtag_tap` (`u_jtag_tap`) and `n2a_jtag_keyboard`
+(`u_jtag_keyboard`) on `clk_i`/`reset_i` and joins `inject_*` to the
+scan-inject port. The endpoint owns the IR1/IR2 protocol, TCK/system
+crossings and the hub's late-TDI rule (the command is the last 64 bits)
+([common HAS](../../common/jtag/HAS.md)). `n2d_jtag_tap` has two same-named
+backends selected by source list: `n2d_jtag_tap_intel.sv` wraps
+`n2a_jtag_virtual` (`sld_virtual_jtag`, manual instance 0, two-bit IR) in the
+Quartus list with `src/common/rtl/n2a_jtag_virtual.sv`;
+`n2d_jtag_tap_portable.sv` holds TCK and every strobe low for Verilator, so
+the scan domain stays in reset. Board tops are unchanged. The SDCs constrain
+the hub TCK and mailbox buses ([FPGA timing](../fpga/HAS.md#constraints)).
 
-Streaming tests drive the serial pin at exactly 3 Mbaud against the
-8 1/3-clock PHY, and again with the host clock at the FT232R's +/-1667 ppm
-oscillator limits. They sample the device's replies at each bit centre and
-+/-100 ns. They stream several segments back to back with a corrupt payload,
-a dropped byte, a corrupt header, a truncated last frame and a memory error,
-recover them by resend, and compare every stored byte, sentinel and the
-chained digest, including a stored-memory fault the receive path never saw.
+## Files
 
-Unified-input tests serialize good, bad-start, bad-parity, and bad-stop frames
-with non-harmonic pin timing. They check FIFO order, every count boundary, overflow,
-simultaneous pop/receive, PS/2/UART/MMIO source priority, UART backpressure,
-disable, clear priority, malformed INJECT writes, and MMIO read side effects.
-JTAG-input tests drive the endpoint's scan ports, including the Intel hub's
-late-TDI padding, and prove that JTAG make/break events interleave with
-physical, UART and CPU INJECT events without loss, duplication or per-source
-reordering, that each higher-priority source wins a coincident edge, and that
-prefix state survives a refused completing byte.
+| Path | Role |
+| --- | --- |
+| `src/nand2doom/rtl/other/n2d_uart_debug.sv` | PHY, routers, debug control |
+| `src/nand2doom/rtl/other/n2d_uart_debug_engine.sv` | Version-1 parser and executor |
+| `src/nand2doom/rtl/other/n2d_uart_bulk.sv` | Bulk framer |
+| `src/nand2doom/rtl/other/n2d_uart_stream.sv` | Stream session |
+| `src/nand2doom/rtl/other/n2d_ps2_keyboard.sv` | PS/2 receiver, FIFO, MMIO |
+| `src/nand2doom/rtl/other/n2d_jtag_tap_{intel,portable}.sv` | JTAG TAP backends |
+| `src/nand2doom/rtl/other/n2d_pkg.sv`, `n2d_types_pkg.sv` | Codes, helpers, state records |
+| `src/nand2doom/tools/n2d_uart_debug_host.py` | Host codec |

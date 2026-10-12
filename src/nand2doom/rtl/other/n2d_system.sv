@@ -8,7 +8,7 @@ module n2d_system
     import n2d_pkg::*;
 #(
     // Debug/load UART rate; a board top selects N2D_UART_LOAD_BAUD for fast
-    // streaming loads (io/MAS.md "Link rate").
+    // streaming loads (io/HAS.md "Link rate").
     parameter int unsigned UART_BAUD = N2D_UART_BAUD,
     // Framebuffer bank geometry: 320x200 banks, or 160x200 half-width banks
     // (video/HAS.md). Board tops select it.
@@ -16,7 +16,7 @@ module n2d_system
     // D-cache ways over 512 sets of 16-byte lines: 4 (32 KiB) on the DE2-115,
     // 2 (16 KiB) on the DE10-Lite (memory/HAS.md). Board tops select it.
     parameter int unsigned DCACHE_WAYS = 4,
-    // D-cache next-line prefetch buffer lines (memory/MAS.md); 0 disables
+    // D-cache next-line prefetch buffer lines (memory/HAS.md); 0 disables
     // the prefetch. Board tops select it.
     parameter int unsigned DCACHE_PREFETCH_LINES = 2
 ) (
@@ -548,7 +548,7 @@ module n2d_system
         .mmio_response_error_o(ps2_response_error)
     );
 
-    // Host keyboard over Virtual JTAG (io/MAS.md): the common mailbox endpoint
+    // Host keyboard over Virtual JTAG (io/HAS.md): the common mailbox endpoint
     // offers raw Set-2 bytes as the input FIFO's lowest-priority producer. The
     // scan backend is selected by source list (idle portable TAP in simulation).
     n2d_jtag_tap u_jtag_tap (
@@ -684,7 +684,7 @@ module n2d_system
     assign debug_memory_request_valid_o = debug_line_valid;
 
     // Full-cache writeback uses a separately derived bound; short memory
-    // transactions retain their original watchdog (memory/MAS.md).
+    // transactions retain their original watchdog (memory/HAS.md).
     n2d_uart_debug #(.BAUD(UART_BAUD), .OP_TIMEOUT_CYCLES(4096),
                      .HALT_TIMEOUT_CYCLES(65536)) u_debug (
         .clk_i, .reset_i, .uart_rx_i, .uart_tx_o,

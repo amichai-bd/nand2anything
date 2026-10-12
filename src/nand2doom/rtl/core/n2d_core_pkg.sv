@@ -29,7 +29,7 @@ package n2d_core_pkg;
     localparam logic [31:0] INSN_RET    = 32'h0000_8067;
     localparam logic [4:0]  REG_RA      = 5'd1;
 
-    // Fetch predictor sizes (core/MAS.md "Return-address stack" and
+    // Fetch predictor sizes (core/HAS.md "Return-address stack" and
     // "Fetch branch target buffer"); n2d_rv32im_core parameters default to
     // these, and 0 removes either predictor.
     localparam int RAS_DEPTH_DEFAULT = 8;

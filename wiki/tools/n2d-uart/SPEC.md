@@ -3,9 +3,9 @@
 A small native Windows or POSIX Python CLI and client for the N2D1 debug
 endpoint: status, halt, bounded memory inspection and modification, image
 loading, entry selection, explicit resume and Set-2 input. The
-[wire protocol](../../src/nand2doom/io/MAS.md#version-1-wire-protocol), its
-[bulk extension](../../src/nand2doom/io/MAS.md#bulk-wire-extension) and
-[streaming session](../../src/nand2doom/io/MAS.md#streaming-load-session), and
+[wire protocol](../../src/nand2doom/io/HAS.md#version-1-wire-protocol), its
+[bulk extension](../../src/nand2doom/io/HAS.md#bulk-wire-extension) and
+[streaming session](../../src/nand2doom/io/HAS.md#streaming-load-session), and
 the [image/asset contract](../../src/nand2doom/software/HAS.md) are
 authoritative. Every argument and manifest byte is validated before opening a
 port; help and dry run need neither pyserial nor hardware; live use names a port
@@ -73,7 +73,7 @@ resynchronization or flushing; sequences wrap modulo 256 within a session (no
 cross-invocation replay guard). Any failure poisons the client: no further
 command or retry. The 65,536-clock Halt allowance is 2.62144 ms, within the 1 s
 timeout; a Halt timeout may leave the CPU stopped with maintenance active, and
-the [Halt contract](../../src/nand2doom/memory/MAS.md#maintained-halt-bound)
+the [Halt contract](../../src/nand2doom/memory/HAS.md#maintained-halt-bound)
 authorizes no retry, reset, Resume or capture reuse.
 
 **Bulk API.** `Client.capabilities()` sends the non-mutating query once and

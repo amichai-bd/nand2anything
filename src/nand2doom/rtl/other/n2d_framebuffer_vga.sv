@@ -214,7 +214,7 @@ module n2d_framebuffer_vga #(
   end
 
   // The inactive palette is software-visible; the active one is scanned.
-  // Neither bank is reset (video/MAS.md): until the first commit takes
+  // Neither bank is reset (video/HAS.md): until the first commit takes
   // effect the active bank is bank 0, which software cannot have written, so
   // scanout is forced black instead, exactly the image of a black-reset bank.
   always_comb begin

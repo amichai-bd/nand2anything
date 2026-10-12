@@ -45,8 +45,8 @@ capture. Missing pyserial or Quartus is an actionable error. Exit 2 arguments,
 ## Supported logical actions
 
 The GUI binding policy; the firmware
-[keyboard map](../../src/nand2doom/software/MAS.md#doom-keyboard-map) maps every
-make code; events use the [ten-bit Set-2 contract](../../src/nand2doom/io/MAS.md#ps2-keyboard-receiver).
+[keyboard map](../../src/nand2doom/software/HAS.md#doom-keyboard-map) maps every
+make code; events use the [ten-bit Set-2 contract](../../src/nand2doom/io/HAS.md#ps2-keyboard-receiver).
 Break ORs 0x100, preserving extended bit 0x200.
 
 | Action | Keyboard keys | Make | Break |

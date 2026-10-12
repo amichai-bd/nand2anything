@@ -25,7 +25,7 @@ module n2d_pmon_platform_events (
     input  logic         instruction_miss_event_i,
     input  logic         data_hit_event_i,
     input  logic         data_miss_event_i,
-    // Registered D-cache prefetch pulses (memory/MAS.md).
+    // Registered D-cache prefetch pulses (memory/HAS.md).
     input  logic         data_prefetch_issue_event_i,
     input  logic         data_prefetch_useful_event_i,
     input  logic         data_prefetch_drop_event_i,

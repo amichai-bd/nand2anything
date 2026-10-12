@@ -74,7 +74,7 @@ prints before the controls open.
 
 ## Stream load with digest skip
 
-One [stream session](../../src/nand2doom/io/MAS.md#streaming-load-session)
+One [stream session](../../src/nand2doom/io/HAS.md#streaming-load-session)
 ([streaming loader](../n2d-uart/SPEC.md#streaming-load)): Hello, then per
 segment in address order:
 

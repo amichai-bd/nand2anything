@@ -1,364 +1,387 @@
 # nand2doom RV32IM core architecture
 
-## Purpose
+The nand2doom CPU is the first implementation of the
+[shared-candidate RV32IM contract](../../riscv/ownership.md): a single-hart,
+machine-mode-only, in-order processor for freestanding C at the 25 MHz system
+clock. This page owns the composition around that neutral contract: machine
+trap state, debug stop, fetch prediction, the PMON, and the RTL decomposition.
+The [platform](../platform/HAS.md) is the system consumer; the [DV plan](DV.md)
+maps every requirement to tests.
 
-The nand2doom CPU is the first implementation of the repository's
-[shared-candidate RV32IM execution and observation
-contract](../../riscv/ownership.md). It is a small, single-hart processor for
-freestanding C software and favors explicit blocking interfaces, precise
-architectural state, and fast verification over speculative or high-frequency
-features. The system clock is 25 MHz.
+<!-- wiki-budget: the PMON event-ID table and pipeline timing are the canonical register and cycle contract for RTL, firmware and n2d_perf -->
 
-This page owns the nand2doom composition around that neutral contract. The
-processor runs only in machine mode. Machine trap state makes synchronous
-exceptions deterministic for Doom software; it is not a Linux privilege
-stack.
+## Requirements
 
-## Architectural requirements
+| ID | Requirement |
+| --- | --- |
+| CORE-R1 | RV32IM execution, integer-register reset, precise synchronous-exception events, request/response accounting and the observation record conform to the [cross-project owner](../../riscv/ownership.md). Boot PC is `0x0000_0000`; addresses are physical bytes; software uses the `ilp32` ABI. |
+| CORE-R2 | Machine state: `misa` (read-only), `mstatus`, `mtvec`, `mepc`, `mcause`, `mtval`, `mscratch`, `mcycle[h]`, `minstret[h]` and the [PMON](#performance-monitor) CSRs. All six CSR encodings and `MRET` operate on it. Unsupported CSRs and writes to `misa` are illegal. |
+| CORE-R3 | `mstatus.MPP` is WARL with the sole value M: reset, trap entry and MRET keep MPP=M. |
+| CORE-R4 | `FENCE` is an ordering point. `FENCE.I`, self-modifying code and asynchronous interrupts are not required; I-cache invalidation after a host load is platform-owned and keyboard input is polled. |
+| CORE-R5 | Excluded, and never relaxed by a nand2linux consumer: supervisor/user privilege, virtual memory, MMU/TLB, atomics, floating point, compressed instructions, multiple harts and speculative architectural side effects. |
+| CORE-R6 | Prediction state (fetch BTB, return-address stack, static rules) is a hint and never changes architectural state. |
+| CORE-R7 | Synchronous exceptions are precise: the faulting operation writes no register or memory, emits one trap observation, saves `mepc`/`mcause`/`mtval`, copies MIE to MPIE, clears MIE and redirects to direct-mode `mtvec`. Causes 0..7 and 11 apply. `MRET` sets MIE from MPIE, sets MPIE and resumes at aligned `mepc`. |
+| CORE-R8 | CSRRS/CSRRC write intent tests the encoded source index (not its value); immediate forms use the five-bit field; CSRRW/CSRRWI always write. Reads return the old value. A counter-half write replaces only that half and wins over the same edge's increment. |
+| CORE-R9 | No data request, including an uncached device access, is presented while an older instruction can still trap or behind a taken transfer or trap. |
+| CORE-R10 | One observation per retirement or trap, in program order; none for discarded work. Retirement order, `order` and `minstret` are independent of timing. |
+| CORE-R11 | PMON only observes; it never changes backpressure, timing or results. |
 
-- RV32IM execution, integer-register reset, precise synchronous-exception
-  events, request/response accounting, and the architectural observation
-  record conform to the [cross-project owner](../../riscv/ownership.md).
-- nand2doom ties the shared boot-PC input to `0x0000_0000`, uses physical byte
-  addresses, and compiles freestanding software for the `ilp32` ABI.
-- The exception adapter owns minimum machine state `misa`, `mstatus`,
-  `mtvec`, `mepc`, `mcause`, `mtval`, `mscratch`, readable cycle and
-  retired-instruction counters, and the machine-mode
-  [performance monitor](#performance-monitor). The six CSR read/modify/write encodings and
-  `mret` operate on that bounded state so startup and a trap handler can use it.
-  Asynchronous architectural interrupts are not required by the first Doom
-  milestone; keyboard input is polled and elapsed time is readable. Broader
-  privileged behavior requires a later specification.
-- `FENCE` completes as an ordering point in this single-hart, in-order system.
-  Instruction-cache invalidation after host image loading is platform-owned,
-  so self-modifying software and `FENCE.I` are not required by the first Doom
-  milestone.
+## Interface
 
-The nand2doom composition explicitly excludes supervisor and user privilege,
-virtual memory, an MMU, TLBs, page tables, address translation, atomics,
-floating point, compressed instructions, multiple harts, and speculative
-architectural side effects. Instruction fetch may follow a prediction from
-the fetch branch target buffer (two-bit direction counters, trained only by
-committed transfers), the return-address stack or static rules; prediction
-state is a hint and never changes architectural state.
-Those exclusions cannot be relaxed by a nand2linux consumer.
-
-## External interfaces
-
-The exact instruction/data handshake and base architectural observation record
-are owned by the [shared boundary](../../riscv/ownership.md). nand2doom adds a
-machine-trap adapter and debug control around them. Debug exposes halt request,
-resume, reset-PC request, and halt acknowledgement; it does not alter or add
-fields to the shared observation record. Machine CSR observations, when a test
-needs them, are a separate nand2doom sideband keyed by the shared `order`.
-
-All data payloads remain stable under backpressure. Reset is synchronous and
-active high at the core boundary; the platform synchronizes its release.
+The [shared boundary](../../riscv/ownership.md) owns the request/response
+handshake and observation record. nand2doom adds debug control
+(`halt_request_i`, `resume_i`, `reset_pc_request_i`, `halt_ack_o`), the PMON
+ports (`pmon_platform_events_i`, `pmon_events_o`) and `enable_i`, which gates
+new requests without creating a clock domain. Debug adds no observation
+field; machine CSR observations, when a test needs them, are a sideband keyed
+by `order`. Payloads stay stable under backpressure. Reset is synchronous,
+active high; the platform synchronizes its release.
 
 ### Pipelined memory handshake
 
-nand2doom extends the shared one-outstanding instruction and data ports so a
-pipelined core can issue one access per cycle on cache hits. The
-[memory architecture](../memory/HAS.md#cache-and-line-contracts) owns the
-responder side; the core obligations are:
+The [memory architecture](../memory/HAS.md#cpu-port-handshake) owns the
+handshake (one request outstanding per port, next request accepted on the
+edge that samples the response, hits sampled one edge after acceptance).
+Core obligations: an instruction request may be withdrawn or re-addressed
+before acceptance and is consumed or discarded once accepted; a data request
+and payload stay stable until accepted, so the core never presents one it
+might cancel. `n2d_rv32im_core` overlaps one instruction and one data
+transaction with back-to-back hits; `n2d_rv32i_core_step` never overlaps a
+request with a response. Loads and stores publish the effective byte address,
+aligned-word data and byte-lane masks.
 
-- At most one request is outstanding per port. The core may present its next
-  request in the cycle in which the current response is valid; the edge that
-  samples that response may accept the next request.
-- The core samples every response on the rising edge after the response
-  becomes valid. A cache hit arrives in the cycle after the accept edge, so a
-  hit is sampled exactly one edge after acceptance.
-- An instruction request may be withdrawn, or replaced by a different
-  address, before acceptance, for example on a branch redirect or a halt
-  request. Once accepted it must be consumed or discarded on response.
-- A data request may not be withdrawn: once presented, it and its payload
-  stay stable until accepted. The core therefore never presents a data
-  request it might cancel, and no uncached device access is speculative.
+### Cores and slices
 
-`n2d_rv32im_core` uses the full contract: an instruction and a data
-transaction may be outstanding together, and each port issues back to back on
-hits. The bounded `n2d_rv32i_core_step` uses a subset and never overlaps a
-new request with a response.
+| Module | Contract |
+| --- | --- |
+| `n2a_rv32_regfile` | Common register file, instantiated directly as `u_register_file` by both cores with no wrapper; the [common HAS](../../common/riscv/HAS.md) owns ports, `x0`, reset and old-before/new-after-edge behavior. |
+| `n2d_rv32i_decode_alu` | Combinational. Legal: all ten `OP` and six `OP-IMM` functions plus SLLI/SRLI (`funct7=0000000`) and SRAI (`0100000`). Outputs raw `rs1/rs2/rd_index_o`, `rs1_read_o`, `rs2_read_o`, `rd_write_o` (zero for `rd`=0), sign-extended I `immediate_o`, `alu_result_o`, `illegal_o`. Anything else (including RV32M `funct7=0000001`) is illegal with zero controls, immediate and result. |
+| `n2d_rv32i_core_step` | Non-pipelined RV32I teaching/smoke engine: OP, OP-IMM, six branches, aligned `LW`/`SW` (four lanes). One transaction at a time; retires arithmetic and branches from execute, loads/stores after the data response. Illegal, access error, misaligned target or word address produce one trap observation and halt. Reset zeroes PC and `order`. |
+| `n2d_rv32i_program_smoke` | DV composition: two 64-word `n2a_sync_ram`s with one-cycle responses; misaligned or ≥256-byte addresses error. Host preload under reset and a registered debug read while `run_i` is low; never concurrent with `run_i`. |
+| `n2d_rv32im_core` | Product core: complete RV32I (LUI/AUIPC, JAL/JALR, six branches, all ALU ops, signed/unsigned B/H/W loads, B/H/W stores, `FENCE`), all eight RV32M operations, machine-mode SYSTEM. Parameters `RAS_DEPTH` (default 8) and `BTB_ENTRIES` (default 1024, power of two 2..2048); 0 removes either. |
 
-The register file is the promoted common
-[`n2a_rv32_regfile`](../../../../src/common/rtl/n2a_rv32_regfile.sv),
-instantiated directly by both Doom cores (`n2d_rv32i_core_step` and
-`n2d_rv32im_core`); nand2doom keeps no wrapper module around it. The
-[common register-file HAS](../../common/riscv/HAS.md) owns the two read
-ports, one write port, `x0`, reset, and same-cycle contract. The [core
-MAS](MAS.md) owns the direct-instantiation choice and the [DV plan](DV.md) owns consumer
-compatibility evidence.
+`n2d_rv32i_decode_alu` inputs:
 
-The second implemented block is the purely combinational
-`n2d_rv32i_decode_alu` at
-[`src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv`](../../../../src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv).
-This first computational slice accepts every RV32I `OP` and `OP-IMM`
-arithmetic, logical, comparison, and shift encoding. It publishes raw register
-indices, legal operand-use controls, x0-suppressed destination-write intent,
-the sign-extended I-immediate, and the 32-bit result. All other opcodes and
-reserved function encodings are illegal at this slice boundary with no
-side-effect control and deterministic zero immediate/result outputs.
+| Port | Direction | Width | Meaning |
+| --- | --- | ---: | --- |
+| `instruction_i` | input | 32 | Candidate RV32 instruction bits |
+| `rs1_data_i`, `rs2_data_i` | input | 32 each | Current register-file operand values |
 
-The first composed engine, `n2d_rv32i_core_step`, instantiates that slice and
-the register file, owns the PC, and adds all six RV32I conditional branches
-plus naturally aligned `LW` and `SW`. It uses the shared one-outstanding
-instruction and data request/response contracts and publishes the complete
-base architectural observation record. Illegal instructions, fetch/data
-access errors, instruction-address misalignment, and word-data misalignment
-produce one precise trap observation and halt this bounded engine. It remains
-the small RV32I teaching and smoke target.
+## Pipeline
 
-The product execution engine is `n2d_rv32im_core`. It implements the complete
-RV32I base integer instruction set and all eight standard RV32M operations.
-This includes upper-immediate operations, both jumps, all six branches, every
-integer ALU operation, signed and unsigned byte/halfword/word loads, byte/
-halfword/word stores, `FENCE`, and the machine-mode system behavior below.
-`FENCE.I` is outside RV32I and remains platform-owned as specified above.
+Six in-order stages (nand2linux Q100H..Q105H without MMU, privilege or replay), one instruction per clock on hits.
 
-It is a six-stage, in-order, single-issue pipeline (stages Q100H..Q105H,
-owned by the [core MAS](MAS.md)) that sustains one instruction per clock on
-cache hits. It directly consumes the common RV32 register file and uses the
-[pipelined memory handshake](#pipelined-memory-handshake) on its instruction
-and data ports. Loads and stores publish the effective byte address plus
-aligned-word data and byte-lane masks. `halt_request_i`, `reset_pc_request_i`,
-`resume_i`, and `halt_ack_o` expose a precise instruction-boundary debug stop
-and restart ([reset and debug behavior](#reset-and-debug-behavior)); reset
-cancels either transaction epoch.
-
-Instruction requests are speculative along the predicted path and may be
-discarded. Fetch predicts at the fetch PC from a 1024-entry branch target
-buffer trained by committed branches, JALs and JALRs: a two-bit counter
-decides a branch's direction, the target is the one it last committed taken
-with, and a return entry takes its target from the return-address stack.
-A fetch prediction is checked as the word enters execute: it stands when the
-word is a transfer and its target is the JAL or branch target, the stacked
-target of a return, or any target of another JALR. Otherwise, and for every
-word fetch did not predict taken, fetch falls back to static prediction: a
-JAL and a conditional branch with a negative offset (backward) to its
-target, a function return (`JALR x0, 0(ra)`) to the address its matching
-call (`JAL` or `JALR` with `rd` = `ra`) linked, from an eight-entry
-return-address stack, and every other instruction sequentially. A predicted
-target is always four-byte aligned. Static prediction never follows a misaligned
-target: a JAL or backward branch whose target is misaligned is fetched
-sequentially and traps as specified below. A stacked or buffered target is
-aligned but may be stale: when the resolved target of a predicted return,
-branch or JALR is misaligned (a buffer alias, or a register whose bit 1 is
-set), fetch may follow the aligned stale target until that instruction
-traps in Q102H. The trap has priority, and nothing from the predicted path
-retires or makes a data request. Both buffers are hints:
-a prediction whose target or direction differs from the resolved one (an
-empty or overflowed stack, a buffer alias, a changed register target) is
-redirected like any other mispredict, and neither buffer changes
-architectural state. The core parameters `RAS_DEPTH` and `BTB_ENTRIES` size
-them, and 0 removes either. The buffer clears itself in the first
-`BTB_ENTRIES` clocks after reset and predicts nothing until then. Data requests are never speculative: a data request,
-including any uncached device access, is presented only when no older
-instruction can still trap, and a younger instruction behind a taken branch,
-jump, or trap never produces one, whether or not it was fetched. A transfer
-correctly predicted at fetch costs no clock, and one correctly predicted
-statically, or whose fetch prediction was rejected, costs one; a
-mispredicted transfer (an unpredicted taken transfer such as a forward
-branch or JALR missing in the buffer, a predicted branch not taken, a
-predicted target that differs, and MRET) costs two;
-load-use and multiply-use cost one; a divide holds execute for two to 35
-clocks depending on its operands ([core MAS](MAS.md#multiply-and-divide)).
-A multiply is pipelined and issues every clock.
-Retirement order, the observation record, `order`, and `minstret` are
-independent of this timing: one observation per retirement or trap, in
-program order, and no observation for discarded work.
-
-Synchronous exceptions are precise: the faulting operation changes neither an
-integer register nor memory, emits one trap observation, saves `mepc`,
-`mcause`, and `mtval`, updates the machine interrupt-enable stack, and redirects
-to direct-mode `mtvec`. Instruction/data access faults, instruction/load/store
-misalignment, illegal instructions, `ECALL`, and `EBREAK` use architectural
-causes 0 through 7 and 11 as applicable. `MRET` restores the machine
-interrupt-enable stack and resumes at aligned `mepc`.
-
-The bounded CSR set is `mstatus`, read-only `misa`, `mtvec`, `mscratch`,
-`mepc`, `mcause`, `mtval`, `mcycle[h]`, `minstret[h]`, and the performance
-monitor's `mcountinhibit`, `mhpmevent3..6`, and `mhpmcounter3..6[h]`. All six CSR
-read/modify/write encodings are supported. Unsupported CSRs and writes to
-`misa` are illegal. Because M is the only supported privilege, `mstatus.MPP`
-is WARL with the sole legal value M: software cannot persist another encoding,
-trap entry records M, and MRET leaves MPP=M while applying the MIE/MPIE stack.
-The core is permanently in machine mode; it contains no
-interrupt input, privilege transition, MMU, TLB, atomics, compressed,
-floating-point, or speculative architectural effect.
-
-CSRRS/CSRRC write intent depends on the encoded source register index, even
-when a nonzero register contains zero. Immediate forms use their five-bit
-encoded operand. CSRRW/CSRRWI always write. Reads return the old value;
-counter writes replace only the selected half and take precedence over that
-counter's automatic increment on the same edge. This engine carries no
-Linux privilege policy.
-
-`n2d_rv32i_program_smoke` is the first flat-memory composition. It adapts two
-64-word instances of the common synchronous RAM to the instruction and data
-response contracts. A host-only preload port writes owned program words while
-the core is held in reset, and a stopped-core debug port reads the final data
-signature. The wrapper rejects addresses outside its 256-byte memories. It is
-a verification composition, not the nand2doom platform address map or a
-replacement for the later cache and SDRAM system.
-
-The [core MAS](MAS.md) owns the selected implementation and the [DV
-plan](DV.md) maps this bounded subset to its independent model.
-
-## Performance monitor
-
-The core provides four programmable 64-bit event counters with the
-[nand2linux PMON](../../nand2linux/pmon/HAS.md) CSR layout and event ID
-scheme, reduced to machine mode. PMON only observes behavior; it never changes
-backpressure, timing, or results. The implementation is
-[`n2d_pmon`](../../../../src/nand2doom/rtl/core/n2d_pmon.sv).
-
-| Registers | Addresses | Contract |
+| Stage | Module | Responsibility |
 | --- | --- | --- |
-| `mhpmcounter3..6` | B03..B06 / B83..B86 | Writable low/high halves, 64 bits each |
-| `mhpmevent3..6` | 323..326 | Event ID from the table below; any other written value reads 0 |
-| `mcountinhibit` | 320 | Writable mask `0x7d`: CY, IR, HPM3..6 |
+| Q100H | `n2d_if` | Fetch PC and fetch-BTB lookup; request when the queue has room; next PC is the predicted target or PC+4. |
+| Q101H | `n2d_if` | Two-entry queue and response bypass; stale mark; fetch-prediction check; static and RAS prediction. |
+| Q102H | `n2d_dec`, `n2d_exe`, `n2d_csr`, `n2d_muldiv` | Decode, register read and forwarding, ALU, branch/jump/MRET resolution, effective address, data request, multiply issue, divide, serialized SYSTEM. |
+| Q103H | `n2d_ma`, `n2d_muldiv` | Data response, load lane select/extension, data-access trap; multiply operand registers. |
+| Q104H | `n2d_muldiv` | Registered result; multiply product register and word select. |
+| Q105H | `n2d_wb` | Register write and registered observation. |
 
-There are no user/supervisor aliases, `mcounteren`, `mhpmevent` high halves,
-counters 7..31, sampling interrupts, or privilege filters; those CSR addresses
-are illegal like every other unsupported CSR. Counters, selectors and inhibit
-bits reset to zero. CY and IR stop `mcycle` and `minstret`; HPM3..6 stop the
-programmable counters. Each enabled counter adds one modulo 2^64 per clock in
-which its selected event is asserted.
+`n2d_ctrl` owns every valid, stall, flush, redirect and halt decision;
+datapath modules own values. `n2d_core_pkg` holds the stage records (fetch
+slot, Q102H decode, Q103H record, Q104H/Q105H retirement record whose fields
+are the observation fields) and the `n2d_ctrl`/`n2d_if` state records.
+CSR, multiply/divide, PMON and step-core records are in the type-only
+`n2d_core_types_pkg`, so standalone `n2d_muldiv` and step-core targets
+compile without `n2d_core_pkg`.
 
-Counting follows nand2linux: an event is selected and inhibited by the
-controls current in the cycle it occurs. CSR writes commit when the writer
-retires. A counter-half write replaces that half, preserves the other half of
-the up-to-date value, and drops that counter's event from the writer's cycle.
-Inhibit and selector writes take effect from the next cycle, so a stopping
-writer is counted and a resuming writer is not. A CSR instruction retires
-architecturally when it commits in execute, so its own INSTRET and `minstret`
-count use the controls of that edge. For timing, each counter registers its
-selected event and adds it one clock later. CSR access is serialized behind
-every older instruction, so a counter read observes every earlier retirement
-and every earlier event of older instructions. Software takes a coherent group snapshot by
-setting the group's inhibit bits, reading the stopped pairs, and restoring the
-mask. [`n2d_pmon.h`](../../../../src/nand2doom/sw/n2d_pmon.h) is the
-bare-metal accessor.
+### Timing and hazards
 
-The core also publishes `pmon_events_o`, a registered 128-bit vector with one
-bit per event ID showing the legal events of the previous clock, so a
-simulation harness can count every event without firmware changes. The
-platform supplies its event sources through `pmon_platform_events_i`, indexed
-the same way; IDs owned by the core are generated inside it.
+| Event | Cost |
+| --- | --- |
+| Transfer predicted at fetch and correct | 0 clocks |
+| Transfer predicted in Q101H (static, return, or rejected fetch prediction) | 1 refill clock |
+| Mispredict: unpredicted taken transfer, predicted branch not taken, wrong target, MRET | 2 refill clocks |
+| Load-use or MUL-use at distance one | 1 bubble (forwards from Q104H) |
+| Divide | 2..35 clocks in Q102H ([multiply and divide](#multiply-and-divide)) |
+| D admission (request valid, not ready) | Q102H holds; bubble into Q103H |
+| Memory hold (Q103H owes a response) | Q100H..Q103H hold; Q104H/Q105H drain |
+| Serialization: CSR, ECALL, EBREAK, MRET, illegal, fetch-faulted, misaligned access or target | Waits in Q102H until Q103H..Q105H are empty, then commits |
 
-Event IDs 1..35 keep the nand2linux meaning; nand2doom-specific IDs start at 64.
-Unsupported IDs (0 NONE, 7, 11, 20..28, 31, 35, 70..75 and every ID above 97)
-read back as 0 when written. Events overlap: wait events are not an exclusive
-cycle partition, and a CPI stack is derived by a priority classifier over
-`pmon_events_o`, not by summing counters.
+Q102H forwards Q103H, then Q104H, then Q105H values (the common register file
+has no write-through). A multiply's product is substituted from the
+`n2d_muldiv` product register before Q104H forwarding. Serialization makes
+traps precise and CSR/counter reads exact; a committed trap or MRET updates
+trap state and redirects on its commit edge, and a `minstret` write marks
+its record so it does not count itself.
 
-| ID | Name | Unit | Source | Definition |
-| -- | -- | -- | -- | -- |
-| 1 | CYCLES | clocks | core | Every clock |
-| 2 | INSTRET | instructions | core | Every nontrap retirement, including counter writers |
-| 3 | IFETCH_WAIT | clocks | core | Running, execute can take an instruction, and none is taken: none has arrived from fetch, or a redirect or trap discarded the fetched ones. Includes the refill clocks: one per Q101H redirect (83), two per mispredict (79) |
-| 4 | DATA_HOLD | clocks | core | Accepted data request without its response (memory stage held) |
-| 5 | LOAD_USE_HOLD | clocks | core | Execute stalled on a load result one stage ahead, outside a data hold |
-| 6 | MULDIV_HOLD | clocks | core | Divider busy clocks (setup and iterations) |
-| 8 | DATA_ADMISSION_HOLD | clocks | core | Data request held without `ready` |
-| 9 | BRANCH_REDIRECT | occurrences | core | Retired taken branch, JAL or JALR, whether or not fetch predicted it |
-| 10 | TRAP_ENTRY | occurrences | core | Trap observation (any cause) |
-| 12 | ICACHE_DEMAND_ACCESS | occurrences | platform | I-cache lookup (hit or miss event) |
-| 13 | ICACHE_DEMAND_MISS | occurrences | platform | I-cache miss event |
-| 14 | ICACHE_REFILL | lines | platform | Error-free I-cache line response |
-| 15 | DCACHE_READ_ACCESS | occurrences | platform | D-cache lookup for a load |
-| 16 | DCACHE_READ_MISS | occurrences | platform | D-cache miss for a load |
-| 17 | DCACHE_WRITE_MISS | occurrences | platform | D-cache miss for a store |
-| 18 | DCACHE_REFILL | lines | platform | Error-free D-cache line read response, including prefetch responses |
-| 19 | DCACHE_WRITEBACK | lines | platform | Accepted D-cache dirty-line write |
-| 29 | MEM_FETCH_READ | lines | platform | Accepted I-cache line read |
-| 30 | MEM_DATA_READ | lines | platform | Accepted D-cache line read, including prefetches |
-| 32 | MEM_WRITE | lines | platform | Accepted line write from the D-cache or debug master |
-| 33 | MEM_BACKPRESSURE | clocks | platform | Downstream memory request valid without `ready`, as in nand2linux; never arbitration contention |
-| 34 | MEM_READ_SERVICE | clocks | platform | An accepted I or D line read awaits its response |
-| 64 | DCACHE_WRITE_ACCESS | occurrences | platform | D-cache lookup for a store |
-| 65 | UNCACHED_FB_STORE | occurrences | platform | Accepted framebuffer store |
-| 66 | UNCACHED_MMIO_ACCESS | occurrences | platform | Any other accepted non-SDRAM data request |
-| 67 | UNCACHED_WAIT | clocks | platform | Accepted non-SDRAM data request without its response |
-| 68 | SYSTEM_SERIALIZE_HOLD | clocks | core | Serialized SYSTEM instruction or exception waiting for older instructions to drain, outside a data hold |
-| 69 | MUL_USE_HOLD | clocks | core | Execute stalled on a multiply result one stage ahead |
-| 76 | DEBUG_HALTED | clocks | core | Core halt acknowledged |
-| 77 | MEM_MASTER_WAIT | clocks | platform | Any line master valid without `ready`: contention, waiting behind an outstanding transaction, or backpressure |
-| 78 | BRANCH_PREDICT_TAKEN | occurrences | core | A slot enters execute predicted taken: from fetch (92) or by a Q101H static or return redirect |
-| 79 | BRANCH_MISPREDICT | occurrences | core | A retired branch, JAL or JALR that leaves the fetched path: an unpredicted taken transfer, a predicted-taken branch that falls through, or a predicted transfer whose target was wrong; each costs two refill clocks |
-| 80 | DCACHE_PREFETCH_ISSUE | occurrences | platform | D-cache next-line prefetch started ([memory MAS](../memory/MAS.md#next-line-prefetch)) |
-| 81 | DCACHE_PREFETCH_USEFUL | occurrences | platform | D-cache miss refilled from the prefetch buffer |
-| 82 | DCACHE_PREFETCH_DROP | lines | platform | Prefetched line dropped unused: discarded or failed response, replaced, dropped by a writeback of its line, or cleared by maintenance |
-| 83 | IFETCH_PREDICT_BUBBLE | clocks | core | IFETCH_WAIT in the clock after a Q101H redirect that is not followed by a mispredict: a static or return prediction, or a rejected fetch prediction (93) |
-| 84 | IFETCH_MISPREDICT_REFILL | clocks | core | IFETCH_WAIT in the clock a mispredict (79) redirects fetch and the clock after (two per mispredict; a wrong prediction's bubble is its first) |
-| 85 | IFETCH_REDIRECT_REFILL | clocks | core | IFETCH_WAIT in the clock of any other late redirect (trap, MRET, resume) and the clock after |
-| 86 | IFETCH_SUPPLY_WAIT | clocks | core | Any other IFETCH_WAIT while a fetch response is owed or a fetch request is not accepted: an I-cache miss or fill, including a stale wrong-path response |
-| 87 | MEM_OWNER_FETCH | clocks | platform | The line transaction is an I-cache read, from its acceptance clock through its response clock |
-| 88 | MEM_OWNER_DATA_READ | clocks | platform | Same span, a D-cache demand line read |
-| 89 | MEM_OWNER_DATA_PREFETCH | clocks | platform | Same span, a D-cache next-line prefetch read |
-| 90 | MEM_OWNER_DATA_WRITE | clocks | platform | Same span, a D-cache line write (writeback or maintenance) |
-| 91 | MEM_OWNER_DEBUG | clocks | platform | Same span, a debug-master read or write |
-| 92 | FETCH_PREDICT_TAKEN | occurrences | core | A slot enters execute with its fetch-BTB prediction accepted, so fetch already continued at the target (no refill clock) |
-| 93 | FETCH_PREDICT_STALE | occurrences | core | A slot predicted taken at fetch enters execute with that prediction rejected (not a transfer, or a target Q101H can check that differs), so fetch is redirected (one refill clock) |
-| 94 | DCACHE_WRITE_BUFFER_PENDING | clocks | platform | Displaced dirty line occupies the one-line buffer |
-| 95 | DCACHE_WRITE_BUFFER_WAIT | clocks | platform | D-miss waits for buffer space or same-line drain |
-| 96 | DCACHE_PREFETCH_DEFERRED | clocks | platform | Queued unoffered candidate exists but is not selected this clock (demand, maintenance or victim drain takes priority) |
-| 97 | DCACHE_PREFETCH_CANCEL | candidates | platform | Queued unoffered intent canceled by same-line demand, replacement or maintenance |
+### Fetch and instruction queue
 
-IDs 70..72 (instruction prefetch) and 73..75 (SDRAM row hit, row miss,
-refresh) are reserved for their owning blocks and are unsupported until those
-blocks supply a source.
+`n2d_if` requests the fetch PC and on acceptance advances it to the BTB
+target or PC+4. A response bypasses into Q101H when the queue is empty, so a
+hit accepted on one edge is in Q102H on the next. A new request is issued
+only when no response is owed (or it arrives this edge) and at most one queue
+entry will stay occupied, so the queue cannot overflow. Every flush (Q101H
+predicted redirect, Q102H redirect, Q103H trap, halt entry, resume) empties
+the queue and marks any owed response stale; stale responses are dropped.
+The mark is sticky, not a one-bit epoch, because a predicted redirect and the
+Q102H mispredict of the same branch can flush twice before one slow response.
+No request is presented in a flush cycle.
 
-IDs 83..86 attribute IFETCH_WAIT to one cause per clock: they are mutually
-exclusive, each implies IFETCH_WAIT, and an IFETCH_WAIT clock with none of
-them is the unattributed remainder (no fetch owed or presented). A flush
-records its cause for one clock, so the refill clocks follow the flush, not
-the instruction latency. IDs 87..91 are exclusive: exactly one is set from a
-line transaction's acceptance clock through its response clock, and none
-coincides with MEM_BACKPRESSURE. Both groups only observe; an assertion
-checks each group's exclusivity. Platform events are derived by
-[`n2d_pmon_platform_events`](../../../../src/nand2doom/rtl/other/n2d_pmon_platform_events.sv)
-inside `n2d_system` from the existing cache, line-memory and uncached
-handshakes; compositions without the platform supply none. The downstream
-memory request lies outside `n2d_system`, so MEM_BACKPRESSURE is reconstructed
-from the one-outstanding [line-memory contract](../memory/HAS.md#memory-controller-and-sdram):
-no line transaction is outstanding, some master is valid, and no master is
-accepted. A controller that admits more than one outstanding transaction must
-supply this event directly.
+### Static prediction
+
+A Q101H slot whose fetch prediction did not stand is predicted taken when it
+is a `JAL`, or a `BRANCH` with negative immediate, without fetch error and
+with immediate bit 1 clear (word-aligned target). The target is `pc` plus the
+J/B immediate (`imm_j`/`imm_b`, shared with `n2d_dec`). `n2d_if` raises
+`predict_redirect_Q101H`; on the take edge `n2d_ctrl` flushes and loads the
+target, costing one refill clock. The take depends only on the late flush
+sources (resume, Q103H trap, Q102H redirect, halt entry), never on the
+prediction. Nothing is predicted while fetch is stopped. A misaligned static
+target is fetched sequentially and traps in Q102H.
+
+### Return-address stack
+
+A circular stack of `RAS_DEPTH` 32-bit entries (default 8 from
+`RAS_DEPTH_DEFAULT`), top index and count, updated when a Q101H slot is taken
+into Q102H:
+
+- `JAL`/`JALR` with `rd`=`ra` and no fetch error pushes `pc+4`; when full it
+  overwrites the oldest entry.
+- A return, exactly `JALR x0, 0(ra)` (`0x00008067`), with a nonzero count
+  pops and is predicted to the top entry; with an empty stack it is not
+  predicted.
+
+Only `ra` links (`x5` calls are not stack-predicted). `n2d_ctrl` clears the
+count on a Q102H or Q103H trap (`ras_clear`); a debug halt keeps the stack.
+A stale or overwritten entry costs one mispredict.
+
+### Fetch branch target buffer
+
+Direct-mapped, `BTB_ENTRIES` entries in one `n2a_sdp_ram` (four M9Ks at
+1024), indexed by `pc[INDEX+1:2]`. Each 36-bit `t_btb_entry` is valid, a
+two-bit counter, a return flag, an 8-bit partial tag (the next eight PC bits,
+`pc[19:12]` at 1024) and word target `target[25:2]` (all code is in the
+64 MiB SDRAM at 0). Index plus tag cover 1 KiB of code per entry; addresses a
+multiple of that alias. The [capacity study](../performance-btb-capacity-364.md)
+selected 1024.
+
+- **Lookup.** The read address is `if_d.pc`, so the entry for `if_q.pc` is
+  ready when that PC is requested. A hit predicts taken when the counter is
+  ≥2, or for a return entry while the stack is nonempty (target = stack top).
+  The prediction, hit, counter and target travel with the word
+  (`fetch_taken`, `btb_hit`, `btb_counter`, `predicted_target`).
+- **Q101H check.** The prediction stands for a JAL/branch whose `pc`+J/B
+  immediate equals the target, a return whose target equals the stack top
+  (any target when empty), or another JALR. Otherwise the slot falls back to
+  static prediction with a redirect to the static target or `pc+4`, and
+  `btb_hit` is cleared so it trains as a miss. A fetch error is never
+  predicted.
+- **Training.** `btb_update` for every branch/JAL/JALR committing in Q102H
+  without exception. Taken: valid, resolved target, return flag, counter+1
+  saturating at 3 (2 for a new entry). Not taken after a hit: counter−1
+  saturating at 0, keeping `predicted_target`. A not-taken miss writes
+  nothing. The RAM is read-first, so a lookup on the training edge sees the
+  old entry.
+- **Reset sweep.** For the first `BTB_ENTRIES` clocks after reset the write
+  port clears one entry per clock, nothing hits and training is ignored. The
+  product and core DV hold the core stopped longer than that.
+- **Return entries.** A return fetched in the clock its call is taken sees
+  the old stack and is predicted in Q101H instead.
+
+### Control transfer
+
+Branches, JAL, JALR and MRET resolve in Q102H. Fetch is redirected when the
+resolved direction differs from `predicted_taken`, or a predicted-taken
+transfer goes to a target other than `predicted_target` (bits 31..1
+compared), or for MRET. The corrected path reaches Q102H two cycles later.
+`next_pc`, the misaligned-target check and traps use the resolved direction.
+A stale aligned prediction may be followed until a misaligned resolved target
+traps in Q102H; nothing from the predicted path retires or makes a data
+request.
+
+### Data requests and traps
+
+Q102H presents a data request only when its operands are ready, the access is
+aligned, and Q103H owes no response or receives an error-free one this edge;
+acceptance can coincide with the previous completion. `n2d_ma` selects and
+extends load lanes (little-endian) in Q103H; stores shift into byte lanes in
+Q102H. A Q103H data-access error completes as a cause 5 or 7 trap, updates
+trap state on the response edge, flushes Q102H and the queue and redirects to
+`mtvec`. `n2d_csr` masks `mtvec` and `mepc` to four-byte alignment on writes.
+`order` counts observations entering Q105H. `mcycle` advances every clock;
+`minstret` per ordinary retirement entering Q105H, and a CSR instruction or
+MRET on its Q102H commit edge, unless `mcountinhibit` CY/IR stops it.
+
+### Multiply and divide
+
+`n2d_muldiv` has one issue interface. `n2d_ctrl` issues a multiply on the
+Q102H-to-Q103H edge and a divide while Q102H holds it; a Q103H data trap kills
+an in-flight divide.
+
+| Operation | Q102H occupancy | Result |
+| --- | --- | --- |
+| MUL, MULH, MULHSU, MULHU | 1 cycle, back to back | Product register two edges after issue; forwarded from Q104H. |
+| Divide with operands and signedness equal to the last completed divide | 2 cycles | Reused quotient/remainder. |
+| Divide by zero | 2 cycles | Quotient all ones, remainder = dividend. |
+| `msb(\|n\|) < msb(\|d\|)` or `n = 0` | 3 cycles | Quotient 0, remainder = dividend. |
+| Other divide | `3 + s`, `s = msb(\|n\|) − msb(\|d\|) + 1`, ≤35 | Restoring, sign-corrected. |
+
+Signed `0x80000000 / -1` returns `0x80000000`, remainder 0.
+
+- **Multiplier.** The issue edge registers 33-bit signed operands (rs1
+  sign-extended for MULH/MULHSU, rs2 for MULH, else zero-extended) into one
+  signed `*`; the next edge registers the low 64 product bits and word
+  select. Operand registers have only the issue enable, the product register
+  is free running, neither is reset: the Quartus embedded-multiplier
+  inference form. The [fitted images](../fpga/HAS.md#fitted-results) use four
+  18x18 multipliers on both boards with the path outside the 400 worst.
+- **Divider.** Issue registers raw operands and signedness; a setup cycle
+  forms magnitudes and leading-one indices and preloads `{remainder,
+  quotient}` with the dividend shifted left by `32 − s`, leaving `s` radix-2
+  restoring iterations. `busy` (MULDIV_HOLD) covers setup and iterations;
+  `result_valid` holds the result until Q102H advances. About 175 flops, no
+  multiplier or memory block.
+- **Reuse.** The unit keeps the last completed divide's operands, signedness,
+  quotient and remainder. An identical divide finishes at issue, so REM after
+  DIV (REMU after DIVU) costs one bubble; libgcc's `__udiv_qrnnd_c` in
+  `FixedDiv` issues exactly these pairs. A computing divide clears the mark;
+  a kill keeps it only for an already completed divide; reset clears it.
+
+### Timing intent
+
+Every stage register is a flop. The long paths are the Q102H operand path
+and the response → Q102H advance → queue take → request-valid path;
+prediction adds the bypassed response → flush path and ends the next fetch PC
+at the BTB RAM address register (loop B of the
+[FPGA timing baseline](../fpga/HAS.md#timing-baseline-and-50-mhz-analysis)).
+`BTB_ENTRIES = 0` and `RAS_DEPTH = 0` remove the lookups without an RTL
+change; fitted slack is in [BTB storage](../fpga/HAS.md#btb-storage).
 
 ## Reset and debug behavior
 
-Reset clears valid state and writable machine CSR state, forces the M-only
-`mstatus.MPP` value, supplies boot PC `0x0000_0000`, and emits no request or
-observation. Integer-register reset behavior comes from the shared contract.
-Core and memory wrappers must use its transaction-epoch reset rule without a
-nand2doom-specific response convention. The platform holds the processor
-stopped until SDRAM initialization and an explicit host resume.
+Reset clears valid state and writable CSRs, forces MPP=M, selects boot PC
+`0x0000_0000`, cancels both transaction epochs and emits no request or
+observation. The platform holds the core stopped until SDRAM initialization
+and a host resume.
 
-A halt request stops fetch and discards fetched instructions that have not
-entered execute, without a side effect. Instructions already executing
-complete, including an iterating divide, any memory operation, and any
-redirect or trap they cause, so the core reaches a precise instruction
-boundary. Core halt acknowledgement means every started operation has drained
-and no instruction or data response is owed; the platform combines it with
-the cache-maintenance completion defined by the [memory
-architecture](../memory/HAS.md). Resume restarts from the preserved PC, which
-is the `next_pc` of the last observation. While halted, `reset_pc_request_i`
-selects `0x0000_0000` without changing registers or CSRs; a simultaneous
-resume therefore fetches from the reset PC. A halt request withdrawn before
-acknowledgement does not halt: the core continues from the architectural next
-PC without acknowledging.
+A halt request stops issue, discards the queue and any unaccepted fetch and
+enters a drain. Q102H..Q105H complete, including a divide, a memory operation
+and any redirect or trap; an owed fetch response is received and dropped.
+When Q102H..Q105H are empty and no response is owed, `halt_ack_o` rises. The
+platform combines it with cache-maintenance completion
+([memory](../memory/HAS.md)). The resume PC is the `next_pc` of the last
+Q105H record; `reset_pc_request_i` while halted sets it to zero without
+changing registers or CSRs (a simultaneous resume fetches from zero). A halt
+withdrawn before acknowledgement continues without acknowledging. The worst
+drain (data miss with dirty victim, instruction refill, divide) is inside the
+256-clock allowance of the [maintained Halt bound](../memory/HAS.md#maintained-halt-bound).
 
-## Consumers and verification
+## Performance monitor
 
-The [platform](../platform/HAS.md) is the first system consumer. The register
-file is the first block promoted to common after nand2doom and nand2linux
-proved identical behavior. Complete-core or other block promotion requires separate
-gates in the [shared boundary](../../riscv/ownership.md). Linux-only privilege
-and translation never enter this composition.
+Four programmable 64-bit counters with the
+[nand2linux PMON](../../nand2linux/pmon/HAS.md) CSR layout and event IDs,
+reduced to machine mode ([`n2d_pmon`](../../../../src/nand2doom/rtl/core/n2d_pmon.sv);
+accessor [`n2d_pmon.h`](../../../../src/nand2doom/sw/n2d_pmon.h)).
 
-Python models own instruction decode, arithmetic, architectural state, memory
-effects, and the expected retirement stream. Focused Verilator tests cover the
-register file, decoder/ALU, multiply/divide unit, control hazards, traps, and
-held request/response behavior before the bounded program and compiled-C gates
-defined by the platform. Randomized cases use an explicit printed seed.
+| Registers | Addresses | Contract |
+| --- | --- | --- |
+| `mhpmcounter3..6` | B03..B06 / B83..B86 | Writable low/high halves, 64 bits |
+| `mhpmevent3..6` | 323..326 | Event ID; any unsupported value reads 0 |
+| `mcountinhibit` | 320 | Writable mask `0x7d`: CY, IR, HPM3..6 |
+
+No user/supervisor aliases, `mcounteren`, `mhpmevent` high halves, counters
+7..31, sampling interrupts or filters: those addresses are illegal. All PMON
+state resets to zero. Each enabled counter adds one modulo 2^64 per clock its
+event is asserted.
+
+- An event is selected and inhibited by the controls current in its cycle.
+  CSR writes commit when the writer retires (on the serialized Q102H edge).
+- A counter-half write replaces that half, keeps the up-to-date other half
+  and drops that counter's event from the writer's cycle.
+- Inhibit and selector writes take effect next cycle: a stopping writer is
+  counted, a resuming one is not.
+- Each counter registers its event and adds it one clock later; serialization
+  makes a read observe every older event.
+- Coherent snapshot: set the group's inhibit bits, read, restore the mask.
+
+`pmon_events_o` is a registered 128-bit vector of the previous clock's legal
+events, one bit per ID, for simulation harnesses. The platform supplies its
+IDs through `pmon_platform_events_i` (same indexing) from
+[`n2d_pmon_platform_events`](../../../../src/nand2doom/rtl/other/n2d_pmon_platform_events.sv)
+inside `n2d_system`, derived from cache, line-memory and uncached handshakes
+plus flops for the in-flight store flag, outstanding I/D read, outstanding
+transaction and one-hot owner; `n2d_cached_rv32im` ties the input to zero.
+MEM_BACKPRESSURE is reconstructed from the one-outstanding
+[line-memory contract](../memory/HAS.md#line-port): no
+transaction outstanding, a master valid, none accepted. A controller with
+more than one outstanding transaction must supply it directly.
+
+IDs 1..35 keep the nand2linux meaning; nand2doom IDs start at 64. Unsupported
+(read back 0): 0, 7, 11, 20..28, 31, 35, 70..75 (reserved: instruction
+prefetch and SDRAM row hit/miss/refresh) and above 97. Events overlap; a CPI
+stack is a priority classifier over `pmon_events_o`, not a counter sum.
+
+| ID | Name | Unit | Src | Definition |
+| -- | -- | -- | -- | -- |
+| 1 | CYCLES | clocks | core | Every clock |
+| 2 | INSTRET | instr | core | Every nontrap retirement, including counter writers |
+| 3 | IFETCH_WAIT | clocks | core | Execute can take an instruction and none arrives (including refill clocks) |
+| 4 | DATA_HOLD | clocks | core | Accepted data request without its response |
+| 5 | LOAD_USE_HOLD | clocks | core | Execute stalled on a load one stage ahead, outside a data hold |
+| 6 | MULDIV_HOLD | clocks | core | Divider busy (setup and iterations) |
+| 8 | DATA_ADMISSION_HOLD | clocks | core | Data request held without `ready` |
+| 9 | BRANCH_REDIRECT | occ | core | Retired taken branch, JAL or JALR, predicted or not |
+| 10 | TRAP_ENTRY | occ | core | Trap observation |
+| 12 | ICACHE_DEMAND_ACCESS | occ | platform | I-cache lookup |
+| 13 | ICACHE_DEMAND_MISS | occ | platform | I-cache miss |
+| 14 | ICACHE_REFILL | lines | platform | Error-free I-cache line response |
+| 15 | DCACHE_READ_ACCESS | occ | platform | D-cache load lookup |
+| 16 | DCACHE_READ_MISS | occ | platform | D-cache load miss |
+| 17 | DCACHE_WRITE_MISS | occ | platform | D-cache store miss |
+| 18 | DCACHE_REFILL | lines | platform | Error-free D-cache line read response, including prefetch |
+| 19 | DCACHE_WRITEBACK | lines | platform | Accepted dirty-line write |
+| 29 | MEM_FETCH_READ | lines | platform | Accepted I-cache line read |
+| 30 | MEM_DATA_READ | lines | platform | Accepted D-cache line read, including prefetch |
+| 32 | MEM_WRITE | lines | platform | Accepted line write (D-cache or debug) |
+| 33 | MEM_BACKPRESSURE | clocks | platform | Downstream request valid without `ready` |
+| 34 | MEM_READ_SERVICE | clocks | platform | Accepted I or D line read awaiting response |
+| 64 | DCACHE_WRITE_ACCESS | occ | platform | D-cache store lookup |
+| 65 | UNCACHED_FB_STORE | occ | platform | Accepted framebuffer store |
+| 66 | UNCACHED_MMIO_ACCESS | occ | platform | Other accepted non-SDRAM data request |
+| 67 | UNCACHED_WAIT | clocks | platform | Accepted non-SDRAM request without response |
+| 68 | SYSTEM_SERIALIZE_HOLD | clocks | core | Serialized instruction waiting for older work, outside a data hold |
+| 69 | MUL_USE_HOLD | clocks | core | Execute stalled on a multiply one stage ahead |
+| 76 | DEBUG_HALTED | clocks | core | Halt acknowledged |
+| 77 | MEM_MASTER_WAIT | clocks | platform | Any line master valid without `ready` |
+| 78 | BRANCH_PREDICT_TAKEN | occ | core | Slot enters execute predicted taken (92, or a Q101H static/return redirect) |
+| 79 | BRANCH_MISPREDICT | occ | core | Retired transfer that left the fetched path; two refill clocks each |
+| 80 | DCACHE_PREFETCH_ISSUE | occ | platform | Next-line prefetch started ([memory](../memory/HAS.md#next-line-prefetch)) |
+| 81 | DCACHE_PREFETCH_USEFUL | occ | platform | Miss refilled from the prefetch buffer |
+| 82 | DCACHE_PREFETCH_DROP | lines | platform | Prefetched line dropped unused (failed, replaced, written back, cleared) |
+| 83 | IFETCH_PREDICT_BUBBLE | clocks | core | IFETCH_WAIT the clock after a Q101H redirect not followed by a mispredict |
+| 84 | IFETCH_MISPREDICT_REFILL | clocks | core | IFETCH_WAIT in a mispredict's redirect clock and the next |
+| 85 | IFETCH_REDIRECT_REFILL | clocks | core | IFETCH_WAIT in another late redirect's clock (trap, MRET, resume) and the next |
+| 86 | IFETCH_SUPPLY_WAIT | clocks | core | Other IFETCH_WAIT while a response is owed or a request not accepted |
+| 87 | MEM_OWNER_FETCH | clocks | platform | Line transaction is an I-cache read, acceptance through response |
+| 88 | MEM_OWNER_DATA_READ | clocks | platform | Same span, D-cache demand read |
+| 89 | MEM_OWNER_DATA_PREFETCH | clocks | platform | Same span, D-cache prefetch read |
+| 90 | MEM_OWNER_DATA_WRITE | clocks | platform | Same span, D-cache line write |
+| 91 | MEM_OWNER_DEBUG | clocks | platform | Same span, debug-master access |
+| 92 | FETCH_PREDICT_TAKEN | occ | core | Slot enters execute with its fetch-BTB prediction accepted |
+| 93 | FETCH_PREDICT_STALE | occ | core | Slot enters execute with its fetch prediction rejected (one refill clock) |
+| 94 | DCACHE_WRITE_BUFFER_PENDING | clocks | platform | Displaced dirty line occupies the buffer |
+| 95 | DCACHE_WRITE_BUFFER_WAIT | clocks | platform | D-miss waits for buffer space or same-line drain |
+| 96 | DCACHE_PREFETCH_DEFERRED | clocks | platform | Queued candidate not selected this clock |
+| 97 | DCACHE_PREFETCH_CANCEL | cands | platform | Queued intent canceled by same-line demand, replacement or maintenance |
+
+IDs 83..86 are mutually exclusive and each implies IFETCH_WAIT; the rest of
+IFETCH_WAIT is unattributed. A two-bit `refill_q` (`t_fetch_refill`) records
+each flush cause (mispredict over late redirect over predicted redirect) for
+one clock. IDs 87..91 are exclusive and never coincide with
+MEM_BACKPRESSURE. Assertions check both groups.
+
+## Files
+
+| Path | Role |
+| --- | --- |
+| `src/nand2doom/rtl/core/n2d_rv32im_core.sv` | Product core top: stage registers, `u_register_file` |
+| `src/nand2doom/rtl/core/n2d_{if,dec,exe,ma,wb,ctrl,csr,muldiv}.sv` | Pipeline stages and control |
+| `src/nand2doom/rtl/core/n2d_core_pkg.sv`, `n2d_core_types_pkg.sv` | Stage and state records |
+| `src/nand2doom/rtl/core/n2d_pmon.sv` | PMON counters, inside `n2d_csr` |
+| `src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv`, `n2d_rv32i_core_step.sv` | RV32I slice and step core |
+| `src/nand2doom/rtl/other/n2d_pmon_platform_events.sv` | Platform PMON sources |
+| `src/nand2doom/dv/core/n2d_rv32i_program_smoke.sv` | Flat-memory smoke composition |
