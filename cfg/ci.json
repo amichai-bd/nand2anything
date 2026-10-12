@@ -83,7 +83,6 @@
     "python:src/nand2linux/tools/tests/test_terminal_demos.py": "needs a host C compiler",
     "python:src/nand2linux/tools/tests/test_vga_capture.py": "needs a host C compiler",
     "python:src/nand2linux/tools/tests/test_vga_text_read.py": "needs the pinned clang/lld (N2L_CLANG)",
-    "python:src/nand2linux/tools/tests/test_wiki_navigation.py": "fails on main cfe3f2b outside CI too (#519): AssertionError: wiki/src/nand2linux/platform/DV.md:1573: nonexistent cached path in canonical prose: fpga/cached/",
     "python:src/nand2linux/tools/tests/test_workbench_hash_bridge.py": "needs a host C compiler",
     "python:src/nand2playground/tools/test_c2c_board.py": "needs Verilator (lints both board source closures)",
     "python:src/nand2tetris/tools/tests/test_de2_115_board.py": "needs Verilator",

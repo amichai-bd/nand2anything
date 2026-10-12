@@ -85,7 +85,7 @@ rule and scancode packing.
   reads both words, STATUS 0, PLIC pending 0 and SIZE unchanged.
 - `python3 tools/style/rtl_style.py check --project nand2linux` reports zero
   violations; the SoC fits with timing met
-  ([warning contract](../fpga/QUARTUS_WARNINGS.md)).
+  ([warning contract](../fpga/DE2-115.md#quartus-warnings)).
 
 ## Hardware bulk contract
 
