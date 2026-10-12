@@ -57,6 +57,6 @@ python3 tools/build/build.py test n2m_display_snapshot [--seed <n>]
 frame and the following complete VGA frame from the system pins, clock by
 clock. The [system snapshot test](../system/DV.md#n2m_system-frame-snapshot)
 reads snapshots over the real loader; the record decoder has its
-[unit test](../../../tools/n2m-board/SPEC.md#verification). Not covered:
+[unit test](../../../tools/n2m-board/SPEC.md#tests). Not covered:
 Quartus fit, pins, physical monitor, colour themes, DMG first frame after
 LCD-on.

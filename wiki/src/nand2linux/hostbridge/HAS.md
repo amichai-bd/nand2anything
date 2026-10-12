@@ -32,7 +32,7 @@ DONE/ERROR for the VGA window) whenever it has a request; the external
 the 16550, PLIC and PS/2 windows are unchanged. Owner path rule: *bridge for
 raw memory (screen mirror, file drop); Linux protocol for filesystem semantics
 (browse, download, run, publish into `/host`); bridge by default when `PING`
-answers, relay as the fallback* ([console PRD](../../../tools/n2l-console/PRD.md)).
+answers, relay as the fallback* ([console SPEC](../../../tools/n2l-console/SPEC.md)).
 
 ## Wire
 

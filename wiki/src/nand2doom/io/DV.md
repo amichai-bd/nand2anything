@@ -8,7 +8,7 @@ codec `n2d_uart_debug_host.py` is an independent wire oracle (framing,
 little-endian fields, CRC-8/CRC-32, sequences, statuses, payloads). Input
 tests observe only public MMIO and endpoint status. Generated logs, XML and
 opt-in waves stay under `workdir/cocotb/`. The
-[host-tool contract](../../../tools/n2d-uart/SPEC.md#verification-and-reference-inspection)
+[host-tool contract](../../../tools/n2d-uart/SPEC.md#tests)
 adds hardware-free transport and manifest tests; host-only changes rerun the
 two UART targets for codec compatibility.
 

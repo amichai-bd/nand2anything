@@ -3,7 +3,7 @@
 ## Oracles
 
 - The [protocol model](../../../../src/nand2mario/dv/uart/loader_model.py) predicts, from the exact request bytes and loader state (held, initialized, sticky flags raised via `event`, display shown, pin, pinned record), the response frame, the pin and the implied backing operations in load-port order. It shares the CRC with the host tool; the tool's unit test pins it to the check value.
-- The [host tool unit test](../../../../src/nand2mario/tools/tests/test_cart_loader.py) uses a fake byte-queue device: CRC check value, encoding, chunking, and recovery or failure (never false success) for truncated CRC tails, corrupted SYNC, noise, mismatched echoes, a delayed WRITE ACK, a stale ACK with the reply lost, a queued PING reply during HOLD and the stale-frame bound; dump transport, CLI, snapshot codes and final answers. The snapshot client is in the [frame-snapshot tool test](../../../tools/n2m-board/SPEC.md#verification).
+- The [host tool unit test](../../../../src/nand2mario/tools/tests/test_cart_loader.py) uses a fake byte-queue device: CRC check value, encoding, chunking, and recovery or failure (never false success) for truncated CRC tails, corrupted SYNC, noise, mismatched echoes, a delayed WRITE ACK, a stale ACK with the reply lost, a queued PING reply during HOLD and the stale-frame bound; dump transport, CLI, snapshot codes and final answers. The snapshot client is in the [frame-snapshot tool test](../../../tools/n2m-board/SPEC.md#tests).
 
 ## Target: `n2m_uart_loader`
 

@@ -1,112 +1,31 @@
-# nand2doom host UART specification
+# nand2doom host UART
 
-## Bulk API and finite transfers
+A small native Windows or POSIX Python CLI and client for the N2D1 debug
+endpoint: status, halt, bounded memory inspection and modification, image
+loading, entry selection, explicit resume and Set-2 input. The
+[wire protocol](../../src/nand2doom/io/HAS.md#version-1-wire-protocol), its
+[bulk extension](../../src/nand2doom/io/HAS.md#bulk-wire-extension) and
+[streaming session](../../src/nand2doom/io/HAS.md#streaming-load-session), and
+the [image/asset contract](../../src/nand2doom/software/HAS.md) are
+authoritative. Every argument and manifest byte is validated before opening a
+port; help and dry run need neither pyserial nor hardware; live use names a port
+explicitly and verifies N2D1 identity before any mutation (the operator
+identifies the loaded image and holds exclusive bench ownership; nothing is
+discovered or negotiated by sending packets). No GDB, GUI, driver install, D2XX,
+asset download, programming, reset-line control or physical acceptance; native
+Windows pyserial needs no WSL USB passthrough.
 
-The bulk wire format is owned by [I/O HAS](../../src/nand2doom/io/HAS.md#bulk-wire-extension).
-`Client.capabilities()` sends the non-mutating legacy capability query once and
-requires N2B2/4096/flags3. `Client.bulk_write(address, data)` and
-`Client.bulk_read(address, length)` each perform exactly one bulk exchange and
-require prior successful capability discovery. Addresses and lengths are
-word-aligned, with 4..4096 bytes; reads return exact bytes. A malformed request
-is rejected locally before a transport write. Any uncertain transport/device
-failure poisons the client; no fallback/retry/Resume follows. Device error
-diagnostics retain completed-prefix count but never return partial read data
-as success. Capability success does not prove the selected image was loaded.
+## Command line
 
-`load MANIFEST --bulk --verify` retains pre-open full manifest snapshots, Halt,
-all-byte stored readback comparison, reset-PC and optional explicit Resume.
-Whole-word portions use bulk blocks; sub-word final bytes use masked legacy
-Poke and exact legacy Peek comparison. Bulk transfer is explicit; existing
-legacy callers retain their original command encoding. CLI `dump ADDRESS LENGTH
---output PATH --bulk` requires a maintained halted endpoint and writes a fresh
-workdir-confined file only after all requested bytes validate. It never claims
-frame/palette coherency, changes execution state, or reads side-effecting MMIO.
-
-A whole-operation monotonic budget is distinct from each command timeout and
-includes control, bulk data and verification. Before each request the client
-reserves its complete transaction timeout; deadline exhaustion does not send
-another request. The capture caller additionally owns its tighter 120-second
-budget and clock history. Larger packets require no driver/registry changes:
-16ms-response-latency plus 1Mbaud wire-time host models count two write and two
-read exchanges per verified 8192 bytes, and 17 reads per 64000+1024 snapshot.
-Modelled timing is not physical transfer-rate evidence.
-
-`Client.operation_deadline` defaults to `None`; an owning caller can set an
-absolute value in the same monotonic clock domain. CLI `--budget` defaults to
-1800 seconds (finite, at least one transaction timeout, maximum 86400), starting
-after open and covering the identity check onward. Capture integration must
-keep its normal and cleanup phase deadlines distinct: reserving 105 seconds
-for normal work must not prevent its authorized release cleanup through 120.
-`BulkError.completed` is `None` on uncertain/malformed transport completion;
-only a fully CRC-checked device error supplies a diagnostic completed prefix.
-No caller may treat that prefix as an accepted partial image.
-
-## Streaming load
-
-The stream wire format is owned by
-[I/O HAS](../../src/nand2doom/io/HAS.md#streaming-load-session).
-`load MANIFEST --stream [--resume]` runs: identity Ping, maintained Halt,
-stream Hello (identity `N2S1`), all segment bytes as windowed Write frames,
-one chained stored-SDRAM Digest per segment, End, reset-PC, and optional
-explicit Resume. It cannot be combined with `--bulk` or `--verify`: the
-chained digest of stored SDRAM, compared with the snapshot before reset-PC,
-is its verification. Frames are at most 1024 bytes at 1024-byte offsets inside
-each segment; a segment's final partial word is a short last frame, so no
-masked Poke is needed.
-
-`StreamSession` keeps up to eight frames in flight without waiting for each
-reply. Each frame carries its absolute address, so a resend is idempotent and
-a different sequence number identifies each transmission. Replies arrive in
-frame order: a reply for a later frame marks every earlier unanswered frame
-lost. Lost frames, frames answered checksum, memory, timeout, grant or busy,
-and frames still unanswered after the window timeout (the larger of 0.2 s and
-three window wire times, plus 50 ms latency) are resent, each at most eight
-times. Any other status, an unexpected reply kind, a wrong identity, a digest
-mismatch, a short write, an exhausted retry budget or the whole-operation
-budget stops the load with `StreamError`, poisons the client and sends no
-reset-PC or Resume; the endpoint stays halted. Hello is resent up to three
-times. A Digest waits for its reply with a timeout scaled to its length.
-Stale replies (for transmissions already resent) are ignored, and reply
-parsing resynchronizes on the `0x7a` start byte and CRC-8.
-
-A stream load interrupted mid-frame (killed host, cable fault) needs no reset.
-The device drops the partial frame after its 40 ms frame gap and closes the
-session after 2 s of silence. Every invocation begins with legacy Ping and
-Halt, and inside a session those bytes are treated as stream data. The
-operator therefore waits at least 2 s after an interrupted stream before the
-next invocation. No reset, reprogram or recovery command is needed.
-
-The link rate is a property of the loaded image. `--baud` (default
-`uart.json` `baudrate`, 1 Mbaud) selects the port rate for every command. It
-accepts an integer or a board name from `uart.json` `board_baudrates`:
-`de10_lite` is 1,000,000 and `de2_115` is 3,000,000, the FT232R maximum.
-`n2d_capture.py` and `n2d_control.py` take the same option, and pass the
-rate to the shared `open_serial`. The plan prints
-the stream frame count and the wire time at that rate; for the pinned Doom
-manifest (29,172,220 bytes, 28,490 frames) that is 98.9 s at 3 Mbaud and
-296.6 s at 1 Mbaud, plus the device-bound stored-SDRAM digest scans and no
-per-frame turnaround. Modelled timing is not physical transfer-rate evidence.
-
-## Existing command interface
-
-[`n2d_uart.py`](../../../src/nand2doom/tools/n2d_uart.py) preserves the legacy API of the
-[`N2D1 and bulk codec`](../../../src/nand2doom/tools/n2d_uart_debug_host.py).
-[`uart.json`](../../../src/nand2doom/cfg/uart.json) records host baud, identity,
-and allowed windows matching the [I/O protocol](../../src/nand2doom/io/HAS.md).
-The existing serial-pin DV consumers retain the codec's API and wire behavior.
-
-Run from the checkout root with Python 3.10 or newer (including native Windows
-Python). Global options precede the command. Numeric arguments accept decimal
-or a `0x` prefix. Examples below are hardware-free:
+[`n2d_uart.py`](../../../src/nand2doom/tools/n2d_uart.py) keeps the legacy API of
+the [N2D1 and bulk codec](../../../src/nand2doom/tools/n2d_uart_debug_host.py)
+(serial-pin DV consumers unchanged); [`uart.json`](../../../src/nand2doom/cfg/uart.json)
+records baud, identity and windows. Python 3.10+; global options precede the
+command; numbers are decimal or `0x`.
 
 ```text
-python src/nand2doom/tools/n2d_uart.py --help
 python src/nand2doom/tools/n2d_uart.py --dry-run ping
-python src/nand2doom/tools/n2d_uart.py --dry-run peek 0 8
 python src/nand2doom/tools/n2d_uart.py --dry-run poke 0 0x12345678 --byte-enable 15
-python src/nand2doom/tools/n2d_uart.py --dry-run input 0x31c
-python src/nand2doom/tools/n2d_uart.py --dry-run load workdir/software/n2d_validation/manifest.json --verify
-python src/nand2doom/tools/n2d_uart.py --dry-run caps
 python src/nand2doom/tools/n2d_uart.py --dry-run load workdir/software/n2d_validation/manifest.json --bulk --verify
 python src/nand2doom/tools/n2d_uart.py --dry-run dump 0x10000000 64000 --bulk --output workdir/frame.bin
 python src/nand2doom/tools/n2d_uart.py --baud de2_115 --dry-run load workdir/software/n2d_doom/manifest.json --stream
@@ -114,125 +33,109 @@ python src/nand2doom/tools/n2d_uart.py --baud de2_115 --dry-run load workdir/sof
 
 | Command | Contract |
 | --- | --- |
-| `ping` | Return N2D1 identity and acknowledged halt bit. |
-| `caps` | Query/validate N2B2 identity, 4096-byte maximum and write/read flags. |
-| `halt` / `resume` | Explicit execution control; no implicit halt for ordinary peek/poke/reset-PC. |
-| `reset-pc ADDRESS` | Aligned SDRAM entry; CPU must already be maintained/halted. |
-| `peek ADDRESS COUNT` | 1..8 aligned words in one allowed debug window. Print hexadecimal words. |
-| `poke ADDRESS WORD... [--byte-enable MASK]` | 1..8 unsigned words, mask 1..15 (default 15), same bounded windows. |
-| `input EVENT` | One ten-bit `{extended, break, scan_code}` event, no CPU halt required. |
-| `load MANIFEST [--verify] [--resume]` | Validate all segments, Ping, Halt, acknowledged writes, optional chunk readback, reset-PC, optional Resume. |
-| `load MANIFEST --bulk --verify [--resume]` | Capability check, maintained Halt, bulk writes/full readback and verified masked tails; explicit final Resume only. |
-| `load MANIFEST --stream [--resume]` | Maintained Halt, windowed CRC-protected stream frames with idempotent resend, chained stored-SDRAM digest, reset-PC; explicit final Resume only. |
-| `dump ADDRESS LENGTH --bulk --output workdir/FILE` | Require already maintained Halt; exact aligned SDRAM/framebuffer bytes, publish fresh file only after complete validation; no frame-ready claim. |
+| `ping` | N2D1 identity and acknowledged halt bit. |
+| `caps` | Validate N2B2 identity, 4096-byte maximum, write/read flags. |
+| `halt`, `resume` | Explicit; ordinary peek, poke and reset-PC never halt implicitly. |
+| `reset-pc ADDRESS` | Aligned SDRAM entry; CPU already maintained/halted. |
+| `peek ADDRESS COUNT` | 1..8 aligned words in one debug window, printed hex. |
+| `poke ADDRESS WORD... [--byte-enable MASK]` | 1..8 words, mask 1..15 (default 15), same windows. |
+| `input EVENT` | One ten-bit `{extended, break, scan_code}` event; no halt needed. |
+| `load MANIFEST [--verify] [--resume]` | Validate, Ping, Halt, acknowledged writes, optional chunk readback, reset-PC, optional Resume. |
+| `load MANIFEST --bulk --verify [--resume]` | Capabilities, maintained Halt, bulk writes and full readback, verified masked tails. |
+| `load MANIFEST --stream [--resume]` | [Streaming load](#streaming-load). |
+| `dump ADDRESS LENGTH --bulk --output workdir/FILE` | Requires maintained Halt; exact aligned SDRAM/framebuffer bytes; a fresh `workdir/` file only after complete validation; no frame coherency, execution change or side-effecting MMIO. |
 
-`--plan` aliases `--dry-run`. Plans never import serial, open a port, write an
-output file, or send a packet. Ordinary single-command plans show an illustrative sequence-zero
-command frame; live commands first send identity Ping, so their sequence is one.
-Live calls require `--port PORT` with the explicitly identified OS port. There
-is no port default, enumeration, or trial-write discovery. Bench ownership and
-board/electrical identity must be established out of band under the
-[FPGA contract](../../src/nand2doom/fpga/HAS.md). A different loaded protocol
-must not be probed to determine ownership.
+| Option | Contract |
+| --- | --- |
+| `--port` | Required live; no default, enumeration or trial writes. Board identity per the [FPGA contract](../../src/nand2doom/fpga/HAS.md); a different protocol is never probed. |
+| `--baud` | The image's link rate: integer or `uart.json` `board_baudrates` name (`de10_lite` 1,000,000; `de2_115` 3,000,000, the FT232R maximum); default `baudrate` 1 Mbaud. `n2d_capture.py` and `n2d_control.py` take the same option and pass it to the shared `open_serial`. |
+| `--timeout` | 0.01..60 s (default 1) for request write plus response read. |
+| `--budget` | Whole operation 1800 s default (finite, ≥ one timeout, ≤ 86400), from after open including the identity check. |
+| `--plan`, `--dry-run` | Never import serial, open a port, write output or send; single-command plans show an illustrative sequence-zero frame (live commands send Ping first, so sequence one). |
+
+Exit: 0 success; 2 argument or manifest failure; 3 dependency, transport,
+device, readback or close failure. An interrupt closes the handle and sends no
+recovery. After a failure an unacknowledged transaction's effect may be
+uncertain: inspect and recover the endpoint, never blindly rerun a load.
 
 ## Transport and failure
 
-Pyserial is an optional live-only dependency (`python -m pip install pyserial`
-in the intended host environment; native Windows pyserial 3.5 is supported).
-The tool does not install it. One owned handle is configured for `--baud` and 8-N-1, no software/hardware flow control, DTR/RTS false before open,
-nonblocking reads, and bounded writes. It neither purges buffers nor toggles
-reset lines. OS/adapter behavior during open still requires bench coordination.
-Timeout properties are not changed mid-packet, avoiding Windows line-state
-reconfiguration while transmitting.
+Pyserial is a live-only dependency (3.5 on native Windows supported; never
+installed by the tool). One owned handle: `--baud` 8-N-1, no flow control,
+DTR/RTS false before open, nonblocking reads, bounded writes; no purge or reset
+toggling; timeout properties never change mid-packet. Each request is exactly
+one write; a partial write aborts (never finishing a frame across the FPGA's
+short inter-byte deadline); then fragmented reads of exactly header and
+payload against a monotonic deadline. Validated: delimiter/version, command OR
+response bit, sequence, legal status, exact count, CRC, Ping identity and halt;
+an error response has zero words; stale or malformed data aborts without
+resynchronization or flushing; sequences wrap modulo 256 within a session (no
+cross-invocation replay guard). Any failure poisons the client: no further
+command or retry. The 65,536-clock Halt allowance is 2.62144 ms, within the 1 s
+timeout; a Halt timeout may leave the CPU stopped with maintenance active, and
+the [Halt contract](../../src/nand2doom/memory/HAS.md#maintained-halt-bound)
+authorizes no retry, reset, Resume or capture reuse.
 
-`--timeout SECONDS` defaults to 1, accepts finite 0.01..60, and bounds the whole
-request write plus response read. The serial write timeout uses the same bound;
-reads poll against a monotonic deadline. A request uses exactly one write call.
-A partial write aborts rather than retransmitting or trying to finish a frame
-across the FPGA parser's short inter-byte deadline. A successful full write is
-followed by fragmented reads of exactly the header and bounded payload.
-
-Response delimiter/version, command OR response bit, sequence, legal status,
-exact command-dependent count, CRC, and Ping identity/halt field are validated.
-An error response requires zero words. Stale or malformed data aborts without
-resynchronization or flushing. Sequences advance modulo 256 within a session.
-This is not a persistent replay guard across separate CLI invocations.
-
-Any transport/device failure poisons the client; no subsequent command or retry
-is allowed on that client. The CLI closes its owned handle on success/failure.
-The platform's separate 65,536-clock Halt/maintenance allowance is 2.62144 ms,
-within the existing default one-second command timeout. No host timeout or
-wire-format change is required. A Halt timeout may leave the CPU stopped with
-maintenance still active; Ping cannot establish completed maintenance, and a
-later completion cannot repair unknown firmware clock history. The owning
-[Halt contract](../../src/nand2doom/memory/HAS.md#maintained-halt-bound) does
-not authorize automatic retry, reset, Resume, or reuse of a failed capture.
-Exit codes are 0 success, 2 argument/manifest failure, and 3 dependency,
-transport, device, readback, or close failure. An operator interrupt also closes
-the handle and never sends recovery commands. After a failure, effects of an
-unacknowledged transaction may be uncertain. The operator must inspect/recover
-the endpoint before starting another invocation; do not blindly rerun a load.
+**Bulk API.** `Client.capabilities()` sends the non-mutating query once and
+requires N2B2/4096/flags 3; `Client.bulk_write(address, data)` and
+`Client.bulk_read(address, length)` each perform one exchange after discovery,
+word-aligned, 4..4096 bytes; malformed requests are rejected before writing;
+failures poison with no fallback; device errors keep a completed-prefix count
+but never return partial data. `Client.operation_deadline` (default `None`) is
+an absolute value in the same monotonic domain; before each request the client
+reserves its full timeout, and exhaustion sends nothing. The capture caller owns
+its own 120 s budget and must keep normal (105 s) and cleanup deadlines apart.
+`BulkError.completed` is `None` on uncertain completion; only a CRC-checked
+device error supplies a prefix, never an accepted partial image. Capability
+success does not prove the image. Models of 16 ms response latency at 1 Mbaud
+count two write and two read exchanges per verified 8192 bytes and 17 reads per
+64000 + 1024 snapshot (not physical rates).
 
 ## Manifest and loader
 
-The loader accepts schema 1, little-endian RV32IM/ilp32 and the image builder's
-map revision. Both existing builder spellings are supported: `entry_address`
-or `entry`, and segment `file` or `path`. Conflicting aliases and duplicate JSON
-keys fail. There must be 1..256 nonempty segments with integer aligned starts,
-nonoverlapping byte ranges wholly inside SDRAM, and a complete aligned entry
-instruction inside a segment. Partial final words are legal.
+Schema 1, little-endian RV32IM/ilp32, the builder's map revision; `entry_address`
+or `entry` and segment `file` or `path` (conflicting aliases and duplicate keys
+fail); 1..256 nonempty segments with aligned starts, nonoverlapping ranges in
+SDRAM, a complete aligned entry instruction inside a segment; partial final
+words legal. Files resolve inside the manifest directory by portable relative
+paths (drive paths and backslashes rejected everywhere) with exact lengths and
+SHA-256, held as immutable snapshots before open; storage bounded by SDRAM.
+Engine/game-data metadata, a `.wad` segment or the reserved high game-data
+window triggers Doom validation: engine and Freedoom metadata must exactly
+match the pinned [`n2d_doom.py` recipe](../../../src/nand2doom/tools/n2d_doom.py)
+(URLs, versions, archive digests, licenses) and the WAD its exact address,
+length and SHA-256 (declared provenance, not authentication; nothing fetched).
 
-Files must resolve inside the manifest directory using portable relative
-paths; Windows drive paths and backslashes are rejected on all platforms.
-Exact lengths and SHA-256 are checked. Every byte is retained in an immutable
-snapshot before open, so subsequent file changes cannot alter transmitted data.
-Combined segment storage is bounded by SDRAM capacity. Other builder metadata
-is not copied into a second host schema.
+Legacy load: identity Ping, maintained Halt, full words in ≤ 8-word LOAD
+packets, a 1..3-byte tail as one POKE with only low lanes (adjacent bytes
+preserved), each packet completing before the next; `--verify` peeks ≤ 8 words
+after each ≤ 32-byte chunk comparing exactly the segment bytes; reset-PC only
+after all segments; `--resume` explicit. The plan prints bytes, acknowledgement
+count and a wire lower bound; progress prints each segment and about every
+64 KiB with rate and ETA. Not atomic: acknowledged packets stay after failure,
+which reports acknowledged bytes with no cleanup, reset or resume. About 29 MB
+needs about 900,000 packets: ≥ 450 s wire, plus about 30 min per 2 ms added
+round trip. Bulk load keeps snapshots, Halt, all-byte readback, reset-PC and
+explicit Resume, with masked legacy Poke and exact Peek for sub-word tails.
 
-Engine/game-data metadata, a `.wad` segment, or use of the reserved high SDRAM
-game-data window triggers Doom validation. Engine and Freedoom metadata must
-exactly match the pinned owning [`n2d_doom.py` recipe](../../../src/nand2doom/tools/n2d_doom.py),
-including URLs, versions/revision, archive digests, and license identifiers.
-The WAD segment must also have the recipe's exact address, length, and SHA-256.
-This validates the builder's declared provenance and asset identity; it does
-not authenticate an arbitrary binary's source history. No assets are fetched.
+## Streaming load
 
-Load begins only after identity Ping and successful maintained Halt. Full words
-use at-most-eight-word LOAD packets; a one-to-three-byte tail uses one POKE with
-only low byte lanes enabled. No read-modify-write is needed and adjacent bytes
-are preserved. Each packet completes before the next starts. `--verify` peeks
-at most eight words after each <=32-byte chunk and compares exactly the segment
-bytes, ignoring unrelated lanes of the tail word. Verification is finite and
-adds one round trip per chunk. Only after all segments succeed does reset-PC
-select the entry; `--resume` then explicitly releases execution.
+`load MANIFEST --stream [--resume]`: identity Ping, maintained Halt, stream
+Hello (identity `N2S1`), all bytes as windowed Write frames, one chained
+stored-SDRAM Digest per segment (compared with the snapshot before reset-PC; the
+verification, so not combinable with `--bulk` or `--verify`), End, reset-PC,
+optional Resume. Frames ≤ 1024 bytes at 1024-byte offsets per segment; a final
+partial word is a short last frame (no masked Poke).
 
-The plan prints bytes, write acknowledgement count, and a wire-only lower bound.
-Runtime progress prints each segment and every approximately 64 KiB of
-acknowledged bytes with measured rate and ETA. This is not whole-image atomicity:
-earlier acknowledged packets remain on later failure. Error output reports
-acknowledged byte count; no cleanup writes, automatic reset, or resume follow.
-For roughly 29 MB, about 900,000 stop-and-wait packets are required. The wire-only
-floor is roughly 450 seconds, while 2 ms of additional round-trip latency per
-packet adds roughly 30 minutes; real throughput must be measured on the bench.
+| Rule | Contract |
+| --- | --- |
+| Window | `StreamSession` keeps up to eight frames in flight; each carries its absolute address (resends idempotent) and a new sequence per transmission; replies arrive in order, so a reply for a later frame marks earlier unanswered frames lost. |
+| Resend | Lost frames, replies checksum, memory, timeout, grant or busy, and frames unanswered after the window timeout (max(0.2 s, three window wire times) + 50 ms) are resent, each ≤ 8 times; Hello ≤ 3 times; a Digest waits with a length-scaled timeout; stale replies are ignored; parsing resynchronizes on `0x7a` and CRC-8. |
+| Stop | Any other status, unexpected reply kind, wrong identity, digest mismatch, short write, exhausted retries or budget raise `StreamError`, poison the client and send no reset-PC or Resume (the endpoint stays halted). |
+| Interruption | No reset needed: the device drops a partial frame after its 40 ms gap and closes the session after 2 s of silence; inside a session legacy Ping/Halt are stream data, so wait ≥ 2 s before the next invocation. |
+| Plan | Frame count and wire time at the rate: the pinned Doom manifest (29,172,220 bytes, 28,490 frames) is 98.9 s at 3 Mbaud, 296.6 s at 1 Mbaud, plus device digest scans, no per-frame turnaround. |
 
-## Verification and reference inspection
-
-The bulk design additionally inspected the block/CRC32 approach in owner-authored Linux baseline
-`tools/fpga/n2l_uart_load.py` at pin
-`5898f868902d75baf38c55d24e67b0800533dbce` (read-only). That CPU bootloader
-uses different framing, payload CRC/echo, baud negotiation, optional compression
-and retry policy. No source was copied. N2D2 protects its header as well as
-payload, keeps fixed baud and never retries uncertain commands; it reuses the
-local hardware atomic engine, not a 16550/CPU software loader. There is no
-runtime reference-repository dependency.
-
-[`test_n2d_uart.py`](../../../src/nand2doom/tools/tests/test_n2d_uart.py) uses a
-fragmenting byte transport and deterministic fake memory. It checks every
-command, identity gating, sequence wrap, CRC/header/count/status failures,
-deadlines, short writes/reads, no retries, handle cleanup, pre-open rejection,
-both manifest formats, Doom metadata/asset validation, multiple segments, all
-tail lengths, sentinels, explicit resume, and failed-load stopping. Subprocess
-help/dry-run checks disable site packages to prove pyserial is unnecessary.
+## Tests
 
 ```text
 python -B -m unittest discover -s src/nand2doom/tools/tests -p test_n2d_uart.py -v
@@ -242,22 +145,18 @@ python tools/build/build.py test n2d_uart_debug_memory --verilator VERILATOR_PAT
 python tools/build/build.py test n2d_uart_stream --verilator VERILATOR_PATH --seed 125
 ```
 
-[`test_n2d_uart_stream.py`](../../../src/nand2doom/tools/tests/test_n2d_uart_stream.py)
-uses an independent in-order device model with fragmented reads and a fake
-clock. It checks frame alignment and coverage, the clean command order,
-recovery from a silently dropped frame, a checksum reply, a lost reply, reply
-noise, a memory status and a lost final reply (window timeout), stopping on a
-protocol rejection, the retry bound, a stored-digest mismatch, a wrong
-identity, codec rejection of malformed frames and replies, the chained digest
-identity, the Doom wire-time model, the dry-run plan and live CLI through an
-injected opener, and `--baud` parsing plus its delivery to the opener in
-`n2d_control` and `n2d_capture`.
+| Test | Coverage |
+| --- | --- |
+| [`test_n2d_uart.py`](../../../src/nand2doom/tools/tests/test_n2d_uart.py) | Fragmenting transport and fake memory: every command, identity gating, sequence wrap, CRC/header/count/status failures, deadlines, short writes and reads, no retries, handle cleanup, pre-open rejection, both manifest formats, Doom metadata and asset validation, multiple segments, all tail lengths, sentinels, explicit resume, failed-load stop; help and dry run without site packages. |
+| [`test_n2d_uart_stream.py`](../../../src/nand2doom/tools/tests/test_n2d_uart_stream.py) | Independent in-order device model with fragmented reads and fake clock: frame alignment and coverage, command order, a silently dropped frame, checksum reply, lost reply, reply noise, memory status, lost final reply (window timeout), protocol rejection, retry bound, digest mismatch, wrong identity, malformed frames and replies, chained digest identity, the Doom wire-time model, dry-run plan, live CLI through an injected opener, `--baud` parsing and delivery to `n2d_control` and `n2d_capture`. |
 
-The latter tests preserve the existing serial-pin [DV contract](../../src/nand2doom/io/DV.md).
-Mock and Verilator results are not physical Windows/USB/FPGA acceptance.
-
-Local owner-authored Linux baseline `tools/uart_ctrl/uart_ctrl.py` and `d2xx_transport.py`, and
-nand2mario `tools/n2m/host/transport.py`, were inspected read-only for transport
-patterns. No source was imported or adapted; this implementation is original
-repository code. Their protocols, reset/purge/discovery behavior, and D2XX
-backend are not adopted. N2D1 framing continues to use the existing local codec.
+The Verilator targets keep the serial-pin [DV contract](../../src/nand2doom/io/DV.md);
+mocks and Verilator are not physical Windows/USB/FPGA acceptance.
+Provenance: the bulk design inspected (read-only, nothing copied) the owner's
+Linux baseline `tools/fpga/n2l_uart_load.py` at
+`5898f868902d75baf38c55d24e67b0800533dbce` (different framing, CRC/echo, baud
+negotiation, compression and retry; N2D2 also protects its header, keeps fixed
+baud and never retries uncertain commands), and the transport patterns of
+`tools/uart_ctrl/uart_ctrl.py`, `d2xx_transport.py` and nand2mario
+`tools/n2m/host/transport.py` (protocols, reset/purge/discovery and D2XX not
+adopted). No runtime reference-repository dependency.

@@ -10,7 +10,7 @@ compiled natively against fake input/MMIO boundaries. Linux targets live in
 the two receiver contracts in the shared [`cfg/targets.json`](../../../../cfg/targets.json).
 None of this is kernel execution, physical keyboard→VT delivery (unproven; no
 attached-keyboard test is claimed) or board timing evidence; the
-[image003 qualification](../../../tools/n2l-linux/IMAGE003_QUALIFICATION.md)
+[image003 qualification](../../../tools/n2l-linux/SPEC.md#image003-diagnostic-disposition)
 separately records the kernel and driver build.
 
 ```sh

@@ -27,7 +27,7 @@ snapshot ([Lavish](../../tools/lavish/SPEC.md) serves it privately).
 
 ## Evidence boundaries
 
-- The [image003 qualification](../../tools/n2l-linux/IMAGE003_QUALIFICATION.md)
+- The [image003 qualification](../../tools/n2l-linux/SPEC.md#image003-diagnostic-disposition)
   records the supervisor FAIL apart from accepted dispositions. Linux boot and
   the [two font-memory captures](../../showcase/nand2linux/README.md) bind
   their loaded images; memory reconstructions are not photographs.
@@ -131,4 +131,4 @@ are owner-authored or compatibly licensed; no unredistributable material.
 [Workspace tests](../../../src/nand2linux/tools/tests/test_n2l_files_workspace_ui.py)
 cover selection, copy and delete; the
 [directory README](../../../src/nand2linux/sw/dropbox/README.md) is the operator
-note and the [PRD](../../tools/n2l-console/PRD.md) owns intent.
+note and the [SPEC](../../tools/n2l-console/SPEC.md) owns intent.
