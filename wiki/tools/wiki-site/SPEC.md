@@ -73,12 +73,18 @@ resolved relative to its source file:
 A link is a problem when its file or folder does not exist, when it leaves the
 repository, or when its anchor is not in the target. Anchors are checked for
 every Markdown target, in or out of the wiki, and for `.html` targets (their
-`id` and `name` attributes).
+`id` and `name` attributes). A folder link's anchor is checked against the page
+it resolves to: the folder's `README.md`, else its generated index (whose only
+anchor is its heading); an anchor on an unpublished folder without a README is
+a problem. The fragment is percent-decoded before matching (`#caf%C3%A9`
+matches `## Café`) and emitted unchanged.
 
 Heading anchors follow GitHub: the heading's plain text (inline code
 included) is lowercased, every character that is not a letter, mark, number,
-`_`, `-` or space is removed, and each space becomes `-`. A repeated slug
-gets `-1`, `-2`, ... in page order. Raw-HTML `id` and `name` attributes are
+`_`, `-` or space is removed, and each space becomes `-`. Slugs are allocated
+in page order as github-slugger does: a slug already taken, whether natural or
+generated, becomes `<base>-N` with the base's next free `N`, so `A`, `A-1`, `A`
+give `a`, `a-1`, `a-2`, and `A`, `A`, `A-1` give `a`, `a-1`, `a-1-1`. Raw-HTML `id` and `name` attributes are
 also anchors.
 
 ## Navigation file
@@ -155,8 +161,9 @@ Both actions are pinned by commit SHA, as in `ci.yml`. The Pages source is
 ## Verification
 
 `python3 -B -m unittest tools/wiki_site/tests/test_wiki_site.py` covers the
-slug rules, link rewriting (wiki, folder, out-of-wiki file and folder, raw
-HTML, anchors), problem reports for broken links, anchors and assets, the
+slug rules and github-slugger collision allocation, link rewriting (wiki, folder, out-of-wiki file and folder, raw
+HTML, anchors), problem reports for broken links, anchors and assets, folder-link anchors
+checked against the README or generated index, percent-encoded anchors, the
 strict and lenient CLI, determinism, nav drift (unlisted page, dangling entry,
 duplicate, missing folder, dead `href`, item outside its folder), sidebar
 labels and the active state, generated folder indexes, and byte-identical

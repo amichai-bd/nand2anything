@@ -51,6 +51,17 @@ def github_slug(text: str) -> str:
     return "".join(kept).replace(" ", "-")
 
 
+def unique_slug(base: str, seen: dict[str, int]) -> str:
+    """github-slugger's allocation: a taken slug gets the base's next free
+    `-N`, skipping every slug already allocated (A, A-1, A -> a, a-1, a-2)."""
+    slug = base
+    while slug in seen:
+        seen[base] += 1
+        slug = f"{base}-{seen[base]}"
+    seen[slug] = 0
+    return slug
+
+
 def site_path(src: str) -> str:
     """Published path of a source file (repo-relative POSIX)."""
     if src == "README.md":
@@ -92,14 +103,11 @@ class Page:
         self.title = ""
         self.headings: list[tuple[int, str, str]] = []  # (level, text, anchor)
         self.ids: set[str] = set()
-        seen: dict[str, int] = {}
+        seen: dict[str, int] = {}  # github-slugger occurrences
         for i, tok in enumerate(self.tokens):
             if tok.type == "heading_open":
                 text_ = inline_text(self.tokens[i + 1])
-                base = github_slug(text_)
-                n = seen.get(base, 0)
-                seen[base] = n + 1
-                anchor = base if n == 0 else f"{base}-{n}"
+                anchor = unique_slug(github_slug(text_), seen)
                 tok.attrSet("id", anchor)
                 self.tokens[i + 2].meta["anchor"] = anchor
                 level = int(tok.tag[1])
@@ -185,8 +193,9 @@ class Site:
         self.links += 1
         path, _, frag = href.partition("#")
         path = path.split("?", 1)[0]
+        anchor = unquote(frag)  # IDs are compared decoded; the emitted URL keeps `frag`
         if not path:
-            if frag and frag not in self.pages[page].ids:
+            if frag and anchor not in self.pages[page].ids:
                 self.problems.append(f"{page}: broken anchor #{frag}")
             return href
         target = posixpath.normpath(posixpath.join(posixpath.dirname(page), unquote(path)))
@@ -197,10 +206,21 @@ class Site:
         if not full.exists():
             self.problems.append(f"{page}: broken link {href} ({target} does not exist)")
             return href
-        if frag and full.is_file():
-            known = self.anchors_of(target)
-            if known is not None and frag not in known:
-                self.problems.append(f"{page}: broken anchor {href} (no #{frag} in {target})")
+        if frag:
+            # A folder's anchors are those of the page it resolves to: its
+            # README, else (inside the site) the generated index's heading.
+            dest, known = target, None
+            if full.is_file():
+                known = self.anchors_of(target)
+            elif (full / "README.md").is_file():
+                dest = f"{target}/README.md" if target != "." else "README.md"
+                known = self.anchors_of(dest)
+            elif published(target):
+                dest, known = f"{target}/index.html", {github_slug(PurePosixPath(target).name)}
+            else:
+                known = set()
+            if known is not None and anchor not in known:
+                self.problems.append(f"{page}: broken anchor {href} (no #{anchor} in {dest})")
         suffix = "#" + frag if frag else ""
         if not published(target) or target == DASHBOARD[0]:
             kind = "tree" if full.is_dir() else "blob"

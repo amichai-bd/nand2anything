@@ -147,6 +147,64 @@ class LinkRewriteTest(SiteCase):
         self.assertEqual(first, second)
 
 
+class AnchorTest(SiteCase):
+    """Review findings on #552: slug allocation, folder fragments, encoded fragments."""
+
+    def strict(self) -> tuple[int, str]:
+        args = ["build", "--strict", "--root", str(self.root), "--out", str(self.out), "--sha", SHA]
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            rc = wiki_site.main(args)
+        return rc, err.getvalue()
+
+    def test_slug_allocation_skips_every_taken_slug(self):
+        md = wiki_site.new_md()
+        for text, want in (("# A\n## A-1\n## A\n", ["a", "a-1", "a-2"]),
+                           ("# A\n## A\n## A-1\n", ["a", "a-1", "a-1-1"]),
+                           ("# X\n## X\n## X\n## X-2\n", ["x", "x-1", "x-2", "x-2-1"])):
+            page = wiki_site.Page(md, "p.md", text)
+            self.assertEqual([a for _, _, a in page.headings], want, text)
+
+    def test_link_to_third_collision_resolves(self):
+        tree(self.root, {"wiki/guide.md": "# A\n\n## A-1\n\n## A\n\n[third](#a-2) [own](#a-1)\n"})
+        tree(self.root, {"README.md": "# Home\n\n[g](wiki/guide.md#a-2)\n"})
+        problems, _ = self.build()
+        self.assertEqual(problems, [])
+        guide = self.page("wiki/guide.html")
+        self.assertEqual([guide.count(f'<h{n} id="{a}">') for n, a in ((1, "a"), (2, "a-1"), (2, "a-2"))], [1, 1, 1])
+
+    def test_folder_link_fragments_are_checked_against_the_destination(self):
+        tree(self.root, {"README.md": "# Home\n\n[readme ok](wiki/#wiki) [index ok](wiki/specs/#specs) "
+                                      "[nested ok](wiki/specs/blk#blk)\n"})
+        problems, _ = self.build()
+        self.assertEqual(problems, [])
+        self.assertIn('href="wiki/specs/index.html#specs"', self.page("index.html"))
+        tree(self.root, {"README.md": "# Home\n\n[readme bad](wiki/#nope) [index bad](wiki/specs#nope) "
+                                      "[tree bad](src/rtl/#nope)\n"})
+        problems, _ = self.build()
+        self.assertEqual(problems, [
+            "README.md: broken anchor wiki/#nope (no #nope in wiki/README.md)",
+            "README.md: broken anchor wiki/specs#nope (no #nope in wiki/specs/index.html)",
+            "README.md: broken anchor src/rtl/#nope (no #nope in src/rtl)",
+        ])
+        rc, err = self.strict()
+        self.assertEqual(rc, 1)
+        self.assertIn("ERROR: README.md: broken anchor wiki/specs#nope", err)
+
+    def test_percent_encoded_fragments_are_decoded_for_matching(self):
+        tree(self.root, {"wiki/guide.md": "# Guide\n\n## Café\n\n[same](#caf%C3%A9) [enc](#%67uide)\n",
+                         "README.md": "# Home\n\n[cross](wiki/guide.md#caf%C3%A9) [self](#%68ome)\n"})
+        problems, _ = self.build()
+        self.assertEqual(problems, [])
+        self.assertIn('href="wiki/guide.html#caf%C3%A9"', self.page("index.html"))  # emitted encoded
+        tree(self.root, {"README.md": "# Home\n\n[cross](wiki/guide.md#caf%C3%A8) [self](#%68omes)\n"})
+        problems, _ = self.build()
+        self.assertEqual(problems, [
+            "README.md: broken anchor wiki/guide.md#caf%C3%A8 (no #cafè in wiki/guide.md)",
+            "README.md: broken anchor #%68omes",
+        ])
+        self.assertEqual(self.strict()[0], 1)
+
+
 class NavTest(SiteCase):
     def test_unlisted_page_fails(self):
         tree(self.root, {"wiki/new.md": "# New\n"})
