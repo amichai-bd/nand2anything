@@ -1,7 +1,7 @@
 # nand2linux console Files workspace
 
 The Files workspace and transfer semantics are shared by TUI and attached
-CLI; the [mailbox service contract](../../src/nand2linux/hostbridge/FILES.md)
+CLI; the [mailbox service contract](../../src/nand2linux/hostbridge/HAS.md#mailbox-files-service)
 owns the shared-memory transport, backend selection, guarded ownership and
 checked close.
 
@@ -105,7 +105,7 @@ no-follow under the drop-box root with verified temporary publication;
 downloads install in the drop box only after receipt and collision decision.
 
 **Preflight.** Before any mailbox claim, a checked-shell preflight verifies the
-daemon's [readiness record](../../src/nand2linux/hostbridge/FILES.md), live
+daemon's [readiness record](../../src/nand2linux/hostbridge/HAS.md#readiness-before-mailbox-ownership), live
 process birth identity and the Inbox's real directory/root/0700 metadata
 (guest startup provisions a missing Inbox; the host never creates it). The host
 types `n2l-files-preflight;:`, calling the read-only
@@ -147,12 +147,12 @@ ACK stays 0; empty files go straight to verification; multi-file copies show the
 file index and reset measurements per file. Prestart estimates use samples of
 the same backend, port, baud and native transport. Per-request and per-phase
 timing with packet and exchange counts is logged as in the
-[transport contract](../../src/nand2linux/hostbridge/FILES.md#throughput-boundaries).
+[transport contract](../../src/nand2linux/hostbridge/HAS.md#throughput-boundaries).
 
 **Receipts.** Every Copy receipt (to FPGA, checked replace, already present, to
 host) records the host's `sha256` plus `check` `{"alg": "xxh32" | "sha256",
 "value": hex}` and `verified_by`: `guest-xxh32` for a
-[mailbox v4](../../src/nand2linux/hostbridge/FILES.md#version-4-xxhash32-digests)
+[mailbox v4](../../src/nand2linux/hostbridge/HAS.md#version-4-xxhash32-digests)
 session or an `n2l-hostd --check`, else `guest-sha256`. Consumers (Build Run,
 collision review, replace readback) compare `sha256`.
 

@@ -95,6 +95,6 @@ contract (the MAX 10 `fit_acceptance.json` and `n2l_fit_accept.py` were retired
 with the DE10-Lite). Command success is not timing closure.
 
 Product RTL sits in `src/nand2linux/rtl/{core,ls,other}/`
-([layout](../../src/nand2linux/rtl-layout.md)); recorded source and warning
+([layout](../../src/nand2linux/README.md#rtl-layout)); recorded source and warning
 manifests describe their original executions, and relocation does not
 revalidate a warning allowance.

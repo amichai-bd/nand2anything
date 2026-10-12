@@ -13,7 +13,7 @@ The product RTL is the single `n2l_` implementation
 under `src/nand2linux/rtl/{core,ls,other}/` (CPU, MMU/TLB, I/D caches,
 `n2l_mem_ctrl`/`n2l_sdram_ctrl`, boot ROM, UART, CLINT/PLIC, VGA, `n2l_soc`,
 board top `n2l_de2_115`), with board constraints under `src/nand2linux/fpga/`
-and software under `src/nand2linux/sw/`. The [layout map](../rtl-layout.md)
+and software under `src/nand2linux/sw/`. The [layout map](../README.md#rtl-layout)
 records the groups and exact source identities.
 
 **Board (owner decision):** nand2linux supports the Terasic
@@ -389,7 +389,7 @@ production DMA image implements this release and ROM path.
 
 ## Performance counters
 
-The [PMON contract](../pmon/HAS.md), [implementation](../pmon/MAS.md) and
+The [PMON contract](../pmon/HAS.md), [implementation](../pmon/HAS.md#implementation) and
 [verification plan](../pmon/DV.md) own standard programmable counter behavior.
 
 ## CPU pipeline and cache-array service

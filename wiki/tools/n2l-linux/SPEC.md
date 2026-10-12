@@ -51,7 +51,7 @@ and a separately pinned OpenSBI patch directory: the build verifies pristine
 source, copies it to `opensbi-patched`, applies the patches and records their
 hashes and effective source digest in `build.json` (exclusive outputs);
 firmware cache imports must match the patch identity.
-[PMU software](../../src/nand2linux/pmon/SOFTWARE.md) owns counting and guest
+[PMU software](../../src/nand2linux/pmon/HAS.md#linux-software) owns counting and guest
 qualification.
 
 ## Commands
@@ -304,7 +304,7 @@ digest, the proven source head and whether `load_profile` admits it.
 The [platform DV plan](../../src/nand2linux/platform/DV.md) owns the RTL gates
 and the asserted shell test. Product RTL is in
 `src/nand2linux/rtl/{core,ls,other}/`
-([layout](../../src/nand2linux/rtl-layout.md)); recorded manifests describe
+([layout](../../src/nand2linux/README.md#rtl-layout)); recorded manifests describe
 their original executions and relocation revalidates no warning allowance.
 
 ## Image qualification records

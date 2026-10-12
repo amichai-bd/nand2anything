@@ -1,22 +1,17 @@
 # n2l performance history (retroactive, frozen suite)
 
-One frozen workload suite was measured at the merge commit of every merged PR
-that changed what the n2l SoC executes, from the first DE2-115 Linux boot (#33)
-through #384 (the 25 rows below). Tracked by
-[#407](https://github.com/amichai-bd/nand2anything/issues/407), which supersedes
-the first pass of [#401](https://github.com/amichai-bd/nand2anything/issues/401).
-Machine-readable rows are in [`perf-history.json`](perf-history.json).
-
-Every row runs the **same** workload binaries and the **same** test harness.
-Only the RTL under test differs, so rows compare directly. The per-PR Fast-tier
-Linux boot-phase records in [`wiki/perf-history/`](../../perf-history/README.md)
-are linked here, not re-run (column "Boot IPC").
-
-Tables between `gen:` markers are generated from `perf-history.json`; an
+One frozen workload suite measured at the merge commit of every merged PR that
+changed what the n2l SoC executes, from the first DE2-115 Linux boot (#33)
+through #384 ([#407](https://github.com/amichai-bd/nand2anything/issues/407)).
+Every row runs the same workload binaries and harness; only the RTL differs, so
+rows compare directly. Per-PR Fast boot records in
+[`wiki/perf-history/`](../../perf-history/README.md) are linked, not re-run.
+Tables between `gen:` markers and the
 [interactive dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/)
-(GitHub Pages, `docs/n2l-perf/`) is generated from the same file. Its
-Performance (IPC) tab plots the workloads; its FPGA (DE2-115) tab
-(`#fpga`) plots the per-row fits in [FPGA (DE2-115)](#fpga-de2-115).
+(`docs/n2l-perf/`, IPC and `#fpga` tabs) are generated from
+[`perf-history.json`](perf-history.json).
+
+<!-- wiki-budget: generated per-PR data tables; the prose is under 1,000 words -->
 
 ## Summary
 
@@ -54,9 +49,7 @@ Deltas compare each row with the previous row that has a value.
 
 ## Core kernels (`n2l_cpu_profile`, ideal memory)
 
-Steady-state IPC per kernel = (instret(n=7) - instret(n=1)) / (cycles(n=7) - cycles(n=1)).
-This removes the fixed measurement overhead. The geomean is over these 13 kernels
-(the `empty` kernel has no loop body and is left out).
+Steady-state IPC per kernel removes fixed overhead ([method](#method)).
 
 <!-- gen:KERNELS -->
 | PR | alu_ind | alu_dep | load0 | load1 | load3 | taken | untaken | direct | indirect | multiply | divide | remain_op | alternating | geomean |
@@ -120,9 +113,9 @@ This removes the fixed measurement overhead. The geomean is over these 13 kernel
 | [#384](https://github.com/amichai-bd/nand2anything/pull/384) | 457567 | 0.5275 | 469897 | 468784 | 0.5173 | 18.75 | 53.33 | 26.66 |
 <!-- /gen:DONUT -->
 
-A "slice" is the frozen 768-point donut workload used by `n2l_donut_cpu`. It is
-not a full 80x30 frame, so slice FPS = clock / slice cycles is not the board's
-frame rate. The board's donut FPS is listed under the Fast records below.
+A "slice" is the frozen 768-point `n2l_donut_cpu` workload, not an 80x30
+frame: slice FPS = clock / slice cycles is not the board frame rate (board FPS
+is under the Fast records).
 
 ## Cached-SoC memory kernels (`n2l_store_miss_soc`)
 
@@ -208,46 +201,33 @@ frame rate. The board's donut FPS is listed under the Fast records below.
 | [#384](https://github.com/amichai-bd/nand2anything/pull/384) | [2026-10-08-pr0384.json](../../perf-history/n2l/records/2026-10-08-pr0384.json) | 0.5694 | 2.624 |
 <!-- /gen:FAST -->
 
-Records made with different calibration snapshots (for example #253 against
-#266) differ in the work they measure. Compare them only through each record's
-own delta.
+Records with different calibration snapshots (for example #253 and #266)
+measure different work; compare them only through each record's own delta.
 
 ### Qualified PLRU follow-up (2026-10-10)
 
-The [fresh-image baseline (#475 record)](../../perf-history/n2l/records/2026-10-10-pr0475.json)
-and [PLRU rewrite (#469 record)](../../perf-history/n2l/records/2026-10-10-pr0469.json)
-form a matched Fast Q/H comparison: weighted IPC is **0.530371942263511 on
-both sides**, a **0% change** (rounded to 0.5304 in the records). All 11
-windows passed, and all 11 paired raw counter files were byte-identical.
-The [independent review](https://github.com/amichai-bd/nand2anything/pull/469#issuecomment-6099160565)
-records the exact unrounded result and the native-fit evidence below.
-
-This establishes a new matched-image baseline. The historical **0.5694**
-Boot IPC for #384 used different image/calibration inputs and is not a
-direct before/after comparison with this result. The frozen workload suite
-was **not rerun** for #475 or #469; neither PR adds a row to the generated
-frozen-suite tables or dashboard.
-
-The existing native Quartus evidence, byte-bound to the unchanged fitted
-product/staging sources, removes **Warning 10027** with no new warning.
-Logic elements increase **67,507 to 67,613 (+106)**; system restricted Fmax
-changes **27.43 to 26.80 MHz**, still above the **25 MHz** target. All 87
-reported timing checks remain nonnegative. This reuses the reviewed native
-fit evidence; it does not claim a new fit invocation or a physical FPGA run.
+The [#475 fresh-image baseline](../../perf-history/n2l/records/2026-10-10-pr0475.json)
+and the [#469 PLRU rewrite](../../perf-history/n2l/records/2026-10-10-pr0469.json)
+form a matched Fast comparison: weighted IPC **0.530371942263511 on both sides**
+(0 %, rounded 0.5304); all 11 windows passed with byte-identical raw counters
+([review](https://github.com/amichai-bd/nand2anything/pull/469#issuecomment-6099160565)).
+It is a new matched-image baseline, not comparable with #384's 0.5694 (different
+image and calibration); the frozen suite was not rerun for either PR. Reused
+native Quartus evidence removes Warning 10027 with no new warning: LE 67,507 →
+67,613 (+106), restricted Fmax 27.43 → 26.80 MHz (above 25 MHz), all 87 timing
+checks nonnegative (no new fit or board run).
 
 ## FPGA (DE2-115)
 
-Each row's merge commit fitted fresh on the DE2-115 (EP4CE115F29C7) with that
-commit's own flow, QSF, SDC and seed, all with Quartus Prime Lite 25.1std.0
-Build 1129 ([#428](https://github.com/amichai-bd/nand2anything/issues/428)).
-These are not the per-PR record `quartus` sections, which their authors measured
-at PR heads. Slack is the worst over all clocks at each corner; a negative
-value fails timing. "Unconstrained" sums the setup column of Quartus's
-Unconstrained Paths Summary. Fmax is Quartus's unrestricted per-clock Fmax
-over same-clock register paths only: it ignores multicycle and cross-clock
-exceptions, so the 25 MHz system clock can show a lower Fmax while its slack
-is positive, and an almost empty domain such as `clk_50` reports a very high
-value. Slack is the sign-off figure.
+Each row's merge commit was fitted fresh on the EP4CE115F29C7 with its own flow,
+QSF, SDC and seed in Quartus Prime Lite 25.1std.0 Build 1129
+([#428](https://github.com/amichai-bd/nand2anything/issues/428)), unlike the
+per-PR record `quartus` sections measured at PR heads. Slack is the worst over
+all clocks per corner (negative fails) and is the sign-off figure.
+"Unconstrained" sums the setup column of the Unconstrained Paths Summary. Fmax
+is Quartus's unrestricted same-clock figure, ignoring multicycle and
+cross-clock exceptions, so the 25 MHz clock can show a lower Fmax with
+positive slack and a near-empty domain (`clk_50`) a very high one.
 
 <!-- gen:FPGA -->
 | PR | Fitted | LE | Registers | M9K | Memory bits | Mult 9-bit | PLLs | Setup Slow 85C | Slow 0C | Fast 0C | Hold (min) | Errors / warnings / critical | Unconstrained | Compile |
@@ -596,92 +576,33 @@ value. Slack is the sign-off figure.
 
 ## How to add a new commit
 
-After a PR that changes n2l RTL merges, from a fresh worktree of `main`
-(Verilator 5.052, pinned riscv64-unknown-elf 13.2.0 on `PATH`, and
-`CPU_BENCH_TOOL_PREFIX` set to a riscv32 libc toolchain prefix):
+After an n2l RTL PR merges, from a fresh `main` worktree (Verilator 5.052,
+pinned riscv64-unknown-elf 13.2.0 on `PATH`, `CPU_BENCH_TOOL_PREFIX` set to a
+riscv32 libc toolchain prefix):
 
 ```text
 python3 src/nand2linux/tools/n2l_perf_update.py add --pr <N> --category <C> [--category <C2>]
+python3 src/nand2linux/tools/n2l_perf_update.py fpga --pr <N>   # Quartus 25.1std on PATH or QUARTUS_BIN, pinned DTC
+python3 src/nand2linux/tools/n2l_perf_update.py rebuild         # after a hand edit of the JSON
 ```
 
-It measures the PR merge commit in a detached `worktrees/perf-<sha7>` with that
-commit's own targets (about 2 minutes), appends the row to `perf-history.json`,
-and regenerates these tables and `docs/n2l-perf/index.html`. Categories are
-`Branch/fetch`, `I-cache`, `D-cache`, `TLB/MMU`, `SDRAM/memory`, `Platform`,
-`Other`. Commit the three files in a small PR. After a hand edit of the JSON,
-`python3 src/nand2linux/tools/n2l_perf_update.py rebuild` regenerates only.
-The Pages copy loads plotly.js 4.1.1 from `cdn.plot.ly` with SRI;
-`... dashboard --standalone workdir/n2l-perf.html` writes an offline copy with
-plotly inlined (needs `pip install plotly==7.1.0`).
-
-To add the row's DE2-115 fit, with Quartus Prime Lite 25.1std on `PATH` (or
-`QUARTUS_BIN` set) and the pinned DTC:
-
-```text
-python3 src/nand2linux/tools/n2l_perf_update.py fpga --pr <N>
-```
-
-It fits the row's merge commit in a detached `worktrees/fpga-<sha7>`, stores
-the row's `fpga` section, regenerates the FPGA tables and the dashboard's FPGA
-tab, and removes the worktree. A failed fit is stored as `n/a` with the reason;
-a parser failure keeps the worktree for a re-parse. A result produced by a
-parallel run of the same commit is stored with `--result <fpga-<sha7>.json>`.
-The fit takes about 40 minutes on a 4-vCPU host.
+| Command | Behaviour |
+| --- | --- |
+| `add` | Measures the merge commit in a detached `worktrees/perf-<sha7>` with its own targets (about 2 minutes), appends to `perf-history.json`, regenerates these tables and `docs/n2l-perf/index.html`. Categories: `Branch/fetch`, `I-cache`, `D-cache`, `TLB/MMU`, `SDRAM/memory`, `Platform`, `Other`. Commit the three files in a small PR. |
+| `fpga` | Fits the merge commit in `worktrees/fpga-<sha7>` (about 40 minutes on 4 vCPUs), stores the row's `fpga` section, regenerates the FPGA tables and tab, removes the worktree. A failed fit is `n/a` with its reason; a parser failure keeps the worktree; `--result <fpga-<sha7>.json>` stores a parallel run's result. |
+| `rebuild` | Regenerates only. |
+| `dashboard --standalone workdir/n2l-perf.html` | Offline copy with plotly inlined (`pip install plotly==7.1.0`); Pages loads plotly.js 4.1.1 from `cdn.plot.ly` with SRI. |
 
 ## Method
 
-- **Frozen suite, historical core.** For each row, the merge commit is checked
-  out as a detached worktree (`worktrees/perf-<sha7>`), and the row records the
-  worktree HEAD. A DV-only overlay then copies every DV Python, C, assembly and
-  linker file (`src/nand2linux/dv/**`, `src/nand2doom/dv/**`) plus
-  `src/nand2linux/sw/demos/cpu_benchmark.c` from the pinned overlay commit
-  (`84eed81`, current `main` at the time) over the tree. RTL and the `.sv`/`.v`
-  fixtures stay those of the row, so the harness drives each revision's own
-  fixture through its public ports. A temporary registry reuses the row's own
-  RTL source lists: the `n2l_vipt_ipc` (or another `n2l_halt_fixture`) list for
-  the SoC workloads, and the tree's own list for `n2l_cpu_profile` and
-  `n2l_donut_cpu`.
-- **Workloads.** (a) `n2l_cpu_profile` / `cpu_benchmark.c` kernels on ideal
-  memory. (b) The frozen donut baseline renderer on ideal memory
-  (`n2l_donut_cpu`). (c) `n2l_donut_soc` (new, overlay-only): the same frozen
-  renderer compiled for SDRAM at `0x80000000` and rendered three times on the
-  cached SoC over the pin-level SDRAM model, with the frozen digest checked on
-  every pass. Pass 0 is cold and pass 2 is reported as warm. (d)
-  `n2l_store_miss_soc`: five fixed memory kernels on the cached SoC, using the
-  current main harness and its 16 KiB 4-way geometry parameters when the row's
-  SoC accepts them. Otherwise the row's default geometry is used, which was the
-  same 16 KiB 4-way before #266. (e) `n2l_vipt_ipc`, with retired counts added
-  by #401.
-- **Clocks.** Simulation is cycle-based. Times and FPS are given at the 25 MHz
-  DE2-115 SoC clock (#161 on) and at the 12.5 MHz clock the donut docs use.
-- **Toolchains.** riscv64-unknown-elf-gcc 13.2.0 (pinned) builds donut, VIPT
-  and store-miss. `cpu_benchmark.c` needs libc headers, so it is built with the
-  Buildroot riscv32 musl gcc 13.4.0 (`CPU_BENCH_TOOL_PREFIX`). Every row uses the
-  same binary from that compiler. Verilator 5.052, cocotb 2.1.0.
-- **Assumptions.** The merge commit, not the PR head, represents each PR.
-  Trees are excluded when they only add docs, tests or refactors (init, #4, #22,
-  #31, #47, #113, #146, #244, #255, #293). A cell is `n/a` when the row's
-  fixture or registry cannot run the current harness; the reason is listed
-  above. These rows replace the first-pass rows from #402 to #406. The batches
-  are merged by the author under owner authorization, without an independent
-  reviewer.
-
-- **FPGA fits.** Each row's merge commit is checked out as a detached
-  worktree and built with that commit's own documented DE2-115 flow and no
-  changes: `n2l_boot_build.py --output B` (with `--dtc` when the commit takes
-  it), `n2l_quartus.py --stage --boot B --board de2_115 --quartus-root Q` (the
-  flags the commit accepts; before #237 `--board` defaulted to the DE10-Lite),
-  then `quartus_sh --flow compile n2l_de2_115` in the staged project. The QSF,
-  SDC and fitter seed are the commit's own. Quartus Prime Lite 25.1std.0 Build
-  1129 on native Linux. A `quartus_sta` query then takes the worst setup path to
-  each clock at Slow 1200mV 85C. Utilization comes from the fit summary (M9K
-  from the fit report; registers as a share of the LEs, one register each),
-  slack, TNS and Fmax per clock and corner from the timing report, and errors,
-  warnings and critical warnings from the compile log. Compile time and host
-  are recorded per row, because they depend on the machine. Every row so far
-  was fitted on a 4-vCPU x86_64 Linux cloud host (`health.host` in the JSON
-  records it). A compile over the timeout is killed with its whole process
-  group and stored as `n/a`; a parser or query failure keeps the worktree.
+| Aspect | Rule |
+| --- | --- |
+| Frozen suite | Each merge commit is a detached `worktrees/perf-<sha7>` (row records its HEAD). A DV-only overlay copies every DV Python, C, assembly and linker file (`src/nand2linux/dv/**`, `src/nand2doom/dv/**`) and `src/nand2linux/sw/demos/cpu_benchmark.c` from pinned `84eed81`; RTL and `.sv`/`.v` fixtures stay the row's own. A temporary registry reuses the row's source lists (`n2l_vipt_ipc` or another `n2l_halt_fixture` list for SoC workloads; the tree's own for `n2l_cpu_profile` and `n2l_donut_cpu`). |
+| Workloads | (a) `n2l_cpu_profile` kernels on ideal memory; (b) frozen donut on ideal memory (`n2l_donut_cpu`); (c) `n2l_donut_soc` (overlay-only): the same renderer at `0x80000000` on the cached SoC over the pin-level SDRAM model three times with the digest checked, pass 0 cold, pass 2 warm; (d) `n2l_store_miss_soc`: five kernels with 16 KiB 4-way geometry where accepted, else the row default (the same before #266); (e) `n2l_vipt_ipc` with retired counts (#401). Core-kernel IPC = (instret(n=7) - instret(n=1)) / (cycles(n=7) - cycles(n=1)); geomean over 13 kernels (`empty` excluded). |
+| Clocks | Cycle-based; times at the 25 MHz SoC clock (#161 on) and the 12.5 MHz clock of the donut docs. |
+| Toolchains | riscv64-unknown-elf-gcc 13.2.0 for donut, VIPT, store-miss; Buildroot riscv32 musl gcc 13.4.0 for `cpu_benchmark.c` (one binary for every row); Verilator 5.052, cocotb 2.1.0. |
+| Rows | The merge commit represents each PR. Docs/test/refactor-only trees are excluded (init, #4, #22, #31, #47, #113, #146, #244, #255, #293). A cell is `n/a` when the row cannot run the harness (reason above). Rows replace the #402–#406 first pass; batches were merged by the author under owner authorization without independent review. |
+| FPGA fits | Each commit's own flow unchanged: `n2l_boot_build.py --output B` (`--dtc` when accepted), `n2l_quartus.py --stage --boot B --board de2_115 --quartus-root Q` (before #237 `--board` defaulted to the DE10-Lite), `quartus_sh --flow compile n2l_de2_115`, then `quartus_sta` for the worst setup path per clock at Slow 1200mV 85C. Utilization from the fit summary (M9K from the fit report; registers as a share of LEs), slack, TNS and Fmax from the timing report, message counts from the log. Compile time and host are per row (all so far a 4-vCPU x86_64 cloud host, `health.host`). A timed-out compile is killed with its process group and stored `n/a`; a parser or query failure keeps the worktree. |
 
 ## Reproduce
 

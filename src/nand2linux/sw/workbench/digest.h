@@ -1,4 +1,4 @@
-/* Mailbox Files integrity digests (hostbridge/FILES.md "Version 4"): SHA-256
+/* Mailbox Files integrity digests (hostbridge/HAS.md "Version 4: xxHash32 digests"): SHA-256
  * for v2/v3 sessions, xxHash32 with seed 0 for v4. Both occupy one 32-byte
  * field; an xxHash32 value is little endian in bytes 0..3 and bytes 4..31 are
  * zero. They detect accidental corruption only, never authenticate. */

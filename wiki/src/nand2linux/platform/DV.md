@@ -3406,7 +3406,7 @@ to the product's 500 kbaud only at its specified 12.5 MHz board clock.
 
 ## Performance counters
 
-The [PMON contract](../pmon/HAS.md), [implementation](../pmon/MAS.md) and
+The [PMON contract](../pmon/HAS.md), [implementation](../pmon/HAS.md#implementation) and
 [verification plan](../pmon/DV.md) own standard programmable counter behavior.
 
 ## Six-stage and selected-line array verification
