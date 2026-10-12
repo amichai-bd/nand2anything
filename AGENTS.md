@@ -2,10 +2,13 @@
 
 ## Mission
 
-Demonstrate AI-driven design, implementation, verification, debugging and
-bring-up of increasingly complex computer systems on real FPGA hardware.
-The owner sets product direction; agents execute independently reviewed
-engineering. The five destinations (`n2t`, `n2m`, `n2d`, `n2l`, `n2f`) and
+Build and improve a repeatable AI-driven engineering factory that turns
+human-defined computer-system intent into reviewed implementations and
+verified results on real FPGA hardware. The factory (agent orchestration,
+architecture practices, RTL/DV/software workflows, regressions, CI and board
+bring-up) is the reusable product; increasingly complex computer systems are
+its evidence-bearing demonstrations. The owner sets product direction and
+acceptance intent; agents execute independently reviewed engineering. The five destinations (`n2t`, `n2m`, `n2d`, `n2l`, `n2f`) and
 their implemented checkpoints are owned by [project architecture](wiki/project/architecture.md).
 Milestones must advance, not silently redefine, those destinations. Preserve
 owner/upstream authorship and distinguish target, simulation, synthesis and
