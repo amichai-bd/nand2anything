@@ -176,7 +176,7 @@ checked before any file is hashed.
 
 ## Backend and authority
 
-The [mailbox service contract](../../src/nand2linux/hostbridge/FILES.md) owns
+The [mailbox service contract](../../src/nand2linux/hostbridge/HAS.md#mailbox-files-service) owns
 the shared-memory request/response transport, explicit backend selection,
 guarded ownership and checked close. The same workspace operations use either
 mailbox or explicitly selected legacy relay. A missing mailbox capability is
@@ -185,7 +185,7 @@ mode pauses VGA while Files owns the bridge and retains the ordinary Linux
 shell; running a copied program remains a separate confirmed keyboard action.
 
 Before any mailbox bridge claim, a bounded checked-shell preflight verifies
-the daemon's [readiness record](../../src/nand2linux/hostbridge/FILES.md), live
+the daemon's [readiness record](../../src/nand2linux/hostbridge/HAS.md#readiness-before-mailbox-ownership), live
 process birth identity and the current Inbox's real directory/root0700 metadata.
 Guest startup provisions a missing Inbox; host preflight never creates it.
 The host types `n2l-files-preflight;:`, calling the image's read-only
@@ -227,7 +227,7 @@ together after its checked replies. A failed burst adds no progress and no
 retry; telemetry changes no wire message or authority. Per-request and
 per-phase mailbox timing, with bridge packet and native exchange counts, is in
 the session event log as specified by the
-[transport contract](../../src/nand2linux/hostbridge/FILES.md#throughput-boundaries).
+[transport contract](../../src/nand2linux/hostbridge/HAS.md#throughput-boundaries).
 
 Staged bytes, whole-request sent bytes and guest file-service acknowledged bytes
 remain separate in structured progress. The visible Sending label calls accepted
@@ -272,7 +272,7 @@ A legacy relay Files interval compiles the relay from this source tree, verifies
 its artifact and activates that exact build before offering Inbox Copy. It does
 not reuse an unverified older relay. A mailbox interval instead requires the
 qualified Linux image, versioned HELLO and matched OPEN/READY described in
-[the transport contract](../../src/nand2linux/hostbridge/FILES.md); it does not
+[the transport contract](../../src/nand2linux/hostbridge/HAS.md#mailbox-files-service); it does not
 compile or activate a relay. Both use the same host upload route, offering only the
 fixed Inbox and internal staging area, creates parent directories through the
 no-follow worker, and
@@ -290,7 +290,7 @@ equal:
 
 - `check`: `{"alg": "xxh32" | "sha256", "value": hex}`;
 - `verified_by`: `guest-xxh32` for a
-  [mailbox v4](../../src/nand2linux/hostbridge/FILES.md#version-4-xxhash32-digests)
+  [mailbox v4](../../src/nand2linux/hostbridge/HAS.md#version-4-xxhash32-digests)
   session or an `n2l-hostd --check` present check, and `guest-sha256`
   otherwise.
 
