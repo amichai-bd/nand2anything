@@ -1,7 +1,7 @@
 """n2t_quartus staging, planning, report review and action records without Quartus.
 
 Vendor tools are replaced by a fake `run`; the review parser is checked on
-report tables in the Quartus format (wiki/src/nand2tetris/fpga/DE2-115.md).
+report tables in the Quartus format (wiki/src/nand2tetris/system/HAS.md).
 """
 import contextlib
 import io

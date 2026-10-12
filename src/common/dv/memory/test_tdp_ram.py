@@ -1,6 +1,6 @@
 """Contract test for the common same-clock true-dual-port RAM.
 
-The oracle is the SHARED_CONTRACTS cycle contract, not either backend: every
+The oracle is the common memory HAS cycle contract, not either backend: every
 rising edge each port captures the pre-edge word at its own address, then the
 enabled writes of both ports land, so a same-edge collision on one port
 (same-port) or across the two ports (mixed-port) returns the complete old

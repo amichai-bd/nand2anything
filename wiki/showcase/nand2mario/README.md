@@ -45,7 +45,7 @@ Entries are ordered by recorded duration on a compressed timeline.
 `project-stats.svg` counts code and tests at commit `6749097` by the
 [counting rules](../../tools/showcase/SPEC.md#counting-rules). Hardware size is
 the same diagram profile; the FPGA fit is the DE10-Lite
-[fitted results](../../src/nand2mario/fpga/MAS.md#fitted-results) recorded at
+[fitted results](../../src/nand2mario/fpga/HAS.md#fitted-results) recorded at
 source `2c669dc` ([#529](https://github.com/amichai-bd/nand2anything/pull/529)).
 No fit was run for this panel.
 

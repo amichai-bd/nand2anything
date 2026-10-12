@@ -5,7 +5,7 @@
 ## Strategy
 
 The [platform MAS](platform/MAS.md) owns pipeline and cache timing and the
-[common RAM contract](../common/memory/SHARED_CONTRACTS.md) owns memory
+[common RAM contract](../common/memory/HAS.md) owns memory
 latency and collisions. These targets separate the ideal-memory core, the real
 cache composition and the full platform; none establishes physical timing, RAM
 packing, power or Linux performance. Independent oracles (architectural

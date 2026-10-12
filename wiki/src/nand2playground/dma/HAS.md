@@ -1,30 +1,94 @@
 # UART–SDRAM DMA playground
 
-This is an experimental, CPU-free throughput testbed. The first baseline reuses the nand2linux UART PHY and adapts a copy of its SDRAM command engine at 12.5 MHz so its 16-byte line behavior can be compared with Linux. No nand2linux source or live UART profile changes. Divergent controllers may be evaluated later against the same line contract. The baseline source and MIT provenance are recorded in [MAS](MAS.md).
+A CPU-free throughput testbed: [`n2p_dma`](../../../../src/nand2playground/rtl/dma/n2p_dma.sv)
+moves UART frames into SDRAM lines and back. It reuses the nand2linux
+[UART PHY](../../../../src/nand2linux/rtl/other/n2l_uart_phy.sv) unchanged and an
+owner-authored local adaptation of the nand2linux SDRAM engine
+([`n2p_sdram_ctrl`](../../../../src/nand2playground/rtl/sdram/n2p_sdram_ctrl.sv),
+pin-level [`n2p_sdram_model`](../../../../src/nand2playground/dv/dma/n2p_sdram_model.sv)),
+keeping the 16-byte, eight-beat line contract without changing nand2linux.
+**12.5 MHz** is an explicit comparison profile matching nand2linux.
 
 ## Memory boundary
 
-One request transfers one 16-byte line: valid/ready, read or write, 26-bit SDRAM byte offset aligned to 16, 128-bit data and 16-bit byte-write mask. A read returns valid plus 128-bit data. The baseline controller converts a line into an eight-beat 16-bit SDRAM burst and retains its initialization and refresh rules. The first protocol accepts only whole lines and a bounded 64 MiB device offset.
+One request moves one 16-byte line: valid/ready, read or write, 26-bit SDRAM
+byte offset aligned to 16 (64 MiB bound), 128-bit data and 16-bit byte-write
+mask; a read returns valid plus 128-bit data. The controller issues one
+eight-beat 16-bit burst and keeps Linux's conservative 5,000-cycle
+initialization and refresh rules. The fixture requests refresh every 62 clocks
+with a 97-clock deadline (the Linux board's 35-clock margin).
+
+| Profile | Read capture | Model phase |
+| --- | --- | --- |
+| Baseline compatibility fixture | 2 | matching delay |
+| Fitted board top and end-to-end board-phase simulation | 1 | board read phase |
+
+An independent board-pin device test distinguishes capture 1 from wrong
+capture 2. Model checks do not establish physical SDRAM timing.
 
 ## UART protocol, version 1
 
-UART is 8N1. The 12.5 MHz simulation profiles use fixed bit-clock divisors 25 (500000 baud), 13 (about 961538 baud), and 6 (about 2083333 baud), selected at elaboration, not negotiated on the wire. Divisor 6 is the new experiment target, not a qualified board rate. All multibyte fields are little-endian.
+8N1, little-endian. Fixed elaboration-time bit divisors at 12.5 MHz: 25
+(500000 baud), 13 (about 961538), 6 (about 2083333, the experiment target, not
+a qualified board rate).
 
-- After SDRAM initialization the device sends `C count:u8`, granting one credit per 256-byte receive slot. The compatibility fixture has two slots and sends `C 02`; the bandwidth board has 32 slots and sends `C 20`. Credits are returned only after the reserved frame has committed or been rejected and its reply has been transmitted. The host may send up to the announced count without waiting for replies.
-- `W seq:u8 offset:u32 data[256] crc32:u32` writes one 256-byte, 16-line frame. The CRC covers `seq || offset || data`. Offset must be 256-byte aligned and inside 64 MiB. Each credit reserves one full receive buffer until verification and SDRAM commit. The host may send up to the announced credit count without awaiting replies. Sequence values must increase modulo 256; duplicates or gaps are errors.
-- Once every line reaches the SDRAM command engine and the engine returns idle, the device sends `A seq 01`, returning one credit. A bad CRC or address sends `N seq 01` and returns the credit without committing that frame. The host must stop on `N`; there is no automatic retry or rollback of earlier frames.
-- `R seq:u8 offset:u32 count:u16 crc32:u32` requests a previously written, 16-byte-aligned range of 16..65520 bytes, a multiple of 16. Request CRC covers `seq || offset || count`. Reads are admitted only after outstanding write frames commit. Response is `D seq count:u16 data[count] crc32:u32`; CRC covers `seq || count || data`. A long response streams continuously; the host must bound its receive time and check every byte and the terminal CRC32.
-- `V seq:u8 offset:u32 count:u32 expected_crc128[16] crc32:u32` starts a stored-SDRAM scan after outstanding writes and replies drain. Its CRC32 covers every request byte after the opcode. Offset and count are 16-byte aligned, count is at least 16, and the range must remain inside 64 MiB. The engine reads every 16-byte line from SDRAM and computes CRC128-N2P in increasing byte-address order. Response is `v seq status:u8 epoch:u32 actual_crc128[16] crc32:u32`, with response CRC32 over bytes after the opcode. Status 1 means actual equals expected, 0 means mismatch. The epoch is the count of completed 256-byte write frames since reset; the host must reject an earlier result after any later write or reset. The `verified` output represents only the most recent checked range, not an entire multi-segment image manifest. A write, new `V`, fault, or reset clears it. No boot release is implemented.
-- The host never sends a write frame without credit. A UART framing error, frame sent without credit, invalid command or sequence, or unserviceable read request raises a sticky protocol fault and stops accepting new frames until reset. Previously accepted frames may finish committing. All commands have bounded lengths; no CPU boot or `G` command exists.
+| Message | Format | Rules |
+| --- | --- | --- |
+| Credit | `C count:u8` after SDRAM init | One credit per 256-byte receive slot: compatibility fixture `C 02` (two slots), bandwidth board `C 20` (32 slots). Returned only after the frame commits or is rejected and its reply is sent. |
+| Write | `W seq:u8 offset:u32 data[256] crc32:u32` | CRC over `seq \|\| offset \|\| data`; offset 256-aligned within 64 MiB; one credit reserves a full slot; `seq` increases modulo 256, duplicates or gaps are errors. |
+| Write reply | `A seq 01` / `N seq 01` | `A` once all 16 lines reached the engine and it is idle; `N` for bad CRC or address, nothing committed. Both return one credit. The host stops on `N`; no retry or rollback. |
+| Read | `R seq:u8 offset:u32 count:u16 crc32:u32` | CRC over `seq \|\| offset \|\| count`; 16-aligned, 16..65520 bytes, multiple of 16, previously written; admitted after outstanding writes commit. |
+| Read reply | `D seq count:u16 data[count] crc32:u32` | CRC over `seq \|\| count \|\| data`; streams continuously; the host bounds receive time and checks every byte. |
+| Verify | `V seq:u8 offset:u32 count:u32 expected_crc128[16] crc32:u32` | CRC32 over all bytes after the opcode; 16-aligned, count ≥ 16, within 64 MiB; starts after writes and replies drain. |
+| Verify reply | `v seq status:u8 epoch:u32 actual_crc128[16] crc32:u32` | Status 1 match, 0 mismatch; epoch is completed write frames since reset. |
 
-The RX frame buffers are independent of the SDRAM engine. The host may fill later slots while earlier slots commit. Frame allocation, commit, and acknowledgment proceed in sequence order modulo 256. A frame is committed only after its CRC passes, so a failed frame cannot partially mutate SDRAM. Output is paced by the UART character time; a transmit FIFO cannot silently drop a reply. `V` is exclusive with writes and byte readout; its SDRAM reads therefore add post-load latency without slowing the normal upload.
+A framing error, uncredited frame, invalid command or sequence, or
+unserviceable read sets a sticky fault (no new frames until reset). Commands
+have bounded lengths; there is no boot or `G` command. Frames are allocated,
+committed and acknowledged in sequence order and commit only after their CRC
+passes. Replies are paced, never dropped. `V` excludes writes and readout.
 
-## Measurement and limits
+## Architecture
 
-Expose committed frame counts, line-write/read counts, UART framing errors, protocol fault, and SDRAM wait cycles in the simulation fixture. The host records payload and wire bytes, elapsed simulated cycles, and exact byte comparisons. At 8N1 the UART raw-payload ceiling is baud/10; packet overhead lowers useful payload rate. Simulation results do not assert Quartus fit or board behavior.
+- **Receive:** slot count is a power-of-two parameter (2 x 256 B fixture,
+  32 x 256 B = 8 KiB board) in one simple dual-port RAM (receive write, commit
+  read). A credit reserves a slot before the `W` header; allocation, commit and
+  reply advance on independent ring pointers. The parser checks sequence and CRC32.
+- **State:** receive, commit and transmit phases and slot-independent state are
+  one packed `n2p_dma_pkg::dma_state_t` register; per-slot pointers and the
+  free, pending, reply, sequence and address vectors are separate registers
+  sized by `SLOT_COUNT`; only the free vector resets (to all ones).
+- **Commit:** reads one byte per two clocks, assembles 128-bit lines, offers
+  them on valid/ready and waits for engine idle before the next; after sixteen
+  lines raises `A seq 01` and frees the slot. Later slots keep filling.
+- **Readout:** one `R` after all slots free streams up to 65,520 SDRAM bytes,
+  CRC computed over the returned bytes. Unlike nand2linux's cache-visible `R`,
+  the [roadmap](../../nand2linux/perf/decisions.md#directions) cannot equate them
+  without a coherence design.
+- **Verify:** one byte per clock into the CRC128 accumulator, compared in
+  hardware.
+- **Counters:** frames, line writes and reads, SDRAM waits, framing errors,
+  fault; benchmarks report cycles for 2,048 bytes each way.
+
+The DE10-Lite fit wrapper `n2p_dma_de10_lite` adapts the nand2linux PLL (12.5
+MHz logic, 180-degree SDRAM clock on non-dedicated routing) and reuses the
+reset synchronizer, UART PHY and SDRAM pins with `READ_CAPTURE=1`. Physical
+qualification must still verify baud, 3.3 V wiring, repeated
+write/digest/read and reset recovery.
 
 ## Stored-image verification and recovery policy
 
-CRC128-N2P uses polynomial `x^128+x^7+x^2+x+1`, initial value zero, non-reflected input/output, and no final xor. Bytes of the 128-bit result travel least significant byte first. It is an accidental-error detector with collision risk, not authentication or exact byte equality. It reads **stored SDRAM**, never only incoming UART data. Exact SDRAM readout remains the diagnostic reference.
+CRC128-N2P: polynomial `x^128+x^7+x^2+x+1`, initial zero, non-reflected, no
+final xor, result bytes least significant first. It detects accidental errors
+(collisions possible), not authentication or equality, and reads **stored
+SDRAM**, never only UART data; exact readout stays the diagnostic reference.
+The `verified` output covers only the most recent range and clears on a write,
+new `V`, fault or reset; the host rejects a result older than a later write or
+reset by epoch.
 
-For a full image, the host would write every declared segment (including zero fill), then request a final `V` for each segment. Results must share one unchanged epoch. On mismatch, the host can request 4 KiB `V` ranges, rewrite failed ranges, and repeat the final segment scans. The host must query status after an uncertain reply, rather than blindly replaying a write. The present prototype has neither a hardware manifest register nor a boot gate; multi-segment verified state and CPU-cache ownership are separate integration work.
+For a full image the host writes every segment (including zero fill), then
+issues a final `V` per segment; all must share one unchanged epoch. On mismatch
+it narrows with 4 KiB `V` ranges, rewrites failed ranges and repeats the final
+scans. After an uncertain reply it queries status rather than replaying a
+write. There is no manifest register, boot gate or CPU-cache ownership; those
+are separate integration work.

@@ -16,7 +16,7 @@
   },
   "replay": {"revision": "6749097", "host": "cloud agent container", "jobs": 2},
   "fits": [
-    {"kind": "markdown", "source": "wiki/src/nand2tetris/fpga/DE2-115.md", "section": "Synthesis results",
+    {"kind": "markdown", "source": "wiki/src/nand2tetris/system/HAS.md", "section": "Synthesis results",
      "board": "DE2-115", "device": "EP4CE115F29C7", "recorded": "#227 · 2026-10-06",
      "le": "1,546", "le_total": "114,480", "registers": "800", "m9k": "112", "m9k_total": "432", "setup_slack_ns": "14.97"}
   ]

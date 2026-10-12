@@ -19,19 +19,15 @@ system clock is 25 MHz.
 
 - `rtl/` and `dv/clock_reset/`: reset synchronization, stable scalar CDC, and the bounded
   assertion/register macro vocabulary. See the canonical
-  [architecture](../../wiki/src/common/clock_reset/HAS.md),
-  [microarchitecture](../../wiki/src/common/clock_reset/MAS.md), and
+  [architecture](../../wiki/src/common/clock_reset/HAS.md) and
   [verification plan](../../wiki/src/common/clock_reset/DV.md).
 - `rtl/` and `dv/memory/`: portable one-clock synchronous inferred RAM. See the canonical
-  [architecture](../../wiki/src/common/memory/HAS.md),
-  [microarchitecture](../../wiki/src/common/memory/MAS.md), and
+  [architecture](../../wiki/src/common/memory/HAS.md) and
   [verification plan](../../wiki/src/common/memory/DV.md).
 - `rtl/` and `dv/uart/`: 8-N-1 byte transmitter and synchronized receiver PHY. See the
-  canonical [architecture](../../wiki/src/common/uart/HAS.md),
-  [microarchitecture](../../wiki/src/common/uart/MAS.md), and
+  canonical [architecture](../../wiki/src/common/uart/HAS.md) and
   [verification plan](../../wiki/src/common/uart/DV.md).
 - `rtl/` and `dv/vga/`: parameterized raster coordinates, blanking, sync, and line/frame
   boundary events. See the canonical
-  [architecture](../../wiki/src/common/vga/HAS.md),
-  [microarchitecture](../../wiki/src/common/vga/MAS.md), and
+  [architecture](../../wiki/src/common/vga/HAS.md) and
   [verification plan](../../wiki/src/common/vga/DV.md).

@@ -135,8 +135,7 @@ These are source recipes, not built-image or physical keyboard evidence.
 ## JTAG keyboard wire contract
 
 The wire, status, replay and clocking contract is owned by the common
-[`n2a_jtag_keyboard` HAS](../../common/jtag/HAS.md) and
-[MAS](../../common/jtag/MAS.md). nand2linux binding:
+[`n2a_jtag_keyboard` HAS](../../common/jtag/HAS.md). nand2linux binding:
 
 - `n2l_soc` instantiates it as `u_jtag_keyboard` on `rst_func_i` beside
   `n2l_ps2`; `n2l_de2_115` binds the board-only `n2a_jtag_virtual`; Verilator

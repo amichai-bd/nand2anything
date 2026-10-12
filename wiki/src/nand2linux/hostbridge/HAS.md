@@ -210,7 +210,7 @@ RAM at `n2l_hostwin` (`0x2001_0000`) and the mailbox. It follows the VGA RAM
 device contract: window-local word index, positioned byte lanes, one Q104H
 answer for the core held while `ready_Q103H` is low, a host word the next
 cycle. Four 8-bit planes each use a common
-[`n2a_tdp_ram`](../../common/memory/SHARED_CONTRACTS.md#true-dual-port-same-clock-ram)
+[`n2a_tdp_ram`](../../common/memory/HAS.md#true-dual-port-same-clock-ram)
 (port A host, port B core). A same-word write from both sides in one cycle has
 no defined winner; software prevents it (legacy drop has one writer; Files
 alternates ownership). As a device window it is never cached: writes are

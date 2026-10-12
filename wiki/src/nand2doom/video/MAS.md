@@ -13,7 +13,7 @@ zero and writes nothing. Requests are word aligned, as both the core's data
 port and the debug line bridge issue them; an assertion checks it.
 
 Each lane is physically replicated into two identical RAMs through the
-[common memory contracts](../../common/memory/SHARED_CONTRACTS.md): the
+[common memory contracts](../../common/memory/HAS.md): the
 software copy `g_framebuffer[k].u_cpu_ram` is a single-port `n2a_sync_ram`
 (its read address is the write address) and the scan copy
 `g_framebuffer[k].u_scan_ram` is a simple-dual-port `n2a_sdp_ram`, both
@@ -55,7 +55,7 @@ Two `256 x 12` RGB444 palette banks live in two block RAMs addressed by
 `{bank, index}`: `u_palette_low` (512x8, bits 7:0, written under strobe 0)
 and `u_palette_high` (512x4, bits 11:8, written under strobe 1), each a
 same-clock true-dual-port `n2a_tdp_ram` from the
-[common memory contracts](../../common/memory/SHARED_CONTRACTS.md). Port A
+[common memory contracts](../../common/memory/HAS.md). Port A
 is the software port: it reads, and writes when enabled, entry
 `{~active_bank, index}` on every clock, so software reads and writes only the
 bank opposite `active_palette_bank_o`. Port B never writes and reads the

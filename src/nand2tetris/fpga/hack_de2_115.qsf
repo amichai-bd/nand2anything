@@ -1,5 +1,5 @@
 # Quartus settings for the nand2tetris DE2-115 board project
-# (wiki/src/nand2tetris/fpga/DE2-115.md). Staged and compiled unchanged by
+# (wiki/src/nand2tetris/system/HAS.md). Staged and compiled unchanged by
 # src/nand2tetris/tools/n2t_quartus.py; generated output stays under workdir/.
 # Every pin and I/O-standard line below is copied verbatim from the reviewed
 # src/nand2linux/fpga/n2l_de2_115.qsf (checked by
@@ -39,7 +39,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_jtag_
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_jtag_virtual.sv
 
 # Cyclone IV E for the common Intel memory backends, which default to the
-# DE10-Lite's MAX 10 (wiki/src/common/memory/SHARED_CONTRACTS.md): the board
+# DE10-Lite's MAX 10 (wiki/src/common/memory/HAS.md): the board
 # wrapper selects the family per memory instance; simulation is unaffected.
 set_parameter -name INTEL_DEVICE_FAMILY "Cyclone IV E" -to "hack_computer:u_hack_computer|n2a_rom:u_rom"
 set_parameter -name INTEL_DEVICE_FAMILY "Cyclone IV E" -to "hack_computer:u_hack_computer|n2a_sync_ram:u_ram"

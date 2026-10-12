@@ -1,6 +1,6 @@
 """Contract test for the common held-read RAM composition.
 
-The oracle is the SHARED_CONTRACTS enabled-read-with-hold contract, not the
+The oracle is the common memory HAS enabled-read-with-hold contract, not the
 wrapper structure: at edge N with read_enable high the output after edge N
 is the pre-edge word at address(N) (one-edge latency, read-first against a
 same-edge write); with read_enable low the output after edge N equals the

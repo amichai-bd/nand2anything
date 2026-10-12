@@ -1,4 +1,4 @@
-// nand2tetris DE2-115 PLL (wiki/src/nand2tetris/fpga/DE2-115.md)
+// nand2tetris DE2-115 PLL (wiki/src/nand2tetris/system/HAS.md)
 //----------------------------------------------------------
 // One Cyclone IV E altpll from the 50 MHz CLOCK_50 oscillator:
 //   c0  25 MHz, 0 degrees     the system clock of hack_computer (CPU, memories,

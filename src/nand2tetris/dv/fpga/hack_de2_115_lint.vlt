@@ -1,5 +1,5 @@
 `verilator_config
-// Board-top lint waivers (wiki/src/nand2tetris/fpga/DE2-115.md#lint).
+// Board-top lint waivers (wiki/src/nand2tetris/system/HAS.md#lint).
 // The altpll port stub keeps the vendor module name in a stub-named file.
 lint_off -rule DECLFILENAME -file "*src/nand2tetris/dv/fpga/altpll_lint_stub.sv" -match "*'altpll'*"
 // The common sld_virtual_jtag port stub likewise keeps the vendor module name.
