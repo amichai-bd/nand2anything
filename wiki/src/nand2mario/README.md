@@ -2,10 +2,9 @@
 
 nand2mario is the 25 MHz Game Boy (LR35902) path: original Game Boy games
 on our FPGA with SDRAM, game switching, UART and VGA; not RISC-V, no caches
-or OS; local tools serve verification programs. The
-[project architecture](../../project/architecture.md) separates target from
-delivered checkpoints; simulation does not establish physical gameplay
-([showcase](../../showcase/README.md#replacement-ownership)). The
+or OS; local tools serve verification programs. Delivered checkpoints and
+board evidence are in the [project architecture](../../project/architecture.md)
+and the [nand2mario showcase](../../showcase/nand2mario/README.md). The
 [source lineage](source-lineage.md) owns reference evidence and reuse.
 
 Each block has a design page (`HAS.md`) and a verification page (`DV.md`):
