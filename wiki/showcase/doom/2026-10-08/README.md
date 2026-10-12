@@ -70,6 +70,8 @@ views are distinct. Only Freedoom scene/HUD pixels appear; no readable private
 material or identifiable person appears. The HUD face is artwork. No cropping,
 interpolation, recoloring or generated pixels were applied. Readback establishes
 framebuffer contents, not physical VGA electrical/sync behavior or measured FPS.
+Capture pauses execution. The samples are hardware memory readback, not a
+photograph, an electrical VGA capture or measured real-time FPS.
 
 ## Reproducing qualified build and acquisition
 
