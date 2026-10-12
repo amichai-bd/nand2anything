@@ -252,7 +252,7 @@ min -2.0 ns (ADV7123 setup 0.2, hold 1.5, skew 0.5). The frame RAMs get
 **Gates.** A fresh fit must pass the [report gate](#timing-and-report-gate)
 plus an inverted 40 ns `vga_dac_clock` with nonnegative DAC setup/hold at
 every corner (both forwarded clocks are expected `check_timing` entries);
-the [SOF identity package](../../../tools/n2m-board/SPEC.md#board-selection-and-image-identity)
+the [SOF identity package](../../../tools/n2m-board/SPEC.md#board-selection)
 is validated before programming. `reviewed_warnings` keep 10036, 13024,
 12241 and 292013 from the DE10 table and replace the board ones:
 

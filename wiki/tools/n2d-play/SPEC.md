@@ -1,11 +1,22 @@
-# nand2doom play specification
+# nand2doom play
 
-## Command surface
+One command for the owner to play Doom on the DE2-115: check the board,
+program a DE2-115 image, stream-load Doom over the 3 Mbaud UART, start it, and
+open real-time controls over UART or the USB-Blaster JTAG keyboard. A reload
+after a software change takes seconds, not the full 29 MB. One explicit
+invocation authorizes programming, loading and playing the board it names; it
+never discovers ports, refuses busy devices and kills nothing. It reuses the
+[UART client](../n2d-uart/SPEC.md), [local controls](../n2d-control/SPEC.md)
+and [JTAG library](../jtag/SPEC.md). Physical acceptance is one invocation from
+programming to Doom on VGA with webcam evidence of the player turning and
+moving under held keys over JTAG and over UART, plus the measured load time;
+only the operator holding the board runs it.
+
+## Command line
 
 [`n2d_play.py`](../../../src/nand2doom/tools/n2d_play.py) (launcher
-`bin/n2d_play`) runs with Python 3.10+ from the checkout. Live use needs
-pyserial, `jtagconfig` and `quartus_pgm` (from `--quartus-bin` or `PATH`), and
-for JTAG controls `quartus_stp`.
+`bin/n2d_play`), Python 3.10+; live use needs pyserial, `jtagconfig` and
+`quartus_pgm` (`--quartus-bin` or `PATH`), and `quartus_stp` for JTAG controls.
 
 ```text
 python3 src/nand2doom/tools/n2d_play.py --port PORT --plan
@@ -17,118 +28,103 @@ python3 src/nand2doom/tools/n2d_play.py --port PORT --skip-load --controls termi
 
 | Option | Meaning |
 | --- | --- |
-| `--port` | UART port; default `$N2D_UART_PORT`. Required unless `--skip-load` with JTAG controls. |
-| `--board` | `de2_115` (IDCODE `020F70DD`, `--baud de2_115` = 3,000,000). |
-| `--sof` | SOF to program; default the newest `workdir/quartus/n2d_de2_115/output_files/n2d_de2_115.sof` in this checkout or the main checkout. |
-| `--manifest` | Image manifest; default `workdir/software/n2d_doom/manifest.json` of this checkout. |
-| `--skip-program` | Keep the FPGA image; Halt, reload and Resume. |
+| `--port` | UART port; default `$N2D_UART_PORT`; required unless `--skip-load` with JTAG controls. |
+| `--board` | `de2_115` (IDCODE `020F70DD`, baud 3,000,000). |
+| `--sof` | Default the newest `workdir/quartus/n2d_de2_115/output_files/n2d_de2_115.sof` in this or the main checkout. |
+| `--manifest` | Default `workdir/software/n2d_doom/manifest.json` of this checkout. |
+| `--skip-program` | Keep the FPGA image; Halt, reload, Resume. |
 | `--skip-load` | Ping only and reconnect controls to a running game; implies `--skip-program`. |
-| `--force-full` | Load every segment; no stored-digest skip. |
-| `--controls` | `auto` (Tk window, terminal when Tk is missing), `gui`, `terminal`, or `none` (print the controls command). |
-| `--transport` | Controls over `uart` (default) or `jtag`. |
-| `--jtag-device` | Exact quartus_stp device name for JTAG controls; default: resolved by the board IDCODE at the board check. |
-| `--timeout`, `--budget` | UART transaction seconds (0.01..1) and whole-load seconds (default 900). |
-| `--plan`, `--dry-run` | Print the steps, inputs and modelled wire times; open nothing. |
+| `--force-full` | Load every segment. |
+| `--controls` | `auto` (Tk, terminal without Tk), `gui`, `terminal`, `none` (print the controls command). |
+| `--transport` | `uart` (default) or `jtag`. |
+| `--jtag-device` | Exact `quartus_stp` name; default resolved by IDCODE at the board check. |
+| `--timeout`, `--budget` | UART transaction 0.01..1 s; whole load (default 900 s). |
+| `--plan`, `--dry-run` | Steps, inputs and modelled wire times; opens nothing. |
 
-Missing inputs are argument errors (exit 2) before any device action. A device
-or tool failure exits 3, a refusal for a busy device 4, an interrupt 130.
+Exit: 2 argument error before any device action; 3 device or tool failure; 4
+refusal for a busy device; 130 interrupt; otherwise the controls' status.
 
 ## Steps
 
-1. **Exclusive use.** Every `/proc/PID/fd` entry is compared with the port's
-   real path, and every process named `quartus_pgm`, `quartus_stp`,
-   `quartus_stpw`, `system-console`, `nios2-terminal`, `jtagconfig` or
-   `quartus_jli` is a JTAG client. `jtagd` is the shared server, not a holder.
-   Any match refuses with the PID and name; nothing is killed. JTAG clients
-   are checked only when this run programs or uses JTAG controls.
-2. **Board check.** One `jtagconfig` run (20 s bound) must list exactly one
-   cable whose chain is exactly the board IDCODE. Skipped with
-   `--skip-program` and UART controls. With JTAG controls and no
-   `--jtag-device`, the quartus_stp device name is then
-   [resolved by IDCODE](../n2d-jtag-keyboard/SPEC.md#device-resolution) on
-   that cable; zero or several matches stop the run before programming. The
-   step detail prints the device name used.
-3. **Program.** `quartus_pgm -c CABLE -m jtag -o p;SOF@1` (180 s bound) must
-   exit 0 and report the programmer successful. Programming resets the
-   design; SDRAM contents are not preserved.
-4. **Ping and Halt.** The port opens at the board rate. The identity Ping is
-   tried up to three times on fresh clients, discarding input between tries,
-   because a just-configured FPGA can emit a stray byte. Halt follows inside
-   the load. `--skip-load` requires the CPU running and sends nothing else.
-5. **Stream load** (below).
-6. **Reset PC and Resume** at the manifest entry.
-7. **Controls.** The UART handle is closed, then
-   [`n2d_control`](../n2d-control/SPEC.md) runs in this process with
-   `--connect`, the board rate and the selected transport. Its exit status is
-   the command's status.
+Each prints `[i/N] name ...` and `ok in S s`; the total time to a running game
+prints before the controls open.
 
-Each step prints `[i/N] name ...` and `ok in S s`; the total time to a running
-game is printed before the controls open.
+1. **Exclusive use.** Any `/proc/PID/fd` entry matching the port's real path,
+   or (when programming or using JTAG controls) any `quartus_pgm`,
+   `quartus_stp`, `quartus_stpw`, `system-console`, `nios2-terminal`,
+   `jtagconfig` or `quartus_jli` process refuses with PID and name (`jtagd` is
+   the shared server, not a holder).
+2. **Board check.** One `jtagconfig` (20 s) must list exactly one cable whose
+   chain is exactly the board IDCODE (skipped with `--skip-program` and UART
+   controls). With JTAG controls and no `--jtag-device` the device name is
+   [resolved by IDCODE](../n2d-jtag-keyboard/SPEC.md#device-resolution) on that
+   cable (zero or several matches stop before programming); the detail prints
+   it.
+3. **Program.** `quartus_pgm -c CABLE -m jtag -o p;SOF@1` (180 s) must exit 0
+   and report success; SDRAM is not preserved.
+4. **Ping and Halt.** Opens the port at the board rate; the identity Ping is
+   tried up to three times on fresh clients, discarding input between tries (a
+   fresh FPGA can emit a stray byte); Halt follows in the load. `--skip-load`
+   requires the CPU running and sends nothing else.
+5. **Stream load** below.
+6. **Reset PC and Resume** at the manifest entry.
+7. **Controls.** The UART handle closes, then
+   [`n2d_control`](../n2d-control/SPEC.md) runs in process with `--connect`,
+   the board rate and the transport.
 
 ## Stream load with digest skip
 
 One [stream session](../../src/nand2doom/io/MAS.md#streaming-load-session)
-covers the load: Hello, then per manifest segment in address order:
+([streaming loader](../n2d-uart/SPEC.md#streaming-load)): Hello, then per
+segment in address order:
 
-- The **program segment** (the one holding the entry) is always loaded: its
-  data section changes at run time and it is what a software change replaces.
-- With `--force-full` every segment is loaded.
-- Otherwise a Digest frame asks for the CRC-32 register of the stored SDRAM
-  range with seed `0xFFFFFFFF`. Equal to the manifest bytes' digest: the
-  segment is **skipped**. Different: it is loaded. A failed Digest request
-  (error status or no reply) is a fallback, not a fault: replies still in
-  flight are drained for one window timeout and the segment is loaded.
+| Segment | Rule |
+| --- | --- |
+| Program segment (holds the entry) | Always loaded (its data changes at run time). |
+| Any, with `--force-full` | Loaded. |
+| Others | A Digest frame asks the CRC-32 of the stored range with seed `0xFFFFFFFF`; equal to the manifest bytes' digest: **skipped**; different: loaded. A failed Digest (error or no reply) drains in-flight replies for one window timeout and loads. |
 
-A loaded segment's frames are streamed as by `n2d_uart.py load --stream`, then
-its stored digest is requested again and must equal the manifest digest; a
-mismatch or failure here stops the load. End must report at least the number
-of frames sent. Each segment prints `skipped`, or `loading` with the reason
-(program segment, `--force-full`, digest mismatch with both values, or the
-failed request) and then `loaded and verified`, with seconds.
-
-Skipping is safe because a matching digest is the same evidence the full
-load's verification gives. After reprogramming, SDRAM refresh stopped while
-the FPGA configured, so the digest differs and the segment loads in full
-automatically. For the pinned Doom image the program segment is 377,144 bytes
-(1.3 s at 3 Mbaud) and the WAD 28,795,076 bytes (97.6 s); a reload that skips
-the WAD costs the program transfer plus two device digest scans.
+Loaded segments stream as `n2d_uart.py load --stream`, then their stored
+digest must equal the manifest's (mismatch or failure stops the load); End must
+report at least the frames sent. Each segment prints `skipped`, or `loading`
+with the reason (program segment, `--force-full`, mismatch with both values,
+failed request) then `loaded and verified` with seconds. A matching digest is
+the same evidence as full verification; after reprogramming SDRAM refresh
+stopped, so digests differ and segments reload. For the pinned image the
+program segment is 377,144 bytes (1.3 s at 3 Mbaud) and the WAD 28,795,076
+bytes (97.6 s).
 
 ## Failure, interrupt and recovery
 
-A load failure poisons the client, sends no reset-PC or Resume and leaves the
-CPU halted. The message names the recovery: wait 2 s (the device closes an
-abandoned stream session), then rerun with `--skip-program`; if Ping does not
-answer, rerun without it to reprogram.
+A load failure poisons the client, sends no reset-PC or Resume, leaves the CPU
+halted and prints the recovery: wait 2 s (the device closes an abandoned stream
+session), rerun with `--skip-program`; if Ping does not answer, rerun without
+it. Ctrl-C or SIGTERM during the load stops sending, waits 50 ms (the device
+drops a partial frame after a 40 ms gap), sends End with its bounded wait so the
+link returns to legacy protocols, and prints whether End was confirmed with the
+recovery command; the CPU stays halted and a partial image is never resumed. A
+second interrupt abandons End (the device's 2 s idle bound applies). An
+interrupt while programming leaves the configuration undefined (rerun). The
+serial handle closes exactly once; interrupts in the controls release held
+keys.
 
-Ctrl-C (or SIGTERM) during the load stops sending, waits 50 ms so the device
-drops any partial frame (40 ms gap), then sends End with its normal bounded
-wait, so the link returns to the legacy protocols at once. Whether End was
-confirmed is printed with the same recovery command; the CPU stays halted. A
-second interrupt abandons End and the device's 2 s idle bound applies. An
-interrupt while programming leaves the FPGA configuration undefined; rerun to
-reprogram. The serial handle is always closed once. Interrupts inside the
-controls release held keys as the controls specify.
-
-## Verification
-
-[test_n2d_play.py](../../../src/nand2doom/tools/tests/test_n2d_play.py) runs
-the loader against the independent stream device model of the streaming-load
-tests: all non-program segments matching (only program frames sent), all
-mismatching, a partial match with one stale byte, a Digest status error and a
-silent Digest falling back to a full segment load, a failed program
-verification stopping halted, `--force-full` without pre-digests, a post-load
-corruption stopping halted, and Ctrl-C ending the session without reset-PC or
-Resume. Flow tests use fake `jtagconfig`/`quartus_pgm` runners and openers for
-the exact programmer command, step order, refusal without running tools,
-`--skip-load` and `--skip-program`, programmer failure before the UART, and the
-controls argument vector with the resolved JTAG device, the `--jtag-device`
-override skipping the listing, and an unresolved device stopping before
-programming. A fake `/proc` tree checks holder detection. The plan test proves
-no opener or runner is called; with JTAG controls the plan prints the pending
-IDCODE resolution or the override instead of a name.
+## Tests
 
 ```text
 python3 -B -m unittest discover -s src/nand2doom/tools/tests -p test_n2d_play.py -v
 ```
 
-Unit tests are not physical evidence; see the [PRD](PRD.md) for acceptance.
+[test_n2d_play.py](../../../src/nand2doom/tools/tests/test_n2d_play.py) runs
+the loader against the independent stream device model: all non-program
+segments matching (only program frames sent), all mismatching, one stale byte,
+a Digest status error and a silent Digest falling back to a full load, a failed
+program verification stopping halted, `--force-full` without pre-digests,
+post-load corruption stopping halted, Ctrl-C ending the session without
+reset-PC or Resume. Flow tests with fake `jtagconfig`/`quartus_pgm` runners and
+openers: exact programmer command, step order, refusal without running tools,
+`--skip-load`, `--skip-program`, programmer failure before the UART, the
+controls argument vector with the resolved device, the `--jtag-device`
+override skipping the listing, an unresolved device stopping before
+programming; a fake `/proc` checks holder detection; the plan test proves no
+opener or runner is called (with JTAG it prints the pending resolution or the
+override). Unit tests are not physical evidence.
