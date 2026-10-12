@@ -213,7 +213,7 @@ No critical warning; eight warning codes (13410 nested under 13024):
 | Code | Disposition |
 | --- | --- |
 | 10036 | `unused_pll_clocks` holds unused PLL c2-c4, never read. |
-| 12241 | Only `u_vjtag`'s 21 unused optional outputs (`tms`, 16 `jtag_state_*`, `virtual_state_e1dr`, `_pdr`, `_e2dr`, `_cir`); any other port fails ([nand2linux](../../nand2linux/fpga/QUARTUS_WARNINGS.md)). |
+| 12241 | Only `u_vjtag`'s 21 unused optional outputs (`tms`, 16 `jtag_state_*`, `virtual_state_e1dr`, `_pdr`, `_e2dr`, `_cir`); any other port fails ([nand2linux](../../nand2linux/fpga/DE2-115.md#design-subjects)). |
 | 13024, 13410 | 84 constant outputs by design: `VGA_SYNC_N`, `LEDR`, `LEDG` at GND, `HEX0`-`HEX7` at VCC. |
 | 15064 | PLL c1 reaches `VGA_CLK` by general routing; DAC paths are timed (18.54 ns worst hold slack vs a 20 ns half-pixel window); jitter unmeasured. |
 | 15714 | 113 outputs use board default drive. |

@@ -33,7 +33,7 @@ inventories of the retired DE10-Lite fits (the 109-subject native02 contract
 and the 109-subject JTAG keyboard plus 2 Mbaud DMA fit,
 `quartus_full_warnings_jtag.json`), each valid only for its log and never
 matched against a DE2-115 fit
-([Quartus warnings](../../src/nand2linux/fpga/QUARTUS_WARNINGS.md)).
+([Quartus warnings](../../src/nand2linux/fpga/DE2-115.md#quartus-warnings)).
 
 The console's Synthesize runs `n2l_quartus.py --stage --boot <boot dir>
 --quartus-root <bin>/.. --output workdir/console/quartus/<run>/stage` then

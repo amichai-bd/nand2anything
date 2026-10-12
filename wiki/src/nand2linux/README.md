@@ -12,7 +12,7 @@ snapshot ([Lavish](../../tools/lavish/SPEC.md) serves it privately).
 
 | Area | Pages |
 | --- | --- |
-| Platform: composition, clocks (25 MHz SoC, 100 MHz SDRAM, 12.5 MHz-unit timebase), evidence | [HAS](platform/HAS.md), [MAS](platform/MAS.md), [DV](platform/DV.md), [100 MHz memory domain](platform/memory-clock-domain.md) |
+| Platform: composition, clocks (25 MHz SoC, 100 MHz SDRAM, 12.5 MHz-unit timebase), evidence | [HAS](platform/HAS.md), [MAS](platform/MAS.md), [DV](platform/DV.md), [100 MHz memory domain](platform/MAS.md#100-mhz-controller-side-crossing) |
 | Board pins, clocks, build, fit | [DE2-115](fpga/DE2-115.md) |
 | Reset | [HAS](reset/HAS.md), [DV](reset/DV.md); physical reset acceptance not established |
 | Bring-up monitor | [HAS](monitor/HAS.md), [DV](monitor/DV.md) |

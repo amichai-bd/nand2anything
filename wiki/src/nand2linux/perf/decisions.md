@@ -35,7 +35,7 @@ and FPS: [dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/)
 | Priority | Direction | Acceptance evidence |
 | --- | --- | --- |
 | 1 | CPU/SoC domain at 25 MHz (done: [platform HAS](../platform/HAS.md)). | Quartus timing; UART, SDRAM, CLINT, reset/CDC and Linux on the board. A faster clock alone is not higher IPC. |
-| 2 | SDRAM arbitration, read latency, burst efficiency, separate read/write queues; selected: the [100 MHz memory domain](../platform/memory-clock-domain.md) ([D6](#d6-a-100-mhz-sdram-and-memory-controller-domain-with-a-32-bit-bus-2026-10-07)). | Board PMON and same-workload Verilator A/B; ordering, refresh and write drain preserved. |
+| 2 | SDRAM arbitration, read latency, burst efficiency, separate read/write queues; selected: the [100 MHz memory domain](../platform/MAS.md#100-mhz-controller-side-crossing) ([D6](#d6-a-100-mhz-sdram-and-memory-controller-domain-with-a-32-bit-bus-2026-10-07)). | Board PMON and same-workload Verilator A/B; ordering, refresh and write drain preserved. |
 | 3 | Multiply and divide latency. | Latency, timing/resource cost, architectural vectors, Linux impact (M-heavy tests do not represent Linux IPC). |
 | 4 | Size or reshape I/D caches only after board PMON data. | Miss rate, IPC, M9K use and timing on the same workload. |
 
@@ -151,7 +151,7 @@ and decisions are recorded before merge
   +23.1 % ideal crossing, +22.4 % Standard on `4bb8734`; standalone Quartus
   closed all corners at Slow 85C +0.097 ns (thin margin).
 - **Links.** [#312](https://github.com/amichai-bd/nand2anything/issues/312),
-  [study](studies/312.md), [specification](../platform/memory-clock-domain.md),
+  [study](studies/312.md), [specification](../platform/MAS.md#100-mhz-controller-side-crossing),
   [PR #343](https://github.com/amichai-bd/nand2anything/pull/343).
 
 ## D7: megapage kernel and selective TLB invalidation (2026-10-07)
