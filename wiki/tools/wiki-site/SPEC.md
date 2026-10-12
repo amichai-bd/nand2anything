@@ -154,7 +154,8 @@ or `dark` theme, and redraws from the kept source when the theme changes.
 Other pages never load it. The bundle is Mermaid 11.4.1 `dist/mermaid.min.js`
 from the npm tarball `mermaid-11.4.1.tgz` (integrity `sha512-Mb01JT/x6CKDWaxigwfZYuYmDZ6xtrNwNlidKZwkSrDaY9n90tdrJTV5Umk+wP1fZscGptmKFXHsXMDEVZ+Q6A==`),
 unmodified (SHA-256 `a43bc1afd446f9c4cc66ac5dd45d02e8d65e26fc5344ec0ef787f88d6ddb6f9e`), MIT
-licensed; it is plain Git (not LFS, which the Pages checkout skips). An
+licensed; it is plain Git (not LFS, which the Pages checkout skips), marked
+`-whitespace -diff linguist-vendored` in `.gitattributes`. An
 upgrade replaces both vendored files and this provenance in one PR.
 
 Search loads `assets/search-index.js` (a script, so `file://` works) on first
