@@ -431,7 +431,7 @@ from submission, fail closed as UNKNOWN:
 | NEXT | 5 s + 200 µs/block byte (`WB_NEXT_US_PER_BYTE`): 18.08 s |
 | SEAL, MODE, CANCEL (one rehash), PUBLISH (two) | `file-hash-v1` 55 s + 100 µs per BEGIN byte per rehash: 159.9 s each, PUBLISH 264.7 s at `limit` |
 
-The 12.5 MHz guest rehashes at about 56 µs/byte (58.7 s per MiB). A worst
+The rehash rate measured on the earlier 12.5 MHz board image is about 56 µs/byte (58.7 s per MiB). A worst
 chain, 584.4 s, fits the 600 s budget. Mailbox builds apply these to v2
 sessions too; the relay build keeps 256 KiB, fixed 5 s and 55 s.
 
@@ -547,23 +547,17 @@ one-CPU native model; physical 1 MiB copies are the acceptance.
 
 ### Scheduling and limits
 
-The guardian polls the device and supervises the nonblocking worker; no
-unbounded syscall runs in the response path. The host polls status every
-50 ms for at most 5 s + 200 µs per request byte and per possible response byte
-(EXCHANGE counts a full 65,536-byte response; HELLO/OPEN/CLOSE none): about
-31.2 s for a full CHUNK, 18.1 s for an empty poll. The 5 s covers fixed guest
-overhead including the hold; the per-byte term is 2.5 × the board's measured
-80 µs/byte (window copy, two SHA-256 passes, response caching).
-
-The worker deadline is separate (see [limits](#limits)). The board estimate is
-3.7–4.0 s of worker CPU per full block. The last upload block shares the CPU
-with the final short record and its polls, and a download block with the
-daemon's digest of the previous event, so NEXT gets twice CHUNK's per-byte
-term. On the board a fixed 5 s deadline was missed by the last 1 MiB upload
-block (about 5.0 s) in one of two runs. The one-CPU native model's worst CHUNK
-used 52 % of 11.54 s and worst NEXT 65 % of 18.08 s; a 100 µs NEXT term failed
-most 1 MiB downloads. A 1 MiB board copy up and back is the full-block
-acceptance.
+The guardian supervises the nonblocking worker; no unbounded syscall runs in
+the response path. The host polls status every 50 ms for at most 5 s + 200 µs
+per request byte and per possible response byte (EXCHANGE counts 65,536;
+HELLO/OPEN/CLOSE none): about 31.2 s for a full CHUNK, 18.1 s for an empty
+poll; the per-byte term is 2.5 × the board's measured 80 µs/byte (window copy,
+two SHA-256 passes, response caching). Worker deadlines are separate
+([limits](#limits)): a full block costs about 3.7–4.0 s of worker CPU on the
+board and shares the CPU with later records, so NEXT gets twice CHUNK's term.
+A fixed 5 s deadline failed one of two board 1 MiB uploads; the one-CPU native
+model's worst CHUNK used 52 % and worst NEXT 65 % of their deadlines. A 1 MiB
+board copy up and back is the full-block acceptance.
 
 | Budget | Value |
 | --- | --- |
@@ -573,60 +567,47 @@ acceptance.
 | Worker | 5 s + CHUNK/NEXT per-byte terms; hashing 55 s + size term; legacy relay keeps 7/60 s. |
 | Record sizes | 65400 data bytes per CHUNK/NEXT. Upload overhead 105 bytes (64 header + 2 count + 2 length + 24 raw header + 13 metadata): 65505. Download adds 4 status + 29 event metadata: 65525. Padded to words ≤ 65536. The NEXT terminal digest is a separate event. |
 
-One block is one adapter admission and one supervised work item although
-hardware stages 256-byte bursts. Worker buffers hold 65400 bytes, the file
-adapter has one slot, large scratch is process-owned (not stack), and internal
-pipes carry 48-byte metadata plus actual payload; relay units keep 128-byte
-packets and four slots. Driver replies are capped at 65536 + 12 bytes; daemon
-request storage adds the 80-byte descriptor. Old ABI-1 images lack the
-readiness and capability and are refused before Files writes.
+One block is one adapter admission and one supervised work item. Worker
+buffers hold 65400 bytes, the file adapter has one slot, large scratch is
+process-owned, internal pipes carry 48-byte metadata plus payload (relay units
+keep 128-byte packets and four slots); driver replies are capped at 65536 + 12
+bytes. Old ABI-1 images are refused before Files writes.
 
-Window send throughput is about 8 KB/s in v2 and v3, set by latency: native
-items run in order; a WRITE_BURST needs two round trips of about 16 ms each, so
-a 256-byte burst costs about 32 ms against 1.53 ms of wire; v3 reduces records,
-not bursts, so a 64 KiB record still needs 256 bursts (about 8.6 s).
+Window throughput is about 8 KB/s (v2 and v3): each WRITE_BURST needs two
+≈ 16 ms round trips (≈ 32 ms per 256 bytes against 1.53 ms of wire), and a
+64 KiB record still needs 256 bursts (≈ 8.6 s).
 
-One mailbox request sends the same packets in the same order on either
-transport: three checks (capability, status clear, previous SEQ), window
-bursts, SIZE, OFFSET, marker and digest words, SEQ, then status and the 64-byte
-response header, then the body. A pending status ends the commit run; later
-polls read status, then the header only when clear. The response deadline
-starts no later than SEQ. Through the owned Windows adapter
-([`P`](../../../tools/n2l-console/SPEC.md#private-windows-serial-adapter)) the
-host groups packets into bounded native sequences (checks; window, commit and
-first poll; one per later poll; body); the guard update precedes the first
-window write; direct serial sends one packet per exchange. Neither retries;
-after a failure nothing more is sent in that sequence, unsent bytes are not
-logged and their sequence numbers are reused.
+A request sends the same packets in the same order on either transport: three
+checks (capability, status clear, previous SEQ), window bursts, SIZE, OFFSET,
+marker and digest words, SEQ, then status, the 64-byte header (only when
+status is clear) and the body; the response deadline starts no later than SEQ.
+Through the Windows adapter
+([`P`](../../../tools/n2l-console/SPEC.md#private-windows-serial-adapter))
+packets are grouped into bounded native sequences (checks; window, commit and
+first poll; each later poll; body), the guard update preceding the first
+window write; direct serial sends one packet per exchange. Nothing retries;
+after a failure the sequence stops and unsent sequence numbers are reused.
 
-Cancellation stops future blocks and sends the acknowledged CANCEL at the next
-receipted boundary; before the first block it sends no CHUNK but still a real
-CANCEL. Interruption during fill, commit or read stays unresolved. Outer
-transaction counts never wrap within a session. Legacy hostdrop records keep
-their semantics; an old daemon ACKs the marker and its stale bytes lack
-response magic and digest, so they never become success.
+Cancellation stops future blocks and sends CANCEL at the next receipted
+boundary (a real CANCEL even before the first block). Interruption during
+fill, commit or read stays unresolved. Transaction counts never wrap. An old
+daemon ACKs the RPC marker without response magic and digest, so it never
+becomes success.
 
 ### Throughput boundaries
 
-Descriptor words remain separate acknowledged writes; native sequences remove
-the WSL-to-Windows round trip per packet, not the bridge request/reply.
-Control requests, receipts, collision checks and publication remain in every
-copy, so tiny files keep fixed overhead. Baud is wire capacity, not file rate;
-USB receive latency (FTDI's
-[latency timer](https://ftdichip.com/Support/Knowledgebase/settingacustomdefaultlaten.htm))
-can dominate and its value must be recorded; the TUI never changes OS driver
-settings, keeps one UART owner and closes the port before an authorized
-adapter restart.
-
-Measure user operations, setup/control and acknowledged data phases separately.
-Each `mailbox-request` event carries the label (`hello`, `open`, `poll`,
-`file-<operation>`, `file-ack`, `child-request`, `child-ack`, `close`), check,
-commit, poll and read milliseconds, poll count and bridge packet, native
-sequence and adapter exchange deltas; `mailbox-files-phase` records preflight,
-claim, HELLO/OPEN, service, CLOSE and release; `mailbox-files-timing`
-summarizes by phase and label. Comparisons identify file size/hash, directory
-contents, admission/restore boundaries, baud and adapter settings, and keep the
-full job duration beside any active-operation duration.
+Native sequences remove the WSL-to-Windows round trip, not the bridge
+request/reply; control, receipts, collision checks and publication give tiny
+files fixed overhead. Baud is wire capacity, not file rate; record the USB
+[latency timer](https://ftdichip.com/Support/Knowledgebase/settingacustomdefaultlaten.htm)
+value (the TUI never changes OS driver settings and closes the port before an
+authorized adapter restart). The session log separates phases:
+`mailbox-request` (label `hello`, `open`, `poll`, `file-<operation>`,
+`file-ack`, `child-request`, `child-ack`, `close`; check, commit, poll and read
+ms; poll count; packet, sequence and adapter deltas), `mailbox-files-phase`
+(preflight, claim, HELLO/OPEN, service, CLOSE, release) and
+`mailbox-files-timing`. Comparisons record file size/hash, directory contents,
+boundaries, baud and adapter settings, and the full job duration.
 
 ## Runtime rate, timeout and credit budget at 2 Mbaud
 
@@ -643,15 +624,12 @@ previous reply.
 | Mailbox SEQ/ACK | Descriptor 18 v1 WRITEs (576 B); commit 1 WRITE; each poll 1 READ (32 B) | 2.88 ms; 160 µs; 160 µs | Host ACK deadline 5 s (`ACK_DEADLINE_S` in `n2l_hostdrop.py`; Files polls every 50 ms). | One commit pending. |
 | Files 65,400-byte block | Upload ≤ 65,505 B = 256 WRITE_BURSTs + ≤ 32 control; download ≤ 65,525 B = 257 READ_BURSTs | ≈ 0.39 s up, ≈ 0.37 s down | 600 s receipt; 1 s per phase; guest response 5 s + 200 µs/byte; worker [limits](#limits). | `credit=1` (v2) |
 
-Measured service latency (partial 2 Mbaud TUI campaign on an earlier fit, not
-re-measured): VGA mirror 20.67 frames/s (48.4 ms against 12.98 ms, about 35 ms
-host/USB turnaround); upload 262,144 bytes in 154.96 s over 1,177 WRITE_BURST
-headers (about 132 ms per burst, about 34 s per 256-burst block); download
-1,152 READ_BURSTs in 78.24 s (about 68 ms each, about 17 s per block); mailbox
-HELLO/SEQ/ACK 0.60 s. Every bound exceeds these; the lease exceeds the longest
-single-exchange gap more than tenfold. The bottleneck is per-transaction host
-latency (about 4× wire floor for frames, 47–200× for Files and mailbox), not
-queue capacity, so **no FIFO growth or batching is required**:
+Measured on an earlier fit (partial 2 Mbaud TUI campaign): VGA mirror
+20.67 frames/s (48.4 ms vs 12.98 ms); upload 262,144 bytes in 154.96 s over
+1,177 WRITE_BURSTs (≈ 132 ms each, ≈ 34 s per block); download 1,152
+READ_BURSTs in 78.24 s (≈ 68 ms each); mailbox HELLO/SEQ/ACK 0.60 s. Every bound
+exceeds these and the lease exceeds the longest gap tenfold. Host latency, not
+queue capacity, is the bottleneck, so **no FIFO growth or batching is needed**:
 
 | Buffer | Sizing |
 | --- | --- |
@@ -666,19 +644,17 @@ faults are rejected without side effects ([DV](DV.md#injected-rx-faults-during-a
 
 ## Consumers and preserved interfaces
 
-The bridge and `n2l_hostwin` are internal to `n2l_soc`: the external host
-port also reaches the two device windows and the console ports carry the muxed
+The bridge and `n2l_hostwin` are internal to `n2l_soc`; the external host
+port also reaches both device windows and the console ports carry the muxed
 stream. `n2l_bus` has the two device arms; PLIC source 3 is the mailbox level
-(the external bit 3 does not reach the PLIC). The `n2l_ps2` injection sink
-belongs only to the JTAG endpoint. Every target compiling `n2l_soc.sv` lists
-its closure (`src/nand2linux/cfg/targets.json`), as does the QSF. The host
+(external bit 3 is masked). The `n2l_ps2` injection sink belongs to the JTAG
+endpoint. Targets compiling `n2l_soc.sv` and the QSF list the closure. The
 codec `n2l_hostbridge_client.py` serves the [DV](DV.md), the console and the
-[VGA readout recorder](../../../tools/n2l-capture/SPEC.md#live-readout-recording).
-The bridge needs no guest: it answers whenever the divisor gives the host's
-rate (the DMA loader leaves 2 Mbaud). On the DE2-115 a claim succeeded about
-1.0 s after CPU release, in early kernel boot; a PING during OpenSBI was not
-answered, so no answer there is claimed. When to claim is console policy
-([headless board actions](../../../tools/n2l-console/SPEC.md#headless-board-actions)).
+[readout recorder](../../../tools/n2l-capture/SPEC.md#live-readout-recording).
+The bridge answers whenever the divisor matches the host (the DMA loader leaves
+2 Mbaud); on the DE2-115 a claim succeeded about 1.0 s after CPU release, and
+no answer during OpenSBI is claimed. When to claim is
+[console policy](../../../tools/n2l-console/SPEC.md#headless-board-actions).
 
 ## Files
 

@@ -1,7 +1,5 @@
 # Hardware performance monitoring verification
 
-<!-- wiki-budget: the Donut Linux checks carry exact transport, budget and policy contracts that have no other owner -->
-
 ## Strategy
 
 The [HAS](HAS.md) is the oracle. Focused Verilator/cocotb tests run producer
