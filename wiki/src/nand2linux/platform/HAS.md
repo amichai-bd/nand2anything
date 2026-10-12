@@ -4,7 +4,7 @@ The platform is the single `n2l_` implementation under
 `src/nand2linux/rtl/{core,ls,other}/`: RV32IMA/Sv32 CPU, MMU/TLB, I/D caches,
 `n2l_mem_ctrl`/`n2l_sdram_ctrl`, boot ROM, UART, CLINT/PLIC, VGA, `n2l_soc` and
 board top `n2l_de2_115`, with constraints in `src/nand2linux/fpga/` and software
-in `src/nand2linux/sw/` ([layout map](../rtl-layout.md)). Its source reference is
+in `src/nand2linux/sw/` ([layout map](../README.md#rtl-layout)). Its source reference is
 owner-authored Linux baseline `45c50549943d6bebe51b252e7c2bd29fd5ade04c`;
 `9b6eb19b5a45eb863988929bb55b979b7e15dca8` is an audit comparison only, and
 reference physical success is not destination evidence. The [MAS](MAS.md) owns
@@ -254,7 +254,7 @@ reset path is used only when DMA boot is disabled.
 
 ## Performance counters
 
-The [PMON contract](../pmon/HAS.md), [implementation](../pmon/MAS.md) and
+The [PMON contract](../pmon/HAS.md), [implementation](../pmon/HAS.md#implementation) and
 [verification plan](../pmon/DV.md) own programmable counters.
 
 ## CPU pipeline and cache-array service

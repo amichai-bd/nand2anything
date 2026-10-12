@@ -573,7 +573,7 @@ per fit missed by about 0.33 ns while every board-assigned pin passed at
 | `clk_mem` views to `clk_cpu` | +36.963 / +0.446 | +37.187 / +0.411 | +38.334 / +0.165 |
 
 The PS/2 window's bus adapter, Q102H legality gate and wiring are in the
-[input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (25 000 000) is its timeout
+[input MAS](../input/HAS.md#architecture); `n2l_soc.SOC_CLK_HZ` (25 000 000) is its timeout
 domain.
 
 **Memory map.** RAM spans `0x80000000..0x83ffffff`; the boot ROM overlays the
@@ -1015,13 +1015,13 @@ physical action.
 
 ## Performance counters
 
-The [PMON contract](../pmon/HAS.md), [implementation](../pmon/MAS.md) and
+The [PMON contract](../pmon/HAS.md), [implementation](../pmon/HAS.md#implementation) and
 [verification plan](../pmon/DV.md) own counters. The SoC exposes vendor-neutral
 JTAG scan ports (`jtag_tck`, `jtag_ir`, `jtag_capture`, `jtag_shift`,
 `jtag_update`, `jtag_update_ir`, `jtag_tdi`, `jtag_tdo`); `u_jtag_keyboard`
 drives `u_n2l_ps2` injection on the functional reset epoch. The board binds the
 common manual instance-0 `n2a_jtag_virtual`; other fixtures tie scan inputs idle.
-The [input MAS](../input/MAS.md#jtag-endpoint) owns the endpoint.
+The [input MAS](../input/HAS.md#jtag-keyboard-wire-contract) owns the endpoint.
 
 ## Pending-store concurrency contract (issue 175)
 

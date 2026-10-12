@@ -16,7 +16,7 @@ ENTRY_POINTS = ('src/nand2linux/README.md', 'wiki/src/nand2linux/README.md', 'wi
                 'wiki/project/architecture.md', 'wiki/src/riscv/ownership.md', 'tools/README.md')
 CANONICAL_PAGES = ('wiki/src/nand2linux/platform/HAS.md', 'wiki/src/nand2linux/platform/MAS.md',
                    'wiki/src/nand2linux/platform/DV.md', 'wiki/src/nand2linux/fpga/DE2-115.md',
-                   'wiki/src/nand2linux/README.md', 'wiki/src/nand2linux/rtl-layout.md')
+                   'wiki/src/nand2linux/README.md')
 LINK_RE = re.compile(r'(?<!\!)\[([^\]]*)\]\(([^)\s]+)\)')
 
 

@@ -36,7 +36,7 @@ blocks only in HOST_TEST and returns ENOTSUP in production source.
 
 IPC uses two anonymous pipes. The legacy relay uses fixed176-byte internal records;
 `N2L_MAILBOX_BLOCK` uses48-byte metadata plus actual payload (up to65400 bytes),
-as specified in [Mailbox Files](../../../../wiki/src/nand2linux/hostbridge/FILES.md).
+as specified in [Mailbox Files](../../../../wiki/src/nand2linux/hostbridge/HAS.md#mailbox-files-service).
 These are process IPC records, not UART allocations. The target disables CONFIG_NET, so no socket or AF_UNIX dependency
 is permitted. One request/response credit is reserved when queued; fixed buffers
 retain read/write offsets. The guardian performs at most one nonblocking write
@@ -133,7 +133,7 @@ requirement. COMMIT validates exact assembly before any filesystem action.
 Guardian assembly deadline is30s from BEGIN, never renewed by parts or commit;
 ordinary worker steps retain their <=5s deadline and final post-read clock gate;
 the explicit hash capability below and, in mailbox builds, the per-block-byte
-CHUNK/NEXT term ([mailbox Files limits](../../../../wiki/src/nand2linux/hostbridge/FILES.md#limits))
+CHUNK/NEXT term ([mailbox Files limits](../../../../wiki/src/nand2linux/hostbridge/HAS.md#limits))
 are the exceptions. Run argv
 assembly is not implemented by this file descriptor API.
 
@@ -237,7 +237,7 @@ The adapter keeps `WA_WINDOW` ordered slots (READY advertises `file-burst-v1/4`,
 see the owning [LIVE spec](../../../../wiki/tools/n2l-console/LIVE.md)). Streaming
 CHUNK/NEXT requests of one job may occupy up to `window` slots; every other
 operation needs an empty adapter unless `chain` is set, when the ordered
-successors of the [mailbox v3 chains](../../../../wiki/src/nand2linux/hostbridge/FILES.md#request-identity-credit-and-chains)
+successors of the [mailbox v3 chains](../../../../wiki/src/nand2linux/hostbridge/HAS.md#request-identity-credit-and-chains)
 may queue behind it. `wa_releasable`/`wa_admits` preview a receipt and requests
 without side effects. `wa_pump` captures the one-credit worker's reply into
 its slot with the next generation, consumes the internal event, and submits the

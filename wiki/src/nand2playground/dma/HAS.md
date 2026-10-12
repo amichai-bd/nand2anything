@@ -63,7 +63,7 @@ passes. Replies are paced, never dropped. `V` excludes writes and readout.
   lines raises `A seq 01` and frees the slot. Later slots keep filling.
 - **Readout:** one `R` after all slots free streams up to 65,520 SDRAM bytes,
   CRC computed over the returned bytes. Unlike nand2linux's cache-visible `R`,
-  the [roadmap](../../nand2linux/performance-roadmap.md) cannot equate them
+  the [roadmap](../../nand2linux/perf/decisions.md#directions) cannot equate them
   without a coherence design.
 - **Verify:** one byte per clock into the CRC128 accumulator, compared in
   hardware.

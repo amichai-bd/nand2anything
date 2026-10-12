@@ -1,4 +1,4 @@
-"""Mailbox Files integrity digests (hostbridge/FILES.md "Version 4").
+"""Mailbox Files integrity digests (hostbridge/HAS.md "Version 4: xxHash32 digests").
 
 v2 and v3 sessions use SHA-256; v4 uses xxHash32 with seed 0, carried in the
 same 32-byte field as four little-endian value bytes and 28 zero bytes. Both

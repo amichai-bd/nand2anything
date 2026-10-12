@@ -240,7 +240,7 @@ median at most 150 ms over 100 consecutive frames at 500000 baud and unchanged
 boundaries; transport receipt, UI delivery and visible remote output are distinct.
 Only complete validated frames replace the previous display, with no frame backlog.
 Files mode pauses bridge activity,
-uses the selected [mailbox or legacy relay service](../../src/nand2linux/hostbridge/FILES.md),
+uses the selected [mailbox or legacy relay service](../../src/nand2linux/hostbridge/HAS.md#mailbox-files-service),
 and restores the bridge only after verified service closure. Both provide
 browse, preview, copying and confirmed deletion through the same file handlers. Child execution is explicit. Host-owned `/host` remains a
 readonly,noexec view of verified host publication; applications copy out before
