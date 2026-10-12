@@ -68,4 +68,3 @@ sky130hd OpenROAD-flow-scripts inputs
 [layout](../../../../AGENTS.md#canonical-layout-and-reuse)): top `hack_cpu`
 (no on-chip memory) from `hack_alu.sv` and `hack_cpu.sv`, `clk_i` at 40 ns. No
 smoke RAM, vendored PDK, `n2a_sync_ram_asic.sv` or GDS run.
-
