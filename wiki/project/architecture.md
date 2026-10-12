@@ -1,10 +1,14 @@
 # Project architectures
 
 This page owns the five destinations and the distinction between goals,
-implemented checkpoints and evidence. The mission is to demonstrate that AI
-agents can design, implement, verify, debug and bring up increasingly complex
-computer systems on real FPGA hardware. The human owns product direction;
-agents execute engineering through independently reviewed delivery. Existing
+implemented checkpoints and evidence. The mission is to build a repeatable AI-driven engineering factory: the human
+specifies the desired computer system, and the workflow carries it through
+architecture, RTL and supporting software, verification, independent review,
+and FPGA bring-up with recorded evidence. The reusable methodology is the
+product; increasingly complex systems are demonstrations of its capabilities
+and limitations. The human owns product direction; agents execute engineering
+through independently reviewed delivery. This is not a claim of autonomous
+silicon tapeout or fabrication. Existing
 owner-authored work and upstream software retain their authorship and licenses.
 
 Block HAS pages own detailed behavior; tool SPEC pages own commands.
