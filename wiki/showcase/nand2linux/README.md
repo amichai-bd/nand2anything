@@ -38,7 +38,8 @@ The font RAM and color registers were checked against the kernel font, as
 for the boot and donut below.
 
 The board ran main `58334368` SOF `48692487…f7bd7498` with the same Linux
-6.12.109 images as the recordings below. To reproduce on a freshly
+6.12.109 images as the recordings below, captured on 2026-10-11 (UTC times in
+the [manifest](de2-115-vga-manifest.json)). To reproduce on a freshly
 programmed DE2-115 waiting in its loader:
 
 ```bash
@@ -56,8 +57,8 @@ python3 -m src.nand2linux.tools.n2l_vga_record render workdir/vga-record/<run>/s
 
 ![Linux booting on the DE2-115: VGA text memory read out live from the moment the Linux console takes over to the shell prompt](de2-115-boot.gif)
 
-**Boot, real time.** The DE2-115 runs main `c9c2fa59` SOF `e79cf4d0…3946f9f` and
-Linux 6.12.109. The recording starts 1.0 s after CPU release, in the early
+**Boot, real time.** Captured on 2026-10-10. The DE2-115 runs main `c9c2fa59`
+SOF `e79cf4d0…3946f9f` and Linux 6.12.109. The recording starts 1.0 s after CPU release, in the early
 kernel boot (OpenSBI hands over at about 0.3 s; the bridge did not answer the
 claim sent at release, cause not investigated), and ends after the prompt. The first frame is the screen just
 before the Linux VGA console takes over; the console then redraws the kernel log

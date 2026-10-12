@@ -84,3 +84,29 @@ snapshot window and CRC-checked game switch/return ABI. The default ordinary
 cartridge configuration is unchanged. [Menu/library](../../wiki/src/nand2mario/sw/menu.md)
 owns catalogue/provenance, commands, independent pixel scenarios for on-chip
 and SDRAM source backings, and the DE2-115 board dependency.
+
+## Simulation quick start
+
+All of these run in Verilator on the host; no board or Quartus is needed.
+
+```sh
+# every level0 Mario entry (unit, subsystem and diagram checks)
+python3 tools/build/regress.py run --area mario --level level0
+# one full-system program test
+python3 tools/build/build.py test n2m_system
+# re-render the showcase images from game-qualification results
+python3 -B src/nand2mario/tools/sim_showcase_render.py --catalog wiki/showcase/nand2mario/catalog.json \
+  --results <qualification workdir>/results --output wiki/showcase/nand2mario --source-commit <sha>
+```
+
+`src/nand2mario/tools/game_qualification.py run <game>` runs one pinned game
+scenario ([#395](https://github.com/amichai-bd/nand2anything/issues/395)).
+Compatibility: ROM-only and MBC1 cartridges; Super Mario Land (MBC1) runs in
+simulation but needs the owner's [private ROM](sw/roms/private/README.md);
+Mooneye acceptance results are in the
+[conformance plan](../../wiki/src/nand2mario/conformance/DV.md)
+([#441](https://github.com/amichai-bd/nand2anything/issues/441)) and a SameBoy
+differential runner is a later step; the DMG boot
+ROM is not modelled (cartridges start at 0x0100); the APU is silent.
+The [simulation showcase](../../wiki/showcase/nand2mario/README.md) and
+[board captures](../../wiki/showcase/nand2mario/board/README.md) show the results.
