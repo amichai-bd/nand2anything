@@ -21,15 +21,14 @@ Each developer tool has this shape:
 ```text
 tools/<tool>/                 shared Python source and user entry point
 src/<project>/tools/          project-specific helpers and their unit tests
-wiki/tools/<tool>/PRD.md      user problem, use cases, requirements, exclusions
-wiki/tools/<tool>/SPEC.md     CLI/API contract, design, failure behavior, tests
+wiki/tools/<tool>/SPEC.md     outcomes, CLI/API contract, design, failures, tests
 cfg/                         shared facts and project registry composition
 src/<project>/cfg/           declarative project, target, and regression facts
 workdir/                      disposable generated output
 ```
 
-The PRD answers why and what; the SPEC answers how the tool behaves. Both are
-mandatory in the issue that first creates a tool. `tools/README.md` indexes
+The SPEC is mandatory in the issue that first creates a tool; the
+[wiki BKM](bkm_wiki.md#page-set) owns its page set. `tools/README.md` indexes
 public entry points but does not repeat their specifications.
 
 Tools are small Python programs with a small composable command surface. They
@@ -156,7 +155,7 @@ merge commit against its base parent and selects the following:
 
 In addition, any suite whose import closure contains a changed path
 literally is selected, documentation included: some tests assert on skills
-and MAS tables. The
+and spec tables. The
 ordered rules in `cfg/ci.json` are the declared part of this map; the first
 matching rule wins. The gate log and the job summary print one reason for
 every selected item: the rule, the import chain, the path reference or the

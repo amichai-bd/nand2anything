@@ -673,6 +673,12 @@
           ]
         },
         {
+          "dir": "wiki/tools/wiki-budget",
+          "items": [
+            "wiki/tools/wiki-budget/SPEC.md"
+          ]
+        },
+        {
           "dir": "wiki/tools/wiki-site",
           "items": [
             "wiki/tools/wiki-site/PRD.md",

@@ -2,8 +2,8 @@
 
 ## Scope
 
-This page owns repository-wide SystemVerilog design style. A block's HAS and
-MAS own its behavior and implementation-specific choices; this page owns the
+This page owns repository-wide SystemVerilog design style. A block's `HAS.md`
+owns its behavior and implementation-specific choices; this page owns the
 defaults they follow.
 
 `nand2anything` and the `nand2*` project names describe lineage and progression.
@@ -21,7 +21,7 @@ src/nand2linux/rtl/{core,ls,other}/n2l_<name>.sv
 src/nand2doom/rtl/{core,ls,other}/n2d_<name>.sv
 src/common/rtl/n2a_<name>.sv
 wiki/src/<project>/<block>/HAS.md
-wiki/src/<project>/<block>/MAS.md
+wiki/src/<project>/<block>/DV.md
 ```
 
 `<project>` is a nand2x project. Linux and Doom group product RTL, including
@@ -31,13 +31,12 @@ and `other/` (peripherals, board integration, packages, and compositions
 without a clearer owner). Constraints remain in `fpga/`. Each project's
 layout page owns the exact file map. Other projects retain
 `src/<project>/rtl/<block>/`. Common verification lives in
-`src/common/dv/<block>/`. A wiki block groups one
-coherent subsystem, such as `core`, `uart`, or
-`vga`; a block may contain several small modules. The HAS states externally
-observable requirements, interfaces, clocking, reset, and consumers. The MAS
-states the chosen decomposition, state, timing, and implementation invariants.
-DV plans stay beside the wiki specifications. Project tests, models, fixtures,
-and simulation-only compositions live in `src/<project>/dv/<block>/`.
+`src/common/dv/<block>/`. A wiki block groups one coherent subsystem, such as
+`core`, `uart`, or `vga`; a block may contain several small modules. The HAS
+states requirements, interfaces, clocking, reset, consumers, and the chosen
+decomposition, state, timing, and invariants; the
+[wiki BKM](bkm_wiki.md#page-set) owns the page set. Project tests, models,
+fixtures, and simulation-only compositions live in `src/<project>/dv/<block>/`.
 
 Search `src/common/` and existing contracts before adding a project-local
 implementation. Move a block to `common` only after it has a project-neutral
