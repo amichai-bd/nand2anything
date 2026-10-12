@@ -1,11 +1,15 @@
 # Project architectures
 
 This page owns the five destinations and the line between goals, implemented
-checkpoints and evidence. The mission is to show that AI agents can design,
-implement, verify, debug and bring up increasingly complex computer systems
-on real FPGA hardware; the owner sets direction, agents deliver
-independently reviewed engineering, and owner-authored and upstream work keep
-their authorship and licenses. Block HAS pages own behavior and tool SPECs own
+checkpoints and evidence. The mission is a repeatable AI-driven engineering
+factory: the human specifies the desired computer system, and the workflow
+carries it through architecture, RTL and supporting software, verification,
+independent review and FPGA bring-up with recorded evidence. The reusable
+methodology is the product; increasingly complex systems demonstrate its
+capabilities and limitations. It is not a claim of autonomous silicon tapeout
+or fabrication. The owner sets direction, agents deliver independently
+reviewed engineering, and owner-authored and upstream work keep their
+authorship and licenses. Block HAS pages own behavior and tool SPECs own
 commands. These are five different architectures, not configurations of one
 CPU, and nothing requires literal gate-level NAND construction.
 
