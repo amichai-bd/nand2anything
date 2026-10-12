@@ -1,323 +1,208 @@
-# PS/2 input DV
+# PS/2 keyboard input verification
 
-## Linux driver state regression
+## Strategy
 
-`python3 -B -Werror -m unittest src.nand2linux.tools.tests.test_ps2_driver`
-compiles the actual driver tables, decoder, IRQ and open/close functions with
-fake kernel input/MMIO boundaries, not a separate decoder model. It checks
-plain/extended make, repeated make value2, break/orphan break, simultaneous
-held modifier/key release on tagged errors, overflow/parity/frame/timeout
-FIFO discard, prefix/Pause reset, post-error fresh make, unknown-code
-non-release, clock-activity non-error, close/open and a stale IRQ after close.
-Three deliberate source mutations (booleanized repeat, omitted release and
-stale IRQ admission) must fail the harness. The input boundary models the
-pinned Linux6.12.109 filtering of unchanged0/1 versus repeat2.
-The [exact image003 qualification](../../../tools/n2l-linux/IMAGE003_QUALIFICATION.md)
-separately records the completed kernel and project-driver build; it does not
-turn this host harness into kernel execution evidence. Actual physical keyboard
-delivery through Linux VT remains unproven; no attached-keyboard test is claimed.
-Each native compilation is capped5s and
-execution2s; no SDK, HDL or device is used. Locking is source-reviewed against
-kernel callback semantics; single-threaded host tests do not prove SMP races.
-
-## Targets
-
-The Linux targets are in the project registry
-[`src/nand2linux/cfg/targets.json`](../../../../src/nand2linux/cfg/targets.json)
-and the two common receiver contracts in the shared
-[`cfg/targets.json`](../../../../cfg/targets.json) (no `--registry`). Plan
-without launching: `python3 tools/build/build.py plan <target>`; `test` only in
-a granted slot. CPU software console and precise-fault results are not
-Linux-driver or physical-keyboard evidence.
-
-## Offline checks (executed)
-
-`python3 -B -W error -m unittest src.nand2linux.dv.input.test_ps2
-src.nand2linux.dv.input.test_ps2_bus src.nand2linux.dv.input.test_ps2_soc_fault`.
-The deque/transaction oracle
-([`ps2_model.py`](../../../../src/nand2linux/dv/input/ps2_model.py)) checks all byte/error combinations, raw prefixes, FIFO
-full/pop/push/drop-new, draining, disable/control priority, timeout diagnostics
-and clock rounding (2500 clocks at 12.5 MHz, 5000 at 25 MHz for 200 us). The
-window oracle ([`ps2_bus_model.py`](../../../../src/nand2linux/dv/input/ps2_bus_model.py))
-enumerates `access_legal` over every word offset, shift, width, atomic, PTE
-and reserved-bit shape and the mcause each illegal shape must raise. The SoC
-program test pins its instruction encodings and its derived cycle budget. These
-are model checks, not SV execution.
-
-## Isolated contracts (three targets)
-
-`n2a_ps2_rx_contract`, `n2a_ps2_rx_contract_12m5`, `n2l_ps2_contract`: the unchanged receiver/peripheral fixtures and
-coroutines of the standalone branch (public ports, seed 74, 1ns/1ps, 250000
-cycles, 120 s; 40 ns or 80 ns period; 1/7/19 ns asynchronous pin phases). The
-[common receiver DV](../../common/ps2/DV.md) owns the receiver matrix; the
-Linux `public_port_fifo` matrix owns response stalls, all 15 non-full CONTROL
-strobes, reserved bits, unchanged diagnostics on invalid writes,
-clear-activity, full simultaneous stop/pop, pointer wrap, tagged frames,
-reset/disable/abort at every partial-frame phase, the completed-stop/CONTROL
-matrix and the held-valid case (zero pops while ready low, two distinct pops
-for two ready/valid cycles). These three targets have not run in this
-registry; earlier standalone passes are attributed to the standalone tree
-(see the PR for provenance).
-
-## Canonical bus contract (`n2l_ps2_bus_contract`)
-
-Fixture [`n2l_ps2_bus_fixture`](../../../../src/nand2linux/dv/input/n2l_ps2_bus_fixture.sv):
-the unchanged product `n2l_bus`, `n2l_plic` and `n2l_ps2` under a core-protocol
-player (Q102H check inputs, Q103H request with `ready_Q103H`, Q105H response after two advancing edges),
-the host port, the PS/2 pins, a UART source-1 stimulus and the two PLIC context
-lines, at **12.5 MHz** (80 ns, 1ns/1ps, seed 74, 120000 cycles, 180 s). Its
-target-local control file
-[`n2l_ps2_bus_lint.v`](../../../../src/nand2linux/dv/input/n2l_ps2_bus_lint.v)
-is listed first and carries exactly the package/bus/PLIC exemptions the unit
-and halt controls already record for the same constructs (both path forms),
-plus six exact fixture public-output `UNOPTFLAT` subjects. These are
-`clint_req_o`, `vga_req_o`, `host_clint_req_o`,
-`host_vga_req_o`, `warm_reset_req_o`, and `host_warm_reset_req_o` under
-`n2l_ps2_bus_fixture`, not a class-wide exception. Each is a packed public
-silence-witness output: the bus derives `wr_en` from independent decode and
-command inputs, and derives `lane_wr_en` from that `wr_en` and the external
-byte enable. No field feeds back into `wr_en`; the dependency graph terminates
-at the inputs. The reported path is the unsplittable public vector through
-`ASSIGNW` back to the same vector, not a bit-level combinational cycle. The
-wrapper preserves these outputs and all 46 ports; only its internal PLIC
-bundles cease to be public. Each module resides in its own matching-name DV
-file, with `n2l_ps2_bus_dut.sv` immediately before the fixture in the source
-list. Merely changing declaration order did not eliminate `DECLFILENAME`;
-there is no exemption for that diagnostic. Neither module body changes.
-`test_ps2_bus_lint.py` binds this rationale to exact bus/fixture bytes, isolated
-target membership, full warning messages and the extracted field dependencies;
-feedback, path, net and message mutations must be rejected. Fresh strict
-inventory and behavior are required after a source change; these controls
-alone are neither lint PASS nor behavior evidence. The uncontrolled
-inventory has 303 subjects. The exact
-ordered source/header closure is guarded alongside the rules; raw fatal-warning
-exits are preserved as inventory-only results.
-
-The current peripheral masks JTAG acceptance while reset is asserted. This
-fixture keeps injection idle, so its bus/PLIC observation boundary and exact
-warning controls stay unchanged. The source guard binds the updated peripheral
-and ordered closure; the uncontrolled inventory comparison must retain the same
-subjects, and the controlled behavioral test must pass before renewing those pins.
-
-The controlled frontend also reports one later-stage `SYNCASYNCNET` subject:
-`n2l_ps2_bus_fixture.reset_i`. Its asynchronous site is the peripheral's
-`N2A_DFF_ARST_VAL` reset; its reported synchronous site is solely the fixture
-request-acceptance assertion's `disable iff(reset_i)` reference. Both fixture
-handshake assertions remain active and unchanged. The two path-form controls
-match only that complete message and fixture path. The source guard pins the
-peripheral, both fixture modules, bus and macro definitions; adverse checks
-reject a different net, assertion/reset site, path, class or widened message.
-This is one-clock DV reset/assertion bookkeeping, not a functional crossing
-of reset as data. It grants no board reset-release/recovery/removal timing
-approval or new reset behavior. The test drives reset away from its sampling
-edge; physical synchronized release remains a separate composition contract.
-The first controlled behavior attempt stopped on this warning before any test
-ran; its failed build/XML absence remain preserved, not reclassified as PASS.
-
-The coroutine
-[`test_ps2_bus.py::ps2_bus_contract`](../../../../src/nand2linux/dv/input/test_ps2_bus.py)
-covers, in order: reset state; the Q102H legality matrix (every word offset of
-the window, all four shifts, read/write/reserved-bit/narrow/atomic/PTE shapes,
-window edges, RAM/UART/PLIC not faulting) against the Python oracle with no pop
-and no diagnostic change. The PS/2 upper-exclusive address `0x20000100` is
-the adjacent mapped warm-reset window, not an unmapped address. A real Q103
-read there must receive the fixture's tied-zero data without error and present
-zero PS/2 requests; this proves routing, not warm-supervisor functionality.
-`0x20000200` is the mailbox ([hostbridge HAS](../hostbridge/HAS.md)), so
-`0x1ffffffc`, `0x20000300` and `0x20001000` must still fault. The window-local
-PS/2 legality oracle continues to reject questions outside its own interval.
-Then: enable, make/break/extended bytes (`1C F0 1C E0 75
-E0 F0 75`) to a full FIFO, in-order drain with the level dropping on the final
-pop, defined empty read; one-shot acceptance (a held DATA request across a
-five-cycle stall is presented zero times, then accepted once; a distinct
-back-to-back DATA request pops a second byte).
-
-Full STATUS comparisons retain activity bit11: after receiving and draining
-all bytes status is `0x802`, and disabling with one byte retained gives
-`0x809`. Neither drain nor disable clears activity. CONTROL.clear_errors
-explicitly clears it (and sticky error flags), so the empty status then is 2;
-cold reset also yields 2. These expectations follow [HAS](HAS.md)'s STATUS and
-CONTROL contract. Host checks exercise receive→drain→disable→clear
-with retained byte identity; no masking of activity or weakened model equality.
-The queue oracle also accepts an explicit clock-activity event from each
-settled falling edge in the serial stimulus, independently of completed bytes.
-An incomplete frame therefore retains both activity and timeout diagnostics
-(`0xc02` with an empty FIFO). Timeout alone does not invent an edge. Host
-adversaries distinguish these events and check disabled reception and CONTROL
-abort/CLEAR_ERRORS priority against the [HAS](HAS.md) contract.
-
-Host DATA/STATUS/CONTROL
-commands answer ERROR with no pop and no enable change while the PLIC still
-answers the host; parity/stop tags travelling with their bytes, sticky
-diagnostics and `clear_errors`; an incomplete frame's timeout diagnostic with
-no byte; nine bytes filling the FIFO and flagging overflow, the ninth dropped;
-PLIC source 2 priority/enable/threshold, pending, claim returning 2, no
-re-interrupt in service, complete re-pending while nonempty, disable masking
-the level while keeping the byte, re-enable, UART source 1 claiming 1
-unaffected; reset cancelling a posted response, emptying, disabling and the
-legality check still live. Every read compares against the model's status and
-head. The fixture restates the SoC handshake assertions and exposes the other
-windows' request bundles.
-
-## Whole-SoC precise faults (`n2l_ps2_soc_fault`)
-
-Over the identical `n2l_halt_fixture` closure (public ports, SDRAM model,
-25 MHz, seed 85, control file first; `max_cycles = (SDRAM_POWERUP_CYCLES +
-1500) + 3000 + 8 = 9508`, asserted equal in the test), a literal-word RV32IMA
-program ([`test_ps2_soc_fault.py`](../../../../src/nand2linux/dv/input/test_ps2_soc_fault.py),
-no toolchain) installs an mepc+4 handler and executes: legal `lw STATUS` (2),
-`sw CONTROL 1`, `lw CONTROL` (1); then `lb DATA`, `lh STATUS`, misaligned `lw
-DATA+1`, `sw DATA`, `sb CONTROL`, `sw CONTROL 8`, `lw +0x58`, `amoswap.w
-CONTROL`, `lw +0x300` (genuinely unmapped: above the PS/2, warm-reset and
-mailbox windows; `+0x200` is the mailbox CAPABILITY and must not be used),
-`lw +0xfc`; plus legal
-`lw DATA` (0) and `lw +0x100` (warm CAPABILITY `0x57520100`, no PS/2 pop).
-The retire record must show exactly the causes `5 5 4 7 7 7 5 7 5 5` at the
-expected PCs, the legal loads' values, no memory transaction on a trapping
-record and exactly four word transactions into the window. IRQ delivery to the
-CPU is not repeated here (PS/2 pins are idle in this composition); the PLIC
-path is proven in the bus contract and the CPU's external-interrupt take by
-the existing UART tests. The offline `ProgramTests` derive the unmapped probe's
-status from `cfg/memory_map.yaml` (no canonical region may contain
-`0x2000_0300`; `0x2000_0200` must be `n2l_mailbox`), so a future map change that
-claims the probe fails before simulation rather than as a trap-count mismatch.
-
-## CPU software consumer (`n2l_software_console`)
-
-The opt-in public-pin wrapper enables real PS/2 serial input on the existing
-halt/SDRAM composition. Default halt, ROM and G2 compositions keep PS/2 idle.
-A literal 72-word image initializes text/font words, performs byte-lane text
-updates, enables PS/2 and PLIC source 2, then reaches a setup marker. Debug
-halt must acknowledge within the following 16 NOPs, before any DATA read.
-Only then are six complete serial frames injected. Resumed software checks
-STATUS, claims source 2, drains the six bytes in order, completes the source,
-checks no pending claim, clears sticky activity, and writes a received byte
-into text RAM. A coherent held host READ checks the final cached signature.
-The independent decoder compares every PC/instruction, RF destination/value,
-privilege, absence of CSR/traps and all 26 memory effects. Retirement is
-sampled before the edge and verified against committed count/tail afterward;
-the precise-fault target uses this same observation boundary.
-
-At 25 MHz each serial half-bit is 1000 clocks; six frames require 132096
-clocks including inter-frame gaps. Startup 6500, execution 7800 (fixed margin
-plus 200 clocks per instruction-cache line), two halt bounds of 220, final
-READ 200 and reset/terminal overhead give 147053 cycles, seed 74, wall cap
-120 seconds. Setup pause misses, missing bytes, duplicate/drop effects,
-wrong lanes/destinations and early consumer execution fail; no budget rises
-are implicit. This is CPU software/MMIO evidence, not a Linux Set-2 driver,
-interrupt-trap, raster/pixel, or physical keyboard claim.
-
-The uncontrolled frontend reports 227 warnings (200 distinct subjects), not
-lint PASS. The wrapper declares a local 1ns/1ps timescale rather than
-suppressing the missing-timescale diagnostic. 199 subjects match the
-documented halt control. A two-path, full-message
-software-target-only companion matches the remaining exact reset net
-`n2l_software_console_fixture.u_fixture.u_n2l_soc.rst_func_i`. Its actual
-sites are asynchronous PS/2 reset (`n2l_ps2.sv:114`) and synchronous UART SVA
-history (`n2l_soc.sv:867`, `$past(!rst_func_i)`), not a new functional CDC path.
-No assertion/reset logic is changed and this gives no physical reset-timing
-approval. The target guard binds its ordered HDL inputs to the halt-fixture closure
-plus only its own lint control file and public wrapper, both headers,
-top/options, companion/shared-control bytes and runtime oracle dependencies;
-adversaries reject widening, missing rules, other consumers and source drift.
-
-The default halt, ROM and G2 elaborations each report 227 warnings/200
-subjects, identical in full messages, sites and multiplicity to their
-accepted inventories. Both behavior gates have recorded passes: software-consumer
-seed74, 137566 cycles, 71 retirements/26 effects, six bytes
-`1c f0 1c e0 75 f0`, source2 and coherent signature `0x600d0074`; corrected
-fault seed85, 209740ns, exact ten causes and legal words. The software saved
-artifact replays architectural effects, phase/count/tail and held READ;
-actual data-pin driving/no-retire assertions remain live-test checks, not
-independent electrical capture. The fault gate uses its live precise-retirement
-oracle and XML/terminal, not a saved raw-record replay. Both had zero diagnostics
-or owned leftovers. These results are bound to the sources they ran on.
-
-## Commands
+Python oracles ([`ps2_model.py`](../../../../src/nand2linux/dv/input/ps2_model.py)
+queue/transaction model, [`ps2_bus_model.py`](../../../../src/nand2linux/dv/input/ps2_bus_model.py)
+legality model) score Verilator fixtures through public ports; the driver is
+compiled natively against fake input/MMIO boundaries. Linux targets live in
+[`src/nand2linux/cfg/targets.json`](../../../../src/nand2linux/cfg/targets.json),
+the two receiver contracts in the shared [`cfg/targets.json`](../../../../cfg/targets.json).
+None of this is kernel execution, physical keyboard→VT delivery (unproven; no
+attached-keyboard test is claimed) or board timing evidence; the
+[image003 qualification](../../../tools/n2l-linux/IMAGE003_QUALIFICATION.md)
+separately records the kernel and driver build.
 
 ```sh
-python3 tools/build/build.py test n2a_ps2_rx_contract
-python3 tools/build/build.py test n2a_ps2_rx_contract_12m5
+python3 tools/build/build.py test n2a_ps2_rx_contract      # also _12m5
 python3 tools/build/build.py test n2l_ps2_contract
 python3 tools/build/build.py test n2l_ps2_bus_contract
 python3 tools/build/build.py test n2l_ps2_soc_fault
+python3 -B -W error -m unittest src.nand2linux.dv.input.test_ps2 \
+  src.nand2linux.dv.input.test_ps2_bus src.nand2linux.dv.input.test_ps2_soc_fault
+python3 -B -Werror -m unittest src.nand2linux.tools.tests.test_ps2_driver
 ```
+
+## Test map
+
+| Requirement | Test |
+| --- | --- |
+| PS2-R1, PS2-R2 | `n2a_ps2_rx_contract`, `_12m5`, `n2l_ps2_contract`; offline queue model |
+| PS2-R2..R5 | [`n2l_ps2_bus_contract`](#canonical-bus-contract-n2l_ps2_bus_contract) |
+| PS2-R3 | [`n2l_ps2_soc_fault`](#whole-soc-precise-faults-n2l_ps2_soc_fault) |
+| PS2-R5, CPU consumer | [`n2l_software_console`](#cpu-software-consumer-n2l_software_console) |
+| PS2-R6 | [Driver regression](#linux-driver-state-regression), [console teardown](#persistent-console-relay-teardown) |
+| PS2-R7 | [`n2l_jtag_keyboard_contract`, `n2l_jtag_host_session`](#jtag-and-physical-input-composition) |
+
+## Offline checks
+
+The queue model covers all byte/error combinations, raw prefixes,
+full/pop/push/drop-new, draining, disable/CONTROL priority, timeout diagnostics
+and clock rounding (2500 clocks at 12.5 MHz, 5000 at 25 MHz for 200 µs) and
+accepts a clock-activity event from each settled falling edge. The legality
+model enumerates every word offset, shift, width, atomic, PTE and
+reserved-bit shape with its mcause. The SoC program test pins its encodings and
+cycle budget; `ProgramTests` derive the unmapped probe from
+`cfg/memory_map.yaml` (no region may contain `0x2000_0300`; `0x2000_0200` must
+be `n2l_mailbox`).
+
+## Isolated contracts
+
+`n2a_ps2_rx_contract`, `n2a_ps2_rx_contract_12m5` and `n2l_ps2_contract`:
+public ports, seed 74, 1ns/1ps, 250000 cycles, 120 s, 40 or 80 ns period,
+1/7/19 ns asynchronous pin phases. The [common receiver DV](../../common/ps2/DV.md)
+owns the receiver matrix; the `public_port_fifo` matrix covers response stalls,
+all 15 non-full CONTROL strobes, reserved bits, unchanged diagnostics on
+invalid writes, clear-activity, full simultaneous stop/pop, pointer wrap,
+tagged frames, reset/disable/abort at every partial-frame phase, the
+stop/CONTROL matrix and the held-valid case (zero pops while ready is low, two
+pops for two ready cycles). These three have not run in this registry.
+
+## Canonical bus contract (`n2l_ps2_bus_contract`)
+
+[`n2l_ps2_bus_fixture`](../../../../src/nand2linux/dv/input/n2l_ps2_bus_fixture.sv)
+holds the product `n2l_bus`, `n2l_plic` and `n2l_ps2` under a core-protocol
+player (Q102H checks, Q103H request with `ready_Q103H`, Q105H response after two
+advancing edges), the host port, PS/2 pins, a UART source-1 stimulus and both
+PLIC contexts, at 12.5 MHz (80 ns, 1ns/1ps, seed 74, 120000 cycles, 180 s).
+[`test_ps2_bus.py::ps2_bus_contract`](../../../../src/nand2linux/dv/input/test_ps2_bus.py), in order:
+
+1. Reset state; the Q102H legality matrix (all offsets, shifts,
+   read/write/reserved/narrow/atomic/PTE shapes, window edges; RAM/UART/PLIC
+   not faulting) against the oracle with no pop or diagnostic change.
+   `0x20000100` (warm reset) returns tied-zero data without error or PS/2
+   request; `0x1ffffffc`, `0x20000300` and `0x20001000` fault.
+2. Enable; `1C F0 1C E0 75 E0 F0 75` to a full FIFO; in-order drain with the
+   level dropping on the last pop; defined empty read.
+3. One-shot acceptance: a DATA request held across a five-cycle stall is
+   accepted once; a back-to-back request pops a second byte.
+4. STATUS keeps activity bit 11: `0x802` after draining, `0x809` disabled with
+   one byte, 2 after clear_errors or cold reset, `0xc02` for an incomplete
+   frame (activity and timeout, empty FIFO).
+5. Host DATA/STATUS/CONTROL answer ERROR without pop or enable change while the
+   PLIC answers; parity/stop tags, sticky diagnostics, `clear_errors`; nine
+   bytes overflow, ninth dropped.
+6. PLIC source 2 priority/enable/threshold, claim 2, no re-interrupt in
+   service, re-pending while nonempty, disable masking with the byte kept,
+   UART source 1 claiming 1 unaffected; reset cancelling a posted response.
+
+Every read compares with the model's status and head; the fixture restates the
+SoC handshake assertions.
+
+**Lint controls.** [`n2l_ps2_bus_lint.v`](../../../../src/nand2linux/dv/input/n2l_ps2_bus_lint.v)
+is listed first and carries the package/bus/PLIC exemptions the unit and halt
+controls record (both path forms), plus six exact `UNOPTFLAT` subjects under
+`n2l_ps2_bus_fixture`: `clint_req_o`, `vga_req_o`, `host_clint_req_o`,
+`host_vga_req_o`, `warm_reset_req_o`, `host_warm_reset_req_o`. Each is a packed
+public silence-witness output whose `wr_en`/`lane_wr_en` derive only from
+inputs (no bit-level cycle). The wrapper keeps all 46 ports;
+`n2l_ps2_bus_dut.sv` precedes the fixture, each module in its own file; no
+`DECLFILENAME` exemption. One `SYNCASYNCNET` subject,
+`n2l_ps2_bus_fixture.reset_i`, is controlled by full message and path: its
+sites are the peripheral `N2A_DFF_ARST_VAL` reset and the fixture assertion's
+`disable iff(reset_i)` (DV bookkeeping, no board reset approval).
+`test_ps2_bus_lint.py` binds the rationale to exact bytes, target membership,
+messages and extracted field dependencies and rejects feedback, path, net and
+message mutations. The uncontrolled inventory has 303 subjects; a source change
+needs fresh strict inventory and behaviour. Injection stays idle in this
+fixture.
+
+## Whole-SoC precise faults (`n2l_ps2_soc_fault`)
+
+Over the `n2l_halt_fixture` closure (public ports, SDRAM model, 25 MHz, seed 85,
+control file first, `max_cycles = (SDRAM_POWERUP_CYCLES + 1500) + 3000 + 8 = 9508`,
+asserted), a literal-word RV32IMA program
+([`test_ps2_soc_fault.py`](../../../../src/nand2linux/dv/input/test_ps2_soc_fault.py))
+with an mepc+4 handler runs legal `lw STATUS` (2), `sw CONTROL 1`,
+`lw CONTROL` (1), then `lb DATA`, `lh STATUS`, `lw DATA+1`, `sw DATA`,
+`sb CONTROL`, `sw CONTROL 8`, `lw +0x58`, `amoswap.w CONTROL`, `lw +0x300`,
+`lw +0xfc`, plus legal `lw DATA` (0) and `lw +0x100` (warm CAPABILITY
+`0x57520100`, no pop). Required: causes `5 5 4 7 7 7 5 7 5 5` at the expected
+PCs, legal values, no memory transaction on a trap and exactly four word
+transactions into the window. Recorded pass: seed 85, 209740 ns.
+
+## CPU software consumer (`n2l_software_console`)
+
+An opt-in public-pin wrapper enables PS/2 on the halt/SDRAM composition
+(defaults keep it idle). A literal 72-word image sets up text/font words and
+byte-lane text updates, enables PS/2 and source 2, then reaches a marker; debug
+halt must acknowledge within 16 NOPs, before any DATA read. Six serial frames
+are then injected; software checks STATUS, claims source 2, drains six bytes in
+order, completes, checks no pending claim, clears activity and writes a byte to
+text RAM; a held host READ checks the cached signature. The decoder compares
+every PC, instruction, destination/value, privilege, absence of CSR/traps and
+all 26 memory effects.
+
+Budget at 25 MHz: half-bit 1000 clocks; six frames 132096 clocks; startup 6500,
+execution 7800, two halt bounds of 220, READ 200 and overhead give 147053
+cycles, seed 74, 120 s. Recorded pass: 137566 cycles, 71 retirements, 26
+effects, bytes `1c f0 1c e0 75 f0`, source 2, signature `0x600d0074`.
+
+Warnings: 227 (200 subjects), not lint PASS; 199 match the halt control, and a
+software-only companion matches the reset net
+`n2l_software_console_fixture.u_fixture.u_n2l_soc.rst_func_i` (sites
+`n2l_ps2.sv:114` asynchronous reset and `n2l_soc.sv:867` `$past(!rst_func_i)`).
+The wrapper declares 1ns/1ps. The target guard binds the halt closure plus its
+own control and wrapper and rejects widening and drift. Default halt, ROM and
+G2 elaborations keep their accepted 227/200 inventories.
+
+## Linux driver state regression
+
+`test_ps2_driver` compiles the real driver tables, decoder, IRQ and
+open/close functions (compile cap 5 s, run 2 s, no SDK/HDL/device): plain and
+extended make, repeat value 2, break and orphan break, held modifier/key
+release on tagged errors, overflow/parity/frame/timeout discard, prefix/Pause
+reset, fresh make after error, unknown-code non-release, activity non-error,
+close/open and a stale IRQ after close. The input boundary models Linux
+6.12.109's 0/1 versus repeat-2 filtering. Mutants that must fail: booleanized
+repeat, omitted release, stale IRQ admission. Locking is source-reviewed; SMP
+races are not tested.
 
 ## Persistent console relay teardown
 
-The actual C/PTY tests in `test_console_input.py` must cover both live and
-workbench relays: fault a running session, send its owner-bound STOP, observe
-complete END status1 and shell status1, then deliver VT input to the same boot
-shell. This proves local RELEASE without disguising the failed session.
-The transport-loss test must continue to prove that incomplete END never
-releases keyboard ownership. Use explicitly compiled host-only console, peer,
-relay and workbench binaries; these tests do not prove FPGA behavior.
-
-With relay diagnostics enabled, the actual workbench test must verify a bounded
-private file, successful full binary transfer metadata, frozen first-fault
-metadata, observed STOP, and preserved nonzero result. Existing evidence files
-must remain unchanged. Disabled diagnostics must produce no file. The target
-build cache and Buildroot source staging include the diagnostic header.
+`test_console_input.py` runs host-built console, peer, relay and workbench
+binaries for live and workbench relays: fault a session, send its owner-bound
+STOP, observe END status 1 and shell status 1, then deliver VT input to the
+same boot shell; incomplete END never releases keyboard ownership. With relay
+diagnostics enabled the workbench test verifies a bounded private file, full
+transfer metadata, frozen first-fault metadata, observed STOP and the nonzero
+result; disabled diagnostics write nothing; the cache and Buildroot staging
+include the diagnostic header.
 
 ## JTAG and physical input composition
 
-Target `n2l_jtag_keyboard_contract` (25 MHz, the DE2-115 and simulation clock)
-exercises the common endpoint
-([common jtag DV](../../common/jtag/DV.md) owns its standalone contract) with
-the existing `n2l_ps2`, real serial receiver, eight-entry FIFO and local MMIO.
-The public-pin fixture and `test_jtag_keyboard.py` (extending the common
-`Bench` with MMIO and physical frames) never inspect private registers. Directed
-wire/status assertions cover ordered Set-2 bytes, exact accepted/refused replay,
-physical serial reception and parity tags, full FIFO and partial/zero refusal,
-IR0/3 bypass and IR2 status with no submit, IR changes aborting partial scans,
-short-scan rejection, the real hub's late TDI (leading junk bits and extra
-Shift-DR cycles) leaving the command and status unchanged, malformed framing and wrong sequence failing closed,
-sequence wrap, busy-submission refusal without command overwrite, and stopped
-TCK while system/physical input continues.
+`n2l_jtag_keyboard_contract` (25 MHz) runs the common endpoint
+([common DV](../../common/jtag/DV.md)) with the real `n2l_ps2`, receiver,
+FIFO and MMIO through public pins (`test_jtag_keyboard.py`, extending the
+common `Bench`):
 
-CONTROL collisions at each prefix0..3 cover enable, disable, clear FIFO and
-clear diagnostics. A serial stop-edge collision proves physical priority over
-JTAG; a full-FIFO simultaneous DATA pop accepts one new byte and returns the
-old head. Reset at each offered prefix with stopped TCK clears FIFO/protocol
-state and permits only a fresh sequence0 after synchronized release. Acceptance
-is checked both at the public sink handshake and by draining DATA; the oracle
-counts writes, never staging or bytes remaining after a software clear.
+- Ordered Set-2 bytes, exact accepted/refused replay, serial reception and
+  parity tags, full FIFO, partial and zero refusal.
+- IR0/3 bypass, IR2 status without submit, IR change aborting a scan,
+  short-scan rejection, the hub's late TDI leaving command and status intact.
+- Malformed framing and wrong sequence failing closed, sequence wrap,
+  busy-submission refusal, stopped TCK while input continues.
+- CONTROL collisions at prefixes 0..3 (enable, disable, clear FIFO, clear
+  diagnostics); a stop-edge collision gives physical priority; a full-FIFO pop
+  accepts one byte and returns the old head; reset at each prefix with stopped
+  TCK permits only a fresh sequence 0.
 
-The existing PS/2 local/window/driver tests remain the compatibility gates.
-UART hostbridge tests reject the keyboard opcode while preserving console, VGA,
-shared-window, mailbox, bulk and frame behavior. Native clocks/CDC/fit and any
-physical evidence have separate owners; these tests grant no hardware slot.
-
-`n2l_jtag_host_session` is the separately composed firstmate-owned target. It
-runs the actual Python host session against this fixture, using the public
-`Bench` scan/MMIO helpers. It covers physical input followed by ordered host
-Set-2 bytes, zero/partial refusal with known-suffix resubmission, reconnection
-from sequence/total, reply loss after Update-DR without replay, and FPGA reset
-before the next submit stopping the host without a write. That composed test
-complements the independent directed wire oracle rather than replacing it.
+Acceptance is checked at the sink handshake and by draining DATA. UART bridge
+tests reject the keyboard opcode while preserving the other transports.
+`n2l_jtag_host_session` runs the Python host session against this fixture:
+physical then host bytes, zero/partial refusal with suffix resubmission,
+reconnection from sequence/total, reply loss after Update-DR without replay,
+and FPGA reset stopping the host before the next submit.
 
 ## JTAG SoC warning boundary
 
-The canonical SoC fixtures tie the scan inputs idle and bind TDO to an explicitly
-unused signal. Their public-depth instrumentation exposes two additional reset
-vectors. `n2l_jtag_soc_lint.v` is included only in targets containing the product
-SoC, immediately after the endpoint source; standalone endpoint tests remain
-strict without this companion.
-
-The companion carries no `TIMESCALEMOD` rule: every target that lists it sets
-the 1ns/1ps timescale, so those diagnostics no longer occur (the dead
-`n2a_reset_sync`/`n2a_jtag_keyboard` pairs were pruned in #301). It admits the full
-`SYNCASYNCNET` message for the two named JTAG reset vectors in each of eleven
-explicit fixture hierarchies. It has no wildcard net or diagnostic-class waiver.
-The common reset vector shifts bit0 into bit1; bit1 asserts local reset
-asynchronously and releases on its destination clock. The system release also
-masks injection while the endpoint state is reset. These uses stay within that
-local clock domain. Public packed-vector classification does not justify an
-asynchronous timing exception in the FPGA.
-
-`test_jtag_soc_lint.py` binds the common reset, endpoint and exact rules to their
-source hashes, verifies the target boundary, and rejects wider classes, paths,
-nets and duplicate rules. Changes require fresh strict lint of all eleven SoC
-top compositions and representative behavior. Native stage-to-stage timing,
-held-mailbox bounds and reset recovery/removal remain independent acceptance
-requirements; this DV companion grants none of them.
+SoC fixtures tie scan inputs idle and bind TDO to an unused signal.
+`n2l_jtag_soc_lint.v` follows the endpoint source only in targets with the
+product SoC. It carries no `TIMESCALEMOD` rule (those targets set 1ns/1ps) and
+admits the full `SYNCASYNCNET` message for the two named JTAG reset vectors in
+each of eleven fixture hierarchies, with no wildcard. The reset vector shifts
+bit 0 into bit 1, which asserts local reset asynchronously and releases on its
+destination clock, within one domain. `test_jtag_soc_lint.py` binds the reset,
+endpoint and rules to source hashes and rejects wider classes, paths, nets and
+duplicates; changes need fresh strict lint of all eleven SoC tops. Native
+timing, mailbox bounds and reset recovery/removal remain separate acceptance.

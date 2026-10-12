@@ -16,7 +16,7 @@ The commit engine reads one byte per two clocks from the synchronous RAM, assemb
 
 ## Readout and counters
 
-One `R` may be active after all write slots are free and replies are drained. It fetches each 16-byte line from the SDRAM controller response, streams up to 65,520 bytes over UART without another host request, and computes the response CRC from those returned bytes. In this cache-free playground, the pin-level model supplies backing-SDRAM bytes. This is distinct from nand2linux's current CPU/cache-visible `R` behavior; the current [image-verification discussion](../../nand2linux/performance-roadmap.md) cannot treat the two as equivalent without an ownership/coherence design.
+One `R` may be active after all write slots are free and replies are drained. It fetches each 16-byte line from the SDRAM controller response, streams up to 65,520 bytes over UART without another host request, and computes the response CRC from those returned bytes. In this cache-free playground, the pin-level model supplies backing-SDRAM bytes. This is distinct from nand2linux's current CPU/cache-visible `R` behavior; the current [image-verification discussion](../../nand2linux/perf/decisions.md#directions) cannot treat the two as equivalent without an ownership/coherence design.
 
 The fixture exposes committed frames, line writes, line reads, SDRAM wait cycles, UART framing errors, and the sticky protocol fault. Benchmarks report 12.5 MHz cycles for 2,048 payload bytes in each direction. These counters separate UART time from SDRAM waiting; they do not assert actual board throughput.
 

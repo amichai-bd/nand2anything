@@ -280,7 +280,7 @@ if cocotb is not None:
         assert drv.console_in[-1] == ord('x'), drv.console_in
         # Console text back to back with a valid packet, no gaps: the text queued before the packet is
         # still draining when the packet completes; the packet leaves the queue unseen and only the text
-        # reaches the console, in order (gated queue, hostbridge/HAS.md "Receive side")
+        # reaches the console, in order (gated queue, hostbridge/HAS.md "Wire")
         con_before, before = len(drv.console_in), len(drv.wire.responses)
         await drv.send_wire(b'ab' + hb.ping(24, 0xC0FFEE01) + b'cd', gap=1)
         await drv.chars(40)

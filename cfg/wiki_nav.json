@@ -275,10 +275,7 @@
           "items": [
             "wiki/src/nand2linux/cpu-benchmark.md",
             "wiki/src/nand2linux/cpu-pipeline-dv.md",
-            "wiki/src/nand2linux/cpu-profile-dv.md",
             "wiki/src/nand2linux/perf-history.md",
-            "wiki/src/nand2linux/performance-roadmap.md",
-            "wiki/src/nand2linux/rtl-layout.md",
             {
               "dir": "wiki/src/nand2linux/fpga",
               "items": [
@@ -291,7 +288,6 @@
               "items": [
                 "wiki/src/nand2linux/hostbridge/HAS.md",
                 "wiki/src/nand2linux/hostbridge/DV.md",
-                "wiki/src/nand2linux/hostbridge/FILES.md",
                 "wiki/src/nand2linux/hostbridge/LINUX.md"
               ]
             },
@@ -299,7 +295,6 @@
               "dir": "wiki/src/nand2linux/input",
               "items": [
                 "wiki/src/nand2linux/input/HAS.md",
-                "wiki/src/nand2linux/input/MAS.md",
                 "wiki/src/nand2linux/input/DV.md"
               ]
             },
@@ -346,9 +341,7 @@
               "dir": "wiki/src/nand2linux/pmon",
               "items": [
                 "wiki/src/nand2linux/pmon/HAS.md",
-                "wiki/src/nand2linux/pmon/MAS.md",
-                "wiki/src/nand2linux/pmon/DV.md",
-                "wiki/src/nand2linux/pmon/SOFTWARE.md"
+                "wiki/src/nand2linux/pmon/DV.md"
               ]
             },
             {
@@ -363,12 +356,6 @@
               "dir": "wiki/src/nand2linux/rtl-diagram",
               "items": [
                 "wiki/src/nand2linux/rtl-diagram/nand2linux-rtl-diagram.html"
-              ]
-            },
-            {
-              "dir": "wiki/src/nand2linux/sw",
-              "items": [
-                "wiki/src/nand2linux/sw/dropbox.md"
               ]
             }
           ]

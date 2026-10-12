@@ -52,7 +52,7 @@ verifies pristine upstream source, copies it to `opensbi-patched`, applies the
 patches, and records their hashes and effective source digest in `build.json`.
 The patched tree and patch log are exclusive outputs. Firmware cache imports
 must match the current patch identity in addition to existing address/ISA/hash
-checks. [PMU software](../../src/nand2linux/pmon/SOFTWARE.md) owns the counting,
+checks. [PMU software](../../src/nand2linux/pmon/HAS.md#linux-software) owns the counting,
 coherent group, failure and guest qualification contracts.
 
 The image ships the console relay. `stage_relay_sources` copies the
@@ -473,7 +473,7 @@ The retained-replay form is covered by `test_loader_replay_binding.py` and
 
 Linux product RTL, including board tops and PLL adapters, lives in
 `src/nand2linux/rtl/{core,ls,other}/`;
-[the layout page](../../src/nand2linux/rtl-layout.md) owns the grouping.
+[the layout page](../../src/nand2linux/README.md#rtl-layout) owns the grouping.
 Recorded source and warning manifests describe their original executions; a
 source relocation does not revalidate a warning allowance.
 

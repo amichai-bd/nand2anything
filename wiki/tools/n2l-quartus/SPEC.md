@@ -144,6 +144,6 @@ Linux product RTL lives one level below `src/nand2linux/rtl/` in three
 groups: `core/` (CPU pipeline and packages), `ls/` (load/store logic, caches,
 memory controllers and adapters) and `other/` (peripherals, boot ROMs, SoC
 decode, board tops and PLL adapters);
-[the layout page](../../src/nand2linux/rtl-layout.md) owns the grouping.
+[the layout page](../../src/nand2linux/README.md#rtl-layout) owns the grouping.
 Recorded source and warning manifests describe their original executions; a
 source relocation does not revalidate a warning allowance.

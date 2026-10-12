@@ -750,7 +750,7 @@ or four-CPU-cycle table. Refresh/backpressure adds bounded delay. Successor
 #362 must derive its own timing after moving the MC boundary.
 
 The PS/2 window's bus adapter, Q102H legality gate and SoC wiring are in the
-[input MAS](../input/MAS.md); `n2l_soc.SOC_CLK_HZ` (25 000 000 on the
+[input MAS](../input/HAS.md#architecture); `n2l_soc.SOC_CLK_HZ` (25 000 000 on the
 DE2-115) is the receiver's timeout domain.
 
 RAM spans `0x80000000..0x83ffffff`; the boot ROM overlays the first 4 KiB for
@@ -1609,7 +1609,7 @@ accepted text-only scope. No reset, retry or new physical action is implicit.
 
 ## Performance counters
 
-The [PMON contract](../pmon/HAS.md), [implementation](../pmon/MAS.md) and
+The [PMON contract](../pmon/HAS.md), [implementation](../pmon/HAS.md#implementation) and
 [verification plan](../pmon/DV.md) own standard programmable counter behavior.
 
 The SoC exposes vendor-neutral JTAG scan ports (`jtag_tck`, `jtag_ir`,
@@ -1617,7 +1617,7 @@ The SoC exposes vendor-neutral JTAG scan ports (`jtag_tck`, `jtag_ir`,
 `jtag_tdo`). `u_jtag_keyboard` drives `u_n2l_ps2` injection on the functional
 reset epoch; UART hostbridge has no keyboard ports. Board binding is the
 manual instance0 `n2a_jtag_virtual` (common); unrelated simulation fixtures tie scan
-inputs idle and leave TDO open. [Input MAS](../input/MAS.md#jtag-endpoint)
+inputs idle and leave TDO open. [Input MAS](../input/HAS.md#jtag-keyboard-wire-contract)
 owns handshake, pipeline and reset behavior.
 
 ## Pending-store concurrency contract (issue 175)
