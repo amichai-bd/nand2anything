@@ -7,15 +7,40 @@
 
   // ---- dark mode: a stored choice wins; otherwise follow the OS ----
   function stored() { try { return localStorage.getItem("theme"); } catch (e) { return null; } }
+  function setTheme(theme) { doc.dataset.theme = theme; drawDiagrams(); }
   document.querySelector(".theme-toggle").addEventListener("click", function () {
     var next = doc.dataset.theme === "dark" ? "light" : "dark";
-    doc.dataset.theme = next;
+    setTheme(next);
     try { localStorage.setItem("theme", next); } catch (e) { /* private mode */ }
   });
   var media = matchMedia("(prefers-color-scheme: dark)");
   media.addEventListener("change", function (e) {
-    if (!stored()) doc.dataset.theme = e.matches ? "dark" : "light";
+    if (!stored()) setTheme(e.matches ? "dark" : "light");
   });
+
+  // ---- Mermaid diagrams: load the vendored bundle only on pages that have
+  // one, and redraw from the kept source in the current theme ----
+  var diagrams = Array.prototype.slice.call(document.querySelectorAll("pre.mermaid"));
+  var drawing = Promise.resolve();
+  function drawDiagrams() {
+    if (!window.mermaid || !diagrams.length) return;
+    drawing = drawing.then(function () {
+      diagrams.forEach(function (d) {
+        if (d.dataset.source === undefined) d.dataset.source = d.textContent;
+        d.removeAttribute("data-processed");
+        d.textContent = d.dataset.source;
+      });
+      window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict",
+        theme: doc.dataset.theme === "dark" ? "dark" : "default" });
+      return window.mermaid.run({ nodes: diagrams });
+    }).catch(function (e) { if (window.console) console.error(e); });
+  }
+  if (diagrams.length) {
+    var ms = document.createElement("script");
+    ms.src = root + "assets/mermaid.min.js";
+    ms.onload = drawDiagrams;
+    document.head.appendChild(ms);
+  }
 
   // ---- mobile sidebar ----
   document.querySelector(".navbar-toggle").addEventListener("click", function () {
