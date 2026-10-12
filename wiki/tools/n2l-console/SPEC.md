@@ -3188,4 +3188,3 @@ progress and receipts and a checksum-verified download; correlated
 source-tagged events including rejections, rotation, redaction and log
 failure; visible TUI changes, idle-following suppression and Follow. Existing
 regressions keep their guarantees; fake transports are not physical proof.
-
