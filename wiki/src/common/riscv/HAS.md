@@ -1,49 +1,49 @@
-# Common RV32 register-file architecture
+# Common RV32 register file
 
-## Purpose and ownership
+[`n2a_rv32_regfile`](../../../../src/common/rtl/n2a_rv32_regfile.sv) is the
+project-neutral RV32 integer register state shared by nand2doom and nand2linux,
+independently written here. Decode, forwarding, privilege, traps and address
+maps stay with each project; the [RISC-V ownership boundary](../../riscv/ownership.md)
+owns promotion of further blocks.
 
-The common RV32 register file is the project-neutral architectural state block
-shared by nand2doom and nand2linux. This page owns its observable interface and
-behavior. The [MAS](MAS.md) owns the selected implementation and the
-[DV plan](DV.md) owns verification. CPU decode, forwarding, privilege, traps,
-address maps, and software policy remain with each project.
+## Interface
 
-The implementation is independently written in this repository and proven by
-two consumers. It does not derive from reference product RTL.
+One 25 MHz clock, synchronous active-high reset, two combinational read ports,
+one synchronous write port.
 
-## Interface and timing
-
-[`n2a_rv32_regfile`](../../../../src/common/rtl/n2a_rv32_regfile.sv) has one
-25 MHz clock, synchronous active-high reset, two independent combinational read
-ports, and one synchronous write port.
-
-| Port | Direction | Width | Contract |
+| Port | Dir | Width | Contract |
 | --- | --- | ---: | --- |
-| `clk_i` | input | 1 | Functional 25 MHz clock. |
-| `rst_i` | input | 1 | Synchronous active-high reset. |
-| `read_a_index_i`, `read_b_index_i` | input | 5 each | Independent architectural source indices. |
-| `read_a_data_o`, `read_b_data_o` | output | 32 each | Current source values, combinationally selected. |
-| `write_enable_i` | input | 1 | Enables one update on the rising edge. |
-| `write_index_i` | input | 5 | Architectural destination index. |
-| `write_data_i` | input | 32 | Destination value. |
+| `clk_i` | in | 1 | 25 MHz clock. |
+| `rst_i` | in | 1 | Synchronous active-high reset. |
+| `read_a_index_i`, `read_b_index_i` | in | 5 each | Independent source indices. |
+| `read_a_data_o`, `read_b_data_o` | out | 32 each | Current values, combinational. |
+| `write_enable_i` | in | 1 | One update on the rising edge. |
+| `write_index_i` | in | 5 | Destination index. |
+| `write_data_i` | in | 32 | Destination value. |
 
-Reset clears `x1` through `x31` and wins over an enabled write on the same
-edge. `x0` always reads as zero and ignores writes. For an enabled nonzero
-destination, reads before the rising edge return the old value and reads after
-the edge return the new value; there is no write-through bypass.
+- Reset clears `x1`-`x31` and wins over a same-edge write.
+- `x0` reads zero and ignores writes.
+- Reads before an enabled edge return the old value, after it the new value;
+  no write-through bypass.
+- All indices are valid; inputs must be known. An unknown read index, write
+  enable or enabled-write payload violates the interface.
 
-All five-bit indices are valid. Inputs must be known binary values. An unknown
-read index, write enable, or enabled-write payload violates the interface.
+## Architecture
 
-## Consumers and compatibility
+31 words for `x1`-`x31`; one `always_comb` read mux pair; one
+`N2A_MEM_WRITE_RST` form (reset sweep, then a write enabled by
+`write_enable_i && write_index_i != 0`), not an inferred RAM. Assertions cover
+known indices, controls, payload and `x0` outputs. No bypass, latch, clock gate
+or project package.
 
-- nand2doom instantiates `n2a_rv32_regfile` directly in both cores. The
-  `n2d_rv32_regfile` verification target exercises the common module with
-  the shared register-file oracle.
-- nand2linux instantiates the common module in its DV consumer wrapper
-  (`n2l_shared_regfile_consumer`) below its state-update/observation ports.
-  The Linux product pipeline uses its own forwarding `n2l_regfile`; Linux
-  privilege and platform policy do not enter this block.
+## Consumers and change boundary
 
-Both consumers must compile and pass their focused Python/Verilator checks
-whenever this contract changes.
+| Consumer | Use | Target |
+| --- | --- | --- |
+| nand2doom | Instantiated directly in both cores | `n2d_rv32_regfile` |
+| nand2linux | DV wrapper `n2l_shared_regfile_consumer`; the product pipeline uses its own forwarding `n2l_regfile` | `n2l_shared_regfile_consumer` |
+
+Wrappers may rename ports but not add state or change reset or same-cycle
+timing. A change to width, reset value, write priority, read timing or
+same-cycle semantics updates both consumer specs and passes all three
+regressions in [DV](DV.md).

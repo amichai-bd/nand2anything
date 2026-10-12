@@ -29,7 +29,7 @@ Start released, play, Right pressed. GIFs show them at 1000 ms each
 | --- | --- |
 | Hierarchy | `system` profile of [nand2mario-rtl-diagram.json](../../src/nand2mario/rtl-diagram/nand2mario-rtl-diagram.json) (fresh per `rtl_diagram.py check`), lanes by RTL directory |
 | Regression | [regress-level0-summary.json](regress-level0-summary.json): `--area mario`, main `6749097`, cloud agent container, 56/56 PASS, 196.7 s wall |
-| Stats | commit `6749097`; fit from the DE10-Lite [fitted results](../../src/nand2mario/fpga/MAS.md#fitted-results) at source `2c669dc` ([#529](https://github.com/amichai-bd/nand2anything/pull/529)) |
+| Stats | commit `6749097`; fit from the DE10-Lite [fitted results](../../src/nand2mario/fpga/HAS.md#fitted-results) at source `2c669dc` ([#529](https://github.com/amichai-bd/nand2anything/pull/529)) |
 
 ## Games gallery (all pinned ROM-only homebrew)
 

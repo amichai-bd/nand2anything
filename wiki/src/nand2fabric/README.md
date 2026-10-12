@@ -1,37 +1,24 @@
 # nand2fabric processor mesh
 
-## Destination and ownership
-
 nand2fabric (`n2f`) is multiple RISC-V CPUs connected through a router mesh for
-distributed computations. This page owns that project architecture destination;
-the [cross-project comparison](../../project/architecture.md) owns its relation
-to the other four projects. Shared FPGA blocks under `src/common/` remain
-infrastructure, not the definition or implementation of this mesh.
+distributed computation. The [project architecture](../../project/architecture.md)
+owns its relation to the other projects. Common `src/common/` blocks are
+infrastructure, not this mesh.
 
-## Unresolved design boundaries
+## Open choices
 
-The CPU variant/count, mesh dimensions, routing/flow control, local memory and
-coherence policy, workload runtime/OS choice, board partition and external
-interfaces require scoped architecture decisions before implementation. Do not
-infer a network size, cache-coherent system or multi-board requirement from the
-word mesh. The default25MHz and Python/Verilator methodology apply; any clock
-exception needs its own explicit interface need and validation.
+CPU variant and count, mesh dimensions, routing and flow control, local memory
+and coherence, workload runtime or OS, board partition and external interfaces
+all need scoped decisions, with owner direction outside an issue's
+authorization, before product work. Do not infer a network size, coherence or
+multi-board requirement from the word mesh. The 25 MHz default and
+Python/Verilator methodology apply. An implementation defines a small
+computation, an independent oracle, finite simulation, native and physical
+gates, and the VGA demonstration.
 
-The scope is unresolved: a bounded mesh architecture/demonstration issue, with
-owner direction for choices outside its authorization, precedes product work.
-This page is not an instruction to implement unspecified decisions autonomously.
+## Evidence
 
-An implementation must define a small distributed computation, independent
-result oracle, finite simulation/native/physical gates and the VGA
-demonstration content. No router protocol, source tree, workload or display
-output is claimed here. Reuse only common contracts with real compatible consumers.
-
-## Current evidence
-
-No processor mesh or distributed-computation result exists. Existing
-common reset/UART/VGA/memory work is not mesh evidence. The bounded
-common-composition smoke is not this product's acceptance; the
-[project architecture](../../project/architecture.md) owns that scope.
-The [five-project showcase](../../showcase/README.md#replacement-ownership)
-reserves one actual FPGA VGA screenshot and one GIF, both pending. Their
-content is defined with the demonstration; do not create synthetic substitute media.
+No mesh or distributed-computation result exists; common reset, UART, VGA and
+memory work and the common-composition smoke are not mesh evidence. The
+[showcase](../../showcase/README.md#replacement-ownership) reserves one actual
+FPGA VGA screenshot and one GIF, both pending; do not create synthetic media.

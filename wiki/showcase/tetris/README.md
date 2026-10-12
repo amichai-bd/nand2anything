@@ -89,4 +89,4 @@ and is explicitly unknown.
 | --- | --- |
 | Hierarchy | `hack-computer` profile of [nand2tetris-rtl-diagram.json](../../src/nand2tetris/rtl-diagram/nand2tetris-rtl-diagram.json) |
 | Regression | [regress-level0-summary.json](regress-level0-summary.json): `--area tetris`, main `6749097`, cloud agent container, 17/17 PASS, 37.5 s wall |
-| Stats | commit `6749097`; fit from the DE2-115 [synthesis results](../../src/nand2tetris/fpga/DE2-115.md#synthesis-results) recorded with [#227](https://github.com/amichai-bd/nand2anything/pull/227) on 2026-10-06 (no source commit named there) |
+| Stats | commit `6749097`; fit from the DE2-115 [synthesis results](../../src/nand2tetris/system/HAS.md#synthesis-results) recorded with [#227](https://github.com/amichai-bd/nand2anything/pull/227) on 2026-10-06 (no source commit named there) |

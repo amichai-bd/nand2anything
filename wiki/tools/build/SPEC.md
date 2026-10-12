@@ -14,7 +14,7 @@ tool policy.
 | [`src/nand2doom/tools/n2d_image.py`](../../../src/nand2doom/tools/n2d_image.py) | Bounded nand2doom RV32IM/ILP32 image builder. |
 | [`src/nand2doom/tools/n2d_doom.py`](../../../src/nand2doom/tools/n2d_doom.py) | Pinned licensed-input Doom fetch and RV32IM image builder. |
 | [`tools/build/requirements-dv.txt`](../../../tools/build/requirements-dv.txt) | Python DV dependency pin. |
-| [`tools/build/rom_image.py`](../../../tools/build/rom_image.py) | Exact ROM image rule shared by the common `n2a_rom` backends: `$readmemh` word-image completeness check, Verilog-hex to Intel `.mif` conversion with round-trip proof, staging record; contract owned by the [shared memory contracts](../../src/common/memory/SHARED_CONTRACTS.md#synchronous-rom-with-initial-contents). |
+| [`tools/build/rom_image.py`](../../../tools/build/rom_image.py) | Exact ROM image rule shared by the common `n2a_rom` backends: `$readmemh` word-image completeness check, Verilog-hex to Intel `.mif` conversion with round-trip proof, staging record; contract owned by the [shared memory contracts](../../src/common/memory/HAS.md#synchronous-rom-with-initial-contents). |
 | [`cfg/targets.json`](../../../cfg/targets.json) | Versioned declarative target registry. |
 | [`tools/build/tests/test_build.py`](../../../tools/build/tests/test_build.py) | Builder unit tests. |
 | [`tools/build/tests/test_runtime_inputs.py`](../../../tools/build/tests/test_runtime_inputs.py) | Runtime-input staging unit tests. |

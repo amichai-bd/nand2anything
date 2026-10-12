@@ -17,7 +17,7 @@
   },
   "replay": {"revision": "6749097", "host": "cloud agent container", "jobs": 2},
   "fits": [
-    {"kind": "markdown", "source": "wiki/src/nand2mario/fpga/MAS.md", "section": "Fitted results",
+    {"kind": "markdown", "source": "wiki/src/nand2mario/fpga/HAS.md", "section": "Fitted results",
      "board": "DE10-Lite", "device": "10M50DAF484C7G", "revision": "2c669dced5cc4608d16805782690d74a4abab70a", "recorded": "#529 · 2026-10-11",
      "le": "10,022", "le_total": "49,760", "registers": "4,651", "m9k": "51", "m9k_total": "182", "setup_slack_ns": "0.335"}
   ]
