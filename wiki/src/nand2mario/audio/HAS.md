@@ -1,14 +1,12 @@
-# nand2mario audio high-level architecture
+# nand2mario audio architecture
 
-## Scope
+`n2m_apu` is a **silent register block** (owner decision, #419): DMG register behaviour (power, status, length, triggers, channel-1 sweep overflow, DAC enables, wave RAM) with no waveform, envelope output, DAC, mixer or audio pin.
 
-Owner decision on #419 (Amichai): "Full register behaviour but silent (option B)". The DMG APU is a **silent register block**: software sees DMG register behaviour (NR52 power control, channel status, length counters, triggers, the channel-1 sweep overflow, DAC-enable effects, wave RAM), but there is no waveform generator, envelope output, DAC, mixer or audio pin. Audio output on a board is a later, separate decision.
-
-Core reset leaves the APU in the **DMG post-boot state** (Pan Docs), because the system has no boot ROM and starts where the boot ROM would hand over: power on, channel 1 active (NR52 reads `$F1`), NR11 `$BF` (reads `$BF`), NR12 `$F3`, NR50 `$77`, NR51 `$F3`, every other register zero. Software that reads NR52 right after reset therefore sees `$F1`, as on hardware, not the powered-off `$70` of the #425 gateway. Power-off values follow from writing NR52 `$00`.
+Core reset leaves the **DMG post-boot state** (Pan Docs; there is no boot ROM): power on, channel 1 active (NR52 reads `$F1`), NR11 `$BF` (reads `$BF`), NR12 `$F3`, NR50 `$77`, NR51 `$F3`, every other register zero. Power-off values follow from writing NR52 `$00`.
 
 ## Registers
 
-`n2m_apu` sits on the [system I/O fan-out](../system/HAS.md#io-fan-out) and claims `$FF10-$FF3F`. It answers in the same cycle as the request, with no fault. A read of `$FF10-$FF25` returns (read-back mask | stored byte); unimplemented addresses (`$FF15`, `$FF1F`, `$FF27-$FF2F`) read `$FF`. NR52 reads `{power, 111, channel 4..1 status}`.
+It claims `$FF10-$FF3F` on the [I/O fan-out](../system/HAS.md#io-fan-out), answering in the same cycle without fault. `$FF10-$FF25` read (mask | stored byte); `$FF15`, `$FF1F`, `$FF27-$FF2F` read `$FF`; NR52 reads `{power, 111, channel 4..1 status}`.
 
 | Register | Address | Mask | Register | Address | Mask |
 | --- | --- | --- | --- | --- | --- |
@@ -36,12 +34,11 @@ The masks restate the SameBoy `Core/apu.c` `read_mask` table (MIT). Behaviour re
 - **DACs.** Channel 1, 2, 4 DACs are on when NRx2 bits 7-3 are nonzero; channel 3 when NR30 bit 7 is set. Turning a DAC off clears that channel's status at once.
 - **Wave RAM** `$FF30-$FF3F` is 16 bytes of plain storage, cleared by core reset (undefined on hardware). The DMG access-while-channel-3-plays behaviour is out of scope: reads and writes always reach the addressed byte.
 
-Envelope and LFSR state are internal on DMG and have no register-visible effect here beyond the DAC gate, so they are not modelled.
+Envelope and LFSR state have no register-visible effect beyond the DAC gate and are not modelled.
 
-## Compatibility
+## Files
 
-Before #425 the range fell to open bus (`$FF`). After #425 it was a powered-off gateway. Now software can power the APU, program channels and poll NR52 status as on DMG; it still hears nothing.
-
-## Verification
-
-See [DV.md](DV.md).
+| Path | Role |
+| --- | --- |
+| [`rtl/audio/n2m_apu.sv`](../../../../src/nand2mario/rtl/audio/n2m_apu.sv) | RTL |
+| [`dv/audio/apu_model.py`](../../../../src/nand2mario/dv/audio/apu_model.py) | Model; [DV.md](DV.md) owns verification |

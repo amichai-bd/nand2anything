@@ -1,4 +1,4 @@
-"""Independent menu frame reference: the layout rules of wiki/src/nand2mario/sw/menu.md.
+"""Independent menu frame reference: the layout rules of wiki/src/nand2mario/sw/HAS.md.
 
 The frame is composed from the font's authoritative shade JSON and literal
 layout rules, never from the assembled ROM, its tilemap or DUT output. A
@@ -73,7 +73,7 @@ STAR_MASK = 3
 WINDOW_X, WINDOW_Y = 7, 128
 WINDOW_ROWS = 2
 FOOTER_ROW, WINDOW_STATUS_ROW = 0, 1
-# The boot splash (wiki/src/nand2mario/sw/menu.md#boot-splash). The background map is
+# The boot splash (wiki/src/nand2mario/sw/HAS.md#boot-splash). The background map is
 # 32 rows: the splash fills the 18 rows the screen shows at SCY 0, the list
 # follows it, and the list's last four rows wrap into map rows 0..3 as the
 # splash's own top rows scroll off. The settled view is SCY 144, at which the

@@ -1,7 +1,7 @@
 // Intel backend of the nand2mario DE10-Lite Virtual JTAG scan contract: the
 // common board wrapper n2a_jtag_virtual (sld_virtual_jtag, manual instance 0,
 // two-bit IR) presents the USB-Blaster hub's scan ports to the keyboard
-// endpoint in the board top (wiki/src/nand2mario/fpga/MAS.md).
+// endpoint in the board top (wiki/src/nand2mario/fpga/HAS.md).
 //
 // This file and n2m_de10_lite_jtag_portable.sv define the same module name.
 // Only the Quartus source list selects this file; simulation targets list
