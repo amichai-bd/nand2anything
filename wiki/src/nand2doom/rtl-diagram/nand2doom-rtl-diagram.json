@@ -270,7 +270,7 @@
   "files": [
    {
     "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
-    "sha256": "4468e386d9fba157d7817b1c9a69313718be2eab48770bae8374356ba845c177"
+    "sha256": "47140fbf2729d5fedd2938ec9af1bef83d93667a7565c46831803c53f748fd35"
    },
    {
     "path": "src/nand2doom/rtl/core/n2d_core_types_pkg.sv",
@@ -318,7 +318,7 @@
    },
    {
     "path": "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
-    "sha256": "c987ea4ebba6844c9be5d576c1d1814e11e28a7270ffa401ae0e3752ea3a63a6"
+    "sha256": "c5812c5b51d02c233d6d3ae0e21cc99863cf7404cd641be6b0c806ba944ca605"
    },
    {
     "path": "src/nand2doom/rtl/core/n2d_wb.sv",
@@ -338,7 +338,7 @@
    },
    {
     "path": "src/nand2doom/rtl/ls/n2d_icache.sv",
-    "sha256": "49f5362636e66b599dc318841b77540d10dec24f8b5fd9fee90bf7ad41d6d1a1"
+    "sha256": "16b0bc07cda6d183ecff40454836125469a8c421158109c340ade2fd1531310c"
    },
    {
     "path": "src/nand2doom/rtl/ls/n2d_ls_types_pkg.sv",
@@ -346,7 +346,7 @@
    },
    {
     "path": "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",
-    "sha256": "9ca66b51711922a8fbd55606a2474d72b94554ee6f51f165fe2045a2c425ae35"
+    "sha256": "a98e1719c393d7f10b5602aaa9063f1e9949ac7c96ca0b357ad60e5e30704c30"
    },
    {
     "path": "src/nand2doom/rtl/ls/n2d_memory_controller.sv",
@@ -370,7 +370,7 @@
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_de2_115.sv",
-    "sha256": "f56340c6d3791225820542320a00dd52fe1f6825d14ad884b207733ebd8bd621"
+    "sha256": "c81dc3bd1362a3f6dd234717e129c605214c4d6ba53e635a7aef7796a06f9e0e"
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_de2_115_clock_intel.sv",
@@ -386,7 +386,7 @@
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
-    "sha256": "7d83575f8038bade5d4cd68d7b8e78757220a935cb873ef2191d9e7ea2463990"
+    "sha256": "2ecf5e5b7af9c196f8a117899b125548d72d65fd9daa46da0744464fd8438ffe"
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv",
@@ -398,19 +398,19 @@
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_pkg.sv",
-    "sha256": "749ed903956acc741b1be1f14a598831b6641af13c807cd8b4c6aeac7539f7e9"
+    "sha256": "38443e57d1eac920e0ce9a24c8f18ca0a54c8a76b6c844e2c3fff8f99f235209"
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
-    "sha256": "13f5f3c2a20757243d1c8936fb0bda0e48c11221b2146cfe28cd64a086d0d3ec"
+    "sha256": "1f86245945bd6f496099a7a7a63c1725f90c888f1389718e07406f6802ca60fb"
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
-    "sha256": "3b5f7ec87ff86fdb9afb48d8d03423ebc1c3dc6ccafe8e7ce0e86ec92191121d"
+    "sha256": "e2eafc415eed4cb20a653d178b3efe0e204b19c0f172b70b9333eeac58b0ab85"
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_system.sv",
-    "sha256": "fede60d5eb4169068e122cd25c6b9e18f3184fcead549431d9e4b956ae1f7663"
+    "sha256": "5c98e28688c66b6c8c6579747a130b87a59d9665e2537dc6c3a9e90675e30480"
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_types_pkg.sv",
@@ -422,7 +422,7 @@
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
-    "sha256": "2f451bae4699595197619c2824fd6243a3c7c90afad99f98dc1d6d99b5a13a37"
+    "sha256": "49014c02e6383f7b78d9b0ab6f4d18d6ce3c098fac5d9b175a06d828eaa0690d"
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_uart_debug_engine.sv",
@@ -430,7 +430,7 @@
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_uart_stream.sv",
-    "sha256": "aaff752d84669a3f090fe34e496e207f7f96da149e03460d00b979d2d7052a81"
+    "sha256": "f95a03b016d1aaec9d1e867f5a72d095f926f2c702c1ca2ba28c81ae64ab36d7"
    }
   ],
   "modules": [
@@ -652,7 +652,7 @@
    }
   ]
  },
- "inventory_sha256": "b0ecae60ddbe5304bd36f6f2c3df2ebb73ce7daeddd526244f21b0804eec1132",
+ "inventory_sha256": "cfa07f8e839d379fec359d60326c6e8bc6b635d0f7a2f20023b76a1333b8b143",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -4371,13 +4371,13 @@
      "lines": 221,
      "path": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "role": "design",
-     "sha256": "749ed903956acc741b1be1f14a598831b6641af13c807cd8b4c6aeac7539f7e9"
+     "sha256": "38443e57d1eac920e0ce9a24c8f18ca0a54c8a76b6c844e2c3fff8f99f235209"
     },
     {
      "lines": 239,
      "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
      "role": "design",
-     "sha256": "4468e386d9fba157d7817b1c9a69313718be2eab48770bae8374356ba845c177"
+     "sha256": "47140fbf2729d5fedd2938ec9af1bef83d93667a7565c46831803c53f748fd35"
     },
     {
      "lines": 179,
@@ -4449,7 +4449,7 @@
      "lines": 469,
      "path": "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
      "role": "design",
-     "sha256": "c987ea4ebba6844c9be5d576c1d1814e11e28a7270ffa401ae0e3752ea3a63a6"
+     "sha256": "c5812c5b51d02c233d6d3ae0e21cc99863cf7404cd641be6b0c806ba944ca605"
     },
     {
      "lines": 165,
@@ -4461,7 +4461,7 @@
      "lines": 241,
      "path": "src/nand2doom/rtl/ls/n2d_icache.sv",
      "role": "design",
-     "sha256": "49f5362636e66b599dc318841b77540d10dec24f8b5fd9fee90bf7ad41d6d1a1"
+     "sha256": "16b0bc07cda6d183ecff40454836125469a8c421158109c340ade2fd1531310c"
     },
     {
      "lines": 833,
@@ -4503,19 +4503,19 @@
      "lines": 473,
      "path": "src/nand2doom/rtl/other/n2d_uart_stream.sv",
      "role": "design",
-     "sha256": "aaff752d84669a3f090fe34e496e207f7f96da149e03460d00b979d2d7052a81"
+     "sha256": "f95a03b016d1aaec9d1e867f5a72d095f926f2c702c1ca2ba28c81ae64ab36d7"
     },
     {
      "lines": 131,
      "path": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
      "role": "design",
-     "sha256": "2f451bae4699595197619c2824fd6243a3c7c90afad99f98dc1d6d99b5a13a37"
+     "sha256": "49014c02e6383f7b78d9b0ab6f4d18d6ce3c098fac5d9b175a06d828eaa0690d"
     },
     {
      "lines": 376,
      "path": "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
      "role": "design",
-     "sha256": "3b5f7ec87ff86fdb9afb48d8d03423ebc1c3dc6ccafe8e7ce0e86ec92191121d"
+     "sha256": "e2eafc415eed4cb20a653d178b3efe0e204b19c0f172b70b9333eeac58b0ab85"
     },
     {
      "lines": 64,
@@ -4527,7 +4527,7 @@
      "lines": 327,
      "path": "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
      "role": "design",
-     "sha256": "7d83575f8038bade5d4cd68d7b8e78757220a935cb873ef2191d9e7ea2463990"
+     "sha256": "2ecf5e5b7af9c196f8a117899b125548d72d65fd9daa46da0744464fd8438ffe"
     },
     {
      "lines": 117,
@@ -4539,13 +4539,13 @@
      "lines": 134,
      "path": "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
      "role": "design",
-     "sha256": "13f5f3c2a20757243d1c8936fb0bda0e48c11221b2146cfe28cd64a086d0d3ec"
+     "sha256": "1f86245945bd6f496099a7a7a63c1725f90c888f1389718e07406f6802ca60fb"
     },
     {
      "lines": 888,
      "path": "src/nand2doom/rtl/other/n2d_system.sv",
      "role": "design",
-     "sha256": "fede60d5eb4169068e122cd25c6b9e18f3184fcead549431d9e4b956ae1f7663"
+     "sha256": "5c98e28688c66b6c8c6579747a130b87a59d9665e2537dc6c3a9e90675e30480"
     },
     {
      "lines": 27,
@@ -8461,13 +8461,13 @@
      "lines": 221,
      "path": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "role": "design",
-     "sha256": "749ed903956acc741b1be1f14a598831b6641af13c807cd8b4c6aeac7539f7e9"
+     "sha256": "38443e57d1eac920e0ce9a24c8f18ca0a54c8a76b6c844e2c3fff8f99f235209"
     },
     {
      "lines": 239,
      "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
      "role": "design",
-     "sha256": "4468e386d9fba157d7817b1c9a69313718be2eab48770bae8374356ba845c177"
+     "sha256": "47140fbf2729d5fedd2938ec9af1bef83d93667a7565c46831803c53f748fd35"
     },
     {
      "lines": 179,
@@ -8539,7 +8539,7 @@
      "lines": 469,
      "path": "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
      "role": "design",
-     "sha256": "c987ea4ebba6844c9be5d576c1d1814e11e28a7270ffa401ae0e3752ea3a63a6"
+     "sha256": "c5812c5b51d02c233d6d3ae0e21cc99863cf7404cd641be6b0c806ba944ca605"
     },
     {
      "lines": 165,
@@ -8551,7 +8551,7 @@
      "lines": 241,
      "path": "src/nand2doom/rtl/ls/n2d_icache.sv",
      "role": "design",
-     "sha256": "49f5362636e66b599dc318841b77540d10dec24f8b5fd9fee90bf7ad41d6d1a1"
+     "sha256": "16b0bc07cda6d183ecff40454836125469a8c421158109c340ade2fd1531310c"
     },
     {
      "lines": 833,
@@ -8593,19 +8593,19 @@
      "lines": 473,
      "path": "src/nand2doom/rtl/other/n2d_uart_stream.sv",
      "role": "design",
-     "sha256": "aaff752d84669a3f090fe34e496e207f7f96da149e03460d00b979d2d7052a81"
+     "sha256": "f95a03b016d1aaec9d1e867f5a72d095f926f2c702c1ca2ba28c81ae64ab36d7"
     },
     {
      "lines": 131,
      "path": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
      "role": "design",
-     "sha256": "2f451bae4699595197619c2824fd6243a3c7c90afad99f98dc1d6d99b5a13a37"
+     "sha256": "49014c02e6383f7b78d9b0ab6f4d18d6ce3c098fac5d9b175a06d828eaa0690d"
     },
     {
      "lines": 376,
      "path": "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
      "role": "design",
-     "sha256": "3b5f7ec87ff86fdb9afb48d8d03423ebc1c3dc6ccafe8e7ce0e86ec92191121d"
+     "sha256": "e2eafc415eed4cb20a653d178b3efe0e204b19c0f172b70b9333eeac58b0ab85"
     },
     {
      "lines": 64,
@@ -8617,7 +8617,7 @@
      "lines": 327,
      "path": "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
      "role": "design",
-     "sha256": "7d83575f8038bade5d4cd68d7b8e78757220a935cb873ef2191d9e7ea2463990"
+     "sha256": "2ecf5e5b7af9c196f8a117899b125548d72d65fd9daa46da0744464fd8438ffe"
     },
     {
      "lines": 117,
@@ -8629,13 +8629,13 @@
      "lines": 134,
      "path": "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
      "role": "design",
-     "sha256": "13f5f3c2a20757243d1c8936fb0bda0e48c11221b2146cfe28cd64a086d0d3ec"
+     "sha256": "1f86245945bd6f496099a7a7a63c1725f90c888f1389718e07406f6802ca60fb"
     },
     {
      "lines": 888,
      "path": "src/nand2doom/rtl/other/n2d_system.sv",
      "role": "design",
-     "sha256": "fede60d5eb4169068e122cd25c6b9e18f3184fcead549431d9e4b956ae1f7663"
+     "sha256": "5c98e28688c66b6c8c6579747a130b87a59d9665e2537dc6c3a9e90675e30480"
     },
     {
      "lines": 27,
@@ -13322,13 +13322,13 @@
      "lines": 221,
      "path": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "role": "design",
-     "sha256": "749ed903956acc741b1be1f14a598831b6641af13c807cd8b4c6aeac7539f7e9"
+     "sha256": "38443e57d1eac920e0ce9a24c8f18ca0a54c8a76b6c844e2c3fff8f99f235209"
     },
     {
      "lines": 239,
      "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
      "role": "design",
-     "sha256": "4468e386d9fba157d7817b1c9a69313718be2eab48770bae8374356ba845c177"
+     "sha256": "47140fbf2729d5fedd2938ec9af1bef83d93667a7565c46831803c53f748fd35"
     },
     {
      "lines": 179,
@@ -13400,7 +13400,7 @@
      "lines": 469,
      "path": "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
      "role": "design",
-     "sha256": "c987ea4ebba6844c9be5d576c1d1814e11e28a7270ffa401ae0e3752ea3a63a6"
+     "sha256": "c5812c5b51d02c233d6d3ae0e21cc99863cf7404cd641be6b0c806ba944ca605"
     },
     {
      "lines": 165,
@@ -13412,7 +13412,7 @@
      "lines": 241,
      "path": "src/nand2doom/rtl/ls/n2d_icache.sv",
      "role": "design",
-     "sha256": "49f5362636e66b599dc318841b77540d10dec24f8b5fd9fee90bf7ad41d6d1a1"
+     "sha256": "16b0bc07cda6d183ecff40454836125469a8c421158109c340ade2fd1531310c"
     },
     {
      "lines": 833,
@@ -13460,19 +13460,19 @@
      "lines": 473,
      "path": "src/nand2doom/rtl/other/n2d_uart_stream.sv",
      "role": "design",
-     "sha256": "aaff752d84669a3f090fe34e496e207f7f96da149e03460d00b979d2d7052a81"
+     "sha256": "f95a03b016d1aaec9d1e867f5a72d095f926f2c702c1ca2ba28c81ae64ab36d7"
     },
     {
      "lines": 131,
      "path": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
      "role": "design",
-     "sha256": "2f451bae4699595197619c2824fd6243a3c7c90afad99f98dc1d6d99b5a13a37"
+     "sha256": "49014c02e6383f7b78d9b0ab6f4d18d6ce3c098fac5d9b175a06d828eaa0690d"
     },
     {
      "lines": 376,
      "path": "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
      "role": "design",
-     "sha256": "3b5f7ec87ff86fdb9afb48d8d03423ebc1c3dc6ccafe8e7ce0e86ec92191121d"
+     "sha256": "e2eafc415eed4cb20a653d178b3efe0e204b19c0f172b70b9333eeac58b0ab85"
     },
     {
      "lines": 112,
@@ -13484,7 +13484,7 @@
      "lines": 327,
      "path": "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
      "role": "design",
-     "sha256": "7d83575f8038bade5d4cd68d7b8e78757220a935cb873ef2191d9e7ea2463990"
+     "sha256": "2ecf5e5b7af9c196f8a117899b125548d72d65fd9daa46da0744464fd8438ffe"
     },
     {
      "lines": 117,
@@ -13496,13 +13496,13 @@
      "lines": 134,
      "path": "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
      "role": "design",
-     "sha256": "13f5f3c2a20757243d1c8936fb0bda0e48c11221b2146cfe28cd64a086d0d3ec"
+     "sha256": "1f86245945bd6f496099a7a7a63c1725f90c888f1389718e07406f6802ca60fb"
     },
     {
      "lines": 888,
      "path": "src/nand2doom/rtl/other/n2d_system.sv",
      "role": "design",
-     "sha256": "fede60d5eb4169068e122cd25c6b9e18f3184fcead549431d9e4b956ae1f7663"
+     "sha256": "5c98e28688c66b6c8c6579747a130b87a59d9665e2537dc6c3a9e90675e30480"
     },
     {
      "lines": 156,
@@ -13532,7 +13532,7 @@
      "lines": 125,
      "path": "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",
      "role": "design",
-     "sha256": "9ca66b51711922a8fbd55606a2474d72b94554ee6f51f165fe2045a2c425ae35"
+     "sha256": "a98e1719c393d7f10b5602aaa9063f1e9949ac7c96ca0b357ad60e5e30704c30"
     },
     {
      "lines": 237,
@@ -17721,13 +17721,13 @@
      "lines": 221,
      "path": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "role": "design",
-     "sha256": "749ed903956acc741b1be1f14a598831b6641af13c807cd8b4c6aeac7539f7e9"
+     "sha256": "38443e57d1eac920e0ce9a24c8f18ca0a54c8a76b6c844e2c3fff8f99f235209"
     },
     {
      "lines": 239,
      "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
      "role": "design",
-     "sha256": "4468e386d9fba157d7817b1c9a69313718be2eab48770bae8374356ba845c177"
+     "sha256": "47140fbf2729d5fedd2938ec9af1bef83d93667a7565c46831803c53f748fd35"
     },
     {
      "lines": 179,
@@ -17799,7 +17799,7 @@
      "lines": 469,
      "path": "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
      "role": "design",
-     "sha256": "c987ea4ebba6844c9be5d576c1d1814e11e28a7270ffa401ae0e3752ea3a63a6"
+     "sha256": "c5812c5b51d02c233d6d3ae0e21cc99863cf7404cd641be6b0c806ba944ca605"
     },
     {
      "lines": 165,
@@ -17811,7 +17811,7 @@
      "lines": 241,
      "path": "src/nand2doom/rtl/ls/n2d_icache.sv",
      "role": "design",
-     "sha256": "49f5362636e66b599dc318841b77540d10dec24f8b5fd9fee90bf7ad41d6d1a1"
+     "sha256": "16b0bc07cda6d183ecff40454836125469a8c421158109c340ade2fd1531310c"
     },
     {
      "lines": 833,
@@ -17823,7 +17823,7 @@
      "lines": 125,
      "path": "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",
      "role": "design",
-     "sha256": "9ca66b51711922a8fbd55606a2474d72b94554ee6f51f165fe2045a2c425ae35"
+     "sha256": "a98e1719c393d7f10b5602aaa9063f1e9949ac7c96ca0b357ad60e5e30704c30"
     },
     {
      "lines": 90,
@@ -17865,19 +17865,19 @@
      "lines": 473,
      "path": "src/nand2doom/rtl/other/n2d_uart_stream.sv",
      "role": "design",
-     "sha256": "aaff752d84669a3f090fe34e496e207f7f96da149e03460d00b979d2d7052a81"
+     "sha256": "f95a03b016d1aaec9d1e867f5a72d095f926f2c702c1ca2ba28c81ae64ab36d7"
     },
     {
      "lines": 131,
      "path": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
      "role": "design",
-     "sha256": "2f451bae4699595197619c2824fd6243a3c7c90afad99f98dc1d6d99b5a13a37"
+     "sha256": "49014c02e6383f7b78d9b0ab6f4d18d6ce3c098fac5d9b175a06d828eaa0690d"
     },
     {
      "lines": 376,
      "path": "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
      "role": "design",
-     "sha256": "3b5f7ec87ff86fdb9afb48d8d03423ebc1c3dc6ccafe8e7ce0e86ec92191121d"
+     "sha256": "e2eafc415eed4cb20a653d178b3efe0e204b19c0f172b70b9333eeac58b0ab85"
     },
     {
      "lines": 64,
@@ -17889,7 +17889,7 @@
      "lines": 327,
      "path": "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
      "role": "design",
-     "sha256": "7d83575f8038bade5d4cd68d7b8e78757220a935cb873ef2191d9e7ea2463990"
+     "sha256": "2ecf5e5b7af9c196f8a117899b125548d72d65fd9daa46da0744464fd8438ffe"
     },
     {
      "lines": 117,
@@ -17901,13 +17901,13 @@
      "lines": 134,
      "path": "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
      "role": "design",
-     "sha256": "13f5f3c2a20757243d1c8936fb0bda0e48c11221b2146cfe28cd64a086d0d3ec"
+     "sha256": "1f86245945bd6f496099a7a7a63c1725f90c888f1389718e07406f6802ca60fb"
     },
     {
      "lines": 888,
      "path": "src/nand2doom/rtl/other/n2d_system.sv",
      "role": "design",
-     "sha256": "fede60d5eb4169068e122cd25c6b9e18f3184fcead549431d9e4b956ae1f7663"
+     "sha256": "5c98e28688c66b6c8c6579747a130b87a59d9665e2537dc6c3a9e90675e30480"
     },
     {
      "lines": 27,
@@ -19669,7 +19669,7 @@
      "lines": 239,
      "path": "src/nand2doom/rtl/core/n2d_core_pkg.sv",
      "role": "design",
-     "sha256": "4468e386d9fba157d7817b1c9a69313718be2eab48770bae8374356ba845c177"
+     "sha256": "47140fbf2729d5fedd2938ec9af1bef83d93667a7565c46831803c53f748fd35"
     },
     {
      "lines": 179,
@@ -19741,7 +19741,7 @@
      "lines": 469,
      "path": "src/nand2doom/rtl/core/n2d_rv32im_core.sv",
      "role": "design",
-     "sha256": "c987ea4ebba6844c9be5d576c1d1814e11e28a7270ffa401ae0e3752ea3a63a6"
+     "sha256": "c5812c5b51d02c233d6d3ae0e21cc99863cf7404cd641be6b0c806ba944ca605"
     },
     {
      "lines": 165,
@@ -19753,7 +19753,7 @@
      "lines": 241,
      "path": "src/nand2doom/rtl/ls/n2d_icache.sv",
      "role": "design",
-     "sha256": "49f5362636e66b599dc318841b77540d10dec24f8b5fd9fee90bf7ad41d6d1a1"
+     "sha256": "16b0bc07cda6d183ecff40454836125469a8c421158109c340ade2fd1531310c"
     },
     {
      "lines": 833,
@@ -20517,7 +20517,7 @@
   "wiki_dir": "wiki/src/nand2doom/rtl-diagram"
  },
  "render_identity_sha256": "b4721a40be5f7c75d36112f9593f413f13e268ea7c7f7786ed0bcd817314ec9e",
- "repository_head": "af22e7510875c8ad68b9441322741568c3003b6c",
+ "repository_head": "fd3652ada1eb194b71a75180d58305d8283fb1af",
  "rtl_roots": [
   "src/nand2doom/rtl"
  ],
