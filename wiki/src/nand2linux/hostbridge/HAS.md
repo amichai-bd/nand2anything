@@ -1,76 +1,56 @@
-# UART host bridge (core)
+# UART host bridge architecture
 
-This page owns the hardware host bridge of the canonical `n2l_` platform:
-the framed multiplex on the console UART, the packet executor
-that reads VGA text memory while Linux keeps
-running, the ownership token, the shared window and the mailbox interrupt. Sources:
-`src/nand2linux/rtl/other/n2l_hostbridge_pkg.sv`, `n2l_uart_mux.sv`,
-`n2l_hostbridge.sv` and the composition in
-`n2l_soc.sv`. Host codec: `src/nand2linux/tools/n2l_hostbridge_client.py`.
+The host bridge multiplexes a packet protocol onto the `n2l_` console UART,
+reads VGA text memory while Linux runs, and owns the 64 KiB shared window,
+the mailbox interrupt and the Files service that use them; the
+[Linux driver and daemon](LINUX.md) are the guest side. It sits in `n2l_soc` on the 25 MHz DE2-115 SoC clock and shares the
+16550's functional reset. The [console](../../../tools/n2l-console/SPEC.md) is
+its consumer; the [console Files contract](../../../tools/n2l-console/FILES.md)
+owns user-visible paths, confirmations and receipts.
+
+<!-- wiki-budget: one owner for the bridge RTL, the shared window and the Files v2/v3/v4 wire protocol, all normative -->
+
+## Requirements
+
+| ID | Requirement |
+| --- | --- |
+| HB-R1 | Bridge packets never reach the 16550; a legacy console stream, including bytes `0xA5`, reaches it unchanged, delayed by at most 16 bytes. |
+| HB-R2 | Every operation but PING needs the claimed token; a token lapses after 2 s without owner traffic. |
+| HB-R3 | The host may read only the VGA text window, shared window and mailbox and write only the last two; nothing writes SDRAM or touches the CPU. |
+| HB-R4 | A FRAME stream is bounded, CRC-protected per chunk and never presented partially. |
+| HB-R5 | Negotiated bulk writes are admitted before payload; a bad payload quarantines RX until reset. |
+| HB-R6 | Mailbox ACK proves consumption only; publication is no-replace and verified separately. |
+| HB-R7 | Files requests are never replayed; any unresolved transaction keeps a durable host guard. |
 
 ## Placement and path rule
 
 The bridge lives inside `n2l_soc` between the 16550's byte side and the
-`console_*` byte ports the board PHY (`n2l_uart_phy`) serialises, and it drives
-the SoC's existing host memory port (`t_host_mem_req` / `t_host_mem_resp`,
-one-cycle DONE/ERROR for the VGA window) whenever it has a request; the
-external `host_mem_req` input keeps the port otherwise. Linux is unaware of
-the bridge: the 16550, PLIC and PS/2 windows are unchanged. The owner's path
-rule for the host tools: *bridge for raw memory (screen mirror, file drop); Linux protocol for filesystem semantics (browse, download,
-run, publish into `/host`); bridge by default when `PING` answers, relay as the
-fallback* ([console PRD](../../../tools/n2l-console/PRD.md)).
+`console_*` ports the board PHY (`n2l_uart_phy`) serialises. It drives the
+SoC host memory port (`t_host_mem_req`/`t_host_mem_resp`, one-cycle
+DONE/ERROR for the VGA window) whenever it has a request; the external
+`host_mem_req` input keeps the port otherwise. Linux is unaware of the bridge:
+the 16550, PLIC and PS/2 windows are unchanged. Owner path rule: *bridge for
+raw memory (screen mirror, file drop); Linux protocol for filesystem semantics
+(browse, download, run, publish into `/host`); bridge by default when `PING`
+answers, relay as the fallback* ([console PRD](../../../tools/n2l-console/PRD.md)).
 
 ## Wire
 
-One UART carries two streams at 8N1 and the divisor Linux programs.
+One UART carries two streams at 8N1 and the divisor Linux programs. At the
+25 MHz clock the N2DMA divisor-6 policy gives 12.5 clocks per bit and
+125-clock characters (12.5 MHz simulation profile: 6.25 clocks per bit,
+alternating 62/63-clock characters); the mux TX pacing uses those periods.
+The selected DMA image is 2 Mbaud-only (loader identifies and hands off at
+2 Mbaud); the N2L1 UART-loader/PMON 500 kbaud profiles are independent
+recovery choices. A 2 Mbaud session may claim the bridge only when the TUI's
+serial owner and status agree on that rate. PING, frame and lease deadlines
+stay finite; physical qualification of the profile is separate.
 
-At the DE2-115's 25 MHz clock, the selected N2DMA runtime profile's
-exact-rate divisor-6 policy gives
-12.5 clocks per bit and 125-clock 8N1 characters (the 12.5 MHz simulation
-profile: 6.25 clocks per bit, alternating 62/63-clock characters). The mux's
-TX pacing uses those alternating periods; its bounded RX queue still drains
-faster than the wire. The selected DMA image is 2 Mbaud-only: its loader
-identifies at 2 Mbaud and hands off to a 2 Mbaud Linux console; the N2L1
-UART-loader/PMON 500 kbaud profiles
-are independent recovery choices. A 2 Mbaud Linux session may claim the
-bridge only when
-the TUI's current serial owner and status agree on that rate. PING, frame,
-and lease deadlines keep their finite bounds. Physical qualification of the
-selected profile is separate from this contract.
-
-The two directions are:
-
-- **Host → board.** Every received byte enters a 64-entry console queue
-  that drains to the 16550 receiver at 8/7 of the wire's character rate
-  (one byte per 7/8 character time), so a host clock up to 12.5 % fast never
-  grows a backlog and a polled 16550 still gets most of a character time per
-  byte. The gate is a byte count, so a queue full of drainable bytes keeps
-  draining. A `0xA5`
-  byte opens a 16-byte candidate: the queue's gate stops at it, so the bytes
-  before it keep draining while the candidate's bytes are held behind the
-  gate. When all 16 bytes arrive with a valid CRC16 the packet goes to the
-  bridge and the write pointer rewinds to the candidate start — the console
-  never sees it. When the CRC fails, or the candidate does not complete within
-  64 character times, the gate opens (`pkt_rx_flush`) and the held bytes drain
-  to the console in order. A legacy host stream — including the relay
-  frames, which may contain `0xA5` — therefore reaches the console unchanged,
-  delayed by at most 16 bytes; a corrupt packet gets no answer and the host
-  retries. `con_rx_dropped` counts bytes lost to a full queue (never expected:
-  the host writes at most one character per character time).
-- **Board → host.** A response is one contiguous block (`0x5A` header, then a
-  READ_BURST payload when the header says so); console bytes wait in a
-  1024-entry FIFO meanwhile and follow in order (`con_tx_dropped` counts a
-  full FIFO; the longest indivisible block is 274 bytes). While a host owns
-  the bridge a console `0xA5` or `0x5A` leaves as `0xA5 <byte>` so the host
-  splitter never mistakes console text for a response header; a response block
-  waits for the literal, so the two-byte escape is never split; a legacy host
-  that never claims the bridge sees the plain 16550 stream.
-- **Pacing.** The mux emits at most one PHY byte per character time (ten bit
-  periods of `console_bit_clks`), so the PHY's 16-entry FIFO cannot overflow;
-  the simulation console (`UART16550_SIM_FAST_TX`) emits one byte per clock.
-  Queued PHY frames start immediately after the complete stop bit, as defined
-  by the [platform TX contract](../platform/MAS.md#uart-pin-transmitter).
-  `char_clks` exposes the clocks per character so DV scales its waits.
+| Direction | Rule |
+| --- | --- |
+| Host → board | Every byte enters a 64-entry console queue draining to the 16550 at 8/7 of the character rate, so a host up to 12.5 % fast never builds backlog; the gate is a byte count, so drainable bytes keep draining. `0xA5` opens a 16-byte candidate held behind the gate. A complete CRC-valid candidate goes to the bridge and the write pointer rewinds (the console never sees it). A CRC failure or 64-character timeout opens the gate (`pkt_rx_flush`) and the held bytes drain in order. `con_rx_dropped` counts full-queue loss (never expected). |
+| Board → host | A response is one contiguous block (`0x5A` header, then any READ_BURST payload); console bytes wait in a 1024-entry FIFO and follow (`con_tx_dropped` counts overflow; longest indivisible block 274 bytes). While owned, console `0xA5`/`0x5A` leave as `0xA5 <byte>`; a response waits for the literal so the escape is never split. An unclaimed bridge sends the plain 16550 stream. |
+| Pacing | At most one PHY byte per character time (ten periods of `console_bit_clks`), so the PHY's 16-entry FIFO cannot overflow; `UART16550_SIM_FAST_TX` emits one byte per clock. Queued frames start right after the stop bit ([platform TX contract](../platform/MAS.md#uart-pin-transmitter)). `char_clks` exposes clocks per character for DV. |
 
 ## Packet layout
 
@@ -90,419 +70,599 @@ Requests and responses share one 16-byte layout; CRC-16/CCITT-FALSE (poly
 | 13 | burst_len | burst_len when a payload follows, else 0 |
 | 14..15 | CRC16 | CRC16 |
 
-Opcodes: `READ 0x00`, `WRITE 0x01`, `READ_BURST 0x02`, `WRITE_BURST 0x03`,
-`FRAME 0x04`, `FRAME_CANCEL 0x05`, `HALT 0x10`, `RESET_PC 0x11`, `RESUME 0x12`, `LOAD_IMAGE 0x13`,
-`PING 0x7F` (the donor
-uart_ctrl package values). Statuses: `OK 00`, `MALFORMED 01`,
-`UNSUPPORTED_VERSION 02`, `UNKNOWN_OPCODE 03`, `MISALIGNED_ADDR 04`,
-`DECODE_MISS 05`, `READ_ONLY_WRITE 06`, `ILLEGAL_BYTE_EN 07`, `CRC_ERROR 08`,
-`BUSY 09`, `HALT_REQUIRED 0A`, `MEMORY_ERROR 0B`, `BULK_READY 0C`,
-`FRAME_DONE 0D`, `FRAME_CANCELLED 0E`.
-
-A `READ_BURST` or `FRAME` chunk response with status OK carries `burst_len` words (little
-endian) after the header, then a CRC16 (same parameters, init `0xFFFF`) over
-those payload bytes. Every other response is the header alone.
+Opcodes (donor uart_ctrl values): `READ 0x00`, `WRITE 0x01`, `READ_BURST 0x02`,
+`WRITE_BURST 0x03`, `FRAME 0x04`, `FRAME_CANCEL 0x05`, `HALT 0x10`,
+`RESET_PC 0x11`, `RESUME 0x12`, `LOAD_IMAGE 0x13`, `PING 0x7F`. Statuses:
+`OK 00`, `MALFORMED 01`, `UNSUPPORTED_VERSION 02`, `UNKNOWN_OPCODE 03`,
+`MISALIGNED_ADDR 04`, `DECODE_MISS 05`, `READ_ONLY_WRITE 06`,
+`ILLEGAL_BYTE_EN 07`, `CRC_ERROR 08`, `BUSY 09`, `HALT_REQUIRED 0A`,
+`MEMORY_ERROR 0B`, `BULK_READY 0C`, `FRAME_DONE 0D`, `FRAME_CANCELLED 0E`.
+An OK READ_BURST or FRAME chunk carries `burst_len` little-endian words then
+a CRC16 (same parameters) over the payload; every other response is the
+header alone.
 
 ## Operations (run mode)
 
-- **PING.** `data != 0` claims the ownership token when the bridge is free or
-  already holds that token (refresh); `data == 0` with `address == token`
-  releases it. Response data: `[7:0]` version, `[15:8]` mode (`0` run),
-  `[16]` owned by the caller's token, `[17]` owned by another host (status
-  `BUSY`), `[18]` negotiated bulk support, `[19]` bounded frame streaming.
-  PING never needs ownership.
-- **READ.** `byte_en` must be `0xF`, the address word-aligned and inside a
-  run-mode readable window (`DECODE_MISS` otherwise); the data field returns
-  the word. Readable windows (`hb_run_readable`): the VGA text memory
-  `n2l_vga_text` (`0x3000_1000`, 4 KiB, 2400 cells), the shared host window
-  `n2l_hostwin` and the mailbox `n2l_mailbox` (below).
-- **READ_BURST.** Version1 accepts1..16 words; negotiated version2 accepts1..64 words (`MALFORMED` otherwise) entirely inside one
-  readable window (`DECODE_MISS` otherwise); a full 80×30 frame is 600 words,
-  requiring 38 version-1 or ten version-2 burst requests. Words are
-  read one at a time through the host port; a host-port ERROR or a 64-cycle
-  silence answers `MEMORY_ERROR` with no payload. The bridge holds each exact
-  request until `host_req_ready`; an admission wait is separately bounded by
-  the same 64-cycle counter. A core VGA access, or its stalled response,
-  defers admission. No read completes from a word retained for another address.
-- **WRITE.** One word into a run-mode writable window (`hb_run_writable`: the
-  shared host window and the mailbox; anything else, including VGA text and
-  RAM, answers `READ_ONLY_WRITE`). `byte_en[3:0]` selects the lanes
-  (`ILLEGAL_BYTE_EN` when zero or when `[7:4]` is set), the address must be
-  word-aligned (`MISALIGNED_ADDR`); the response echoes the address and data.
-  The write goes through the host port exactly like a read (`WRITE` with the
-  lanes); the bus forwards it to `n2l_hostwin` in one cycle.
-- **Unsupported APPLICATION_INPUT (0x20).** Version-1 packets return
-  `UNKNOWN_OPCODE` with zero data and no payload, independent of ownership,
-  byte enables or frame scheduling. Unsupported versions still return
-  `UNSUPPORTED_VERSION`. There is no executor state, byte counter or PS/2
-  injection port in the UART bridge. No PING capability bit advertises keyboard
-  injection. Host keyboard input uses the independent
-  [JTAG endpoint](../input/HAS.md#jtag-keyboard-wire-contract); real PS/2 remains.
-- **HALT, RESET_PC, RESUME, LOAD_IMAGE** stay reserved and
-  answer `DECODE_MISS`. The bridge has no SDRAM write path, no DMA loader and
-  no loader ops — the UART is the
-  bandwidth ceiling, so host SDRAM access would buy nothing over the CPU boot
-  ROM loader, which remains the only image loader. Unknown opcodes answer
-  `UNKNOWN_OPCODE`.
+| Op | Contract |
+| --- | --- |
+| PING | `data != 0` claims the token when free or already that token (refresh); `data == 0` with `address == token` releases. Data: `[7:0]` version, `[15:8]` mode (0 run), `[16]` owned by caller, `[17]` owned by another (status `BUSY`), `[18]` bulk, `[19]` frame streaming. Needs no ownership. |
+| READ | `byte_en 0xF`, word-aligned, inside a readable window (`hb_run_readable`: VGA text `n2l_vga_text` `0x3000_1000`, 4 KiB, 2400 cells; `n2l_hostwin`; `n2l_mailbox`), else `DECODE_MISS`. |
+| READ_BURST | v1 1..16 words, v2 1..64 (`MALFORMED` otherwise), inside one readable window (`DECODE_MISS`). An 80×30 frame is 600 words: 38 v1 or 10 v2 bursts. Words are read one at a time; a host-port ERROR or 64-cycle silence answers `MEMORY_ERROR` without payload. Each request is held until `host_req_ready`, admission bounded by the same 64-cycle counter; a core VGA access or stalled response defers admission; no read completes from a word retained for another address. |
+| WRITE | One word into `hb_run_writable` (shared window, mailbox; else `READ_ONLY_WRITE`). `byte_en[3:0]` lanes (`ILLEGAL_BYTE_EN` when zero or `[7:4]` set); word-aligned (`MISALIGNED_ADDR`); echoes address and data. The bus forwards it to `n2l_hostwin` in one cycle. |
+| `0x20` (APPLICATION_INPUT) | Unsupported: v1 returns `UNKNOWN_OPCODE`, zero data, no payload, regardless of ownership, byte enables or frame scheduling. No executor state or PS/2 injection port exists and no PING bit advertises injection; keyboard input uses the [JTAG endpoint](../input/HAS.md#jtag-keyboard-wire-contract). |
+| HALT, RESET_PC, RESUME, LOAD_IMAGE | Reserved, `DECODE_MISS`. No SDRAM write path, DMA or loader op: the UART is the bandwidth ceiling, so the boot ROM loader stays the only image loader. |
+| other | `UNKNOWN_OPCODE`; unsupported versions `UNSUPPORTED_VERSION`. |
 
 ## Bounded VGA text frame streaming
 
-PING capability bit 19 (`0x80000`) advertises this contract independently of
-bit 18 (negotiated bulk). The platform uses the DE2-115's 25 MHz SoC clock,
-25 MHz VGA and 2000000 baud (N2L1 UART-loader/PMON images: 500000).
-The host falls back to negotiated
-READ_BURST when frame support is absent. Files continues using the bulk contract
-below; the host finishes or cancels an outstanding frame before Files handoff.
+PING bit 19 (`0x80000`) advertises this independently of bit 18; the host
+falls back to READ_BURST without it. Files uses the bulk contract; the host
+finishes or cancels a frame before Files handoff.
 
 ### Request, chunks and completion
 
-A `FRAME` request is one CRC-valid 16-byte packet with version 2, opcode `0x04`,
-address `0x30001000`, nonzero 32-bit host-selected frame identity in data,
-byte_en `0x0f` and burst 0. The sequence is selected by the host and remains
-constant for this frame. Version 1 returns `UNSUPPORTED_VERSION`; a different
-address returns `DECODE_MISS`; zero identity, wrong byte_en or nonzero burst
-returns `MALFORMED`. Admission requires ownership; invalid admission produces
-one header and no memory access. The host uses a fresh frame identity and never
-has two frames outstanding.
+`FRAME`: version 2, opcode `0x04`, address `0x30001000`, nonzero host-chosen
+frame identity in data, byte_en `0x0f`, burst 0; the host-chosen sequence is
+constant for the frame. Version 1 → `UNSUPPORTED_VERSION`; another address →
+`DECODE_MISS`; zero identity, wrong byte_en or nonzero burst → `MALFORMED`.
+Admission requires ownership; a rejection is one header, no memory access. The
+host uses a fresh identity and never has two frames outstanding.
 
-An accepted request emits ten chunks without host acknowledgments or new read
-requests. Each chunk has the existing **version-1 response header**, status OK,
-request sequence, address `base + byte offset`, request frame identity in data,
-byte_en `0x0f`, and burst 64 for the first nine chunks or 24 for the last.
-The payload is respectively 256 or 96 bytes, little-endian words, followed by
-the existing CRC16. Each header CRC covers bytes 0..13; the payload CRC covers
-only that chunk's payload, initialized independently to `0xffff`.
+An accepted request emits ten chunks without acknowledgments: each a
+**version-1 header**, OK, request sequence, address `base + byte offset`,
+identity in data, byte_en `0x0f`, burst 64 (chunks 1..9, 256 bytes) or 24
+(last, 96 bytes), then the payload CRC (independently initialized `0xffff`).
+After 2400 bytes one `FRAME_DONE 0x0d` header ends the stream (same sequence
+and identity, address `base + 2400`, byte_en `0x0f`, burst 0). A memory ERROR
+or timeout ends it with `MEMORY_ERROR` at the failed chunk's first byte, no
+payload and no later DONE. The host publishes only ten ordered,
+nonoverlapping chunks with exact fields and both CRCs, then a matching DONE;
+any missing, duplicate, stale, malformed or corrupt part invalidates the frame.
+Auxiliary responses are demultiplexed without discarding prior chunks.
 
-After all 2400 bytes, one header with `FRAME_DONE 0x0d` terminates the stream:
-same sequence and identity, address `base + 2400`, byte_en `0x0f`, burst 0.
-A memory ERROR or timeout instead terminates with `MEMORY_ERROR`, same identity
-and sequence, address of the first byte of the failed chunk, and no payload.
-There is no successful completion header after an error. Host publication
-requires all ten ordered, nonoverlapping chunks with exact expected
-sequence/identity/address/byte_en/count and both CRCs, followed by matching DONE.
-Any missing, duplicate, stale, malformed or corrupt component invalidates the
-whole frame; no partial frame is fresh output. Auxiliary responses are retained
-and demultiplexed without discarding preceding frame chunks.
-
-Owner decision:
-the readout has no integrity requirement beyond never presenting a corrupt
-frame. A board-to-host link that loses bytes (the owner's COM sessions lost
-contiguous runs of 63–357 bytes mid-chunk) therefore drops that frame
-instead of ending the session. The host resynchronizes on the next CRC-valid
-header and proves the terminal by `DONE`, `FRAME_CANCELLED` or an owned idle
-`MALFORMED` cancel probe. The bounds and the paths that stay fail-closed are
-owned by the [console SPEC](../../../tools/n2l-console/SPEC.md) stream-client
-section. The hardware contract is unchanged.
+Owner decision: the readout needs no integrity beyond never presenting a
+corrupt frame. A lossy board-to-host link (observed losses of 63–357
+contiguous bytes) drops that frame rather than the session; the host
+resynchronizes on the next CRC-valid header and proves the terminal by `DONE`,
+`FRAME_CANCELLED` or an owned idle `MALFORMED` cancel probe. Bounds and
+fail-closed paths are owned by the [console SPEC](../../../tools/n2l-console/SPEC.md)
+stream client.
 
 ### Capture and bounded scheduling
 
-The existing 64-word read buffer stages one chunk at a time. There is no new
-full-frame memory. Each of 600 words is read through the existing filtered host
-memory port in increasing address order; the next chunk is sampled after the
-previous chunk has transmitted. Guest writes continue. This is a progressive
-memory capture across cycles and chunks, **not an atomic snapshot** or a
-raster capture. The hardware never reads beyond the 2400-byte text frame.
+The 64-word read buffer stages one chunk; there is no full-frame memory. The
+600 words are read through the filtered host port in ascending order, the next
+chunk after the previous one transmitted, while guest writes continue: a
+progressive capture, **not an atomic snapshot** or raster. Hardware never
+reads past the 2400-byte frame.
 
 One 16-byte pending register admits one auxiliary CRC-valid command during a
-frame. At each chunk boundary the executor services at most one pending command
-then resumes frame progress. Unsupported APPLICATION_INPUT returns UNKNOWN_OPCODE
-without affecting keyboard input. PING retains claim/query/refresh
-semantics. Unsupported versions return `UNSUPPORTED_VERSION`; other supported
-operations, including a second FRAME and READ/WRITE/BURST, return `BUSY` with
-no memory side effect. In particular, a version-2 WRITE_BURST never gets
-BULK_READY and its admission wait is cancelled before accepting payload.
-
-The host permits at most one auxiliary command outstanding and uses a sequence
-distinct from the frame. Additional commands beyond the pending register are
-consumed without effects, reply or console leakage. An overflowing WRITE_BURST
-header is rejected at CRC completion, so it cannot strand the mux's admission
-state or quarantine a subsequent valid command. Unsolicited payload after a
-refused header violates the transport contract; existing admitted-payload
-quarantine is unchanged. A command arriving during the final chunk may be
-answered after the terminal header; the host retains both responses.
-
-A 256-byte chunk costs 274 wire bytes including header and CRC (1.37 ms at
-2000000 baud; 5.48 ms on a 500000 baud UART-loader image). JTAG keyboard input progresses independently of chunk scheduling
-and UART ownership. Console RX continues independently. Console TX can drain
-between blocks while reads execute; the existing
-1024-byte FIFO and drop counter remain finite, so sustained console production
-above available wire bandwidth can overflow. Frame streaming guarantees no
-unbounded console queue or unlimited frame backlog.
+frame, serviced at the next chunk boundary. PING keeps claim/query/refresh;
+unsupported versions `UNSUPPORTED_VERSION`; `0x20` `UNKNOWN_OPCODE`; every other
+supported operation (second FRAME, READ/WRITE/BURST) `BUSY` without side
+effect; a v2 WRITE_BURST never gets BULK_READY and its admission is cancelled
+before payload. Further commands beyond the register are consumed silently
+without console leakage; an overflowing WRITE_BURST header is rejected at CRC
+completion so it cannot strand admission. A command during the final chunk may
+be answered after the terminal; the host keeps both. A 256-byte chunk is 274
+wire bytes (1.37 ms at 2 Mbaud; 5.48 ms at 500 kbaud). JTAG keyboard input and
+console RX are independent of chunk scheduling; console TX drains between
+blocks into the finite 1024-byte FIFO, so sustained overproduction can still
+drop.
 
 ### Cancel, release, lease and reset
 
-`FRAME_CANCEL` is version 2, opcode `0x05`, address equal to frame base, data
-equal to frame identity, byte_en 0, burst 0. It needs ownership and a matching
-active frame; invalid fields or identity produce MALFORMED without cancellation.
-Every cancel response is a version-1 header echoing the cancel request's
-sequence, address, data identity and byte_en, with burst 0, including error
-responses. A matching cancel is acknowledged OK at a chunk boundary, followed by
-`FRAME_CANCELLED 0x0e` with the original frame sequence/identity, byte_en `0x0f`,
-burst 0 and address of the next unsent chunk. An owner release PING likewise
-gets OK then CANCELLED. Ownership and console escaping remain held until the
-terminal header has transmitted; release clears the token at that boundary.
-Cancel alone preserves ownership. A cancel arriving too late, after DONE, gets
-MALFORMED (including a request queued during the final chunk and executed after
-DONE). The host may accept this as a benign race only after validating the
-complete 2400-byte frame and matching DONE, or, without publishing, after
-readout loss of that same frame. There, an owned MALFORMED for the active
-identity proves no frame is active. The host must drain the matching cancel
-response before release. An idle cancel while still owned returns MALFORMED
-with the same echo fields and creates no additional terminal. An unowned cancel,
-including after lease expiry, returns BUSY with those echo fields; it does not
-prove a successful DONE race. The host never waits indefinitely for CANCELLED
-following an already validated DONE, and handoff still requires terminal proof
-and release acknowledgment.
+`FRAME_CANCEL`: version 2, opcode `0x05`, address = frame base, data = identity,
+byte_en 0, burst 0; needs ownership and a matching active frame (else
+MALFORMED, no cancellation). Every cancel response is a version-1 header
+echoing the cancel's sequence, address, identity and byte_en with burst 0. A
+match is acknowledged OK at a chunk boundary, then `FRAME_CANCELLED 0x0e`
+with the frame's sequence/identity, byte_en `0x0f`, burst 0 and the next
+unsent chunk address. An owner release PING likewise gets OK then CANCELLED;
+ownership and escaping hold until the terminal is sent, and release clears the
+token there. Cancel alone keeps ownership.
 
-Accepted frame TX bytes refresh the lease while the stream is healthy. A
-stalled TX expires it. Expiry is sticky: it blocks new
-memory requests, finishes an already-started chunk's wire
-framing, then emits a BUSY terminal at the next unsent chunk address and clears
-the token. If expiry happens during capture before a header starts, the partial
-chunk is discarded and the terminal names that chunk. The token is retained
-only to preserve framing through termination, not to permit further side
-effects. A stalled transmitter must resume before termination can reach the
-wire; normal UART pacing is bounded. An already-started terminal header is
-immutable and emitted exactly once, even if the lease expires during its
-serialization; expiry still clears ownership at its completion. Reset discards all state and partial
-captures under the existing functional reset contract. The host uses bounded
-read/cancel deadlines and treats missing terminal completion as uncertain,
-without publishing a frame or replaying input.
+| Late or idle cancel | Response |
+| --- | --- |
+| After DONE (including one queued in the final chunk) | MALFORMED; the host accepts the race only after validating the full frame and DONE, or, unpublished, after readout loss of that frame. |
+| Idle, still owned | MALFORMED with echo fields, no extra terminal; proves no frame is active. |
+| Unowned (including after lease expiry) | BUSY with echo fields; does not prove a DONE race. |
+
+The host drains the cancel response before release and never waits forever for
+CANCELLED after a validated DONE. Accepted frame TX bytes refresh the lease; a
+stalled TX expires it. Expiry is sticky: no new memory requests, the started
+chunk's framing finishes, then a BUSY terminal at the next unsent chunk address
+clears the token. Expiry during capture before a header discards the partial
+chunk and names it. A started terminal header is emitted exactly once. Reset
+discards all state. The host uses bounded deadlines and treats a missing
+terminal as uncertain, never publishing or replaying.
 
 ## Negotiated hardware bulk transport
 
-PING response bit18 advertises version2 bulk support. Existing version1 requests,
-responses and token semantics remain compatible; WRITE_BURST version1 stays
-reserved. The version2 bulk operations are READ_BURST and WRITE_BURST;
-version2 FRAME and FRAME_CANCEL have the separate
-[bounded frame streaming contract](#bounded-vga-text-frame-streaming) above.
-Responses retain version1 headers; status `BULK_READY 0C` is the bulk-write
-admission receipt.
+PING bit 18 advertises v2 bulk (READ_BURST, WRITE_BURST); v1 stays compatible
+and v1 WRITE_BURST stays reserved. Responses keep v1 headers; `BULK_READY 0C`
+is the admission receipt. WRITE_BURST is two-phase with one burst outstanding:
 
-WRITE_BURST is a two-phase exchange with one outstanding burst:
+1. 16-byte v2 header: aligned host-window address, byte_en 15, burst_len 1..64;
+   the padded range must fit the 64 KiB window (mailbox, VGA, SDRAM excluded).
+   The header is frozen while busy. A refusal is an ordinary error and
+   restores RX framing; the host sends no payload without the receipt.
+2. After the exact BULK_READY (same seq/address, burst 0, byte_en 15): burst_len×4
+   payload bytes plus CRC16/CCITT-FALSE MSB-first. Each payload byte refreshes
+   the lease; the mux reserves them from the console.
+3. Hardware stages ≤ 256 bytes, checks CRC and ownership, writes the words, and
+   returns OK (same identity, burst 0) only after every word. CRC failure writes
+   nothing; a memory failure may leave a partial write and is unresolved — the
+   host never replays or commits it.
 
-1. Send the16-byte version2 header: aligned host-window address, byte_en15,
-   burst_len1..64. The entire padded range must fit the existing64KiB window;
-   mailbox registers, VGA and SDRAM are excluded. The executor freezes the
-   accepted header while busy. A refusal sends an ordinary error and restores
-   normal RX framing; the host sends no payload on refusal or missing receipt.
-2. After the exact BULK_READY response (same seq/address, burst0, byte_en15),
-   send burst_len*4 payload bytes plus CRC16/CCITT-FALSE, MSB-first. Each byte
-   of an admitted payload refreshes the existing ownership lease. The mux
-   reserves these bytes from the console; embedded header bytes are data.
-3. Hardware stages at most256 bytes, checks the entire payload CRC and current
-   ownership, then writes words through the existing host port. Only completion
-   of every word returns OK (same identity, burst0, no response payload).
-   CRC failure performs no write. A memory failure can leave a partial window
-   write and is unresolved; the host never replays or commits that record.
-
-There is no payload before admission. Corrupt or incomplete ordinary header
-candidates retain legacy console behavior. Unexpected bytes while admission is
-pending, admitted payload timeout (25,000,000 cycles,2s at the unchanged12.5MHz
-SoC clock), CRC failure or expired ownership enter reset-only RX quarantine.
-Late payload, PING and release cannot clear it or reach the shell. A valid
-payload with an exact boundary returns normal framing after completion.
-
-The1024-byte console FIFO covers one274-byte response plus preexisting backlog
-and framing escapes. It is finite: sustained console production above remaining
-wire capacity can still overflow; dropped counters remain authoritative.
-The host must keep the console idle during bulk Files work and service console
-text between bursts. No clock, SDRAM writer, CPU halt or second window is added.
-The Windows native helper transports a header or admitted payload in one bounded
-write and reads up to512 bytes per IPC; short/late writes are uncertain.
+Corrupt or incomplete ordinary candidates keep legacy console behaviour.
+Unexpected bytes while admission is pending, an admitted-payload timeout
+(`BULK_TIMEOUT_CYCLES` = 25,000,000 cycles, 1 s at 25 MHz), CRC failure or expired ownership enter **reset-only RX
+quarantine**: late payload, PING and release cannot clear it or reach the
+shell. The host keeps the console idle during bulk Files work. The Windows
+native helper sends a header or payload in one bounded write and reads up to
+512 bytes per IPC; short or late writes are uncertain.
 
 ## Shared window
 
-`n2l_hostwin` (`src/nand2linux/rtl/other/n2l_hostwin.sv`) owns 64 KiB of
-on-chip RAM on the bus device window `n2l_hostwin` (`0x2001_0000`, map region
-of the same name) and the mailbox block below. It follows the same device
-contract as the VGA RAM: window-local word index, positioned byte lanes, one
-Q104H answer for the core, a host word answered the next cycle. The host port
-and the core both read and write it word by word with byte lanes (four
-8-bit byte planes, each one common
-[`n2a_tdp_ram`](../../common/memory/HAS.md#true-dual-port-same-clock-ram),
-port A the host and port B the core; a same-word write from both sides in one
-cycle has no defined winner, and software must prevent one: the legacy drop has a single
-writer; the [Files RPC protocol](FILES.md) alternates ownership of the window). The core's Q104H word holds while
-`ready_Q103H` is low, as the VGA RAM's does. Being a device window it is never RAM to the
-caches, so a write from either side is visible to the other's next read with
-no cache maintenance, and the CPU copies it with plain word loads and stores
-(one bus access each, no stall beyond the bus pipeline). Files larger
-than the window travel as chunks sequenced through the mailbox. Negotiated bulk writes fill the window in256-byte bursts before one guest commit. The legacy drop protocol is
-host→Linux only. [Files RPC](FILES.md) supports both directions on this same
-SEQ/ACK pair by returning response bytes before ACK and requiring the host to
-read them before its next request. Unsolicited concurrent reverse publication
-would require a separate ownership protocol; it is not part of Files RPC.
-The SDRAM rule is unchanged: there is still no host RAM writer, and the
-caches, memory controller and reservation logic are untouched by this block.
+`n2l_hostwin` (`src/nand2linux/rtl/other/n2l_hostwin.sv`) owns 64 KiB of on-chip
+RAM at `n2l_hostwin` (`0x2001_0000`) and the mailbox. It follows the VGA RAM
+device contract: window-local word index, positioned byte lanes, one Q104H
+answer for the core held while `ready_Q103H` is low, a host word the next
+cycle. Four 8-bit planes each use a common
+[`n2a_tdp_ram`](../../common/memory/HAS.md#true-dual-port-same-clock-ram)
+(port A host, port B core). A same-word write from both sides in one cycle has
+no defined winner; software prevents it (legacy drop has one writer; Files
+alternates ownership). As a device window it is never cached: writes are
+visible to the other side's next read and the CPU copies with plain word
+accesses. There is still no host RAM writer; caches, memory controller and
+reservation logic are untouched.
 
-Outside a mailbox transaction the host owns the whole window. Linux writes it
-only between a SEQ commit and its ACK. The window is idle when no Files, drop
-or other guarded host session is open and mailbox STATUS.pending is clear. A
-raw host diagnostic may then write any word-aligned range inside the 64 KiB. It
-must restore and verify the prior bytes before release, and SEQ must be
-unchanged at the end. The console [shared-window probe](../../../tools/n2l-console/SPEC.md#shared-window-probe)
-is the one such diagnostic. It is bounded to 4 KiB per run.
+Outside a mailbox transaction the host owns the window; Linux writes it only
+between a SEQ commit and its ACK. The window is idle when no Files, drop or
+other guarded session is open and STATUS.pending is clear. A raw diagnostic may
+then write any word-aligned range but must restore and verify the prior bytes
+and leave SEQ unchanged before release; the console
+[shared-window probe](../../../tools/n2l-console/SPEC.md#shared-window-probe)
+is the one such diagnostic, bounded to 4 KiB per run.
 
 ## Mailbox
 
-Registers at `n2l_mailbox` (`0x2000_0200`, 256 B, `registers.n2l_mailbox`):
+Registers at `n2l_mailbox` (`0x2000_0200`, 256 B):
 
 | Offset | Name | Host | Core | Meaning |
 | --- | --- | --- | --- | --- |
 | `+0x00` | CAPABILITY | ro | ro | `0x4d42_0100` ("MB", version 1.0) |
 | `+0x04` | STATUS | ro | ro | bit 0 `pending`: a commit the core has not acknowledged |
-| `+0x08` | SEQ | rw | ro | the drop's sequence number; a host write is the **commit** and sets `pending` |
-| `+0x0c` | ACK | – | wo | the core writes the SEQ it consumed (full word); equal to SEQ → `pending` clears |
+| `+0x08` | SEQ | rw | ro | a host write is the **commit** and sets `pending` |
+| `+0x0c` | ACK | – | wo | core writes the consumed SEQ; equal to SEQ clears `pending` |
 | `+0x10` | SIZE | rw | ro | bytes of the drop |
-| `+0x14` | OFFSET | rw | ro | byte offset of the drop inside the window |
+| `+0x14` | OFFSET | rw | ro | byte offset inside the window |
 | `+0x20..+0x3c` | NAME | rw | ro | 32 bytes, NUL-padded |
-| `+0x40..+0x5c` | SHA256 | rw | ro | the drop's digest, 8 little-endian words (opaque to the hardware; a [Files v4](FILES.md#version-4-xxhash32-digests) record other than HELLO carries xxHash32 in word 0 and zero words 1..7) |
+| `+0x40..+0x5c` | SHA256 | rw | ro | 8 little-endian words, opaque to hardware (a [v4](#version-4-xxhash32-digests) record other than HELLO carries xxHash32 in word 0, zero words 1..7) |
 
-Every other word reads zero and ignores writes; core writes to anything but
-ACK are ignored. `pending` is the level on PLIC source 3
-(`registers.n2l_mailbox.plic_source`). The protocol for one drop: the host
-writes the window (`WRITE`), describes it (SIZE/OFFSET/NAME/SHA256), commits
-(SEQ = n), then polls STATUS through `READ` until the core acknowledged
-(pending 0) before reusing the window. A commit that lands in the same cycle
-as a stale ACK stays pending. Host writes with partial lanes merge into the
-registers like any device word. The Linux side (driver, `/host` view) is
-owned by [Linux driver and daemon](LINUX.md).
+Other words read zero and ignore writes; core writes other than ACK are
+ignored. `pending` drives PLIC source 3. A commit in the same cycle as a stale
+ACK stays pending; partial-lane host writes merge.
 
-Every operation but PING requires the claimed token (`BUSY` otherwise,
-including "nobody claimed yet"). The token lapses after 2 s (
-`TOKEN_TIMEOUT_CYCLES = 2 × SOC_CLK_HZ`) without accepted owner traffic
-(version-1 commands, supported version-2 commands, admitted bulk payload or
-frame transmit progress) — any operation while owned (operations carry no token; only the
-owner can be issuing them), or a PING carrying the owner's token. A PING with
-another token, a `data == 0` PING from a non-owner, or an unsupported version
-does not refresh it, so a dead host never blocks the next one. A
-non-owner's `data == 0` PING is answered OK with `[17]` set and releases
-nothing. CRC and version errors are reported and never
-acted on (no ownership change, no memory access, no injection): a CRC
-failure is silence on the bridge (the bytes were console text), a version
-failure is answered `UNSUPPORTED_VERSION`.
+Every operation but PING requires the token (`BUSY` otherwise, including before
+any claim). The token lapses after `TOKEN_TIMEOUT_CYCLES = 2 × SOC_CLK_HZ`
+(50,000,000 cycles, 2 s) without accepted owner traffic: v1 commands, supported v2 commands,
+admitted bulk payload, frame TX progress, or a PING with the owner's token. A
+foreign-token PING, a non-owner `data == 0` PING (answered OK with `[17]`,
+releasing nothing) or an unsupported version never refreshes it. CRC and
+version errors never act: a CRC failure is silence (the bytes were console
+text), a version failure `UNSUPPORTED_VERSION`.
 
 ## Drop protocol and the Linux side
 
-A file travels host → Linux as one or more **chunks** through the window and
-the mailbox ([Linux driver and daemon](LINUX.md)):
+A file travels host → Linux as one or more chunks
+(`src/nand2linux/tools/n2l_hostdrop.py`; no publication proof or reverse
+channel):
 
-1. The host writes the chunk's bytes into the window at `OFFSET` (bridge
-   `WRITE`, one word per packet), then `SIZE` (chunk bytes), `OFFSET`,
-   `NAME` (1..31 bytes, no `/`, not `.` or `..`, no `.n2l-` prefix, NUL-padded to 32) and
-   `SHA256` (the digest of the **complete** file, byte 0 in the low byte of
-   the first word), and finally `SEQ` (any value different from the previous
-   commit) — the commit that raises `pending`.
-2. Linux (`n2l_hostwin` driver → `/dev/n2l_hostwin` → `n2l-hostd`) appends
-   the chunk to an exclusive reserved temporary beneath `/.host-rw`. A changed
-   NAME or SHA256 discards only its current temporary and starts another.
-   Assembly is bounded to 256 KiB. When the running digest matches SHA256,
-   the daemon publishes 0444 by atomic no-replace hard link, visible at
-   `/host/NAME`. Existing files and symlinks, including re-drops, are refused
-   without modification. No chunk count travels.
+1. The host writes chunk bytes at OFFSET (bridge WRITE), then SIZE, OFFSET,
+   NAME (1..31 bytes, no `/`, not `.`/`..`, no `.n2l-` prefix, NUL-padded to
+   32), SHA256 of the **complete** file (byte 0 in the low byte of word 0),
+   and finally a SEQ different from the previous commit.
+2. Linux (driver → `/dev/n2l_hostwin` → `n2l-hostd`) appends to an exclusive
+   temporary under `/.host-rw` (see [daemon](LINUX.md#daemon-n2l-hostd)); when the
+   running digest matches, it publishes `/host/NAME` 0444 by no-replace link.
 3. The host polls STATUS until pending clears before reusing the window.
-   Rejected records and publication failures are ACKed too: ACK proves only
-   consumption. Destination bytes/digest must be verified separately.
+   Rejected records and failures are ACKed too; destination bytes and digest
+   are verified separately.
 
-The readonly,noexec `/host` view and writable backing mount, shared-writer
-rules, reserved namespace, capacity and failure cleanup are owned by
-[Linux driver and daemon](LINUX.md). The host upload primitive is
-`src/nand2linux/tools/n2l_hostdrop.py`; it provides no publication proof or
-reverse channel. [Files RPC](FILES.md) uses the shared window as a bounded
-request/response transport for the Linux file worker, with VGA polling paused.
-The console also retains an explicitly selected legacy relay backend. Neither
-transport writes arbitrary filesystem RAM through bridge memory packets.
+## Mailbox Files service
+
+The shared TUI/CLI Files backend (browse/stat, bounded preview, Copy both ways,
+recursive folders, confirmed delete, no-replace/rename/checked replace, Build
+receipt) runs over the window and mailbox as request/response records. v3 adds
+pipelining and v4 xxHash32 digests on the same hardware; v2 and v3 stay
+supported. Run stays a separately confirmed keyboard command.
+
+Use one Session, one UART owner and one claimed bridge; VGA pauses visibly
+while Files owns the bridge and resumes only after a checked close. Admission
+accepts an explicit 115200, 500000 or 2000000 baud only when the checked Linux
+session and native UART owner agree, and requires the versioned daemon
+handshake; a missing capability fails before any mutation with no silent
+fallback. `files_backend` is `mailbox` (new default) or `relay` (kept for
+imported settings and older images). The service reuses `workbench/service`,
+`worker_files`, `wire_adapter`, `child_adapter` and the N2LV/2 codecs; the
+daemon owns a worker session independent of UART input; interactive
+reserved-child commands stay relay-only.
+
+### Readiness before mailbox ownership
+
+Before any window or SEQ write the host runs a bounded checked-shell preflight
+on the idle console, with no long wait, fallback or replay. The guest record
+`/run/n2l-hostd.ready` is an atomic root-owned regular file, mode 0600, never a
+symlink, containing exactly one line:
+
+```text
+n2l-mailbox-files-v2 PID START_TICKS EPOCH_HEX16
+```
+
+`v2` names the record format for every protocol version (HELLO negotiates the
+version). Single spaces, one trailing newline, positive decimal PID, decimal
+`/proc/PID/stat` field 22 (parsed after the final `)`), 16 lowercase hex digits
+of the nonzero epoch. The host checks type/owner/mode/shape, the live PID's
+start ticks, binds HELLO to that epoch, and rechecks Inbox identity, owner and
+mode at every admission. A missing or stale record leaves the mailbox
+untouched; a later daemon death is an ordinary unresolved transaction.
+
+### Single-window ownership
+
+The host needs STATUS.pending clear and no unresolved prior transaction, fills
+bytes at offset 0, writes SIZE/OFFSET/NAME/SHA256 and then a new nonzero SEQ
+once. NAME is `.n2l-rpc-v2` zero-padded to 32; SHA256 hashes the whole record
+(xxHash32 for v4 non-HELLO); SEQ equals the transaction ID and differs from
+the previous commit. No mutating WRITE is retried. From commit until ACK only
+Linux writes the window: it snapshots the request first and writes the bounded
+response before ACK with ordered aligned MMIO. Pending clear alone is not
+success: the host validates the full response identity, length and digest
+before the next write. Legacy hostdrop cannot interleave with an open session.
+
+A timeout, lost WRITE response, short I/O or mismatched reply makes the
+transaction unresolved: the host never reuses the window, replays or switches
+transport. The port-keyed persistent Session guard covers the whole session,
+from before the first window write until checked CLOSE and bridge release,
+records epoch, nonce, transaction, request digest and phase, survives TUI/CLI
+restarts, lives in the ownership directory and blocks legacy writers. Token
+expiry is not recovery; recovery may inspect a completed response but must
+prove exact outcome first. Linux restart proves nothing; cold boot resets
+window and guest RAM together.
+
+### Record format
+
+Outer fields are little endian; a record is ≤ 65536 bytes including the 64-byte
+header. OPEN keeps the small COBS/CRC READY frame; EXCHANGE carries raw N2LV/2
+headers and typed bodies (never native C structs).
+
+| Offset | Bytes | Meaning |
+| --- | --- | --- |
+| 0 | 4 | `N2MQ` request, `N2MS` response |
+| 4 | 2 | Version 2, or negotiated 3 or 4 |
+| 6 | 2 | Opcode, echoed |
+| 8 | 4 | Nonzero transaction = descriptor SEQ |
+| 12 | 4 | Body bytes, ≤ 65472 |
+| 16 | 8 | Daemon epoch; zero only in a HELLO request |
+| 24 | 8 | Nonzero client session nonce, echoed |
+| 32 | 32 | Digest of bytes 0..31 then body: SHA256, or xxHash32 in v4 non-HELLO |
+| 64 | var | Body |
+
+Every response body starts with u32 status: OK 0, MALFORMED 1, UNSUPPORTED 2,
+STALE_EPOCH 3, BUSY 4, NO_SESSION 5, PROTOCOL 6, UNCERTAIN 7; errors carry no
+more body (except v3 `applied`). Length, digest, transaction, opcode and nonce
+are validated before status. HELLO supplies the epoch; every other response
+matches the request epoch unless STALE_EPOCH (never success).
+
+| Opcode | Request body | OK response after status |
+| --- | --- | --- |
+| HELLO 1 | empty | `n2l-mailbox-files-v2;block=65400;credit=1;receipt=600s` (no NUL) |
+| OPEN 2 | empty | N2LV/2 READY frame for the nonce, advertising the workbench file/delete/child contract |
+| EXCHANGE 3 | frame batch | frame batch of available events |
+| CLOSE 4 | empty | empty, only after clean worker/child cleanup |
+
+A v2 batch is u16 count 0..1 then per frame u16 length, a 24-byte N2LV/2
+header (big-endian `NV`, version 2, kind, session u64, request u32, job u32,
+offset u16 = 0, body length u16) and the typed body; no inner COBS/CRC, no
+trailing bytes. Requests admit only FILE_REQUEST, FILE_EVENT_ACK,
+CHILD_REQUEST, CHILD_EVENT_ACK; responses only FILE_EVENT and CHILD_EVENT;
+each inner session equals the nonce. The whole batch is validated before the
+first dispatch; count 0 polls. The guardian drains helper output through the
+workbench interface and never writes it to UART or VGA. Request IDs,
+generations, credits and receipts keep their workbench meaning; an outer OK is
+transport acceptance only.
+
+| Session rule | Contract |
+| --- | --- |
+| HELLO | Read-only; never claims a session or allocates a ledger entry. |
+| OPEN | Current epoch, no other active session; initializes one workbench service (no shell). A second OPEN while active is BUSY unless exact cached redelivery. |
+| EXCHANGE/CLOSE | Need the active epoch and nonce; otherwise NO_SESSION with no effect. CLOSE after closure is NO_SESSION unless exact redelivery. CLOSE BUSY = still closing (only further CLOSE polls with fresh IDs and HELLO allowed); OK = closure proved; UNCERTAIN keeps the session and refuses mutations. |
+| Redelivery | The last transaction ID, request digest and response are cached; exact redelivery returns them without side effects; same ID with different bytes is PROTOCOL. |
+| IDs | Strictly increasing per nonce, no wrap; an earlier ID is refused; another nonce's HELLO never resets the high-water mark. |
+| Ledger | At most 256 admitted OPEN nonces per epoch, without eviction; at capacity a new nonce's OPEN is BUSY before worker creation. The host uses a fresh nonce per Files interval. |
+| Restart | A new random epoch precedes reading records; old-epoch OPEN/EXCHANGE/CLOSE refuse without effect. A deliberate restart after checked closure is never recovery of an uncertain operation. |
+
+### Version 3: pipelined requests
+
+v3 lets one record carry a receipt plus next requests, chains ordered file
+operations, keeps two CHUNK/NEXT requests outstanding and holds the reply until
+events exist. Everything above applies otherwise. Implementation:
+[`mailbox.c`](../../../../src/nand2linux/sw/hostd/mailbox.c),
+[`wire_adapter.c`](../../../../src/nand2linux/sw/workbench/wire_adapter.c).
+
+#### Negotiation and v2 compatibility
+
+A v3 host sends a version-3 HELLO (empty, epoch 0); a v3 daemon answers:
+
+```text
+n2l-mailbox-files-v3;block=65400;credit=2;frames=4;chain=3;limit=1048576;hold=1000ms;receipt=600s
+```
+
+The host compares exactly. A v2-only daemon (and a v3 daemon for any unknown
+version) answers with a bare version-2 MALFORMED, read-only. Only that verified
+reply, with pending clear and the committed SEQ, permits one v2 HELLO with a
+fresh transaction; every other outcome fails closed without retry. A v2 host
+still gets the exact v2 capability, credit 1, count 0..1 and one-event
+responses. OPEN's version fixes the session; EXCHANGE/CLOSE of the other version
+are MALFORMED before any effect.
+
+#### Limits
+
+| Field | Value | Meaning |
+| --- | --- | --- |
+| `block` | 65400 | CHUNK/NEXT data bytes per request |
+| `credit` | 2 | Outstanding streaming CHUNK or NEXT of one job, counting unreceipted events |
+| `frames` | 4 | Frames per EXCHANGE batch, either direction |
+| `chain` | 3 | Queued non-streaming chain slots, counting unreceipted events |
+| `limit` | 1048576 | File bytes per upload BEGIN and per read range |
+| `hold` | 1000 ms | Longest reply hold |
+| `receipt` | 600 s | Immutable per-request event/receipt budget |
+
+A receipt plus one full CHUNK is 65535 bytes; two full-block requests or
+events never share a record. Worker deadlines (`request_timeout` in
+[`service.c`](../../../../src/nand2linux/sw/workbench/service.c)), immutable
+from submission, fail closed as UNKNOWN:
+
+| Request | Mailbox-build deadline |
+| --- | --- |
+| Other operations | 5 s |
+| CHUNK | 5 s + 100 µs/data byte (`WB_STREAM_US_PER_BYTE`): 11.54 s full |
+| NEXT | 5 s + 200 µs/block byte (`WB_NEXT_US_PER_BYTE`): 18.08 s |
+| SEAL, MODE, CANCEL (one rehash), PUBLISH (two) | `file-hash-v1` 55 s + 100 µs per BEGIN byte per rehash: 159.9 s each, PUBLISH 264.7 s at `limit` |
+
+The rehash rate measured on the earlier 12.5 MHz board image is about 56 µs/byte (58.7 s per MiB). A worst
+chain, 584.4 s, fits the 600 s budget. Mailbox builds apply these to v2
+sessions too; the relay build keeps 256 KiB, fixed 5 s and 55 s.
+
+#### Batches
+
+A v3 request batch is u8 count 0..4, u8 wait, then v2 frame repetitions.
+Additionally: receipts precede requests (at most one of each kind), at most
+one CHILD_REQUEST, and FILE_REQUESTs share one job with consecutive IDs;
+violations are MALFORMED without effect. Every non-OK v3 EXCHANGE carries u32
+`applied` after the status: 0 for any refusal before dispatch; if frame k fails
+at dispatch the status is PROTOCOL with `applied` = k, frames 0..k-1 took
+effect once, the rest never ran, and the session latches UNCERTAIN.
+
+`wait` 0 answers at once; 1 when the oldest unsent file event is ready; 2 when
+every admitted file request has its event. A hold also ends with no file
+request outstanding, on UNKNOWN, on uncertainty or at 1000 ms; it covers file
+requests only; other values are MALFORMED. The host response wait bounds the
+hold, which never extends a deadline. A v3 response batch is u8 count 0..4, u8
+flags (bit 0 `more`: events did not fit; others zero), the child event first,
+then file events oldest first. A NEXT event (≤ 65400 bytes) normally fills its
+own response.
+
+#### Request identity, credit and chains
+
+Each request keeps its v2 identity (job, request ID) and gets exactly one
+event with the next generation, in order; receipts stay cumulative. The daemon
+checks the batch as a unit: each receipt names a transmitted unreceipted event
+(or repeats the last exactly), the first request carries the next expected ID
+and (unless BEGIN) the active job, and the requests are admissible after the
+receipt. Otherwise PROTOCOL, nothing dispatched, session UNCERTAIN.
+
+Admission after the receipt: with no retained slot, any operation valid for
+the job; streaming, another CHUNK (or NEXT) of the same operation while fewer
+than `credit` slots are retained; chains BEGIN>PATH, PATH>PATH, PATH>COMMIT,
+SEAL>MODE, SEAL>PUBLISH, MODE>PUBLISH, RETARGET>RETARGET, RETARGET>PUBLISH
+while fewer than `chain` slots are retained. Streaming and chain slots never
+mix.
+
+The single worker runs one request at a time in order. A FAILED member does not
+cancel the chain; later members fail EINVAL without effect. An UNKNOWN event
+halts the adapter: unsubmitted members are dropped without events and the
+session is uncertain. PUBLISH runs only in SEALED, reached only by a SEAL of
+the same job whose digest matched BEGIN (with an identity rehash); RETARGET
+after CONFLICT returns to SEALED and its PUBLISH rehashes again. Setup is
+BEGIN>PATH>COMMIT and publish is SEAL>MODE>PUBLISH with wait 2 (DONE, or
+CONFLICT then RETARGET>PUBLISH). The wire minimum for a small upload is four
+records; the production client sends each step's final receipt alone, so a
+single-block upload is six records (v2: 24).
+
+#### Failure and uncertainty outcomes
+
+| Condition | Status | Effect |
+| --- | --- | --- |
+| Bad batch shape, order, count or wait; invalid typed body (e.g. BEGIN above `limit`) | MALFORMED | Nothing dispatched; session unchanged. |
+| Wrong session version | MALFORMED | Nothing dispatched; no high-water change. |
+| Out of credit/chain capacity; receipt for an untransmitted, unknown or released event; skipped, repeated or earlier ID; wrong job | PROTOCOL | Nothing dispatched; session UNCERTAIN. |
+| Frame k refused at dispatch | PROTOCOL, `applied` = k | Prefix applied once; rest never; UNCERTAIN; no replay. |
+| Worker loss, deadline expiry or UNKNOWN event | UNCERTAIN or UNKNOWN event | Dropped chain members never execute. |
+| Exact redelivery of the last transaction | cached response | No repeated effect. |
+
+A lost or late response, another transaction's response or a changed duplicate
+leaves the host unresolved. A new transaction repeating an admitted ID is
+PROTOCOL. A v3 event not matching the oldest outstanding request is a host
+protocol failure: guard retained, no window reuse.
+
+### Version 4: xxHash32 digests
+
+v4 is v3 with every guest SHA-256 replaced by
+[xxHash32](https://github.com/Cyan4973/xxHash/blob/dev/doc/xxhash_spec.md),
+seed 0, against accidental corruption only (nothing authenticates). Guest
+[`digest.c`](../../../../src/nand2linux/sw/workbench/digest.c), host
+[`n2l_digest.py`](../../../../src/nand2linux/tools/n2l_digest.py). A digest
+keeps its 32-byte field: xxHash32 little endian in bytes 0..3, bytes 4..31
+zero (a nonzero byte is a mismatch). Board benchmark over 1 MiB (shared CPU,
+wall ≈ 2.2 × CPU):
+
+| Digest | Wall | Wall/byte | CPU/byte |
+| --- | --- | --- | --- |
+| xxHash32 | 649 KB/s | 1.54 µs | 0.69 µs |
+| SHA-256 | 26.2 KB/s | 38.2 µs | 17.3 µs |
+
+**Negotiation.** A v4 host sends a version-4 HELLO; a v4 daemon answers
+`n2l-mailbox-files-v4;block=65400;credit=2;frames=4;chain=3;limit=1048576;hold=1000ms;receipt=600s;digest=xxh32`.
+HELLO of every version keeps SHA-256 record and descriptor digests (older
+daemons check the descriptor first). A v2/v3 daemon's bare v2 MALFORMED permits
+one v3 HELLO, then the v3 rules, so a v4 host sends at most three HELLOs; any
+other outcome (another status, v4 or v3 MALFORMED, other capability) fails
+closed. A v4 daemon answers v3/v2 HELLOs exactly and those sessions keep
+SHA-256; the digest is chosen at OPEN from the record version.
+
+| Digest | v2, v3 | v4 |
+| --- | --- | --- |
+| Record digest of OPEN, EXCHANGE, CLOSE, both directions | SHA-256 | xxHash32 |
+| Descriptor digest of those requests | SHA-256 | xxHash32 |
+| Upload BEGIN (complete file), worker running digest at SEAL, identity rehashes, download terminal NEXT | SHA-256 | xxHash32 |
+
+The BEGIN wire layout is unchanged (`reserved` stays 0). A v4 BEGIN with a
+nonzero byte 4..31 makes its batch MALFORMED; a record digest mismatch is
+MALFORMED; a descriptor mismatch leaves the record unanswered and ends the
+daemon. The host computes xxHash32 for the wire and SHA-256 for its identity
+and receipts; the guard's `mailbox_request_sha256` stays SHA-256.
+
+#### Deadlines
+
+Board-derived v4 costs: rehash ≈ 19.3 µs/byte wall (56 − 38.2 + 1.54);
+CHUNK/NEXT block ≈ 39.4 µs/byte worker CPU (56 − 17.3 + 0.69); record ≈ 46.8 µs
+daemon CPU per request and response byte (80 − 2 × (17.3 − 0.69)). The v4 hash
+size term is 40 µs per BEGIN byte per rehash (`WB_XXH_US_PER_BYTE`); the fixed
+55 s stays (READY's `file-hash-v1/55/60`). At `limit` SEAL, MODE and CANCEL get
+96.9 s, PUBLISH 138.9 s and the publish chain 332.8 s. CHUNK/NEXT terms and the
+host response wait are unchanged and only gain margin. Margins come from the
+one-CPU native model; physical 1 MiB copies are the acceptance.
+
+### Scheduling and limits
+
+The guardian supervises the nonblocking worker; no unbounded syscall runs in
+the response path. The host polls status every 50 ms for at most 5 s + 200 µs
+per request byte and per possible response byte (EXCHANGE counts 65,536;
+HELLO/OPEN/CLOSE none): about 31.2 s for a full CHUNK, 18.1 s for an empty
+poll; the per-byte term is 2.5 × the board's measured 80 µs/byte (window copy,
+two SHA-256 passes, response caching). Worker deadlines are separate
+([limits](#limits)): a full block costs about 3.7–4.0 s of worker CPU on the
+board and shares the CPU with later records, so NEXT gets twice CHUNK's term.
+A fixed 5 s deadline failed one of two board 1 MiB uploads; the one-CPU native
+model's worst CHUNK used 52 % and worst NEXT 65 % of their deadlines. A 1 MiB
+board copy up and back is the full-block acceptance.
+
+| Budget | Value |
+| --- | --- |
+| Bridge phase (each header transaction and admitted payload phase) | One immutable 1 s deadline including native write and reply; no retries; failure ends the session. |
+| Lease | Accepted traffic keeps the 2 s claim alive. |
+| File request/event receipt | Immutable 600 s from admission, not extended by polls: bounds 256 bursts × 2 phases + ≤ 32 control transactions + 5 s guest response for uploads, 257 reads for downloads, at either baud. A timeout allowance, never a throughput target. |
+| Worker | 5 s + CHUNK/NEXT per-byte terms; hashing 55 s + size term; legacy relay keeps 7/60 s. |
+| Record sizes | 65400 data bytes per CHUNK/NEXT. Upload overhead 105 bytes (64 header + 2 count + 2 length + 24 raw header + 13 metadata): 65505. Download adds 4 status + 29 event metadata: 65525. Padded to words ≤ 65536. The NEXT terminal digest is a separate event. |
+
+One block is one adapter admission and one supervised work item. Worker
+buffers hold 65400 bytes, the file adapter has one slot, large scratch is
+process-owned, internal pipes carry 48-byte metadata plus payload (relay units
+keep 128-byte packets and four slots); driver replies are capped at 65536 + 12
+bytes. Old ABI-1 images are refused before Files writes.
+
+Window throughput is about 8 KB/s (v2 and v3): each WRITE_BURST needs two
+≈ 16 ms round trips (≈ 32 ms per 256 bytes against 1.53 ms of wire), and a
+64 KiB record still needs 256 bursts (≈ 8.6 s).
+
+A request sends the same packets in the same order on either transport: three
+checks (capability, status clear, previous SEQ), window bursts, SIZE, OFFSET,
+marker and digest words, SEQ, then status, the 64-byte header (only when
+status is clear) and the body; the response deadline starts no later than SEQ.
+Through the Windows adapter
+([`P`](../../../tools/n2l-console/SPEC.md#private-windows-serial-adapter))
+packets are grouped into bounded native sequences (checks; window, commit and
+first poll; each later poll; body), the guard update preceding the first
+window write; direct serial sends one packet per exchange. Nothing retries;
+after a failure the sequence stops and unsent sequence numbers are reused.
+
+Cancellation stops future blocks and sends CANCEL at the next receipted
+boundary (a real CANCEL even before the first block). Interruption during
+fill, commit or read stays unresolved. Transaction counts never wrap. An old
+daemon ACKs the RPC marker without response magic and digest, so it never
+becomes success.
+
+### Throughput boundaries
+
+Native sequences remove the WSL-to-Windows round trip, not the bridge
+request/reply; control, receipts, collision checks and publication give tiny
+files fixed overhead. Baud is wire capacity, not file rate; record the USB
+[latency timer](https://ftdichip.com/Support/Knowledgebase/settingacustomdefaultlaten.htm)
+value (the TUI never changes OS driver settings and closes the port before an
+authorized adapter restart). The session log separates phases:
+`mailbox-request` (label `hello`, `open`, `poll`, `file-<operation>`,
+`file-ack`, `child-request`, `child-ack`, `close`; check, commit, poll and read
+ms; poll count; packet, sequence and adapter deltas), `mailbox-files-phase`
+(preflight, claim, HELLO/OPEN, service, CLOSE, release) and
+`mailbox-files-timing`. Comparisons record file size/hash, directory contents,
+boundaries, baud and adapter settings, and the full job duration.
 
 ## Runtime rate, timeout and credit budget at 2 Mbaud
 
-Exact 2,000,000 baud 8N1 carries ten bits per character: 200,000 bytes/s
-in each direction, 5 µs per byte, 62.5 SoC clocks at 12.5 MHz (125 at 25 MHz). The wire is
-full duplex, so request and response bytes are counted separately. The
-wire-time column is the serialized minimum for one operation when every
-dependent step waits for the previous reply. The service column separates
-that floor from host, USB and guest latency.
+2,000,000 baud 8N1 is 200,000 bytes/s each way, 5 µs per byte (125 clocks at
+25 MHz). Wire time is the serialized minimum when each step waits for the
+previous reply.
 
-| Protocol | Bytes per operation | Wire time | Bound or timeout (derivation) | Credit or lease |
+| Protocol | Bytes per operation | Wire time | Bound or timeout | Credit or lease |
 | --- | --- | --- | --- | --- |
-| PING claim/refresh/release | 16 out, 16 back | 160 µs | Host `RESPONSE_DEADLINE_S` 1 s ([session](../../../../src/nand2linux/tools/n2l_bridge_session.py)). During a frame, the reply waits for at most one 274-byte chunk boundary (1.37 ms). Board candidate timeout: 64 characters (320 µs). | Lease `TOKEN_TIMEOUT_CYCLES` = 25,000,000 cycles (2 s). Idle refresh every 0.8 s (`IDLE_PING_S`) gives 1.2 s of margin. One request outstanding. |
-| READ_BURST | v1, 16 words: 16 out, 82 back (98 B, 64 useful). v2, 64 words: 16 out, 274 back (290 B, 256 useful). | 490 µs (v1); 1.45 ms (v2), 176.6 kB/s useful with one burst outstanding | A 64-cycle memory silence or admission wait (5.12 µs) answers `MEMORY_ERROR`. Host deadline 1 s per exchange. | One burst outstanding; the 64-word read buffer. Owner traffic refreshes the lease. |
-| FRAME (2400-byte VGA text) | 16 out. Back: 9 × 274 + 114 + DONE 16 = 2,596 B. | 12.98 ms: at most 77.0 frames/s and 184.9 kB/s useful | Host frame deadline 1 s ([stream](../../../../src/nand2linux/tools/n2l_bridge_stream.py)), 77 times the wire time. Board: 64-cycle memory bound per word; lease expiry ends with a `BUSY` terminal. | One frame and one auxiliary command outstanding (the pending register). Frame TX progress refreshes the lease. |
-| WRITE_BURST v2 (64 words) | 16 header out, 16 `BULK_READY` back, 258 payload out, 16 OK back | 306 B serialized = 1.53 ms: at most 167 kB/s useful | Board admitted-payload timeout 25,000,000 cycles (2 s), then reset-only quarantine. Host: one immutable 1 s deadline per header and per payload phase ([Files limits](FILES.md#scheduling-and-limits)). | One burst outstanding; 256-byte staging. Payload bytes refresh the lease. |
-| Mailbox SEQ/ACK (drop or RPC commit) | Descriptor: 18 v1 WRITEs (SIZE, OFFSET, 8 NAME and 8 SHA256 words), 576 B. Commit: 1 WRITE (32 B). Each STATUS poll: 1 READ (32 B). | 2.88 ms descriptor; 160 µs commit; 160 µs per poll | Host ACK deadline 5 s (`ACK_DEADLINE_S` in `n2l_hostdrop.py`; Files polls every 50 ms up to 5 s). | One commit pending (`STATUS.pending`). ACK proves consumption only. |
-| Files request/response (65,400-byte block) | Upload record ≤ 65,505 B = 256 WRITE_BURSTs plus ≤ 32 control transactions. Download response ≤ 65,525 B = 257 v2 READ_BURSTs. | Upload about 0.39 s (256 × 1.53 ms) plus about 5 ms of control. Download about 0.37 s (257 × 1.45 ms). | Immutable 600 s receipt budget from admission; 1 s per bridge phase; guest response 5 s plus 200 µs per request and possible response byte ([Files limits](FILES.md#scheduling-and-limits)). Worker limits: 5 s per syscall plus, for CHUNK and NEXT, a per-block-byte term; 55 s plus a per-byte rehash term for hashing ([Files limits](FILES.md#limits)). | `credit=1`: exactly one request or event outstanding ([FILES](FILES.md)). |
+| PING | 16 out, 16 back | 160 µs | Host `RESPONSE_DEADLINE_S` 1 s ([session](../../../../src/nand2linux/tools/n2l_bridge_session.py)); during a frame at most one chunk boundary (1.37 ms); board candidate timeout 64 characters (320 µs). | Lease 2 s; idle refresh every 0.8 s (`IDLE_PING_S`), 1.2 s margin; one request outstanding. |
+| READ_BURST | v1 16 words: 16 out, 82 back; v2 64 words: 16 out, 274 back | 490 µs (v1); 1.45 ms (v2, 176.6 kB/s useful) | 64-cycle memory silence or admission wait → `MEMORY_ERROR`; host 1 s per exchange. | One burst; 64-word buffer. |
+| FRAME | 16 out; 9 × 274 + 114 + DONE 16 = 2,596 back | 12.98 ms: ≤ 77.0 frames/s, 184.9 kB/s | Host 1 s per frame ([stream](../../../../src/nand2linux/tools/n2l_bridge_stream.py)); 64-cycle bound per word; lease expiry ends with BUSY. | One frame plus one auxiliary command. |
+| WRITE_BURST v2 | 16 out, 16 BULK_READY, 258 payload, 16 OK | 1.53 ms: ≤ 167 kB/s | Board payload timeout 25,000,000 cycles (`BULK_TIMEOUT_CYCLES`, 1 s at 25 MHz) then quarantine; host 1 s per phase. | One burst; 256-byte staging. |
+| Mailbox SEQ/ACK | Descriptor 18 v1 WRITEs (576 B); commit 1 WRITE; each poll 1 READ (32 B) | 2.88 ms; 160 µs; 160 µs | Host ACK deadline 5 s (`ACK_DEADLINE_S` in `n2l_hostdrop.py`; Files polls every 50 ms). | One commit pending. |
+| Files 65,400-byte block | Upload ≤ 65,505 B = 256 WRITE_BURSTs + ≤ 32 control; download ≤ 65,525 B = 257 READ_BURSTs | ≈ 0.39 s up, ≈ 0.37 s down | 600 s receipt; 1 s per phase; guest response 5 s + 200 µs/byte; worker [limits](#limits). | `credit=1` (v2) |
 
-Measured service latency comes from a partial 2 Mbaud TUI campaign on an
-earlier fit; it is not re-measured on the current fit.
+Measured on an earlier fit (partial 2 Mbaud TUI campaign): VGA mirror
+20.67 frames/s (48.4 ms vs 12.98 ms); upload 262,144 bytes in 154.96 s over
+1,177 WRITE_BURSTs (≈ 132 ms each, ≈ 34 s per block); download 1,152
+READ_BURSTs in 78.24 s (≈ 68 ms each); mailbox HELLO/SEQ/ACK 0.60 s. Every bound
+exceeds these and the lease exceeds the longest gap tenfold. Host latency, not
+queue capacity, is the bottleneck, so **no FIFO growth or batching is needed**:
 
-- **VGA mirror:** 20.67 frames/s, or 48.4 ms per frame against the 12.98 ms
-  wire floor. That leaves about 35 ms of host and USB turnaround per frame.
-- **Files upload:** 262,144 bytes took 154.96 s with 1,177 attempted
-  WRITE_BURST headers, about 132 ms per burst exchange. A full 256-burst
-  block therefore takes about 34 s, 18 times inside the 600 s receipt budget.
-- **Files download:** 1,152 READ_BURSTs took 78.24 s, about 68 ms each, or
-  about 17 s per 257-read block.
-- **Mailbox:** a HELLO/SEQ/ACK exchange took 0.60 s, against a 5 s ACK
-  deadline and a wire floor of a few milliseconds.
+| Buffer | Sizing |
+| --- | --- |
+| Mux RX queue (64) | Packets never enter the 16550; one candidate plus drainable backlog; simulated peak 15/64. |
+| Mux TX FIFO (1024) | One 274-byte block plus backlog; peak 254/1024. |
+| 16550 RX FIFO (16) | 80 µs of guest latency at wire rate; peak 9/16 with an eight-character delay. |
+| PHY TX FIFO (16) | Paced one byte per character; cannot overflow. |
 
-Every bound therefore exceeds the measured whole-operation time. The token
-lease exceeds the longest measured single-exchange gap by more than ten times.
-
-**Buffering is sufficient; no FIFO growth or request batching is required.**
-- **Bridge packets never enter the 16550.** The mux RX queue extracts them.
-  That queue drains at 8/7 of the wire rate and holds at most one
-  16-byte candidate plus drainable backlog. Its measured peak was 15/64.
-- **The mux TX FIFO covers the largest indivisible block.** It must hold one
-  274-byte block plus console backlog; its measured peak was 254/1024.
-- **The 16550 RX FIFO absorbs 80 µs of guest service latency.** At
-  sustained wire rate, 16 characters take 80 µs to arrive. The measured peak
-  was 9/16 with an eight-character guest delay. The host side keeps bulk
-  Files work console-idle, and echo-credit transfers stay below the FIFO depth.
-- **The PHY TX FIFO cannot overflow.** The mux paces it at one byte per
-  character time.
-
-Occupancy figures are the simulation peaks of `n2l_hostbridge_occupancy_2m`
-([DV](DV.md#exact-rate-runtime-queue-occupancy)).
-The same campaign supplies the physical zero-drop evidence: final UART
-frame-error and RX-drop counters were zero, and the diagnostic words read
-zero before and after the standalone mailbox exchange.
-
-The measured bottleneck is per-transaction host latency, not queue
-capacity: about 4 times the wire floor for a frame, and 47 to 200 times for
-Files bursts and the mailbox exchange. A larger FIFO would not shorten any
-measured operation. Injected framing and overrun faults are rejected
-without bridge side effects; see
-[DV](DV.md#injected-rx-faults-during-a-frame-stream).
-
-## Safety boundary
-
-The hardware address filter admits reads of the VGA text window, the shared
-window and the mailbox, and writes of the latter two only; the host port's own
-decode still answers ERROR to anything else, and RAM keeps refusing every host
-write. Nothing here writes SDRAM or touches the CPU (the `debug_halt_req`
-slots stay tied off; there are no loader ops). The
-bridge shares the 16550's functional reset (`rst_func`): a warm reset drops
-the token and any partial packet.
+Peaks are from `n2l_hostbridge_occupancy_2m` ([DV](DV.md#exact-rate-runtime-queue-occupancy));
+the same campaign recorded zero UART frame-error and RX-drop counts. Injected
+faults are rejected without side effects ([DV](DV.md#injected-rx-faults-during-a-frame-stream)).
 
 ## Consumers and preserved interfaces
 
-The bridge and `n2l_hostwin` are internal to `n2l_soc`; the
-external host port and console byte ports keep their meaning (the console
-ports carry the muxed wire stream; the host port also reaches the two
-device windows, read and write). `n2l_bus` has the two device arms;
-PLIC source 3 is the mailbox level (the external bit 3 does not reach the
-PLIC). The `n2l_ps2` injection sink belongs exclusively to the
-JTAG endpoint; the UART executor has no injection ports or state.
-Every registry target that compiles `n2l_soc.sv` lists its source closure
-(`src/nand2linux/cfg/targets.json`), as does the board QSF. The host-side
-codec is `n2l_hostbridge_client.py` (used by the [DV](DV.md), by the
-console and by the [VGA readout recorder](../../../tools/n2l-capture/SPEC.md#live-readout-recording)).
-The bridge needs no guest: it answers whenever the 16550 divisor gives the
-host's rate, which the DMA loader leaves at 2 Mbaud. On the DE2-115 the
-recorder's claim has been observed to succeed about 1.0 s after CPU release, in
-the early kernel boot; a PING sent at release, during OpenSBI, was not answered
-(not investigated), so no answer during OpenSBI is claimed. When the host claims
-the bridge is a host policy, owned by the
-[console](../../../tools/n2l-console/SPEC.md#headless-board-actions).
-Board clock facts stay with the [platform](../platform/HAS.md)
-(DE2-115 25 MHz SoC clock).
+The bridge and `n2l_hostwin` are internal to `n2l_soc`; the external host
+port also reaches both device windows and the console ports carry the muxed
+stream. `n2l_bus` has the two device arms; PLIC source 3 is the mailbox level
+(external bit 3 is masked). The `n2l_ps2` injection sink belongs to the JTAG
+endpoint. Targets compiling `n2l_soc.sv` and the QSF list the closure. The
+codec `n2l_hostbridge_client.py` serves the [DV](DV.md), the console and the
+[readout recorder](../../../tools/n2l-capture/SPEC.md#live-readout-recording).
+The bridge answers whenever the divisor matches the host (the DMA loader leaves
+2 Mbaud); on the DE2-115 a claim succeeded about 1.0 s after CPU release, and
+no answer during OpenSBI is claimed. When to claim is
+[console policy](../../../tools/n2l-console/SPEC.md#headless-board-actions).
+
+## Files
+
+| Path | Role |
+| --- | --- |
+| `src/nand2linux/rtl/other/n2l_hostbridge_pkg.sv`, `n2l_uart_mux.sv`, `n2l_hostbridge.sv`, `n2l_hostwin.sv` | Protocol package, mux, executor, window and mailbox |
+| `src/nand2linux/rtl/other/n2l_soc.sv` | Composition |
+| `src/nand2linux/tools/n2l_hostbridge_client.py`, `n2l_hostdrop.py`, `n2l_digest.py` | Host codec, legacy drop, digests |
+| `src/nand2linux/sw/linux/buildroot/package/n2l-hostwin/src/n2l_hostwin.c` | Linux driver |
+| `src/nand2linux/sw/hostd/{hostd,mailbox,inbox_check}.{c,h}` | Daemon, Files service, check mode |
+| `src/nand2linux/sw/workbench/` | Shared worker, adapters and digests |

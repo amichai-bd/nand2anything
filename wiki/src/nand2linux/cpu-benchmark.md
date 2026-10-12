@@ -1,233 +1,146 @@
 # Linux CPU benchmark
 
 [`cpu_benchmark.c`](../../../src/nand2linux/sw/demos/cpu_benchmark.c) is one
-self-contained C11 Linux executable, available in the console Build catalog.
-It investigates CPU instruction throughput and memory pressure on the canonical
-cached Sv32 platform. Perf campaigns measure only their selected named events;
-pressure behavior alone does not identify misses, victims, writebacks or stalls. Geometry is owned by the [platform
-MAS](platform/MAS.md); the performance direction is owned by the
-[roadmap](performance-roadmap.md). No RTL or platform clock changes are involved.
+self-contained C11 Linux executable in the console Build catalog that probes
+instruction throughput and memory pressure on the cached Sv32 platform. It
+measures only selected named events: pressure alone never identifies misses,
+victims, writebacks or stalls. Geometry is owned by the
+[platform MAS](platform/MAS.md), event semantics by [PMON](pmon/HAS.md),
+direction by the [decision log](perf/decisions.md); its ideal-memory reference
+is in the [pipeline DV](cpu-pipeline-dv.md#cpu-benchmark-reference-n2l_cpu_profile).
 
-## Invocation and copy-inclusive budgets
+## Invocation
 
 ```text
-cpu-bench [new-report-path] [smoke|1m|5m|15m] [remaining-seconds [task|cpu|csr [IDs]]]
+cpu-bench [NEW_REPORT] [smoke|1m|5m|15m] [BUDGET [task|cpu|csr [ID,ID,ID,ID]]]
 cpu-bench /tmp/cpu-smoke.txt smoke
 cpu-bench /tmp/cpu-minute.txt 1m 35
-less /tmp/cpu-minute.txt
-```
-
-The default path is `/tmp/cpu-bench.txt`; the default profile is `1m`.
-Timed profiles require explicit integer remaining seconds, from 3 through their
-60/300/900-second total. Omitted accounting fails rather than assuming free
-copy/setup time. The example 35 is illustrative, **not a measured allowance**.
-The caller measures from initiating copy of the already built executable,
-accounts for verification, setup and launch up to entry to `main`, and supplies
-a conservative remaining allowance. The report labels total minus remaining
-as **caller-supplied setup allowance**, never as a guest measurement. Compilation
-is outside this interval. The firstmate independently measures actual host
-Copy-start through final summary completion. **One minute is a best-effort
-end-to-end target, not a hard merge blocker**: get as close as practical without
-compromising the benchmark. Preserve all 47 cases, work quanta, preparation,
-warmup and reporting. Complete the bounded host setup improvements separately,
-measure their actual result, and disclose any time over target; do not expand
-transport, RTL or runtime scope merely to shave the remaining seconds.
-
-All profiles remain supported and verified with controlled native clocks.
-Physical campaigns use explicitly selected bounded runs; neither five nor
-fifteen minutes is a default requirement for the measurement investigation.
-Software correctness, reporting and independent review remain required. The
-one-minute target does not change explicit guest-budget failure semantics or
-turn an overrun into a successful timed invocation. If copy/setup leaves too
-little time for the minimum suite, report that and measure the diagnostic suite
-separately rather than inventing a positive remaining allowance. Payload timing
-alone never establishes end-to-end performance.
-
-`smoke` is an explicit diagnostic: one complete short suite with no claimed
-copy-inclusive time budget. All profiles use the same 47 cases, order and work
-quantum. A timed profile first completes the minimum suite (also calibration),
-then repeats complete suites while elapsed time plus twice the longest observed
-suite fits within remaining seconds minus a two-second finalization reserve.
-Initialization, warmup, failed counter retries, signal setup and report work
-consume the guest allowance. There are no sleep-based runtime fillers or
-profile-dependent kernel scales. Longer available budgets collect more samples.
-The reserve and admission rule are conservative heuristics, not scheduler or
-filesystem latency guarantees. Each kernel is bounded; no slow early case gets
-an unbounded calibration loop. A minimum suite that overruns still attempts all
-47 bounded cases and returns 3. An interrupted/failed suite returns 1; it never
-claims full coverage. Sample-count exhaustion at UINT32_MAX is failure, not a
-successful early cap shared by all profiles.
-
-The file records guest time through measurements; the screen records guest time
-before summary output. Neither is full end-to-end time. The file says
-`MEASUREMENTS_RECORDED`, not final success: successful report/summary completion
-requires exit 0, and copy-inclusive acceptance still requires host timing.
-A final guest budget overrun returns 3 with an explicit error even if measurements
-were recorded. Output failure returns 1. The terminal's final status is therefore
-the process exit code, not an earlier report marker.
-
-Reports use exclusive creation, mode 0600, and reject an existing file or final
-symlink. Choose a fresh path for each run; the executable never overwrites an
-old report. Paths contain at most 60 ASCII letters/digits or `/._-`, and cannot
-start with `-`, so the displayed `less` command is usable without shell quoting.
-Parent paths use normal Linux resolution. Usage errors return 2; setup, clock,
-report/write/close or inconsistent checksum failures return 1. Partial reports
-may remain after failure and do not imply saved success. No stdio formatting,
-floating-point library, assets or external source files are needed.
-
-## Stable sequence and work
-
-Every sample initializes the 48 KiB page-aligned arena with word `i+1`, then
-runs one full case-specific warmup **before** the measured call. There is no
-arena rewrite after warmup. Stateful stores therefore begin measurement with
-the deterministic changes made by warmup. Pointer probes initialize their own
-permutation before warmup. Every case/sample repeats this preparation.
-
-| Ordered group | Variants and measured work per sample |
-| --- | --- |
-| ALU independent, dependent | 1024 iterations, 16 adds each; four destinations versus one dependency chain, matched loop control. |
-| Load-use | Gaps 0, 1, 3 independent adds between load and use; 1024 loads, uses and three independent adds each. |
-| Branch/jump | Taken, not-taken, direct, indirect; 1024 operations with non-fallthrough targets. Conditional pair executes condition, add and convergence jump; direct/indirect execute jump and add. |
-| RV32M | Multiply, unsigned divide, unsigned remainder; 1024 operations on 1234567 and 17 with wrapping accumulation. |
-| Alternating branch | 1024 conditional branches, alternating parity, matched two paths; parity instruction is additional overhead. Screen groups its IPC with taken branches. |
-| Empty boundary | One no-work call for overhead context; work=0. No exact overhead subtraction. |
-| Warm reads | 1024 accesses cyclically across four 16-byte lines. |
-| Capacity | 1024 accesses at 16-byte stride across 1024, 2048, 4096, 8192 bytes; even the largest completes two laps. |
-| Congruent lines | 1..8 distinct lines, 1024-byte stride; 1024 accesses each, partial final lap where needed. |
-| Read/store pressure | 1024 reads across 512 lines/8192 bytes, without or with incrementing stores. Initialization dirties lines; neither is a clean-cache claim. Competing capacity creates eviction pressure but does not prove writebacks. |
-| Replacement history | ABCDAEA and ABCDDEA, with lines spaced 1024 bytes; 1024 accesses/sample, repeating seven-reference sequence. Warmup and each probe alter history. Timing sensitivity only, no LRU or exact-victim inference. |
-| TLB | 1..12 pages, 1024 accesses each; word index `page*1024+page*4` spreads offsets by 16 bytes. Actual mapped pages are pre-touched. |
-| Sequential/chase | Same 1024-word permutation `next=(index+17)%1024`; 1024 reads sequentially or with next address dependent on loaded value. Both visit every word and have equal checksum. |
-| Code footprint | 32 calls, each adding 1024; compact loop versus 1024 expanded 4-byte adds plus return (4100 bytes). |
-
-Controlled RV32 assembly keeps ALU/load/branch/M patterns explicit and marks
-modified loop operands early-clobber. Volatile memory preserves access order;
-checksums feed a volatile sink and are reported and compared across samples.
-C unsigned arithmetic wraps modulo 2^32. Native kernels are **functional only**,
-with unavailable hardware counters: compiler/native timings cannot qualify RV32
-instruction sequences or explain hardware IPC.
-
-Each cache has 16-byte lines and four ways ([cache geometry](platform/MAS.md#cache-geometry)):
-256 sets (16 KiB, set stride 4096 bytes) on the DE2-115. The 1024-byte
-congruent-line and replacement-history spacing therefore spreads over four
-sets, and the capacity sizes all
-fit in one cache. Four-way pressure does not promise a monotonic
-miss curve. The eight-entry fully associative D-TLB competes with stack, kernel
-and other traffic; a knee is not an exact miss count. Virtual set spreading is
-not a claim about physical page colors. The large code probe also changes loop
-control, fetching, prefetch and page behavior. Equal adds do not isolate an
-I-cache penalty. Final target disassembly must establish its actual symbol size,
-ISA, branch targets, absence of kernel helper calls and register-only ALU loops.
-
-## Measurement modes and accounting
-
-The optional arguments retain the existing path/profile/budget positions:
-
-```text
-cpu-bench NEW_REPORT PROFILE [BUDGET [task|cpu|csr [ID,ID,ID,ID]]]
-cpu-bench /tmp/task-run.txt smoke
 cpu-bench /tmp/task-cache.txt smoke 0 task 13,16,19,23
 cpu-bench /tmp/cpu-core.txt 1m 30 cpu 5,6,9,11
 cpu-bench /tmp/legacy-run.txt smoke 0 csr
 ```
 
-Default `task` requires the qualified coherent-group PMON Linux/firmware stack.
-`smoke` takes no budget unless specifying a mode, in which case the placeholder
-must be exactly `0`. Raw IDs are optional, distinct decimal values 1..35, at
-most four, and forbidden in `csr` mode. Mode and selection remain fixed for the
-whole campaign. The report records each selected ID, name and unit. The PMON
-[hardware specification](pmon/HAS.md) owns event semantics; events can overlap and include
-speculative or previously initiated work completing in a later interval. They
-are not an additive cycle partition or a precise transaction-ownership ledger.
-ID28 is `DCACHE_FILL_BLOCKED`, counting qualified fill-admission-blocked RAM
-lookup cycles, including qualified PTE and atomic warm-fill cases. It does not
-mean pure warm-match waiting; the PMON specification owns the exact predicate.
+| Argument | Rule |
+| --- | --- |
+| Report | Default `/tmp/cpu-bench.txt`; exclusive creation, mode 0600, rejects an existing file or final symlink; ≤ 60 ASCII letters/digits or `/._-`, not starting `-`; normal parent resolution. Never overwrites. |
+| Profile | Default `1m`. `smoke` is one diagnostic suite with no time claim; a mode after `smoke` needs budget exactly `0`. |
+| Budget | Timed profiles need integer remaining seconds 3..60/300/900; omitted accounting fails. The caller measures from copy start through verification, setup and launch to `main` and passes a conservative remainder (35 above is illustrative, not measured); the report labels total minus remaining as **caller-supplied setup allowance**. |
+| Mode | `task` (default): perf pid=0,cpu=-1, scheduled task plus kernel/firmware/interrupt work, needs the coherent-group PMON stack. `cpu`: pid=-1,cpu=0, all CPU0 activity. `csr`: legacy free-running CSR control. Fixed for the campaign. |
+| IDs | Optional, distinct decimal 1..35, at most four, not in `csr`; the report records each ID, name and unit. |
 
-`task` uses perf pid=0,cpu=-1: scheduled task plus kernel/firmware/interrupt work.
-`cpu` uses pid=-1,cpu=0: all CPU0 activity. Separate campaigns own the bank.
-The pinned exclusive disabled cycles leader and instructions/raw siblings use
-no exclude filters or sampling. Each sample resets and enables the group,
-runs the work, disables it, and reads values by kernel-provided ID. Perf
-`time_enabled` and `time_running` are interval differences because reset does
-not reset cumulative times. They are perf accounting time, not exact hardware
-gate duration; task context time excludes off-CPU intervals, so ordinary
-descheduling alone does not imply a lower running/enabled ratio.
+**One minute end to end** (host copy start to final summary, measured by the
+firstmate) is a best-effort target, not a merge blocker: keep all 47 cases,
+quanta, preparation, warmup and reporting, improve bounded host setup
+separately and disclose any overrun; do not grow transport, RTL or runtime
+scope to shave seconds. Every profile stays supported and verified with
+controlled clocks; physical campaigns choose bounded runs.
 
-The single-file source embeds the PMON helper verbatim for Build ingestion.
-The `/sys/bus/event_source/devices/cpu/n2l_coherent` capability/health read rejects
-stock kernels and sticky SBI failures. Health checks and stopped reads occur
-outside hardware counting but inside the enclosing wall/accounting interval.
-Open/allocation/permission, protocol, short/EOF read, ioctl, health and close
-failures fail the run visibly. There is no automatic CSR fallback. Well-formed
-zero/partial-running samples retain raw values/times, with IPC unavailable;
-counts are never scaled. Full IPC requires nonzero running==enabled. Group
-start/stop overhead remains counted; the empty control characterizes it without
-subtractive correction. A task measurement is never called application-only IPC.
+**Timed profiles** first run the minimum suite (also calibration), then repeat
+whole suites while elapsed plus twice the longest suite fits within the
+remainder minus a 2 s reserve (a heuristic, not a latency guarantee).
+Initialization, warmup, failed counter retries, signals and reporting consume
+the budget; no sleeps or profile-dependent scales; each kernel is bounded.
 
-Explicit `csr` is the legacy control for a guest whose counters free-run.
-Cycle/instret reads use RV32 high/low/high snapshots and unsigned 64-bit deltas.
-Counters are hardware-wide, including kernel, interrupts and unrelated hart
-activity. Start order is cycle then instret; end order is instret then cycle.
-This skew and call overhead remain in the measurements. No CSR reads execute
-in perf modes. Enabling Linux PMU may inhibit/reassign the fixed counters or
-deny user access; `csr` must not run concurrently with a perf campaign.
+| Exit | Meaning |
+| --- | --- |
+| 0 | Report and summary completed |
+| 1 | Setup, clock, report write/close, inconsistent checksum, interrupted suite, output failure (partial reports may remain) |
+| 2 | Usage error |
+| 3 | Guest budget overrun, including a minimum suite that overran (all 47 cases still attempted) |
 
-The SIGILL handler is installed once and the saved mask checkpoint precedes
-preparation. Only CSR snapshot reads arm recovery. A denied initial or final
-snapshot disables counters and resets/warmups/reruns the whole case; the failed
-attempt contributes no sample or checksum, but consumes guest budget. Illegal
-kernel instructions terminate. The original handler is restored on completion.
+`MEASUREMENTS_RECORDED` in the file is not success; the exit code is. Sample
+exhaustion at `UINT32_MAX` is failure. If setup leaves too little time, report
+it and measure the diagnostic suite separately. No stdio formatting, floating
+point, assets or external sources are used.
 
-Each measurement nests `getrusage(RUSAGE_SELF)` outside process CPU-clock reads,
-which enclose wall-clock reads, which enclose the chosen counter envelope.
-Preparation/warmup precedes all these boundaries. Process CPU and rusage include
-additional clock/API overhead outside wall time. No console/report writes occur
-in a measured interval. Wall and process CPU clock resolutions are recorded;
-unsupported optional accounting is `N/A`, unexpected errors or regressing clocks
-fail. Zero/coarse CPU deltas are retained. Switch/fault deltas demonstrate
-observed events, not their cycle cost. Zero switches never proves no interrupts,
-and coarse CPU time is never subtracted to invent corrected IPC.
+## Work
 
-## Report populations and display
+Every sample fills a 48 KiB page-aligned arena with word `i+1`, runs one full
+case warmup, then the measured call (no rewrite after warmup); pointer probes
+build their permutation first. Controlled RV32 assembly keeps ALU, load,
+branch and M patterns explicit (early-clobber loop operands); volatile memory
+keeps order; checksums go to a volatile sink and are compared across samples;
+arithmetic wraps modulo 2^32. Native builds are functional only.
 
-Report version 2 is ASCII, bounded to 128 KiB by the writer. Each of 47 cases
-retains the last **five** whole sample records, in chronological order with
-one-based sequence numbers and explicit retained/total/dropped counts. It does
-not filter noisy or partial samples. CSV columns after the `raw` marker are:
+| Group (in order) | Measured work per sample |
+| --- | --- |
+| ALU independent, dependent | 1024 iterations of 16 adds: four destinations vs one chain, same loop control |
+| Load-use | Gaps 0, 1, 3 independent adds; 1024 loads and uses plus three adds each |
+| Branch/jump | Taken, not-taken, direct, indirect; 1024 operations with non-fallthrough targets (conditional: condition, add, convergence jump; jumps: jump and add) |
+| RV32M | Multiply, unsigned divide, unsigned remainder; 1024 operations on 1234567 and 17 |
+| Alternating branch | 1024 alternating conditional branches over two matched paths (parity instruction extra; screen groups it with taken) |
+| Empty | One no-work call (work 0), context only, never subtracted |
+| Warm reads | 1024 accesses over four 16-byte lines |
+| Capacity | 1024 accesses at 16-byte stride over 1024, 2048, 4096, 8192 bytes (≥ two laps) |
+| Congruent lines | 1..8 lines at 1024-byte stride, 1024 accesses each |
+| Read/store pressure | 1024 reads over 512 lines/8192 bytes, without or with incrementing stores (initialization dirties lines; no writeback claim) |
+| Replacement history | ABCDAEA and ABCDDEA, lines 1024 bytes apart, 1024 accesses (timing sensitivity only, no LRU or victim inference) |
+| TLB | 1..12 pages, 1024 accesses, word `page*1024+page*4`; mapped pages pre-touched |
+| Sequential/chase | Permutation `next=(index+17)%1024`; 1024 reads sequential or dependent, equal checksum |
+| Code footprint | 32 calls adding 1024: compact loop vs 1024 expanded adds plus return (4100 bytes) |
+
+With 16-byte lines, four ways and 256 sets (16 KiB, set stride 4096) per
+cache ([geometry](platform/MAS.md#cache-geometry)), the 1024-byte spacing
+spans four sets and all capacity sizes fit one cache; four-way pressure need
+not give a monotonic curve. The eight-entry D-TLB competes with stack and
+kernel traffic, so a knee is not a miss count; virtual set spreading says
+nothing about physical colours; the code probe also changes loop control,
+fetch, prefetch and pages. Final target disassembly must establish symbol
+size, ISA, branch targets, no kernel helper calls and register-only ALU loops.
+
+## Measurement and accounting
+
+**Perf modes** open a pinned exclusive disabled cycles leader with instructions
+and raw siblings (no excludes or sampling). Each sample resets and enables the
+group, runs, disables and reads by kernel ID. `time_enabled`/`time_running` are
+interval differences of perf accounting time, not gate duration (task time
+excludes off-CPU intervals). The embedded PMON helper reads
+`/sys/bus/event_source/devices/cpu/n2l_coherent`, rejecting stock kernels and
+sticky SBI faults, outside counting but inside the accounting interval.
+Open, allocation, permission, protocol, short read, ioctl, health and close
+failures fail visibly with no CSR fallback. Zero or partial-running samples
+keep raw values with IPC unavailable (never scaled); full IPC needs nonzero
+running == enabled. Group start/stop overhead stays counted. A task result is
+never called application-only IPC. Events can overlap and include speculative
+or earlier work; ID 28 `DCACHE_FILL_BLOCKED` follows the PMON predicate.
+
+**`csr` mode** reads cycle/instret with high/low/high and 64-bit deltas
+(hardware-wide; start cycle then instret, end instret then cycle). No CSR reads
+run in perf modes, and `csr` must not run beside a perf campaign. A SIGILL
+handler (installed once, mask checkpoint before preparation) arms only for
+snapshot reads: a denied snapshot disables counters and reruns the whole case
+(no sample, budget consumed); illegal kernel instructions terminate; the handler
+is restored at the end.
+
+**Envelopes** nest `getrusage(RUSAGE_SELF)` outside process CPU clocks outside
+wall clocks outside the counter envelope, all after preparation; no console or
+report writes inside. Clock resolutions are recorded; unsupported optional
+accounting is `N/A`; unexpected errors or regressing clocks fail. Switch and
+fault deltas show events, not cost; CPU time is never subtracted.
+
+## Report and screen
+
+Report version 2 is ASCII, ≤ 128 KiB. Each of 47 cases keeps its last **five**
+samples (chronological, one-based sequence, retained/total/dropped counts,
+unfiltered). CSV after the `raw` marker:
 
 ```text
 group,variant,sequence,wall_ns,cycles,instret,ipc,cpu_ns,nvcsw,nivcsw,minflt,majflt,
 checksum,counter_status,enabled_ns,running_ns,event0,event1,event2,event3
 ```
 
-`counter_status` is `complete`, `partial`, or `unavailable`. Individual optional
-fields and unused event positions are `N/A`. Per-sample IPC is truncated to
-three decimals for complete counters with nonzero cycles. Raw integer values
-remain available for independent arithmetic. The four event positions refer
-to the fixed report-header selection, not per-case changes.
+`counter_status` is `complete`, `partial` or `unavailable`; missing fields and
+unused events are `N/A`; IPC is truncated to three decimals. Whole-population
+totals (time, cycles, instructions, CPU, switches, faults, samples) are separate
+and unavailable if any constituent is; min/max wall stay distinct from the
+upper-middle median of the last **31** walls (`median_retained`). Aggregate IPC
+is sum(instret)/sum(cycles); no confidence interval is claimed.
 
-All-sample time/cycle/instruction totals, CPU time, switches/faults and sample
-count are separate from retained raw data. Any missing/incomplete constituent
-makes its corresponding whole-population counter aggregate unavailable.
-All-sample minimum/maximum wall time remain distinct from the upper-middle
-median over the most recent **31** wall times, with `median_retained` recorded.
-Five raw samples cannot reconstruct that median or dropped-sample totals.
-Aggregate IPC is sum(instret)/sum(cycles), not mean(sample IPC); cycles/work
-uses the same whole-case population. No confidence interval is claimed.
-
-The screen remains one frame: 27 printable rows (at most 28 with final failure),
-at most 79 columns, aggregate selected-scope IPC and recent median nanoseconds.
-Sweeps show ranges across variant statistics. Large values saturate with `>`;
-full values stay in the report. Clear/home leaves terminal modes and cursor
-visibility unchanged and leaves room for the shell prompt on an 80x30 VT.
-
-The [short reference DV contract](cpu-profile-dv.md) defines exact CSR ROI
-retirement checks using the same authoritative kernel source. Its ideal memory
-results do not measure Linux, physical caches, MMU, TLB or SDRAM behavior.
+The screen is one frame of 27 rows (28 with a final failure), ≤ 79 columns,
+aggregate IPC and recent median ns, sweeps as ranges, `>` saturation; it keeps
+terminal modes and cursor and leaves room for the prompt on an 80x30 VT.
 
 ## Build and verification
-
-The normative SDK Build plan and static ELF validator remain unchanged:
 
 ```sh
 python3 -B -m src.nand2linux.tools.n2l_workbench build \
@@ -238,31 +151,22 @@ cc -std=c11 -Os -Wall -Wextra -Werror \
 timeout 45s python3 -B -m unittest src.nand2linux.tools.tests.test_cpu_benchmark
 ```
 
-The focused test owns independent checksum oracles for all variants, profile
-accounting and increasing sampling with controlled clocks, denied initial/end
-counter behavior including a stateful case, fatal kernel SIGILL, output and
-close failure, safe report creation, invalid arguments, catalog entry and screen
-bounds, raw retention/populations, worst-width size, accounting errors, and
-mocked perf mode/error/ID-order/partial-running integration. These tests do not prove physical counter access, runtime or cache misses.
-Target evidence additionally needs SDK build/ELF validation and disassembly
-inspection. Physical copy/run timing and independent exact-head review belong
-to the firstmate; native success never closes those gates.
+The focused test covers independent checksum oracles for every variant,
+profile accounting and sampling growth with controlled clocks, denied
+initial/final snapshots including a stateful case, fatal kernel SIGILL, output
+and close failures, safe report creation, invalid arguments, catalog entry,
+screen bounds, retention and populations, worst-width size, accounting errors,
+and mocked perf mode, error, ID order and partial running. It proves neither
+physical counter access nor runtime; target evidence also needs SDK build, ELF
+validation and disassembly, and physical timing and exact-head review belong to
+the firstmate.
 
-The executable size aim is at most 12 KiB, preferably smaller, but actual
-transferable ELF bytes under the normative flags must be recorded. BSS consumes
-runtime memory but is not transfer payload. Preserve full sequence coverage if
-the aim is missed and report the actual end-to-end blocker.
-
-An optional **additional**, separately named standard-toolchain stripped
-delivery artifact can use the existing compatible-ELF admission path. This
-reconciles the normal
-[Build restriction](../../tools/n2l-console/SPEC.md) on post-build replacement:
-the normal Build snapshot, artifact and result remain untouched; the optional
-artifact is admitted separately by the existing compatible-ELF path. Its local
-provenance must contain exact tool/argv, source hash, original/result hashes and
-sizes, a fresh canonical `validate_elf` result, and entry/program-header/
-allocated-section/LOAD-byte comparisons. Only understood ELF section-directory
-header metadata may differ inside a LOAD. Preserve `.riscv.attributes` and the
-unstripped disassembly. Stripping metadata does not remove linked code or prove
-instruction equivalence; no global flag, runtime, packer or transport change is
-part of this exception.
+The size aim is ≤ 12 KiB; record actual transferable ELF bytes (BSS is not
+payload) and keep full coverage if missed. An optional separately named
+stripped artifact may use the existing compatible-ELF admission path, leaving
+the normal Build snapshot, artifact and result untouched
+([Build restriction](../../tools/n2l-console/SPEC.md)); its provenance holds
+tool/argv, source hash, original and result hashes and sizes, a fresh
+`validate_elf`, and entry, program-header, allocated-section and LOAD-byte
+comparisons (only understood section-directory metadata may differ;
+`.riscv.attributes` and unstripped disassembly kept).

@@ -3,7 +3,7 @@
 nand2linux has one RV32IMA Linux implementation: the CPU with MMU, TLB,
 instruction/data caches and SDRAM controller. Product RTL is grouped under
 `rtl/{core,ls,other}/` with `n2l_` symbols. The
-[layout map](../../wiki/src/nand2linux/rtl-layout.md) records the groups, the
+[layout map](../../wiki/src/nand2linux/README.md#rtl-layout) records the groups, the
 style vocabulary and exact source identities.
 
 - [Platform architecture](../../wiki/src/nand2linux/platform/HAS.md),

@@ -2,7 +2,7 @@
 #define N2L_MAILBOX_H
 #include "child_adapter.h"
 #define MQ_MAX 65536
-/* v3 limits (hostbridge/FILES.md): frames per EXCHANGE batch, streaming
+/* v3 limits (hostbridge/HAS.md "Mailbox Files service"): frames per EXCHANGE batch, streaming
  * credit, chain slots and the bound on holding a reply for requested events. */
 #define MQ_FRAMES 4
 #define MQ_CREDIT 2
@@ -34,7 +34,7 @@ int mq_record(struct mq_service *, uint32_t seq, const unsigned char *, size_t,
               unsigned char response[MQ_MAX], size_t *response_size);
 void mq_cleanup(struct mq_service *);
 /* The descriptor digest the host commits for a request record of n bytes:
- * xxHash32 for v4 records other than HELLO, else SHA-256 (hostbridge/FILES.md). */
+ * xxHash32 for v4 records other than HELLO, else SHA-256 (hostbridge/HAS.md "Mailbox Files service"). */
 void mq_descriptor_digest(const unsigned char *, size_t, unsigned char out[32]);
 #ifdef N2L_WORKBENCH_HOST_TEST
 /* Single-CPU guest emulation seams; absent from production builds. */

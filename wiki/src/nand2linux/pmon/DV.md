@@ -1,146 +1,129 @@
-# PMON verification
+# Hardware performance monitoring verification
 
-The [HAS](HAS.md) is the oracle for counter semantics and producer acceptance.
-The [software contract](SOFTWARE.md) owns coherent SBI/Linux group boundaries,
-RV32 reads, error handling and perf measurement APIs.
-All generated logs and result XML live beneath the worktree `workdir/`.
-Focused tests use Verilator assertions, Python/cocotb, seed 101 (MMU seed 102),
-25 MHz simulation clock and explicit cycle/wall bounds. This clock is not the
-current physical 12.5 MHz profile. No simulation result proves physical timing.
+## Strategy
 
-| Layer | Independent checks |
-| --- | --- |
-| CSR bank | Every selector with one-hot and unrelated-bit stimulation, all four slots, held and consecutive events, overlaps, invalid selectors, masks, RMW, reset, carry/wrap, per-counter half-write priority, old-control stop/resume edge and coherent stopped group reads |
-| Discovery/permission | OpenSBI write/read/restore discovery including absent slots, full-width halves, M/S/U aliases, permission denial, read-only writes and absent optional-extension CSRs |
-| Real core | Known instruction stream and retirement trace; precise fixed counting and CSR ordering; programmable nontrap retirement semantics, accepted redirects/holds, five refused data admissions, atomic result, synchronous trap and timer interrupt |
-| Caches | Cold/warm demand requests, accepted misses/refills, dirty writeback, held requests, prefetch and I/D distinction; public-traffic I-owner pressure with TQ occupancy, legal-zero legacy queue event and returned instruction checks; D-fill refusal with two ready-admitted cold stores, token-only refusal negatives, exact public fill/return identities and fixed-latency counts, plus independent stored-data/untouched-word reads; no ready-low-as-fill oracle |
-| MMU | Known root/leaf responses, logical access once across two PTE retries, hit after fill, flush/new epoch, fault and redirected fetch restart |
-| Memory controller | Per-owner accepted requests, refusal cycles, in-flight read service and pending writes through public handshakes |
+The [HAS](HAS.md) is the oracle. Focused Verilator/cocotb tests run producer
+RTL through public outputs (seed 101, MMU 102, 25 MHz, explicit cycle and wall
+bounds); a synthetic bank test alone never proves wiring. Logs and XML stay
+under the worktree `workdir/`. Build with
+`python3 tools/build/build.py --workdir workdir/pmon/build test <target> --verilator <verilator>`.
+Canonical CSR/trap, MMU epoch, G2 cache, memory-controller, ideal-memory
+performance and SoC consumer regressions stay required at the final source;
+record commands, seed, source SHA, warnings, duration and result.
 
-Bank target `n2l_pmon_csr` and MMU target `n2l_pmon_mmu` use the shared builder,
-with `--workdir workdir/pmon/build` before `test <target>` and explicit
-`--verilator` for the installed executable. Producer tests exercise actual RTL
-observation outputs. A synthetic event-bank test alone does not prove wiring or
-cache/TLB event meaning. Existing canonical CSR/trap, MMU epoch, G2 cache,
-memory-controller, ideal-memory performance and SoC consumer regressions remain
-required at the final exact source. Record exact commands, seed, source SHA,
-warning applicability, duration and result; do not replace these checks with
-recorded source hashes of other sources.
+## Test map
 
-CSR-only compilation omits CPU/cache/peripheral consumers of package constants;
-its exact file/message UNUSEDPARAM dispositions are safe because those constants
-have no consumer in this composition. The CSR uses only retirement trap/write
-fields, leaving payload fields unused; the shared MMIO helper omits unrelated
-request fields. The target-local lint file lists those exact unused diagnostics;
-width, latch, connectivity, ordering and assertion warnings remain fatal.
+| Requirement | Layer | Target or test | Checks |
+| --- | --- | --- | --- |
+| PM-R2, PM-R3 | CSR bank | `n2l_pmon_csr` | Every selector one-hot plus unrelated bits, four slots, held/consecutive events, overlap, invalid selectors, masks, RMW, reset, carry/wrap, half-write priority, old-control edges, coherent stopped reads |
+| PM-R1 | Discovery | `n2l_pmon_csr` | OpenSBI write/read/restore discovery including absent slots, full-width halves, M/S/U aliases, denial, read-only writes, absent optional CSRs |
+| PM-R4 | Real core | `n2l_pmon_control` | Known stream and retirement trace; fixed counting and CSR ordering; programmable INSTRET, redirects/holds, five refused data admissions, atomic, synchronous trap, timer interrupt |
+| PM-R4 | Caches | cache targets, `n2l_pmon_icache_queue`, `n2l_pmon_dcache_fill` | See [cache events](#cache-events) |
+| PM-R4 | MMU | `n2l_pmon_mmu` | Known root/leaf responses, one logical access across two retries, hit after fill, flush/new epoch, fault, redirected fetch |
+| PM-R4 | Memory controller | memory-controller fixture | Per-owner accepts, refusal cycles, in-flight read service, pending writes via public handshakes |
+| PM-R5, PM-R6 | Patches | `test_pmon_patches` | See [Linux qualification](#linux-qualification) |
+| PM-R5 | Guest | `pmon-qualify`, [Donut checks](#donut-linux-counter-policy) | Guest behaviour |
 
-The direct cache fixtures bind the actual late-response platform memory contract
-(`ram_resp_same_cycle=0`). Exposing that configuration as an unconstrained input
-created a flattened packed-vector combinational warning; fixing the fixture
-contract removes it without a warning waiver. Their exact unused package/field
-dispositions describe omitted CPU/peripheral and opposite-cache consumers.
-MMU and memory-controller lint files also enumerate the ten unused mailbox
-constants introduced in the baseline package; no mailbox exists in those fixtures.
+## Cache events
 
-PMON core and cache targets use their own exact composition lint controls; they
-do not acquire membership in the existing performance or full-platform halt
-control scopes. The I-wrapper unused fields are the same exact dispositions
-as the existing halt composition. `n2l_pmon_control` exercises control producers;
-`n2l_pmon_icache_queue` checks that legal two-owner admission leaves at least
-two TQ entries free and that legacy ICACHE_QUEUE_BLOCKED stays zero. It separately
-retains owner-credit refusal observations and verifies returned instructions.
-The earlier positive TQ-pressure witness belongs to the preserved baseline; it
-is not reachable through the current two-owner policy. Do not force internal
-occupancy or relabel owner pressure as the TQ event.
+- IFETCH_WAIT and DATA_HOLD are compared each active edge with public fetch
+  request/ready and data-hold outputs; cold requests give positive duration,
+  warm and idle zero.
+- `n2l_pmon_icache_queue`: 3000 seeded redirected demands with 1–9-edge memory
+  delays and independent returned-word checks; event 27 stays exactly zero and
+  the four-entry TQ keeps two free entries; the accepted-identity ledger limits
+  live owners to two and original speculation to one. A required witness shows
+  an unrelated demand waiting while two owners are reserved with no new
+  acceptance (owner pressure, not event 27). Internal occupancy is never forced.
+- `n2l_pmon_dcache_fill` counts refused RAM demand cycles through early miss,
+  requested, outstanding and buffered phases, with PTE and atomic-warm lookups
+  as positives and idle, non-RAM, bypass, initialization and pure warm-match
+  refusal as negatives; overlaps count once. An ordinary lookup after the
+  miss-response edge is ready-high/event-zero, and under
+  [back-to-back admission](../platform/MAS.md#back-to-back-admission) the two
+  edges before the fill request count nothing. Each 12-cycle episode has ten
+  counted edges, two episodes 20, derived from scheduled request classes and
+  public fill timing. Stored data is checked separately.
+- WALK_ACTIVE includes both PTE response-alignment waits and the decode cycle
+  after each registered PTE: root retry, leaf retry and a successful walk give
+  3 + 6 + 7 = 16 active cycles, counted independently of retries and misses.
 
-`n2l_pmon_dcache_fill` counts known fill-refused RAM demand cycles through
-early miss, requested, outstanding and buffered phases. It exercises qualified
-PTE and atomic-warm lookups during that backlog and checks idle, non-RAM, bypass,
-initialization and pure warm-match-only refusal as negatives. Overlapping fill
-causes count once per sampled edge. The test checks cached store data separately
-from the event count. With concurrent stores, an ordinary lookup after the
-miss-response edge is an explicit ready-high/event-zero case despite the
-outstanding fill. Under [back-to-back admission](../platform/MAS.md#back-to-back-admission)
-the two edges before the fill request (the store in Q103, then its quota-safe
-miss in Q104) also admit and count nothing. PTE/atomic lookups supply the positive sustained refusal
-cases. Each 12-cycle fill episode has ten counted edges; two episodes total
-20. These expected counts come from scheduled request classes and public
-fill timing, not from reading ready-low or the event itself.
+## Lint dispositions
 
-The cache driver compares IFETCH_WAIT and DATA_HOLD on every active edge with
-public fetch request/ready and data-hold outputs, respectively. Cold requests
-must exercise positive duration; warm and idle traffic check the zero cases.
+Each PMON target has its own exact control
+(`src/nand2linux/dv/pmon/n2l_pmon_{csr,core,cache}_lint.v`, plus MMU and
+memory-controller files), outside the performance and halt scopes. CSR-only
+compilation lists exact UNUSEDPARAM/unused-field diagnostics for package
+constants and retirement/MMIO fields with no consumer there. Cache fixtures
+bind `ram_resp_same_cycle=0` as a contract instead of an input (removing a
+flattened-vector warning without a waiver). MMU and memory-controller controls
+list the ten unused mailbox constants. Width, latch, connectivity, ordering
+and assertion warnings stay fatal.
 
-WALK_ACTIVE must include each PTE response-alignment wait edge. The retry
-sequence checks a root retry, leaf retry and successful two-level walk as
-separate attempts, including both wait states and the decode cycle after
-each registered PTE where visited (3 + 6 + 7 = 16 active cycles). Count
-active cycles independently from PTE retry occurrences and logical TLB
-misses; IDLE is the negative case.
+## Linux qualification
 
+`python3 -m unittest src.nand2linux.tools.tests.test_pmon_patches` applies the
+patches to retained upstream inputs and compiles extracted functions against
+mocked CSR/SBI boundaries: stopped initial writes, single mask edges,
+invalid-group no mutation, partial allocation rollback, preparation failure,
+unrelated counters preserved, delta ≥ 2^32, 64-bit wrap, live low-half carry,
+helper cleanup and exclusion fields (evidence under `workdir/pmon/`). Real
+patched builds and review precede any physical campaign.
 
-The `n2l_pmon_icache_queue` campaign retains its 3000 seeded redirected demands,
-variable one-to-nine-edge memory delays and independent returned-word checks.
-Under the two lifetime-owner bound, it requires event 27 to stay exactly zero
-and the four-entry TQ to retain at least two free entries. The accepted-identity
-ledger independently limits live owners to two and original speculation to one.
-A separate required witness records an unrelated public demand waiting while
-two pre-edge owners remain reserved, with no new cache acceptance; this is
-owner-credit pressure, not event 27. Full traces retain terminal-edge ownership
-and channel transitions.
+[`qualify.c`](../../../../src/nand2linux/sw/pmon/qualify.c), built with the
+pinned SDK (`-D_GNU_SOURCE -O2 -static`), runs only by the firstmate:
+`pmon-qualify [loops]`, default 250000 child iterations, range 10000..1000000,
+120 s alarm. It checks all six excludes, sampling, invalid/high-bit IDs, a
+five-raw group allocation failure, and fork/pipe trials of a known
+two-instruction loop in task and CPU mode twice: fixed cycle/instret equal raw
+1/2, disabled reads unchanged, resumed regions nonempty, CPU counts at least the
+child's instructions, raw 13/21 selectable. Comparisons are observations, not
+attribution proof.
 
 ## Donut Linux counter policy
 
-`test_donut_metrics` compiles the actual single-file source with a mocked syscall
-boundary. It requires CPU0/all-task selection, zero privilege exclusions, pinned
-exclusive grouping, exact `perf.h` embedding, ratio-of-sums and previous-completed-
-frame display. Negative cases cover missing capability, EACCES, partial group
-allocation, ENABLE/DISABLE failure, short/duplicate-ID reads, multiplexed/zero
-samples and revoked health/access; descriptors close once and no further
-measurement or raw-CSR fallback occurs. Timing failures remain independent.
+`test_donut_metrics` compiles the single-file source with a mocked syscall
+boundary: CPU0/all-task scope, zero exclusions, pinned exclusive group, exact
+`perf.h` embedding, ratio of sums and previous-frame display; negatives for
+missing capability, EACCES, partial allocation, ENABLE/DISABLE failure,
+short/duplicate-ID reads, multiplexed/zero samples and revoked health close
+descriptors once with no further measurement or CSR fallback.
 
-`n2l_donut_check.py` is the bounded integration check. It uses the existing
-`n2l_perf_linux` Verilator composition and an unchanged qualified shell snapshot.
-It validates the image/phase/workload identity, full index membership, memory
-hash, state metadata, generated restore-stub bytes and architectural continuity.
-A separate restored pre-PMU window observes the real `CSRWI scounteren,2`
-retirement at pinned Linux PC `0xc01fc8a0`, requires supervisor privilege and
-no trap, and checks the before/after enable/inhibit masks. The main check
-finishes the canonical shell oracle, then transfers two SDK-built
-single-source ELFs through the public UART as compressed base64 and checks their
-SHA256 in the guest. It never patches the snapshot, rootfs, kernel or firmware.
-The decoder starts before the payload, consuming canonical lines of at most
-240 base64 characters; a final newline and one VEOF end only that reader.
-The sustained sender derives its minimum byte spacing from the restored divisor
-and framing and checks the fixture's live bit period: divisor 14 times prescale
-16 gives 224 clocks/bit, and 8N1 gives 2,240 clocks/character at the default
-25 MHz. It mirrors `n2l_pkg::uart16550_char_bits_of`; the short shell gate's
-1,000-cycle injection interval is insufficient for sustained uploads. After
-every injected byte it reads the documented side-effect-free UART diagnostic
-word (+8) and rejects the first RX-drop or PHY-frame-error change. It honors
-XOFF/XON and fails after a 20M-cycle uninterrupted pause or the whole-guest
-limit (200M cycles by default). `--max-cycles` accepts a positive decimal integer
-up to 400M; `--timeout` is independently bounded to 1..21,600 seconds, default
-7,200. The selected limits are recorded, never extended during a run. Progress
-is logged every 1,024 transmitted bytes, at flow-control arrivals, and every 5M
-cycles while waiting for a command. Guest terminal mode remains canonical with software input
-flow control enabled and is restored on success. No large shell heredoc is
-buffered. Native PTY tests hold the decoder while filling 3,856 of 4,096 input
-bytes, explicitly emit TCIOFF/TCION at fixture watermarks, and require sender
-pause/resume, exact decoded SHA, shell prompt after EOF, malformed-input failure,
-wrong-SHA rejection and a missing-XON timeout. This host protocol proof is
-separate from actual guest UART/hash and privilege evidence.
-The `uart_transport` testcase uses this same sender for bounded deterministic
-raw `cat` and base64 controls. It checks restored continuity, exact guest byte
-counts and SHA256, and records transmitted hashes/counts, line/EOF boundaries,
-modeled flow-control arrival cycles and diagnostic counters even on failure.
-Its 384-byte source creates 407 gzip bytes; larger controls span the 4 KiB TTY
-watermark. Transport controls do not claim the Donut or privilege assertions.
-The 4,608-byte source control on `ad6222de` passed raw 6,202-byte and decoded
-4,631-byte wc/SHA checks in 66,597,956 cycles with zero RX/PHY errors. It required
-no XOFF/XON; repeated forced-pause coverage remains the separate native PTY test.
-A prior 1,000-cycle control lost an RX FIFO byte before base64 was involved;
-that failure and the earlier truncated full upload remain failed evidence.
+`n2l_donut_check.py` runs the `n2l_perf_linux` Verilator composition from an
+unchanged qualified shell snapshot, never patching snapshot, rootfs, kernel or
+firmware. It validates image/phase/workload identity, index membership, memory
+hash, state metadata, restore-stub bytes and continuity. A restored pre-PMU
+window observes the real `CSRWI scounteren,2` retirement at Linux PC
+`0xc01fc8a0` in supervisor mode without trap, with before/after masks.
+
+**Upload.** Two SDK-built ELFs go through the public UART as compressed base64
+(lines ≤ 240 characters; a final newline and one VEOF end the reader) and are
+SHA256-checked in the guest. Byte spacing derives from the restored divisor and
+framing and is checked against the live bit period: divisor 14 × prescale 16 =
+224 clocks/bit, 2,240 clocks per 8N1 character at 25 MHz (mirrors
+`n2l_pkg::uart16550_char_bits_of`; the shell gate's 1,000-cycle spacing is
+insufficient). After each byte the UART diagnostic word (+8) is read and the
+first RX-drop or frame-error change fails. XOFF/XON is honoured; a 20M-cycle
+pause or the guest limit fails. `--max-cycles` is a positive integer ≤ 400M
+(default 200M); `--timeout` 1..21,600 s (default 7,200); limits are recorded,
+never extended. Progress logs every 1,024 bytes, at flow-control events and
+every 5M waiting cycles. The guest TTY stays canonical with IXOFF and is
+restored. Native PTY tests fill 3,856 of 4,096 input bytes, emit TCIOFF/TCION
+at watermarks and require pause/resume, exact SHA, prompt after EOF, and
+rejection of malformed input, wrong SHA and a missing XON.
+
+The `uart_transport` testcase uses the same sender for raw `cat` and base64
+controls with exact byte counts and SHA256 (384-byte source → 407 gzip bytes;
+larger ones span the 4 KiB watermark). On `ad6222de` the 4,608-byte control
+passed raw 6,202-byte and decoded 4,631-byte checks in 66,597,956 cycles with
+zero errors and no XOFF.
+
+**Guest run.** Two numeric HUD IPC values after the initial `N/A` frame;
+`counter_access.c` catches SIGILL for all four cycle/instret halves and both
+enable CSRs; a child at UID/GID 65534 is denied CPU0 perf and Donut renders
+`N/A`; captures before and after require `mcounteren=0x7f`, `scounteren=0x2`,
+`mcountinhibit=0x7d` with unchanged sysctls and health flag. Output goes to a
+guest file; only HUD lines return.
 
 ```sh
 python3 -m unittest src.nand2linux.tools.tests.test_terminal_demos \
@@ -154,63 +137,23 @@ MAKEFLAGS='OPT_FAST=-O3' python3 src/nand2linux/tools/n2l_donut_check.py \
   --out workdir/donut-linux --seed 212 --max-cycles 400000000 --timeout 21600
 ```
 
-The full-proof budget uses the unchanged two ELF payloads (39,499 UART bytes
-including EOF, 88.48M minimum character cycles) and measured control costs:
-8.14M setup, 20.74M base64 receiver/transfer for 6,203 transmitted bytes, and
-3.78M byte-count/SHA check. Conservatively scaling the whole receiver cost to
-both payloads budgets about 133M cycles, including fixed costs more than twice;
-reserve 40M for two decompress/chmod/SHA commands and 80M for the remaining
-shell, policy and probe work. Five full-density renders are budgeted at 100M:
-the existing 768-point isolated-core current-renderer sample (231,083 cycles on
-the original divider) projects about 49.3M for five 32,768-point frames, doubled
-for pose, Linux and memory effects. This is a planning projection, not measured
-Linux render performance. The resulting roughly 353M estimate has 47M margin
-within the explicit 400M cap. At the control's observed throughput the cap is
-about five hours, within the independent six-hour wall bound. The final receipt
-must report actual costs and failures; neither bound is a success criterion.
-
-The guest run requires two numeric HUD IPC observations from actual Donut after
-its initial `N/A` frame. `counter_access.c` separately catches SIGILL for all
-four cycle/instret halves and both counter-enable CSRs. A child process drops to
-UID/GID65534, confirms CPU0 perf is denied by Linux, and executes Donut again,
-which must render `N/A` without error. Pre/post architectural captures require
-`mcounteren=0x7f`, `scounteren=0x2`, `mcountinhibit=0x7d`; the user-access and perf
-permission sysctls and coherent health flag must stay unchanged. No other work
-is intentionally run concurrently in the guest. The three normal frames have
-no added sleep; output is redirected to a guest file and only HUD lines are
-returned to keep UART cost bounded. Geometry/frame/output invariants remain
-owned by the native terminal/renderer suites.
-
-A matching stamped simulator may be reused with `--build-dir`; mismatch is
-refused. SDK and image recovery require their verified retained artifacts.
-The result records build source/ELF/SDK hashes, upload checks, restore and policy
-evidence, displayed IPC, cycles, wall time and peak RSS. These are simulation
-results, not a physical-board or whole-image requalification claim.
+**Budget (planning, not success criteria).** 39,499 UART bytes (88.48M minimum
+character cycles); measured setup 8.14M, receiver/transfer 20.74M for 6,203
+bytes, count/SHA 3.78M; scaled receiver about 133M; 40M for two
+decompress/chmod/SHA; 80M for shell, policy and probes; 100M for five
+32,768-point frames (768-point sample 231,083 cycles projects 49.3M, doubled):
+about 353M within 400M, about five hours within the six-hour wall bound. A
+matching stamped simulator may be reused with `--build-dir`. The result
+records source/ELF/SDK hashes, upload checks, restore and policy evidence, IPC,
+cycles, wall time and peak RSS.
 
 ### Source-qualified runtime-capture integration
 
-The current performance build qualification explicitly admits both counter
-entrypoints and their selected DV modules through its authoritative runtime
-closure. An arbitrary script below `workdir/` is not a qualified caller: do
-not hide its `__main__`, retrofit a stamp, or validate only a different CLI in
-a subprocess. A changed closure requires a fresh normal build qualification.
-
-A successful full Donut checker exports `capture241-manifest.json`, binding
-the accepted result, exact ELF identities and authentic memory/state/console
-capture. Failed or incomplete runs do not export an accepted runtime manifest.
-`n2l_counter_integration.py` consumes that manifest with an explicit expected
-SHA256, requires both original stages to have passed at clean source, verifies
-all capture/input hashes and exact current ELF-source identity, and invokes
-the unchanged current `check_build` guard. It is a separate source-bound
-integration check, never a relabelled full-upload result or calibration window.
-It writes a new restore stub through the existing architectural restore API;
-it does not edit captured memory/state or a qualified calibration index.
-Both full-upload and restored-integration SHA commands print an explicit
-leading newline. An interactive prompt may finish after the command reply's
-starting offset; without the delimiter it would prefix the first digest.
-The parser remains anchored to complete digest/path lines and rejects missing,
-duplicate, wrong-path or wrong-value hashes. Native tests reproduce the actual
-late-prompt transcript and exercise the shared command through a real host shell.
+The performance build qualification admits both counter entrypoints and their
+DV modules through its runtime closure; arbitrary `workdir/` scripts are not
+qualified callers, and a changed closure needs fresh qualification. A
+successful Donut check exports `capture241-manifest.json` (result, ELF
+identities, memory/state/console capture); failed runs export none.
 
 ```sh
 python3 src/nand2linux/tools/n2l_counter_integration.py \
@@ -220,22 +163,18 @@ python3 src/nand2linux/tools/n2l_counter_integration.py \
   --out workdir/counter-integration --seed 212
 ```
 
-Capture241 precedes the full run's final policy readback and terminal-mode
-restoration. The saved shell variable `n2l_tty` still owns the original mode;
-the restored terminal is canonical/no-echo/IXOFF. The integration checker
-preserves that variable, checks all three named policy values and both guest
-ELF hashes, reruns the six-CSR probe and three root Donut frames (one initial
-N/A and two positive numeric observations), then the dropped-UID probe and two
-N/A frames. It repeats both guest hashes, all policy values and the raw-CSR
-denials, restores the original saved TTY mode with `stty -g` readback, and
-captures final masks. Existing restore continuity, public UART pacing/error
-checks and finite flow-control waits remain required. All input/source/model
-identities are rechecked after the run, and drift is a failed receipt.
-
-The fixed default and maximum bounds are 120M modeled cycles and 7,200 wall
-seconds; positive smaller overrides are supported and recorded. No upload is
-repeated. This budget reserves about twice the observed 60.1M-cycle original
-post-upload region for the five frames and added file/TTY checks; it is a
-safety bound, not claimed new-source performance. Native admission tests reject
-failed/dirty/incomplete proof, changed files or source, altered masks/policy,
-capture provenance mismatch and unexpected filenames.
+It requires both original stages passed at clean source, verifies all hashes
+and current ELF-source identity, runs `check_build`, and writes a new restore
+stub through the restore API without editing captures. Capture241 precedes the
+final policy readback, so the restored TTY is canonical/no-echo/IXOFF with
+`n2l_tty` holding the original mode. The checker checks policy values and ELF
+hashes, reruns the six-CSR probe, three root frames (one `N/A`, two numeric),
+the dropped-UID probe and two `N/A` frames, repeats hashes, policy and CSR
+denials, restores the TTY with `stty -g` readback and captures final masks;
+identity drift fails. SHA commands print a leading newline so a late prompt
+cannot prefix a digest; the parser rejects missing, duplicate, wrong-path or
+wrong-value lines (native tests replay the late-prompt transcript). Bounds:
+120M cycles and 7,200 s by default and maximum (about twice the 60.1M-cycle
+original post-upload region). Native admission tests reject failed, dirty or
+incomplete proof, changed files or source, altered masks/policy, provenance
+mismatch and unexpected filenames.
