@@ -8,12 +8,29 @@
 [Showcase](wiki/showcase/README.md) ·
 [Quick start](#quick-start)
 
-nand2anything is a factory for complete computer systems in SystemVerilog. The
-owner sets the destination; AI agents design the RTL, verify it in Verilator,
-review each other's work and bring it up on Terasic FPGA boards, and every
-result carries its evidence class. The projects below are example systems the
-factory built and maintains: a Hack computer running Tetris, a Game Boy, a
-RISC-V Doom platform and a Linux-capable RV32IMA SoC.
+## Why a chip factory?
+
+Traditional chip development coordinates architecture, RTL, verification,
+software, physical implementation and bring-up across long engineering cycles.
+This repository explores a different operating model: **the human defines the
+intended system; an AI-driven engineering factory turns that intent into a
+reviewed, reproducible implementation and demonstrated FPGA result.**
+
+The **factory is the product**: reusable agent workflows, architecture and
+verification practices, build infrastructure, regression evidence and FPGA
+flows. Tetris, Mario, Doom and Linux are progressively more demanding systems
+built to test and improve that factory, not separate claims that chip design
+has been fully automated. The ambition is to compress the path from intent to
+working computer system while keeping human direction, independent review,
+and evidence-based engineering. This is an FPGA-based experiment, **not a claim
+of tapeout, fabrication, or fully autonomous silicon delivery**.
+
+nand2anything builds complete computer systems in SystemVerilog. The owner
+sets each destination; AI agents implement RTL and supporting software,
+verify in Verilator, review each other's work and support bring-up on Terasic
+FPGA boards. Every demonstrated result is labeled with its evidence class.
+Current examples include a Hack computer running Tetris, a Game Boy,
+a RISC-V Doom platform and a Linux-capable RV32IMA SoC.
 
 ## The factory
 
@@ -114,6 +131,24 @@ owns full status and limits.
 Multiple RISC-V processors on a router mesh: an
 [architectural destination](wiki/src/nand2fabric/README.md) with no
 implementation or media yet.
+
+## Progression and next frontiers
+
+Each project raises the complexity of the *system* and the demands on the
+factory, rather than representing variants of a single CPU:
+
+- **Tetris:** a complete small computer and software stack.
+- **Mario:** a different CPU architecture, cartridge compatibility and
+  peripheral timing.
+- **Doom:** a RISC-V platform with caches, SDRAM and graphics.
+- **Linux:** privilege modes, virtual memory, firmware, OS boot and a shell.
+- **Fabric (planned):** multiple processors connected by a router mesh;
+  architecture only, no demonstrated implementation yet.
+
+Longer-term ideas such as AI-inference systems are *aspirations*, not
+implemented projects or verified hardware results. The
+[architecture and evidence ledger](wiki/project/architecture.md#implemented-checkpoints-and-evidence)
+remains authoritative for exactly what has been demonstrated.
 
 ## By the numbers
 
