@@ -1,237 +1,197 @@
-# Build Tool Specification
+# Build tool
 
-## Ownership and files
+One small, predictable entry point for the fastest useful Verilator feedback
+on a named block, plus the regression runner, run history, campaign supervisor
+and the registered physical programming adapter. Project facts stay
+reviewable in configuration. Python orchestrates; Verilator is the only RTL
+simulator. The [DV BKM](../../bkm/bkm_dv.md) owns test methodology and the
+[DevOps BKM](../../bkm/bkm_devops.md) repository-wide tool policy. Checked-in
+consumers include non-product native and cocotb fixtures; product targets come
+with the issues owning their RTL and DV. Excluded: dependency installation,
+coverage, CI, a custom C++ bridge, plugin frameworks, programming outside the
+registered adapter, vendor simulation.
 
-This page owns the build CLI, target schema, planning, generated-output
-contract, and failure behavior. The [DV BKM](../../bkm/bkm_dv.md) owns test
-methodology; the [DevOps BKM](../../bkm/bkm_devops.md) owns repository-wide
-tool policy.
+<!-- wiki-budget: one owner for the builder CLI, registry schema, regression policy and scheduler, run history, campaign supervisor, physical adapter and the Doom and Quartus companions -->
 
-| Path | Role |
-| --- | --- |
-| [`tools/build/build.py`](../../../tools/build/build.py) | Public standard-library entry point. |
-| [`tools/build/cocotb_driver.py`](../../../tools/build/cocotb_driver.py) | Thin pinned cocotb runner adapter; not a second public CLI. |
-| [`src/nand2doom/tools/n2d_image.py`](../../../src/nand2doom/tools/n2d_image.py) | Bounded nand2doom RV32IM/ILP32 image builder. |
-| [`src/nand2doom/tools/n2d_doom.py`](../../../src/nand2doom/tools/n2d_doom.py) | Pinned licensed-input Doom fetch and RV32IM image builder. |
-| [`tools/build/requirements-dv.txt`](../../../tools/build/requirements-dv.txt) | Python DV dependency pin. |
-| [`tools/build/rom_image.py`](../../../tools/build/rom_image.py) | Exact ROM image rule shared by the common `n2a_rom` backends: `$readmemh` word-image completeness check, Verilog-hex to Intel `.mif` conversion with round-trip proof, staging record; contract owned by the [shared memory contracts](../../src/common/memory/HAS.md#synchronous-rom-with-initial-contents). |
-| [`cfg/targets.json`](../../../cfg/targets.json) | Versioned declarative target registry. |
-| [`tools/build/tests/test_build.py`](../../../tools/build/tests/test_build.py) | Builder unit tests. |
-| [`tools/build/tests/test_runtime_inputs.py`](../../../tools/build/tests/test_runtime_inputs.py) | Runtime-input staging unit tests. |
-| [`tools/build/tests/test_rom_image.py`](../../../tools/build/tests/test_rom_image.py) | ROM image rule unit tests. |
-| [`tools/build/fixtures/build_fixture.sv`](../../../tools/build/fixtures/build_fixture.sv) | Non-product native fixture. |
-| [`tools/build/fixtures/cocotb/cocotb_fixture.sv`](../../../tools/build/fixtures/cocotb/cocotb_fixture.sv) | Non-product public-port cocotb RTL fixture. |
-| [`tools/build/fixtures/cocotb/test_cocotb_fixture.py`](../../../tools/build/fixtures/cocotb/test_cocotb_fixture.py) | Passing and deliberately failing cocotb tests. |
+## Outcomes
 
-## Command-line contract
+1. List targets without changing the workspace.
+2. Inspect the exact compile or test plan without Verilator installed.
+3. Compile one native or cocotb target with warnings as errors.
+4. Run one bounded reproducible cocotb test through Verilator.
+5. Diagnose configuration, target, discovery, timeout and child failures from a
+   nonzero status and an actionable message.
+6. Build reproducible manifested nand2doom RV32IM/ILP32 images (validation and
+   real Doom from immutable licensed inputs, nothing committed) and run the
+   Doom Quartus flow.
+7. Run measured regression levels with bounded scheduling, local history and
+   dashboard integration.
 
-### Regression inventory
+**Future direction.** A staged Bazel migration: first a real pilot building
+and testing one Verilator target through declared dependencies (not a wrapper),
+comparing cold and warm runs, reuse across clean worktrees and invalidation on
+RTL, include, test, configuration or tool changes, with every input and tool
+declared before trusting caches; measured qualification and Quartus/physical
+actions keep their evidence and authorization contracts. A wider migration
+needs a reviewed interface plan; the Python contract is unchanged.
 
-`python3 -B tools/build/inventory.py` emits a deterministic JSON discovery
-snapshot without importing tests or launching tools. The inventory reuses the
-builder's validated composed registries. A registry test is one candidate with
-prepare/compile/test stages, not two independent compile and test entries.
-Python tool-test modules are static candidates with suggested unittest commands;
-these need discovery/dependency qualification before execution. Standalone
-checks, compile-only contracts, software builds and Quartus flows require an
-explicit audit before the inventory can claim completeness.
+## Command line
 
-`cfg/regression_actions.json` adds reviewed standalone non-physical commands
-with explicit `check:` identities, ownership, argv, stages, source and finite
-timeouts. Initially this includes five per-area RTL style checks; no aggregate
-all-project duplicate or empty Fabric check is scheduled. These checks are
-distinct from unit tests of the checker. Physical actions are rejected from
-this file. Configuration is loaded through the same bounded dashboard reader
-as other inventory inputs, and does not itself qualify a level or duration.
-
-Published-diagram freshness has one standalone check per existing product
-(Tetris, Mario, Doom, Linux), with no duplicate all-project entry. Missing or
-stale published artifacts fail the owning check; these are the objects being
-verified, not prerequisites whose absence should be hidden as a skip. The
-runner never repairs, regenerates or publishes diagrams during these checks.
-
-Standalone commands may declare repository-relative `inputs` and output-relative
-`artifacts`. Missing inputs produce a recorded SKIPPED result before launching.
-An argv token exactly equal to `{output}` is replaced with that entry's fresh
-artifact directory; no shell substitution is used. A successful command must
-also produce every declared nonempty regular artifact without symlink paths;
-the result records sizes and SHA-256 hashes. Input hashes are retained in the
-execution identity. These checks establish artifact presence, not arbitrary
-semantic correctness: each owning build tool retains its own validation.
-The original Mario smoke assembler is the first software-build entry; it does
-not execute a CPU test or authorize resumed Mario product development.
-
-The Doom validation-image build similarly produces an inspected RV32IM ELF,
-binary, map and manifest without executing on a simulator or board. Its
-`tools` mapping declares the owning CLI's environment variables and default
-executables; effective overrides are checked before launch and their resolved
-binary hashes are retained. Missing tools are SKIPPED, not compiler failures.
-Relative executable overrides and relative PATH components resolve from the
-repository execution directory, not the caller's working directory.
-These tool declarations do not authorize replacement toolchains or establish
-full support-file closure qualification.
-
-Single-stage entries record that named stage separately from orchestration wall
-time, including preflight and output validation, with the same PASS/SKIPPED/
-TIMEOUT/CANCELLED result semantics. Registry entries retain their existing inner
-compile/test stages; no duplicate outer compiler-stage duration is invented.
-
-Candidate IDs preserve the dashboard's `registry:NAME:test` and
-`python:PATH` identities. Product source ownership selects the area; common-only
-closures belong to common even when a compatibility target has a product name.
-Multiple product areas in one target require explicit resolution. Framework
-fixtures belong to infra. Fabric remains empty until real entries exist.
-
-`configuration_sha256` hashes target configuration without its descriptive name
-and prose. It detects review candidates such as two names for one configuration;
-it is NOT a source-closure hash or measurement qualification. Changed seeds,
-runtime inputs and parameters remain different configurations. Discovery never
-deletes an entry, publishes a level or turns historical observations into fresh
-evidence. `complete: false`, null levels and qualification `pending` make this
-boundary explicit. [Inventory tests](../../../tools/build/tests/test_inventory.py)
-cover ownership, identity and absence of premature classification.
-
-Run commands from any directory; repository-relative paths resolve against the
-checkout containing `build.py`.
+Run from any directory; paths resolve against the checkout holding `build.py`.
 
 ```text
 python3 tools/build/build.py [--registry PATH] [--workdir PATH] list
 python3 tools/build/build.py [--registry PATH] [--workdir PATH] plan TARGET [--action compile|test] [--verilator COMMAND] [--seed N] [--waves]
-python3 tools/build/build.py [--registry PATH] [--workdir PATH] compile TARGET [--verilator COMMAND] [--waves]
-python3 tools/build/build.py [--registry PATH] [--workdir PATH] test TARGET [--verilator COMMAND] [--seed N] [--waves]
+python3 tools/build/build.py [--registry PATH] [--workdir PATH] compile TARGET [--verilator COMMAND] [--waves] [--timeout-seconds N]
+python3 tools/build/build.py [--registry PATH] [--workdir PATH] test TARGET [--verilator COMMAND] [--seed N] [--waves] [--timeout-seconds N]
 ```
 
-`list` emits lexical target names and descriptions. `plan` defaults to `test`
-and prints the target kind, action, 25 MHz clock fact, output, and exact
-shell-escaped command. A cocotb plan also prints its selected seed, cycle bound,
-and waves state. List and plan neither discover tools nor mutate files.
+| Command | Contract |
+| --- | --- |
+| `list` | Lexical names and descriptions. |
+| `plan` | Default action `test`: kind, action, 25 MHz clock fact, output, exact shell-escaped command; cocotb adds seed, cycle bound, waves. No discovery, no mutation. |
+| `compile` | Builds the simulator without running. |
+| `test` | Compiles, then runs the native executable or cocotb testcase. `--seed` and `--waves` are cocotb-only (native rejects them); waves default off. |
 
-`compile` creates the target simulator without running a test. `test` compiles
-and then runs the configured native executable or cocotb testcase. `--seed`
-and `--waves` apply only to cocotb; native targets reject them. Waves default
-off.
+| Status | Meaning |
+| --- | --- |
+| `0` | Operation and required artifacts succeeded. |
+| `1` | Artifact/result validation or cocotb test failure. |
+| `2` | Configuration, target, dependency, path or discovery error. |
+| `75` | Run recording failed ([run history](#local-run-history-storage)). |
+| `124` | Wall-clock timeout; the child process group was terminated. |
+| `127` | A planned command could not execute after discovery. |
+| other | Child status propagated. |
 
-The nand2doom compiled-C milestone adds one deliberately narrow companion
-command rather than broadening the RTL target schema:
+Verilator discovery: `--verilator`, `VERILATOR`, then `PATH` (no machine path in
+configuration); the adapter prepends the executable's directory for cocotb and
+verifies cocotb resolves the same Verilator. Missing Verilator or cocotb, or the
+wrong cocotb, exits 2 with guidance before any target output.
+
+### Wall-clock bounds are recommendations
+
+Registry `timeout_seconds`, outer `timeout` wrappers and wall budgets in
+skills or DV plans are safety envelopes, not acceptance limits. A wall timeout
+(124) is not a failure by itself: check whether the run progressed (compile
+versus simulation split, simulated time or cycles), rerun with
+`compile`/`test --timeout-seconds N` and record the measured duration (the
+timeout message says so). Simulated-cycle budgets such as `max_cycles` are
+functional bounds owned by DV plans: diagnose them before changing.
+
+## Verilator registry schema
+
+The root holds `schema_version`, `targets` and optional `project_registries`
+(ordered repository-relative `.json` paths). Root `cfg/targets.json` owns shared
+targets and lists each `src/<project>/cfg/targets.json`; included files use the
+same schema without nesting; source and module paths stay repository-relative
+even with `--registry`. Missing or invalid files, escaping paths, repeated
+registries, nested includes and duplicate names fail before planning; targets
+list lexically. Project registries hold project RTL, except the retained
+`n2d_rv32_regfile` compatibility name, which runs the shared
+`register_file_contract` oracle on `n2a_rv32_regfile` with only common RTL (the
+layout test pins its target, top, source and oracle).
+
+Schema version `2`, target names `[a-z][a-z0-9_-]*`, each with exactly:
+
+| Field | Contract |
+| --- | --- |
+| `kind` | `native` or `cocotb`. |
+| `description` | Non-empty. |
+| `top` | HDL module identifier. |
+| `sources` | Ordered non-empty existing repository-relative `.sv`/`.v`; absolute and `..` rejected. |
+| `clock_hz` | Positive; system targets `25000000`. |
+| `timeout_seconds` | Positive recommended bound for the whole action; `--timeout-seconds` overrides one run. |
+
+| Optional field | Kind | Contract |
+| --- | --- | --- |
+| `trace_fst: true` | native | Adds `--trace-fst` to compile only (the testbench dumps); other values rejected. |
+| `native_plusargs` | native | Ordered unique nonempty `+arguments` without whitespace/control characters, appended as argv elements to the simulator run only; paths relative to the repository root (the native working directory); regression entries declare needed images as inputs. |
+| `defines` | native | Ordered unique macro identifiers, one `-D` each (non-empty on cocotb rejected). |
+| `regression_action: "compile"` | native | Compile-only DV contract: regression discovery emits one `:compile` entry and never runs the binary (not behavioral or Quartus evidence); part of configuration identity; default `test`; cocotb rejects. |
+| `test_module`, `testcase`, `default_seed`, `max_cycles` | cocotb (required) | Existing dotted module; named testcase; non-negative seed (`--seed` overrides); positive cycle budget passed as `DV_MAX_CYCLES`. |
+| `runtime_inputs` | cocotb | Ordered repository-relative regular files (no absolute, `..` or symlink component; unique sources and basenames; never `results.xml`, `dump.vcd`, `runtime_inputs.json`), copied byte for byte into the test directory (the simulator cwd) by `test` only (`plan` prints pairs; `compile` stages nothing). A source below the target's own output is rejected at planning; at staging every source is revalidated, destinations and manifest confined and all bytes captured before the first write (no following a changed link, no partial staging); each copy is hash-verified and `test/runtime_inputs.json` records target, source path, basename, source and staged SHA-256 and size. Missing inputs fail with 1. Tracked-file status is the owning block's test obligation. |
+| `public_depth` | cocotb | Positive; passes `--no-public-flat-rw --public-depth N` after cocotb's defaults (assertions and warnings unchanged). |
+| `parameters` | cocotb | Non-empty name → integer map passed as `-GNAME=VALUE` in name order (for example the n2l 4 KiB cache geometry without a wrapper). |
+| `timescale` | cocotb | Exactly `unit/precision`, each magnitude `1`, `10`, `100` and unit `s`, `ms`, `us`, `ns`, `ps`, `fs`, precision no coarser than unit; null or non-string invalid. Passed as `--timescale` (Verilator's default timescale, not `--timescale-override`); omitted passes nothing. Needed by PS/2 and Linux peripheral DV for 1 ns offsets with a 40 ns clock. |
+
+Unknown, missing or invalid fields fail before planning; a deliberately failing
+testcase is a separate target (no hidden switch). Absent optional fields keep
+the previous target identity.
+
+## Execution
+
+| Kind | Contract |
+| --- | --- |
+| Native | Output `WORKDIR/verilator/T/`: `verilator --binary --timing --assert --Wall`, the top, ordered sources, defines and a fixed object directory; `test` runs the fresh binary. `n2d_system_product_synthesis` compiles the `n2d_system_product` closure with `SYNTHESIS` defined, warnings fatal. |
+| Cocotb | `python3 -m pip install -r tools/build/requirements-dv.txt`; the adapter ([cocotb_driver.py](../../../tools/build/cocotb_driver.py)) requires `cocotb==2.1.0` and calls `cocotb_tools.runner.get_runner("verilator")` with the current `sources` argument (never `verilog_sources`), timing, assertions, warnings fatal; compile concurrency capped at two jobs (a cocotb regression entry cannot reserve fewer than two workers). Output `WORKDIR/cocotb/T/`: `build/`, `test/results.xml`, `test/dump.vcd` (only a successful `test --waves`, which rebuilds with tracing), `test/<basename>` runtime inputs, `test/runtime_inputs.json`, `build.log`, `test.log`. Tests receive `DV_CLOCK_HZ`, `DV_MAX_CYCLES`, `DV_SEED` and enforce their cycle budget; the builder enforces the wall timeout over the process group. Result XML is parsed explicitly (an assertion failure fails even if the simulator exits 0). |
+
+**Confinement and fresh artifacts.** `WORKDIR` must resolve to repository
+`workdir/` or below; every concrete output path is confined and checked for
+existing symlink components before mutation and after execution (nested build
+and test paths included). The expected executable, logs, results and requested
+wave are removed first; success needs a new regular executable with the execute
+bit, and test success a new result XML with ≥ 1 test and no failures or errors,
+plus a new confined regular `dump.vcd` when waves were requested. A stale
+artifact, output symlink or exit-zero tool without artifact cannot pass. Cocotb
+child bytecode is disabled; partial diagnostics stay under `workdir/`.
+
+## Run records
+
+Compile and test are recorded by the mandatory SQLite recorder
+([run history](#local-run-history-storage)); nothing is written under
+`workdir/dashboard/runs` (JSON there is read-only evidence for the
+[dashboard](../dashboard/SPEC.md)); `--no-record` is rejected before execution;
+list and plan stay read-only. `runrecord.py unittest -s DIR -p MODULE` and
+`runrecord.py campaign --plan PLAN.json` use the same recorder and owned process
+supervisor with named steps and fresh outputs; campaigns stop at the first
+non-PASS; unavailable recording prevents execution. The absolute monotonic
+deadline covers identity and recording setup: expiry or cancel during setup
+prevents launch; workers recheck it and keep only the remaining time.
+
+## nand2doom companions
+
+### Validation image
 
 ```text
 python3 src/nand2doom/tools/n2d_image.py [--output workdir/software/n2d_validation] [--plan]
 ```
 
-It accepts tool overrides `N2D_RISCV_GCC`, `N2D_RISCV_OBJCOPY`, and
-`N2D_RISCV_READELF`, confines output below `workdir/`, compiles fixed-name
-objects, and emits ELF, flat image, map, and a stable JSON manifest. Planning
-does not discover tools or create output. The exact ABI, memory layout, and
-manifest meaning are owned by the
-[nand2doom software architecture](../../src/nand2doom/software/HAS.md).
-Before hashing, the builder replaces its selected output-directory prefix in
-the linker map with the literal `${OUTPUT}` token. This preserves the map's
-sections, symbols, object identities, and integrity hash while making clean
-builds in different allowed output directories byte-identical.
+[`n2d_image.py`](../../../src/nand2doom/tools/n2d_image.py) takes
+`N2D_RISCV_GCC`, `N2D_RISCV_OBJCOPY`, `N2D_RISCV_READELF`, confines output to
+`workdir/`, compiles fixed-name objects and emits ELF, flat image, map and a
+stable JSON manifest (ABI, layout and meaning: [software architecture](../../src/nand2doom/software/HAS.md)).
+`--plan` discovers nothing and creates nothing. The output prefix in the map is
+replaced by `${OUTPUT}` before hashing, so clean builds in different allowed
+directories are byte-identical. Consumers: `n2d_integrated_system` (reset-only
+fast preload, full VGA/PS2 coverage) and `n2d_c_runtime_system` (real UART
+load), both wrapping the `n2d_system` top; native `n2d_system_product` compiles
+the product boundary only (no fast-memory, preload or fault-injection
+wrappers).
 
-The registry exposes two composed nand2doom consumers of that manifest:
-`n2d_integrated_system` performs reset-only fast preload and complete VGA/PS2
-coverage, while `n2d_c_runtime_system` performs the separate real UART image
-load. Both wrap the same `n2d_system` product top and generated image; target
-separation keeps the default feedback loop bounded without weakening serial
-coverage. Native target `n2d_system_product` compiles only the product boundary
-and excludes fast-memory, preload, and fault-injection wrappers.
-
-The separately selectable actual-Doom flow is:
+### Doom image
 
 ```text
 python3 src/nand2doom/tools/n2d_doom.py prepare
-python3 src/nand2doom/tools/n2d_doom.py build [--variant production|deterministic|all]
+python3 src/nand2doom/tools/n2d_doom.py build [--variant production|deterministic|all] [--engine-opt Os|O2|O3] [--[no-]engine-lto] [--output DIR] [--picolibc-prefix DIR] [--plan]
 python3 tools/build/build.py test n2d_doom_system --verilator /path/to/verilator
-```
-
-`build` produces both firmware variants by default, each in its own
-directory: production in `workdir/software/n2d_doom` and the verification-only
-deterministic-time variant in `workdir/software/n2d_doom_deterministic`.
-`--output` selects the directory of one variant, production unless
-`--variant` names another; `--variant all` cannot take an `--output`. A
-non-production output first hard-links the production output's pinned
-downloads and unpacked toolchain when they exist, instead of fetching and
-extracting about 1.3 GB again; every input is still digest-verified. Each manifest
-records its variant name, compiler defines and time source. The deterministic
-variant's behavior is owned by the
-[software MAS](../../src/nand2doom/software/MAS.md#deterministic-time-verification-build);
-the performance harness uses it for its CRC oracle. The cocotb Doom gate and
-board loading use the production image.
-
-Each variant has a default engine compiler profile: production and
-deterministic build the upstream engine `-O2` with engine-only LTO;
-render-verification builds it `-Os` without LTO
-([software MAS](../../src/nand2doom/software/MAS.md#engine-compiler-experiments)).
-`build --engine-opt Os|O2|O3` and `--engine-lto`/`--no-engine-lto` override
-the variant's profile for an experiment; LTO is serial `-flto=1`
-compilation/linking with one LTO partition. Platform, startup, memory, clock,
-capture and generated capture identity objects retain `-Os` and explicitly
-disable LTO whenever the engine uses it.
-The selected `compiler_options` are recorded both in the image manifest and
-its pre-link capture identity inputs, alongside pinned dependency digests and
-actual compiler identities. Prefix maps, warnings and capture symbol/layout
-checks remain required. This option changes no engine algorithms.
-
-`build --plan [--variant ...] [--engine-opt ...] [--[no-]engine-lto]` validates
-output confinement and prints each variant's resolved recipe without downloads,
-compiler discovery or writes. Compiler experiments use distinct explicit
-`--output` directories during measurement. Options do not apply to `prepare`.
-
-Doom performance is measured with the native harness, which takes a backend of `fast` or `sdram`:
-
-```text
 python3 src/nand2doom/tools/n2d_perf.py --backend sdram --frames 2 --reuse-image --check-pins
 ```
 
-The [platform DV plan](../../src/nand2doom/platform/DV.md#native-performance-harness) owns its backends, outputs and checks.
+| Item | Contract |
+| --- | --- |
+| Variants | Default builds both: production in `workdir/software/n2d_doom`, verification-only deterministic-time in `workdir/software/n2d_doom_deterministic` ([software MAS](../../src/nand2doom/software/MAS.md#deterministic-time-verification-build); used by the performance harness's CRC oracle; the cocotb gate and board use production). `--output` selects one variant's directory (production unless `--variant`); `--variant all` takes no `--output`. A non-production output hard-links the production output's pinned downloads and unpacked toolchain when present (avoiding about 1.3 GB), still digest-verifying every input. Manifests record variant, defines and time source. |
+| Compiler profile | Production and deterministic: engine `-O2` with engine-only LTO; render-verification: `-Os` without LTO ([engine experiments](../../src/nand2doom/software/MAS.md#engine-compiler-experiments)). `--engine-opt`/`--[no-]engine-lto` override for experiments (LTO is serial `-flto=1`, one partition); platform, startup, memory, clock, capture and identity objects keep `-Os` and disable LTO. `compiler_options` are recorded in the manifest and the pre-link capture identity inputs; no engine algorithm changes; experiments use distinct `--output`. |
+| Plan | `build --plan` validates confinement and prints each variant's recipe without downloads, discovery or writes (options do not apply to `prepare`). |
+| Inputs | DoomGeneric, Freedoom and Picolibc pinned by URL, version/revision and SHA-256; downloads, notices, sources, objects, ELF/map/binary, WAD and manifests stay in the variant output. Picolibc's package is unpacked with the standard library (ar, zstd via Python 3.14 `compression.zstd`, `data` filter; no `dpkg-deb`); older Python fails naming 3.14 and `--picolibc-prefix` (`test_n2d_doom.py` checks it and skips only zstd decoding without `compression.zstd`). `--picolibc-prefix` is an explicit read-only override (never `/usr`), accepted only when each consumed archive and copyright digest matches the package and a digest over all 270 headers covers includes; the copyright becomes `PICOLIBC-COPYRIGHT.txt` with its digest and the mode (`pinned_package` or `verified_override`) in the manifest. |
+| Layout | Two sparse segments: firmware at zero and the 28.8 MiB WAD at `0x0200_0000`, no zero-filled gap. File and macro prefix maps replace the output and repository roots with stable virtual paths. |
+| Confinement | Output below `workdir/`; an absolute escape or any existing symlink descendant (downloads, sources, toolchain, build, temporary, manifest) fails before any download or write. |
+| Manifest | Schema version, endianness, map revision `n2d-platform-v1`, first-line GCC and objcopy versions, verified digests; the capture-enabled image adds the ELF-derived mailbox layout, input identity and ELF digest ([capture identity](../n2d-capture/SPEC.md#identity-and-exact-addresses)). |
+| Warnings | Local adapters `-Wall -Wextra -Werror` with no exceptions; only pinned DoomGeneric sources get exceptions for partial aggregate initializers, signed/enum comparisons and conversions, intentional fallthrough, configuration-dependent unused parameters, variables and constants, constant portability checks under RV32, older format strings, and GCC's conservative dangling-pointer diagnostic in configuration code. Every other upstream warning is fatal. |
 
-It pins DoomGeneric, Freedoom, and Picolibc by URL, version/revision, and full
-SHA-256. Downloads, notices, extracted source, compiler objects, ELF/map/binary,
-WAD, and manifests stay below each variant's output directory. `build` obtains the
-pinned Picolibc package there and unpacks its data tarball with the Python
-standard library (ar container, zstd via Python 3.14 `compression.zstd`,
-`data` extraction filter), so no host packaging tool such as `dpkg-deb` is
-required. On an older Python a zstd data member fails with an error naming
-Python 3.14 and `--picolibc-prefix`; `test_n2d_doom.py` checks that error and
-the ar/tar/filter handling on every Python, and skips only its zstd-decode
-case, with that reason, when `compression.zstd` is absent.
-`--picolibc-prefix` is an explicit development
-override, never an implicit `/usr` fallback. Two sparse manifest segments keep
-firmware at zero and map the 28.8 MiB WAD at `0x0200_0000` without a zero-filled
-gap. Compiler file and macro prefix maps replace both the disposable output
-root and repository root with stable virtual paths, so upstream `__FILE__`
-diagnostics cannot make otherwise identical firmware depend on its worktree.
-The Doom output must resolve below repository `workdir/`; an absolute escape or
-any existing symbolic-link descendant, including downloads, extracted source,
-toolchain, build, temporary, or manifest paths, fails before a download or
-write. An explicit
-Picolibc prefix remains read-only and is accepted only when each consumed
-library archive and retained copyright digest matches the pinned package. A
-deterministic digest over relative names and contents of all 270 installed
-headers covers direct and transitive includes. Those verified digests are
-recorded in the image manifest; override mode never claims an unverified or
-missing license notice. The verified copyright is copied to the output as
-`PICOLIBC-COPYRIGHT.txt`, and its path and digest plus the selected source mode
-(`pinned_package` or `verified_override`) are explicit in the manifest.
-The manifest also records schema version, endianness, memory-map revision
-`n2d-platform-v1`, and the actual first-line GCC and objcopy version identities.
-The capture-enabled image also records the exact ELF-derived mailbox layout,
-input build identity and final ELF digest. The
-[capture identity contract](../n2d-capture/SPEC.md#identity-and-exact-addresses)
-owns their validation and non-circular hash relationship; ordinary N2D1 image
-loading retains its existing segment format.
+The [platform DV plan](../../src/nand2doom/platform/DV.md#native-performance-harness)
+owns the `fast`/`sdram` performance harness.
 
-Local platform adapters compile with `-Wall -Wextra -Werror` and no warning
-exceptions. Only the pinned, disposable upstream DoomGeneric sources receive
-exceptions for its older cross-configuration idioms: partial aggregate
-initializers; signed/enum comparisons and conversions; intentional switch
-fallthrough; configuration-dependent unused parameters, variables, and
-constants; portability checks that become constant under RV32; older format
-strings; and GCC's conservative dangling-pointer diagnostic in upstream
-configuration code. Every other upstream warning remains fatal.
-
-## Quartus hardware build
+### Quartus hardware build
 
 ```text
 python3 src/nand2doom/tools/quartus.py --plan [--board de2_115]
@@ -239,58 +199,28 @@ python3 src/nand2doom/tools/quartus.py --board de2_115 --quartus /path/to/quartu
 python3 src/nand2doom/tools/quartus.py --board de2_115 --elaborate-only [--output DIR]
 ```
 
-The separate standard-library companion reads `src/nand2doom/cfg/n2d_quartus.json`
-(`--config` overrides it). The manifest owns device, top, sources, headers,
-pins, clock, timeout, settings, and SDC paths. `--board` selects `de10_lite`
-(default: the manifest's top level) or an entry of its `boards` object, which
-overrides only board facts (project, top, device, settings, constraints, pins,
-per-pin I/O standards, reference and forwarded clock pins, reviewed warnings,
-compile/audit timeout)
-and swaps named board sources. The shared source list and RAM requirements
-are written once. The output is `workdir/quartus/<board project>/`. Tool precedence is `--quartus`,
-`QUARTUS_SH`, then `quartus_sh` on PATH; `quartus_sta` is taken from the same
-directory. The supported host is native Linux Quartus.
-No local installation path is checked in. Planning validates inputs without
-discovering tools or writing files.
+Reads `src/nand2doom/cfg/n2d_quartus.json` (`--config` overrides): device, top,
+sources, headers, pins, clock, timeout, settings, SDC. `--board` selects
+`de10_lite` (the top level) or a `boards` entry overriding only board facts
+(project, top, device, settings, constraints, pins, per-pin standards,
+reference and forwarded clock pins, reviewed warnings, timeout) and swapping
+named board sources; shared sources and RAM requirements are written once.
+Output `workdir/quartus/<board project>/`. Tools: `--quartus`, `QUARTUS_SH`,
+then `quartus_sh` on PATH, `quartus_sta` beside it; native Linux Quartus is
+supported; no install path is checked in; planning discovers and writes
+nothing. `TBB_MALLOC_DISABLE_REPLACEMENT=1` is process-local (avoids an
+allocator interposition failure). The [FPGA specification](../../src/nand2doom/fpga/HAS.md)
+owns electrical and clock assumptions.
 
-The build stages sources preserving repository-relative paths under
-`workdir/quartus/PROJECT/`, emits QPF/QSF and input SHA-256 hashes, then runs
-`quartus_sh --flow compile PROJECT` and a separate `quartus_sta` audit.
-The audit writes unconstrained/ignored-constraint reports and detailed
-setup/hold paths. Acceptance validates actual fitted RAM geometry, clock/port
-modes and relevant OLD_DATA fields, generated clock phase and physical target,
-and all twelve SDRAM read/write setup/hold path reports across three corners.
-Evidence records each external path and its worst direction/check margin;
-missing or malformed reports fail. The owning FPGA MAS defines these contracts.
-RAM requirements identify generated bank arrays or a named scalar array;
-the bulk staging scalar is explicitly single-port, synchronous 4096x8/four
-M9Ks, with the same required OLD_DATA/Single Clock checks. No unaccounted
-fitted memory is accepted. The board settings cap Quartus workers at two.
-Quartus databases and SOF/POF remain generated output.
-`--elaborate-only` stages the same project into `workdir/quartus/<board
-project>-elaborate/` (or `--output`, which must stay below `workdir/`) and
-runs only `quartus_map PROJECT --analysis_and_elaboration` from the
-`quartus_sh` directory. It passes only when the map summary reports success,
-the log has no error, and every warning matches the board's reviewed list
-(connectivity rows included); a failure prints the Quartus error lines. It
-makes no fit, timing or image claim. Without Quartus it prints `SKIPPED` and
-exits 77 instead of passing; the full build still fails then.
-The process-local `TBB_MALLOC_DISABLE_REPLACEMENT=1` setting avoids a Quartus
-allocator interposition failure; it does not change synthesis.
-Each hardware invocation is bounded separately by the selected board's
-`timeout_seconds`, a strictly positive integer in seconds. The DE10-Lite
-default remains 1800 s; the DE2-115 overrides it with 5400 s for each compile
-and timing-audit invocation. Planning prints the selected bound. The allowance
-is a deadline, not a predicted runtime or a timing-closure claim. A compile
-plus audit can therefore take up to twice the selected bound. Tool processes
-run in their own process group, which a timeout kills as a whole, and a
-sidecar records the launched PID and group. A per-project exclusive
-lock prevents a concurrent invocation from replacing a live database. After
-an interrupted launcher, verify its recorded PID and child processes have
-exited before removing a stale `workdir/quartus/<project>.lock`.
+| Step | Contract |
+| --- | --- |
+| Build | Stage sources at repository-relative paths under `workdir/quartus/PROJECT/`, write QPF/QSF and input SHA-256, run `quartus_sh --flow compile PROJECT` and a separate `quartus_sta` audit (unconstrained and ignored-constraint reports, detailed setup/hold paths). Board settings cap Quartus at two workers. |
+| Acceptance | Fitted RAM geometry, clock/port modes and OLD_DATA fields; generated clock phase and target; all twelve SDRAM read/write setup/hold path reports across three corners, recording each path's worst margin; missing or malformed reports fail. RAM requirements name generated bank arrays or a scalar array (the bulk staging scalar: single-port synchronous 4096x8, four M9Ks, with the same OLD_DATA/Single Clock checks); no unaccounted fitted memory. Tool failures, missing artifacts, failed timing and unreviewed warnings fail the gate. |
+| `--elaborate-only` | Stages into `workdir/quartus/<board project>-elaborate/` (or `--output` under `workdir/`) and runs only `quartus_map PROJECT --analysis_and_elaboration`; passes only with a successful map summary, no error and every warning on the reviewed list (connectivity rows included); prints Quartus errors on failure; no fit, timing or image claim. Without Quartus it prints `SKIPPED` and exits 77 (the full build still fails). |
+| Bounds | Each invocation bounded by the board's positive integer `timeout_seconds` (DE10-Lite default 1800 s, DE2-115 5400 s; compile plus audit can take twice); a deadline, not a prediction. Tools run in their own process group killed as a whole on timeout; a sidecar records PID and group; a per-project exclusive lock protects a live database (after an interrupted launcher verify the recorded processes exited before removing `workdir/quartus/<project>.lock`). |
 
-The exact electrical and clock assumptions are owned by the
-[nand2doom FPGA specification](../../src/nand2doom/fpga/HAS.md).
+Databases and SOF/POF are generated output; no programming or vendor
+simulation.
 
 ### Timing analysis
 
@@ -300,222 +230,298 @@ python3 src/nand2doom/tools/n2d_timing.py [--board de2_115] [--mhz 25 50] [--pat
 python3 src/nand2doom/tools/n2d_timing.py --board de2_115 --mhz 25 --sta-only --build-dir workdir/quartus/n2d_de2_115
 ```
 
-`n2d_timing.py` is analysis only; it neither gates nor programs. `--board`
-resolves the same manifest board as `quartus.py`. For each
-requested system clock (default 25 and 50 MHz) it stages the same manifest
-inputs as the hardware build under `workdir/timing/PROJECT_<MHz>mhz/`, runs
-`quartus_sh --flow compile`, then a `quartus_sta` script that records, per
-corner, Fmax per clock, worst setup/hold/recovery/removal slack and TNS per clock domain, and the
-worst setup paths with one path per endpoint. A clock other than 25 MHz adds a
-scratch override after `derive_pll_clocks` in the staged SDC copy, redefining
+Analysis only (no gate, no programming). Per requested clock (default 25 and 50
+MHz) it stages the same manifest inputs under
+`workdir/timing/PROJECT_<MHz>mhz/`, compiles, and runs a `quartus_sta` script
+recording per corner Fmax per clock, worst setup/hold/recovery/removal slack and
+TNS per domain, and worst setup paths (one per endpoint). A non-25 MHz clock adds
+a scratch override after `derive_pll_clocks` in the staged SDC copy, redefining
 the PLL system clock period from the derived clock's own PLL input pin
-(`get_clock_info -master_clock_pin`, unescaped); the fitter then optimizes
-against that period.
-The shipped SDC and QSF are never modified. Results are `timing.json` and a
-`timing.md` table whose path rows are classified by source/destination
-hierarchy and mapped to the owning roadmap work item. `--sta-only` reruns the
-analysis on an existing compiled project; with `--build-dir` and one `--mhz`
-it analyzes another compiled project below `workdir/`, such as the
-`quartus.py` hardware build, and writes its tables there. Every run records
-the period of the system clock actually analyzed and fails, writing no
-tables, when it differs from the requested `--mhz`; a 25 MHz database is
-never labeled as a what-if. Table cells escape hierarchy pipes (`\|`) so
-GitHub-flavored Markdown keeps one cell per column. The WSL build host has no
-Quartus or heavy lock, so timing runs there take none and may run in parallel;
-board-host coordination is unchanged.
+(`get_clock_info -master_clock_pin`, unescaped), so the fitter optimizes against
+it; the shipped SDC and QSF never change. Outputs `timing.json` and a `timing.md`
+table whose path rows are classified by hierarchy and mapped to the owning
+roadmap item (hierarchy pipes escaped `\|`). `--sta-only` reanalyzes an existing
+project; with `--build-dir` and one `--mhz`, another compiled project under
+`workdir/` (such as the hardware build), writing tables there. Every run records
+the analyzed clock period and fails without tables if it differs from `--mhz`
+(a 25 MHz database is never a what-if). The WSL build host takes no heavy lock;
+runs there may be parallel.
 
-## Verilator registry schema
+## Regression
 
-The JSON root contains `schema_version` and `targets`, plus optional
-`project_registries`: an ordered list of repository-relative `.json` paths.
-Root `cfg/targets.json` owns shared targets and lists each project's
-`src/<project>/cfg/targets.json`. Each included file uses the same schema but
-cannot include other registries. All source and module paths remain relative
-to the repository root, even when a project registry is used directly with
-`--registry`. Missing/invalid files, escaping paths, repeated registry paths,
-nested includes, and duplicate target names across registries fail before
-planning or mutation. The composed result lists targets in lexical order.
+### Levels and areas
 
-Project registries normally include project-owned RTL. The retained
-`n2d_rv32_regfile` compatibility test name is an explicit exception: it runs
-the shared `register_file_contract` oracle on `n2a_rv32_regfile` directly,
-with only the common RTL source. It does not require a rename-only RTL wrapper.
-The layout test pins this exact target, top, source and oracle; other project
-targets still require project-owned RTL.
+Each runnable configuration has one owning area (tetris, mario, doom, linux,
+fabric, common, infra) and one measured level of five disjoint levels: level0,
+level1, level2, levellong, levelfail. `all-tests` selects all five without
+rerunning compilation as separate coverage when the test includes it. Physical
+operations are separately authorized gates, never regression actions.
 
-Schema version `2` has a non-empty target object keyed by
-`[a-z][a-z0-9_-]*`. Every target has
-exactly these base fields:
-
-| Field | Contract |
+| Rule | Contract |
 | --- | --- |
-| `kind` | `native` or `cocotb`. |
-| `description` | Non-empty user-facing string. |
-| `top` | HDL module identifier. |
-| `sources` | Ordered, non-empty list of existing repository-relative `.sv` or `.v` files; absolute paths and `..` are rejected. |
-| `clock_hz` | Positive integer; system targets use `25000000`. |
-| `timeout_seconds` | Positive recommended wall-clock bound for the complete compile or test action; `compile`/`test --timeout-seconds N` overrides it for one run (see [wall-clock bounds](#wall-clock-bounds-are-recommendations)). |
+| Budgets | Whole-area level0/1/2 target 30/600/1800 s including preparation and compilation, with ≤ 4 concurrent entries, 8 CPU workers and 1 heavy synthesis job; overruns are performance warnings, not failures; per-entry timeouts still apply; levellong has no ceiling and shows an estimated total. |
+| Debt | Both debt buckets need an issue and owner; levelfail takes precedence for combined failure and performance debt (keeping the optimization issue and over-budget flag); expected-negative tests with passing oracles are not debt. |
+| Classification | Only from qualified clean-build measurements; unknown entries stay unclassified (inventory debt, not implicitly levellong); measured entries may be published incrementally; selected levels run; all-tests over incomplete classification returns nonzero; new failures never change classification automatically; review may remove redundant tests with a concise rationale but never hide failures. |
+| Prerequisites | Missing ones give SKIPPED and a nonzero incomplete aggregate while independent entries continue. |
 
-A native target may declare `trace_fst: true`. It adds `--trace-fst` to the Verilator compile command only, so the testbench can dump FST waveforms; dumping itself stays under the testbench's control. Any other value, or the field on a cocotb target, is rejected, and leaving it out preserves the previous target identity.
+### Inventory
 
-A native target may declare `native_plusargs`, an ordered list of unique,
-nonempty `+arguments` without whitespace/control characters. They are appended
-as individual argv elements only to the simulator test command, never to the
-compiler or a shell. Paths in these arguments are relative to the repository
-root, the native test working directory; regression entries declare required
-image files as inputs for preflight and identity capture. Absent means no
-arguments and preserves the previous target identity. Cocotb targets reject
-this native-only field.
+`python3 -B tools/build/inventory.py` emits a deterministic JSON snapshot
+without importing tests or launching tools, reusing the validated composed
+registries. A registry test is one candidate with prepare/compile/test stages;
+Python tool-test modules are static candidates with suggested commands (needing
+discovery and dependency qualification); static discovery includes direct
+unittest TestCase/IsolatedAsyncioTestCase classes under project and common DV
+trees (imported aliases included), never importing them; cocotb-only DV stays
+with registry targets. Candidate IDs keep the dashboard's `registry:NAME:test`
+and `python:PATH`; product source ownership selects the area (common-only
+closures are common even under a product name; multiple product areas need
+explicit resolution; framework fixtures are infra; fabric stays empty).
+`configuration_sha256` hashes target configuration minus name and prose to spot
+duplicates (not a source closure; seeds, runtime inputs and parameters differ).
+Discovery never deletes, publishes a level or turns history into evidence
+(`complete: false`, null levels, `pending`).
+[Inventory tests](../../../tools/build/tests/test_inventory.py) cover
+ownership, identity and no premature classification.
 
-A native target may additionally declare `defines`, an ordered list of unique
-SystemVerilog macro identifiers. Each becomes one explicit Verilator `-D`
-argument. Cocotb targets reject this field when non-empty so simulation
-configuration stays owned by their public test contract.
+`cfg/regression_actions.json` adds reviewed standalone non-physical commands
+with `check:` identities, ownership, argv, stages, source and finite timeouts
+(physical actions rejected; loaded by the bounded dashboard reader; qualifying
+nothing):
 
-A `cocotb` target adds exactly:
-
-| Field | Contract |
+| Check family | Contract |
 | --- | --- |
-| `test_module` | Existing dotted Python module containing the cocotb test. |
-| `testcase` | Named cocotb testcase selected for this target. |
-| `default_seed` | Non-negative deterministic seed, overridden by `test --seed`. |
-| `max_cycles` | Positive test cycle budget passed as `DV_MAX_CYCLES`. |
+| RTL style | Five per-area checks (no aggregate or empty Fabric check), distinct from the checker's unit tests. |
+| Diagram freshness | One per product (Tetris, Mario, Doom, Linux); missing or stale publications fail (never repaired, regenerated or published). |
+| Software builds | The Mario smoke assembler (no CPU test or Mario development authorization) and the Doom validation image (ELF, binary, map, manifest; never executed), whose `tools` mapping declares the CLI's environment variables and default executables, checked before launch with resolved binary hashes kept (missing tools SKIPPED; relative overrides and PATH entries resolve from the repository; no replacement toolchains or support-file qualification). |
 
-A cocotb target may additionally declare `runtime_inputs`, an ordered list
-of repository-relative regular files (no absolute path, `..` or
-symbolic-link component; unique sources; unique basenames; never the
-reserved basenames `results.xml`, `dump.vcd` or `runtime_inputs.json`).
-The `test` action copies each file byte-for-byte into the target's test
-directory under its basename before the simulator starts, so RTL that names
-a fixed image by bare file name (for example an `n2a_rom` fixture) finds it
-in the simulator's working directory. `plan` prints each staging pair
-without copying; `compile` stages nothing. Native targets reject the field.
-A source that resolves below the target's own output directory is rejected
-when the plan is made, so no input can alias a generated artifact or its own
-staged copy. At the staging boundary every source is revalidated, every
-destination and the manifest are confined, and all bytes are captured before
-the first write, so a source or link changed after planning is neither
-followed nor left partially staged. Each staged copy is verified against its
-source hash and `test/runtime_inputs.json` records the target, each source
-path, basename, source and staged SHA-256, and byte count. Nothing is
-generated or substituted for a missing input; the action fails with status
-`1`. Whether a declared input is a tracked file is a source-test obligation
-of the owning block (the common memory tests use `git ls-files`), not a
-builder runtime dependency.
+Standalone commands may declare repository-relative `inputs` (missing gives a
+recorded SKIPPED before launch) and output-relative `artifacts`; an argv token
+exactly `{output}` becomes a fresh artifact directory (no shell); success also
+needs every declared artifact as a nonempty regular file without symlinks
+(sizes and SHA-256 recorded); input hashes join the execution identity;
+artifact presence, not semantic correctness. Single-stage entries record that
+stage separately from orchestration wall time with the same PASS / SKIPPED /
+TIMEOUT / CANCELLED semantics; registry entries keep their inner stages.
 
-Unknown, missing, or invalid fields fail before planning or mutation. Keeping a
-deliberately failing testcase as a separate target makes failure-path evidence
-repeatable without adding a hidden test switch.
-
-## Native execution
-
-For target `T`, native output is `WORKDIR/verilator/T/`. The builder invokes
-Verilator with `--binary --timing --assert --Wall`, the declared top and source
-order, any declared macro definitions, and a fixed object directory. `test`
-executes the fresh binary. Existing native behavior remains the smallest
-dependency-free tool smoke path. `n2d_system_product_synthesis` compiles the
-same complete product source closure as `n2d_system_product` with `SYNTHESIS`
-defined and warnings fatal.
-
-## Cocotb execution
-
-Install the exact DV dependency into a user-selected environment:
+### Regression commands
 
 ```text
-python3 -m pip install -r tools/build/requirements-dv.txt
+python3 tools/build/regress.py list [--area A] [--level L] [--entry ID]
+python3 tools/build/regress.py plan|run --area A --level L | all-tests [--entry ID]... [--jobs N]
+python3 tools/build/regress.py calibrate --entry ID [--entry ID]... [--jobs N]
+python3 tools/build/regress.py run --entry registry:n2l_loader_smoke:test --jobs 1
 ```
 
-The adapter requires `cocotb==2.1.0` and invokes
-`cocotb_tools.runner.get_runner("verilator")`. Its build call uses the current
-`sources` argument, never deprecated `verilog_sources`, and enables timing,
-assertions, and warnings-fatal behavior. It does not implement a custom C++
-bridge.
+`list` filters are intersections and execute nothing; without a level, pending
+candidates stay visible. `plan` and `run` need explicit `--area`/`--level`
+(`all-tests` = five levels); nothing defaults to an expensive campaign. `--entry`
+(repeatable) selects exactly those non-physical entries; with `--level` or
+`--area` each must lie inside (unknown, physical or outside entries exit 2,
+never falling back to the whole campaign). `--jobs N` (or `N2A_REGRESS_JOBS`)
+lowers concurrent adapters to 1..4 for `plan`, `run` and `calibrate`, printed and
+recorded as `adapters`/`jobs` and bound into group digests (lowered runs never
+match four-adapter timing). `calibrate` runs selected pending candidates,
+printing selection and cost estimate first, without publishing a level or
+claiming clean-profile qualification. Configuration is `cfg/regression.json`;
+aliases are accepted only while both targets' full configurations match (the
+common-only Doom register-file target aliases the common target; neither is
+deleted).
 
-For target `T`, cocotb output is `WORKDIR/cocotb/T/`:
+### Policy
 
-```text
-build/          simulator and compilation objects
-test/results.xml
-test/dump.vcd    only for a successful `test --waves`
-test/<basename>  each declared runtime input, staged byte-for-byte
-test/runtime_inputs.json  staging record, only when inputs are declared
-build.log
-test.log
-```
+The [regression policy](../../../tools/build/regression.py) validates exclusive
+identities, area/level membership, finite timeouts and worker requests.
 
-With `--waves`, the runner rebuilds with trace support and places `dump.vcd`
-under the test output directory. Tests receive `DV_CLOCK_HZ`, `DV_MAX_CYCLES`,
-and `DV_SEED`; a test must enforce its own cycle budget while the builder
-enforces the target's wall timeout over the complete child process group. The
-runner result XML is parsed explicitly, so an assertion failure returns
-nonzero even when the simulator process itself exits zero.
-
-## Confinement and fresh artifacts
-
-`WORKDIR` must resolve to the repository `workdir/` or a descendant. Before any
-mutation and again after execution, every concrete output path is resolved and
-confined against that canonical root. Existing symbolic-link components are
-rejected, including nested build and test paths.
-
-Before execution the exact expected simulator executable is removed, as are
-logs, results, and a requested wave that the action will produce. Success
-requires a new regular executable with an execute bit; test success
-additionally requires a new result XML with at least one test and no failures
-or errors. A wave-requested test requires a new regular, confined `dump.vcd`.
-Thus a stale artifact, output symlink, or an exit-zero tool that creates no
-artifact cannot pass. Python bytecode generation is disabled for the cocotb
-child so no unplanned cache tree exists. Partial diagnostic output remains
-confined below `workdir/`.
-
-## Run records
-
-Compile/test actions use the mandatory external SQLite recorder described below.
-Automatic build execution never writes a second record under
-`workdir/dashboard/runs`. The `--no-record` flag is rejected before execution;
-plan/list remain read-only. JSON observations under that directory remain
-readable evidence, not a second authoritative automatic history store. The
-`runrecord.py unittest` and `campaign` compatibility commands use the same mandatory SQLite recorder and owned
-process supervisor, with named test steps and fresh output directories. Campaigns
-stop at the first non-PASS; unavailable recording prevents tool execution.
-The absolute monotonic deadline includes identity and recording setup. Expiry
-or cancellation during setup prevents worker launch; workers recheck the same
-deadline before launching a tool and retain only its remaining execution time.
-
-## Discovery and failures
-
-Verilator discovery precedence is `--verilator`, `VERILATOR`, then `PATH`.
-An explicit local override is supported without checking a private machine path
-into repository configuration. The adapter prepends the selected executable's
-directory for cocotb and verifies that cocotb resolves the same Verilator.
-
-Missing Verilator or cocotb, or the wrong cocotb version, returns status `2`
-with installation or override guidance before target output is created.
-Generated commands remain below the selected workdir; cocotb child bytecode is
-disabled.
-
-| Status | Meaning |
+| Rule | Contract |
 | --- | --- |
-| `0` | Operation and required artifacts succeeded. |
-| `1` | Artifact/result validation or cocotb test failure. |
-| `2` | Configuration, target, dependency, path, or tool-discovery error. |
-| `124` | Configured wall-clock timeout expired; the child process group was terminated. |
-| `127` | A planned command could not execute after discovery. |
-| other nonzero | Child-process status propagated. |
+| Measurement reference | Names the exact entry, nonempty run ID and profile, finite elapsed seconds and completed oracle result: PASS for normal and long levels, FAIL for levelfail (skipped, interrupted, timed-out or recording-failed samples never classify; expected-negative success is PASS). `recipe_sha256` binds execution fields (canonical JSON, SHA-256, recipe schema 1): command, timeout, workers, dependencies, inputs/artifacts, tool selection, expected-fatal; discovered entries also bind their configuration fingerprint (seeds, clock, sources, testcase). A changed recipe returns the entry to pending; level, evidence and debt bookkeeping are excluded. Not a dependency closure or proof the run happened; publishing needs evidence review. |
+| Selection | No implicit nesting: a dependency outside the selection skips its dependent explicitly; explicitly selected dependencies get no new level; duplicates, cycles and unknown references fail; empty selections claim nothing; all-five-level selections refuse unresolved unclassified entries. Physical entries have no level and cannot be selected or be dependencies. |
+| Scheduler | ≤ 4 concurrent adapters (fewer if lowered), 8 declared CPU workers, 1 heavy slot. Adapters enforce the entry deadline, verify prerequisites and oracles, record history and finish owned-process cleanup before returning (no thread timeout abandons a subprocess). Independent jobs continue after failures; failed prerequisites skip dependents; recording failures stop admissions while admitted adapters finish; tokens are held until terminal return; reported owned-process leftovers override PASS, stop admissions and cancel other adapters through their cleanup. |
+| Timing | Group elapsed spans first dispatch to last return including resource waits; budget comparisons are soft and separate from correctness; mixed-area campaigns are not per-area calibration; long-level estimates show summed samples, unknown count and the serial timeout bound (not parallel wall time). |
+| Group identity | Each summary records sorted members and a SHA-256 over their recipes, area/level assignments and scheduler limits (order and debt prose excluded); a match identifies the measured selection, not full coverage or current closure. |
+| Campaign record | `run` records a mandatory `regression-campaign` row before admitting any adapter (groups, members, digest); its time includes orchestration and setup; PASS means every entry passed, else INCOMPLETE with per-entry causes; recording failure keeps the recovery receipt and exits 75 without rerunning. Calibration keeps per-entry records without whole-level timing. |
+| Evidence check | `python3 -m tools.build.measurement_evidence --entry ID --receipt PATH --summary PATH [--database PATH]` cross-checks a retained run (terminal SQLite row, receipt, identity digest, recipe, clean pre/post identity, campaign outcome and cleanup, preparation-inclusive elapsed) without executing or writing, and outputs a **pending** candidate with evidence hashes; unknown cache/profile stays unknown; missing or expired details, changed recipes, inconsistent or incomplete records are rejected. Worker result, return code, elapsed, ownership count and monitor status must be explicit; outer PASS needs a successful worker, except expected-negative entries (raw failure plus the matched-fatal witness); a failed post-process artifact check may keep FAIL with a successful worker only with a recorded detail. |
+| Qualification annotations | History schema 2 stores separate reviewed annotations (source/input/tool/resource/clean-build audit, evidence digest, comparison profile, preparation-inclusive duration) for completed PASS/FAIL runs, validating linkage and shape only; original metadata is never overwritten; identical annotations are idempotent, conflicting ones fail; schema-1 readers work, write-open migrates atomically; after 90 days qualified durations roll into `qualified_daily` apart from `daily` (never summed together); no public import action. |
 
-### Wall-clock bounds are recommendations
+[Fake-adapter tests](../../../tools/build/tests/test_regression.py) exercise
+policy without launching tools. Production membership and the remaining
+non-registry adapters are incomplete.
 
-Registry `timeout_seconds`, outer `timeout` wrappers and wall-time budgets in
-skills or DV plans are recommended safety envelopes for unattended runs, not
-acceptance limits. Host load, cold compilation and Quartus jobs can push an
-otherwise healthy run past them. A wall timeout (status `124`) is not a test
-failure by itself and must not stop progress: check whether the run was
-advancing (compile versus simulation split, simulated time or cycles
-reached), then rerun with `compile`/`test --timeout-seconds N` and record the
-measured duration. The timeout message states this. Simulated-cycle budgets
-such as `max_cycles` are different: they are functional bounds owned by each
-DV plan, so diagnose an exhausted cycle budget before changing it.
+### Execution and bounded calibration
 
-## Verification
+Each entry gets a fresh `workdir/regression/` directory; inherited
+`CCACHE_DISABLE` and `SCCACHE_DISABLE` are forced to `1` and recorded (fresh
+directories alone do not stop shared compiler caches; entry-owned caches still
+need audit). The Linux worker is a child subreaper recording descendants by
+PID/start time and signalling through pidfds (no reused-PID targeting); cleanup
+includes detached descendants, escalates TERM to KILL within bounded grace and
+reports survivors; adopted zombies are reaped during execution and cleanup (the
+original child only through its `Popen`); missing worker evidence is unverified
+cleanup, never permission to schedule; cancellation asks workers to clean up;
+monitor exceptions take the same path (Linux `/proc` and pidfds required).
+Missing tools are SKIPPED; unittest entries need a positive test count and no
+skips. Outer entries record orchestration time; registry builders record their
+own stages separately (distinct scopes, not extra executions). Worker limits
+are advisory; adapters' real compiler concurrency must be verified before
+publishing a resource profile.
+
+**Expected-fatal entries** declare the exact RTL basename, hierarchy and
+message (or a nonempty duplicate-free `any_of` of exact alternatives when nested
+components reject the same input; exactly one fatal must occur; the held-RAM
+invalid-depth entry binds both alternatives to the common memory negative-oracle
+contract). Acceptance: a unique recorded inner builder run for the fresh output,
+terminal FAIL with the same return code, compile PASS then test FAIL, fault-free
+supervision without cancel, nonzero non-timeout non-recording status, no owned
+leftovers, exactly one matching `%Fatal` (line numbers are not identity); extra
+or malformed fatals, fallback messages, wrong hierarchy or compile failures
+fail. Intel-stub rejections use the common memory `negative_oracles.json`
+identities and their named fatal blocks (fixture fallback messages never count;
+warnings and unrelated errors reject; the only allowed companion is one
+`Verilog $stop` at the matched fatal's basename and line). The raw failure stays
+in history; only the oracle records expected-negative PASS; nothing is inferred
+from names or quarantined.
+
+**Artifact-dependent entries** may override `argv`, `inputs`, `artifacts`,
+`tools` and `stage` (all in recipe identity); tool defaults or overrides pass
+into the child environment as preflight checked.
+
+| Entry | Recipe |
+| --- | --- |
+| Diagram browser | `RTL_DIAGRAM_BROWSER` (default `google-chrome`); reserves all eight worker tokens. |
+| Linux VGA-helper modules | `src/nand2linux/tools/vga_helper_regression.py` compiles a fresh pinned Clang/LLD RV32 helper before the offline tests; separate compile and test stages; each subprocess 30 s, entry 65 s; wrong pins, diagnostics, skips or missing artifacts fail; the executable is inspected and fake-transferred only. |
+| Live and workbench relay | `src/nand2linux/tools/host_relay_regression.py` generates wire headers and compiles sanitized HOST_TEST executables with pinned Clang (prepare/compile/test stages; compile 30 s, oracle 120 s, entry 155 s; diagnostics fail; existing or symlinked outputs rejected); host processes with fake descriptors and PTYs; all eight tokens (guardian, file worker, reaper, children). |
+| Concurrency suites | Run-history, scheduler and process-worker ownership tests, and the dashboard, worktree and catalog UI modules (five concurrent collectors), reserve all eight tokens; other dashboard modules less. |
+| Doom RV32IM core | The C sub-build declares GCC and objcopy, keeping resolved paths/hashes and both commands' output and status; 20 s each; diagnostics fail. |
+| Mario CPU | `src/nand2mario/tools/cpu_regression.py` assembles the smoke into a fresh directory (complete 32768-byte image, hash kept) before `n2m_cpu`; software 30 s, builder 120 s, entry 155 s. |
+| Mario system, background, MBC1 | `src/nand2mario/tools/system_regression.py` (`--program system_background`, `--program system_mbc1`) with the same rules through `N2M_SYSTEM_IMAGE`; MBC1 adds an `expand` stage (`src/nand2mario/tools/mbc1_image.py`, 30 s) growing the image to exactly 1,048,576 bytes (64 banks). Simulation only, not gameplay. |
+| Linux compiled ABI | `src/nand2linux/tools/abi_regression.py` runs the checkpoint compiler fresh and validates ELF, binary, symbols and the ISA-derived signature with the image oracle (helper 50 s plus 5 s symbol inspection; simulation 120 s; entry 180 s; tools GCC, objcopy, nm); only the checked binary and hash reach simulation. `--kind atomic` assembles the residual atomic vectors as RV32IMA at `0x80000000` with a code-only layout, checking ELF, symbols and every word (15 s per tool), feeding `n2l_atomic_encoding_vectors`. |
+| Linux workbench host C | Compiles the service/file/fd tests with strict flags (`N2L_HOST_CC`, default `/usr/bin/cc`), runs behavior and Python reference checks, compares the 256 KiB fixture with hashlib; 60 s campaign inside 75 s; no wire/child codecs, RV32 or transfers. |
+| RTL diagram profiles | One elaboration/render entry per profile with fresh JSON and HTML (documentation generation, possibly partial); the frontend deadline plus 90 s; an inventory test enforces one-to-one with the diagram configuration. |
+| Linux vendor inputs | Verifies every archive and bundle against the manifest without staging, downloading or compiling; all members and both configurations are inputs (an inventory test checks drift); missing inputs SKIPPED. |
+| Linux loader ROM | `src/nand2linux/tools/loader_regression.py` rebuilds the loader fresh (five serial commands, 15 s each); binary hash and instruction oracle, ROM hash, packing round trip and entry/BSS/stack symbols agree before simulation; the generated registry adds only the two fresh runtime inputs; the adapter waits 5 s beyond the builder deadline for cleanup; entry adds 85 s. `registry:n2l_loader_smoke:test` declares this recipe ([current-ROM migration](../../src/nand2linux/platform/DV.md#cached-loader-input-migration)): before the builder the binary must pass its oracle and the ROM be 8448 bytes with its admitted SHA-256 packing that binary; a raw `build.py test n2l_loader_smoke` prepares nothing (use the entry or the adapter with fresh `--output` and `--workdir`). |
+
+**Execution identity.** Before dispatch, metadata captures the committed tree
+and revision, clean/dirty state, the exact command and resource limits, Python
+and launcher package versions, platform, and hashes of the launcher Python,
+effective executable, Verilator, make and the C++ driver; schema 2 records
+configured and effective argv (output substitution included) without
+mislabelling an alternate interpreter; a digest binds the snapshot (support
+files, images, SDKs, caches and real compiler limits still need audit; dirty
+snapshots never claim committed bytes). The snapshot is repeated after the tool
+ends and both digests, clean flags and equality are kept in campaign evidence
+and the receipt (a failed observation records instability); receipts keep
+preparation-inclusive elapsed apart from the SQLite interval; a changed
+identity keeps correctness but cannot qualify a profile; a change reverted
+mid-run is not detected.
+
+**n2l qualified performance reuse.** The
+[performance HAS](../../src/nand2linux/perf/HAS.md#qualified-evidence-reuse)
+owns its run/build receipt checks (an n2l admission rule, not a generic cache or
+level qualification); new combined recipes need fresh admission. The
+[platform DV plan](../../src/nand2linux/platform/DV.md#physically-timed-board-clock-capture-boundary)
+owns the SDRAM phase keeper; the TQ forwarding keeper keeps the 80-cycle-fill
+and eight-tick response witnesses; six build/test invocations become two with
+the same scenarios; full shell boot stays outside routine level0/1; this does
+not qualify the #392 120/600/900 s WSL goals.
+
+## Local run-history storage
+
+The [run-history store](../../../tools/build/run_history.py) is machine-local
+SQLite at `../sql-db/nand2anything-runs.sqlite3` relative to the main checkout
+(git common-directory resolution shares it across worktrees; nonstandard layouts
+need an explicit absolute path; symlink components refused); `N2A_RUN_DB`
+selects an absolute path for tests or machine configuration. The database and
+WAL are never committed or removed with a worktree; raw logs stay in the
+worktree's `workdir/`.
+
+```sh
+python3 tools/build/run_history.py show registry:common_sync_ram:test
+python3 tools/build/run_history.py recover workdir/run-history/RUN_ID.json
+python3 tools/build/run_history.py prune
+```
+
+| Rule | Contract |
+| --- | --- |
+| Writing | Schema and application identities prevent adopting a foreign database; foreign keys, WAL, full sync, 5 s busy waits, transactions. Errors propagate: nothing launches whose initial record failed. Before launch a RUNNING row and an fsynced fallback receipt under `workdir/run-history/`; after, the terminal receipt is persisted before SQLite. Recording failure exits 75 with the real result and recovery instruction, no further action or retry. Configuration rejected before a valid plan is not a run. |
+| Content | Entry, exact revision, profile, clean/cached/unknown, UTC start/finish, monotonic elapsed, result and return code, caller metadata; ordered named steps with their own timings and results (a run cannot finish with an active step). Builder compile/test record whole-action time including preparation plus compile and test stages (native compile measures compiler completion; missing executable still fails the run); the cocotb driver records compile and test/oracle in the same run; missing, empty, failed, errored or skipped XML never passes (nested suites must agree with descendant counts, no failure/error/skip counters). No component is derived by subtraction. Working-tree hashes and HEAD are distinct. Until a full comparison profile exists these records have unknown profile/cache and cannot qualify or pool. |
+| Recovery | Verifies receipt identity against the original run and rejects nonterminal or conflicting evidence; never invents a lost database (restore first). Stage receipts are applied first (run, ordinal, name, start time); a failed step record stops the next stage, and recovering it records the real outcome (no second execution). Orchestration recording failure is INCOMPLETE (75). After the parent kills a timed-out or cancelled child, an active stage closes with that status and unknown duration/return code. Replay is idempotent for matching result, duration and code; conflicts rejected; nothing is launched or repeated. |
+| Reading | Completed history omits running jobs; 90-day median/range groups require identical revision, profile, cache and result (unknown are singletons; never pooling failures or warm with clean passes); numeric seconds keep precision (HH:MM:SS for display). Read-only connections never create a database. |
+| Retention | `prune` folds terminal records older than 90 days into daily count/sum/min/max groups with the same keys and deletes details in one transaction; boundary records stay; active or receipt-less interrupted records are kept; idempotent; aggregates claim no exact median. Campaign detail older than 90 days folds into daily totals by approved preview identity and result (not per-entry measurements); active or interrupted campaigns and recovery audits are kept. |
+
+[Isolated tests](../../../tools/build/tests/test_run_history.py) cover
+lifecycle, concurrent writers, retention, conflict recovery and comparability
+without touching real history.
+
+## Dashboard campaign supervisor
+
+The dashboard uses `tools.build.campaign_client.CampaignClient`: construction,
+listing, detail/log reads and previews are passive; `submit` is the Start
+boundary, rederiving the approved declarative preview and refusing changed
+definitions (no caller command is executed). Supported entries: registered
+Verilator actions, discovered Python unittest modules and reviewed nonphysical
+standalone checks.
+
+| Item | Contract |
+| --- | --- |
+| Preview | Explicit selection includes and labels its transitive dependencies (no new levels); area/level requests use the exclusive classification policy (incomplete all-tests refused; dependency jobs from other levels are not promoted: dependents skip). Records stable IDs, declarative argv, fresh output template, dependencies, timeout, CPU/heavy tokens, missing tools/inputs, input/tool hashes, unknown duration. Runner Python: PATH `python3` or `N2A_RUN_PYTHON`/API override, its resolved path and identity approved, cocotb checked in it; dashboard venvs are never substituted. |
+| Working tree | Runs in the **LIVE WORKING TREE**; preview records HEAD and dirty state; history records actual argv, input/tool identities and pre/post observations; no copy, checkout, reset, stash or protection from concurrent edits. Artifacts and durable job logs in `workdir/campaigns/<campaign>/<job>/`. |
+| Storage | Additive schema-2 tables `campaigns`, `campaign_jobs`, `campaign_resolutions`, `campaign_daily`, created only on write-open. Transactional admission; a request UUID makes Start idempotent. |
+| Dispatch | A host-local file lock beside the database admits one detached dispatcher across clients and worktrees, running one campaign at a time with its approved interpreter and directory, inside the scheduler limits (4 adapters, 8 workers, 1 heavy). Pending campaigns survive client closure; queued previews are revalidated and drift pauses them for a refreshed approval (selected identities cannot be swapped). External unfinished recorded runs and observed external builder/Verilator/Quartus processes pause admission (nothing prevents later external starts; controls affect only verified own descendants). Finite deadlines; stdin `/dev/null`; failed dependencies SKIPPED with reasons; pending entries stay unclassified. |
+| Control | `stop_after` stops admissions; `cancel` asks owned workers for bounded cleanup (unstarted jobs CANCELLED, distinct from SKIPPED; completed outcomes unchanged; owned survivors keep a persistent resource hold). Recording failure refuses launch or stops admission, keeping receipts. Retry Failed previews FAIL/TIMEOUT entries plus dependencies; INTERRUPTED/UNKNOWN is never retried automatically. |
+| Live detail | Joins run-history stages by output identity (uninstrumented stages unavailable; elapsed never fabricates progress). Log reads validate the job, reject symlinks and return ≤ 64 KiB plus a byte offset and bounded sanitizer state (callers start at offset 0 with empty state and pass both back; the dashboard resets on reselection and drops stale responses); terminal control strings, OSC and DCS split across reads included, are stripped with constant carried state; UTF-8 may span reads; missing logs explicit; logs are files, not blobs. |
+
+### Manual supervisor recovery
+
+A dead dispatcher projects INTERRUPTED/UNKNOWN with retained logs (never "stopped
+children"); a later dispatcher records the interruption and holds the shared
+pool without adopting or replaying; closing the dashboard alone is a reconnect.
+Physical campaigns declare canonical device/UART resources apart from automated
+`host:cpu`; an unresolved physical operation holds its resources (not unrelated
+CPU work); missing or malformed resource identity conflicts globally; admission
+also checks unfinished runs and native ownership (an advisory record's absence
+is not proof). Recovery inspects the supervisor PID/start tick/boot identity,
+each job's `ownership.json`, descendants, resource users and receipts; survivors
+are stopped by an independently verified authorized operation (the API kills
+nothing); receipts are recovered with the history command; unrecorded
+descendants and conflicting tools are checked independently.
+
+| API | Contract |
+| --- | --- |
+| `campaign_client.manual_resolve(root, campaign_id, audit)` | Automated campaigns: exactly four nonempty narratives `reviewer`, `process_inspection`, `resource_inspection`, `receipt_inspection`; refused with a live supervisor or any live identity in retained ownership (a live executor also blocks after dispatcher death; its later receipts cannot clear the hold). Stores the audit separately; never edits run/step facts, converts UNKNOWN or resumes work (reopen a preview and Start). No unconditional unlock. |
+| `resolve_external_run(root, run_id, audit)` | Unfinished recorder rows from outside the supervisor: the same four narratives in `external_run_resolutions`, bound to the row's SHA-256; admission ignores only that unchanged row; conflicting audits rejected; per-operation, not a blanket unlock. |
+| `CampaignClient.physical_recovery_preview(campaign_id)` / `physical_recover(preview, audit)` | Physical campaigns: inspects retained closure and native process identity (not the device); the preview binds the original reservation and claim token, current guard bytes, CLOSED receipt and native PID/creation-time exit proof; removes only that closed reservation's guard after audit, history and fresh verification; outcomes stay UNKNOWN; queued work does not start; a failure after the SQL release restores the UNKNOWN hold without reclaiming over a later owner. Generic POSIX audits cannot resolve physical campaigns. |
+
+## Registered SRAM programming adapter
+
+`physical_actions` (finite catalog, passive preview), `physical_admission`
+(launch approval, native ownership before queueing), `physical_executor`
+(ordered actions, stages, outcomes) and `physical_service` connect to the shared
+`fpga_program` adapter used by both the dashboard and project clients (no second
+programmer or ownership namespace). Launch policy:
+[dashboard physical actions](../dashboard/SPEC.md#physical-actions).
+
+| Item | Contract |
+| --- | --- |
+| Binding | Local JSON with exactly `programmer` and `uart` (a canonical Windows COM identity). The programmer specification pins `programmer`, `jtagconfig`, `native_python` (absolute path and SHA-256), `wsl_distro`, `uart_port`, exact `cable`, ordered `chain` (`idcode`, `name`), one-based `device_position`, project `device`, `sof` path and hash, `timeout_seconds` and `discovery_timeout_seconds` (finite, positive, ≤ 3600; never authorizing termination of an unsafe operation). `.sof` SRAM only; no flash, power cycling, Linux reload or file transfer. |
+| Admission | Preview hashes inputs without devices. Admission stores a campaign/token-bound reservation and runs one native Windows guardian holding an exclusive UART handle through identity checking and programming; shared cooperative records (console-owner namespace) supplement native exclusivity; the JTAG bench assumption is explicit in approval; later jobs cannot reuse an approval, reservation or result. A conflicting recorded resource rejects without native acquisition, committing rejection, reason and history in one transaction. A CreateFile sharing/access refusal is definite only with a token-bound NO_HANDLE_ACQUIRED receipt, verified native exit and mandatory recording before this attempt's STARTING guard is removed (access denied names no owner; other errors stay UNKNOWN); external ownership is never touched. |
+| Termination | Results are recorded before UART close, then matching CLOSED/native-exit evidence before removing the shared guard. Cancel before execution calls `abort_reserved` on the untouched reservation without identify/program permits (changed inputs authorize nothing else). Missing identity, stage evidence, recording failure or uncertain exit keep the guard and UNKNOWN hold. Release-only manual recovery needs the original reservation identity, matching CLOSED evidence and independently checked native exit; it sends no permits and kills no guardian; a live guardian or missing proof stays blocked. |
+| Tests | `tools/build/tests/test_physical_*.py` (contract, admission, executor, integration) with fake devices; not physical safety evidence. |
+
+## Files
+
+| Path | Role |
+| --- | --- |
+| [`tools/build/build.py`](../../../tools/build/build.py) | Public standard-library entry point. |
+| [`tools/build/cocotb_driver.py`](../../../tools/build/cocotb_driver.py) | Pinned cocotb runner adapter (not a public CLI). |
+| [`tools/build/requirements-dv.txt`](../../../tools/build/requirements-dv.txt) | DV dependency pin. |
+| [`tools/build/rom_image.py`](../../../tools/build/rom_image.py) | Shared `n2a_rom` image rule: `$readmemh` completeness, Verilog-hex to `.mif` with round-trip proof, staging record ([shared memory contracts](../../src/common/memory/HAS.md#synchronous-rom-with-initial-contents)). |
+| [`tools/build/run_history.py`](../../../tools/build/run_history.py), `regression.py`, `inventory.py`, `regress.py`, `campaign_client.py`, `measurement_evidence.py`, `physical_*.py`, [`process_worker.py`](../../../tools/build/process_worker.py) | History, policy, inventory, runner, supervisor, evidence check, physical adapter, owned-process worker. |
+| [`cfg/targets.json`](../../../cfg/targets.json), `cfg/regression.json`, `cfg/regression_actions.json` | Target registry, regression configuration, standalone checks. |
+| [`src/nand2doom/tools/n2d_image.py`](../../../src/nand2doom/tools/n2d_image.py), [`n2d_doom.py`](../../../src/nand2doom/tools/n2d_doom.py) | nand2doom image builders. |
+| [`tools/build/fixtures/build_fixture.sv`](../../../tools/build/fixtures/build_fixture.sv), [`cocotb/cocotb_fixture.sv`](../../../tools/build/fixtures/cocotb/cocotb_fixture.sv), [`cocotb/test_cocotb_fixture.py`](../../../tools/build/fixtures/cocotb/test_cocotb_fixture.py) | Non-product native and public-port cocotb fixtures (passing and deliberately failing). |
+
+## Tests
 
 ```text
 PYTHONPYCACHEPREFIX=workdir/pycache python3 -m unittest discover -s tools/build/tests -v
@@ -530,694 +536,10 @@ python3 tools/build/build.py test cocotb_fixture --verilator /path/to/verilator
 python3 tools/build/build.py test cocotb_fixture_fail --seed 17 --verilator /path/to/verilator
 ```
 
-Project helpers and target-specific unit checks live in their project tools
-trees. The all-target layout check loads the composed registry once, exercises
-each real planner and renderer, and checks each distinct Python module once.
-Dedicated native/cocotb CLI tests cover dispatch. Required target membership
-belongs to project contracts rather than a copied global inventory. Shared
-test fixtures do not inherit runnable tests; the physical integration and
-native refusal suites each collect only their own scenarios. The shared suite
-covers registry composition, duplicate/invalid project registries, source/module
-resolution and real compile plans for every target, category ownership,
-local documentation links and policy symlinks, schema validation, deterministic plans, seed/wave
-selection, dependency and tool guidance, nested-symlink rejection (including
-bytecode-cache and waveform probes), child status, missing/stale artifact
-rejection, and runtime-input staging (default targets unchanged, native
-rejection, missing/escaping/symlinked/duplicate/colliding/reserved inputs,
-read-only plan, exact staged bytes and hashes, aliased-source refusal,
-late source change refusal without partial staging, nested output symlink
-rejection). Integration evidence records the
-exact Python, cocotb, and Verilator versions, seed, command, result, and elapsed
-time. Run the passing target once from a cold output directory and once warm;
-the deliberately failing target must return nonzero with mismatch context.
-
-## Local run-history storage
-
-The internal [run-history store](../../../tools/build/run_history.py) uses a
-machine-local SQLite database at `../sql-db/nand2anything-runs.sqlite3`, relative
-to the main checkout, not the issue worktree. Git common-directory resolution
-gives all worktrees the same store; nonstandard layouts require an explicit
-absolute path. Paths with symlink components are refused. The database and its
-WAL files are not source artifacts and are never committed or removed with a
-worktree. Disposable raw logs remain under that worktree's `workdir/`.
-
-Schema and application identities prevent silently adopting an unrelated or
-unsupported database. Writers use foreign keys, WAL, full synchronization,
-five-second busy waits and transactions. Recording errors propagate: a caller
-must not launch an operation whose initial run/step record could not be saved.
-The builder's public compile/test actions automatically record whole-action
-timing, including preparation, and named compile/test stages. Native compile
-steps measure compiler command completion; missing executable validation still
-fails the enclosing run. The cocotb driver records compilation and test/oracle
-evaluation separately in the same database/run identity. A missing, empty,
-failed, errored or skipped XML suite/case cannot pass. List/plan/help remain
-read-only. Other tool adapters are not integrated; no unmeasured
-component duration is inferred by subtracting measured stages from total time.
-
-`N2A_RUN_DB` selects an explicit absolute database path for isolated tests or
-machine configuration; normal execution uses the sibling default above. Before
-launch the builder commits a RUNNING row and fsynced fallback receipt under
-`workdir/run-history/`. After execution it persists the real terminal receipt
-before updating SQLite. Recording failure returns 75 with the actual result
-and recovery instruction; no subsequent tool action or automatic retry occurs.
-Configuration rejection before a valid target/plan is not a launched run.
-Until a full source/tool/resource comparison profile is established, these
-records use unknown profile/cache and cannot qualify levels or be pooled.
-
-```sh
-python3 tools/build/run_history.py show registry:common_sync_ram:test
-python3 tools/build/run_history.py recover workdir/run-history/RUN_ID.json
-python3 tools/build/run_history.py prune
-```
-
-Recovery verifies receipt identity against its original recorded run and rejects
-nonterminal or conflicting evidence. It does not replace a lost database with
-invented context; restore the database first if the original run is absent.
-Per-stage terminal receipts are applied first, after matching their run, ordinal,
-name and start time. If step recording fails after tool completion, the next
-stage is not started. Recovering that step records the actual outcome, not a
-second execution. An orchestration recording failure is INCOMPLETE (exit 75),
-not a fabricated failing tool result; a completed stage retains its real result.
-After the parent terminates a timed-out or cancelled child, any still-active
-stage is closed with that terminal status and unknown stage duration/return code,
-not an invented child completion timestamp. Nested XML suites must each agree
-with their descendant testcase count and have no failure/error/skip counters.
-Working-tree hashes and the committed revision are distinct:
-the recorded HEAD alone does not establish that executed files matched a clean
-commit. Builder/driver/history and direct input hashes are retained locally;
-complete qualification still requires the full dependency/tool/resource profile.
-
-Runs record entry, exact revision, execution profile, clean/cached/unknown state,
-UTC start/finish, measured monotonic elapsed seconds, actual result and return
-code, plus caller-provided metadata. Named steps have an ordered sequence and
-their own timings/results. A run cannot finish while a step is active. Terminal
-receipt replay is idempotent for matching result/duration/returncode and rejects
-conflicts. Repairing recording must recover a retained receipt first; this API
-never launches or repeats the underlying action. Recording failure is not an
-alternative tool result. Step errors and unavailable logs cannot be represented
-as successful tool evidence.
-
-The completed-history read API omits running jobs. Its 90-day median/range groups
-require identical revision, profile, cache and result; unknown cache/profile
-records remain singleton groups. It never pools failures or warm builds with
-clean passing qualification. Stored numeric seconds retain precision;
-presentation uses the dashboard's HH:MM:SS formatter.
-
-Explicit retention folds terminal records older than 90 days into daily
-count/sum/min/max groups with the same comparison keys, and deletes their run
-and step details in one transaction. Exact-boundary records remain in the
-90-day view; active/interrupted-without-receipt records are not guessed terminal
-or deleted. Daily aggregates do not claim an exact long-term median. Repeated
-retention is idempotent. Read-only connections never create a missing database.
-[Isolated tests](../../../tools/build/tests/test_run_history.py) cover lifecycle,
-concurrent writers, retention, conflict recovery and comparability without
-touching the machine's actual history.
-
-## Regression selection and scheduling policy
-
-### Dashboard campaign supervisor
-
-The dashboard consumes `tools.build.campaign_client.CampaignClient`. Constructing
-a client, listing campaigns, reading detail/logs and previewing selection are
-passive. `submit` is the explicit Start boundary. It rederives the approved
-declarative preview and refuses changed definitions; a caller-supplied command
-is never executed. Supported entries are the inventory's registered Verilator
-actions, discovered Python unittest modules and reviewed nonphysical standalone
-checks. Other dashboard recipes remain unavailable.
-
-Explicit entry selection includes and labels its transitive dependency closure.
-Area/level requests use the existing exclusive classification policy, including
-refusal of incomplete all-tests classification. They do not promote dependency
-jobs from other levels; unsatisfied dependencies remain visible and dependent
-jobs are skipped as incomplete coverage. Explicitly selected dependency jobs
-do not acquire a new level. Preview records exact stable IDs, declarative argv, fresh output template,
-dependencies, timeout, CPU/heavy tokens, missing tools/inputs, input/tool hashes,
-and unknown comparable duration. The runner Python defaults to repository PATH
-`python3`, with an explicit `N2A_RUN_PYTHON` or API override. Its resolved path
-and executable identity are approved; cocotb availability is checked in that
-interpreter. Dashboard virtual environments are not silently substituted.
-
-All work runs in the selected **LIVE WORKING TREE**. The preview records HEAD
-and dirty state without demanding a clean commit. Execution history records
-the actual argv, input/tool identities and pre/post observation. These are not
-a coherent snapshot of mutable sources. No source copy, checkout, reset, stash
-or protection against arbitrary concurrent edits is supplied. Fresh artifacts
-and separate durable job logs live under `workdir/campaigns/<campaign>/<job>/`.
-
-The existing machine-local run-history SQLite database additionally owns
-`campaigns`, `campaign_jobs`, `campaign_resolutions` and `campaign_daily`.
-This is an additive schema-2 extension, created only on write-open; existing
-completed history and qualification tables retain their identities and data.
-Queue admission is transactional and a caller request UUID makes repeated Start
-idempotent. A host-local file lock beside this database admits one detached
-dispatcher across clients/worktrees. The dispatcher launches one campaign at
-a time using that campaign's approved interpreter and working directory.
-The reused regression scheduler grants at most four active adapters, eight CPU
-workers and one heavy slot. Pending campaigns survive client closure. A queued
-preview is revalidated before dispatch; definition/prerequisite drift pauses it
-until an explicit refreshed preview is approved. Original selected identities
-cannot be replaced during approval.
-
-External unfinished recorded runs and observed external builder/Verilator/
-Quartus processes pause admission for inspection. This observation does not
-prevent an unrelated external process from starting afterward; the runner does
-not claim ownership of other tools. Its process controls only affect its own
-identity-verified descendants. All commands have finite entry deadlines and
-stdin is `/dev/null`. Failed dependencies are SKIPPED with reasons; independent
-jobs continue. Pending-measurement entries remain unclassified after execution.
-Exact negative-test oracles and soft budget reporting remain the regression
-adapter's responsibility.
-
-`stop_after` stops new admissions while active jobs finish. `cancel` asks active
-owned workers to perform bounded termination/cleanup. Unstarted cancelled jobs
-are CANCELLED, distinct from dependency SKIPPED. Completed outcomes remain
-unchanged. Owned survivors retain a persistent shared-resource hold, including
-after the campaign returns. Recording failure refuses launch or stops further
-admission and preserves available outcome receipts; it never authorizes replay.
-Retry Failed creates a new preview of FAIL/TIMEOUT entries plus dependencies.
-INTERRUPTED/UNKNOWN is not eligible for automatic retry.
-
-Live detail joins actual run-history stages by campaign output identity. An
-uninstrumented stage is unavailable; elapsed time never fabricates progress.
-Log reads validate the selected job, reject symlink paths and return at most
-64 KiB plus a byte offset and bounded sanitizer state. Sequential callers start
-at offset zero with empty state, then return both the offset and state from the
-previous response. The dashboard resets both when selecting another job and
-discards responses from an obsolete selection. Terminal control strings,
-including OSC and DCS split across reads, are stripped with constant carried
-state and work proportional to the read size; UTF-8 characters may span reads.
-Missing logs are explicit. Durable raw logs remain disposable files, not
-database blobs.
-`run_history.py prune` removes terminal campaign/job detail older than 90 days,
-retaining daily count/sum/min/max by approved preview identity and result.
-Active/interrupted campaigns and recovery audits are retained for inspection.
-Daily campaign totals are not additional per-entry measurements.
-
-#### Manual supervisor recovery
-
-Physical campaigns declare their canonical device/UART resources separately
-from automated campaigns' `host:cpu` resource. An unresolved physical operation
-holds those resources until audited recovery; it must not by itself prevent
-unrelated CPU-only work. Missing or malformed physical resource identity is
-globally conflicting, not evidence that a device is free. Resource-specific
-admission also checks unfinished recorded runs and native ownership; absence
-of an advisory record alone never proves exclusive device access. These rules
-apply to the physical controls, not to regression classification.
-
-A dead dispatcher produces an INTERRUPTED/UNKNOWN projection with retained
-logs, never a statement that children stopped. A later dispatcher records the
-interruption and holds the shared CPU/resource pool; it neither adopts nor
-replays that campaign. Closing the dashboard while a live dispatcher remains
-is ordinary reconnect and requires no recovery.
-
-Recovery requires inspection of the supervisor PID/start tick/boot identity,
-each job's durable `ownership.json`, process descendants, resource users and
-available run/step/outcome receipts. Stop surviving owned processes through an
-independently verified, authorized operation; this recovery API does not kill
-anything. Repair recording and recover valid terminal receipts with the existing
-history recovery command where appropriate. Because an observer killed between
-process-table samples cannot prove a complete descendant list, independently
-check for unrecorded descendants and conflicting tools before resolving a hold.
-
-For automated campaigns, `campaign_client.manual_resolve(root, campaign_id, audit)` accepts exactly four
-nonempty evidence narratives: `reviewer`, `process_inspection`,
-`resource_inspection`, and `receipt_inspection`. It refuses a live supervisor
-or any still-live identity in retained worker ownership evidence. The explicit
-inspection audit is stored separately; original run/step facts are not edited,
-UNKNOWN is not converted to PASS, and resolution does not launch/resume queued
-work. Reopen a queued preview and explicitly Start after inspection. There is
-no unconditional unlock control. Automated campaigns consume the shared CPU
-pool; their uncertain ownership conflicts with automated campaigns. Physical
-campaigns instead retain their explicit device/UART resources and cannot be
-resolved by the generic POSIX process audit.
-
-#### Registered SRAM programming adapter
-
-`physical_actions` owns the finite catalog and passive preview;
-`physical_admission` records launch approval and acquires native ownership before
-queueing; `physical_executor` records ordered actions, stages and outcomes.
-`physical_service` connects these to the shared `fpga_program` adapter. Both the
-dashboard and project clients reuse this adapter rather than creating a second
-programmer or ownership namespace. Dashboard launch policy is specified in
-[Physical Actions](../dashboard/SPEC.md#physical-actions).
-
-The local JSON binding has exactly `programmer` and `uart`. `uart` is a canonical
-Windows COM identity. The programmer specification requires pinned
-`programmer`, `jtagconfig`, `native_python` objects (absolute path and SHA-256),
-`wsl_distro`, `uart_port`, exact `cable`, ordered `chain` entries (`idcode`,
-`name`), one-based `device_position`, project `device`, pinned `sof` path/hash,
-`timeout_seconds` and `discovery_timeout_seconds`. Both deadlines are finite,
-positive and at most 3600 seconds; they do not authorize terminating an unsafe
-operation. Only `.sof` SRAM programming is supported. Flash, power cycling,
-Linux reload and file transfer are not implied.
-
-Preview hashes local inputs without accessing devices. Admission stores a
-campaign/token-bound reservation and runs one native Windows guardian that
-holds an exclusive UART handle continuously through identity checking and
-programming. Shared cooperative records use the existing console-owner
-namespace; they supplement, not replace, native exclusivity. The declared JTAG
-bench assumption is explicit in launch approval. Later jobs cannot reuse an
-old approval, reservation or result to issue another programming command.
-
-A conflicting recorded resource rejects launch without native acquisition;
-the rejection, resource/campaign reason and terminal history commit in one
-database transaction. A native CreateFile sharing/access refusal is a definite
-rejection only with a token-bound NO_HANDLE_ACQUIRED receipt, verified native
-exit and mandatory recording before removal of this attempt's STARTING guard.
-Access denied does not identify another owner. Other native errors or missing
-proof remain UNKNOWN. Existing external ownership is never removed or changed.
-
-Normal terminal handling records results before permitting UART close, then
-records matching CLOSED/native-exit evidence before removing the shared guard.
-Cancellation before execution invokes `abort_reserved` on an untouched exact
-reservation without identify/program permits; changing programming inputs does
-not authorize any tool action or prevent this close-only path. Missing identity,
-stage evidence, recording failure or uncertain exit retains the guard and
-UNKNOWN resource hold. Native release-only manual recovery requires original
-reservation identity, matching CLOSED evidence and independently checked native
-exit; it never sends programming/finish permits or kills a guardian. An alive
-guardian or missing closure proof remains blocked for explicit manual handling.
-
-`CampaignClient.physical_recovery_preview(campaign_id)` explicitly inspects
-retained closure and native OS process identity, not the device. Confirmation
-uses `physical_recover(preview, audit)` with the four named manual audit fields
-above. Its preview binds the original reservation and claim token, current
-guard bytes, CLOSED receipt and native PID/creation-time exit proof. It removes
-only that already-closed reservation guard after mandatory audit/history and
-fresh verification. Original UNKNOWN/tool outcomes remain unchanged; recovery
-does not start queued work. A failure after the SQL release restores the old
-campaign's UNKNOWN hold without recreating claims over a later owner.
-
-Unfinished recorder rows created outside this supervisor also block
-admission. After independently inspecting the exact operation's processes,
-resources and retained receipts, `resolve_external_run(root, run_id, audit)`
-records the same four audit narratives in `external_run_resolutions`, bound to
-the original row's complete SHA-256. It neither edits the original result nor
-launches work. Admission ignores only an unchanged row covered by that audit;
-conflicting audits are rejected. This is per-operation manual recovery, not a
-blanket stale-row unlock. A live campaign executor identity also prevents manual
-campaign resolution even when its dispatcher died. Dispatcher death fences new
-job admissions; active workers may finish their owned cleanup and write receipts,
-but those receipts cannot clear the campaign's UNKNOWN/manual resource hold.
-
-Static Python discovery includes direct unittest TestCase/IsolatedAsyncioTestCase
-classes under project/common DV trees, including imported aliases. Cocotb-only
-DV modules remain represented by registered simulator targets, not duplicate
-Python invocations. Discovery does not import test modules or certify execution.
-
-The internal [regression policy](../../../tools/build/regression.py) validates
-exclusive identities, area/level membership, finite entry timeouts and explicit
-worker requests. Classified entries require a clean-measurement reference;
-the reference names the exact entry, a nonempty string run ID and profile,
-finite elapsed seconds, and the completed oracle result. Normal and long levels
-require PASS; levelfail requires FAIL. Skipped, interrupted, timed-out or
-recording-failed samples cannot establish a completed runtime classification.
-Expected-negative oracle success is PASS, not levelfail evidence.
-The reference's `recipe_sha256` binds the entry's execution fields using canonical
-JSON and SHA256 (recipe schema 1). Command, timeout, workers, dependencies,
-input/artifact declarations, tool selection and expected-fatal changes invalidate
-it. Discovered entries also bind their configuration fingerprint, including
-registry seeds, clock, source lists and testcase selection even when their CLI
-command is unchanged. A changed recipe returns the entry to pending measurement
-until a new clean run is reviewed; retaining the older measurement record does
-not requalify it. Level, evidence and debt-assignment bookkeeping are excluded to allow the
-measured recipe to be classified without invalidating itself. This digest is
-not a source/tool dependency closure or proof that the referenced run occurred.
-Publishing that reference additionally requires the issue's evidence review,
-not merely passing format validation. Unclassified entries are inventory debt,
-not implicitly selected under levellong. Known failure takes levelfail precedence
-and keeps its optimization link if slow. Physical entries have no automated
-level and cannot be selected or automatic dependencies.
-
-Measured classifications may be published incrementally while other entries
-remain explicitly pending measurement. Selected classified levels are runnable;
-an all-tests request still refuses incomplete classification with a nonzero
-result. Initial placement uses reviewed clean observations and conservative
-serial-cost headroom, not a claim of measured assembled-level compliance.
-Whole-level observations establish that separately; no passing observation is
-invented for pending entries and historical harness failures are not relabeled
-as product failures.
-
-`python3 -m tools.build.measurement_evidence --entry ID --receipt PATH
---summary PATH [--database PATH]` checks an explicitly selected retained run
-without executing tests or modifying the database/configuration. It cross-checks
-the terminal SQLite row, terminal receipt, identity digest, recipe, clean
-pre/post identity and campaign outcome/cleanup, using preparation-inclusive
-elapsed seconds. Output is a **pending** candidate with evidence hashes, not
-permission to publish a level. Original unknown cache/profile values remain
-unknown; a reviewed adapter/source/input/tool/resource audit is still required.
-Missing/expired database details, missing old recipe metadata, changed recipes,
-inconsistent records and incomplete outcomes are rejected. Historical evidence
-requiring reconstruction is not silently upgraded by this command.
-Worker result, return code, elapsed time, ownership count and monitor status
-must be explicit. Outer PASS requires a successful worker, except that a
-declared expected-negative entry requires raw failure plus the adapter's
-explicit matched-fatal witness. A failed post-process artifact check can retain
-outer FAIL with a successful worker only with a recorded rejection detail.
-
-History schema 2 adds separate qualification annotations. The internal storage
-API accepts an explicit reviewed source/input/tool/resource/clean-build audit,
-evidence digest, comparison profile and preparation-inclusive duration for a
-completed PASS/FAIL run. It validates linkage and shape; it does not replace
-the evidence verifier or engineering review. Original `runs` metadata, unknown
-cache/profile and duration are never overwritten. Identical annotations are
-idempotent; conflicting annotations fail rather than replacing history.
-Read-only schema-1 clients remain supported; write-open migrates atomically.
-After 90 days, qualified durations roll up into `qualified_daily` separately
-from original `daily` observations before detail removal. Consumers must not
-sum both views as distinct runs. The dashboard's read-only projection retains
-original facts alongside annotated comparison values; the storage API alone
-does not provide a public qualification-import action.
-
-Selection has no implicit level nesting. A dependency outside a selected set
-does not silently execute another level: its dependent is explicitly SKIPPED
-until prerequisite preparation supplies an appropriate reviewed selection.
-Duplicate identities, dependency cycles and unknown catalog references fail
-validation. Empty selections do not claim passing product coverage.
-An all-five-level selection refuses unresolved unclassified entries in its areas
-rather than quietly excluding them and claiming complete coverage.
-
-The scheduler grants at most four concurrent adapters (fewer when the caller
-lowers the bound), eight declared CPU workers and one heavy synthesis slot. An execution adapter must enforce the
-entry's finite deadline, verify prerequisites/oracles, record history and finish
-owned-process cleanup before returning; the scheduler never imposes a thread
-timeout that could abandon a running subprocess. Independent jobs continue after
-ordinary failures; failed prerequisites skip dependents. Recording failures stop
-new admissions, while already admitted adapters finish their safe work. Resource
-tokens remain held until actual terminal return. A new test failure never changes
-its configured level automatically.
-Reported owned-process leftovers override an adapter's PASS, prevent subsequent
-admissions and request cancellation of other active adapters through their owned
-cleanup paths; the campaign cannot present a successful resource release.
-
-Whole-group elapsed time spans first dispatch through last terminal return,
-including in-group resource waits. Normal budget comparisons are soft and
-reported separately from correctness. Concurrent mixed-area campaigns are not
-isolated per-area calibration evidence. Long-level estimates show summed measured
-samples, unknown count and finite serial timeout bound; these estimates are not
-measured parallel wall time. [Fake-adapter tests](../../../tools/build/tests/test_regression.py)
-exercise policy without launching tools. Qualified production membership and
-the remaining non-registry build adapters are incomplete; an unclassified
-catalog is not a complete regression delivery.
-
-Each group summary records its sorted selected member identities and a SHA256
-binding their execution recipes, area/level assignments and scheduler resource
-limits. Reordering or changing debt prose does not alter this identity; removing
-an entry, moving a level or changing an execution recipe does. A matching digest
-identifies the measured selection, not proof that the selection covered the full
-configured level or that its source/tool closure remains current.
-The `run` command also records a mandatory `regression-campaign` row before
-admitting any adapter, with selected groups, members and their digest. Its wall
-time includes orchestration and recording setup; its PASS means every selected
-entry passed. Otherwise its result is INCOMPLETE and individual records preserve
-their specific failure causes. Recording failure retains the normal recovery
-receipt and returns 75, never silently rerunning tools. Calibration retains its
-per-entry records without claiming whole-level timing.
-
-### Execution and bounded calibration
-
-Intel-stub rejection rules are checked against the common memory
-`negative_oracles.json` identities and their named RTL fatal blocks. Their
-fixture fallback messages never count as success. Expected-fatal acceptance
-rejects warnings and unrelated errors; the only allowed error companion is one
-`Verilog $stop` at the matched fatal's basename and line.
-
-`python3 tools/build/regress.py list` reports the current candidates; optional
-area, level and exact-entry filters are intersections and execute no tests.
-Without a level filter, pending/unclassified candidates remain visible. `plan`
-and `run` take explicit `--area` and `--level` selections; `all-tests` selects
-all five exclusive levels. No command defaults to an expensive campaign.
-`plan`/`run --entry ID` (repeatable) select exactly the named non-physical
-entries. With `--level` or `--area`, every named entry must lie in that
-selection; an unknown, physical or outside entry is a usage error (exit 2),
-never a fallback to the whole campaign. `--jobs N` (or the `N2A_REGRESS_JOBS`
-default) lowers the concurrent-adapter bound to N in 1..4 for `plan`, `run`
-and `calibrate`. The plan prints it, and the campaign summary and
-`regression-campaign` record carry it as `adapters`/`jobs`. Group membership
-digests bind the bound, so a lowered bound never matches four-adapter timing
-evidence.
-`calibrate --entry ID` (repeatable) runs explicitly selected pending candidates
-without publishing a level or claiming comparable clean-profile qualification.
-The selection and cost estimate are printed before execution. Configuration
-lives in `cfg/regression.json`; aliases are accepted only while both targets'
-full declarative configurations match. The common-only Doom register-file
-compatibility target aliases the common target for regression scheduling;
-neither public target nor its test oracle is deleted.
-
-Each entry gets a fresh directory under `workdir/regression/`. The runner
-overrides inherited `CCACHE_DISABLE` and `SCCACHE_DISABLE` with `1` and records
-these effective settings in its execution identity. Fresh directories alone
-do not prevent shared compiler-cache hits. This bypass does not qualify other
-entry-owned caches or external build artifacts; those still require adapter
-audit before a clean-build classification is published.
-
-The Linux worker
-is a child subreaper and records descendants by PID/start time; signals use
-pidfds so reused PIDs cannot be targeted. Cleanup includes detached descendants
-after leader exit, escalates TERM to KILL within bounded grace periods, and
-reports remaining identities. Adopted zombie descendants are
-reaped during execution as well as cleanup, so a tool can observe its own
-terminated process groups disappearing; the original child's status is reaped
-only through its `Popen` owner. Missing worker evidence is unverified cleanup,
-not permission to schedule replacement work. Cancellation asks workers to clean
-up instead of killing the supervisor. Monitor exceptions follow the same
-cleanup path. These ownership guarantees require Linux `/proc` and pidfds.
-
-Missing tools are recorded SKIPPED. Python unittest entries require a positive
-test count and no skipped coverage, not merely process exit zero. Each outer
-regression entry records orchestration wall time; a registry entry's builder
-also records its named stages under its own run identity. These are separate
-timing scopes, not additional test executions. Worker/thread environment limits
-are advisory for arbitrary tools; qualification must verify each adapter's real
-compiler concurrency before publishing its resource profile.
-
-An expected-fatal registry entry declares the exact RTL basename, hierarchy
-and message in regression configuration. A nonempty, duplicate-free `any_of`
-list may enumerate exact alternative witnesses when multiple nested components
-reject the same invalid input; exactly one fatal must still occur, never one
-per alternative. The held-RAM invalid-depth entry binds both alternatives to
-the common memory negative-oracle contract. Acceptance requires a unique recorded
-inner builder run for the fresh output, terminal FAIL with the same return code,
-compile PASS followed by test FAIL, fault-free supervision with no cancellation,
-nonzero non-timeout/non-recording-error status, no remaining owned processes,
-and exactly one matching `%Fatal` line. Source line numbers are not identity.
-Additional or malformed fatals, fallback messages, wrong hierarchy and compile
-failures cannot satisfy the rule. The raw builder failure remains in history;
-only the regression oracle records expected-negative PASS. No rule is inferred
-from target names, and no known failure is silently quarantined.
-
-Artifact-dependent Python entries may declare an explicit `argv`, `inputs`,
-`artifacts`, `tools` and `stage` override in regression configuration. These
-fields participate in recipe identity, so changing preparation invalidates old
-qualification. Declared tool defaults or caller overrides are passed into the
-child environment, matching the selection checked by preflight and provenance.
-The headless diagram browser recipe selects `RTL_DIAGRAM_BROWSER` (default
-`google-chrome`) and reserves all eight worker tokens, preventing concurrent
-regression entries; browser-internal parallelism still needs profile audit.
-The Linux VGA-helper modules each compile a fresh pinned
-Clang/LLD RV32 Linux helper before running their existing offline tests, through
-`src/nand2linux/tools/vga_helper_regression.py`. Compilation and test stages are
-recorded separately; each subprocess is bounded to 30 seconds, and the outer
-entry allows 65 seconds including preparation. Missing tools are SKIPPED by
-preflight; wrong tool pins, compiler diagnostics, skipped tests or missing
-artifacts cannot pass. The executable is inspected/fake-transferred only, never
-executed on a target, and no UART access is authorized by this adapter.
-
-The live and workbench relay Python entries use
-`src/nand2linux/tools/host_relay_regression.py` to generate matching wire headers
-and compile fresh sanitized HOST_TEST executables with pinned Clang. Named
-prepare/compile/test stages include that preparation in their measured cost.
-Compilation has a 30-second bound, the unchanged Python oracle 120 seconds,
-and the outer entry 155 seconds. Compiler diagnostics fail the entry. Existing
-or symlinked output directories are rejected. These tests execute host processes
-with fake descriptors and host PTYs, not target code or physical UART access.
-Each relay recipe reserves all eight worker tokens: guardian, file worker,
-reservation reaper and child processes must not be hidden behind a two-worker
-reservation or run concurrently with other regression entries.
-Run-history concurrency tests, scheduler concurrency tests and process-worker ownership tests likewise
-reserve all eight tokens for their explicit thread pools and nested process
-topologies; these stress tests are not two-worker unit-test recipes.
-The dashboard, worktree and catalog UI-test modules also reserve all eight
-tokens for the five concurrent refresh collectors they exercise with offline
-fixtures. Other sequential dashboard modules retain their smaller reservation.
-
-The Doom RV32IM core test's existing C sub-build declares GCC and objcopy in
-its regression recipe. It retains their resolved paths/hashes and both commands'
-stdout, stderr and status in the fresh simulation output. Each command has a
-20-second bound; compiler/objcopy diagnostics fail rather than disappearing
-behind a successful return code. The original instruction/signature oracle and
-whole-target timeout remain unchanged.
-
-The Mario CPU entry prepares its original checked-in smoke assembly with
-`src/nand2mario/tools/cpu_regression.py` before invoking the unchanged `n2m_cpu`
-registry test. Software and simulator output directories must be fresh and
-separate. Preparation is included in measured time and must produce the complete
-32768-byte image; its hash is retained as an artifact. The software command has a
-30-second bound, the builder 120 seconds and the outer entry 155 seconds. This
-executes existing CPU simulation coverage, not gameplay or physical hardware.
-
-The Mario system entry prepares the checked-in memory-map smoke assembly with
-`src/nand2mario/tools/system_regression.py` (the same preparation code with the
-system program recipe) before invoking the unchanged `n2m_system` registry
-test through `N2M_SYSTEM_IMAGE`. The same fresh-directory, image-size, hash
-and timeout rules apply. This executes the first composed CPU/memory smoke,
-not gameplay or physical hardware. The Mario background entry
-(`registry:n2m_system_background:test`) uses the same preparation code with
-`--program system_background`, assembling the background frame program before
-the unchanged `n2m_system_background` registry test; it executes one captured
-background frame against the Python renderer, not gameplay. The Mario MBC1
-entry (`registry:n2m_system_mbc1:test`) uses `--program system_mbc1`: after
-the 30-second assembly it runs `src/nand2mario/tools/mbc1_image.py` (a
-recorded `expand` stage, 30-second bound) to grow the direct image into the
-complete 1,048,576-byte 64-bank cartridge image, which must exist with that
-exact size before the unchanged `n2m_system_mbc1` registry test receives it
-through `N2M_SYSTEM_IMAGE`; it executes banked cartridge code in
-simulation, not gameplay or physical hardware.
-
-The canonical Linux compiled ABI entry uses
-`src/nand2linux/tools/abi_regression.py` to invoke the existing owned checkpoint
-compiler in a fresh output directory, then validate the ELF, binary, symbols and
-ISA-derived signature with its existing independent image oracle. Preparation
-is a recorded stage (50-second compiler-helper bound plus 5-second symbol
-inspection); the unchanged registry simulation retains its 120-second bound.
-The outer entry allows 180 seconds and declares GCC, objcopy and nm as tools.
-Only the freshly checked binary and its SHA256 reach the simulation. Software
-and simulator directories must be distinct, fresh and unlinked. No target or
-physical execution is authorized.
-
-The same adapter's `--kind atomic` prepares the existing residual atomic
-encoding vectors as assembly, compiles RV32IMA with a bounded code-only linker
-layout at canonical SDRAM address `0x80000000` and checks ELF, symbols and every binary word against the existing
-independent instruction encodings. GCC, objcopy and nm each have a 15-second
-bound and retained diagnostics; any diagnostic failure stops before simulation.
-The original `n2l_atomic_encoding_vectors` oracle receives only that fresh binary
-and SHA256. Its 120-second builder and the 180-second outer limit are unchanged.
-
-The base Linux workbench host-C campaign compiles the unchanged service/file/fd
-tests with its strict compiler flags (`N2L_HOST_CC`, default `/usr/bin/cc`), runs its behavior and Python reference
-checks, and compares its 256 KiB fixture with independent hashlib output. Its
-existing 60-second campaign bound is inside a 75-second regression bound.
-This entry does not exercise the optional frozen wire/child codecs, RV32 binaries
-or physical transfers. Generated pins, commands, verdict and artifacts are retained.
-
-Each configured RTL diagram profile has one elaboration/render entry with fresh
-JSON and HTML artifacts. These entries measure documentation generation, not
-functional simulation or publication readiness: a one-profile model may be
-deliberately partial. The profile's frontend deadline is retained; the outer
-bound adds 90 seconds for version queries, source identity and rendering.
-The inventory test enforces one-to-one correspondence with the owning diagram
-configuration. Published freshness checks remain separate read-only gates.
-
-The Linux vendor-input verification entry checks every archive and source bundle
-against its owning manifest without staging, downloading or compiling. All
-manifest members and both software/platform configurations are declared inputs;
-an inventory test rejects drift between that closure and the vendor manifest.
-Missing input files produce SKIPPED/incomplete coverage, not a passing check.
-
-The current loader ROM simulations use `src/nand2linux/tools/loader_regression.py`
-to rebuild the owned loader in a fresh directory. Five serial tool commands have
-15-second bounds and retained diagnostics. The existing binary hash and instruction
-oracle, ROM hash, packing round trip and entry/BSS/stack symbols must agree before
-simulation. A generated registry adds only the two fresh runtime inputs; original
-sources, clocks, seeds, tests and simulator bounds remain unchanged. The adapter
-wait allows five seconds beyond the builder's unchanged action deadline so its
-two-second termination cleanup and result recording can complete without a
-competing parent timeout. This is cleanup grace, not additional simulation time. The outer
-entry adds 85 seconds for preparation and dispatch. `registry:n2l_loader_smoke:test`
-now declares this same preparation recipe and its source/header/map inputs in
-`cfg/regression.json`, following the explicit [current-ROM migration](../../src/nand2linux/platform/DV.md#cached-loader-input-migration).
-Run it from a fresh checkout/workdir with:
-
-```text
-python3 tools/build/regress.py run --entry registry:n2l_loader_smoke:test --jobs 1
-```
-
-The adapter checks both freshly written inputs again before invoking the builder:
-the binary must satisfy the existing instruction/hash oracle, and the ROM must be
-8448 bytes, match its admitted SHA256 and exactly pack that binary. Missing,
-non-regular or wrong inputs fail before any RTL compile or process launch. The
-builder then declares/copies those files into the private simulation cwd and
-records their hashes. A raw `build.py test n2l_loader_smoke` call does not prepare
-software; use the declared regression entry or the adapter with separate fresh
-`--output` and `--workdir` paths. Historical missing-input FAIL/UNQUALIFIED receipts
-remain unchanged; this recipe does not publish a new regression level or reuse an
-old image's performance measurement.
-
-Before dispatch, regression metadata captures the committed tree and revision,
-clean/dirty status, exact requested command/resource limits, Python version and
-launcher-installed package versions, platform, and hashes of the launcher Python,
-effective command executable, Verilator, make and C++ driver executables. Schema 2
-records both configured and effective argv, including output substitution; an
-alternate interpreter is not mislabeled as the launcher's Python environment.
-Its support/package closure remains pending until audited. A digest binds that snapshot. This is retained
-provenance, not yet a complete execution-profile qualification: driver support
-files, external images/SDKs, entry-owned build caches and actual compiler worker
-limits still require the entry's audit. Dirty snapshots never claim committed
-bytes were executed. The outer scheduler's elapsed time includes identity
-preparation; the per-run recording interval begins after this read-only snapshot.
-The adapter repeats the identity snapshot after the tool terminates and retains
-both digests, clean-state flags and equality in campaign evidence and the terminal
-recovery receipt. A failed post-run observation records instability, not a fabricated
-match. Receipt metadata also retains preparation-inclusive elapsed time; the
-SQLite recording interval remains distinct. Tool correctness is preserved when
-identity changes, but that run cannot establish a stable classification profile.
-This endpoint check does not detect a modification that is reverted during a run
-and does not replace the remaining support-file/input/resource qualification.
-
-## Cocotb public visibility and concurrency
-
-A cocotb target may specify positive integer `public_depth` to limit Verilator
-VPI visibility to that module depth. When absent, cocotb's existing global
-visibility is retained. The adapter passes `--no-public-flat-rw --public-depth N`
-after cocotb's defaults. This is useful for public-port DV of large pipelines;
-it does not disable assertions or warnings. Native targets reject the field.
-A cocotb target may also specify `parameters`, a non-empty object mapping
-top-level HDL parameter names to integers; the adapter passes each as a
-Verilator `-GNAME=VALUE` override, in name order. This lets one fixture serve
-a second configuration (for example the nand2linux 4 KiB cache geometry)
-without a wrapper that would change the observed hierarchy. Native targets
-reject the field. The pinned cocotb runner's compile concurrency is capped at two jobs.
-Regression configuration cannot declare fewer than two workers for a cocotb
-entry: its resource reservation must cover the adapter's fixed compile limit.
-
-## Regression compile-only contracts
-
-Registry `regression_action` defaults to `test`. Native targets whose owning
-DV contract is compilation only may explicitly set it to `compile`; cocotb
-targets reject that value. Regression discovery emits exactly one corresponding
-`:compile` entry with a compile stage and never executes its simulator binary.
-This metadata changes neither explicit builder CLI actions nor the meaning of
-other native fixtures. Compilation is not behavioral or Quartus evidence.
-The action participates in the entry configuration identity; omission preserves
-existing test-recipe identities.
-
-## Cocotb default HDL timescale
-
-A cocotb target may declare `"timescale": "1ns/1ps"`. The string is exactly
-`unit/precision`, each composed of magnitude `1`, `10`, or `100` and one of
-`s`, `ms`, `us`, `ns`, `ps`, `fs`; whitespace and other syntax are rejected.
-Precision must be no coarser than the unit. Explicit null and non-string values
-are invalid, and native targets reject this field.
-
-The plan carries `--timescale` to the existing cocotb adapter, which passes the
-validated pair to the pinned runner. This sets Verilator's default timescale,
-not `--timescale-override`: explicit HDL declarations retain their meaning.
-It does not change `clock_hz`, assertions, warning handling, or run deadlines.
-When omitted, the adapter does not pass a timescale argument and existing
-behavior is unchanged. PS/2 receiver and Linux peripheral verification need
-this contract to retain 1 ns stimulus offsets with a 40 ns clock; their registry
-declarations remain owned by the PS/2 integration issue.
-
-### n2l qualified performance reuse and consolidated witnesses
-
-The [performance HAS](../../src/nand2linux/perf/HAS.md#qualified-evidence-reuse)
-owns the new run/build receipt checks. This is an n2l performance-tool admission
-rule, not a generic cache or a regression-level timing qualification. New
-combined regression recipes discard old measurements and need fresh admission.
-The [platform DV plan](../../src/nand2linux/platform/DV.md#physically-timed-board-clock-capture-boundary)
-owns the single SDRAM phase keeper; the TQ forwarding keeper also preserves the
-old 80-cycle-fill/eight-tick response witnesses. These reduce six independent
-build/test invocations to two while retaining their scenarios. Full shell boot
-remains explicitly selectable and outside routine level0/1. Unchanged tiers
-and all performed setup/build/provenance costs are reported honestly; this
-change does not qualify the original #392 120/600/900-second WSL goals.
+| Test | Coverage |
+| --- | --- |
+| [`test_build.py`](../../../tools/build/tests/test_build.py) | Registry composition, duplicate and invalid project registries, source/module resolution and real compile plans for every target (the layout check loads the composed registry once, exercises each planner and renderer, each Python module once), category ownership, documentation links and policy symlinks, schema validation, deterministic plans, seed and wave selection, dependency and tool guidance, nested-symlink rejection (bytecode-cache and waveform probes), child status, missing or stale artifacts. Target membership belongs to project contracts; shared fixtures do not inherit runnable tests (the physical integration and native refusal suites collect only their own scenarios). |
+| [`test_runtime_inputs.py`](../../../tools/build/tests/test_runtime_inputs.py) | Default targets unchanged, native rejection, missing/escaping/symlinked/duplicate/colliding/reserved inputs, read-only plan, exact staged bytes and hashes, aliased-source refusal, late source change without partial staging, nested output symlinks. |
+| [`test_rom_image.py`](../../../tools/build/tests/test_rom_image.py) | ROM image rule. |
+| `test_inventory.py`, `test_regression.py`, `test_run_history.py` | Above. |
+| Fixtures | The native and public-port cocotb fixtures compile and run through the public entry with all output under `workdir/`, once cold and once warm; `cocotb_fixture_fail` returns nonzero with seed, cycle, expected and observed context. Evidence records Python, cocotb and Verilator versions, seed, command, result and elapsed time. |

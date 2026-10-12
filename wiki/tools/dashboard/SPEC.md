@@ -1,10 +1,42 @@
-# Repository observatory specification
+# Repository observatory (dashboard)
+
+A keyboard-driven dark Textual dashboard for the owner and firstmate to
+understand repository structure, delivery progress, observed agent activity,
+tests and gates and historical hardware reports, without changing GitHub or
+git. It stores no credentials, fetches no refs, mutates no issues or PRs,
+operates no agents, reads no account-wide usage APIs and sends no transcripts
+anywhere. Metrics describe observable records within explicit bounds, never
+complete activity, productivity, employee time or spend; no speculative
+issue-to-PR matching. Browsing and refreshing never execute anything; Tests &
+Gates adds explicit previewed run controls and the [build tool](../build/SPEC.md)
+owns execution. Implementation: [tools/dashboard](../../../tools/dashboard/dashboard.py).
+
+<!-- wiki-budget: one owner for eight dashboard views, their data definitions, bounds, run control and HW browser contracts -->
+
+## Outcomes
+
+1. Metric cards, history charts, a duration histogram, issue and PR tables and
+   file types in 7, 30 or 90-day UTC windows, with sample counts, units,
+   limits, unavailable values and retained stale data explicit.
+2. Filter issues and PRs by text, state, creation window and (issues) label;
+   inspect labels, description and lifecycle timestamps.
+3. Explore a committed tree with bounded highlighted previews.
+4. Inspect local Codex and Claude session/token observations, separating
+   installed skills from invocation/read evidence and mentions.
+5. Inspect main and linked worktrees: branch/HEAD, dirty counts, divergence,
+   lock/prune state, bounded status details.
+6. Find and compare tests and gates by project, kind, subject, medium and
+   stage, with purpose, prerequisites, cheaper alternatives and lost coverage,
+   measured history versus timeout or unknown cost; retain sanitized imported
+   history including failures; launch explicit previewed campaigns.
+7. Inspect historical Quartus runs across projects and worktrees (HW).
+8. Work offline with deterministic synthetic data and survive unavailable
+   authentication, network, repository or session metadata.
 
 ## Setup and launch
 
-Requires Python 3.11+, git, an authenticated `gh` for the selected GitHub host,
-and Textual 0.89.1 pinned in [requirements.txt](../../../tools/dashboard/requirements.txt).
-Run from the active repository worktree:
+Python 3.11+, git, an authenticated `gh` for the GitHub host, Textual 0.89.1
+pinned in [requirements.txt](../../../tools/dashboard/requirements.txt):
 
 ```sh
 python3 -m venv workdir/dashboard/venv
@@ -12,504 +44,227 @@ workdir/dashboard/venv/bin/pip install -r tools/dashboard/requirements.txt
 ./tools/dashboard/dashboard.py
 ```
 
-The repository-local entrypoints `bin/dashbord` and `bin/dashboard` open the
-same dashboard without flags; the [launcher contract](../launchers/SPEC.md)
-owns their discovery and cancellation behavior, and the explicit arguments
-below are unchanged.
+`bin/dashbord` and `bin/dashboard` open it without flags
+([launchers](../launchers/SPEC.md)). The checkout comes from the script
+location; its `origin` gives the HTTPS repository (HTTPS, `ssh://` with port,
+and `git@host:owner/repo.git`; path exactly `OWNER/REPO`, trailing `.git`
+removed; SSH ports are not web ports). Other remotes need `--project
+https://host/owner/repo`; invalid origins give an actionable error without
+contents or credentials; discovery is read-only git with a 5 s bound, no fetch.
+Without Textual it re-executes once through `workdir/dashboard/venv/bin/python`
+of this checkout, then the main checkout, preserving arguments; it installs
+nothing; `--help` needs neither Textual nor an origin; a broken dependency in
+the selected environment reports its import failure.
 
-The executable launch command requires no flags. The default checkout is found
-from the script location, not the caller's working directory. The selected
-checkout's `origin` determines the HTTPS GitHub repository; HTTPS, `ssh://` (including
-an SSH transport port), and `git@host:owner/repo.git` forms are supported.
-The path must be exactly `OWNER/REPO`; a terminal `.git` is removed. SSH ports are not
-web ports; unusual web endpoints, unsupported/local remotes or absent origins
-require explicit `--project https://host/owner/repo`. Invalid origins produce
-an actionable error without displaying remote contents or credentials. Discovery
-uses read-only Git with a five-second command bound, never a fetch.
+| Option | Contract |
+| --- | --- |
+| `--demo` | Deterministic synthetic data; no origin, authentication or local collection; cannot launch or extract. |
+| `--root PATH` | Checkout and local telemetry/worktree scope; omitted `--project` uses its origin. |
+| `--project URL` | Bypasses origin discovery. |
+| `--ref` | Default `origin/main`; no implicit fetch; the resolved SHA is shown; never silently the author branch; missing refs make committed metrics unavailable and worktree base comparisons N/A. |
+| `--days {7,30,90}` | Default 7; `w` cycles. |
+| `--pages 1..10`, `--links 1..100` | Defaults 3 and 50. |
+| `--refresh SECONDS` | Default 300; 0 disables automatic refresh; else ≥ 30. |
 
-If the current Python lacks Textual, the launcher tries the existing
-`workdir/dashboard/venv/bin/python` in its checkout, then the main checkout for a
-linked worktree. It re-executes at most once, preserving arguments; absent/broken
-environments fail with setup instructions. It never installs or downloads packages.
-`--help` does not require Textual or a valid origin. An already selected environment
-with a broken dependency reports its import failure rather than retrying.
+## Presentation
 
-Use `--demo` for deterministic synthetic data without origin discovery,
-authentication or local session collection. `--root PATH` overrides the checkout
-and local telemetry/worktree scope; omitted `--project` then uses that checkout's
-origin. Explicit `--project` bypasses origin discovery. `--ref origin/main` is the default. No implicit fetch occurs: the displayed
-resolved SHA is the local observation. Never substitute the author branch for
-main silently. Missing refs make committed metrics unavailable and worktree base comparisons N/A;
-local worktree status remains independently available.
+Navy surfaces, cyan metrics, violet borders, green delivery accents;
+`NO_COLOR` respected. Keys: `1` Overview, `2` Issues, `3` PRs, `4` Repository,
+`5` Agents, `6` Worktrees, `7` Tests & Gates, `8` HW, `w` window, `r` refresh
+active tab, `R` refresh all, `/` filter, `q` quit; arrows navigate, Enter opens
+a record, Escape closes; Tab leaves inputs; mouse and Tab work on tabs and
+controls; the tab bar scrolls. Below 95 columns cards use two columns and
+charts stack; overview and details scroll; tables scroll horizontally. Cards
+read "Loading…" until a source returns; "unavailable" only after an error. An
+open detail keeps its original snapshot through refreshes (issues, PRs, files,
+sessions, worktrees, gates).
 
-`--days {7,30,90}` defaults to 7; `w` cycles 7, 30, 90 from the current value. `--pages 1..10` defaults to 3;
-`--links 1..100` defaults to 50. `--refresh SECONDS` defaults to 300; zero disables
-automatic refresh and nonzero intervals must be at least 30 seconds.
+**Overview.** Six cards: observed issue/PR states, linked delivery median,
+reachable commits, regular files, text LOC. Charts label ranges, units and
+sample counts (integer counts with thousands separators; only delivery hours
+have one decimal). The window line names the bounds and one of eight bucket
+spans (21 h for 7 days, 3.75 d for 30, 11.25 d for 90), repeated in bucketed
+units; when the earliest root commit is inside the window it says when history
+begins and charts note samples before it.
 
-## Interaction and presentation
+**Issues and PRs.** Case-insensitive number/title/state text (leading `#`
+ignored; issue text also matches labels), a state selector, and all dates or
+creation within the window; selectors share one row under the filter. Issue
+states open and closed (default Open); PR states open, merged (non-null
+`merged_at`) and closed (without merge), default All, drafts open and marked.
+The Issues tab adds a Labels column and a label selector ("All labels" plus
+every observed label, sorted, from collected records; no extra request; a
+selection survives refresh while observed). Details show labels, descriptions
+and created/updated/closed/merged timestamps (observations, not a state
+timeline; reopening is not reconstructed).
 
-Navy surfaces, cyan metrics, violet borders and green delivery accents distinguish
-views. The terminal's `NO_COLOR` preference remains respected. Six metric cards
-show observed issue/PR states, linked delivery median, reachable commits, regular
-files and text LOC. Charts label ranges, units and sample counts; count ranges
-are integers with thousands separators and only delivery hours carry one
-decimal. The window line names the window bounds and the span of one of the
-eight chart buckets (21 h for 7 days, 3.75 d for 30, 11.25 d for 90); bucketed
-chart units repeat that span. When the earliest reachable root commit lies
-inside the window, the window line states when committed history begins and
-each snapshot chart notes how many samples precede it. The footer
-shows navigation: `1` overview, `2` issues, `3` PRs, `4` repository, `5` agents,
-`6` worktrees, `7` Tests & Gates, `8` HW, `w` cycles windows, `r` refreshes the active tab,
-`R` (Shift+R) refreshes all tabs, `/` focuses the table filter, `q` quits.
-Tab titles are Overview, Issues, PRs, Repository, Agents, Worktrees, Gates and HW; the tab bar scrolls when necessary. Issue and PR selectors share one row under
-the filter input so the tables keep their height. Until a source has returned
-or failed, its cards read "Loading…"; "unavailable" appears only after an error.
-Text inputs consume ordinary typing; Tab leaves an input to navigate globally.
-Arrow keys navigate tables/tree, Enter opens a selected record, Escape closes
-its detail screen. Mouse and Tab navigation work on tab labels and controls.
-Below 95 columns cards use two columns and charts stack vertically; overview
-and details scroll. Tables scroll horizontally when content exceeds the viewport.
+**Repository.** File-type counts and bars plus the directory tree of the
+selected commit; previews read the stored blob (never a working file),
+syntax-highlighted, at most 2,000 lines with labelled truncation; blobs over
+128 KiB, NUL-containing or non-UTF-8 get an explanation; symlinks and
+submodules excluded.
 
-Issue/PR filtering combines case-insensitive number/title/state text (a leading
-`#` is ignored), a state selector, and either all dates or creation within the
-selected window. Issue states are open and closed; PR states are open, merged
-and closed, where merged means a non-null `merged_at` and closed means closed
-without merging. Draft PRs remain open and are marked draft in details. The Issues tab
-defaults to Open and adds a label selector and a Labels column; the PR tab
-defaults to All states. Label options are "All labels" plus every label
-observed on the fetched issues, sorted, from the GitHub issue records already
-collected; no extra request is made and labels are never edited. Issue text
-filtering also matches label names. A selected label survives a refresh that
-still observes it and otherwise falls back to All labels. Detail views show
-labels, available descriptions and created/updated/closed/merged timestamps. These are
-lifecycle timestamp observations, not a complete state-event timeline: reopening
-cannot be reconstructed reliably from current closed timestamps.
+## GitHub metrics
 
-Repository view provides file-type counts and relative bars plus a directory tree
-from the selected commit. Preview resolves the stored blob OID, never a working
-file. Text is syntax-highlighted; blobs over 128 KiB, NUL-containing content and
-non-UTF-8 blobs receive an explicit unavailable explanation. At most 2,000 lines
-are displayed, with truncation labeled. Symlinks and submodules are excluded.
+`gh api --hostname HOST` with existing authentication; URL HTTPS
+`https://HOST/OWNER/REPO` without credentials, query or fragment. Read-only
+REST `GET` `repos/OWNER/REPO/issues` and `repos/OWNER/REPO/pulls`
+(`state=all&sort=updated&direction=desc`, 100 rows per page, `--pages` pages; a
+final full page marks partial coverage; PR rows in the issues list are dropped
+but count toward its bound), plus one GraphQL query per checked merged PR
+reading `pullRequest.closingIssuesReferences` (the first `--links` merged PRs;
+≤ 100 references, more marks partial). Records normalize to `number`, `id`
+(node ID), `repo`, `title`, `state`, `draft`, `created_at`, `updated_at`,
+`closed_at`, `merged_at`, `url`, `body`, label-name `labels`; issues and PRs
+share one `#N` space per `OWNER/REPO`; merged is derived. No CI checks, Actions
+runs or reviews.
 
-## GitHub metric definitions and coverage
-
-`gh api --hostname HOST` uses existing CLI authentication; the URL must be HTTPS
-`https://HOST/OWNER/REPO` without embedded credentials or query/fragment.
-Collection makes read-only REST `GET` calls to `repos/OWNER/REPO/issues` and
-`repos/OWNER/REPO/pulls`, plus one GraphQL query per checked merged PR reading
-`pullRequest.closingIssuesReferences`. List calls use `state=all` and
-newest-updated ordering (`sort=updated&direction=desc`). Pagination is explicit
-with 100 rows per page; reaching the final full page conservatively marks partial
-coverage. The REST issues list also returns pull requests; those rows are
-discarded from Issues but still count toward the issue list's page bound. Closing
-relationships are checked for the first `--links` merged PRs in that order. Both
-lists obey `--pages`; each closing query reads at most 100 references and marks
-partial coverage when GitHub reports more.
-
-Collectors normalize GitHub records to `number`, `id` (GraphQL node ID),
-`repo`, `title`, `state`, `draft`, `created_at`, `updated_at`, `closed_at`,
-`merged_at`, `url`, `body` and label-name `labels`. Issues and PRs share one
-`#N` number space per repository; the repository is identified by its
-`OWNER/REPO` name. GitHub reports merged PRs as closed with `merged_at` set, so
-the dashboard derives the merged state. An explicit closing relationship is a
-`closingIssuesReferences` entry: an issue GitHub closes when the PR merges, from
-closing keywords or manual linking. The dashboard does not collect CI checks,
-Actions runs or PR reviews; delivery metrics need only issue, PR and closing data.
-
-State counts describe fetched records, never estimated project totals. Issue
-created and PR merged charts count observed timestamps in eight equal-duration
-buckets within the inclusive UTC window. Closed/reopened backlog is not inferred.
-
-A delivery sample is `PR.merged_at - issue.created_at`, in hours, from an explicit
-GitHub closing relationship. Only merged PRs with valid timezone-aware timestamps
-and nonnegative durations qualify. Each global issue node ID contributes its earliest
-valid observed linked merge, including cross-repository issues. Multiple-PR handling
-is therefore deterministic but partial link coverage may miss the true earliest
-merge. The overview median and histogram include samples whose merge is within
-the window and show sample size. Empty timing is N/A. The delivery sparkline is
-chronological observed issue samples, not uniformly spaced time; missing samples
-are never filled with zero. Histogram bins are <6h, 6–24h, 1–3d, 3–7d and ≥7d.
+State counts describe fetched records. Created and merged charts count
+timestamps in eight equal buckets in the inclusive UTC window; closed/reopened
+backlog is not inferred. A delivery sample is `PR.merged_at -
+issue.created_at` in hours from an explicit closing relationship (merged PRs
+with valid timezone-aware timestamps, nonnegative); each issue node ID keeps
+its earliest observed linked merge (cross-repository included; partial link
+coverage may miss the true earliest). Median and histogram use samples merged
+in the window, with sample size; empty is N/A; the sparkline is chronological
+samples, never zero-filled. Bins: <6h, 6–24h, 1–3d, 3–7d, ≥7d.
 
 ## Committed git metrics
 
-Current commits count all commits reachable from the resolved ref. Files count
-regular git blobs, including binaries and excluding symlinks/submodules. Each
-path counts even if several paths share one blob. File type is the lowercase
-last suffix, or `(no extension)`. Physical text lines use Python `splitlines()`
-on strict UTF-8 content without NULs, including blanks/comments. Empty files
-have zero lines; a final unterminated line counts. Binary/non-UTF-8 files count
-as files but contribute no text LOC. Git LFS pointers are committed text, not
-downloaded payloads. Working modifications never affect these metrics.
-
-Eight evenly spaced UTC snapshot boundaries span the selected window. At each,
-`git rev-list --first-parent --before` selects the available first-parent commit;
-tree files/LOC and all commits reachable from that selected commit form the
-sample. Before the first commit of a full history the repository is empty.
-The collector also reports the earliest root-commit committer time as the start
-of committed history for full clones; the demo uses a synthetic start before
-its window. A shallow clone reports no history start, because its parentless
-commits are graft boundaries, so the Overview shows only the SHALLOW note and
-never a history-begins line or pre-history snapshot count.
-Commit timestamps may not reflect wall-clock publication order. Shallow histories
-are explicitly labeled incomplete; pre-available-history samples are unknown
-and omitted from charts rather than plotted as empty repositories. Each snapshot reads at most 64 MiB of unique
-blob content; crossing that limit makes the git source unavailable or stale.
+Commits: all reachable from the resolved ref. Files: regular blobs (binaries
+included; symlinks and submodules excluded; each path counted). Type: lowercase
+last suffix or `(no extension)`. LOC: Python `splitlines()` of strict UTF-8
+without NUL (blanks and comments included; empty 0; final unterminated line
+counts); binary or non-UTF-8 files add no LOC; LFS pointers are text. Working
+changes never count. Eight UTC snapshot boundaries span the window; at each
+`git rev-list --first-parent --before` picks the commit whose tree and
+reachable commits form the sample; before the first commit of a full history
+the repository is empty. Full clones report the earliest root-commit time as
+the history start (the demo uses a synthetic one); shallow clones are labelled
+incomplete (no history-begins line), with pre-history samples unknown and
+omitted. Each snapshot reads ≤ 64 MiB of unique blobs, else the source is
+unavailable or stale.
 
 ## Local worktrees
 
-The [collector](../../../tools/dashboard/worktrees.py) exposes
-`collect_worktrees(root, ref="origin/main") -> dict`. It discovers the main and
-linked checkouts using `git worktree list --porcelain -z`, including when launched
-inside a linked checkout. Each existing path must resolve to that exact checkout
-root and the selected repository's common Git directory before status is read.
-Reused directories, missing Git metadata and inaccessible paths are unknown,
-never inferred clean. Registered missing paths remain visible. Bare entries have
-no working-file status. NUL-delimited worktree and status records preserve spaces,
-newlines and rename source/destination boundaries; invalid UTF-8 in displayed
-metadata is replaced. Paths passed to Git retain filesystem byte identity.
+[Collector](../../../tools/dashboard/worktrees.py)
+`collect_worktrees(root, ref="origin/main") -> dict` uses `git worktree list
+--porcelain -z` (also from a linked checkout). Each existing path must resolve
+to that exact root and the common Git directory before status is read; reused
+directories, missing metadata and inaccessible paths are unknown, never clean;
+missing registered paths stay visible; bare entries have no status;
+NUL-delimited parsing keeps spaces, newlines and rename boundaries; invalid
+UTF-8 is replaced for display; paths passed to git keep byte identity.
 
-`6` opens Worktrees and focuses its table; `/` focuses case-insensitive search
-across branch, location, path, status and flags, as its hint text says. Branch, status, counts and
-location lead the horizontally scrollable table at both 120×40 and 80×24. The
-location is the registered path relative to the main checkout (`.` for the main
-checkout itself; an absolute path when outside it). A detached checkout shows
-`detached @` and its 12-hex HEAD. A checkout registered strictly inside another
-registered worktree's path, such as a review snapshot under an issue worktree's
-`workdir/`, carries the `nested` flag. A dot marks the selected `--root`
-checkout. Enter shows full path, location, observed HEAD, upstream, comparisons,
-lock/prune reasons, individual collection failures and bounded changed-path metadata;
-Escape closes details. An open detail retains its original snapshot while timer
-refreshes and source completions update the underlying dashboard; this also
-applies to issue/PR, file and session details. Filter text and the selected path survive refresh when
-still present. Empty, unavailable and retained stale results have explicit labels
-and snapshot timestamps. This view is independent of the 7/30/90-day window.
+| Item | Contract |
+| --- | --- |
+| View | `6` focuses the table; `/` searches branch, location, path, status and flags. Branch, status, counts, location lead the table (scrollable at 120×40 and 80×24). Location relative to the main checkout (`.` itself; absolute outside). Detached shows `detached @` and 12-hex HEAD. A checkout strictly inside another worktree (for example a review snapshot under `workdir/`) is `nested`; a dot marks `--root`. Enter shows path, location, HEAD, upstream, comparisons, lock/prune reasons, failures and bounded changed paths. Filter and selection survive refresh; independent of the window. |
+| Counts | Path entries, not lines: staged and unstaged are porcelain v1 index and worktree columns (a path in both counts twice); untracked individually (ignored excluded); conflicts only as conflicts; a rename is one entry; submodules per porcelain. Conflicted beats dirty; clean needs a complete successful status with all counts zero; failure or overflow makes all counts N/A. Detached and unborn explicit; locked and prunable independent, reasons from git. |
+| Divergence | Ahead/behind against `--ref` and a configured upstream, both resolved to commits, local objects only; missing upstream is N/A; an unavailable target, missing base or failure is N/A with reason and partial coverage; unborn has none; no fetch (remote refs may be old). |
+| Bounds | Independent background source; optional index locks, fsmonitor and untracked cache disabled; no network, mutation, diff or content loading (git may read files for status); stderr discarded. 30 s source budget, 5 s per worktree, 2 s and 1 MiB stdout per command (over-budget killed and reaped; overflow fails that observation; discovery overflow fails the source keeping the prior snapshot stale); ≤ 128 entries inspected, ≤ 100 changed paths retained per row (shown/total labelled, counts complete); per-worktree failures isolated; budget exhaustion leaves the rest unknown. Non-atomic snapshot. |
 
-Status counts are path entries, not changed lines. Staged and unstaged count the
-index and working-tree columns of Git porcelain v1 respectively; a path changed
-in both contributes to both. Untracked files count individually, excluding
-ignored files. Conflicted entries count only as conflicts, not staged/unstaged.
-A rename is one entry; details show its old and new paths. Submodule changes use
-Git's porcelain status semantics. Conflicted takes precedence over dirty; clean
-requires a successful complete status command with every count zero. Failure or
-output overflow leaves all status counts N/A rather than showing partial totals.
-Detached and unborn HEADs are explicit. Locked and prunable flags are independent
-of cleanliness; Git supplies their reasons.
+## Tests and gates
 
-Ahead/behind are commit counts unique to HEAD/the comparison commit, using local
-objects only, against both `--ref` and a configured upstream. Both references are
-resolved to commit IDs before counting. Missing upstream is ordinary N/A; a
-configured but unavailable target, missing base or command failure is N/A with a
-reason and partial coverage. Unborn HEAD has no comparison. No fetch occurs and
-remote-tracking refs may be old. Collection is a non-atomic snapshot: concurrent
-edits, commits or worktree operations can change observations between commands.
+The `7` catalog is passive: command text is never executed by display.
 
-Worktrees are a separate background source, independent of GitHub, committed
-metrics and session telemetry. Read-only commands disable optional index locks,
-fsmonitor and untracked-cache use; collection performs no network operation,
-mutation, diff/content preview or changed-file content loading by the dashboard.
-Git itself may inspect working files to compute status. Raw stderr is discarded.
-The collector enforces a 30-second source budget, 5 seconds per worktree, 2 seconds
-per subprocess and 1 MiB stdout per command. An over-budget subprocess is killed
-and reaped; output overflow fails that observation. Discovery overflow fails the
-source, retaining any prior snapshot as stale. At most 128 registered entries are
-inspected and 100 changed-path entries per row retained for details. Worktree
-truncation labels partial coverage; detail truncation labels shown/total while
-preserving complete counts from the bounded status output. Per-worktree failures
-leave other rows available; budget exhaustion leaves remaining rows unknown.
+**Sources.** The background [collector](../../../tools/dashboard/catalog.py)
+reads the checkout's working files (not `--ref`):
 
-[Temporary repository and headless tests](../../../tools/dashboard/test_worktrees.py)
-cover discovery, location and nesting (main, linked outside the checkout, nested
-snapshot, spaces), detached labels, rename/space parsing, status categories, conflict counting,
-divergence, detached/unborn HEAD, missing upstream/base, lock/prune/missing and
-replaced worktrees, unchanged index metadata, subprocess timeout/output limits,
-status failure, detail truncation, keyboard/filter/detail/resize behavior,
-selection retention and independent unavailable/stale/empty states. Synthetic
-demo worktrees never run Git or consult local paths.
+| Source | Contract |
+| --- | --- |
+| `cfg/targets.json` and ≤ 32 explicit non-recursive `project_registries` | Native/cocotb test and compile entries; registry descriptions, sources, modules and timeouts authoritative; expected-failure targets labelled; a command is not a PASS promise or authorization. ≤ 2,000 targets per registry. |
+| Static `test_*.py` under `tools/` and `src/*/tools/` | Suite candidates with docstring purpose and a suggested discovery command; never imported; fixtures, hidden directories, workdir, symlinks and pycache excluded; ad-hoc scripts, project DV suites, pytest discovery and individual cases not claimed. ≤ 32 project directories, 512 visited directories, 2,048 entries each, 8 MiB parsed content. |
+| [Gate guidance](../../../cfg/dashboard-gates.json) | ≤ 128 curated family exemplars (lint, integration/full Linux boot, software/image build, Quartus elaboration/map/fit/timing, physical boot/TUI) linking owners, prerequisites and cheaper checks with lost coverage; deliberately partial. |
+| [Observations](../../../cfg/dashboard-observations.json) | Imported history, below. |
+| Local run records | `workdir/dashboard/runs/*.json` and the build tool's SQLite history, below. |
 
-## Tests and quality gates
+Inputs are regular UTF-8 files ≤ 1 MiB (symlinks, special files and escaping
+paths refused); missing or malformed inputs label partial coverage without
+hiding other sources; no workdir evidence scans; a bounded read-only git
+command finds the shared database; snapshots are non-atomic. The shared
+membership pass also discovers direct unittest DV oracle modules (not imported;
+512 directories, 2,048 entries each, 1 MiB per source, 8 MiB total; exceeding a
+budget marks membership unavailable).
 
-Regression columns show owning area, configured exclusive level, budget status
-and debt issues/owner using the runner's validated catalog. Search includes these
-fields; area, level, owner and budget status support ascending/descending sorts.
-Dedicated project/area and regression-level selectors intersect with search,
-stage, medium and result filters. All seven areas and five exclusive levels are
-selectable even when empty. Pending measurements, physical authorization and
-aliases are separate choices, not invented level assignments. These selections
-survive snapshot refresh; changing a filter does not execute any command.
-The selected area/level displays explicit plan and run commands; selecting all
-levels uses `all-tests`. Search, stage, medium and result filters affect only
-the table, not that regression command's membership. Pending/physical/alias
-views instead display the inventory command and state that they are not runnable
-levels. Command text remains display-only; the explicit Run controls below open
-a separate launch preview. Preview validation can reject an incomplete
-all-tests selection rather than claiming full coverage.
-The command strip occupies one row to preserve the table on 80×24 terminals;
-hovering it exposes both complete commands and their selection scope.
-Pending measurements are not levels. A compatibility alias explicitly says
-`alias (not scheduled)` rather than claiming additional execution coverage.
-Physical gates stay separately authorized. Per-entry elapsed time cannot prove
-a whole-level budget. The local recorder supplies completed campaign cost only
-when a campaign selected exactly one area/level and its membership digest matches
-the entire current configured group. The column reports correctness separately
-from `within budget` or `OVER BUDGET`; an overrun can still PASS. Incomplete or
-failed campaigns do not establish a passing budget. Mixed-group, subset or changed
-membership records leave `whole-level evidence pending`. These are historical
-observations, not a claim of current source/tool performance; details retain the
-measured revision. The read is bounded to 1,000 campaigns in the last 90 days.
-The shared membership pass also discovers direct unittest DV oracle modules,
-without importing them or duplicating cocotb test targets. It has its own
-512-directory, 2,048-entries-per-directory, 1 MiB-per-source and 8 MiB-total
-Python-source bounds; exceeding a membership budget marks membership unavailable,
-not silently complete. The ordinary catalog remains available independently.
-When regression metadata is unavailable, source-owned project and tool rows
-retain their independently known areas for passive browsing. Shared registry
-ownership that needs validated target metadata remains unassigned. No regression
-level, budget or runnable recipe is inferred from this fallback. The tab reports
-DEGRADED, disables regression run previews, and shows a visible warning with the
-validation reason (also retained in its tooltip) above the table, including on
-compact terminals. A successful refresh restores validated membership and run
-previews without resetting the user's filters. Empty selections explicitly say
-that no gates match and suggest changing filters or clearing search.
-Gates uses compact spacing and collapses the secondary filters below 32 terminal
-rows as well as on narrow terminals. The Filters button exposes those controls;
-a wide but short pane must retain visible data, not just the table header and
-scrollbar. Resizing to a wide, tall pane restores the default expanded filters.
+**Table.** Columns: Name (capped, ellipsis), Latest (HH:MM:SS), Result, Command
+(exact display-only command or "not standalone", long commands keep their end
+behind a leading ellipsis), Stage, Medium, Kind, Project, History, Local,
+Profile (latest target/tool profile); the first four fit 120 columns; details
+hold full values. Regression columns: owning area, configured exclusive level,
+budget status, debt issues/owner from the runner's validated catalog
+(searchable; area, level, owner, budget sortable). Search combines terms across
+name, project, kind, purpose, occasion and subject tags (software, hardware,
+FPGA). Selectors: project/area and level (all seven areas and five levels even
+when empty; pending measurements, physical authorization and aliases are
+separate choices, never invented levels), stage (default "No compile", which
+hides compile rows and says how many; "All stages" and "compile" selectable),
+medium (host, simulator, FPGA; Quartus compilation is host), result, sort
+(name, project, kind, duration, purpose, latest result, debt issue, median,
+range; header clicks for Name, Latest, Kind, Project; missing values last both
+ways; `N/A` is not zero). Selections survive refresh; changing a filter runs
+nothing. Below 32 rows or on narrow terminals secondary filters collapse
+behind Filters (a wide short pane keeps data visible; wide tall restores);
+controls work at 120×40 and 80×24; the command strip is one row with both full
+commands on hover. Enter or click opens scrollable details.
 
-The `7` Tests & Gates catalog is passive. Displaying command text never executes
-it; automated execution uses the explicit preview/Start workflow described below.
-Search combines whitespace-separated terms across name, project,
-kind, purpose, run occasion and overlapping subject tags (software, hardware,
-FPGA). Separate selectors filter stage and execution medium (host, simulator,
-FPGA); FPGA tool compilation is host execution, not a physical FPGA run. The
-stage selector opens on "No compile" (one line in the 80-column control, where
-a longer label wrapped or truncated into "All stages"), which hides every
-compile-stage row: the registry compile rows that mirror every test target and
-the curated compile-stage guidance rows; the table title then states how
-many compile stages the default view hides under the current search, medium
-and result filters. "All stages" and "compile" remain selectable and compile
-rows keep their identities, commands and details.
-Table columns are Name (capped width, clipped with an ellipsis), Latest (the
-latest observed duration as HH:MM:SS), Result, Command (the exact display-only
-command that triggers the gate, or "not standalone"; a long command keeps its
-end, the action and target, behind a leading ellipsis), Stage, Medium,
-Kind, Project, History, Local and Profile (latest observed target/tool profile,
-capped); the first four fit 120 columns and details always hold the full name,
-command and profile. Clicking the Name, Latest, Kind or Project header sorts.
-Name/project/kind/historical-duration sorting is available in the keyboard/Tab
-selector and by clicking column headers. Ascending and descending numeric
-duration sorts both put missing values last. `N/A` is not zero. Enter or a row
-click opens scrollable details; Escape closes. Controls and the horizontally
-scrollable table remain usable at 120×40 and 80×24. Selection/filter/sort survive
-refresh if the selected row remains. Modal details retain their original snapshot.
+**Regression commands.** The selected area/level shows explicit plan and run
+commands (all levels: `all-tests`); search, stage, medium and result filters
+affect only the table. Pending, physical and alias views show the inventory
+command and say they are not runnable; an alias says `alias (not scheduled)`.
+Per-entry time cannot prove a whole-level budget: the local recorder supplies
+campaign cost only when a campaign selected exactly one area/level and its
+membership digest matches the current group; correctness and `within budget`
+/ `OVER BUDGET` are reported separately (an overrun can PASS); incomplete,
+failed, mixed, subset or changed-membership records leave `whole-level evidence
+pending`; read bound 1,000 campaigns in 90 days. Without regression metadata,
+source-owned rows keep known areas for browsing, shared registry ownership
+stays unassigned, nothing is inferred, the tab shows DEGRADED with the
+validation reason (also a tooltip) and run previews are disabled until a
+successful refresh restores them (filters kept). Empty selections say no gates
+match.
 
-The independent background [collector](../../../tools/dashboard/catalog.py)
-reads the selected checkout's working files, not `--ref` committed metrics:
+**Durations** use `HH:MM:SS` everywhere (hours never wrap; round half up: 0.1 s
+→ 00:00:00, 0.5 → 00:00:01, 90061 → 25:01:01); details keep exact seconds;
+stored values, sorting and statistics keep the original numbers; unknown is
+N/A.
 
-- `cfg/targets.json` and at most 32 explicit, non-recursive `project_registries`
-  contribute native/cocotb test and compile entries. Registry descriptions,
-  sources, test modules and timeout values remain authoritative. Expected-failure
-  targets remain labeled by their owning descriptions; a displayed command is
-  not a promise of PASS or a launch authorization.
-- Static `test_*.py` modules below `tools/` and `src/*/tools/` contribute Python
-  suite candidates with module docstring purpose and a suggested unittest
-  discovery command. The collector never imports these modules. Fixtures,
-  hidden directories, workdir, symlinks and pycache are excluded. Ad-hoc scripts,
-  project DV Python suites, pytest-specific discovery and every individual test
-  case are not claimed. Suggested commands still require owning dependencies.
-- [Gate guidance](../../../cfg/dashboard-gates.json) supplies source-owned family
-  exemplars for lint, integration/full Linux boot, software/image build,
-  Quartus elaboration/map/fit/timing and physical boot/TUI acceptance. It links
-  owners instead of duplicating product closures. A stage without a standalone
-  command says so. Each explains prerequisites and cheaper checks with explicit
-  non-equivalence/lost coverage. This small guidance map is deliberately partial,
-  not an exhaustive inventory or replacement for owning specs and approvals.
+### Observations and history
 
-Inputs are regular UTF-8 files limited to 1 MiB each; symlinks/special files and
-escaping relative paths are refused. Registries are limited to 2,000 targets
-each; Python discovery to 32 project directories, 512 visited directories,
-2,048 entries per directory and 8 MiB parsed content (plus at most one bounded
-file at the limit). Curated entries are capped at 128. Missing/malformed inputs
-label partial coverage rather than making the other sources disappear. There
-are no workdir evidence scans. Local-history path discovery uses a bounded
-read-only Git command to find the shared main-checkout database. Observations
-are non-atomic; source edits during refresh may produce a mixed snapshot.
+| Source | Contract |
+| --- | --- |
+| Committed `cfg/dashboard-observations.json` | ≤ 4,096 records, ≤ 32 per gate, within 1 MiB (provenance never truncated). Fields: catalog `id`, unique per-gate `run_id`, 40-hex `revision`, UTC `recorded_at` (import), UTC `observed_at` (run, or null), command, evidence reference and its 64-hex SHA-256, scope/limitations, `result` PASS/FAIL/TIMEOUT/incomplete/unknown, `cache` cold/warm/unknown, `tool_profile`, ≤ 16 nonnegative numeric `metrics`, `total_s`, `build_s`, `execution_s` (finite nonnegative or null; components ≤ total; never derived by subtraction). Latest is import order (recorded UTC then run ID, parsed not lexical). Invalid input makes all durations N/A with an explanation. Every record must resolve to a catalog row on a clean checkout (tested). |
+| Local JSON `workdir/dashboard/runs/*.json` | ≤ 512 files ≤ 64 KiB in name order, exactly the importer record shape with `result` and `total_s`; invalid, oversize or symlinked files counted in a note and skipped; a committed gate/run ID wins; an absent gate is noted; `source: local`; Result `PASS (local)`; details label LOCAL UNPUBLISHED RUN RECORD versus HISTORICAL OBSERVATION; never written, moved or deleted (demo uses one synthetic record). |
+| SQLite run history | The [build tool](../build/SPEC.md#run-records) records executions (`runrecord.py unittest -s DIR -p MODULE`, `campaign --plan PLAN.json`; `N2A_RUN_DB`; `--runs-dir` rejected; campaigns stop at the first non-PASS). Opened read-only (never created, pruned or repaired); completed records of the last 90 days match exact gate IDs (`source: sqlite`, counted in Local; running entries shown in the live view). `regression:` records map to their gate; direct and orchestration records stay visible with the latest completed outcome taking precedence; timing scope is part of every group (outer and inner never pooled; counts are timing records). Local history wins for matching gates; curated observations are kept and labelled. Schema-2 qualification annotations project the audited profile, clean-build state and preparation-inclusive duration onto the same run identity with `original_observation`, digest and a label, in their own scope; schema 1 stays readable (only the recorder migrates). 2 s query budget, 20,000 runs, 100,000 steps (exceeding shows no partial statistics). Completed named steps appear under each run with result, return code and duration (missing stays N/A); check and build stages are selectable. Raw logs are not loaded. |
 
-The optional [explicit observations](../../../cfg/dashboard-observations.json)
-file is a list of at most 4,096 historical records, at most 32 per gate, still
-subject to the explicit 1 MiB file bound (whichever limit is reached first). A
-representative record for every current catalog gate fits that byte bound;
-maximum-size provenance text can exhaust it sooner and is never truncated. Each
-identifies a catalog `id`, unique per-gate `run_id`, exact 40-hex `revision`,
-UTC `recorded_at` import timestamp, UTC `observed_at` run timestamp (null when
-unknown), command, evidence reference and its 64-hex SHA256, and scope/limitations.
-`result` is PASS, FAIL, TIMEOUT, incomplete or unknown; `cache` is cold, warm or
-unknown; `tool_profile` names the actual target/tool/seed configuration when
-known. Up to 16 bounded nonnegative numeric `metrics` retain useful witnesses.
-`total_s`, `build_s` and `execution_s` are finite nonnegative measured seconds or
-null. Missing costs are N/A; subtraction never fabricates compile cost. Component
-costs may not exceed total. The result filter selects the latest imported result;
-duration sorting uses its total, not an estimate or an average. Details show all
-matching history: free-text search projects each row onto matching observations,
-so its displayed latest target/profile, duration and result filter all refer to
-the same record. Clear search to recover the full history; no data is mutated.
-The table explicitly names the latest observed target/tool profile, not just its
-broad gate family. Details show
-history and sample count/minimum/maximum/median grouped only by exact revision,
-tool profile, cache state and result. Unknown profile/cache records are singleton
-groups, never assumed comparable. Latest means import order by recorded UTC then
-run ID, not run chronology; UTC timestamps are parsed before ordering, not
-lexically sorted. Coverage reports measured-wall-time gates and unknown
-gates. Legacy records remain readable with unknown result/profile/cache: prose
-does not retroactively certify PASS. Invalid observation input yields N/A
-for all durations with an explanation. Raw evidence is not fetched or reverified
-by the UI; its availability and original source mismatch are explicit provenance,
-never current-main performance claims. Historical source revisions may be
-unmerged or absent from this checkout. The supplied Linux ROM-to-shell record
-is such a candidate observation, not a qualification of current main or physical
-bulk transfer. Replacing source does not silently refresh that historical cost.
+Details group history and count/minimum/maximum/median only by exact revision,
+tool profile, cache and result (unknown profile/cache records are singletons);
+local latest means completion order; median/range columns use the latest
+group. Free-text search projects rows onto matching observations (clear search
+for full history). Raw evidence is never fetched or reverified; historical
+revisions may be unmerged; observations are not current-main claims (the Linux
+ROM-to-shell record is a candidate observation, not a qualification of main or
+bulk transfer). Historical candidate targets absent from the registry use named
+historical gate identities (MMU epoch, MC reset; loader W, late-R, PS2 bus,
+atomic-boundary inventory, with W failure and late-R success kept separate;
+atomic `INVENTORY_ONLY_NOT_LINT_PASS` is FAIL for the strict command with rc 1
+and its warning count, labelled inventory-only); full Quartus compile and
+standalone STA costs are separate from native acceptance; an original
+acceptance FAIL and later offline replay are separate records; retired modules'
+records move to named retired identities (`host-clock-backends`,
+`host-display-arithmetic`) with other fields unchanged. Expected-negative tests
+keep PASS only with explicit oracle semantics; mixed-profile tests keep both
+witness counts. Simulation campaigns use per-case records (no overlapping
+total); shared executable hashes show build reuse, not cache state (`cache`
+unknown, reuse in `tool_profile`); compiler preparation is its own gate.
+Bounded host-module campaigns record post-poll exit-observed elapsed (10 ms
+polling, ms rounding, Python startup included, ownership settle excluded) as
+`total_s`, `metrics.supervised_elapsed_s` including settle and cleanup, and
+`metrics.unittest_reported_body_s`, never pooled with whole-supervisor
+durations; skips, zero tests or bad summaries are incomplete; first
+FAIL/TIMEOUT and unrun counts are kept; never rerun to refresh the table.
 
-### Local run records
-
-Besides committed history, every catalog collection reads the checkout's
-`workdir/dashboard/runs/*.json` as read-only local run records: one JSON object
-per file in exactly the validated importer record shape with `result` and
-`total_s` already filled, so publishing a record later is a plain importer call.
-At most 512 files of at most 64 KiB each are read in name order; symlinks,
-oversize, unparseable or invalid files are counted in a note and skipped, never
-shown as measurements. A local record whose gate and run ID are already
-committed is ignored in favor of the committed record; one whose gate is absent
-is noted. Local observations merge into the row history in recorded-UTC order
-with `source: local`, committed ones carry `source: committed`. The table's
-Result cell reads `PASS (local)` when the latest observation is local, a Local
-column counts local records per gate, the status line counts unpublished
-records, and details label a local record LOCAL UNPUBLISHED RUN RECORD and a
-committed one HISTORICAL OBSERVATION. The dashboard never writes, moves or
-deletes these files; the demo uses one synthetic local record and reads no
-directory. These JSON files are read-only local observations, not the automatic
-execution store. The [build tool](../build/SPEC.md#run-records) and
-`runrecord.py unittest -s DIR -p MODULE` / `campaign --plan PLAN.json` record
-executions in mandatory external SQLite, with named stages and owned process
-supervision. Campaigns stop at the first non-PASS without retries. Execution rejects
-`--runs-dir`; `N2A_RUN_DB` selects the database.
-SQLite observations carry `source: sqlite`; both SQLite and workdir JSON local records
-count in the table's Local column, while details distinguish their provenance.
-SQLite history takes precedence for matching gate rows. Committed-history rules,
-including the guard that every committed record resolves to a catalog row,
-apply only to `cfg/dashboard-observations.json`.
-
-### Explicit history import
-
-Automatic run history is machine-local, not committed: the database location,
-mandatory recording and retention contract are owned by the
-[build specification](../build/SPEC.md). History collection opens it read-only
-and does not create it, prune it, execute commands or repair recording. Confirmed
-run admission separately uses the writable runner API. Completed records from
-the last 90 days match exact gate IDs; running entries are omitted from historical
-statistics and displayed separately in the live run view.
-The recorder's `regression:` namespace maps explicitly to its gate ID for
-orchestration timings. Both direct and orchestration records remain visible;
-the latest completed outcome takes precedence, so a later outer timeout cannot
-be hidden by an older tool PASS. Timing scope is part of every statistics group:
-outer supervision and inner tool costs are never pooled. Details label each
-scope; record counts are timing records, not counts of distinct test executions.
-For a matching gate, local history is the displayed source and prior curated
-observations remain separately retained in the snapshot. Without local history,
-curated observations remain available and are labeled as such. Missing or invalid
-databases produce an explicit note, not zero-duration measurements.
-
-Schema-2 reviewed qualification annotations project the audited comparison
-profile, clean-build state and preparation-inclusive duration onto the same run
-identity, without adding another observation. The snapshot retains the original
-profile/cache/duration under `original_observation`, the evidence digest and an
-explicit qualification label. Qualified orchestration timing has its own scope,
-so it does not pool with unqualified orchestration cost. The dashboard does not
-create annotations or decide whether an audit is valid. Schema-1 databases
-remain readable without migration; only the recorder's write-open migrates.
-
-Local latest means completion order, not import order. The 90-day median/range
-columns describe only the latest exact revision/profile/cache/result group,
-with sample count; unknown profiles stay singleton. Sorting by median or range
-uses this same group, with unavailable durations last in either direction.
-Range sorting uses the numeric maximum-minus-minimum spread. Purpose, latest
-result and debt issue are also selectable sort keys. SQL collection has a
-two-second query budget, 20,000-run and 100,000-step snapshot limits. Completed
-named steps appear beneath each run with their own result, return code and
-HH:MM:SS duration (exact seconds retained); unavailable step duration remains
-N/A rather than being inferred from the overall run. Check and build stages
-are selectable alongside test/compile stages. Exceeding a snapshot bound
-shows no partial statistics. Raw logs are not loaded; their availability is not
-implied by retained metadata. Curated imports below remain readable
-but are not the storage path for automatic run logging.
-
-Duration presentation uses `HH:MM:SS` consistently for the table, configured
-timeout, observation costs and comparable-group ranges/median. Hours never
-wrap at 24; values round to nearest whole second with exact halves upward.
-Thus 0.1 seconds displays 00:00:00, 0.5 displays 00:00:01 and 90061 displays 25:01:01.
-Details retain the exact numeric seconds beside the formatted value; stored
-JSON, sorting and statistics retain the original numeric values. Unknown is
-N/A, never zero. Display rounding does not change evidence or comparability.
-
-Historical candidate targets absent from the current registry use explicitly
-named curated historical gate identities, not unrelated registry targets.
-The MMU epoch and MC reset rows identify their actual candidate target/profile;
-their recorded PASS does not establish current-main or whole-SoC acceptance.
-Full Quartus compile and standalone STA tool-stage costs are distinct from
-overall native acceptance. An original acceptance FAIL and later offline
-replay remain separate records, with unknown replay/overall duration left null.
-The explicit import UTC is not represented as an unrecorded run UTC.
-
-Retained loader W, late-R, PS2 bus and atomic-boundary inventory observations
-also use explicit historical gate IDs while their targets are absent from main.
-The W failure and late-R success remain separate target histories. Atomic
-`INVENTORY_ONLY_NOT_LINT_PASS` is represented as FAIL for the original strict
-command with rc 1 and its warning count, prominently labelled inventory-only;
-it is neither a failed behavior simulation nor qualified lint. Subsequent
-warning disposition cannot relabel that original record. Their whole-supervisor
-elapsed times include polling/ownership settling and any build/test stages;
-unmeasured components, run UTC and cache remain unknown. No new execution is
-implied by importing preserved results.
-
-When a later change retires a measured module, its existing records are
-re-attributed to an explicitly named retired-module historical identity with
-every other field unchanged; the `host-clock-backends` and
-`host-display-arithmetic` records are such records. The committed observation file must resolve
-every record to a catalog row on a clean checkout; a test enforces this.
-
-For each delivery, inspect terminal evidence and its source/manifest identity,
-prepare sanitized metadata, run the importer below, review the resulting JSON
-diff and commit it with the owning delivery. A fresh checkout reads these
-versioned records without raw logs or a workdir. Never rerun expensive work
-solely to refresh the table, auto-commit history, or infer component timings.
-
-An expected-negative testcase may retain terminal PASS only
-with explicit outcome semantics: the oracle detected the deliberately invalid
-result, not that the invalid DUT configuration succeeded or rejected a request.
-Mixed matching/mismatching profile tests retain both witness counts and distinct
-profile identities.
-
-Retained simulation campaigns use individual case records, not an additional overlapping
-campaign-total gate. A shared executable's before/after hashes can establish
-build reuse but do not establish OS cache state: keep `cache` unknown and state
-reuse in `tool_profile`. Different cases are not a same-test speedup comparison.
-Compiler preparation is a distinct gate, not a simulation component inferred
-by subtraction. Unmeasured component times remain null.
-
-For bounded host-module campaigns, record command wall time separately from
-supervision overhead and the test runner's own reported body time. The initial
-host campaign uses post-poll exit-observed elapsed (10ms polling, rounded to
-milliseconds) as `total_s`; this includes Python startup but excludes the fixed
-ownership-settle interval. `metrics.supervised_elapsed_s` includes that interval
-and any cleanup, while `metrics.unittest_reported_body_s` is the suite's reported
-time, not an inferred build/execution component. These profiles must not be
-pooled with whole-supervisor durations. Skips, zero tests, missing or duplicate
-terminal summaries are incomplete, never successful coverage. Preserve the
-first FAIL/TIMEOUT and unrun count; do not retry merely to improve the table.
-
-The stdlib-only [importer](../../../tools/dashboard/observations.py) is separate
-from read-only dashboard collection. Prepare one sanitized JSON metadata object
-with the fields above; omit `evidence_sha256` to calculate it, or supply it as an
-exact pin (a mismatch fails). `metrics` may be empty. Use null for unknown times;
-record import UTC explicitly, never substitute file mtime for run UTC.
+**Importer** ([observations.py](../../../tools/dashboard/observations.py),
+stdlib only, separate from collection):
 
 ```sh
 python3 -B tools/dashboard/observations.py --record workdir/run-metadata.json --evidence workdir/result.json --import-result
@@ -517,501 +272,265 @@ python3 -B tools/dashboard/observations.py --record workdir/run-metadata.json --
 python3 -B tools/dashboard/observations.py --record workdir/run-metadata.json --evidence workdir/result.json --import-result --write
 ```
 
-`--import-result` accepts only explicit supervisor JSON PASS/FAIL, boolean
-`timed_out`, and finite `elapsed_s`; timeout becomes TIMEOUT. Without it, manually
-attest the result and measured costs in the metadata. It never infers component
-costs or executes the displayed command. Metadata/history are bounded to 1 MiB,
-raw evidence to 16 MiB; symlinks/special files are refused. Identical gate/run
-imports are no-ops; conflicting identities and capacity overflow fail without
-eviction. Writes use atomic replacement and a pre-write change check; callers
-must serialize imports (this is not a concurrent database). No automatic git
-commit, CI collection, raw-log copying, device access or evidence scan occurs.
-Review the resulting tracked diff through the normal issue/PR flow. Common
-private path/credential markers are rejected, but authors must still review all
-free text for secrets and machine details. Normalized sanitized observations are
-source-owned curated data; raw logs remain untracked under workdir. Seeded FAIL
-records preserve original verdicts even where later oracle corrections exist.
+Sanitized metadata with the fields above (`evidence_sha256` computed or an exact
+pin; `metrics` may be empty; unknown times null; import UTC explicit, never file
+mtime). `--import-result` accepts only supervisor JSON PASS/FAIL, boolean
+`timed_out` (TIMEOUT) and finite `elapsed_s`; otherwise the result and costs are
+attested manually; components are never inferred and nothing is executed.
+Metadata and history ≤ 1 MiB, evidence ≤ 16 MiB, symlinks and special files
+refused; identical imports are no-ops; conflicts and overflow fail without
+eviction; writes are atomic with a pre-write change check (callers serialize);
+no git commit, CI collection, raw-log copy, device access or scan; common
+private path/credential markers are rejected (authors still review free text);
+seeded FAIL records keep original verdicts. Per delivery: inspect terminal
+evidence and identity, prepare metadata, import, review and commit the JSON diff
+with the delivery.
 
-The snapshot status labels coverage and notes. Demo uses only synthetic rows,
-including synthetic measurements visibly marked DEMO. GitHub credentials and
-availability do not gate the catalog. The owning
-[tests](../../../tools/dashboard/test_catalog.py) cover bounded malformed/missing
-sources, provenance refusal, numeric/N/A sorting, filtering, refresh, modal
-snapshot retention and both terminal sizes. No HDL or board run is needed to
-verify the catalog UI.
+## Agents and skills
 
-## Local agents and skills
+`collect_telemetry(repo: Path, *, codex_home=None, claude_home=None, ...) ->
+dict` reads repository-attributed local metadata (worktrees included) from
+`$CODEX_HOME/sessions` (or `~/.codex/sessions`) and
+`$CLAUDE_CONFIG_DIR/projects` (or `~/.claude/projects`); attribution resolves
+the main checkout with `git worktree list` (sibling worktrees in, sibling repos
+out). Bounds: 64 MiB per file, 1 GiB aggregate, 5,000 files; missing homes,
+malformed records and truncation appear in coverage. The tab shows coverage,
+session counts, token categories, UTC daily trends, session metadata (filtered
+by start in the window; unknown starts visible) and skill evidence; top totals
+cover all history and say so. Total tokens = uncached input + cache read +
+cache write + output (reasoning is a subset of output); missing usage is N/A.
+Skill inventory is availability, not use; invocations and skill-file reads are
+separate from mentions (Codex has no native invocation tool: reads are the
+signal; Codex cache-write counters are zero in observed data). Codex response
+IDs and Claude message IDs deduplicate; Codex cumulative fallbacks use deltas
+with reset detection; continuation rollouts sharing a session ID are one
+session; response IDs dedupe across files including inherited fork responses.
+A day with sessions but no counters has null categories and is omitted from the
+token chart (a measured zero stays); the session chart includes it. Tokens are
+provider counters, not billable spend; no dollar cost is inferred. No
+transcript body is shown or exported.
 
-The telemetry collector reads local repository-attributed metadata, including
-worktrees, without account APIs. Its public API is
-`collect_telemetry(repo: Path, *, codex_home=None, claude_home=None, ...) -> dict`.
-The Agents tab displays collector coverage, source session counts, token
-categories, observed UTC daily token trends, selectable session metadata and
-skill evidence. Session rows filter by start within the chosen window; unknown
-start dates remain visible. Top totals cover all collected history, independently
-of the selected trend window, and are labeled accordingly.
+## Refresh and failure
 
-Total tokens sum uncached input, cache-read, cache-write and output. Reasoning
-is a subset of output and is not added again. Missing usage is N/A rather than
-observed zero. Skill inventory is availability, never proof of use. Explicit
-invocation and observed skill-file reads are separate from mention-only sessions.
-No transcript body is displayed or exported by the screenshot/smoke helper.
+Each of the seven backing tabs owns its snapshot, collection window, in-flight
+attempt, last-attempt duration and last success. `r` and the Refresh button
+target the active tab; `R` all; mount and each `--refresh` interval request all
+seven (0 disables only automatic refresh). Running tabs are skipped, not
+cancelled or queued; tabs refresh concurrently. A fixed three-line bar shows
+REFRESHING with elapsed time, last duration (HH:MM:SS), last success in UTC with
+age (rollback clamps to zero), or never-refreshed; repainted every 250 ms
+without collecting. Failures show STALE/FAILED with duration and error (also a
+tooltip) keeping the prior snapshot. Partial coverage stays partial; successful
+empty lists are valid.
 
-## Refresh, failure and resource bounds
+| Tab | Sources |
+| --- | --- |
+| Overview | GitHub and committed git, published only when both succeed (first-load failure shows unavailable, never a partial aggregate). |
+| Issues, PRs | GitHub (each tab separate: refreshing Issues never changes PRs or Overview). |
+| Repository | git. |
+| Agents | telemetry. |
+| Worktrees | local worktree status. |
+| Gates | catalog and local records; opening it (`7` or click) also requests its local refresh outside demo. |
 
-Each of the seven tabs owns its snapshot, selected collection window, in-flight
-attempt, last-attempt duration, and last-successful completion time. The visible
-Refresh button and lowercase `r` target only the active backing-dashboard tab;
-uppercase `R` targets every tab. The footer distinguishes both shortcuts. Initial
-mount and each configured `--refresh` interval request all seven tabs. Already
-running tabs are skipped without cancellation or a queued duplicate; other tabs
-can refresh concurrently. Zero disables only automatic refresh, not first load.
-
-The active tab's fixed three-line refresh bar reports REFRESHING with ongoing
-elapsed time, last-attempt duration in HH:MM:SS, last-success timestamp in UTC
-and age, or explicit never-refreshed state. Durations use a monotonic clock;
-timestamps use the wall clock and displayed age clamps clock rollback to zero.
-Elapsed time and age repaint every 250 ms without collecting data. Failed attempts
-show STALE/FAILED, their duration and error while preserving the complete prior
-snapshot and success timestamp. Error details are also available as a tooltip.
-Collector-reported partial coverage remains explicitly partial, not a claim of
-complete project coverage. Successful empty lists are valid snapshots.
-
-Overview requires both GitHub and committed-git collectors; Issues and PRs each
-require GitHub, Repository requires git, Agents requires telemetry, Worktrees
-requires local worktree status, and Gates requires catalog/local run records.
-Simultaneous requests may share identical in-flight collector inputs, but each
-requesting tab publishes a separate snapshot. Refreshing Issues never changes
-PR or Overview data, filters, row-detail backing records, or timestamps. An
-Overview attempt publishes only after both sources succeed; on first-load failure
-it has no snapshot and shows unavailable data rather than a partial aggregate.
-Failure never replaces unknown metrics with zero.
-
-Tab switches retain snapshots and do not normally collect. Opening Gates (`7`
-or a click) additionally requests its local-only refresh outside demo mode,
-independent of unrelated running tabs. The UI and modal/run controls remain
-responsive; completions and timers render the backing dashboard, never replace
-an open detail modal's original snapshot, and never launch runs. `w` changes the
-requested window and requests only the active tab. Every attempt captures its
-window/reference/time before collection. A busy tab finishes its captured window;
-tabs with a different collected window show STALE until explicitly refreshed or
-the next timer, without silently changing their charts or success metadata.
-
-Each committed-git/GitHub subprocess has a 15-second timeout within a
-120-second source budget. No retries amplify a failing request. Raw subprocess
-stderr is not displayed because it may contain credentials. Successful empty
-lists show zero counts and empty tables, while absent timing remains N/A.
+Identical in-flight collector inputs may be shared, each tab publishing its own
+snapshot. Tab switches do not collect. `w` requests the active tab; every
+attempt captures window, ref and time first; tabs collected for another window
+show STALE until refreshed. Each git/GitHub subprocess has 15 s within a 120 s
+source budget, no retries, stderr never displayed. Failure never turns unknown
+into zero.
 
 ## Automated run control
 
-Tests & Gates retains passive browsing and gains four explicit actions:
-Run checked, Run regression, Runs / queue, and Clear selection. Space on a
-catalog row checks/unchecks its stable identity. Checked identities survive
-filters; hidden checked entries remain counted and are listed in preview.
-Run regression uses the area/level controls, not text/stage filters. The
-backend rejects aliases, unsupported/non-standalone entries and physical gates
-with actionable errors instead of executing catalog command strings.
+Gates adds Run checked, Run regression, Runs / queue and Clear selection.
+Space checks a row's stable identity (checked rows survive filters; hidden
+ones are counted and listed in preview). Run regression uses the area/level
+controls, not text or stage filters. Aliases, unsupported or non-standalone
+entries and physical gates are rejected with actionable errors; catalog command
+strings are never executed.
 
-Every launch opens a preview with exact jobs, effective commands, dependencies,
-prerequisites, interpreter, timeouts, resource limits and estimated/unknown cost.
-Back does nothing. Start alone submits the reviewed plan with an idempotency
-key; double clicks cannot create duplicates. The synthetic demo cannot launch
-real work. Dirty worktrees are allowed and prominently marked LIVE WORKING TREE:
-the starting revision and input identities are evidence, not a frozen snapshot.
-
-Runs / queue opens an overview-first view: campaign rows, a large job table,
-and a selected-job log pane below. Job rows show status, actual active stage,
-elapsed HH:MM:SS and typical historical duration when available. Space or the
-Stages button expands recorded stage rows. Uninstrumented stages explicitly
-remain unavailable; counts are completed/total jobs, never invented percent
-complete for synthesis or compilation. Quiet jobs still show elapsed time.
-
-The output pane can be maximized/restored. It displays one selected job only,
-with Follow/pause, case-insensitive search of the retained tail, and Copy.
-The UI retains at most 256 KiB and 2000 display lines, while the runner retains
-the full log under workdir. Search filters the bounded displayed tail, not the
-entire disk log. Copy requests terminal clipboard support; environments that
-do not support it can open the recorded log path externally. Logs are rendered
-as literal text, stripping terminal control sequences; they cannot inject Rich
-markup or terminal commands. No stdin input is provided. Missing/disposable
-logs are reported rather than presented as an empty successful run.
-
-At narrow widths the additional stage/medium/sort/result filters collapse
-behind Filters so the area/level selectors, launch buttons and table remain
-usable at 80x24. Controls are keyboard-focusable and mouse-clickable.
-
-One campaign executes at a time, with a visible queue and the shared runner's
-4-job/8-CPU-worker/1-heavy limits inside it. Queued selected IDs are resolved
-again before execution; changed commands/configuration/prerequisites pause
-for Review changes and a renewed confirmation. Missing prerequisites and
-dependency failures remain explicit incomplete coverage; independent jobs
-continue. Pending entries with finite configured timeouts can be launched,
-without automatic level publication. Existing all-tests incompleteness and
-soft whole-level budget behavior remain unchanged.
-
-Stop after active jobs prevents new admissions without killing current jobs.
-Cancel now requests bounded cleanup of verified owned processes; survivors
-remain explicit and retain conflicting resource ownership. Retry failed opens
-a fresh preview, with dependency resolution, and preserves original records;
-interrupted/unknown outcomes are not automatically replayed.
-
-Closing a run view or dashboard disconnects presentation only. The detached
-supervisor continues and a new dashboard attaches by stable campaign identity.
-Supervisor death or host reboot is different: show INTERRUPTED/unknown and
-retained evidence, require manual recovery, never automatically reconcile
-results/processes or replay jobs. Uncertain ownership blocks conflicting work
-until manually verified clear. The build specification owns durable queue,
-process identity, manual recovery and mandatory SQLite recording details.
-Recording errors are prominently separate from actual tool outcomes.
+| Rule | Contract |
+| --- | --- |
+| Preview | Exact jobs, effective commands, dependencies, prerequisites, interpreter, timeouts, resource limits and estimated or unknown cost; Back does nothing; only Start submits, with an idempotency key (double clicks cannot duplicate); validation may reject an incomplete all-tests selection; the demo cannot launch. Dirty trees are allowed and marked LIVE WORKING TREE (revision and input identities are evidence, not a snapshot). |
+| Queue | One campaign at a time, the shared runner's 4 jobs / 8 CPU workers / 1 heavy inside it. Queued IDs are re-resolved; changed commands, configuration or prerequisites pause for Review changes and renewed confirmation. Missing prerequisites and dependency failures stay explicit incomplete coverage; independent jobs continue; pending entries with finite timeouts may launch without level publication. |
+| Runs view | Campaign rows, a job table (status, active stage, elapsed HH:MM:SS, typical duration), Space or Stages expands recorded stages (uninstrumented stages say unavailable; counts are completed/total, never invented percent). One selected job's log pane (maximizable) with Follow/pause, case-insensitive search of the retained tail and Copy (terminal clipboard; else the recorded path); UI retains ≤ 256 KiB and 2000 lines while the runner keeps the full log under workdir; control sequences stripped (no markup or command injection); no stdin; missing logs reported. |
+| Stop, cancel, retry | Stop after active jobs blocks admissions; Cancel now requests bounded cleanup of verified owned processes (survivors stay explicit and keep resources); Retry failed opens a fresh preview keeping original records; interrupted or unknown outcomes are never replayed. |
+| Detachment | Closing a view or the dashboard disconnects presentation; the detached supervisor continues and a new dashboard attaches by campaign identity. Supervisor death or reboot shows INTERRUPTED/unknown with evidence and needs manual recovery (no reconciliation or replay); uncertain ownership blocks conflicting work. Recording errors are shown apart from tool outcomes. |
 
 ## Physical actions
 
-Tests & Gates exposes a separate Physical Actions catalog. These identities
-cannot enter automated selections, regression levels, all-tests or automatic
-Retry Failed. Selecting an action and a local binding file only previews it;
-the explicit **Approve physical actions** control confirms a single exact plan.
-Opening, refreshing or closing a view never grants permission to access a device.
-The existing campaign overview, selected-job logs and reconnect behavior remain
-the run view; the dashboard does not introduce a second device controller.
+A separate Physical Actions catalog that never enters automated selections,
+levels, all-tests or Retry. Selecting an action and a local binding file only
+previews; **Approve physical actions** confirms one exact plan at campaign
+launch; opening, refreshing or closing grants nothing; the run view is reused
+(no second device controller). The shared programming adapter in `tools/build`
+serves this dashboard and the Linux console; the
+[build contract](../build/SPEC.md) owns execution, ownership, receipts,
+history and safe-boundary cancellation; no generic recipe or self-hashed
+approval substitutes a registered action. Flash programming, power cycling,
+synthesis, file transfer and Linux reload are not implied; unsupported actions
+are disabled with a reason; availability is not device access, freedom or
+qualification; fake-device tests are not physical safety; nothing here
+authorizes a live action.
 
-The shared programming adapter in `tools/build` is consumed by both this
-dashboard and the separately owned Linux console TUI. Their UI sources stay separate.
-The [build contract](../build/SPEC.md) owns execution, native ownership, receipts,
-mandatory history and safe-boundary cancellation. Neither a generic command
-recipe nor a user-supplied self-hashed approval can substitute a registered action.
-
-| Catalog action | Owner/resources | Effects | Required evidence | Cancellation |
+| Action | Owner, resources | Effects | Required evidence | Cancellation |
 | --- | --- | --- | --- | --- |
-| Program approved SRAM image | Shared adapter; exact JTAG cable and associated UART | Replaces running image; loses current Linux session and volatile files | Exact device/ordered chain, pinned SOF/tools/helper, exclusive native ownership and qualified adapter | Finish active operation; stop later actions; deadline retains UNKNOWN ownership |
-| Warm reset | Project-owned reset adapter, not yet registered | Must be defined by the project's reset contract | Unavailable until a qualified action is registered | Unavailable |
+| Program approved SRAM image | Shared adapter; exact JTAG cable and associated UART | Replaces the running image; loses the Linux session and volatile files | Exact device and ordered chain, pinned SOF/tools/helper, exclusive native ownership, qualified adapter | Finish the active operation; stop later actions; deadline keeps UNKNOWN ownership |
+| Warm reset | Project reset adapter, not yet registered | Defined by the project's reset contract | Unavailable until a qualified action is registered | Unavailable |
 
-Flash programming, power cycling, automatic synthesis, file transfer and Linux
-reload are not implied by SRAM programming. Unsupported actions stay visible but
-disabled with a reason. SRAM launch requires a valid pinned native binding and
-the explicit plan-specific approval below. Availability means the registered
-adapter can accept a preview, not that a device has been accessed, is free or
-has passed qualification. Fake-device tests do not establish physical safety.
+The local binding holds exactly `programmer` (the adapter's pinned
+specification) and a canonical `uart` COM identity. Preview reads and hashes
+bounded regular files without JTAG discovery or UART access (device and
+ownership stay explicitly unobserved; a missing cooperative record is not
+proof of freedom) and binds the fresh campaign output identity, ordered argv,
+tools, image, helper, binding bytes, resource identities, deadlines and
+disruptive effects (including possible serial-driver line-setting restoration
+on open/close; no UART data or modem commands). Execution rechecks actual
+ownership, device identity and bytes; a mismatch needs a new preview and
+approval, never retry. An unobserved resource permits conditional approval for
+bounded exclusive acquisition and identity checks before programming; busy,
+unresolved or quarantined ownership rejects the launch (not revived later).
+JTAG policy: a declared exclusive bench session (no other JTAG tools running or
+started), plus shared dashboard/TUI ownership and an exclusive native UART
+handle, bound by its policy digest; an unrelated client may make Quartus wait
+and its deadline leaves UNKNOWN ownership instead of killing the programmer.
+A busy resource rejects the launch (never waits or takes over the TUI).
+Cancellation requests the adapter's safe boundary. Acquisition records its
+supervisor PID/start/boot identity while PREPARING; a dead owner records
+INTERRUPTED/UNKNOWN keeping all claims (no probe, release or replay);
+cancellation during preparation does not claim closure; once queued it
+dispatches close-only cleanup of the exact reservation. Terminal history is
+committed before native closure and final guard release; unproven cleanup keeps
+UNKNOWN and blocks conflicting work (not independent CPU work); generic POSIX
+recovery cannot release physical ownership. Live output drains all final native
+log bytes before a terminal result; drain failure, replaced/truncated or
+non-regular logs are recording failures.
 
-The local binding contains exactly `programmer` (the shared adapter's pinned
-specification) and a canonical `uart` COM identity. Preview reads bounded regular
-files and hashes their bytes without running JTAG discovery or opening UART.
-Device and ownership observations therefore remain explicitly unobserved at
-this stage; absence of a cooperative record is not proof that hardware is free.
-The preview binds its fresh campaign output identity, ordered fixed argv, tools,
-image, helper, binding bytes, resource identities, deadlines and disruptive
-effects. Later execution must check actual ownership/device identities and the
-same bytes; a mismatch requires a new preview and launch approval, never retry.
-Immutable approval intent and ownership observations are separate:
-an unobserved resource permits conditional launch approval for bounded exclusive
-acquisition and identity checks, not programming before those checks pass.
-Already busy or unresolved/quarantined ownership rejects that launch, even if
-the device later becomes free. A failed acquisition is not revived or replayed.
-The approved effects include possible serial-driver line-setting restoration
-when opening/closing the native handle; no explicit UART data or modem-control
-commands are part of the programming adapter.
+## HW browser
 
-The owner-approved JTAG policy is a declared exclusive bench session, not
-software exclusion of arbitrary JTAG clients. Launch approval declares that no
-other JTAG tools are running or will be started during the campaign, in addition
-to shared dashboard/TUI ownership and an exclusive native UART handle. The
-preview states this assumption and binds its policy digest. Quartus may wait if
-an unrelated client violates the assumption; its deadline still leaves UNKNOWN
-ownership instead of killing a programmer. This policy choice does not approve
-any particular image/device operation or waive physical qualification.
+[hw_data.py](../../../tools/dashboard/hw_data.py) owns discovery, parsing,
+filtering and atomic JSON storage; [hw_ui.py](../../../tools/dashboard/hw_ui.py)
+presentation. `8` selects HW. Collection happens only on entry, its Refresh,
+active `r` or `R` (never the periodic refresh); browsing, filtering, reopening
+and refreshing never invoke Quartus. `/` reveals Filters before search. The demo
+has deterministic rows and cannot extract. An animated indicator shows
+discovery, report loading and extraction (cleared on finish, failure or cancel;
+the newest selection keeps feedback). The details pane grows 4–16 rows with
+the terminal while keeping ≥ 3 table rows at 80×24 (compact one-line summary,
+Expand for full).
 
-Physical approval is requested at campaign launch only. A busy resource rejects
-the physical launch instead of waiting or taking over the Linux TUI. During an
-active operation, cancellation requests the adapter's safe boundary, not generic
-process termination. Manual recovery must establish native ownership release;
-an uncertain physical operation blocks conflicting work but not demonstrably
-independent CPU work. No statement in this specification itself authorizes a
-live programming, reset or UART action.
+**Discovery** reads main and registered worktrees' workdirs plus added
+folders, excluding tool environments, compilation internals and HW's own
+output; recognizes Quartus project/map/fit/sta report folders and manual report
+folders (coalescing `output_files` with its run); ≤ 50,000 directories, ≤ 64 MiB
+per report. Project → Build → Stage selectors open the newest run, latest stage
+and Summary (reopen deliberately selects Summary and newest; `last_view` is
+metadata only). Run labels show status and UTC report/input modification time
+(not compilation start); date and status filter runs; missing revision is
+explicitly unavailable (recorded run/manifest metadata supplies it, never live
+HEAD). Successful compilation is not hardware acceptance.
 
-Acquisition records its supervisor PID/start/boot identity while PREPARING.
-Observing a dead or missing acquisition owner records INTERRUPTED/UNKNOWN and
-retains every resource claim; it performs no device probe, release or replay.
-Cancellation during preparation requests cancellation without claiming the
-native handle is closed. Once queued, cancellation dispatches close-only cleanup
-of the exact existing reservation: no identification or programming command is
-permitted. Terminal history is committed before native closure and final guard
-release. Unproven cleanup retains UNKNOWN and blocks conflicting work. Generic
-POSIX campaign recovery cannot release physical ownership.
+**Parsing.** Quartus ASCII semicolon tables, key-value stage summaries and
+`Type/Slack/TNS` blocks; counts, capacities, hierarchy names, RAM dimensions
+and slack are normalized with original fields and source hashes kept. Resource
+ratios need resource labels and numeric usage (version/date text never becomes
+utilization); synthesis estimates may lack capacity; Map uses synthesis reports,
+fit/sta hierarchy and RAM use fitted evidence; repeated exported rows dedupe by
+full hierarchy identity without summing parents and children; parenthesized own
+usage kept, missing own null; RAM hierarchy may omit the top entity and matches
+by component boundaries only. Corners normalize display and filename names
+(`Slow 1200mV 85C Model`, `slow_85`); clock/check/corner/slack observations
+dedupe; TNS sums available summary rows (not unique endpoints; missing stays
+unavailable); minimum pulse-width summaries included; paths (setup, hold,
+recovery, removal) include positive slack, sort by ascending slack, keep
+launch/latch clocks, endpoints and full delay tables; historical sample panels
+add no paths to new 20-path samples; global timing or hardware acceptance stays
+unavailable unless reported, never derived from samples.
 
-Live job output drains all available final native log bytes before a safe
-terminal result. A bounded drain failure, replaced/truncated log, symlink or
-non-regular log is a recording failure, not a successful truncated transcript.
+**Views.** Summary, Hierarchy (inclusive totals, own usage where reported, tree
+plus ranked table), RAMs (modes, clocks, width/depth, init files), Timing
+(clock/check/corner summaries, TNS, sampled paths with delay steps), Settings
+(device, family, version, entity and searchable recorded settings with
+provenance), Diagnostics (warnings, errors, unconstrained paths, ignored
+constraints, check-timing, kept apart from timing acceptance). Resource bars
+separate usage from capacity; unavailable values give a reason. Filters: text
+over retained fields; check, corner, launch and latch clock, row kind; numeric
+min/max on a chosen column; **Violations only** = strictly `slack < 0`; any
+column sorts numerically or lexically both ways, missing last; presets most
+M9Ks, most logic, worst slack; Show RAMs / Show Paths for a selected subtree and
+Clear subtree (paths match either endpoint; incoming, outgoing, internal
+directions). Per-view filters and sort, project, added folders, run filters and
+subtree persist. CSV exports filtered/sorted rows; JSON exports parsed run
+statistics and provenance; default `exports/`.
 
-## Verification and evidence
+### Explicit extraction and process ownership
 
-[Refresh tests](../../../tools/dashboard/test_refresh.py) use controlled events,
-fake collectors and clocks to cover independent snapshots, shared GitHub
-transport, active/all shortcuts, atomic Overview failure, elapsed and failed
-attempt durations, clock rollback, window drift, cancellation, Gates click entry
-and 80×24 controls. No network, run execution or device access is required.
+**Extract Reports** previews a report-only action on an existing compiled
+database; **Start** runs it.
+[hw_extract.py](../../../tools/dashboard/hw_extract.py) requires exactly one
+`.qpf` and compiled `db/`; complete repository stages (`inputs.json`, `src/`)
+keep relative RTL/SDC/ROM references; a standalone project with parent-relative
+references is refused. Preview names tool version/hash, recipe, compiled/staged
+input identity, scope, command, timeout, temporary output and destination; its
+version probe is explicit (no passive probing). Tool: `HW_QUARTUS_STA`, else the
+first existing `quartus_sta` in `QUARTUS_BIN`, `PATH`,
+`~/intelFPGA_lite/25.1/quartus/bin`, then WSL Windows
+`/mnt/c/altera_lite/25.1std/quartus/bin64/quartus_sta.exe` (the
+[host BKM](../../bkm/bkm_host.md) order); native tools run through
+`hw_posix.py`, a Windows `.exe` through `hw_native.py` (`HW_NATIVE_PYTHON`
+selects the native Python).
 
-[Tests](../../../tools/dashboard/test_dashboard.py) cover timestamp and duration
-boundaries, bucket spans, the 7-day default, integer/decimal range formatting,
-the history-begins label, the Open default and label selector (options from
-observed labels, combined filters, retention and fallback across refresh),
-multiple-PR deduplication, GitHub record normalization and closing-link bounds,
-repository URL validation, pagination limits, empty and invalid
-responses, sanitized subprocess errors, committed content/binary handling,
-early empty history, filtering, selection, resize, window switching, refresh,
-quit and stale-source retention. Telemetry's synthetic tests cover attribution,
-deduplication, partial records and skill evidence without real logs.
-[Launcher tests](../../../tools/dashboard/test_launcher.py) cover script-location
-defaults, remote conversion and refusal, overrides/demo, bounded discovery and
-existing-environment fallback without recursion or installation.
+| Step | Contract |
+| --- | --- |
+| Admission | One shared extraction lock; re-enumerate the complete input set and tool hash before cache reuse or copying; the preview pins a per-file SHA-256 manifest by stage-relative path. Early validation, lock or guard failures record a visible failed state; cancel before reuse or copy records cancelled. |
+| Copy | Full stage into `workdir/dashboard/hw-extraction/extract-<id>/` of the launching worktree; cancellation and a 600 s bound checked between files; the copied manifest must equal the preview's (and originals are rechecked) before the Tcl is added or Quartus starts. |
+| Run | Generated report-only Tcl, `quartus_sta -t hw_extract.tcl` (never map, fit, assembly or programming), 600 s, cancellation checked before launch. Exports resource and settings panels, clocks, clock transfers, applied and ignored SDC, unconstrained and check-timing diagnostics, per-clock summaries and up to 20 worst full paths per setup/hold/recovery/removal at every available corner; unsupported commands are diagnostics, never zero. |
+| Publish | Re-enumeration rejects added, removed or modified inputs and changed tools; a missing completion marker or nonzero exit prevents publication; provenance stores the pinned manifest. Failed or cancelled attempts keep prior results; identical run/input/recipe/tool reuses the completed extraction (repeat Start invokes nothing). |
+| Ownership | [hw_native.py](../../../tools/dashboard/hw_native.py) creates the tool suspended, assigns a non-breakaway kill-on-close Job Object, resumes, inherits explicit log handles, waits for zero active processes; cancel or timeout terminates the job and its Windows descendants. [hw_posix.py](../../../tools/dashboard/hw_posix.py) reuses [process_worker.py](../../../tools/build/process_worker.py) in a separate process for subreaper/pidfd ownership. Logs display bounded and sanitized, full bytes in the attempt directory. Closing the dashboard cancels and waits. A persistent `extraction-owner.json` blocks new work until terminal descendant ownership is proven by manual verification (never auto-recovered). |
 
-Component-only Gates rendering tests mount `GatesView` with its real stylesheet;
-full-dashboard tests own tab navigation, refresh, modal retention and resizing.
-A real-checkout catalog test also requires validated regression membership and
-Linux-area rows, catching qualification drift that synthetic filter fixtures
-cannot expose.
-Failure/recovery tests cover source-owned area retention without qualification,
-disabled run controls, visible validation diagnostics, and empty-result feedback
-at 120×40, 80×24 and 108×25.
-Unittest's asyncio debug messages about callbacks taking over 100 ms are retained
-as scheduling diagnostics: concurrent headless rendering may exceed that debug
-threshold without violating a dashboard deadline or behavior assertion. They do
-not fail these functional checks or qualify UI performance; exceptions, failed
-assertions and other warnings still require resolution.
-Run interaction sequences once and resize the existing app for layout checks
-instead of replaying the sequence for each terminal size. Reuse one app for
-modal-type checks while preserving a fresh snapshot and assertions for each type.
-Wait for collector events and button readiness where possible; timer tests
-still exercise the interval installed by the application.
+### Persistent HW outputs
 
-Historical observation tests share one read-only repository catalog per class
-and copy it for each test. They retain exact imported revision/evidence hashes,
-result and cost boundaries, and catalog identity checks. Synthetic malformed
-inputs and mutable temporary repositories continue through fresh collection.
-The refresh suite owns initial loading/failure/retry, atomic stale retention,
-and live Gates re-entry suppression, including visible changed records.
+Main checkout `workdir/dashboard/hw/` (via read-only `git worktree list`), shared
+by worktrees: the owner-authorized exception to disposable output (local,
+ignored, never committed): `snapshots/` (normalized statistics), `reports/`
+(completed extraction bytes, published by directory rename), `exports/`,
+`preferences.json`; atomic writes; nothing deleted on exit, refresh or worktree
+cleanup. Snapshot keys include run path and content identity, stage, recipe and
+tool version; extraction identity includes the full staged inputs and database
+(a changed database with identical reports invalidates reuse; older extraction
+is kept with a regeneration notice). Unchanged runs reuse stored data without
+Quartus; vanished originals use saved statistics and reports; stage identity
+keeps timing extraction from replacing a synthesis estimate; parser fixes
+reparse retained reports without Quartus.
+
+## Tests
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 workdir/dashboard/venv/bin/python -m unittest discover -s tools/dashboard -v
+PYTHONDONTWRITEBYTECODE=1 workdir/dashboard/venv/bin/python -m unittest discover -s tools/dashboard -p 'test_hw*.py' -v
 env -u NO_COLOR PYTHONDONTWRITEBYTECODE=1 workdir/dashboard/venv/bin/python tools/dashboard/capture.py --demo --refresh 0
 env -u NO_COLOR PYTHONDONTWRITEBYTECODE=1 workdir/dashboard/venv/bin/python tools/dashboard/capture.py --project https://github.com/OWNER/REPO --refresh 0
 ```
 
-The [capture helper](../../../tools/dashboard/capture.py) runs a 120×40 headless
-UI, writes `workdir/dashboard/{demo,live}.svg` and a summary JSON without issue
-bodies or raw telemetry records, and exits nonzero for source errors. Dependency
-installation, generated screenshots, logs and environment stay under workdir.
+| Test | Coverage |
+| --- | --- |
+| [test_dashboard.py](../../../tools/dashboard/test_dashboard.py) | Timestamp and duration boundaries, bucket spans, 7-day default, range formatting, history-begins label, Open default and label selector (observed options, combined filters, retention and fallback), multiple-PR dedupe, normalization and closing-link bounds, URL validation, pagination limits, empty and invalid responses, sanitized errors, committed content and binary handling, early empty history, filtering, selection, resize, window switching, refresh, quit, stale retention. |
+| [test_refresh.py](../../../tools/dashboard/test_refresh.py) | Controlled events, fake collectors and clocks: independent snapshots, shared GitHub transport, active/all shortcuts, atomic Overview failure, elapsed and failed durations, clock rollback, window drift, cancellation, Gates click entry and re-entry suppression, initial loading/failure/retry, 80×24 controls. |
+| [test_launcher.py](../../../tools/dashboard/test_launcher.py) | Script-location defaults, remote conversion and refusal, overrides, demo, bounded discovery, environment fallback without recursion or installation. |
+| [test_worktrees.py](../../../tools/dashboard/test_worktrees.py) | Temporary repositories and headless UI: discovery, location and nesting (main, outside, nested snapshot, spaces), detached labels, rename/space parsing, status categories, conflicts, divergence, detached/unborn, missing upstream/base, lock/prune/missing/replaced worktrees, unchanged index metadata, timeout and output limits, status failure, detail truncation, keyboard/filter/detail/resize, selection retention, unavailable/stale/empty states; demo runs no git. |
+| [test_catalog.py](../../../tools/dashboard/test_catalog.py) | Bounded malformed or missing sources, provenance refusal, numeric/N/A sorting, filtering, refresh, modal retention, both sizes; `GatesView` mounted with its real stylesheet; a real-checkout test requiring validated membership and Linux rows; failure/recovery (area retention, disabled run controls, diagnostics, empty feedback) at 120×40, 80×24 and 108×25; historical observation tests sharing one read-only catalog per class (exact revision/evidence hashes, result and cost bounds, identity checks). |
+| [test_telemetry.py](../../../tools/dashboard/test_telemetry.py) | Synthetic attribution, deduplication, partial records, skill evidence, continuation and replay safety. |
+| [test_hw.py](../../../tools/dashboard/test_hw.py) | Resource ratios, inclusive/own hierarchy, RAM properties, positive and negative timing, delay text, corner normalization, subtree boundaries and direction, filters and sort, stage separation, duplicate panels, changed compiled input, CSV/JSON persistence, added/removed/modified inputs in cached and uncached preview, changed tool bytes, copy validation, post-execution input additions without publication, isolated copies, cancel during copy, Linux worker and logs, duplicate-start reuse, failed publication, unresolved ownership. |
+| [test_hw_ui.py](../../../tools/dashboard/test_hw_ui.py) | Selection, filters, subtree actions, exports, details, demo, Dashboard navigation at 80×24, `/`, strict violations, manual-only refresh. |
+| [test_hw_native.py](../../../tools/dashboard/test_hw_native.py) | Opt-in (`HW_NATIVE_TEST_PYTHON`): a harmless parent/child heartbeat, inherited logs, cancelled job, zero descendants; no hardware. |
 
-Token totals describe locally observed provider counters, not billable spend.
-Pricing, negotiated rates, subscription allowances and invoice reconciliation
-are outside this tool; no dollar cost is inferred from tokens. Observed work
-speed is represented by linked delivery durations and activity timestamps, not
-individual performance scores.
-
-Local collection defaults to `$CODEX_HOME/sessions` (or `~/.codex/sessions`)
-and `$CLAUDE_CONFIG_DIR/projects` (or `~/.claude/projects`). Attribution resolves
-the main checkout using `git worktree list`, so launching from an issue worktree
-still includes root and sibling worktree sessions while excluding sibling repos.
-The collector caps each file at 64 MiB, aggregate content at 1 GiB and discovery
-at 5,000 files. Missing homes, malformed records and truncation appear in coverage.
-Codex response IDs and Claude message IDs deduplicate usage; Codex cumulative
-fallback counters use deltas with reset detection. The collector's
-[synthetic tests](../../../tools/dashboard/test_telemetry.py) own these contracts.
-Codex has no observed native skill invocation tool: file-read evidence is the
-available signal. Codex cache-write counters are zero in observed supported data;
-provider schema limitations remain distinct from invoice evidence.
-
-Continuation rollouts sharing a Codex session ID form one session. Response IDs
-are deduplicated across all attributed Codex files, including inherited fork
-responses; repeated cumulative prefixes are replay-safe. A daily usage record
-contains `usage_observed`; a day with sessions but no usage counters has null
-usage categories and is omitted from the token chart, while a measured zero
-remains zero. The session-start chart still includes those sessions. Missing
-session directories and unidentifiable headers mark coverage partial.
-
-## HW browser
-
-[hw_data.py](../../../tools/dashboard/hw_data.py) owns passive discovery, parsing,
-filtering and atomic JSON storage; [hw_ui.py](../../../tools/dashboard/hw_ui.py)
-owns presentation. Shortcut `8` selects HW. Its collection is independent of
-`TabRefresh`: entry, its Refresh button, active-tab `r`, or explicit `R` request
-collection. The periodic `refresh_all` callback does not include HW. `/` reveals
-Filters before focusing search. Demo provides deterministic synthetic HW rows
-and cannot extract reports.
-
-An animated indicator accompanies the status while discovering runs, reading
-selected-run reports or extracting reports. It clears when work finishes, fails
-or is cancelled; replacing a selection keeps feedback for the newest load.
-The bottom detail pane grows with the available terminal height (4–16 rows, including its border),
-while retaining at least three table rows in an 80×24 dashboard. Compact mode
-uses a one-line scrollable summary; full details remain available through Expand.
-
-Discovery reads main and registered worktrees' workdirs plus explicitly added
-folders, excluding tool environments, compilation internals and HW's own output.
-It recognizes Quartus project/map/fit/sta report folders and manually added
-report folders, coalescing `output_files` with its containing run. Discovery
-visits at most 50,000 directories; each parsed report is limited to 64 MiB.
-Project → Build → Stage selectors open the newest matching run, latest stage,
-and Summary. Run labels include observed status and UTC report/input modification
-time (not a claim of historical compilation start time). The recorded date and
-status can filter runs. Missing historical Git revision is explicitly unavailable;
-recognized historical run/manifest metadata supplies revision, never live HEAD.
-Successful compilation status is not hardware acceptance.
-
-The parser reads Quartus ASCII semicolon tables, key-value stage summaries and
-`Type/Slack/TNS` timing-summary blocks. It normalizes resource counts/capacities,
-hierarchy names, RAM dimensions and timing slack while preserving original row
-fields and source hashes. Resource ratios require resource labels and numeric
-usage syntax; version/date text cannot become utilization. Synthesis estimates
-may have usage with unavailable capacity. Map-stage display uses synthesis
-reports; fit/sta hierarchy and RAM ownership use fitted evidence. Repeated
-exported resource rows deduplicate by full reported hierarchy identity, without
-summing parents and children. Parenthesized own logic/register usage is retained;
-missing own counts remain null. RAM hierarchy may omit the top entity; matching
-uses hierarchy component boundaries, never arbitrary name substrings.
-
-Timing summaries normalize display and filename corner names (for example,
-`Slow 1200mV 85C Model` and `slow_85`). They deduplicate clock/check/corner/slack
-observations. TNS is the sum of available summary rows across clock/check/corner,
-explicitly not a count of unique endpoints; missing TNS stays unavailable.
-Per-clock rows remain available in Timing, with a compact summary in the
-scrollable Summary card. Timing paths include positive slack, sort by ascending
-slack initially, retain launch/latch clocks, either endpoint and complete
-reported delay tables. Exported historical sample panels do not add extra paths
-to the newly extracted 20-path samples. The view states sample coverage and keeps
-global timing/hardware acceptance unavailable unless explicitly reported; it
-never derives acceptance from sampled paths or changes the owning acceptance
-parsers. Minimum pulse-width clock summaries are included when reported;
-detailed path extraction supports setup, hold, recovery and removal.
-
-Text search covers retained row fields. Independent selectors filter check,
-corner, launch clock, latch clock and row kind. Numeric minimum/maximum target a
-selected column; **Violations only** means strictly `slack < 0`, excluding zero
-and missing values. Header clicks or the sort selector sort every displayed
-column numerically when numeric, lexically otherwise, both directions; missing
-values sort last. Presets choose most M9Ks, most logic or worst slack. Show RAMs /
-Show Paths use the selected hierarchy subtree; Clear subtree removes it. Paths
-match either endpoint by default; incoming/outgoing mean external-to-subtree /
-subtree-to-external, and internal requires both. Per-view filters and sort,
-project, added folders, run filters and subtree persist; reopen deliberately
-selects Summary and newest matching run. `last_view` is recorded as preference
-metadata but does not override the Summary-on-reopen rule.
-
-The hierarchy tree accompanies a ranked table. The bottom details pane scrolls;
-Expand opens full fields/delay steps. Controls use a horizontally scrollable
-row. At small available widget heights, Summary/status/details compact and the
-filter region scrolls, preserving at least three table lines in an 80×24 full
-dashboard. Settings summarizes recorded device/family/version/entity information
-and exposes searchable complete recorded settings with provenance. Warnings,
-errors, unconstrained paths, ignored constraints and check-timing diagnostics
-remain separate from timing acceptance. CSV writes filtered/sorted row fields;
-JSON writes selected parsed run statistics and provenance. Export defaults to
-the persistent store's `exports/` directory.
-
-### Explicit extraction and process ownership
-
-[hw_extract.py](../../../tools/dashboard/hw_extract.py) requires exactly one
-recorded `.qpf` and compiled `db/`. Complete repository stages are identified by
-`inputs.json` and `src/`, preserving relative RTL/SDC/ROM references. A standalone
-project using parent-relative references is refused without that complete stage.
-Preview identifies tool version/hash, report recipe, compiled/staged input
-identity, scope, command, timeout, temporary output and persistent destination.
-`HW_QUARTUS_STA` overrides tool discovery. Otherwise discovery takes the first
-existing `quartus_sta` from `QUARTUS_BIN`, then `PATH`, then the canonical native
-install `~/intelFPGA_lite/25.1/quartus/bin`, then the Windows Quartus 25.1std seen
-from WSL2 (`/mnt/c/altera_lite/25.1std/quartus/bin64/quartus_sta.exe`). This is the
-order of the [host setup BKM](../../bkm/bkm_host.md). A native tool runs through
-`hw_posix.py`. Only a Windows `.exe` uses `hw_native.py`, and
-`HW_NATIVE_PYTHON` overrides the installed native Windows Python it uses for
-ownership. Preview's version probe is explicit; no
-passive path probes or invokes Quartus.
-
-Start holds one shared extraction lock and re-enumerates the complete compiled
-input set, validating membership and content plus the tool hash before either
-completed-cache reuse or copying. Preview pins a per-file SHA-256 manifest keyed
-by stage-relative paths. After copying, the complete isolated manifest must equal
-the preview manifest before the generated extraction Tcl is added or any Quartus
-process starts; original inputs are rechecked at that boundary too. Before
-publication, re-enumeration again rejects added, removed or modified original
-inputs and changed tools. Rejection retains prior completed snapshots. Every early validation/lock/guard
-failure records a visible failed state and reason; cancellation before reuse or
-copy records cancelled. New
-extraction provenance stores the pinned relative manifest alongside its identity. It
-copies the full stage under the launching worktree's
-`workdir/dashboard/hw-extraction/extract-<id>/`, writes its report-only Tcl there,
-and runs `quartus_sta -t hw_extract.tcl`. It never runs map, fit, assembly or
-programming. Copy checks cancellation and a 600-second bound between files;
-tool execution has a separate 600-second bound. Cancellation after copying is
-checked before launch. The recipe exports resource/settings panels, clocks,
-clock transfers, applied/ignored SDC, unconstrained/check-timing diagnostics,
-per-clock summaries and up to 20 worst full paths per setup/hold/recovery/removal
-at every available operating corner. Unsupported report commands are retained
-as diagnostics, never converted to zero. Missing completion marker or a nonzero
-exit prevents publication.
-
-[hw_native.py](../../../tools/dashboard/hw_native.py) is a separate Windows report
-guardian. It creates the tool suspended, assigns a non-breakaway kill-on-close
-Job Object before resuming, inherits explicit log handles, and waits for the
-job's active-process count to reach zero. Cancel/timeout terminates this owned
-job, including Windows descendants, rather than only the WSL launcher. Guardian
-exit closes the job. [hw_posix.py](../../../tools/dashboard/hw_posix.py) reuses
-[process_worker.py](../../../tools/build/process_worker.py) in a separate Linux
-process for subreaper/pidfd descendant ownership. No physical-programming helper
-is invoked. Logs are bounded in display, literal/sanitized, and available live
-through Logs; full bytes remain in the attempt directory. Closing the dashboard
-requests extraction cancellation and waits for its worker to finish.
-
-A persistent `extraction-owner.json` blocks new work if terminal descendant
-ownership is not proven, even after the advisory lock is released. Such a record
-requires manual verification that its exact attempt processes are terminal
-before removal; it is not automatically recovered or replayed. Failed or
-cancelled attempts preserve existing completed results. Completed extraction
-with the same run/input/recipe/tool version is reused; repeated Start cannot
-create another tool invocation.
-
-### Persistent HW outputs
-
-The canonical directory is **main checkout** `workdir/dashboard/hw/`, resolved
-through read-only `git worktree list`, shared by all issue worktrees. This is the
-owner-authorized HW snapshot exception to disposable generated outputs; it is
-local, ignored, and never committed. `snapshots/` holds normalized statistics,
-`reports/` completed extraction bytes, `exports/` user exports, and
-`preferences.json` presentation preferences. Writes use temporary files plus
-atomic replacement; completed raw reports are published by directory rename.
-Nothing here is automatically deleted on exit, refresh or worktree cleanup.
-
-Snapshot keys include run path identity, content identity, selected stage,
-recipe and tool version; extraction identity includes the full staged compiled
-inputs and database. Discovery hashes recorded reports plus staged inputs, so a
-changed database with byte-identical reports invalidates reuse. Changes retain
-older extraction and display an explicit regeneration requirement. Reopening an
-unchanged run uses normalized stored data without Quartus; absent originals use
-saved statistics and persistent extracted reports. Stage identity prevents a
-stored timing extraction from replacing a synthesis estimate. Reparse of retained
-raw reports is sufficient after parser corrections; it need not rerun Quartus.
-
-### HW verification
-
-[Data/extraction tests](../../../tools/dashboard/test_hw.py) cover reported
-resource ratios, inclusive/own hierarchy, RAM properties, positive and negative
-timing, full delay text, corner normalization, subtree boundaries/direction,
-filters/sort, stage separation, duplicate panels, changed compiled input,
-CSV/JSON persistence, added/removed/modified inputs in cached and noncached
-preview paths, changed tool bytes, copy membership/content validation,
-post-execution input additions with no publication, isolated copies, cancellation
-during copy, actual Linux worker/log behavior, duplicate-start reuse, failed
-publication and unresolved ownership. [UI tests](../../../tools/dashboard/test_hw_ui.py)
-cover selection, filters, subtree actions, exports, details, deterministic demo,
-actual Dashboard navigation at 80×24, `/`, strict violations and manual-only
-refresh. [Native fixture](../../../tools/dashboard/test_hw_native.py) is opt-in:
-set `HW_NATIVE_TEST_PYTHON` to a local WSL path to Windows Python. It launches only
-a harmless parent/child heartbeat fixture, checks inherited logs, cancels the
-owned job and proves zero active descendants. It does not access hardware.
-
-```sh
-PYTHONDONTWRITEBYTECODE=1 workdir/dashboard/venv/bin/python -m unittest discover -s tools/dashboard -p 'test_hw*.py' -v
-PYTHONDONTWRITEBYTECODE=1 workdir/dashboard/venv/bin/python -m unittest discover -s tools/dashboard -v
-```
-
-Real native report extraction is separately qualified against a copied compiled
-Quartus database, comparing source input/report identities before and after,
-parsed resource/timing facts against original reports, and saved reuse with no
-Quartus invocation. Native/simulation/report evidence is never physical evidence.
+Tests run interaction sequences once and resize the same app for layouts,
+reuse one app across modal types with fresh snapshots, wait on collector events
+and readiness, and keep the application's real timer interval. Asyncio debug
+messages about callbacks over 100 ms are retained scheduling diagnostics, not
+failures or performance qualification; exceptions, failed assertions and other
+warnings still fail. The [capture helper](../../../tools/dashboard/capture.py)
+runs a 120×40 headless UI writing `workdir/dashboard/{demo,live}.svg` and a
+summary JSON without issue bodies or raw telemetry, exiting nonzero on source
+errors. Real native extraction is qualified separately against a copied
+compiled database (inputs and reports unchanged, parsed facts equal to the
+originals, saved reuse without Quartus); none of this is physical evidence.
