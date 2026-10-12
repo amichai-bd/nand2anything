@@ -32,7 +32,7 @@ the recorded exact per-fit inventories of the retired DE10-Lite fits: the
 109-subject native02 contract and the 109-subject JTAG
 keyboard plus 2 Mbaud-only DMA fit (`quartus_full_warnings_jtag.json`), each
 valid only for its recorded log (owning page:
-[Quartus warnings](../../src/nand2linux/fpga/QUARTUS_WARNINGS.md)).
+[Quartus warnings](../../src/nand2linux/fpga/DE2-115.md#quartus-warnings)).
 
 ## Board selection
 

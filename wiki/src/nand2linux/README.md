@@ -20,9 +20,9 @@ DE2-115 SoC/controller and pixel clocks with the 12.5 MHz-unit software
 timebase, and scoped evidence. nand2linux supports the DE2-115 only
 ([owner decision](../../project/architecture.md#nand2linux-board)).
 [RTL layout](rtl-layout.md) and the [diagram](rtl-diagram/README.md) index it.
-The [memory clock domain](platform/memory-clock-domain.md) specifies the
-approved 100 MHz SDRAM and memory-controller target; the current hardware
-stays at 25 MHz until its implementation issues land.
+The [memory clock domain](platform/MAS.md#100-mhz-controller-side-crossing)
+runs the SDRAM controller and IO at 100 MHz while the memory controller stays
+at 25 MHz.
 The [hardware performance roadmap](performance-roadmap.md) records selected
 measurement and optimization directions without changing the current contract;
 the [simulation performance-analysis regression](perf/HAS.md) is their evidence

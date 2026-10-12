@@ -282,8 +282,7 @@
             {
               "dir": "wiki/src/nand2linux/fpga",
               "items": [
-                "wiki/src/nand2linux/fpga/DE2-115.md",
-                "wiki/src/nand2linux/fpga/QUARTUS_WARNINGS.md"
+                "wiki/src/nand2linux/fpga/DE2-115.md"
               ]
             },
             {
@@ -338,8 +337,7 @@
               "items": [
                 "wiki/src/nand2linux/platform/HAS.md",
                 "wiki/src/nand2linux/platform/MAS.md",
-                "wiki/src/nand2linux/platform/DV.md",
-                "wiki/src/nand2linux/platform/memory-clock-domain.md"
+                "wiki/src/nand2linux/platform/DV.md"
               ]
             },
             {

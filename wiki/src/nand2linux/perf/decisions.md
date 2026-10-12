@@ -217,7 +217,7 @@ comments and PRs. Keep it short; the study page holds the tables.
   This is a thin standalone margin; C_io remains the 50 MHz fallback.
 - **Measured.** To be added by the implementation PRs.
 - **Links.** [#312](https://github.com/amichai-bd/nand2anything/issues/312),
-  [study](studies/312.md), [specification](../platform/memory-clock-domain.md),
+  [study](studies/312.md), [specification](../platform/MAS.md#100-mhz-controller-side-crossing),
   [PR #343](https://github.com/amichai-bd/nand2anything/pull/343).
 
 ## D10: preserve the two-cycle I-cache lookup; study the fetch buffer (2026-10-07)

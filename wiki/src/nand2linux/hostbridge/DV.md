@@ -98,7 +98,7 @@ src.nand2linux.dv.hostbridge.test_hostbridge`).
 - `python3 tools/style/rtl_style.py check --project nand2linux` reports zero
   violations (macro-only state, no module-local functions).
 - Quartus fit of the whole SoC with the bridge: timing met at the board clocks
-  ([warning contract](../fpga/QUARTUS_WARNINGS.md)).
+  ([warning contract](../fpga/DE2-115.md#quartus-warnings)).
 - Board acceptance: `PING` answered from a
   running Linux with the console still usable; a full VGA frame read equals
   the screen; an injected `ls\n` executes in the Linux shell.
