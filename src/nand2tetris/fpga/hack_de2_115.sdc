@@ -1,4 +1,4 @@
-# nand2tetris DE2-115 timing constraints (wiki/src/nand2tetris/fpga/DE2-115.md).
+# nand2tetris DE2-115 timing constraints (wiki/src/nand2tetris/system/HAS.md).
 # 50 MHz board oscillator; the PLL makes the 25 MHz system clock (c0) that
 # runs all of hack_computer and its 180-degree copy (c1) that leaves on VGA_CLK.
 # One system clock domain; the only other clock is the JTAG TCK of the keyboard

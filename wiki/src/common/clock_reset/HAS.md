@@ -1,109 +1,146 @@
-# Common reset, scalar CDC, and macro architecture
+# Common reset, scalar CDC and macro architecture
 
-## Scope and consumers
+`n2a_reset_sync` turns one active-high asynchronous reset into a destination
+reset that asserts asynchronously and releases on clock edges;
+`n2a_cdc_bit_sync` samples one stable asynchronous level into a clock domain;
+`macros.vh` and `assertion_macros.vh` define the canonical register, memory-port,
+initialization and assertion forms. Consumers: common UART, VGA, PS/2 and JTAG,
+and the nand2mario, nand2doom and nand2linux integrations. The destination
+clock is 25 MHz unless the owning subsystem specifies another; neither module
+embeds a frequency.
 
-This contract supplies the smallest project-neutral clock/reset foundation:
-
-- `n2a_reset_sync` converts one active-high asynchronous reset into an
-  active-high reset that asserts asynchronously and releases on destination
-  clock edges.
-- `n2a_cdc_bit_sync` samples one stable asynchronous scalar level into one
-  destination clock domain.
-- `macros.vh` and `assertion_macros.vh` provide the canonical assertion forms, lint-only unused-bit intent, and repeated
-  one-register sequential forms owned by the
-  [common inventory](../README.md#assertion-and-sequential-macros).
-
-The initial consumers are the common UART and VGA foundations and the
-nand2mario, nand2doom, and nand2linux integration paths. Each destination
-clock domain instantiates its own reset synchronizer. Protocol modules may use
-the scalar synchronizer at a pin boundary, but keep sampling, edge detection,
-and protocol state visible in their own RTL.
-
-The repository default is 25 MHz. These blocks do not embed a frequency;
-their destination clock is 25 MHz unless an owning subsystem explicitly
-specifies another clock.
-
-## Interfaces
+## Interface
 
 ### `n2a_reset_sync`
 
-| Port or parameter | Direction/type | Contract |
+| Port or parameter | Type | Contract |
 | --- | --- | --- |
-| `STAGES` | unsigned parameter, default `2` | Synchronizer length; values below `2` terminate simulation with an actionable error. |
-| `clk_i` | input logic | Destination clock. |
-| `async_reset_i` | input logic | Active-high asynchronous reset request. |
-| `reset_o` | output logic | Active-high destination reset; asserts without a clock edge and releases after `STAGES` rising edges. |
+| `STAGES` | unsigned, default `2` | Chain length; below `2` is a time-zero `$fatal`. |
+| `clk_i` | input | Destination clock. |
+| `async_reset_i` | input | Active-high asynchronous reset request. |
+| `reset_o` | output | Active-high; asserts without a clock edge, releases after `STAGES` rising edges. |
 
 ### `n2a_cdc_bit_sync`
 
-| Port or parameter | Direction/type | Contract |
+| Port or parameter | Type | Contract |
 | --- | --- | --- |
-| `STAGES` | unsigned parameter, default `2` | Synchronizer length; values below `2` terminate simulation with an actionable error. |
-| `RESET_VALUE` | one-bit logic parameter, default `0` | Value loaded into every synchronizer stage while reset is asserted. |
-| `clk_i` | input logic | Destination clock. |
-| `reset_i` | input logic | Active-high asynchronous reset for the synchronizer stages. |
-| `async_i` | input logic | Asynchronous scalar level. It must remain stable long enough to be sampled through the complete chain. |
-| `sync_o` | output logic | Destination-domain level from the final stage. |
+| `STAGES` | unsigned, default `2` | Chain length; below `2` is a time-zero `$fatal`. |
+| `RESET_VALUE` | 1-bit, default `0` | Loaded into every stage while reset is asserted. |
+| `clk_i` | input | Destination clock. |
+| `reset_i` | input | Active-high asynchronous reset of the stages. |
+| `async_i` | input | Asynchronous level, stable long enough to pass the whole chain. |
+| `sync_o` | output | Final stage. |
 
-Only the final synchronizer stage is consumed functionally. The scalar CDC
-contract does not transfer pulses, correlated buses, counters, reset release,
-or request/acknowledge state. Those uses require an explicit pulse/toggle,
-handshake, Gray-code, FIFO, or dual-clock-memory contract.
+One reset synchronizer per destination domain; only the final stage is
+consumed. The scalar synchronizer carries stable levels only; pulses, buses,
+counters, reset release and handshakes need an explicit toggle, handshake,
+Gray-code, FIFO or dual-clock-memory contract. Protocol modules keep sampling
+and edge detection visible, and no macro hides a synchronizer. PLL lock,
+power-up delay, board polarity, debounce and clock generation stay in wrappers.
 
-## Macro boundary
+## Architecture
 
-The exact register and assertion contracts are owned by the
-[common inventory](../README.md#assertion-and-sequential-macros). Every
-register form expands to exactly one state-owning `always_ff` process whose
-next value the caller computes with blocking logic; no macro creates a
-synchronizer, clock crossing, generated clock, memory reset sweep, or hidden
-design state. Assertion-only forms may own a state-free clocked process or a
-declared support register whose name derives from the assertion name.
+Both modules hold a visible `STAGES`-bit shift register in one
+`N2A_DFF_ARST_VAL` form with a blocking next-value shift.
 
-Fatal concurrent and clocked assertion forms are omitted when `SYNTHESIS` is
-defined; the `*_UNGUARDED` clocked forms and `N2A_ASSERT_PARAM` are always
-present; the error-severity concurrent family is omitted only when
-`N2A_DISABLE_ASSERTIONS` is defined. Define either switch before the headers
-are included.
+| Module | Reset | Each rising edge after reset | Output |
+| --- | --- | --- | --- |
+| `n2a_reset_sync` | `async_reset_i` fills every stage with `1` asynchronously | stage 0 takes `0`, stage *i* takes stage *i-1* | final stage: default releases on the second edge |
+| `n2a_cdc_bit_sync` | `reset_i` loads `RESET_VALUE` asynchronously | stage 0 samples `async_i`, later stages shift | final stage: a stable new level appears after two edges |
 
-## Safety and exclusions
+The stage vector carries Intel `SYNCHRONIZER_IDENTIFICATION FORCED` (Quartus
+ignores Xilinx `ASYNC_REG`, so it is omitted). No fixed phase to the input
+transition is promised. `N2A_ASSERT_PARAM(g_invalid_stages, ...)` checks
+`STAGES` over storage kept legally sized. Simulation proves polarity, order,
+latency and failures, not metastability or MTBF.
 
-The synchronizer attributes state implementation intent to supported FPGA
-tools; placement and achieved mean time between failures remain implementation
-evidence. RTL simulation proves reset polarity, edge ordering, stage latency,
-and failure behavior. It cannot model analog metastability or prove that a
-physical synchronizer meets an MTBF target. Quartus timing/placement analysis
-and hardware evidence are separate from the portable Verilator contract.
+## Assertion and sequential macros
 
-PLL lock qualification, power-up delay, board reset polarity, debounce,
-clock generation, and protocol recovery remain in board or project wrappers.
+Prefix `N2A_`; argument order is normative. `macros.vh` includes
+`assertion_macros.vh` and each guarded header includes the other.
 
-## Owned documents
+| Assertion macro | Contract |
+| --- | --- |
+| `N2A_ASSERT(NAME, CLK, RESET, PROPERTY)` | Concurrent, `disable iff` active-high `RESET`, `$fatal`. |
+| `N2A_ASSERT_NO_RESET(NAME, CLK, PROPERTY)` | No reset-disable; only for behavior valid from the first edge. |
+| `N2A_ASSERT_NEVER(NAME, CLK, RESET, CONDITION)` / `N2A_ASSERT_KNOWN(NAME, CLK, RESET, SIGNAL)` | Negation / `!$isunknown` (intent only in two-state Verilator). |
+| `N2A_ASSERT_PROPERTY(...)` / `_NO_RESET(...)` | Default action (message, continue). |
+| `N2A_ASSERT_AFTER_RESET(NAME, CLK, RESET, PROPERTY)` | Fatal, armed one edge after async `RESET` releases via flop `NAME_armed_q`. |
+| `N2A_ASSERT_HISTORY_RST(TYPE, NAME, NEXT, CLK, RESET)` | Support register `TYPE NAME` (`N2A_DFF_RST` of `NEXT`) read only by assertions. |
+| `N2A_ASSERT_ERROR(NAME, CLK, RESET, PROPERTY)`, `_NO_RESET`, `_NEVER`, `_KNOWN` | `$error("N2A_ASSERT %m.%s failed", NAME)`; continues; removed only by `N2A_DISABLE_ASSERTIONS`. |
+| `N2A_ASSERT_ERROR_STABLE_WHEN(NAME, CLK, RESET, HOLD, SIGNAL)` | [Linux assertion-history form](#linux-assertion-history-form). |
+| `N2A_ASSERT_CLOCKED(CLK, RESET, CONDITION)`, `_FATAL(..., MESSAGE)`, `_ERROR(..., MESSAGE)` | Immediate, one `always_ff` at `posedge CLK` under `if (!(RESET))`: default, `$fatal(1, MESSAGE)` or `$error(MESSAGE)`. |
+| `N2A_ASSERT_CLOCKED_WHEN(CLK, RESET, GUARD, CONDITION)`, `_FATAL_WHEN`, `_ERROR_WHEN` | Adds a real nested `if (GUARD)`. |
+| `N2A_ASSERT_CLOCKED_ARST(...)`, `_ARST_WHEN`, `_ARST_FATAL`, `_ARST_FATAL_WHEN` | Event `posedge CLK or posedge RESET`, body in the `else` of `if (RESET) begin end`. |
+| `N2A_ASSERT_CLOCKED_FATAL_UNGUARDED`, `_ERROR_UNGUARDED`, `_FATAL_WHEN_UNGUARDED`, `_ERROR_WHEN_UNGUARDED`, `_ARST_FATAL_UNGUARDED`, `_ARST_FATAL_WHEN_UNGUARDED` | Same bodies kept under `SYNTHESIS`. |
+| `N2A_ASSERT_PARAM(LABEL, CONDITION, MESSAGE)` | `generate if (!(CONDITION)) begin : LABEL initial $fatal(1, MESSAGE); end endgenerate`; always present. |
+| `N2A_ASSERT_INITIAL(CONDITION)` | Time-zero default-action immediate assertion. |
 
-- [Microarchitecture](MAS.md)
-- [Verification plan](DV.md)
-- [RTL BKM](../../../bkm/bkm_rtl.md)
-- [Python DV BKM](../../../bkm/bkm_dv.md)
+Under `SYNTHESIS` every form above is omitted except the error family, the
+`*_UNGUARDED` forms and `N2A_ASSERT_PARAM`.
+
+`_ARST_*` forms (and `N2A_MEM_WRITE_ARST_GATED`) never sample an
+asynchronous-reset net synchronously; the leading `if (RESET)` satisfies Quartus
+template matching (Error 10200 otherwise) and keeps the original four-state
+behavior (an X reset takes the `else`) by construction, unobservable in
+two-state Verilator. A form never changes the original inclusion, sampling or
+severity; the [RTL BKM](../../../bkm/bkm_rtl.md#assertions) maps shapes to forms.
+Define `SYNTHESIS` or `N2A_DISABLE_ASSERTIONS` before including the headers.
+
+Register forms are blocking next-state logic plus exactly one macro; each
+expands to one state-owning `always_ff` and hides no clock crossing.
+Synchronous reset has priority over enable.
+
+| Register or memory macro | Expansion |
+| --- | --- |
+| `N2A_DFF(Q, D, CLK)` | One positive-edge assignment. |
+| `N2A_DFF_EN(Q, D, CLK, ENABLE)` | Guarded by a clock enable. |
+| `N2A_DFF_RST(Q, D, CLK, RESET)` | Synchronous active-high reset to `'0`. |
+| `N2A_DFF_RST_VAL(Q, D, CLK, RESET, VALUE)` | Synchronous reset to `VALUE`. |
+| `N2A_DFF_RST_EN(Q, D, CLK, ENABLE, RESET, VALUE)` | Reset, then enable. |
+| `N2A_DFF_ARST_VAL(Q, D, CLK, RESET, VALUE)` | Asynchronous assertion, only where the owning HAS requires it. |
+| `N2A_DFF_ARST_EN(Q, D, CLK, ENABLE, RESET, VALUE)` | Asynchronous reset, then enable. |
+| `N2A_DFF_ARRAY_EN(MEM, NEXT_MEM, CLK, ENABLE)` | Register array: every element `$low..$high` copied under `ENABLE`. Never a RAM. |
+| `N2A_DFF_ARRAY_RST_EN(MEM, NEXT_MEM, CLK, ENABLE, RESET)` | Reset clears every element to `'0` before the enabled copy. |
+| `N2A_DFF_ARRAY_RST_RANGE(MEM, NEXT_MEM, CLK, RESET, LOW, HIGH)` | No enable: reset sweeps `LOW..HIGH`, otherwise every element captured each edge. |
+| `N2A_DFF_ARRAY_EN_RANGE(..., ENABLE, LOW, HIGH)` / `N2A_DFF_ARRAY_RST_EN_RANGE(..., ENABLE, RESET, LOW, HIGH)` | Caller-named bounds for an indexed slice (one bank of `x[0:1][0:255]`), since synthesis rejects `$low`/`$high` there. |
+| `N2A_MEM_WRITE(MEM, CLK, WRITE_ENABLE, ADDRESS, DATA)` | One indexed word per edge, no reset. |
+| `N2A_MEM_WRITE_LANES(..., DATA, LANE_ENABLE, LANE_WIDTH)` | Lane `l` covers bits `[l*LANE_WIDTH +: LANE_WIDTH]`. |
+| `N2A_MEM_READ(Q, MEM, CLK, ADDRESS)` / `N2A_MEM_READ_EN(Q, MEM, CLK, READ_ENABLE, ADDRESS)` | Registered read every edge, or holding while disabled. |
+| `N2A_MEM_WRITE_ARST_GATED(MEM, CLK, RESET, WRITE_ENABLE, ADDRESS, DATA)` | Event `posedge CLK or posedge RESET`, empty reset branch, write in the `else`; storage never cleared. |
+| `N2A_MEM_WRITE_RST(MEM, CLK, WRITE_ENABLE, ADDRESS, DATA, RESET)` | Register file: synchronous reset sweeps every element to `'0` before the write. Not an inferred RAM. |
+| `N2A_MEM_INIT_FILE(MEM, FILE)` | `initial $readmemh(FILE, MEM)` in simulation and synthesis; a functional contract, adds no reset. |
+| `N2A_MEM_INIT_PLUSARG(MEM, PLUSARG_FORMAT, PATH_BITS, MESSAGE)` | Declares `MEM_init_path`; time-zero `$readmemh` from the plusarg, else `$fatal(1, MESSAGE)`. Unguarded; only in a parameter-selected simulation branch. |
+| `N2A_PLUSARG_INT(VAR, FORMAT, DEFAULT)` | Time-zero integer knob. Unguarded. |
+| `N2A_PLUSARG_CHOICE2(VAR, FORMAT, DEFAULT, KEY_A, VALUE_A, KEY_B, VALUE_B, MESSAGE)` | Time-zero two-choice string knob via task `VAR_plusarg_read`; absent selects `DEFAULT`, other values `$fatal(1, MESSAGE, value)`. Unguarded. |
+| `N2A_UNUSED_BITS(NAME, BITS)` | Lint-only: under Verilator (even with `SYNTHESIS`) declares `NAME = ^(BITS)`; empty elsewhere. `NAME` uses the `unused_` prefix with no consumers; exact slices stay at the call site. |
+
+Separate read and write port processes make same-address collisions
+read-first; memory ports touch one element per edge. Generated clocks,
+synchronizers, multi-register protocols and whole-memory copies stay explicit
+RTL; fabric-generated clocks are not a common idiom.
 
 ## Transition-only forms
 
-`N2A_NBA(Q, D)` expands to one nonblocking assignment without a semicolon
-inside a caller-owned sequential process; `N2A_ASSERT_IMMEDIATE(CONDITION)`
-and `N2A_ASSERT_IMMEDIATE_FATAL(CONDITION, MESSAGE)` supply a procedural
-assertion (default or explicit `$fatal` action) inside such a process and are
-empty under `SYNTHESIS`. `N2A_COMPAT_DFF*` and `N2A_COMPAT_ASSERT*` keep the
-cached-Linux argument order and delegate to the canonical bodies. All of these
-remain defined only until the last product call site adopts a canonical form;
-the style checker reports every product call site.
+`N2A_NBA(Q, D)` (one nonblocking assignment in a caller process),
+`N2A_ASSERT_IMMEDIATE(CONDITION)` and `N2A_ASSERT_IMMEDIATE_FATAL(CONDITION,
+MESSAGE)` (procedural, empty under `SYNTHESIS`), and `N2A_COMPAT_DFF*` /
+`N2A_COMPAT_ASSERT*` (cached-Linux argument order, canonical bodies) exist only
+until the last product call site migrates; the style checker reports each use.
 
 ## Linux assertion-history form
 
 `N2A_ASSERT_ERROR_STABLE_WHEN(NAME, CLK, RESET, HOLD, SIGNAL)` declares
-`NAME_held_prev`, captures `HOLD` through the synchronous `N2A_DFF_RST` form,
-and checks `NAME_held_prev |-> $stable(SIGNAL)`. A hold prevents the *next*
-update, and the flopped hold term sees the same `HOLD` value at the same edge
-as the guarded register even when a testbench changes an input of `HOLD` with
-a blocking assignment at that edge; `$past(HOLD)` does not. Failures report
-`$error("N2A_ASSERT %m.%s failed", NAME)`; `SYNTHESIS` does not disable this
-family, only `N2A_DISABLE_ASSERTIONS` does. The guarded headers include each
-other so either entry point makes every form available.
+`NAME_held_prev`, captures `HOLD` with `N2A_DFF_RST` and checks
+`NAME_held_prev |-> $stable(SIGNAL)`. The flopped term sees the same `HOLD`
+as the guarded register even when a testbench changes it with a blocking
+assignment at that edge; `$past(HOLD)` does not. Error severity; only
+`N2A_DISABLE_ASSERTIONS` removes it.
+
+## Files
+
+| Path | Role | Targets |
+| --- | --- | --- |
+| `src/common/rtl/n2a_reset_sync.sv` | Reset synchronizer | `common_reset_sync`, `common_reset_sync_invalid` |
+| `src/common/rtl/n2a_cdc_bit_sync.sv` | Scalar level CDC | `common_cdc_bit_sync`, `common_cdc_bit_sync_invalid` |
+| `src/common/rtl/macros.vh`, `assertion_macros.vh` | Macro forms | see [DV](DV.md) |

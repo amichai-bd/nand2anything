@@ -1,234 +1,160 @@
-# nand2mario memory high-level architecture
+# nand2mario memory architecture
 
-## Purpose
-
-The memory subsystem owns two things: the project-local inferred-memory
-substrate `n2m_dual_port_ram`, and the Game Boy system memory map that
-answers the CPU's compact bus. The [core HAS](../core/HAS.md#project-interface-package)
-deliberately leaves address decoding and region ownership to this page.
-
-The substrate serves blocks that need a byte-enabled write/read port A and an
-independent read-only port B: the memory map stores here, and later PPU,
-frame, snapshot and host-owned memories. It remains nand2mario-owned until
-another real consumer proves the exact same latency, byte-lane, collision and
-clock-domain contract.
+`n2m_memory` is the Game Boy memory map, the single CPU-bus responder (CPU
+and DMA via [`n2m_system`](../system/HAS.md)), over the project dual-port
+RAM `n2m_dual_port_ram`. 25 MHz, active-high synchronous reset. Banking,
+DMA, registers, boot ROM and host peek belong elsewhere.
 
 ## System memory map
 
-`n2m_memory` is the single responder on the CPU bus. Every 16-bit address
-decodes to exactly one destination:
-
-| Address range | Destination | Size | Behavior |
+| Range | Destination | Size | Behavior |
 | --- | --- | --- | --- |
-| `$0000-$7FFF` | ROM window | 32 KiB window | Forwarded to the [cartridge port](#cartridge-port): the mapper serves reads from the banked ROM backing and consumes writes as MBC register writes (ignored on a ROM-only image). |
-| `$8000-$9FFF` | VRAM | 8 KiB | Read/write store; the PPU reads it through a second port and blocks CPU access during mode 3 ([below](#ppu-access-and-blocking)). |
-| `$A000-$BFFF` | Cartridge RAM window | 8 KiB window | Forwarded to the [cartridge port](#cartridge-port): banked cartridge RAM when the image has RAM and it is enabled, otherwise reads `$FF` and writes are dropped. |
-| `$C000-$DFFF` | WRAM | 8 KiB | Read/write store. |
-| `$E000-$FDFF` | Echo RAM | alias | `$E000+n` is the same byte as `$C000+n` in both directions; `$DE00-$DFFF` have no alias. |
-| `$FE00-$FE9F` | OAM | 160 B | Read/write store; the PPU reads it through a second port and CPU access is blocked during PPU modes 2-3; the [DMA block](../dma/HAS.md) writes it through its own port ([below](#ppu-access-and-blocking)). No corruption behavior. |
-| `$FEA0-$FEFF` | Unusable | none | Reads return `$FF`; writes are ignored. |
-| `$FF00-$FF7F` | Peripheral port | 128 B | Forwarded to the peripheral request/response port below. |
-| `$FF80-$FFFE` | HRAM | 127 B | Read/write store. |
-| `$FFFF` | IE | 1 B | Eight-bit register; all bits read back, bits `[4:0]` drive the CPU's `interrupt_enable_i`. Reset clears it. IE stays here rather than in the [interrupt block](../interrupts/HAS.md#ie-stays-in-the-memory-map). |
+| `$0000-$7FFF` | ROM window | 32 KiB | [Cartridge port](#cartridge-port): banked ROM reads; writes are MBC register writes. |
+| `$8000-$9FFF` | VRAM | 8 KiB | Store; PPU port B; CPU blocked in mode 3. |
+| `$A000-$BFFF` | Cartridge RAM | 8 KiB | [Cartridge port](#cartridge-port): banked RAM when present and enabled, else `$FF`, writes dropped. |
+| `$C000-$DFFF` | WRAM | 8 KiB | Store. |
+| `$E000-$FDFF` | Echo | alias | `$E000+n` is `$C000+n` both ways; `$DE00-$DFFF` have no alias. |
+| `$FE00-$FE9F` | OAM | 160 B | Store; PPU port B; CPU blocked in modes 2-3; [DMA](../dma/HAS.md) write port. No corruption. |
+| `$FEA0-$FEFF` | Unusable | none | `$FF`, writes ignored. |
+| `$FF00-$FF7F` | [Peripheral port](#peripheral-port) | 128 B | Forwarded. |
+| `$FF80-$FFFE` | HRAM | 127 B | Store. |
+| `$FFFF` | IE | 1 B | All eight bits read back; `[4:0]` drive `interrupt_enable_o`; reset clears. |
 
-The open-bus value `$FF` is the project choice for every destination without
-storage. The region bounds and store sizes (`ROM_BYTES` is the ROM window
-size; its storage is the cartridge's) are published in
-[`n2m_memory_pkg`](../../../../src/nand2mario/rtl/memory/n2m_memory_pkg.sv);
-the software placement facts in `cfg/cpu-software.json` must agree with them
-(a unit test checks this) and remain software-only facts.
+Open bus `$FF` is the project value for every destination without storage.
+Region bounds and sizes live in
+[`n2m_memory_pkg`](../../../../src/nand2mario/rtl/memory/n2m_memory_pkg.sv)
+(`ROM_BYTES` is the window); software placement in `cfg/cpu-software.json`
+must agree (unit-tested).
 
 ## Bus protocol and latency
 
-The responder consumes `bus_request_t` and produces `bus_response_t` from the
-[project interface package](../core/HAS.md#project-interface-package) in the
-25 MHz system domain.
-
-- A request is **accepted** on the first rising edge at which it is sampled
-  with `valid` high while no earlier response is still owed. The requester
-  holds every field stable from then until the edge that samples the response.
-- **Internal destinations** (VRAM, WRAM/echo, OAM, unusable, HRAM, IE)
-  present `response.valid` during the cycle after acceptance, so the
-  requester samples the response exactly one edge after the acceptance edge.
-  A read returns the byte captured on the acceptance edge; a write is applied
-  exactly once, on the edge that samples the response. A read of the byte
-  written by the previous request observes the new value.
-- **Cartridge destinations** (the ROM and cartridge RAM windows) are
-  completed by the cartridge's response ([below](#cartridge-port)): the
-  latency is one edge plus whatever the cartridge backing adds, which is
-  nothing for the on-chip backing. The CPU bus contract needs no change: the
-  requester holds the request until the response, and the core's
-  early-response buffer absorbs any latency shorter than a machine cycle
-  without stretching an instruction.
-- Exactly one response completes each request. The response is withdrawn as
-  soon as it has been sampled; an idle bus never sees `response.valid`.
-- Internal and cartridge destinations never raise `fault`. Only the
-  peripheral port can pass a fault back to the CPU.
-- No response field depends combinationally on the live request: the accepted
-  request is held in a register and all response data comes from registered
-  store outputs, registers, the peripheral's response or the cartridge's
-  registered response. This keeps the CPU's read-data path free of
-  combinational loops.
-- `reset_i` (active-high, synchronous) drops any pending response (including
-  one awaited from the cartridge), clears IE, and leaves every store's
-  contents unchanged. Store contents have no reset or power-up value; the
-  ROM is defined only after the cartridge has been loaded. The one
-  exception is the boot VRAM clear: while `vram_clear_i` is asserted port A
-  of the VRAM store writes `$00` at `vram_clear_address_i` (reset is lifted
-  from that port), and the system drives it from its reset sweep.
+| ID | Requirement |
+| --- | --- |
+| MEM-R1 | A request is accepted on the first edge sampling `valid` with no response owed; the requester holds all fields until the response is sampled. |
+| MEM-R2 | Internal destinations respond the cycle after acceptance (one-edge latency). A read returns the byte at the acceptance edge; a write applies once, on the response edge; a read after a write sees the new value. |
+| MEM-R3 | Cartridge windows complete with the cartridge response: one edge plus the backing's delay (none on-chip). The core's early-response buffer absorbs latency shorter than a machine cycle. |
+| MEM-R4 | Exactly one response per request, withdrawn once sampled; an idle bus sees none. Only the peripheral port can fault. |
+| MEM-R5 | No response field depends combinationally on the live request; only `cart_request_o` does, by design. |
+| MEM-R6 | Reset drops any pending response (including an awaited cartridge one) and clears IE; stores keep contents and have no reset or power-up value. Exception: while `vram_clear_i` is high, VRAM port A writes `$00` at `vram_clear_address_i` (reset lifted from that port), driven by the system's reset sweep. |
 
 ## PPU access and blocking
 
-The PPU reads VRAM through `ppu_vram_read_i`, `ppu_vram_address_i[12:0]`,
-`ppu_vram_data_o[7:0]` and `ppu_vram_valid_o`, and OAM through
-`ppu_oam_read_i`, `ppu_oam_address_i[7:0]`, `ppu_oam_data_o[7:0]` and
-`ppu_oam_valid_o`: a read is sampled on every rising edge and its data and
-valid are presented during the next cycle (the store's port B contract,
-read-first against a same-edge write of the same byte on port A). The PPU
-owns no copy of either store; the [video HAS](../video/HAS.md) guarantees
-it reads only while the CPU is blocked.
+The PPU reads VRAM (`ppu_vram_read_i`, `ppu_vram_address_i[12:0]`,
+`ppu_vram_data_o[7:0]`, `ppu_vram_valid_o`) and OAM (`ppu_oam_read_i`, `ppu_oam_address_i[7:0]`, `ppu_oam_data_o[7:0]`,
+`ppu_oam_valid_o`) through port B: data and valid the cycle after a sampled read,
+read-first against port A.
 
-`vram_blocked_i` and `oam_blocked_i` are the PPU's access levels (mode 3,
-and modes 2-3). They are sampled with the CPU request on its acceptance
-edge: a blocked VRAM or OAM read returns `$FF` and a blocked write is
-dropped, each still answered exactly once with the ordinary one-edge
-latency. Other destinations are unaffected. A level that changes between
-acceptance and the response edge does not change the decision.
+`vram_blocked_i` (mode 3) and `oam_blocked_i` (modes 2-3) are sampled at
+acceptance: a blocked read returns `$FF`, a blocked write is dropped, both
+answered once with one-edge latency; a level change after acceptance does
+not alter the decision.
 
-The DMA block writes OAM through `dma_oam_write_i`, `dma_oam_address_i[7:0]`
-and `dma_oam_data_i[7:0]`: one byte lands on every edge where the write is
-sampled high, regardless of the PPU levels. The port shares the store's
-port A with the CPU; the DMA block is the bus owner in front of this
-responder and restricts every CPU access outside HRAM while it transfers
-([DMA HAS](../dma/HAS.md#cpu-access-during-a-transfer)), so the port is
-never contended (an assertion checks it). The DMA's source bytes come
-through the ordinary CPU request path, so they obey every rule of this
-page, including PPU VRAM blocking and the cartridge port's one-outstanding
-rule.
+The DMA writes OAM through `dma_oam_write_i`, `dma_oam_address_i[7:0]`,
+`dma_oam_data_i[7:0]` (one byte per sampled edge, any PPU level) on port A;
+the [DMA restriction](../dma/HAS.md#cpu-access-during-a-transfer) keeps it
+uncontended (asserted). DMA source reads obey every rule here.
 
 ## Peripheral port
 
-`io_request_o`/`io_response_i` is the attachment point of the register-mapped
-peripherals. The [system I/O fan-out](../system/HAS.md#io-fan-out) owns the
-register map inside `$FF00-$FF7F` and routes each access to the block that
-claims it (today the [joypad](../joypad/HAS.md), the
-[serial port](../serial/HAS.md), the [timer](../timer/HAS.md), the
-[interrupt flags](../interrupts/HAS.md) and the
-[PPU registers](../video/HAS.md#registers)); later register blocks join
-there.
+`io_request_o`/`io_response_i` reach the [I/O fan-out](../system/HAS.md#io-fan-out).
 
-- From the cycle after acceptance, `io_request_o` presents the held request
-  (`valid`, `write`, `kind`, full 16-bit `address`, `write_data`) while it
-  decodes to `$FF00-$FF7F`. It stays presented, unchanged, until the peripheral's
-  response is sampled.
-- The peripheral answers with exactly one `io_response_i` whose `valid` is high
-  only while a forwarded request is presented. Its `read_data` and `fault` are
-  passed through to the CPU in the same cycle, so the CPU's latency for a
-  peripheral access is one edge plus the peripheral's own response delay. A
-  combinational responder therefore gives the same one-edge latency as the
-  internal stores.
-- For an address no block claims, the fan-out's **default responder**
-  answers in the same cycle with `$FF`, no fault, and ignores the write.
+- From the cycle after acceptance, `io_request_o` presents the held request (`valid`, `write`, `kind`, 16-bit `address`, `write_data`) unchanged until the response is sampled.
+- The peripheral answers once, `valid` only while a request is presented; `read_data` and `fault` pass to the CPU in the same cycle, so a combinational responder gives one-edge latency.
+- An unclaimed address gets the fan-out's default responder: same cycle, `$FF`, no fault, write ignored.
 
 ## Cartridge port
 
-`cart_request_o`, `cart_ready_i` and `cart_response_i` attach the
-[cartridge mapper](../cartridge/HAS.md), which owns the ROM and cartridge RAM
-behavior and the backing store behind it.
+`cart_request_o`, `cart_ready_i`, `cart_response_i` attach the
+[cartridge mapper](../cartridge/HAS.md).
 
-- `cart_request_o` presents the **live** request (`bus_request_t`, all
-  fields) from the acceptance cycle on while it decodes to one of the two
-  cartridge windows. The requester holds the request, so the held copy is
-  identical; presenting the live request lets an immediately ready cartridge
-  answer with the internal one-edge latency.
-- The request stays presented until the edge that samples `cart_ready_i`
-  high (the cartridge's acceptance); from then on `valid` is low until the
-  response has been sampled. A new cartridge request is never presented while
-  one is outstanding, so the cartridge sees at most one request at a time.
-- The cartridge answers with exactly one `cart_response_i` whose `valid` is
-  high only after acceptance and never combinationally from the request; its
-  `read_data` completes the CPU response in the same cycle. `fault` is
-  always low (an assertion checks it).
-- The memory responder is the port's only requester. The second memory-map
-  requester, OAM DMA, is arbitrated in front of `n2m_memory` by the
-  [DMA block](../dma/HAS.md#bus-ownership), never on the cartridge port
-  itself ([cartridge HAS](../cartridge/HAS.md#backing-port)).
+- `cart_request_o` presents the **live** request from the acceptance cycle while it decodes to a cartridge window, so an immediately ready cartridge answers with one-edge latency.
+- It stays presented until the edge sampling `cart_ready_i`, then `valid` is low until the response is sampled: at most one outstanding request.
+- The cartridge answers once, only after acceptance and never combinationally; `fault` is always low (asserted).
+- DMA is arbitrated in front of `n2m_memory` ([DMA](../dma/HAS.md#bus-ownership)).
 
-The former ROM load port now belongs to the cartridge: `n2m_system` fans the
-load signals to the cartridge backing and mapper.
+## Architecture
 
-## Substrate configuration
+**Decode.** `n2m_memory_decode` is a total priority chain giving
+destination and 15-bit offset (ROM `[14:0]`; VRAM, WRAM, echo `[12:0]`; OAM
+`[7:0]`; HRAM, peripheral `[6:0]`); two `N2A_ASSERT_PARAM` checks require
+regions to tile 16 bits and sizes to match bounds.
 
-- `DATA_WIDTH` is a positive multiple of eight and at least eight bits.
-- `DEPTH` is a power of two and at least two words.
-- `ADDR_WIDTH` equals `$clog2(DEPTH)` and `BYTE_LANES` equals
-  `DATA_WIDTH / 8`.
-- Port A reads and writes. Port B reads only.
-- `DUAL_CLOCK=0` clocks both ports from `clk_a_i`; `clk_b_i` is ignored.
-- `DUAL_CLOCK=1` clocks port A from `clk_a_i` and port B from `clk_b_i`.
+### Request pipeline
 
-The default project system clock is 25 MHz. A consumer using the dual-clock
-mode owns the need and frequency contract for its B domain and must provide
-domain-safe ownership outside this RAM.
+Registers `pending_q`, `held_q` (accepted request), `blocked_q`,
+`cart_wait_q`; decoders `u_decode_live` (live address) and `u_decode_held`.
 
-## Substrate access and latency contract
+- `accept = request_i.valid && !pending_q` captures `held_q` and sets `pending_q`. `blocked_q` captures a live VRAM/OAM destination with its blocking level; it gates the read now and the write later, and forces open bus.
+- Store reads use the live decode on the acceptance edge; data is valid next cycle.
+- The pending cycle muxes by held destination: store output, `ie_q`, `OPEN_BUS_DATA`, `io_response_i.read_data` or `cart_response_i.read_data`. `response_o.valid` is `pending_q`, `pending_q && io_response_i.valid` or `pending_q && cart_response_i.valid`.
+- Store writes use the held decode: `store_write = pending_q && held_q.write && !held_io && !held_cart`, landing on the response edge and never colliding with a same-port read. Addresses use the held offset when writing, live otherwise (identical, as the request is held).
+- `pending_d = accept || (pending_q && !response_o.valid)`.
+- Unusable-window writes enable no store but still answer.
+- `cart_request_o = request_i` with `valid = request_i.valid && cart_dest && !cart_wait_q`; `cart_wait_q` sets on `valid && cart_ready_i`, clears on `cart_response_i.valid`.
 
-Each request is sampled on its port's rising edge. When `read_*_i` is sampled
-high, the corresponding data and valid outputs update after that edge and
-remain stable until a later read. When no read is sampled, valid becomes low
-and data holds.
+**Stores.** Single-clock 8-bit `n2m_dual_port_ram` instances:
 
-Port A byte enables map lane zero to bits `[7:0]`, lane one to `[15:8]`, and so
-on. A write changes only enabled lanes. A simultaneous port-A read/write is
-supported only when every byte lane is enabled; it is write-first and returns
-`write_data_a_i`. A partial write is supported when `read_a_i` is low, and a
-later read observes the enabled-lane merge. An assertion rejects a partial
-same-port read/write because common FPGA memories do not give the disabled
-lanes one portable collision value.
+| Store | Depth | Port A | Port B |
+| --- | --- | --- | --- |
+| VRAM | 8192 | CPU (and boot clear) | PPU `ppu_vram_*` |
+| WRAM | 8192 | CPU | reserved |
+| OAM | 256 (160 used) | CPU; DMA write selected when asserted | PPU `ppu_oam_*` |
+| HRAM | 128 (127 used) | CPU | reserved |
 
-In single-clock mode, a simultaneous port-A write and port-B read of the same
-address is read-first on B: B returns the complete pre-write word. Reads and
-writes of different addresses proceed independently.
+Padding words are unreachable; unused outputs carry a documented
+`PINCONNECTEMPTY` waiver. **IE** `ie_q` is an 8-bit `N2A_DFF_RST_EN`
+written on the pending edge; `interrupt_enable_o = ie_q[4:0]`.
 
-In dual-clock mode, any overlap between an A write request and a B read request
-to the same address is forbidden, independent of exact edge coincidence. The
-owner must arbitrate or transfer ownership before presenting that window; RTL
-assertions on both domains reject it. Different-address overlap is supported.
+**Assertions** (simulation-only, fatal): known request fields;
+`request_held`; `request_matches_held`; `io_response_requested` and known
+peripheral responses; `cart_response_requested`, known cartridge ready and
+response, `cart_never_faults`; `*_read_served`; known PPU ports and levels;
+`dma_oam_port_uncontended`.
 
-## Substrate reset and initialization
+## Dual-port RAM substrate
 
-`reset_a_i` and `reset_b_i` are active-high synchronous resets in their
-respective domains. Reset suppresses that port's request, clears its valid
-output, and leaves its data output and the entire array unchanged. There is no
-power-up initialization contract. Consumers and tests establish known data
-through port A before reading it.
+Byte-enabled read/write port A plus read-only port B (use common
+`n2a_sync_ram` for a one-port whole-word memory).
 
-There is no vendor primitive or simulation replacement in the functional RTL;
-Verilator and Quartus see the same inferred array, which maps to block RAM
-([MAS](MAS.md#substrate-storage-and-ports)). The board build's
-[report gate](../fpga/MAS.md#timing-and-report-gate) accounts for every
-fitted store; preload policy belongs to the cartridge loader.
+| Parameter | Rule |
+| --- | --- |
+| `DATA_WIDTH` | Positive multiple of 8. |
+| `DEPTH` | Power of two, at least 2. |
+| `ADDR_WIDTH` | `$clog2(DEPTH)`. |
+| `BYTE_LANES` | `DATA_WIDTH / 8`; lane 0 is `[7:0]`. |
+| `DUAL_CLOCK` | 0: both ports on `clk_a_i` (`clk_b_i` ignored). 1: port B on `clk_b_i`; the consumer owns the B-domain contract and ownership transfer. |
 
-## Reuse boundary
+| ID | Requirement |
+| --- | --- |
+| RAM-R1 | A sampled read updates data and valid after the edge; data holds until the next read, valid falls without one. |
+| RAM-R2 | A write changes only enabled lanes. Same-port read/write needs all lanes (write-first, returns `write_data_a_i`); a partial same-port read/write is rejected by assertion. |
+| RAM-R3 | Single clock: same-address A write with B read is read-first on B. |
+| RAM-R4 | Dual clock: any same-address A-write/B-read overlap is forbidden, asserted in both domains; different addresses are independent. |
+| RAM-R5 | `reset_a_i`/`reset_b_i` (synchronous, per domain) suppress the port's request and clear valid, leaving data and array unchanged; no power-up value. |
 
-Use common `n2a_sync_ram` for a one-clock, one-address, whole-word read-first
-memory. Use the project substrate only when the second port, byte enables,
-valid strobes, or explicit dual-clock ownership is required. Common reset
-release, scalar CDC, and assertion definitions come from `src/common/`.
+### Substrate storage and ports
 
-Consumers of the memory map are the CPU and the DMA block through
-[`n2m_system`](../system/HAS.md), the [cartridge](../cartridge/HAS.md) on
-the cartridge port and the focused tests. Source lineage and the
-independent-rewrite requirement are recorded in the
-[source lineage](../source-lineage.md). The microarchitecture and focused
-verification are specified in [MAS.md](MAS.md) and [DV.md](DV.md).
+One array in canonical forms: an `N2A_MEM_WRITE_LANES` port on `clk_a_i`
+(`write_a_i && !reset_a_i`) and two read-first `N2A_MEM_READ` ports with
+**no read enable** (`array_a`, `array_b`), because MAX 10 M9K true-dual-port
+mode has none and read enables made Quartus copy an 8 KiB store into
+117,503 LEs and 65,546 registers. Enables, hold and bypass sit beside it:
 
-## Out of scope here
+- Port A: `bypass_a_q`, `write_data_a_q` register the write every edge; `read_data_a_o` is `held_a_q` when not valid, else `write_data_a_q` on bypass, else `array_a`; `held_a_q` registers the output.
+- Port B: `array_b` when valid, else `held_b_q` (registered on B's clock).
 
-MBC banking and cartridge RAM behavior (owned by the
-[cartridge block](../cartridge/HAS.md) behind the cartridge port), SDRAM and
-the UART cartridge loader; the DMA engine and the CPU restriction during a
-transfer (owned by the [DMA HAS](../dma/HAS.md)) and OAM corruption; every register
-inside `$FF00-$FF7F` (owned by the blocks behind the peripheral port); the
-boot ROM; and host peek. Each belongs to its own issue and attaches through
-the ports above without changing the CPU.
+Quartus maps one block-RAM copy per used read port and prunes unused ones;
+the same 8 KiB store then fits 36 LEs, 27 registers and 131,072 bits (two
+copies). Port B's logic is generated on `clk_a_i` or `clk_b_i`. Reset gates
+the write enable; the array has no reset or initialization. Four
+`N2A_ASSERT_PARAM` checks (`g_invalid_data_width`, `g_invalid_depth`,
+`g_invalid_addr_width`, `g_invalid_byte_lanes`) reject bad configurations;
+macros require known controls and write data outside reset.
+
+## Files
+
+| Path | Role |
+| --- | --- |
+| [`rtl/memory/n2m_memory_pkg.sv`](../../../../src/nand2mario/rtl/memory/n2m_memory_pkg.sv), [`n2m_memory_decode.sv`](../../../../src/nand2mario/rtl/memory/n2m_memory_decode.sv), [`n2m_memory.sv`](../../../../src/nand2mario/rtl/memory/n2m_memory.sv) | Memory map |
+| [`rtl/memory/n2m_dual_port_ram.sv`](../../../../src/nand2mario/rtl/memory/n2m_dual_port_ram.sv) | Substrate |
+| [`dv/memory/`](../../../../src/nand2mario/dv/memory/) | Model and tests ([DV](DV.md)) |

@@ -202,7 +202,7 @@ I product, 1024x128 `{set[7:0], way[1:0]}` for the D product, 256x128
 `{set[5:0], way[1:0]}` for the 4 KiB profile. A D row holds tag/valid/modified/
 MRU per way; an I row holds tags and tree-PLRU bits, with valid bits as one flop
 per way and set and no modified state. Each is an `n2l_cache_array` over the
-common [`n2a_sdp_ram_enabled`](../../common/memory/SHARED_CONTRACTS.md#enabled-simple-dual-port-same-clock-ram).
+common [`n2a_sdp_ram_enabled`](../../common/memory/HAS.md#enabled-simple-dual-port-same-clock-ram).
 A lookup enables the tag read; comparison selects the line; only a hit enables
 the data read. Store/probe hits select the matching line; a dirty refill reads
 its victim first; clean fills and demand misses read no data. Writes use an
@@ -982,10 +982,10 @@ unsigned and zero-extended to 32 bits against package constants.
 
 Text and font RAMs (`n2l_vga_ram`, one each) are four byte lanes of 1024 words;
 each lane (`g_lane[*]`) is a bus-side
-[`n2a_sync_ram_held`](../../common/memory/SHARED_CONTRACTS.md#enabled-read-hold-composition)
+[`n2a_sync_ram_held`](../../common/memory/HAS.md#enabled-read-hold-composition)
 (`u_bus`: write `wr_en && lane_wr_en[lane]`, read on `rd_en`, held word while
 low, OLD byte on same-address read/write) plus a scan-out replica
-[`n2a_sdp_ram_dc`](../../common/memory/SHARED_CONTRACTS.md#independent-clock-read-replica-collision-undefined)
+[`n2a_sdp_ram_dc`](../../common/memory/HAS.md#independent-clock-read-replica-collision-undefined)
 (`u_pix`: same write on `clk`, one byte per `pix_clk`, lane from the registered
 low address bits). `rst` only qualifies assertions; no storage is reset or
 initialized. A same-word cross-clock collision yields unspecified pixel data for

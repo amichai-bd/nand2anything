@@ -1,105 +1,74 @@
-# nand2mario joypad high-level architecture
+# nand2mario joypad architecture
 
-## Purpose
-
-`n2m_joypad` provides the Game Boy joypad register P1/JOYP (`$FF00`) to
-programs running on the [core](../core/HAS.md), raises the joypad interrupt
-into the [interrupt-flag register](../interrupts/HAS.md), and supplies the
-core's STOP policy input and qualified wake request
-([core HAS](../core/HAS.md#complete-cpu-interface)). It attaches to the
-memory map's [peripheral port](../memory/HAS.md#peripheral-port) through the
-[system I/O fan-out](../system/HAS.md#io-fan-out). It is an independent
-rewrite; the [source lineage](../source-lineage.md) records the reference
-evidence.
+`n2m_joypad` provides P1 (`$FF00`) on the
+[peripheral port](../memory/HAS.md#peripheral-port), raises IF bit 4 and
+drives the [core's](../core/HAS.md#complete-cpu-interface) STOP level and
+wake. 25 MHz, synchronous reset. Out of scope: switches, debounce, analog
+settling, CGB.
 
 ## Button input
 
-`buttons_i[7:0]` is an active-high, already debounced button byte in the
-25 MHz domain, sampled into a register on every system edge:
+`buttons_i[7:0]` is active-high, already debounced, in the 25 MHz domain and
+sampled every edge; a change is visible to reads one edge later. No
+machine-cycle alignment is required.
 
-| Bit | Button | Row |
-| --- | --- | --- |
-| 0 | Right | directions |
-| 1 | Left | directions |
-| 2 | Up | directions |
-| 3 | Down | directions |
-| 4 | A | actions |
-| 5 | B | actions |
-| 6 | Select | actions |
-| 7 | Start | actions |
-
-No timing relation to the machine cycle is required; a change becomes
-visible to reads one edge after it was sampled. Debounce and the board
-mapping of physical switches belong to a later board wrapper; the system
-test drives the byte directly.
+| Bit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Button | Right | Left | Up | Down | A | B | Select | Start |
+| Row | directions | directions | directions | directions | actions | actions | actions | actions |
 
 ## Register
 
 | Bit | Read | Write |
 | --- | --- | --- |
 | 7:6 | 1 | ignored |
-| 5 | Select actions row: 0 selects | stored |
-| 4 | Select directions row: 0 selects | stored |
-| 3 | Down / Start line, 0 = pressed | ignored |
-| 2 | Up / Select line, 0 = pressed | ignored |
-| 1 | Left / B line, 0 = pressed | ignored |
-| 0 | Right / A line, 0 = pressed | ignored |
+| 5 | Select actions row (0 selects) | stored |
+| 4 | Select directions row (0 selects) | stored |
+| 3:0 | Down/Start, Up/Select, Left/B, Right/A lines; 0 = pressed | ignored |
 
-The four lines are the OR of the selected rows' buttons: a row whose select
-bit is 0 contributes its four buttons, so with both rows selected a line
-reads 0 when either of its buttons is pressed, and with no row selected the
-lines read 1 regardless of the buttons. Reset (active-high, synchronous)
-clears the sampled buttons and selects both rows (bits `[5:4]` = `00`), so
-P1 reads `$CF` with nothing pressed, the DMG post-boot value. The
-boot-ROM-era contents of other registers are not modelled elsewhere; this
-reset value is the zero of the select bits.
+## Requirements
 
-## Interrupt and wake
+| ID | Requirement |
+| --- | --- |
+| JOY-R1 | Each line is the OR of the selected rows' buttons; with no row selected the lines read 1. |
+| JOY-R2 | Reset clears the sampled buttons and selects both rows: P1 reads `$CF` with nothing pressed (DMG post-boot). |
+| JOY-R3 | A *fall* is an edge after which a selected line is pressed that was not pressed or not selected before: a selected press, or a P1 write exposing a pressed button. |
+| JOY-R4 | `interrupt_o` and `wake_o` pulse high for exactly one cycle, the cycle after a fall. Several lines on one edge make one pulse; holds, releases, unselected presses and hiding writes make none. A button held through reset falls on the first edge after release. |
+| JOY-R5 | `selected_active_o` is high while any selected line is pressed. |
+| JOY-R6 | Only `$FF00` is claimed; reads have no side effect; a write lands on the one edge the memory map answers. |
 
-A *fall* is a system edge at which a line of the selected rows becomes
-pressed: it was not pressed (or not selected) before the edge and is
-pressed and selected after it. Both causes count:
-
-- a button of a selected row is sampled pressed;
-- a P1 write selects a row that has a pressed button.
-
-On the cycle after a fall, `interrupt_o` and `wake_o` are high for exactly
-one system cycle. Several lines falling on one edge make one pulse; a held
-button, a release, a press on an unselected row and a select write that
-hides a pressed button make none. A button held while reset releases is a
-fall on the first edge after release (the reset state is nothing pressed).
-`interrupt_o` is the set request of IF bit 4; `wake_o` is the qualified
-digital wake request of the core's STOP state, so a selected-line fall both
-flags the interrupt and releases STOP. `selected_active_o` is the level the
-core's STOP policy samples: high while any selected line is pressed.
-
-## Interfaces
+## Interface
 
 | Port | Direction/type | Contract |
 | --- | --- | --- |
-| `clk_i`, `reset_i` | input logic | 25 MHz system clock; active-high synchronous reset. |
-| `buttons_i[7:0]` | input logic | Active-high buttons in the order above, sampled every edge. |
-| `io_request_i` | input `bus_request_t` | The memory map's forwarded request. `kind` is ignored. |
-| `io_response_o` | output `bus_response_t` | `valid = io_request_i.valid AND io_selected_o`, `fault = 0`, `read_data` the P1 byte in the same cycle. |
-| `io_selected_o` | output logic | High while `io_request_i.address` is `$FF00`, independent of `valid`. |
-| `selected_active_o` | output logic | High while a selected line is pressed (the core's `joyp_selected_active_i`). |
-| `interrupt_o` | output logic | One-system-cycle pulse after a fall; set request for IF bit 4. |
-| `wake_o` | output logic | The same pulse; the core's `wake_i`. |
+| `buttons_i[7:0]` | in | Buttons in the order above. |
+| `io_request_i` | in `bus_request_t` | Forwarded request; `kind` ignored. |
+| `io_response_o` | out `bus_response_t` | `valid = io_request_i.valid && io_selected_o`, `fault = 0`, `read_data` P1, same cycle. |
+| `io_selected_o` | out | `address == $FF00`, independent of `valid`. |
+| `selected_active_o` | out | Core `joyp_selected_active_i`. |
+| `interrupt_o` | out | IF bit 4 set request. |
+| `wake_o` | out | Same pulse; core `wake_i`. |
 
-A write is applied on the edge that samples the response, which is the only
-cycle the memory map presents an answered request, so each CPU write lands
-exactly once; a fall it causes pulses on the following cycle. Reads have no
-side effect.
+## Architecture
 
-## Consumers
+Three `N2A_DFF_RST` registers (reset to zero): `buttons_q[7:0]`,
+`select_q[1:0]` (P1 `[5:4]`) and `event_q`.
 
-[`n2m_system`](../system/HAS.md) instantiates one joypad, routes it through
-the I/O fan-out, feeds `interrupt_o` to the interrupt-flag register and
-`selected_active_o`/`wake_o` to the core, and exposes `buttons_i` as a
-system input. The [DV plan](DV.md) owns the focused and composed
-verification; the [MAS](MAS.md) owns the implementation.
+1. `buttons_d = buttons_i`; `select_d = write_data[5:4]` on `write_p1`, else `select_q`.
+2. `pressed = ({4{~select[0]}} & buttons[3:0]) | ({4{~select[1]}} & buttons[7:4])`, for the stored (`pressed_q`) and next (`pressed_d`) pair.
+3. `event_d = |(pressed_d & ~pressed_q)`, so presses, select writes and their coincidence make at most one pulse.
 
-## Out of scope
+`interrupt_o = wake_o = event_q`; `selected_active_o = |pressed_q`;
+`read_data = {2'b11, select_q, ~pressed_q}`. Outputs depend only on
+registers and the forwarded request, so buttons never reach the CPU
+combinationally. Fatal simulation assertions require known controls
+(including `buttons_i`), access fields and write data, and that a pulse only
+follows a fall.
 
-Physical switches, debouncing, a host (UART) button source, the DMG's
-analog line settling and the CGB's input differences are not modelled here.
+## Files
+
+| Path | Role |
+| --- | --- |
+| [`rtl/joypad/n2m_joypad.sv`](../../../../src/nand2mario/rtl/joypad/n2m_joypad.sv) | RTL |
+| [`dv/joypad/joypad_model.py`](../../../../src/nand2mario/dv/joypad/joypad_model.py) | Python model |
+| [`dv/joypad/test_joypad.py`](../../../../src/nand2mario/dv/joypad/test_joypad.py) | Focused test, registry target `n2m_joypad` |

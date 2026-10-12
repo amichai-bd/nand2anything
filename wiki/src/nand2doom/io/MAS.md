@@ -243,7 +243,7 @@ rate (3 and 2 Mbaud). Across a ten-bit frame that drift leaves the FT232R's
 sample of the last data bit within tens of nanoseconds of the device's bit
 edge, so neither integer rate is used. The fractional period stretches
 individual bits by one clock from a per-frame remainder (see the
-[common PHY](../../common/uart/MAS.md#fractional-period)), so the average rate
+[common PHY](../../common/uart/HAS.md#fractional-period)), so the average rate
 is exact and no error accumulates across a frame.
 
 ### Bit-timing error budget
@@ -581,7 +581,7 @@ vendor simulation library enters this block.
 the endpoint's `inject_*` byte handshake to the keyboard's scan-inject port.
 The endpoint owns the IR1/IR2 wire protocol, the TCK/system crossings and the
 Intel hub's late-TDI rule (the command is the last 64 bits shifted in); its
-contract is the [common endpoint MAS](../../common/jtag/MAS.md).
+contract is the [common endpoint HAS](../../common/jtag/HAS.md).
 
 `n2d_jtag_tap` has two backends with the same module name, selected by source
 list like the DE10-Lite clock pair:

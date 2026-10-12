@@ -28,14 +28,14 @@ SELECTION_ANCHORS = (
     "wiki/showcase/tetris/project-stats.svg",
     "wiki/showcase/tetris/regress-level0-summary.json",
     "wiki/showcase/tetris/system-hierarchy.svg",
-    "wiki/src/nand2tetris/fpga/DE2-115.md",
+    "wiki/src/nand2tetris/system/HAS.md",
     "wiki/src/nand2tetris/rtl-diagram/nand2tetris-rtl-diagram.json",
     "src/nand2mario/cfg/showcase.json",
     "wiki/showcase/nand2mario/build-and-tests.svg",
     "wiki/showcase/nand2mario/project-stats.svg",
     "wiki/showcase/nand2mario/regress-level0-summary.json",
     "wiki/showcase/nand2mario/system-hierarchy.svg",
-    "wiki/src/nand2mario/fpga/MAS.md",
+    "wiki/src/nand2mario/fpga/HAS.md",
     "wiki/src/nand2mario/rtl-diagram/nand2mario-rtl-diagram.json",
     "src/nand2doom/cfg/showcase.json",
     "wiki/showcase/doom/build-and-tests.svg",
@@ -292,7 +292,7 @@ class RepositoryTest(unittest.TestCase):
             for rel in set(SELECTION_ANCHORS):
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(showcase.ROOT / rel, root / rel)
-            mas = root / "wiki/src/nand2mario/fpga/MAS.md"
+            mas = root / "wiki/src/nand2mario/fpga/HAS.md"
             mas.write_text(mas.read_text().replace("| 4,651 |", "| 4,652 |"))
             code, out = self.run_check("--root", tmp, "--project", "nand2mario")
             self.assertEqual(code, 1)

@@ -79,7 +79,7 @@ staged vendor copy from working-tree source freshness comparisons.
 ## Explicit ROM staging
 
 The closure composes the explicit
-[`n2a_rom`](../../src/common/memory/SHARED_CONTRACTS.md#synchronous-rom-with-initial-contents)
+[`n2a_rom`](../../src/common/memory/HAS.md#synchronous-rom-with-initial-contents)
 contract, so the Quartus source list carries `n2a_rom_intel.sv` and never the
 portable file. The staging owner's `rom_images` map names every `n2a_rom`
 instance by its exact instance chain from the top and gives the top-level

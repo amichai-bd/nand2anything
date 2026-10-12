@@ -1,5 +1,5 @@
 // nand2tetris board top for the Terasic DE2-115 (EP4CE115F29C7,
-// wiki/src/nand2tetris/fpga/DE2-115.md)
+// wiki/src/nand2tetris/system/HAS.md)
 //----------------------------------------------------------
 // A thin wrapper: everything runs in one 25 MHz domain from the PLL.
 // 1. Clock: CLOCK_50 into hack_de2_115_pll; c0 = 25 MHz system clock,
