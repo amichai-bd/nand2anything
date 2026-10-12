@@ -1,17 +1,16 @@
 # nand2linux console
 
-The bring-up console for nand2linux on the DE2-115 (its only board): one
-running application with a human Textual TUI and a local attached CLI for
-people and agents, operating the same backend state, action handlers,
-capability checks, jobs and single hardware connection. It covers FPGA
-bring-up, a real Linux command line, actual VGA text, program builds and file
-transfers. Agents start with the [agent CLI](#agent-cli). `bin/n2l_app` (alias
-`bin/n2l_tui`) opens it disconnected; the [launcher](../launchers/SPEC.md)
-owns preference validation and catalog discovery. The
-[platform contract](../../src/nand2linux/platform/HAS.md) owns CPU, memory and
+Bring-up console for nand2linux on the DE2-115 (its only board): one
+application whose human Textual TUI and local attached CLI share backend
+state, actions, capability checks, jobs and the single hardware connection,
+covering FPGA bring-up, a Linux shell, actual VGA text, builds and file
+transfer. Agents start with the [agent CLI](#agent-cli).
+`bin/n2l_app` (alias `bin/n2l_tui`) opens it disconnected; the
+[launcher](../launchers/SPEC.md) owns preference validation and catalog
+discovery, the [platform](../../src/nand2linux/platform/HAS.md) CPU, memory and
 board integration; physical acceptance is firstmate-owned.
 
-<!-- wiki-budget: single owner of the console device protocols, TUI, Build and attached-CLI contracts, merged from seven pages; every section is cited by code, tests or other specs -->
+<!-- wiki-budget: the console's CLI, device protocols, action registry and test map are the largest contract in the repo; a split was rejected to keep files few -->
 
 Implementation: [session and CLI](../../../src/nand2linux/tools/n2l_console.py),
 [Controller and UI bridge](../../../src/nand2linux/tools/n2l_console_tui.py),
@@ -25,51 +24,48 @@ firstmate scheduling.
 
 ## Outcomes
 
-1. At the bench the owner connects explicitly, follows bring-up state, sees
-   the actual 80x30 VGA text and types at the Linux shell in keyboard mode.
-2. A person or agent discovers and attaches to the visible TUI, inspects
-   structured state, takes control and invokes the same finite actions; either
-   side takes control explicitly while both keep inspecting.
+1. The owner connects explicitly, follows bring-up state, sees the actual
+   80x30 VGA text and types at the Linux shell in keyboard mode.
+2. A person or agent attaches to the visible TUI, inspects structured state,
+   takes control explicitly and invokes the same finite actions; both sides
+   keep inspecting.
 3. A developer selects a source or data file, builds with the qualified SDK,
    confirms publication and verifies the guest result or download.
-4. A person browses the drop box and FPGA Linux side by side and copies files
-   or folders into the other side's fixed Inbox, reviewing existing names with
-   a per-file replace, rename or skip, with progress visible.
-5. After a problem the owner inspects one action history and raw evidence,
-   including what was rejected, by which interface and why.
+4. Drop box and FPGA Linux browse side by side; files or folders copy into the
+   other side's fixed Inbox with per-file replace, rename or skip and visible
+   progress.
+5. After a problem one action history and raw evidence show what was
+   rejected, by which interface and why.
 
 | Requirement | Contract |
 | --- | --- |
-| Shared capabilities | Every application action (connection, sync, recovery, shell, bridge/relay display and input, pipeline, monitor/loader, host and guest files, builds, diagnostics, settings, shutdown) has a finite discoverable name and schema; unavailable capabilities report their real reason, never a generic success. CLI offers an attached shell and one-shot JSON commands with meaningful exit status; callers read data, not widget positions. |
-| Device guarantees | Setup performs no device access. Connecting does not mean an image is programmed, Linux runs or input works: state separates connection, verified mode, health, capability and historical provenance. Native and guest uncertainty persist. No automatic reset, blind retry or unverified recovery. |
-| VGA and input | The UART bridge reads actual VGA character memory; independent persistent JTAG carries host keyboard input beside the real PS/2 keyboard; slow or unavailable JTAG never stalls VGA; unconfigured input is unavailable with no UART fallback. Only complete validated frames replace the display, with no backlog. |
+| Shared capabilities | Every action (connection, sync, recovery, shell, bridge/relay display and input, pipeline, monitor/loader, host and guest files, builds, diagnostics, settings, shutdown) has a finite discoverable name and schema; unavailable ones report their real reason, never generic success. CLI: attached shell and one-shot JSON commands with meaningful exit status; callers read data, not widgets. |
+| Device guarantees | Setup touches no device. Connected does not mean programmed, Linux running or input working: state separates connection, verified mode, health, capability and historical provenance. Native and guest uncertainty persist. No automatic reset, blind retry or unverified recovery. |
+| VGA and input | The UART bridge reads actual VGA character memory; independent persistent JTAG carries host keys beside the real PS/2 keyboard; slow or absent JTAG never stalls VGA; unconfigured input is unavailable, no UART fallback. Only complete validated frames replace the display, no backlog. |
 | Frame target | Median ≤ 150 ms (aim 100 ms) over 100 consecutive frames at 500000 baud and unchanged 16 ms FTDI latency, reporting p95/max and boundaries; transport receipt, UI delivery and visible output are distinct. |
-| Files | Files mode pauses the bridge, uses the selected mailbox or legacy relay service, and restores the bridge only after verified closure; `/host` is a read-only noexec view of verified publication; publication is no-replace and digest-checked, never inferred from mailbox consumption; upload, run, RAM loading and boot entry are distinct. |
-| SDK | Local reproducible builds with the qualified compiler/sysroot; no silent toolchain install, no compiling on the FPGA; the checked-in drop box is the normal host directory, with the explicit scripting override. |
+| Files | Files mode pauses the bridge, uses the selected mailbox or legacy relay service and restores the bridge only after verified closure; `/host` is a read-only noexec view; publication is no-replace and digest-checked, never inferred from mailbox consumption; upload, run, RAM loading and boot entry are distinct. |
+| SDK | Local reproducible builds with the qualified compiler/sysroot; no silent install, no compiling on the FPGA; the checked-in drop box is the normal host directory, with an explicit scripting override. |
 | Doctor | Bounded credential-free bundle and crewmate workflow; attached control adds no hardware owner or authority. |
-| Non-goals | Network service, persistent daemon, general RPC, arbitrary host eval/exec, second UART owner, screen scraping, RTL/clock/kernel changes, new board protocols, automatic programming, synthetic VGA evidence. |
+| Non-goals | Network service, persistent daemon, general RPC, host eval/exec, second UART owner, screen scraping, RTL/clock/kernel changes, new board protocols, automatic programming, synthetic VGA evidence. |
 
 ### Bring-up path rule
 
 The bare-metal [monitor](../../src/nand2linux/monitor/HAS.md) runs before
 Linux on a fresh bitstream or after RTL changes to devices, memory, interrupts
-or the host bridge: fast SoC diagnostics with per-check PASS/FAIL and a
-verified report digest, not a substitute for Linux, its drivers or end-to-end
-acceptance. Monitor entry needs the existing loader admission, leaves mode
-`monitor` and never returns to the boot ROM; a later Linux load needs an
-explicit reset or reprogram.
+or the host bridge: per-check PASS/FAIL with a verified report digest, not a
+substitute for Linux, drivers or end-to-end acceptance. Entry needs loader
+admission, leaves mode `monitor` and never returns to the boot ROM; Linux then
+needs an explicit reset or reprogram.
 
 ### Host bridge and synthesize rules
 
 When PING establishes bridge support, the bridge is the default for raw VGA
-memory with separate JTAG keyboard input; the explicitly selected legacy relay
-keeps its protocol. Filesystem semantics use the Linux protocol and its
-verified file service. The console owns the bridge token and needs a checked
-release before handing the wire to another protocol; mailbox consumption never
-proves publication. A stale configured boot directory (recorded and current
-input digests differ) is offered a rebuild into a fresh stamped directory with
-the existing builder, then synthesis, keeping the old one; staging refuses
-stale inputs.
+memory with separate JTAG keys; an explicitly selected legacy relay keeps its
+protocol. Filesystem semantics use the Linux protocol and its verified file
+service. The console owns the bridge token and needs a checked release before
+another protocol uses the wire. A stale configured boot directory is offered a
+rebuild into a fresh stamped directory, then synthesis, keeping the old one;
+staging refuses stale inputs ([board chips](#board-chips)).
 
 ### Acceptance
 
@@ -78,29 +74,26 @@ stale inputs.
 2. Real CLI subprocesses attached to a live deterministic Textual app prove
    visible state changes, source-tagged history and shared ownership.
 3. Takeover, stale attachments, restart, pending confirmations, long jobs,
-   cancellation, rejected or busy operations and event-gap recovery are
-   exercised.
+   cancellation, rejected or busy operations and event gaps are exercised.
 4. Endpoint permissions, malformed or oversized requests, bounded storage,
    redaction, log failures and slow clients have failure tests.
 5. Device, file, SDK, loader and UI regressions keep passing; a physical
-   campaign names the exact code and artifacts and separates board
-   observations from software evidence.
+   campaign names exact code and artifacts and separates board observations
+   from software evidence.
 6. Headless mouse/keyboard tests prove every action reachable, read-only group
    opening, pinned Control and working arrows at narrow widths, three-row
    buttons, current disabled reasons and scrollable Files/VGA content.
 
 ## Host and command surface
 
-The only human UI is the dashboard-styled Textual app
-(`n2l_console_app.py`, [below](#textual-console-app-dashboard-styling)), run
-in a WSL terminal; `n2l_console_tui.py` keeps the Model, the single-owner
-Controller and the F2-F5 bridge, and `bin/n2l_tui` starts the same app (no
-curses renderer). It starts disconnected and uses the same `Session` as
-CLI/API callers. Serial is imported only for a direct port; an explicitly
-selected native Windows Python with pyserial owns COM through the
-[private adapter](#private-windows-serial-adapter). No dependency
-installation, interpreter discovery, port scan or automatic connection;
-inspecting installed modules is not native runtime validation.
+The only human UI is the [Textual app](#textual-console-app-dashboard-styling) in a WSL terminal;
+`n2l_console_tui.py` keeps the Model, single-owner Controller and F2-F5 bridge,
+and `bin/n2l_tui` starts the same app (no curses renderer). It starts
+disconnected and uses the CLI/API `Session`. Serial is imported only for a
+direct port; an explicitly selected native Windows Python with pyserial owns
+COM through the [private adapter](#private-windows-serial-adapter).
+No dependency installation, interpreter discovery, port scan or automatic
+connection; inspecting installed modules is not native runtime validation.
 
 ```sh
 python3 -B src/nand2linux/tools/n2l_console.py --plan
@@ -119,87 +112,82 @@ python3 -B src/nand2linux/tools/n2l_console.py \
 
 `WINDOWS_PYTHON` is an explicit WSL path to the approved native `python.exe`;
 omit `--windows-python` only for a directly accessible device (WSL cannot open
-a Windows COM name). `--prompt` must match the actual shell; opening a port
-establishes no prompt, image identity or idle state. A CLI device sequence
-opens once, optionally listens (default 0.5 s), explicitly syncs for
-`--mode linux`, executes and closes once; `status` opens and closes without
-I/O. Output directories are fresh, below this worktree's `workdir/`, with no
-symlink components; `rx.raw`, `tx.raw`, `events.jsonl` and CLI `result.json`
-are retained. A failed close fails the CLI. Exit: 0 success, 1 failure, 2
-usage, 3 unsupported, 4 wrong mode. Never run a CLI beside a connected TUI or
-another UART owner.
+a COM name). `--prompt` must match the actual shell; opening a port proves no
+prompt, image or idle state. A CLI device sequence opens once, optionally
+listens (default 0.5 s), syncs for `--mode linux`, executes and closes once;
+`status` opens and closes without I/O. Output directories are fresh, below this
+worktree's `workdir/`, with no symlink components, and keep `rx.raw`,
+`tx.raw`, `events.jsonl` and `result.json`. A failed close fails the CLI.
+Exit: 0 success, 1 failure, 2 usage, 3 unsupported, 4 wrong mode. Never run a
+CLI beside a connected TUI or another UART owner.
 
 | Operation | Contract |
 | --- | --- |
 | `status` | Connection, mode, health, port, baud; identity defaults to `none`. |
-| `listen [seconds]` | Passive window (0,60], no mode inference ([listen](#interactive-terminal-behavior)). |
-| `sync` | Explicit Linux `:` command with exact echo/status/prompt verification; after DMA CPU release, first resumes the boot transcript ([DMA](#boot-dma-transfer)). |
+| `listen [seconds]` | Passive window (0,60], no mode inference. |
+| `sync` | Linux `:` command with exact echo/status/prompt; after DMA CPU release first resumes the boot transcript ([DMA](#boot-dma-transfer)). |
 | `exec LINE` | Verified Linux only; one nonempty printable ASCII line ≤ 2048 characters; returns the normalized body. |
-| `input BYTES` | API sends exact bytes; CLI appends a newline; makes mode unknown. |
-| `retrieve [/tmp/PATH]` | Retrieves an earlier word file, never labelled live. |
-| `readtext /tmp/NAME/vga_text_read` | Runs a deployed helper with `--text-output stdout` (default) or the guarded `uart-ttyS0` profile; validates the complete frame ([text memory](#text-memory-and-helper)). |
-| `upload HELPER_ELF APPROVED_SHA256` | VGA helper only ([helper upload](#text-memory-and-helper)); never executes. |
+| `input BYTES` | API sends exact bytes, CLI appends a newline; mode becomes unknown. |
+| `retrieve [/tmp/PATH]` | Earlier word file, never labelled live. |
+| `readtext /tmp/NAME/vga_text_read` | Deployed helper with `--text-output stdout` (default) or `uart-ttyS0`; complete frame validated. |
+| `upload HELPER_ELF APPROVED_SHA256` | [VGA helper](#helper-build-and-upload) only; never executes. |
 | `upload-program`, `run-program` | [Small program profile](#small-linux-program-profile). |
-| `live ELF SHA GUEST` | Confirmed foreground relay ([live terminal](#live-linux-terminal-and-vga-mirror)). |
-| `decode FILE` | Offline 600-word file decode; no serial import. |
-| `load`, `go`, `monitor` | [Explicit Session loader operations](#explicit-session-loader-operations). |
+| `live ELF SHA GUEST` | Confirmed foreground [relay](#live-linux-terminal-and-vga-mirror). |
+| `decode FILE` | Offline 600-word decode; no serial import. |
+| `load`, `go`, `monitor` | [Loader operations](#explicit-session-loader-operations); need external loader-ready admission and exact plan confirmation. |
 | `run`, `peek`, `poke`, `reboot` | Unsupported with precise reasons, exit 3, no device open. |
 
-Loader commands need explicit external loader-ready admission and an exact
-plan confirmation; normal connect and Linux commands never probe the loader or
-send `P`. Generic reboot stays unsupported (the
-[warm-reset consumer](#once-only-warm-reset-consumer) needs a matched
-deployment); no guessed MMIO reset, JTAG, power or reconfiguration fallback.
+Connect and Linux commands never probe the loader or send `P`. Generic reboot
+stays unsupported (the [warm-reset consumer](#once-only-warm-reset-consumer)
+needs a matched deployment); no guessed MMIO reset, JTAG, power or
+reconfiguration fallback.
 
-`src/nand2linux/tools/n2l_dma_codec.py` is a pure first-version `W` frame
-encoder: it reads the pinned memory-map limits, requires a nonzero generation,
-u16 sequence, 4 KiB-aligned role offset, full intermediate chunk or exact
-short tail, and emits the 16-byte little-endian header, payload and IEEE
-CRC32 over both. It has no transport, credit, manifest, timeout, verification
-or CPU-release authority (`test_n2l_dma_codec.py`: wire bytes, header CRC,
-invalid boundaries).
+`src/nand2linux/tools/n2l_dma_codec.py` is a pure first-version `W` frame encoder: pinned
+memory-map limits, nonzero generation, u16 sequence, 4 KiB-aligned role offset,
+full intermediate chunk or exact short tail; emits the 16-byte little-endian
+header, payload and IEEE CRC32 over both. No transport, credit, manifest,
+timeout, verification or CPU-release authority (`test_n2l_dma_codec.py`: wire
+bytes, header CRC, invalid boundaries).
 
 ### Headless board actions
 
 `python3 -m src.nand2linux.tools.n2l_headless` gives agents two one-shot
-commands without a TUI. Without `--yes` each validates inputs and prints the
+commands without a TUI. Without `--yes` each validates inputs, prints the
 offline plan (images and hashes, port and commands; or scan-code count and
-cable/device) and opens nothing. With `--yes` it first fails closed while any
+cable/device) and opens nothing. With `--yes` it fails closed while any
 console control endpoint exists in the runtime directory (live, resetting,
-malformed, failing its check or timing out), while any native ownership record
-remains, or on any lookup error; a running TUI is driven through its
-[control CLI](#agent-cli) instead.
+malformed, failing its check or timing out), any native ownership record
+remains, or on any lookup error; drive a running TUI through its
+[control CLI](#agent-cli).
 
 | Command | Behavior |
 | --- | --- |
-| `boot --firmware FW --kernel IMAGE --dtb DTB [--run CMD]... [--port DEV] [--yes]` | Hashes the files and runs the TUI's `/dma-load` + `/confirm` path (`n2l_console_dma.read_plan`, then `Session.dma_load` with the plan's confirmation and loader-ready admission), then `sync_linux` and one `exec` per `--run` (default `uname -a`). The board must be freshly programmed and in its loader. The port is always released; plan, raw RX/TX, events and `result.json` go to `workdir/headless/<time>/`. |
-| `type TEXT [--no-enter] [--cable NAME --device NAME --quartus-bin DIR] [--yes]` | Translates text plus Enter with `keys_to_scancodes`, refusing any key without a Set-2 code before opening anything; sends batches of up to four through the common [JTAG library](../jtag/SPEC.md), resubmitting only a proven refused suffix, no replay after uncertainty, bounded by `--seconds`. |
+| `boot --firmware FW --kernel IMAGE --dtb DTB [--run CMD]... [--port DEV] [--yes]` | Hashes the files, runs the TUI's `/dma-load` + `/confirm` path (`n2l_console_dma.read_plan`, `Session.dma_load` with the plan confirmation and loader-ready admission), then `sync_linux` and one `exec` per `--run` (default `uname -a`). Needs a freshly programmed board in its loader. Always releases the port; plan, raw RX/TX, events and `result.json` go to `workdir/headless/<time>/`. |
+| `type TEXT [--no-enter] [--cable NAME --device NAME --quartus-bin DIR] [--yes]` | `keys_to_scancodes` translates text plus Enter, refusing any key without a Set-2 code before opening anything; batches of up to four go through the common [JTAG library](../jtag/SPEC.md), resubmitting only a proven refused suffix, no replay after uncertainty, bounded by `--seconds`. |
 
 Port, JTAG cable/device and Quartus directory default to the console Settings
 (`workdir/launchers/n2l_tui.json` of the main repository); nothing is
 discovered. Blank JTAG names, or an explicitly empty `--cable`/`--device`,
-exit 2 with or without `--yes` (never falling back to the saved name). Dry run
-or success exits 0; a device failure or unconfirmed release exits 1 and is
-recorded. Tests: `tests/test_n2l_headless.py` with fake sessions and
-transports.
+exit 2 with or without `--yes` (never the saved name). Dry run or success
+exits 0; a device failure or unconfirmed release exits 1 and is recorded.
+Tests: `tests/test_n2l_headless.py` (fake sessions and transports).
 
 The [VGA readout recorder](../n2l-capture/SPEC.md#live-readout-recording)
 (`n2l_vga_record session`) uses the same guard, DMA plan and Session with
-`observe_boot=False`. It is the only caller that claims the bridge before a
-checked prompt: its boot phase admits only a `boot-pending` Session at
-2 Mbaud directly after its own DMA load; its `uart` boot recording only reads
-passively; its typed-script phase uses normal admission (checked Linux) and
-the JTAG keyboard with the `type` Settings. Console bridge admission otherwise
-requires checked Linux, or an approved foreground Run with verified bridge
-presence.
+`observe_boot=False`, and is the only caller claiming the bridge before a
+checked prompt: its boot phase admits only a `boot-pending` Session at 2 Mbaud
+right after its own DMA load; `uart` boot recording only reads passively; its
+typed-script phase uses checked-Linux admission and the JTAG keyboard with the
+`type` Settings. Otherwise bridge admission requires checked Linux or an
+approved foreground Run with verified bridge presence.
 
 ## Once-only warm-reset consumer
 
 `Session.warm_reset` and TUI `/warm-reset DEPLOYMENT_JSON APPROVED_SHA256
 HELPER_ELF`, then the displayed `/confirm DIGEST`. The source ships **no
-reset-capable loaded profile**; ordinary `reboot`, connect and Linux commands
-are unchanged, and nothing here uploads a helper, resets a device or
-qualifies hardware.
+reset-capable loaded profile**; `reboot`, connect and Linux commands are
+unchanged; nothing here uploads a helper, resets a device or qualifies
+hardware.
 
 **Deployment attestation** `n2l.warm-reset-deployment.v1` has exactly: port,
 native_identity, native_token, source_head (40-character commit),
@@ -218,22 +206,21 @@ lowercase hex creation time, the same 32-hex-digit native_token).
 
 Other mixed-rate tuples, objects, malformed identities and embedded-token
 mismatches are refused before dispatch; no rate is guessed. Tests use the
-production OPEN parser with fake process/packet boundaries and reject a
-changed PID or creation time before any shell command. The approved file hash
-and plan confirmation bind the whole record: a reviewed attestation, never
-inferred from CAPABILITY or candidate files. Device deployment and helper
-compile qualification precede its approval. Old console-loader hardware is
-refused. Local helper bytes and source hash are rechecked at execution; ELF
-magic/hash admission is not compiler/ABI qualification.
+production OPEN parser with fake process/packet boundaries and reject a changed
+PID or creation time before any shell command. The approved file hash and plan
+confirmation bind the whole reviewed record (never inferred from CAPABILITY or
+candidate files); device deployment and helper compile qualification precede
+approval. Old console-loader hardware is refused. Helper bytes and source hash
+are rechecked at execution; ELF magic/hash admission is not ABI qualification.
 
 **Admission:** verified outer Linux shell; Session and transport at the
 attested Linux baud; exact native owner identity, token and port; no pending
 input or unresolved guest guard. A framed relay must already have completed
 STOP/END, original shell status/prompt and livesync; reset never performs
-hidden cleanup or injects into a live child. Exclusive Session ownership
-covers all phases. The cooperative shell, exclusive input owner, pinned helper
-and truthful deployment are explicit assumptions (N2L1 is not cryptographic
-image authentication).
+hidden cleanup or injects into a live child. Exclusive Session ownership covers
+all phases. The cooperative shell, exclusive input owner, pinned helper and
+truthful deployment are explicit assumptions (N2L1 is not cryptographic image
+authentication).
 
 **Sequence** (45 s aggregate cap):
 
@@ -243,7 +230,7 @@ image authentication).
    retained and refuses dispatch).
 2. The fsynced, exclusive, port-scoped [guest quarantine](#persistent-guest-quarantine)
    is created as UNKNOWN **before the first reset-command byte**, binding
-   deployment, native owner, operation identity, raw evidence paths, and (v3,
+   deployment, native owner, operation identity, raw evidence paths and (v3,
    v4) the exact request and nonce. Persistence failure prevents dispatch; any
    possible delivery leaves uncertainty across Session, restart and close. No
    write or reset is ever replayed.
@@ -252,36 +239,35 @@ image authentication).
    character pacing plus margin and a 2 s absolute dispatch deadline.
 4. The helper rechecks capability and STATUS `0x40`, emits
    `N2L_RESET_ARMING 57520100 00000040` (v3/v4 append ` NONCE`), drains the
-   guest tty, then waits 10 ms more: the 8250 drain can exclude the 1024-byte
-   mux queue, 16-byte PHY FIFO and one shifter character (1041 characters,
-   at most 5.205 ms at 2 Mbaud). A failed marker, drain or wait prevents the
-   store. v3/v4 first disable echo and clear stale input, then wait at most
-   10 s for exactly `N2L_RESET_COMMIT NONCE\n`; timeout, mismatch or tty
-   failure exits without a store. The store is one aligned fullword key store
-   to `0x20000108`, fenced, after restoring tty settings. No generic
+   guest tty, then waits 10 ms more (the 8250 drain can exclude the 1024-byte
+   mux queue, 16-byte PHY FIFO and one shifter character: 1041 characters,
+   ≤ 5.205 ms at 2 Mbaud). A failed marker, drain or wait prevents the store.
+   v3/v4 first disable echo and clear stale input, then wait ≤ 10 s for
+   exactly `N2L_RESET_COMMIT NONCE\n`; timeout, mismatch or tty failure exits
+   without a store. The store is one aligned fullword key store to
+   `0x20000108`, fenced, after restoring tty settings. No generic
    address/value, retry, register poll or FENCE.I.
 5. Host, v3/v4: after the request, confirm native TX queue and shifter drained,
    then require the exact echo followed by the complete marker at 2 Mbaud
-   within the 10 s ROM deadline (echo alone is not permission: the shell may
-   still be starting the helper); extra or prequeued bytes fault. Send the one
-   commit line, drain TX (v3 then switches to 500000; v4 keeps 2000000), wait
-   250 ms (tail wait, scheduling, rearm), send exactly one `I` and require a
-   fresh `N2DMA\x01\x02\n` within the same deadline. No banner, no `P`.
+   within the 10 s ROM deadline (echo alone is not permission); extra or
+   prequeued bytes fault. Send the one commit line, drain TX (v3 then switches
+   to 500000; v4 keeps 2000000), wait 250 ms (tail wait, scheduling, rearm),
+   send exactly one `I` and require a fresh `N2DMA\x01\x02\n` within the same
+   deadline. No banner, no `P`.
 6. Host, v1/v2: baud never changes; within one 10 s ROM deadline retain all RX,
    require the complete fresh `\r\nn2l-boot N2L1\r\n` banner, no residual
    input, another quiet boundary, then exactly one `P` answered by exactly
    `06 N2L1`.
 
-The marker proves the helper reached its checked request path, not that reset
-was accepted; helper status or output may be truncated, and the host never
-relies on output after commit. `--probe-arming` runs the same check, marker,
-drain and tail wait without a store: evidence that the arming path ran, never
-a substitute for the request or fresh ROM identity, and never clears a failed
-request's quarantine. Old buffers, prequeued, partial, wrong or late frames and
-silence are not proof. A missing or wrong identifier leaves state uncertain and
-never resends `I` or the request. Success completes the quarantine and changes
-mode to loader; any failure stays faulted/UNKNOWN with no second store, retry,
-baud guess, reopen or Linux reload; recovery is a separate firstmate action.
+The marker proves only that the helper reached its checked request path; the
+host never relies on output after commit. `--probe-arming` runs check, marker,
+drain and tail wait without a store: never a substitute for the request or
+fresh ROM identity, never clearing a failed request's quarantine. Old buffers,
+prequeued, partial, wrong or late frames and silence are not proof. A missing or wrong identifier
+leaves state uncertain and never resends `I` or the request. Success completes
+the quarantine and sets mode loader; any failure stays faulted/UNKNOWN with no
+second store, retry, baud guess, reopen or Linux reload; recovery is a separate
+firstmate action.
 
 The [helper](../../../src/nand2linux/sw/warm_reset/request.c) is a separately
 qualified, uploaded artifact outside the console Buildroot package. Host C and
@@ -306,16 +292,16 @@ naming them. The profile is read once, validated, recursively frozen, kept in
 Prepared, and its digest is covered by plan confirmation.
 
 `n2l.console-loader.v2` is the only schema. Its layout is the canonical pinned
-map at its current digest, and its UART, deadline/chunk limits and codec
-prototype digest must equal `src/nand2linux/cfg/console_uart.json`. Roles are
-exactly one of the two [loader payload sets](../n2l-linux/SPEC.md#loader-payload-sets):
-the Linux tuple, or the single `monitor` role. Every payload hash is an actual
+map at its current digest; its UART, deadline/chunk limits and codec prototype
+digest must equal `src/nand2linux/cfg/console_uart.json`. Roles are exactly
+one of the two [loader payload sets](../n2l-linux/SPEC.md#loader-payload-sets):
+the Linux tuple or the single `monitor` role. Every payload hash is an actual
 approved SHA-256 (missing or pending kernel, DTB or rootfs refuses). Rootfs is
 provenance-only for the embedded initramfs, not a segment.
 
-A profile's `hardware.binding_form` is either the retained-replay form below
-or `console-synth-v1`, binding a bitstream the console's own Synthesize flow
-produced (its `binding` names the run's `result.json` and `stage`). The
+`hardware.binding_form` is the retained-replay form below or
+`console-synth-v1`, binding a bitstream from the console's own Synthesize
+(its `binding` names the run's `result.json` and `stage`). The
 [Linux tools SPEC](../n2l-linux/SPEC.md#loader-binding-forms) owns both forms,
 the console form's admission list, the layout re-pin rule and the
 `n2l_console_binding.py` builder.
@@ -331,7 +317,7 @@ zero. Replay provenance binds the original record/error hash, source head and
 status with `native_rerun=false`; only the original `quartus_version` decoding
 field and the added replay provenance may differ. The fit verdict is PASS with
 empty failures and blocked lists; the original record keeps status FAIL and
-its nonempty error. This is explicit reviewed adjudication, not a waiver.
+its nonempty error: explicit reviewed adjudication, not a waiver.
 
 Source/snapshot, the sole exact QSF mutation, selected MIF, ROM geometry,
 binary/hex/MIF equality and SOF checks run against the compiled tree; the
@@ -351,7 +337,7 @@ The repository ships no activated profile.
 | Geometry | Region starts, sizes and exclusions come only from `n2l_boot.pinned_layout`; the profile pins the map digest, so a map change is a new qualification. |
 | Clock | The UART reference clock agrees between the pinned map, canonical `cfg/platform.json` (the profile's clock-source path; `cfg/software.json` holds recipe pins only) and the current DTS. Fast divisor = reference_clock/(16*fast_baud), exact integer/u16. |
 | Provenance | Pins protocol source, ROM binary/hex/MIF, snapshot, compile record, compiled QSF and SOF. `current_protocol` binds the canonical ROM source path and hash, which must initialize the control baud; `qualified_protocol` names the same path and hash, with head equal to `hardware.source_head`. Nothing is read from git history: stale sources are re-qualified, not admitted. |
-| `verify_binding(ROOT)` | Explicit root; reads retained `project/inputs.json` and `acceptance-run-record.json`, verifies pinned hashes, input closure (with the exact recorded compiled-QSF exception, represented by exact bytes), selected ROM MIF, MIF-hex-binary identity, compiled SOF/report binding; authenticates the boot manifest (N2L1 protocol, exact input path/hash, current DTS as input, loaded DTB equal to the one built with that ROM). No discovery, native invocation or mutation; returns provenance only. |
+| `verify_binding(ROOT)` | Explicit root; reads retained `project/inputs.json` and `acceptance-run-record.json`, verifies pinned hashes, input closure (with the exact recorded compiled-QSF exception as exact bytes), selected ROM MIF, MIF-hex-binary identity, compiled SOF/report binding; authenticates the boot manifest (N2L1 protocol, exact input path/hash, current DTS as input, loaded DTB equal to the one built with that ROM). No discovery, native invocation or mutation; returns provenance only. |
 | `prepare_hardware_image(paths, binding_root)` | Exactly the profile's payload keys; bounded immutable bytes checked against profile hashes before segments. Raw boot artifacts are not Linux ELFs; unrecognized bytes rejected. `prepare_image` validates caller-hashed synthetic bytes for fake tests only. |
 | Codec | P/B/W/Z/R/G framing, little-endian fields, CRC32, full padded-byte R verification. `N2L1(..., profile=)` and `prepare_image(..., profile=)` are required. The bounded transport owns neither port nor lock: the caller serializes under Session, jointly poisons uncertainty, keeps raw I/O and bounds native calls. Partial logical progress is allowed for bounded views; a short driver write faults at the byte adapter without retry; an empty read is not progress; exceptions, clock regression or deadlines poison the codec. |
 | `identify(current_baud)` | Only profile control/fast baud after external admission; P at fast baud supports reconnect. P verifies identity and never discovers mode in unknown/Linux. |
@@ -359,10 +345,10 @@ The repository ships no activated profile.
 | `load_verified` | W/Z then R for every chunk. |
 | `go` | Requires fully verified bytes; sends G exactly once, `G <entry> <dtb>` from the profile reservations (`dtb` 0 for the monitor set); reports **boot-pending** after ACK, never Linux-ready; consumes nothing after the ACK. |
 
-Readback means CPU/cache-visible, not isolated SDRAM persistence or coherence.
-These identities are not equivalent firmware: current observed-OE terminal
-parking does not imply it was loaded into older qualified hardware. JSON holds
-no approval, device identity or physical eligibility.
+Readback means CPU/cache-visible, not isolated SDRAM persistence or
+coherence. These identities are not equivalent firmware: current observed-OE
+terminal parking does not imply it was loaded into older qualified hardware.
+JSON holds no approval, device identity or physical eligibility.
 
 ### Boot DMA transfer
 
@@ -383,9 +369,9 @@ earlier map edition).
 | Native `D` | One 1..8192-byte contiguous piece; returns completed count and an uncertainty flag. |
 | Native `T` | Waits for the driver TX queue to empty plus a 1 ms shifter guard. A partial, late or unconfirmed write/drain closes the transaction; no frame or boot token is replayed. The native rate selector admits 2,000,000; N2L1 keeps its qualified rates. |
 
-**Boot drain.** After CPU release the operation keeps reading passively and
-sends nothing, because the native RX queue is bounded (COM requests 64 KiB and
-reports the effective size; 4096 bytes if a driver keeps pyserial's default).
+**Boot drain.** After CPU release the operation reads passively and sends
+nothing (the native RX queue is bounded: COM requests 64 KiB and reports the
+effective size; 4096 bytes if a driver keeps pyserial's default).
 Every byte goes to the raw RX log and a Session boot transcript. The drain ends
 at a line-start configured prompt followed by 2 s without output (any later
 byte restarts the 2 s), or at 120 s; `boot_bytes`, `boot_prompt` and a
@@ -407,13 +393,13 @@ refuses Sync.
 
 **Result metrics:** source payload bytes, UART byte totals, payload-write
 elapsed time and useful bytes/s, verification time, hardware scan cycles at
-the 12.5 MHz clock, cumulative write and scan SDRAM wait cycles (the `v` reply;
-32-bit, may wrap), full elapsed time. Credit stalls, timed with the transport
-clock in the result and `dma-boot-pending` event: `zero_credit_seconds` sums
-intervals from a write leaving no free credit until reply handling (`a`, or
-`Q/q` recovery) returns one; a credit wait is such an interval while another
-`W` is ready; `credit_wait_count`, `credit_wait_seconds`,
-`credit_wait_max_seconds`, `credit_wait_fraction` =
+the 12.5 MHz clock, cumulative write and scan SDRAM wait cycles (the `v`
+reply; 32-bit, may wrap), full elapsed time. Credit stalls, timed with the
+transport clock in the result and `dma-boot-pending` event:
+`zero_credit_seconds` sums intervals from a write leaving no free credit until
+reply handling (`a`, or `Q/q` recovery) returns one; a credit wait is such an
+interval while another `W` is ready; `credit_wait_count`,
+`credit_wait_seconds`, `credit_wait_max_seconds`, `credit_wait_fraction` =
 `credit_wait_seconds / payload_write_seconds`, with `credit_wait_max_seconds
 <= credit_wait_seconds <= zero_credit_seconds <= payload_write_seconds`.
 Timing adds clock reads only.
@@ -423,18 +409,18 @@ LOADER_READY [READBACK]`, separately confirmed, with separately named
 diagnostic images; never a production load. `BAD_CRC_RETRY` sends one bad
 CRC32 write, requires an uncommitted `a` and `Q/q` cursor zero, resends the
 chunk and completes verification and boot. `WRONG_DIGEST` changes one manifest
-digest with a valid CRC, loads the real bytes, requires a stored-SDRAM mismatch
-with the real digests, sends a boot request and requires no reply (never the
-commit token), leaving the session reset-required.
+digest with a valid CRC, loads the real bytes, requires a stored-SDRAM
+mismatch with the real digests, sends a boot request and requires no reply
+(never the commit token), leaving the session reset-required.
 
-Fake tests cover adapter framing, CRC, immutable images, guard, NAK, partial,
+Fake tests: adapter framing, CRC, immutable images, guard, NAK, partial,
 deadline, clock and lost-G cases, profile/linkage failures, map-derived entry,
-fast admission, full existing-image verification and boot-pending tail
-retention. The drain test drops RX beyond 4,410 unread bytes with a boot log
-over 6 KB and starts Sync 45 s after release, requiring zero loss, a
-successful Sync and a raw log with the clocksource line and the prompt; others
-cover a missing prompt (nothing sent, transcript kept, later prompt accepted),
-a post-prompt byte restarting quiet, and the transcript cap.
+fast admission, full existing-image verification, boot-pending tail retention.
+The drain test drops RX beyond 4,410 unread bytes with a boot log over 6 KB and
+syncs 45 s after release, requiring zero loss, a successful Sync and a raw log
+with the clocksource line and prompt; others cover a missing prompt (nothing
+sent, transcript kept, later prompt accepted), a post-prompt byte restarting
+quiet, and the transcript cap.
 
 ### Explicit Session loader operations
 
@@ -480,18 +466,17 @@ Admission: no initial passive drain; a pending tail, Linux/live/boot-pending
 mode or unresolved guest quarantine refuses. **Linux after G:** same owner and
 500000 baud; retain all RX and passively acquire the configured initial prompt
 at a line boundary within 120 s (≤ 256-byte reads); coalesced bytes after the
-candidate prompt are kept pending and fault before shell input; only then the
+candidate prompt stay pending and fault before shell input; only then the
 nonce-tagged `:` sync establishes Linux. Wrong or missing prompt, status,
 deadline or response faults codec and Session; no G retry, purge or reset.
 `--prompt` names the initial shell.
 
-**Monitor after G** ([monitor](../../src/nand2linux/monitor/HAS.md)): the
-byte `0x21` is written once right after the ACK (`echo` reports whether the
-monitor saw it in its 20 ms window, mostly consumed by ACK latency); CR LF
-lines are collected passively, each logged as `MONITOR <line>`, until
-`REPORT`, within 60 s (`MONITOR_SECONDS`), 64 lines and 4 KiB of unterminated
-text. The shared oracle
-[`n2l_monitor_report.parse`](../../../src/nand2linux/tools/n2l_monitor_report.py)
+**Monitor after G** ([monitor](../../src/nand2linux/monitor/HAS.md)): the byte
+`0x21` is written once right after the ACK (`echo` reports whether the monitor
+saw it in its 20 ms window, mostly consumed by ACK latency); CR LF lines are
+collected passively, each logged as `MONITOR <line>`, until `REPORT`, within
+60 s (`MONITOR_SECONDS`), 64 lines and 4 KiB of unterminated text. The shared
+oracle [`n2l_monitor_report.parse`](../../../src/nand2linux/tools/n2l_monitor_report.py)
 (as in the Verilator smoke) requires banner `MONITOR 1 <digest8>` equal to
 `build_digest8` of the loaded bytes, the exact check list in order, consistent
 `SUMMARY` counts, and the `REPORT` SHA-256 over banner, checks and SUMMARY. A
@@ -503,10 +488,9 @@ FAIL: <names> <digest8>`) and `seconds`; idle bytes after `REPORT` stay
 pending.
 
 Mode `monitor` means the monitor owns the UART and the ROM is gone: `sync` is
-wrong-mode, `exec`/`input`/programs need `linux`, bridge entry is refused, and
-new loader admissions are refused; Linux after a monitor run needs a reset or
-reprogram (a new `unknown` connection). See the
-[bring-up path rule](#bring-up-path-rule).
+wrong-mode, `exec`/`input`/programs need `linux`, bridge entry and new loader
+admissions are refused; Linux after a monitor run needs a reset or reprogram
+(a new `unknown` connection). See the [bring-up path rule](#bring-up-path-rule).
 
 **Native support.** Windows `S` changes only baud on the open handle
 (acknowledged exact baud; never reopens or purges). Native `L` writes ≤ 128
@@ -521,11 +505,11 @@ Tests:
 (admission, ownership, image checks, short/late writes, baud, immutable plans,
 lost G, chunked boot/tail acquisition, strict sync, UI routing);
 [`test_loader_monitor.py`](../../../src/nand2linux/tools/tests/test_loader_monitor.py)
-(monitor shapes, `G <monitor> 0`, one-rate transaction with no B or baud change
-on a baud-aware transport, the echo byte, canned PASS/FAIL/missing-echo/idle
-reports, foreign-banner/TRAP/silence faults, mode-`monitor` refusals). Offline
-tests prove bounds and failures, not loader capacity, throughput or a hardware
-load.
+(monitor shapes, `G <monitor> 0`, one-rate transaction with no B or baud
+change on a baud-aware transport, the echo byte, canned
+PASS/FAIL/missing-echo/idle reports, foreign-banner/TRAP/silence faults,
+mode-`monitor` refusals). Offline tests prove bounds and failures, not loader
+capacity, throughput or a hardware load.
 
 ## Small Linux program profile
 
@@ -578,35 +562,31 @@ helper/text behavior.
 
 | Command | Contract |
 | --- | --- |
-| `/connect`, `/listen`, `/sync` | Sync only after firstmate has established an idle Linux shell. Plain lines (`pwd`, `ls`, `cd /tmp/example`, ...) use `Session.exec`; a persistent session keeps directory changes. `/help` lists controls and unsupported reasons; F1 the key legend. |
-| `/readtext`, `/refresh N` | One sample; or 1..30 samples, 5 s between completed reads. Keyboard activity or any failure stops the series; no unbounded refresh and none during a command. |
-| `/input LINE`, `/key HEX` | Raw UART line or bytes (for example `03`), not PS/2. Mode becomes unknown: listen, establish target state, then sync. |
-| `/cancel`, Ctrl-C | Host cancel only; never a guest interrupt. |
+| `/connect`, `/listen`, `/sync` | Sync only after firstmate establishes an idle Linux shell. Plain lines (`pwd`, `cd /tmp/example`, ...) use `Session.exec`; a persistent session keeps directory changes. `/help` lists controls and unsupported reasons; F1 the key legend. |
+| `/readtext`, `/refresh N` | One sample, or 1..30 samples 5 s apart; keyboard activity or failure stops the series; none during a command. |
+| `/input LINE`, `/key HEX` | Raw UART bytes (for example `03`), not PS/2; mode becomes unknown (listen, establish state, sync). |
+| `/cancel`, Ctrl-C | Host cancel only, never a guest interrupt. |
 | `/disconnect`, `/quit`, Ctrl-Q | Cancel and join before closing. |
+| `/uart-qual ...` | [UART qualification job](#uart-qualification-job). |
 
-**Listen** stops starting reads at the window end; a read started inside it
-has a separate 2 s completion bound and all its bytes are kept, so listen takes
-at most window + 2 s. Events record the window, elapsed time and bound. A
-stuck read, native timeout or cancel faults. Listen is observation, not reply
-acceptance or mode verification; late active replies still fault.
+**Listen** starts no read after the window; a read started inside it has a
+separate 2 s completion bound and keeps all bytes (at most window + 2 s).
+Events record window, elapsed and bound; a stuck read, native timeout or
+cancel faults. Listen is observation, not reply acceptance or mode
+verification.
 
-One worker owns the Session and transport; busy submissions are refused and
-cleared, never replayed. Reconnect requires the worker exited and the previous
-transport closed; each connect makes a fresh `session-NNNN` directory. The view
-shows connection, verified mode, busy, fault, port, baud, identity and text
-provenance, UART transcript and shell input; `/status` logs long fields. No
-"FPGA loaded" inference.
-
-A close that raises sets connection `close-unknown` and health `faulted`; the
-controller keeps that Session and transport, shows the failure and refuses
-reconnect, and repeated disconnect reports the original uncertainty without
-retrying. Closed evidence files do not imply port release. No UI clears this
-latch: firstmate must establish handle/process release before restarting.
-
-The VGA pane holds only decoded memory samples; UART data and results are a
-separate transcript; guest controls and escapes are escaped (`visible`). A
-failed sample or disconnect keeps the previous cells labelled stale; no cells
-are synthesized from a transcript.
+One worker owns Session and transport; busy submissions are refused, never
+replayed. Reconnect requires the worker exited and the transport closed; each
+connect makes a fresh `session-NNNN` directory. The view shows connection,
+verified mode, busy, fault, port, baud, identity, text provenance, transcript
+and shell input; `/status` logs long fields; no "FPGA loaded" inference. A
+raising close sets connection `close-unknown`, health `faulted`, keeps Session
+and transport and refuses reconnect; repeated disconnect reports the original
+uncertainty. Closed evidence files do not imply port release; no UI clears the
+latch (firstmate proves handle/process release before restart). The VGA pane
+holds only decoded memory samples (guest controls escaped, `visible`); a
+failed sample or disconnect keeps cells labelled stale; no cells come from a
+transcript.
 
 ### UART qualification job
 
@@ -633,60 +613,53 @@ physical qualification before 2 Mbaud runtime acceptance.
 ## Session ownership, parsing, and failure
 
 `Session` keeps its method signatures (`cancel`, `readtext` additive). A
-nonblocking operation lock rejects concurrent or reentrant callers;
-`health=busy` is visible. Cancellation is a thread-safe event checked before
-and after bounded I/O and before each byte. Close waits for the owner and
-closes once; `closed` is set only after a successful transport close, and close
-events carry `outcome` `closed` or `close-unknown`. A closed session's mode is
-the last verified mode; every new session starts `unknown`.
+nonblocking operation lock rejects concurrent or reentrant callers
+(`health=busy`). Cancellation is a thread-safe event checked before and after
+bounded I/O and before each byte. Close waits for the owner and closes once;
+`closed` only after a successful transport close; close events carry `outcome`
+`closed` or `close-unknown`. A closed session keeps its last verified mode;
+new sessions start `unknown`.
 
-Transport exceptions, short/late writes, late reads (empty included),
+Transport exceptions, short/late writes, late (including empty) reads,
 unexpected echo/control/status/prompt, deadlines and interrupted I/O latch
-`faulted`, with no later write or retry. Every received byte is logged before
-parsing (late and residual included); a pre-command read detects arrived
-residual data without writing; pending bytes are never purged. A decode error
-after a framed command rejects that sample only.
+`faulted`: no later write or retry. Every received byte is logged before
+parsing; a pre-command read detects residual data without writing; pending
+bytes are never purged. A decode error after a framed command rejects that
+sample only.
 
-| Budget | Seconds |
-| --- | --- |
-| listen | 2 |
-| sync | 5 |
-| exec | 30 |
-| input | 5 |
-| retrieve, readtext | 20 |
+| Budget | listen | sync | exec | input | retrieve, readtext |
+| --- | --- | --- | --- | --- | --- |
+| Seconds | 2 | 5 | 30 | 5 | 20 |
 
-API overrides must be in (0,60]; deadlines include transmission. Echo, body,
-status and prompt share a 1 MiB reply cap. A transport's own bounded call may
-return after the deadline; that result is rejected and kept. The relay's
-prelaunch probe uses its own [allowances](#relay-identity-probe-timing).
+API overrides must be in (0,60] and include transmission. Echo, body, status and
+prompt share a 1 MiB reply cap. A transport result returned after the deadline
+is rejected and kept. The relay prelaunch probe has its own
+[allowances](#relay-identity-probe-timing).
 
 **Echo credit.** At 2 Mbaud every checked shell line (sync, exec,
-helper/program upload, the mailbox readiness command, and the approved Build
-Run line from its fresh prompt) is typed in exact echo-credit windows of at
-most eight bytes without per-byte sleep: the Windows adapter's `F` sends one
-window and returns its native echo in one exchange; other transports write
-the window unpaced and read exactly its echo. At 115200 and 500000, ordinary
-commands keep 20 ms per-byte pacing; sync and the readiness command use echo
-credit, and `Session.exec(..., echo_credit=True)` opts in. Each window must
-match exactly, including 80-column wraps, so at most eight typed bytes are
-unechoed; Enter keeps its pacing. Divergence faults at the first byte without
-retry or Enter. Echo credit never proves completion: nonce, zero status and
-final prompt remain mandatory. The readiness command keeps its healthy
+helper/program upload, mailbox readiness, the approved Build Run line) is typed
+in exact echo windows of ≤ 8 bytes without per-byte sleep: Windows `F` sends a
+window and returns its echo in one exchange; other transports write unpaced and
+read exactly its echo. At 115200 and 500000 ordinary commands keep 20 ms
+per-byte pacing; sync and readiness use echo credit and
+`Session.exec(..., echo_credit=True)` opts in. Windows match exactly
+(80-column wraps included); Enter keeps its pacing; divergence faults at the
+first byte without retry or Enter. Echo credit never proves completion: nonce,
+zero status and final prompt stay mandatory; readiness keeps its healthy
 `NotReady` refusal and [identity/epoch checks](FILES.md#backend-and-authority).
 
-**Echo profile.** BusyBox 80-column `CR CR LF` wraps counting the prompt; a
+**Echo profile.** BusyBox 80-column `CR CR LF` wraps count the prompt; a
 nonempty line ending exactly at the margin has already wrapped, so Enter adds
-no newline; otherwise Enter emits `CR LF` (BusyBox 1.37.0 `libbb/lineedit.c`
+no newline, else Enter emits `CR LF` (BusyBox 1.37.0 `libbb/lineedit.c`
 `put_cur_glyph_and_inc_cursor`, `goto_new_line`). The receiver consumes the
-complete echo before seeking the nonce-tagged status marker (wrapping may put
-the marker's literal text at an echo line start), then waits for the marker
-before the final prompt (output may contain a prompt-like line). The marker's
-leading newline belongs to the reply. Only supported SGR colours and CRLF are
-normalized; this is not a VT emulator. Changed prompts or columns, non-ASCII,
-background output, interactive programs or nonzero status fail; no fallback,
-retry, prompt guess or reset. A closed host port does not prove an idle guest.
-Live/workbench takeover and receiver bootstrap persist uncertainty across
-restart ([guest quarantine](#persistent-guest-quarantine)); CLI listen/status
+whole echo before seeking the nonce-tagged status marker, then the marker
+before the final prompt; the marker's leading newline belongs to the reply.
+Only supported SGR colours and CRLF are normalized (not a VT emulator).
+Changed prompts or columns, non-ASCII, background output, interactive programs
+or nonzero status fail; no fallback, retry, prompt guess or reset. A closed
+host port does not prove an idle guest. Live/workbench takeover and receiver
+bootstrap persist uncertainty across restart
+([guest quarantine](#persistent-guest-quarantine)); CLI listen/status
 and TUI `/connect-passive` grant no shell-write authority.
 
 ## Private Windows serial adapter
@@ -826,93 +799,83 @@ binding.
 ## Text memory and helper
 
 The [memory map](../../../src/nand2linux/cfg/memory_map.yaml) owns the text
-address: `0x30001000`, 2400 cells / 600 little-endian words, 80x30
-row-major (the legacy `0x20001000` aperture is not selected). The
-[helper](../../../src/nand2linux/sw/vga_text/vga_text_read.c) maps one
-4096-byte page `PROT_READ`, reads the first 2400 bytes as 600 volatile
-`uint32_t`, unmaps and closes (both attempted); no writes or font reads. It
-emits `VGA-TEXT-BEGIN 600`, exactly 600 `0x%08X` lines, `VGA-TEXT-END`;
-acquisition errors emit no frame and truncated output is rejected. `grid_hex`
-keeps every code (cell `4i+k` is bits `8k..8k+7` of word `i`); `sha256`
-covers all 2400 bytes; `rows_grid` shows `·` per nonprintable code;
-`rows_escaped` keeps `\xNN`. A sequential sample, not atomic capture, font
-reconstruction or raster proof. Ordinary `/dev/mem` read/dd is not validated;
-the helper uses mmap.
+address `0x30001000`: 2400 cells / 600 little-endian words, 80x30 row-major
+(legacy `0x20001000` not selected). The helper maps one 4096-byte page
+`PROT_READ`, reads 600 volatile `uint32_t`, unmaps and closes (both
+attempted); no writes or font reads. It emits `VGA-TEXT-BEGIN 600`, exactly
+600 `0x%08X` lines, `VGA-TEXT-END`; acquisition errors emit no frame; truncated
+output is rejected. `grid_hex` keeps every code (cell `4i+k` is bits
+`8k..8k+7` of word `i`), `sha256` covers 2400 bytes, `rows_grid` shows `·`
+per nonprintable, `rows_escaped` keeps `\xNN`. A sequential sample, not atomic
+capture, font or raster proof; only mmap is validated (not `/dev/mem`
+read/dd).
 
-UART shell output and VGA memory can differ: the rootfs inittab requests
-`script -qfc "/bin/sh -l" /dev/tty1` but falls back to a serial-only shell if
-PTY/script setup fails, and kernel messages on VGA do not prove mirroring.
-Firstmate establishes the image's inittab, PTY and script applicability and
-witnesses a harmless command in actual cells. The TUI needs no exporter or
-rootfs rebuild.
+UART shell output and VGA memory can differ: inittab requests `script -qfc
+"/bin/sh -l" /dev/tty1` but falls back to a serial-only shell if PTY/script
+setup fails; kernel messages on VGA do not prove mirroring. Firstmate
+establishes the image's inittab/PTY/script applicability and witnesses a
+harmless command in actual cells. No exporter or rootfs rebuild is needed.
 
 ### Text output profiles
 
 `Session.readtext(helper, budget=20, *, text_output='stdout')`; CLI and TUI
-expose `--text-output {stdout,uart-ttyS0}` (unknown refused before I/O; the
-CLI applies it to `readtext` only, the TUI to `/readtext` and `/refresh`);
-results keep `text_output`. `stdout` uses the shell's stdout, which on a
-VGA-mirrored script PTY pollutes later samples. `uart-ttyS0` runs exactly:
+expose `--text-output {stdout,uart-ttyS0}` (unknown refused before I/O; CLI
+`readtext` only, TUI `/readtext` and `/refresh`); results keep `text_output`.
+`stdout` on a VGA-mirrored script PTY pollutes later samples. `uart-ttyS0`
+runs exactly:
 
 ```sh
 test -c /dev/ttyS0 && test -w /dev/ttyS0 && /tmp/NAME/vga_text_read > /dev/ttyS0
 ```
 
-The guards fail the checked command if the node is absent, not a character
-device or not writable; the status marker stays outside the redirection; echo,
-stderr, status and prompt still use the PTY. No termios change, reader, ELF or
-kernel change. This is a current-platform profile, not discovery: the rootfs
-runs the script wrapper on ttyS0, whose DTB selects serial0/ns16550a at
-`0x10000000` (8250 ttyS0, major 4, minor 64); root establishes that it still
-applies. BusyBox script puts the UART in raw mode, so the frame may use LF
-while echo/status keep CRLF. Payload and echo travel different paths: payload
-overtaking echo, nonzero status, missing prompt or timeout faults without
-retry; a malformed frame after a successful exchange rejects the sample (the
-TUI keeps its grid and stops refresh). Echo/status still alter VGA: no claim
-of nonpolluting observation.
+The guards fail the checked command for an absent, non-character or
+unwritable node; the status marker stays outside the redirection; echo,
+stderr, status and prompt use the PTY. No termios, reader, ELF or kernel
+change. Current-platform profile, not discovery: the DTB selects
+serial0/ns16550a at `0x10000000` (8250 ttyS0, major 4, minor 64). BusyBox
+script makes the UART raw, so the frame may use LF while echo/status keep CRLF.
+Payload overtaking echo, nonzero status, missing prompt or timeout faults
+without retry; a malformed frame after a successful exchange rejects the
+sample (TUI keeps its grid, stops refresh). Echo/status still alter VGA.
 
 ### Helper build and upload
 
-No compiled helper is distributed or deployed automatically; `readtext` never
-builds, uploads or chooses one. `upload HELPER_ELF APPROVED_SHA256`
-(`Session.upload_helper(data, expected_sha256)`) is limited to an
-independently reviewed VGA helper. Before opening a port the CLI reads at most
-32769 bytes and checks the approved SHA-256 and static ELF32 LE RV32 ILP32
-applicability: flags 0, bounded tables, executable aligned entry, no dynamic
-segment, interpreter or writable executable segment, 4096-byte load
-alignment, non-executable stack, uncompressed code, the exact reviewed Clang
-RV32IMA/Zicsr/Zifencei/16-byte-stack attribute profile. It retains
-`helper.elf` and `helper-provenance.json` (source path, size, SHA-256, entry,
-profile, chunk count, destination); invalid artifacts exit 2 unopened. The
-same bytes are revalidated by Session.
+No helper is distributed or deployed automatically; `readtext` never builds,
+uploads or chooses one. `upload HELPER_ELF APPROVED_SHA256`
+(`Session.upload_helper(data, expected_sha256)`) accepts only an independently
+reviewed VGA helper. Before opening a port the CLI reads ≤ 32769 bytes and
+checks the approved SHA-256 and static ELF32 LE RV32 ILP32: flags 0, bounded
+tables, executable aligned entry, no dynamic segment, interpreter or writable
+executable segment, 4096-byte load alignment, non-executable stack,
+uncompressed code, the exact reviewed Clang RV32IMA/Zicsr/Zifencei/16-byte-stack
+attributes. It keeps `helper.elf` and `helper-provenance.json` (source path,
+size, SHA-256, entry, profile, chunk count, destination); invalid artifacts
+exit 2 unopened; Session revalidates the bytes.
 
 The [build document](../../../src/nand2linux/sw/vga_text/README.md) owns tool
 hashes, command, ABI sources and ELF checks: pinned local Clang/LLD with a
-minimal freestanding backend in the same source (no libc, sysroot or
-bare-metal `riscv64-unknown-elf-gcc`), matching the
-[Buildroot defconfig](../../../src/nand2linux/sw/linux/buildroot/configs/nand2linux_defconfig)
-RV32IMA, ILP32, no RVC or FP, static. RV32 mmap2 takes `0x30001` pages; libc
-mmap takes `0x30001000`. Short writes complete with bounded progress. Compiler
-commands are bounded to 30 s. Historical reference: load001 recipe
+freestanding backend (no libc, sysroot or `riscv64-unknown-elf-gcc`), matching
+the [defconfig](../../../src/nand2linux/sw/linux/buildroot/configs/nand2linux_defconfig)
+RV32IMA, ILP32, no RVC or FP, static; RV32 mmap2 takes `0x30001` pages, libc
+mmap `0x30001000`; short writes complete with bounded progress; compiler
+commands ≤ 30 s. ABI reference: load001 recipe
 `a0478285106edccd33c9292e45f33a6a458541fc31e5ed575fea9ae2b8043ad7`, rootfs
 `cffd240ebd742c3e6a962104eb8c4723b4e6e8bcc01bd225c60aeb3d7eece1ac`, BusyBox
 `4dc4f0b1025c0d14da9b39a5a17f657676786b6d29d230925b96dfd46c477af3` (ELF32 LE
-RISC-V machine 243, flags 0), ABI evidence only.
+RISC-V machine 243, flags 0).
 
-**Upload** uses the healthy verified Session and a fresh `/tmp/n2l87-NONCE`
-(an existing directory refuses; never resumes or overwrites). Three checked
-commands verify BusyBox `base64`, `sha256sum`, `wc` on a known string, then
-`mkdir -m 700 ... && : > .../helper.b64`; at most 32768 bytes in ≤ 171 chunks
-of 192 bytes (≤ 256 base64 characters), each one checked `printf '%s'
-'BASE64' >> .../helper.b64` with a unique marker and ≤ 15 s; decode into
-`helper.part`, exact `wc -c` and `sha256sum`, then a separately checked
-`chmod 500` and rename to `vga_text_read`. At maximum size 171 + 8 = 179
-commands (180 with the CLI sync), whole sequence ≤ 2700 s; excess refuses the
-plan. One Session operation holds the lock throughout. `exec`, `input` and
-`upload_helper` recheck verified mode after taking the lock and before any
-event or I/O; a mode change there refuses and faults. Any unexpected body,
-status, mismatch, transport error, deadline or cancel faults and stops all
-writes; partial files remain as evidence; no retry, resume, execution or
+**Upload** uses a healthy verified Session and a fresh `/tmp/n2l87-NONCE` (an
+existing directory refuses). Three checked commands verify BusyBox `base64`,
+`sha256sum`, `wc`, then `mkdir -m 700 ... && : > .../helper.b64`; ≤ 32768
+bytes in ≤ 171 chunks of 192 bytes (≤ 256 base64 characters), each a checked
+`printf '%s' 'BASE64' >> .../helper.b64` with a unique marker and ≤ 15 s;
+decode to `helper.part`, exact `wc -c` and `sha256sum`, separately checked
+`chmod 500` and rename to `vga_text_read`: at most 171 + 8 = 179 commands (180
+with CLI sync), whole ≤ 2700 s; excess refuses the plan. One operation holds
+the lock throughout; `exec`, `input` and `upload_helper` recheck verified mode
+after locking and before any event or I/O (a change refuses and faults). Any
+unexpected body or status, mismatch, transport error, deadline or cancel
+faults and stops writes; partial files remain; no retry, resume, execution or
 cleanup.
 
 ```sh
@@ -935,18 +898,17 @@ python3 -B src/nand2linux/tools/n2l_console_tui.py --plan
 workdir/dashboard/venv/bin/python -B -W error -m unittest src.nand2linux.tools.tests.test_n2l_console_app
 ```
 
-| Area | Coverage |
+| Test | Coverage |
 | --- | --- |
-| Session | Strict echo/colour, all 2400 cells, malformed/truncated samples, wrong mode, short/late/empty I/O, residual bytes, fault stickiness, concurrent owner refusal, cancel between bytes, close waiting for the owner, failed direct close keeping its owner and refusing reopen, connect cancel, reconnect without replay, bounded refresh, stale cells, control escaping, native ownership acknowledgement/timeout/orphan simulation. |
-| Upload | Maximum-size chunk/command bounds, helper bytes on fake transport, corrupt/truncated/interrupted transfers, absent capability, occupied directory, cancel, deadline, sticky no-later-write; CLI invalid ELF/hash/size before port open. |
-| Text output | Profile dispatch through CLI/TUI, invalid profiles before I/O, missing/nonwritable nodes, nonzero status, payload overtaking echo, truncated/reordered frames, stale grid and refresh stop. |
-| Guest guard | `test_n2l_guest_guard`: restart after native close, durable pre-write creation, malformed/concurrent guards, passive-only reconnect, exact live/receiver clearance. Other fixtures are portless and create no physical-port guards. |
-| TUI | F2-F5 bridge permissions (quarantine opens read-only first, listening never clears it, an unresolved native owner blocks everything); `n2l_tui` delegating to the Textual app; the launcher PTY test opening the disconnected app through `bin/n2l_tui`. |
+| `test_n2l_console` | Strict echo/colour, 2400 cells, malformed/truncated samples, wrong mode, short/late/empty I/O, residual bytes, sticky faults, concurrent-owner refusal, cancel between bytes, close waiting for the owner, failed direct close keeping its owner and refusing reopen, connect cancel, reconnect without replay, bounded refresh, stale cells, escaping, native ownership ack/timeout/orphan. |
+| `test_n2l_console_upload` | Maximum chunk/command bounds, helper bytes on fake transport, corrupt/truncated/interrupted transfers, absent capability, occupied directory, cancel, deadline, no later write; CLI invalid ELF/hash/size before port open. |
+| `test_n2l_console_text_output` | Profile dispatch through CLI/TUI, invalid profiles before I/O, missing/unwritable nodes, nonzero status, payload overtaking echo, truncated/reordered frames, stale grid, refresh stop. |
+| `test_n2l_guest_guard` | Restart after native close, durable pre-write creation, malformed/concurrent guards, passive-only reconnect, exact live/receiver clearance; other fixtures are portless. |
+| `test_n2l_console_tui` | F2-F5 bridge permissions (quarantine opens read-only first, listening never clears it, an unresolved native owner blocks everything); `n2l_tui` delegating to the app; launcher PTY test through `bin/n2l_tui`. |
 
-The embedded adapter loop runs only under Linux with a fake serial class.
-Helper host/fake tests and target ELF checks are in its build document. Target
-mmap, native serial lifecycle, mirroring, upload and physical readback have
-separate bounded firstmate evidence. Current
+The embedded adapter loop runs only under Linux with a fake serial class;
+helper tests are in its build document. Target mmap, native serial lifecycle,
+mirroring, upload and physical readback have separate firstmate evidence;
 [live limitations](#acceptance-evidence) include long-session resync and
 callable quarantine recovery.
 
@@ -1045,10 +1007,10 @@ with no downgrade or mid-session change; a legacy host faults on the burst
 string, so the burst-aware host must deploy before a guest advertising it. The
 deployed host uses `min(W, DEPLOYED_WINDOW)` with `DEPLOYED_WINDOW=1`
 ([n2l_workbench_channel.py](../../../src/nand2linux/tools/n2l_workbench_channel.py)):
-the three-credit `BURST_WINDOW` is exercised only in isolated tests, because a
-three-credit physical upload stopped receiving events and lease ACKs after
-2,125 staged bytes; more credits need physical executable-size upload and
-readback qualification. Frames, revision, the 128-byte bound, pacing, 7 s,
+the three-credit `BURST_WINDOW` runs only in isolated tests (a physical
+three-credit upload stopped receiving events and lease ACKs after 2,125 staged
+bytes); more credits need physical executable-size upload and readback
+qualification. Frames, revision, the 128-byte bound, pacing, 7 s,
 lease and priority are unchanged.
 
 | Rule | Contract |
@@ -1160,11 +1122,11 @@ count. Pump RPC bounds: 1.0 s direct RX, 2.0 s native `R/256`, 0.5 s per
 fallback TX segment, the direct whole-frame deadline (≤ 3.06 s), native `Y` ≤
 5.06 s; each rechecked after return and clamped to the lease or STOP/END
 deadline. The guest rechecks the lease after poll, record receipt and around
-key writes. The native `R`/`D` phase markers (one 2.0 s deadline) were added
-because physical Files sessions faulted on the read: once with a generic
-deadline at the former 0.25 s bound, once on `R/256` at 1.0 s after 8064
-download bytes, once on a late `D` at 1.0 s; none distinguishes driver latency
-from host scheduling, so physical Copy/Finish acceptance remains required. For
+key writes. Native `R`/`D` phase markers share one 2.0 s deadline (physical Files reads
+faulted with a generic deadline at the former 0.25 s bound, on `R/256` at
+1.0 s after 8064 download bytes and on a late `D` at 1.0 s, none separating
+driver latency from host scheduling; physical Copy/Finish acceptance remains
+required). For
 one native `R` the host keeps a bounded trace of pipe-write admission and each
 `R`/`D`/header/body select and read, each stamp monotonic, thread CPU and
 process CPU nanoseconds, with thread ID, deadline and counts (no payloads),
@@ -1280,12 +1242,9 @@ The CLI `live` opens the shared TUI on its Session; a connected TUI can use
 
 ### Relay from the app
 
-Start screen builds the relay from checked-in sources with the default SDK
-(the argv and `--strip-debug` of the qualified `slot108hostfsrelaycompile02`
-build; bit-identical, sha256 `e06804f0…`), caches it in
-`<repo>/workdir/console/relay/`, checks the guest copy and follows the
-`/workbench` plan and `/confirm DIGEST` with one click, or offers
-`/upload-workbench` (~25 min) when missing ([Start screen](#start-screen)). The
+[Start screen](#start-screen) builds the relay from checked-in sources
+with the default SDK (argv and `--strip-debug` of the qualified
+`slot108hostfsrelaycompile02` build; bit-identical, sha256 `e06804f0…`). The
 image ships the same relay: the `n2l-relay` Buildroot package builds the staged
 sources with the identical argv ([Linux software](../n2l-linux/SPEC.md)) and
 `/etc/inittab` copies `/usr/bin/n2l-relay` to `/tmp/n2lwb06/relay` at boot.
@@ -1345,18 +1304,16 @@ and compiled host PTY/ASan tests cover source behavior.
 
 ### Acceptance evidence
 
-Firstmate's physical smoke established sampled command output, normal
-STOP/END, checked sync and native close; owner use demonstrated interactive
-shells and apps in actual cells; the 2.818 s smoke figure is whole-command
-enqueue to validated grid, not per-key latency. These are bounded observations,
-not latency, paste or long-session guarantees. Long-session robustness is
-unresolved: one owner session failed after 829.299 s with `video resync budget
-exhausted` (230 images completed, then three RESYNCs exhausted the
-consecutive budget on the fourth timeout, under the former fixed two-second
-image deadlines, with CRC-valid fragments and lease ACKs still flowing; cause
-not established); an exact-owner STOP recovery is not a reusable command and
-not a PASS. Reusable loader integration and live failure recovery are not
-established.
+Physical smoke established sampled command output, normal STOP/END, checked
+sync and native close; owner use showed interactive shells and apps in actual
+cells (2.818 s smoke figure: whole-command enqueue to validated grid, not
+per-key latency). These are bounded observations, not latency, paste or
+long-session guarantees. Long-session robustness is unresolved: one owner
+session failed after 829.299 s with `video resync budget exhausted` (230
+images, then three RESYNCs on the fourth timeout under the former fixed
+two-second image deadlines, fragments and lease ACKs still flowing; cause
+unknown); its exact-owner STOP recovery is not a reusable command or a PASS.
+Reusable loader integration and live failure recovery are not established.
 
 ## Standalone HOST browser and build backend
 
@@ -1551,12 +1508,11 @@ failure/timeout/cancel/log bounds, invalid ELF.
 ## Textual console app (dashboard styling)
 
 [n2l_console_app.py](../../../src/nand2linux/tools/n2l_console_app.py) is the
-human UI: Textual 0.89.1 (pinned with the
-[dashboard requirements](../../../tools/dashboard/requirements.txt)), palette in
+human UI of the [console](#nand2linux-console): Textual 0.89.1 (pinned with the
+[dashboard requirements](../../../tools/dashboard/requirements.txt)), palette
 `n2l_console_app.tcss` copied from
 [dashboard.tcss](../../../tools/dashboard/dashboard.tcss) with a comment naming
-it (the dashboard has no Python palette module). It is presentation only: it
-polls the `Controller` and local `Workbench` every 50 ms, never touches the
+it. Presentation only, it polls the `Controller` and local `Workbench` every 50 ms, never touches the
 transport, and forwards `/` lines to `Controller.command` and `:` lines to
 `Workbench.remote_command`. `--plan` and `--smoke-test` need no device
 (`--plan` not even Textual). Without Textual it re-executes once through
@@ -1565,9 +1521,10 @@ with one actionable line; it installs nothing. `bin/n2l_app` (alias
 `bin/n2l_tui`) launches it through the [launcher](../launchers/SPEC.md);
 `n2l_console_tui.py --interactive`/`--port` starts it. The interactive
 launcher clears an inherited `NO_COLOR` before construction and restores it on
-exit (plan and CLI invocations do not touch the environment). While the
-attached CLI owns control the screen renders grayscale; returning control
-restores colours (presentation only).
+exit (plan and CLI leave the environment alone). While the attached CLI owns
+control the screen renders grayscale.
+
+<!-- wiki-budget: whole Textual layout, setup, pipeline gates, board chips and monitor contract that the app pilots test; splitting would separate each gate from its chip -->
 
 ### Layout
 
@@ -2771,14 +2728,16 @@ are not bridge-readable; a board receipt pairs the probe with checked
 ## Shared TUI and attached CLI control
 
 The Textual application hosts the controller and a local endpoint in its own
-process. The TUI and the attached CLI are peers above one action dispatcher,
-one authoritative application state and the existing device Session; an
-attached client never opens a serial port or replaces the device contracts
-above. Closing the application ends its endpoint. No background daemon,
-network listener, second hardware owner, arbitrary Python evaluation or host
-command endpoint; local OS permissions identify the user (not a sandbox
-against another process of that user). Existing standalone device CLI
-commands remain compatible and distinct from attachment.
+process. TUI and attached CLI are peers above one action dispatcher, one
+authoritative application state and the existing device Session; an attached
+client never opens a serial port or replaces the [device contracts](#nand2linux-console).
+Closing the application ends its endpoint. No background daemon, network
+listener, second hardware owner, arbitrary Python evaluation or host command
+endpoint; local OS permissions identify the user (not a sandbox against that
+user's other processes). Standalone device CLI commands stay compatible and
+distinct from attachment.
+
+<!-- wiki-budget: single schema owner for attached control: protocol v1, ownership and the complete action registry the parity tests compare against -->
 
 ### Agent CLI
 
@@ -2817,7 +2776,7 @@ n2lc action app.release-control
 | --- | --- |
 | Attachment | Attach once and reuse the session file (it holds credentials: never print or commit it); one file per independent client; serialize commands sharing a file; after a TUI restart discover and attach again. Never open another device CLI or COM/UART beside the TUI. |
 | Courtesy | Inspection needs no takeover. If the human is playing or testing, leave their control, keyboard and view alone; navigation is read-only to the device but changes their screen. Take control only for the authorized task; on stale ownership inspect, never automatically take control back. |
-| Results | Check top-level `ok` and the exit status. An accepted action is not completion: `result` holds `value`, `job`, `confirmations`; `state` data is under `result`. Only `succeeded` plus the operation's receipt proves the result; Run's "command sent" does **not** prove the program ran or exited. |
+| Results | Check top-level `ok` and the exit status. Accepted is not complete: `result` holds `value`, `job`, `confirmations`; `state` data is under `result`. Only `succeeded` plus the operation's receipt proves the result; Run's "command sent" does **not** prove the program ran or exited. |
 | Waiting | `job --wait` timing out leaves the operation running: read `state`, `jobs` and confirmations; never repeat the mutation. |
 | Confirmations | Inspect each preview's exact effect, paths, hash and arguments before confirming; a job may ask again mid-workflow. Takeover invalidates old confirmations and disables keyboard mode. |
 | Refusals | `capabilities` gives finite names, fields, availability and refusal reasons; never guess a lower-level command to bypass one. Zero-write bridge refusals are ordinary failed jobs; claim/write/reply/release uncertainty faults and blocks; never clear quarantine or replay to make progress. |
@@ -2832,29 +2791,30 @@ n2lc action app.release-control
 
 Entry point `python3 -m src.nand2linux.tools.n2l_console_cli`: `discover`,
 `attach`, `state`, `capabilities`, `take-control`, `action NAME JSON`,
-`confirm TOKEN`, `jobs`, `job ID [--wait]`, `events`, `shell`;
-`--instance` disambiguates; `--session-file` keeps private attachment state
-for one-shot calls (default runtime `client.json`, mode 0600). Discovery
-probes each endpoint with a 2 s deadline (a timeout returns `timeout`, never
-treated as absent) and selects automatically only for exactly one live
-instance; otherwise it lists checkout, terminal when known, process identity,
-start time and mode (`ambiguous_instance`; zero matches `not_found`). The run
-identifier is internal. Attachment is bound to that process lifetime and never
-retargets a restarted or other instance. Closing a CLI shell neither quits the
-TUI nor cancels jobs; TUI exit follows its safe shutdown (refusing unresolved
-live owners). JSON output is the automation contract; `job --wait` polls
-without blocking the application.
+`confirm TOKEN`, `jobs`, `job ID [--wait]`, `events`, `shell`; `--instance`
+disambiguates; `--session-file` keeps private attachment state for one-shot
+calls (default runtime `client.json`, mode 0600). Discovery probes each
+endpoint with a 2 s deadline (a timeout returns `timeout`, never treated as
+absent) and selects automatically only for exactly one live instance;
+otherwise it lists checkout, terminal when known, process identity, start time
+and mode (`ambiguous_instance`; zero matches `not_found`). The run identifier
+is internal. Attachment is bound to that process lifetime and never retargets a
+restarted or other instance. Closing a CLI shell neither quits the TUI nor
+cancels jobs; TUI exit follows its safe shutdown (refusing unresolved live
+owners). JSON output is the automation contract; `job --wait` polls without
+blocking the application.
 
 **Endpoint.** Runtime directory `N2L_CONSOLE_RUNTIME`, else
 `$XDG_RUNTIME_DIR/n2l-console`, else `/tmp/n2l-console-UID`, verified private
 and owned (unsafe ownership, symlinks or permissive paths rejected). Socket
-`<runtime>/<32-hex instance>.sock`; AF_UNIX limits the path to 107 bytes, so the
-runtime path is ≤ 69 bytes or `unsafe_path` before anything is bound. Discovery
-validates run/process identity with a handshake (no unvalidated socket path is
-trusted). Run logs go to `workdir/console-control/instances/UUID/`. Shutdown
-unregisters only the current endpoint, keeps logs and follows the device close
-contract; stale cleanup never kills a process, closes another instance or
-removes serial guards. A stalled client cannot occupy the UI loop.
+`<runtime>/<32-hex instance>.sock`; AF_UNIX limits the path to 107 bytes, so
+the runtime path is ≤ 69 bytes or `unsafe_path` before anything is bound.
+Discovery validates run/process identity with a handshake (no unvalidated
+socket path is trusted). Run logs go to
+`workdir/console-control/instances/UUID/`. Shutdown unregisters only the
+current endpoint, keeps logs and follows the device close contract; stale
+cleanup never kills a process, closes another instance or removes serial
+guards. A stalled client cannot occupy the UI loop.
 
 ### Control ownership
 
@@ -2862,19 +2822,19 @@ The application starts in **TUI mode**; restart creates a new run identity in
 TUI mode and invalidates all attachments, generations and tokens (native and
 guest quarantine records persist independently). Both interfaces inspect and
 navigate freely; board, connection, file, build, settings and lifetime actions
-need current control. The Control popup's Take control and the CLI
-`take-control` are the same operation; either side takes control without the
-previous owner's approval; CLI ownership belongs to one attachment, with no
-lease, expiry or heartbeat; the popup shows controller label and last
-activity. Each takeover advances the ownership generation: old attachments
-can inspect but not mutate until they take control again (ordinary commands
-never reacquire it); unexecuted confirmations awaiting the old owner are
-cancelled (`control_changed`) and old callbacks invalidated. Release to TUI is
-explicit and recorded. Active operations belong to the application:
-takeover never interrupts, replays or restarts them; admitted continuations
-keep their original context; a continuation needing a new confirmation routes
-its preview to the current controller. No implicit device command queue; a
-cancelled job is not stopped until its worker acknowledges.
+need current control. The Control popup's Take control and CLI `take-control`
+are one operation; either side takes control without the previous owner's
+approval; CLI ownership belongs to one attachment, with no lease, expiry or
+heartbeat; the popup shows controller label and last activity. Each takeover
+advances the ownership generation: old attachments can inspect but not mutate
+until they take control again (ordinary commands never reacquire it);
+unexecuted confirmations awaiting the old owner are cancelled
+(`control_changed`) and old callbacks invalidated. Release to TUI is explicit
+and recorded. Active operations belong to the application: takeover never
+interrupts, replays or restarts them; admitted continuations keep their
+original context; a continuation needing a new confirmation routes its preview
+to the current controller. No implicit device command queue; a cancelled job
+is not stopped until its worker acknowledges.
 
 ### State and concurrency
 
@@ -2882,13 +2842,13 @@ State is application data (connection, mode, health, capabilities, pipeline
 and provenance, jobs, confirmations, selections and receipts, display
 freshness, control, presentation), not a widget tree. Requests run on the
 event-loop thread; socket I/O never touches widgets or the transport; workers
-report back to the controller. Return and Finish stay active until the matching
-handback receipt; bridge Return syncs only if idle-shell provenance survived
-without keyboard input; Files requires the user to reach the prompt (no
-automatic interrupt). Async events keep the admitting caller across takeover.
-Snapshots publish atomically; each change advances a revision. Optional
-`expected_revision` rejects stale writes; generation and confirmation checks
-are always mandatory; frequent VGA refreshes do not cause control conflicts
+report back to the controller. Return and Finish stay active until the
+matching handback receipt; bridge Return syncs only if idle-shell provenance
+survived without keyboard input; Files requires the user to reach the prompt
+(no automatic interrupt). Async events keep the admitting caller across
+takeover. Snapshots publish atomically and each change advances a revision.
+Optional `expected_revision` rejects stale writes; generation and confirmation
+checks are always mandatory; VGA refreshes cause no control conflicts
 (resource-specific preconditions).
 
 ### Protocol v1
@@ -2929,14 +2889,14 @@ Error codes: `invalid_request`, `unsupported_version`, `too_large`,
 `unavailable`, `stale_confirmation`, `request_conflict`, `outcome_expired`,
 `capacity`, `not_found`, `audit_unavailable`, `rejected`, `operation_failed`,
 `unsafe_path`, `unsafe_endpoint`, `disconnected` (CLI transport failure),
-`ambiguous_instance`, `timeout` (bounded client waits); job terminal errors add
-`cancelled` and `unresolved`.
+`ambiguous_instance`, `timeout` (bounded client waits); job terminal errors
+add `cancelled` and `unresolved`.
 
 | Bound | Value |
 | --- | --- |
 | Attachments | 64; more get `capacity`, never evicting an owner. |
 | Jobs | 128; admission refused if all are nonterminal, else the oldest terminal job is evicted (never running jobs, continuations or pending confirmations). |
-| Request history | Per attachment a high-water mark and the last 128 payload digests/replies. IDs increase per attachment (separate session files or serialized allocation). An identical cached request returns its reply without redispatch; different contents `request_conflict`; an ID at or below the mark but uncached `outcome_expired` (executes nothing); a greater ID is admitted once and advances the mark, even if rejected. Lost outcomes are resolved by inspecting state, jobs and events. Attaching has no device effect. |
+| Request history | Per attachment a high-water mark and the last 128 payload digests/replies. IDs increase per attachment (separate session files or serialized allocation). An identical cached request returns its reply without redispatch; different contents `request_conflict`; an ID at or below the mark but uncached `outcome_expired` (executes nothing); a greater ID is admitted once and advances the mark, even if rejected. Lost outcomes are resolved from state, jobs and events. Attaching has no device effect. |
 | Events | Ring of 1024; JSONL rotates at 1 MiB keeping four segments per instance; a cursor older than retained history returns `gap` with the oldest sequence and current revision (resynchronize from a snapshot). |
 | Follow | Human-idle interval 5 s. |
 
@@ -2951,22 +2911,22 @@ status, waits and events never need control or block the TUI. A Files job's
 progress and receipt belong to its own operation (download returns its
 download receipt, upload its upload receipt; a later command never inherits
 them); a missing expected receipt fails the job. If a Files Copy fails while
-its review is pending, only that job's confirmations expire (the review closes,
-the token goes stale, the audit records a system-source invalidation). A Copy
-result describes the copied files; later relay handback metadata cannot replace
-their size or digest, though handback errors affect the final state.
+its review is pending, only that job's confirmations expire (review closes,
+token goes stale, the audit records a system-source invalidation). A Copy
+result describes the copied files; later relay handback metadata cannot
+replace their size or digest, though handback errors affect the final state.
 `build.copy-to-fpga` holds its job until publication is verified, and only its
 one-file Inbox receipt enables `build.run`, whose result is the exact line,
 digest and bytes **sent**, `check` (`receipt` or `full`) and program exit
 unobserved; unknown or failed input has no receipt and is never replayed.
 
-Actions that already need confirmation need it in both interfaces: an
-immutable preview of exact inputs, resource/session identity, byte counts,
-digests and consequences, with an opaque one-use token returned to the
-requester; the log records the pending confirmation's safe summary, never the
-token. The TUI shows the same preview and progress (no agent-only modal traps
-the human). A changed owner, connection, payload or relevant state invalidates
-it; confirming executes that exact preview once; cancelling sends nothing.
+Actions needing confirmation need it in both interfaces: an immutable preview
+of exact inputs, resource/session identity, byte counts, digests and
+consequences, with an opaque one-use token returned to the requester; the log
+records the pending confirmation's safe summary, never the token. The TUI
+shows the same preview and progress (no agent-only modal traps the human). A
+changed owner, connection, payload or relevant state invalidates it;
+confirming executes that exact preview once; cancelling sends nothing.
 Ordinary reads never gain confirmation steps.
 
 ### Visible cooperation and event log
@@ -2980,37 +2940,37 @@ row selection.
 
 Each TUI run appends its own JSONL event stream (schema version, UTC time,
 monotonic order, sequence, run identity, source TUI/CLI/system, caller,
-interaction/action, request/job correlation, outcome, state delta/revision). An
-interaction record (button, shortcut, command) and its action record are one
-execution. Attempts, acceptances, rejections (argument, ownership, busy),
+interaction/action, request/job correlation, outcome, state delta/revision).
+An interaction record (button, shortcut, command) and its action record are
+one execution. Attempts, acceptances, rejections (argument, ownership, busy),
 failures, takeover, confirmation lifecycle, job progress and completion,
-connection changes and faults are recorded; automatic updates use system source
-with their origin. Fields are allowlisted: never credentials, tokens,
-passwords, arbitrary command bodies, key/paste payloads or file contents (names,
-sizes, digests and artifact references instead); raw UART evidence stays a
-separate artifact. Frame updates are coalesced. Rotation keeps sequence
-monotonic. Logging failures are visible; a failure that cannot record intent
-blocks new mutations but never safe cancellation or an operation's outcome. A
-slow client cannot stall the TUI or buffer without bound.
+connection changes and faults are recorded; automatic updates use system
+source with their origin. Fields are allowlisted: never credentials, tokens,
+passwords, arbitrary command bodies, key/paste payloads or file contents
+(names, sizes, digests and artifact references instead); raw UART evidence
+stays a separate artifact. Frame updates are coalesced; rotation keeps
+sequence monotonic. Logging failures are visible; a failure that cannot record
+intent blocks new mutations but never safe cancellation or an operation's
+outcome. A slow client cannot stall the TUI or buffer without bound.
 
 ### Action registry
 
-Every capability has a stable name, structured arguments and one handler shared
-by buttons, shortcuts, command input and CLI, with availability rechecked at
-execution (discovery is descriptive). Unsupported actions state the real
-limitation and never fake success. The argument object contains exactly the
-listed fields, all required (`{}` when none); strings are UTF-8, integers not
-booleans. Every action returns the invocation envelope (reads in `value`, async
-actions a job, confirmation actions a preview/token). `arguments` is the
-remaining single-line argument string of the named slash or colon command,
-whose grammar this page owns; it cannot select another command or contain
-CR/LF/NUL; domain errors reject before side effects. `console.command.exec`
-executes an authorized guest shell line, not a host shell. At admission the
-backend captures exact inputs from current selections and settings; later
-navigation, field edits or another client's selection cannot change a running
-job or confirmation. **Control** needs current operational control;
-**Inspect** is available to either side subject to state predicates; neither
-bypasses resource conflicts.
+Every capability has a stable name, structured arguments and one handler
+shared by buttons, shortcuts, command input and CLI, with availability
+rechecked at execution (discovery is descriptive). Unsupported actions state
+the real limitation and never fake success. The argument object contains
+exactly the listed fields, all required (`{}` when none); strings are UTF-8,
+integers not booleans. Every action returns the invocation envelope (reads in
+`value`, async actions a job, confirmation actions a preview/token).
+`arguments` is the remaining single-line argument string of the named slash or
+colon command, whose grammar this page owns; it cannot select another command
+or contain CR/LF/NUL; domain errors reject before side effects.
+`console.command.exec` executes an authorized guest shell line, not a host
+shell. At admission the backend captures exact inputs from current selections
+and settings; later navigation, field edits or another client's selection
+cannot change a running job or confirmation. **Control** needs current
+operational control; **Inspect** is available to either side subject to state
+predicates; neither bypasses resource conflicts.
 
 Plain-handler actions (same handler and admission as their TUI entry point):
 
@@ -3078,14 +3038,12 @@ Actions with specific behavior:
 
 | UI entry point | Registry mapping |
 | --- | --- |
-| Connect/disconnect/recover/sync, screen/return buttons | `console.*` |
+| Connect/disconnect/recover/sync, screen/return buttons; live stop/return | `console.*`; `console.stop` |
 | Restart presentation | `console.restart` |
 | Settings, help, Doctor, quit | `view.settings`, `view.help`, `app.doctor` (Run AI Doctor, Ctrl-D), `app.script-doctor`, `app.quit` |
 | File, Host, Build toolbars | `files.*`, `host.*`, `build.*` |
 | Inline Build browser (Browse, directory input, rows, Up, Previous/Next) | `build.browse`, `build.browse-path`, `build.browse-enter`, `build.select-file`, `build.browse-up`, `build.browse-page`; CLI `build.select-program` reveals the demo row |
-| Slash command input | Exact `console.command.NAME`; `/doctor`, `/doctor script`, `/quit` map to application actions |
-| Plain command input | `console.command.exec` |
-| Colon command input | Exact `files.command.NAME` |
+| Slash / plain / colon command input | Exact `console.command.NAME` (`/doctor`, `/doctor script`, `/quit` map to application actions) / `console.command.exec` / exact `files.command.NAME` |
 | `/confirm` digest input | Resolves the TUI-owned preview to `app.confirm`; never an old controller's token |
 | Function keys | The same named action as the corresponding button |
 | Pipeline chip, modal actions | `view.stage`; `pipeline.*` |
@@ -3093,7 +3051,6 @@ Actions with specific behavior:
 | Host source/data selection | `host.select-source`, `host.select-data` |
 | Preview scroll/mode/close | `view.preview`, `view.preview-close` |
 | Keyboard enter/leave, interrupt, live input | `input.enter`, `input.leave`, `input.interrupt`, `input.send` |
-| Live stop/return | `console.stop` |
 | Settings save/connect | `settings.save` |
 | Confirmation accept/reject | `app.confirm`, `app.reject-confirmation` (ownership, generation, token validated) |
 | Control button | `take-control`; explicit release `app.release-control` |
@@ -3171,20 +3128,20 @@ python -m src.nand2linux.tools.n2l_console_cli action build.build
 
 Deterministic model and live Textual tests with real local client processes:
 inventory parity (UI and CLI share validation and handlers, disabled reasons
-agree, no alternate serial connection; tests compare buttons, bindings, command
-parsers and modal completions with the registry, and availability comes from
-backend predicates, never widget state); attach and discovery with zero, one
-and many instances, binding surviving unrelated instances, restart rejecting
-old sessions in TUI mode; takeover races, stale generation, confirmation
-invalidation, job continuity, new-owner cancellation, busy rejection; a Files
-fault during CLI or mounted review expiring only that job's token with a
-terminal failed job and no reviewed write; exact single confirmation, altered
-inputs invalidating previews, no mutation before confirmation or on invalid
-arguments, unchanged inputs between preview and confirmation, a fresh
-confirmation for a composite continuation; immediate job IDs,
-status/wait/events, true asynchronous completion and cancellation, slow clients
-and event gaps; sequential upload, list and download jobs with their own
-progress and receipts and a checksum-verified download; correlated
+agree, no alternate serial connection; tests compare buttons, bindings,
+command parsers and modal completions with the registry, and availability
+comes from backend predicates, never widget state); attach and discovery with
+zero, one and many instances, binding surviving unrelated instances, restart
+rejecting old sessions in TUI mode; takeover races, stale generation,
+confirmation invalidation, job continuity, new-owner cancellation, busy
+rejection; a Files fault during CLI or mounted review expiring only that job's
+token with a terminal failed job and no reviewed write; exact single
+confirmation, altered inputs invalidating previews, no mutation before
+confirmation or on invalid arguments, unchanged inputs between preview and
+confirmation, a fresh confirmation for a composite continuation; immediate job
+IDs, status/wait/events, true asynchronous completion and cancellation, slow
+clients and event gaps; sequential upload, list and download jobs with their
+own progress and receipts and a checksum-verified download; correlated
 source-tagged events including rejections, rotation, redaction and log
 failure; visible TUI changes, idle-following suppression and Follow. Existing
 regressions keep their guarantees; fake transports are not physical proof.
