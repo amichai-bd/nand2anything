@@ -158,7 +158,7 @@ must explicitly release or reassign it rather than leave a stale active claim.
 ## Herdr-first development environment
 
 For an existing n2l console TUI, follow the short
-[agent CLI guide](wiki/tools/n2l-console/AGENT-CLI.md) to attach, inspect,
+[agent CLI guide](wiki/tools/n2l-console/SPEC.md#agent-cli) to attach, inspect,
 act and hand control back through its shared backend.
 
 Herdr is the preferred interactive environment for this repository. The

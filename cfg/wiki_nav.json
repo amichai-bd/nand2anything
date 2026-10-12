@@ -427,56 +427,48 @@
         {
           "dir": "wiki/tools/build",
           "items": [
-            "wiki/tools/build/PRD.md",
             "wiki/tools/build/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/cache-model",
           "items": [
-            "wiki/tools/cache-model/PRD.md",
             "wiki/tools/cache-model/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/ci",
           "items": [
-            "wiki/tools/ci/PRD.md",
             "wiki/tools/ci/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/dashboard",
           "items": [
-            "wiki/tools/dashboard/PRD.md",
             "wiki/tools/dashboard/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/evidence",
           "items": [
-            "wiki/tools/evidence/PRD.md",
             "wiki/tools/evidence/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/host",
           "items": [
-            "wiki/tools/host/PRD.md",
             "wiki/tools/host/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/jtag",
           "items": [
-            "wiki/tools/jtag/PRD.md",
             "wiki/tools/jtag/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/launchers",
           "items": [
-            "wiki/tools/launchers/PRD.md",
             "wiki/tools/launchers/SPEC.md"
           ]
         },
@@ -489,92 +481,73 @@
         {
           "dir": "wiki/tools/n2d-capture",
           "items": [
-            "wiki/tools/n2d-capture/PRD.md",
             "wiki/tools/n2d-capture/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2d-control",
           "items": [
-            "wiki/tools/n2d-control/PRD.md",
             "wiki/tools/n2d-control/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2d-frame-decode",
           "items": [
-            "wiki/tools/n2d-frame-decode/PRD.md",
             "wiki/tools/n2d-frame-decode/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2d-jtag-keyboard",
           "items": [
-            "wiki/tools/n2d-jtag-keyboard/PRD.md",
             "wiki/tools/n2d-jtag-keyboard/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2d-play",
           "items": [
-            "wiki/tools/n2d-play/PRD.md",
             "wiki/tools/n2d-play/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2d-uart",
           "items": [
-            "wiki/tools/n2d-uart/PRD.md",
             "wiki/tools/n2d-uart/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2l-boot",
           "items": [
-            "wiki/tools/n2l-boot/PRD.md",
             "wiki/tools/n2l-boot/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2l-capture",
           "items": [
-            "wiki/tools/n2l-capture/PRD.md",
             "wiki/tools/n2l-capture/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2l-console",
           "items": [
-            "wiki/tools/n2l-console/PRD.md",
             "wiki/tools/n2l-console/SPEC.md",
-            "wiki/tools/n2l-console/ACTIONS.md",
-            "wiki/tools/n2l-console/AGENT-CLI.md",
-            "wiki/tools/n2l-console/CONTROL.md",
-            "wiki/tools/n2l-console/FILES.md",
-            "wiki/tools/n2l-console/LIVE.md",
-            "wiki/tools/n2l-console/SDK_QUALIFICATION.md"
+            "wiki/tools/n2l-console/FILES.md"
           ]
         },
         {
           "dir": "wiki/tools/n2l-linux",
           "items": [
-            "wiki/tools/n2l-linux/PRD.md",
-            "wiki/tools/n2l-linux/SPEC.md",
-            "wiki/tools/n2l-linux/IMAGE003_QUALIFICATION.md",
-            "wiki/tools/n2l-linux/PERF_IMAGE_QUALIFICATION.md"
+            "wiki/tools/n2l-linux/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2l-quartus",
           "items": [
-            "wiki/tools/n2l-quartus/PRD.md",
             "wiki/tools/n2l-quartus/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2l-vendor",
           "items": [
-            "wiki/tools/n2l-vendor/PRD.md",
             "wiki/tools/n2l-vendor/SPEC.md"
           ]
         },
@@ -587,42 +560,36 @@
         {
           "dir": "wiki/tools/n2m-sw",
           "items": [
-            "wiki/tools/n2m-sw/PRD.md",
             "wiki/tools/n2m-sw/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2t-sw",
           "items": [
-            "wiki/tools/n2t-sw/PRD.md",
             "wiki/tools/n2t-sw/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/n2t-tui",
           "items": [
-            "wiki/tools/n2t-tui/PRD.md",
             "wiki/tools/n2t-tui/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/rtl-diagram",
           "items": [
-            "wiki/tools/rtl-diagram/PRD.md",
             "wiki/tools/rtl-diagram/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/showcase",
           "items": [
-            "wiki/tools/showcase/PRD.md",
             "wiki/tools/showcase/SPEC.md"
           ]
         },
         {
           "dir": "wiki/tools/style",
           "items": [
-            "wiki/tools/style/PRD.md",
             "wiki/tools/style/SPEC.md"
           ]
         },
@@ -635,7 +602,6 @@
         {
           "dir": "wiki/tools/wiki-site",
           "items": [
-            "wiki/tools/wiki-site/PRD.md",
             "wiki/tools/wiki-site/SPEC.md"
           ]
         }

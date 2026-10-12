@@ -34,7 +34,7 @@ The [core](../../wiki/src/nand2tetris/core/HAS.md) and
 own their observable behavior and integration limits.
 
 Software tools in [`tools/`](tools/), specified by the
-[n2t-sw PRD](../../wiki/tools/n2t-sw/PRD.md) and [SPEC](../../wiki/tools/n2t-sw/SPEC.md):
+[n2t-sw SPEC](../../wiki/tools/n2t-sw/SPEC.md):
 
 - [`hack_asm.py`](tools/hack_asm.py), [`hack_vm.py`](tools/hack_vm.py) and
   [`jack_compiler.py`](tools/jack_compiler.py) are the assembler, VM
