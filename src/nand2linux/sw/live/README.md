@@ -1,6 +1,6 @@
 # Foreground live relay
 
-See the owning [live SPEC](../../../../wiki/tools/n2l-console/SPEC.md#live-linux-terminal-and-vga-mirror).
+See the owning [live SPEC](../../../../wiki/tools/n2l-console/LIVE.md#live-linux-terminal-and-vga-mirror).
 `abi.h` uses retained Linux6.12.109/musl1.2.6 UAPI sources (archive hashes in the
 [existing helper README](../vga_text/README.md)). RV32 uses ppoll_time64=414,
 clock_gettime64=403,waitid95,fcntl64=25,ioctl29,clone220(SIGCHLD,null stack),
@@ -72,5 +72,5 @@ authorization to replace the deployed relay.
 
 Workbench relay metadata tracing is opt-in with `N2L_RELAY_DIAG=1`. The bounded
 post-teardown file and stage meanings are owned by the
-[live diagnostic contract](../../../../wiki/tools/n2l-console/SPEC.md#opt-in-relay-diagnostics).
+[live diagnostic contract](../../../../wiki/tools/n2l-console/LIVE.md#opt-in-relay-diagnostics).
 The host build record pins the exact source lines used by first-fault sites.

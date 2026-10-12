@@ -92,7 +92,7 @@ firmware/image qualification ([disposition](#release-tag-and-banner-disposition)
 | --- | --- |
 | Console relay | `stage_relay_sources` copies exactly the sources and generated headers named by [n2l_console_relay.py](../../../src/nand2linux/tools/n2l_console_relay.py) (`SOURCES`, `HEADERS`, `generated_headers()`) into `<output>/relay-source/` (repo-relative layout plus `headers/`, hashes in `relay-sources.json`, never reused), passed as `N2L_RELAY_SOURCE`. `package/n2l-relay/n2l-relay.mk` compiles them with the console's fixed argv (`N2L_RELAY_CFLAGS` equals `FLAGS`, source order equals `SOURCES`, both unit-tested), strips `--strip-debug` only and installs `/usr/bin/n2l-relay`; `BR2_STRIP_EXCLUDE_FILES="n2l-relay"` keeps the bytes equal to the host build (`-ffile-prefix-map` touches only stripped debug data). `/etc/inittab` copies it to `/tmp/n2lwb06/relay` at boot. The manifest records the `relay` artifact and `relay_sources`; the cache contract requires it. |
 | Host bridge drop | [hostbridge Linux](../../src/nand2linux/hostbridge/LINUX.md): `n2l-hostwin` with kernel extension `BR2_LINUX_KERNEL_EXT_N2L_HOSTWIN` drops `drivers/misc/n2l_hostwin.c` (`CONFIG_N2L_HOSTWIN=y`) into the kernel tree before configuration; `n2l-hostd` compiles the daemon from `stage_hostd_sources` output `<output>/hostd-source/` (list and argv in [n2l_hostd_build.py](../../../src/nand2linux/tools/n2l_hostd_build.py), `N2L_HOSTD_SOURCE`, unit-tested against the .mk), stripped normally. `/etc/inittab` mounts the `/host` tmpfs and respawns `/usr/bin/n2l-hostd`. The manifest records `hostd` and `hostd_sources`; the cache contract requires it. |
-| Guest helpers | Overlay POSIX scripts `/usr/bin/n2l-files-preflight` ([console Files](../n2l-console/FILES.md)) and `/usr/bin/n2l-run-check` ([console Run](../n2l-console/SPEC.md#guided-copy-and-run)), mode 0755 (a test holds the modes; the tree digest does not cover them). |
+| Guest helpers | Overlay POSIX scripts `/usr/bin/n2l-files-preflight` ([console Files](../n2l-console/FILES.md)) and `/usr/bin/n2l-run-check` ([console Run](../n2l-console/BUILD.md#guided-copy-and-run)), mode 0755 (a test holds the modes; the tree digest does not cover them). |
 
 ### Shell simulation images
 
@@ -165,7 +165,7 @@ be modified concurrently; preflight is not a sandbox for untrusted builds.
 ## Loader payload sets
 
 The N2L1 console loader ([codec `n2l1.py`](../../../src/nand2linux/tools/n2l1.py),
-[console backend](../n2l-console/SPEC.md#matched-n2l1-pure-backend)) admits
+[console backend](../n2l-console/LOADER.md#matched-n2l1-pure-backend)) admits
 exactly two payload sets, `n2l1.PAYLOAD_SETS`, selected by a profile's `roles`;
 any other role list, entry or dtb binding is refused (`unsupported role/entry
 binding`). Each role reserves one region of the pinned map
@@ -312,7 +312,7 @@ their original executions and relocation revalidates no warning allowance.
 Each record qualifies only its exact completed artifacts and observed
 consumers; changed sources, hosts, configuration, consumers, diagnostics or
 artifacts need a new assessment, and neither record (nor the
-[SDK qualification](../n2l-console/SPEC.md#sdk-qualification)) is a blanket
+[SDK qualification](../n2l-console/SDK.md#sdk-qualification)) is a blanket
 exemption. They authorize no programming and establish no physical keyboard,
 VGA, warm-reset, Files, UART transport, networking, loader fit or host-console
 acceptance; host-generator and source/object dispositions need no physical

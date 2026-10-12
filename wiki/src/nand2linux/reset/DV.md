@@ -321,7 +321,7 @@ one commit at 2 Mbaud, drains TX and proves fresh loader identity with one `I`
 (v4: 2 Mbaud, no rate change; v3: after a change to 500000). The source consumer
 supports equal attested 500000 rates (v2 profiles) and explicit 115200 (v1),
 rejecting mixed rates, and has no supplied reset-capable deployment; the
-[console SPEC](../../../tools/n2l-console/SPEC.md#once-only-warm-reset-consumer)
+[console SPEC](../../../tools/n2l-console/LOADER.md#once-only-warm-reset-consumer)
 owns its bound. These checks prove no RV32 code generation, `/dev/mem`
 permissions, HDL or physical reset.
 

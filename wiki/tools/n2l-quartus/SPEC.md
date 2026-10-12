@@ -39,7 +39,7 @@ The console's Synthesize runs `n2l_quartus.py --stage --boot <boot dir>
 --quartus-root <bin>/.. --output workdir/console/quartus/<run>/stage` then
 `quartus_sh --flow compile n2l_de2_115` in the staged QSF directory, recording
 log, SOF sha256 and stage manifest hash in `result.json`
-([board chips](../n2l-console/SPEC.md#board-chips)).
+([board chips](../n2l-console/APP.md#board-chips)).
 
 ## Virtual JTAG library
 

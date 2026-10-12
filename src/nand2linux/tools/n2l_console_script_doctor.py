@@ -615,7 +615,7 @@ class AppIO:
         def work():
             moved = cli.retire_native_record(
                 self.repo_root, record, check, still_free=still_free, console_instances=1, tool='console Script Doctor',
-                authority='wiki/tools/n2l-console/SPEC.md#doctor: the bin/n2l_doctor proof (PID gone, device free, '
+                authority='wiki/tools/n2l-console/DOCTOR.md#doctor: the bin/n2l_doctor proof (PID gone, device free, '
                           'bytes unchanged, no other console) with this TUI disconnected and idle; moved, never deleted')
             return f'moved to {moved}'
         return work

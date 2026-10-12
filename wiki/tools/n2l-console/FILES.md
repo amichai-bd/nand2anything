@@ -7,7 +7,7 @@ checked close.
 
 
 Part of the [console specification](SPEC.md), which owns the application,
-device lifecycle and [attached control](SPEC.md#shared-tui-and-attached-cli-control).
+device lifecycle and [attached control](CONTROL.md#shared-tui-and-attached-cli-control).
 
 ## Visible model
 
@@ -26,7 +26,7 @@ Build selects its source independently of Files (only the legacy
 `build.select-source` needs a checked drop-box root source). Build's Copy to
 FPGA feeds its validated ELF as a one-file source of this engine under its
 Ready name (for example `/tmp/n2l-inbox/donut-ee59becc.elf`), after the
-[already-present check](SPEC.md#guided-copy-and-run); only the confirmed
+[already-present check](BUILD.md#guided-copy-and-run); only the confirmed
 Build+Copy+Run chains copy and run.
 
 ## Planning, collisions and approval

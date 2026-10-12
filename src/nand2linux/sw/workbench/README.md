@@ -234,7 +234,7 @@ fault. Receipts must match the previously exposed tuple before refresh and still
 after refresh; replacement UNKNOWN cannot be consumed by an old or guessed ACK.
 
 The adapter keeps `WA_WINDOW` ordered slots (READY advertises `file-burst-v1/4`,
-see the owning [LIVE spec](../../../../wiki/tools/n2l-console/SPEC.md#live-linux-terminal-and-vga-mirror)). Streaming
+see the owning [LIVE spec](../../../../wiki/tools/n2l-console/LIVE.md#live-linux-terminal-and-vga-mirror)). Streaming
 CHUNK/NEXT requests of one job may occupy up to `window` slots; every other
 operation needs an empty adapter unless `chain` is set, when the ordered
 successors of the [mailbox v3 chains](../../../../wiki/src/nand2linux/hostbridge/HAS.md#request-identity-credit-and-chains)
@@ -262,7 +262,7 @@ exact `WB_HASH_CONTRACT`, or current `WB_DELETE_CONTRACT`. The latter two includ
 requests, descriptor assembly and cleanup keep their existing bounds. No
 progress or reply renews a deadline. All full hashes remain in the unchanged
 worker; cancellation of an owned partial upload still verifies its identity.
-See the owning [negotiation and acceptance contract](../../../../wiki/tools/n2l-console/SPEC.md#selective-hash-operation-deadline-capability).
+See the owning [negotiation and acceptance contract](../../../../wiki/tools/n2l-console/WIRE.md#selective-hash-operation-deadline-capability).
 
 Optional matched host campaign, same ownership/caps as ordinary HOST_TEST:
 

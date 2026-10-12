@@ -109,7 +109,7 @@ trusted root services, and RAM files do not survive reboot.
 ### Inbox check mode
 
 `n2l-hostd` with any argument is only the console's already-present check
-([console SPEC](../../../tools/n2l-console/SPEC.md#textual-console-app-dashboard-styling));
+([console SPEC](../../../tools/n2l-console/APP.md#textual-console-app-dashboard-styling));
 it never opens the device, checks mounts, publishes readiness or waits for
 entropy. Contract: [`inbox_check.h`](../../../../src/nand2linux/sw/hostd/inbox_check.h).
 

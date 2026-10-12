@@ -223,7 +223,7 @@ between a SEQ commit and its ACK. The window is idle when no Files, drop or
 other guarded session is open and STATUS.pending is clear. A raw diagnostic may
 then write any word-aligned range but must restore and verify the prior bytes
 and leave SEQ unchanged before release; the console
-[shared-window probe](../../../tools/n2l-console/SPEC.md#shared-window-probe)
+[shared-window probe](../../../tools/n2l-console/WORKBENCH.md#shared-window-probe)
 is the one such diagnostic, bounded to 4 KiB per run.
 
 ## Mailbox
@@ -582,7 +582,7 @@ checks (capability, status clear, previous SEQ), window bursts, SIZE, OFFSET,
 marker and digest words, SEQ, then status, the 64-byte header (only when
 status is clear) and the body; the response deadline starts no later than SEQ.
 Through the Windows adapter
-([`P`](../../../tools/n2l-console/SPEC.md#private-windows-serial-adapter))
+([`P`](../../../tools/n2l-console/SERIAL.md#private-windows-serial-adapter))
 packets are grouped into bounded native sequences (checks; window, commit and
 first poll; each later poll; body), the guard update preceding the first
 window write; direct serial sends one packet per exchange. Nothing retries;

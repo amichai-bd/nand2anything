@@ -47,7 +47,7 @@ It reproduces the programmed aa76 ROM byte for byte (hex `bcaa1b7f…`, binary
 `6d68fb67…`, DTB `14a7b9dd…`). The console's Synthesize runs it when the boot
 directory setting is blank, and **Rebuild boot dir and synthesize** runs it
 into a fresh stamped sibling when recorded inputs no longer match
-([console board chips](../n2l-console/SPEC.md#board-chips)).
+([console board chips](../n2l-console/APP.md#board-chips)).
 
 ## UART build policy
 

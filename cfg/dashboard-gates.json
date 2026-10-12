@@ -86,7 +86,7 @@
         "subjects": [
             "software"
         ],
-        "source": "wiki/tools/n2l-console/SPEC.md",
+        "source": "wiki/tools/n2l-console/SDK.md",
         "purpose": "Normal HOST/TUI Build creates a validated static RV32 ELF using the fixed compiler profile.",
         "occasion": "guest C source changes",
         "prerequisites": "Pinned SDK, readable C source, normal HOST Build workflow. No execution implied.",
@@ -182,7 +182,7 @@
             "hardware",
             "software"
         ],
-        "source": "wiki/tools/n2l-console/SPEC.md#live-linux-terminal-and-vga-mirror",
+        "source": "wiki/tools/n2l-console/LIVE.md#live-linux-terminal-and-vga-mirror",
         "purpose": "Build, exact-byte upload, reserve/run, actual VGA, child exit/rearm, download equality and healthy STOP/handoff.",
         "occasion": "physical application workflow acceptance",
         "prerequisites": "Explicit authorization, exclusive owner, pinned runtime/image, normal TUI and complete retained raw evidence.",

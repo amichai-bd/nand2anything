@@ -729,7 +729,7 @@ class AttachedTests(unittest.IsolatedAsyncioTestCase):
                      'build-up': 'build.browse-up', 'build-prev': 'build.browse-page',
                      'build-next': 'build.browse-page', 'script-close': 'view.close'}
             presentation_only = {'group-control', 'group-left', 'group-right', 'vga-detail'}
-            # The owner answers Script Doctor board questions in the TUI only (SPEC "Script Doctor"):
+            # The owner answers Script Doctor board questions in the TUI only (DOCTOR.md "Script Doctor"):
             # an attached equivalent would let a CLI approve a board action.
             owner_dialog_only = {'doctor-yes', 'doctor-skip', 'doctor-stop', 'script-stop'}
             self.assertLessEqual(ids, set(BUTTONS) | set(direct) | presentation_only | owner_dialog_only)

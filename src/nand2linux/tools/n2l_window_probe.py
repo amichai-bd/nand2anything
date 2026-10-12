@@ -1,4 +1,4 @@
-"""Bounded raw shared-window write/readback/restore probe (wiki/tools/n2l-console/SPEC.md).
+"""Bounded raw shared-window write/readback/restore probe (wiki/tools/n2l-console/WORKBENCH.md).
 
 One Session operation claims the bridge, proves the mailbox idle, saves a window
 range, writes a seeded pattern with WRITE_BURST, reads it back with READ_BURST,
