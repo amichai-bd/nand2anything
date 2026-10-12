@@ -271,7 +271,7 @@ limitations. Unexpected behavioral or phase drift requires reassessment.
 This decision applies only to the completed artifact below. It is the new-build
 warning/rootfs assessment required by [the Linux tool contract](SPEC.md), not an
 extension of [image003](IMAGE003_QUALIFICATION.md) or the
-[SDK exception record](../n2l-console/SDK_QUALIFICATION.md) to arbitrary builds.
+[SDK exception record](../n2l-console/SPEC.md#sdk-qualification) to arbitrary builds.
 Changed sources, host tools, configuration, diagnostic subjects, artifacts or
 consumers require reassessment. No FPGA programming, physical acceptance,
 general SDK/compiler correctness or additional feature support is authorized.

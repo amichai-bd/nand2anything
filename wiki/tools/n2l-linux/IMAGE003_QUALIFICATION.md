@@ -5,7 +5,7 @@ identified below. It does not approve a new build, repair upstream defects,
 authorize programming, or establish physical keyboard, warm-reset or Files acceptance.
 Changed sources, configuration, consumers, diagnostics or artifacts require a
 new assessment. The [Linux tool specification](SPEC.md) remains the command
-contract; [SDK qualification](../n2l-console/SDK_QUALIFICATION.md) owns the
+contract; [SDK qualification](../n2l-console/SPEC.md#sdk-qualification) owns the
 earlier SDK exceptions. This record does not extend those exceptions generally.
 
 ## Immutable subject and retained failure

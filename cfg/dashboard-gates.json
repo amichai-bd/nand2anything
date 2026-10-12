@@ -182,7 +182,7 @@
             "hardware",
             "software"
         ],
-        "source": "wiki/tools/n2l-console/LIVE.md",
+        "source": "wiki/tools/n2l-console/SPEC.md#live-linux-terminal-and-vga-mirror",
         "purpose": "Build, exact-byte upload, reserve/run, actual VGA, child exit/rearm, download equality and healthy STOP/handoff.",
         "occasion": "physical application workflow acceptance",
         "prerequisites": "Explicit authorization, exclusive owner, pinned runtime/image, normal TUI and complete retained raw evidence.",
