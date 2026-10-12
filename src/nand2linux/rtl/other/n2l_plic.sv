@@ -24,7 +24,7 @@
 // narrower load of the claim word still claims. The lines reflect a core write
 // or claim landing in the current cycle (write-through, like rv_clint), so the
 // instruction after a PLIC store or claim already observes the new state
-// (wiki/src/dv/golden-model.md "Interrupt Synchronization"). A core access is
+// (wiki/src/nand2linux/platform/MAS.md "Interrupt acceptance"). A core access is
 // applied once, when ready_Q103H advances the slot, because a claim is not
 // idempotent. Simulation-only: a real SoC reclocks the lines (roadmap M8).
 //----------------------------------------------------------

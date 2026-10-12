@@ -433,7 +433,7 @@
    },
    {
     "path": "src/nand2linux/rtl/core/n2l_pkg.sv",
-    "sha256": "a053c63f399aef06f288c0c69e487e628c93a7bb358819daab2b37452cae158e"
+    "sha256": "7370c4e346d7ad14eeaebf302cc177320435f5dc1d7ae202a67f826acae60d1d"
    },
    {
     "path": "src/nand2linux/rtl/core/n2l_regfile.sv",
@@ -605,11 +605,11 @@
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_bus.sv",
-    "sha256": "0d0afda866c615e668d391ac0729854429ade7909af95d123d27bbc842fd1150"
+    "sha256": "0d3eb340b23a9183f47f3564a58594267847bffb15234b79796e53349f8a6031"
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_clint.sv",
-    "sha256": "c000e907c72575c34471760be1957d70f72442ff57dc653b4360995fcb220757"
+    "sha256": "1dd986a9d7bb85beddf17dc1667569b8d16fe67fbef0cea46f160f7276bc23bd"
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_de2_115.sv",
@@ -633,7 +633,7 @@
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_plic.sv",
-    "sha256": "904bc5a6913c8c0b77af8e54515fe1c212f6cc9cf003b2c36eb0edee54242ccb"
+    "sha256": "7e76f630480733730cfa4adb793113dcf307396ffd66b9f6bd938df28b301d0a"
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_ps2.sv",
@@ -649,7 +649,7 @@
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_soc.sv",
-    "sha256": "57ab227303c7a088ccef2a2d741a982e346f2a904101e7020546a3159c04aaaf"
+    "sha256": "1df39ad969ad6f75abcfb9a1e15db2078bc2c8cfecf949847a0da7fd3778600e"
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_uart16550.sv",
@@ -1059,7 +1059,7 @@
    }
   ]
  },
- "inventory_sha256": "b4d908c3da45d9700c325d92542a10f200b27d098d2be1b3be8a17722fe03801",
+ "inventory_sha256": "b32d9f48322b3f55971f42f3b2328b5166995d7e000bc97ea8b3c7ee59e851ca",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -6352,7 +6352,7 @@
      "lines": 2264,
      "path": "src/nand2linux/rtl/core/n2l_pkg.sv",
      "role": "design",
-     "sha256": "a053c63f399aef06f288c0c69e487e628c93a7bb358819daab2b37452cae158e"
+     "sha256": "7370c4e346d7ad14eeaebf302cc177320435f5dc1d7ae202a67f826acae60d1d"
     },
     {
      "lines": 156,
@@ -6382,31 +6382,31 @@
      "lines": 75,
      "path": "src/common/rtl/n2a_sync_ram_held.sv",
      "role": "design",
-     "sha256": "8ba716b909452fbd65307471dd1e6593080d47ef5ce3e9a357ceb68215c4142b"
+     "sha256": "e3f26e1023e5d8fe3efb2e206ebcd01864b1fee22ab5a9d7de3666fa0d36750f"
     },
     {
      "lines": 64,
      "path": "src/common/rtl/n2a_sdp_ram_dc_portable.sv",
      "role": "design",
-     "sha256": "3708c9a17f0f9766b1ce7ed8ffaa943d1e76a10ffde0c5e63f61572258043dca"
+     "sha256": "ce0f5121a4560d4ffc66b7d10b4609d2a377bc013b2a57b0071bb4e16258af36"
     },
     {
      "lines": 80,
      "path": "src/common/rtl/n2a_sdp_ram_portable.sv",
      "role": "design",
-     "sha256": "39ab3f0679fe27b40d2e9ca66505ad4ea6f57309ca2d8a4d0c488f8499db4d5e"
+     "sha256": "554c34d454d09d0a9191e38908ec124222e489f4ace6a74a1e872f44d10db24e"
     },
     {
      "lines": 64,
      "path": "src/common/rtl/n2a_tdp_ram_portable.sv",
      "role": "design",
-     "sha256": "5fb53314e49275f26adccfbf06dc5540192d7eedd340edb53b09b5c5deeca1f4"
+     "sha256": "3555309adfdf2a0c7927cbe7a612f43c164303ce47eb4cc556c8fc2cfe4f796c"
     },
     {
      "lines": 76,
      "path": "src/common/rtl/n2a_rom_portable.sv",
      "role": "design",
-     "sha256": "44097894f8af227e14998b03e2a1f091e990874a84f128e9cf64ca06f511fa5d"
+     "sha256": "db5deed8c9f82fc0b23d88ea3afdbbf794fb8723f4e9edee914d6f24ff882dda"
     },
     {
      "lines": 29,
@@ -6424,7 +6424,7 @@
      "lines": 75,
      "path": "src/common/rtl/n2a_ps2_rx.sv",
      "role": "design",
-     "sha256": "e5223947178480d49cdc9cf68e7833f7084c5c65ba96eaea0a3eb9487346979e"
+     "sha256": "61b999d8c39bf18b8e0842fe4d62d816cb04c049a03a425b36f0f02a76cd77f4"
     },
     {
      "lines": 103,
@@ -6592,19 +6592,19 @@
      "lines": 600,
      "path": "src/nand2linux/rtl/other/n2l_bus.sv",
      "role": "design",
-     "sha256": "0d0afda866c615e668d391ac0729854429ade7909af95d123d27bbc842fd1150"
+     "sha256": "0d3eb340b23a9183f47f3564a58594267847bffb15234b79796e53349f8a6031"
     },
     {
      "lines": 232,
      "path": "src/nand2linux/rtl/other/n2l_clint.sv",
      "role": "design",
-     "sha256": "c000e907c72575c34471760be1957d70f72442ff57dc653b4360995fcb220757"
+     "sha256": "1dd986a9d7bb85beddf17dc1667569b8d16fe67fbef0cea46f160f7276bc23bd"
     },
     {
      "lines": 277,
      "path": "src/nand2linux/rtl/other/n2l_plic.sv",
      "role": "design",
-     "sha256": "904bc5a6913c8c0b77af8e54515fe1c212f6cc9cf003b2c36eb0edee54242ccb"
+     "sha256": "7e76f630480733730cfa4adb793113dcf307396ffd66b9f6bd938df28b301d0a"
     },
     {
      "lines": 509,
@@ -6682,7 +6682,7 @@
      "lines": 1347,
      "path": "src/nand2linux/rtl/other/n2l_soc.sv",
      "role": "design",
-     "sha256": "57ab227303c7a088ccef2a2d741a982e346f2a904101e7020546a3159c04aaaf"
+     "sha256": "1df39ad969ad6f75abcfb9a1e15db2078bc2c8cfecf949847a0da7fd3778600e"
     },
     {
      "lines": 27,
@@ -13887,7 +13887,7 @@
      "lines": 2264,
      "path": "src/nand2linux/rtl/core/n2l_pkg.sv",
      "role": "design",
-     "sha256": "a053c63f399aef06f288c0c69e487e628c93a7bb358819daab2b37452cae158e"
+     "sha256": "7370c4e346d7ad14eeaebf302cc177320435f5dc1d7ae202a67f826acae60d1d"
     },
     {
      "lines": 156,
@@ -13923,37 +13923,37 @@
      "lines": 88,
      "path": "src/common/rtl/n2a_sync_ram_intel.sv",
      "role": "design",
-     "sha256": "478fa3d75616d020e592f81b56d9027b6d3cb64d28766c09fa3a3e402a5900b7"
+     "sha256": "b6a072ec0e2c32c65a7a9c9433bb3d3881621847e1cadd4949a5257e74956131"
     },
     {
      "lines": 75,
      "path": "src/common/rtl/n2a_sync_ram_held.sv",
      "role": "design",
-     "sha256": "8ba716b909452fbd65307471dd1e6593080d47ef5ce3e9a357ceb68215c4142b"
+     "sha256": "e3f26e1023e5d8fe3efb2e206ebcd01864b1fee22ab5a9d7de3666fa0d36750f"
     },
     {
      "lines": 104,
      "path": "src/common/rtl/n2a_sdp_ram_dc_intel.sv",
      "role": "design",
-     "sha256": "553d65f2a884779caac80cf6dc59306e73862b3c3921aa65939bb30a1ea332fa"
+     "sha256": "9a413bbe60143403ada271beb6c92ab782a7a82f0962d7b1442a31acc484aed8"
     },
     {
      "lines": 129,
      "path": "src/common/rtl/n2a_sdp_ram_intel.sv",
      "role": "design",
-     "sha256": "1036c8ded67a1af69f46a4790a5f1348464465332c343996ab9a33f97f6301f1"
+     "sha256": "b0aff714d3989880d9f5d6675fa60687123ccc1c01ff068d0a35e58247fb8b48"
     },
     {
      "lines": 112,
      "path": "src/common/rtl/n2a_tdp_ram_intel.sv",
      "role": "design",
-     "sha256": "355020abac35ca6311fc022c3ee9968cba4c34433aac67329128b4b5ea0e729d"
+     "sha256": "bad8c35377f294ab6574527638dea5cc12ba6460acbf1e48415828f269ff7bcf"
     },
     {
      "lines": 104,
      "path": "src/common/rtl/n2a_rom_intel.sv",
      "role": "design",
-     "sha256": "36b0f4051b0bb2dfcebf6e9aa7bb75b9b07ac10b6632050d35b16f02ba5031b9"
+     "sha256": "f5d623633a84e3a2e5e5260e034d7b7129621a87b8f764aa2becec9cfd4c9a9f"
     },
     {
      "lines": 29,
@@ -13971,7 +13971,7 @@
      "lines": 75,
      "path": "src/common/rtl/n2a_ps2_rx.sv",
      "role": "design",
-     "sha256": "e5223947178480d49cdc9cf68e7833f7084c5c65ba96eaea0a3eb9487346979e"
+     "sha256": "61b999d8c39bf18b8e0842fe4d62d816cb04c049a03a425b36f0f02a76cd77f4"
     },
     {
      "lines": 103,
@@ -14247,19 +14247,19 @@
      "lines": 600,
      "path": "src/nand2linux/rtl/other/n2l_bus.sv",
      "role": "design",
-     "sha256": "0d0afda866c615e668d391ac0729854429ade7909af95d123d27bbc842fd1150"
+     "sha256": "0d3eb340b23a9183f47f3564a58594267847bffb15234b79796e53349f8a6031"
     },
     {
      "lines": 232,
      "path": "src/nand2linux/rtl/other/n2l_clint.sv",
      "role": "design",
-     "sha256": "c000e907c72575c34471760be1957d70f72442ff57dc653b4360995fcb220757"
+     "sha256": "1dd986a9d7bb85beddf17dc1667569b8d16fe67fbef0cea46f160f7276bc23bd"
     },
     {
      "lines": 277,
      "path": "src/nand2linux/rtl/other/n2l_plic.sv",
      "role": "design",
-     "sha256": "904bc5a6913c8c0b77af8e54515fe1c212f6cc9cf003b2c36eb0edee54242ccb"
+     "sha256": "7e76f630480733730cfa4adb793113dcf307396ffd66b9f6bd938df28b301d0a"
     },
     {
      "lines": 509,
@@ -14337,7 +14337,7 @@
      "lines": 1347,
      "path": "src/nand2linux/rtl/other/n2l_soc.sv",
      "role": "design",
-     "sha256": "57ab227303c7a088ccef2a2d741a982e346f2a904101e7020546a3159c04aaaf"
+     "sha256": "1df39ad969ad6f75abcfb9a1e15db2078bc2c8cfecf949847a0da7fd3778600e"
     },
     {
      "lines": 27,
@@ -14697,7 +14697,7 @@
   "wiki_dir": "wiki/src/nand2linux/rtl-diagram"
  },
  "render_identity_sha256": "6f84d603015064eb5cd95a61b4be37fc29b4817d159844341f17b3832bdbda51",
- "repository_head": "af22e7510875c8ad68b9441322741568c3003b6c",
+ "repository_head": "9ad5f50776b5f6b0543f01f1fe7132037c20e13f",
  "rtl_roots": [
   "src/nand2linux/rtl"
  ],

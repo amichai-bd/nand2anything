@@ -240,7 +240,7 @@ package n2l_pkg;
     // CLINT mtime source (`rv_clint.MTIME_SOURCE`): one tick per SoC clock, or
     // Spike's retire-indexed clock for golden-model compare runs (riscv-isa-sim
     // v1.1.0: INTERLEAVE / INSNS_PER_RTC_TICK = 5000 / 100 = 50 ticks per 5000
-    // retired steps, wiki/src/dv/golden-model.md). Simulation-only.
+    // retired steps, wiki/src/nand2linux/platform/DV.md). Simulation-only.
     parameter int CLINT_MTIME_SOURCE_CLOCK = 0;
     parameter int CLINT_MTIME_SOURCE_RETIRE = 1;
     parameter int CLINT_RETIRE_TICK_STEPS = 5000;

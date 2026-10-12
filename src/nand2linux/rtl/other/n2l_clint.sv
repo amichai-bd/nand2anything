@@ -14,8 +14,8 @@
 // +0x4000/+0x4004, mtime lo/hi at +0xBFF8/+0xBFFC; every other word of the
 // 64 KiB window reads zero and ignores writes. The interrupt lines reflect
 // a write landing in the current cycle, so the instruction after a CLINT
-// store already observes the new msip/mtimecmp (wiki/src/dv/golden-model.md
-// "Interrupt Synchronization"). Simulation-only: a real SoC reclocks these
+// store already observes the new msip/mtimecmp (wiki/src/nand2linux/platform/MAS.md
+// "Interrupt acceptance"). Simulation-only: a real SoC reclocks these
 // lines (roadmap M8).
 //----------------------------------------------------------
 

@@ -12,7 +12,7 @@ intervals) for the trace's time field.
 costs each configuration with the SDRAM latencies measured on the sdram
 backend (the ``current`` profile; the published study's sdram run used the
 earlier single-beat, closed-row controller) and with the burst/open-row
-controller's MAS latencies, validates the current caches against the
+controller's memory HAS latencies, validates the current caches against the
 harness PMON counts, and writes JSON plus a ranked Markdown table.
 """
 
@@ -54,7 +54,7 @@ SCREEN_REGIONS = ("screen:I_VideoBuffer", "screen:DG_ScreenBuffer")
 # Line-service shape of each controller in clocks: the earlier single-beat,
 # closed-row controller spent three clocks per read beat and two per write
 # beat; the burst controller one per beat. Base values of the ``current``
-# profile are measured from the sdram run; burst values are the memory MAS
+# profile are measured from the sdram run; burst values are the memory HAS
 # closed-bank latency plus the arbiter's response clock (row hit two less,
 # row miss two more).
 CURRENT_PER_16B = {"read_per_16b": 24.0, "write_per_16b": 16.0}
@@ -432,7 +432,7 @@ def configurations() -> list[dict]:
 
 
 def memory_profiles(sdram_meta: dict, residual: dict | None = None) -> dict[str, dict]:
-    """``current`` from the sdram run's measured latencies; burst from the MAS.
+    """``current`` from the sdram run's measured latencies; burst from the memory HAS.
 
     ``current`` keeps the single-beat controller's per-16-byte line shape; it
     describes that controller only when the sdram run used it.

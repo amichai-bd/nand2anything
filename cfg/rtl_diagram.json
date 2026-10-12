@@ -142,7 +142,7 @@
         },
         "audio": {
           "kind": "simulation",
-          "summary": "Powered-off DMG APU register gateway (audio read masks and wave RAM) from the n2m_apu target, elaborated alone.",
+          "summary": "Silent DMG APU register block (audio read masks and wave RAM) from the n2m_apu target, elaborated alone.",
           "sources": {
             "registry": "src/nand2mario/cfg/targets.json",
             "target": "n2m_apu"

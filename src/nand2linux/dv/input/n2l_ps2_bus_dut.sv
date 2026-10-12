@@ -178,7 +178,7 @@ module n2l_ps2_bus_dut #(
     .ctx_eip       (ctx_eip_o)
   );
 
-  // The same instance shape and connections as n2l_soc (input/MAS.md)
+  // The same instance shape and connections as n2l_soc (wiki/src/nand2linux/input/HAS.md)
   n2l_ps2 #(.CLOCK_HZ (CLOCK_HZ)) u_n2l_ps2 (
     .clk_i              (clk_i),
     .reset_i            (reset_i),

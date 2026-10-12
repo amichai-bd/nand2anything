@@ -52,7 +52,7 @@ package n2m_loader_pkg;
   localparam logic [2:0] STATUS_NOT_PINNED   = 3'd7;
   /* verilator lint_on UNUSEDPARAM */
 
-  // Loader frame/commit/response sequencer states (n2m_uart_loader MAS).
+  // Loader frame/commit/response sequencer states (wiki/src/nand2mario/uart/HAS.md).
   typedef enum logic [4:0] {
     IDLE, CMD, ADDR0, ADDR1, ADDR2, LEN, PAYLOAD, CRC_LO, CRC_HI, DECIDE,
     COMMIT_READ, COMMIT_REQUEST, COMMIT_WAIT,
