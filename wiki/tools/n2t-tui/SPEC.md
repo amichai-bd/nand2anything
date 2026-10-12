@@ -12,7 +12,7 @@ Implementation: [backend and CLI](../../../src/nand2tetris/tools/n2t_console.py)
 defaults [cfg/console.json](../../../src/nand2tetris/cfg/console.json); screen
 and bridge [hack_uart.py](../../../src/nand2tetris/tools/hack_uart.py);
 Quartus flow [n2t_quartus.py](../../../src/nand2tetris/tools/n2t_quartus.py),
-whose [board build specification](../../src/nand2tetris/fpga/DE2-115.md#build-flow)
+whose [board build specification](../../src/nand2tetris/system/HAS.md#build-flow)
 owns transaction and lock contracts.
 
 ## Ownership
@@ -160,7 +160,7 @@ sending zero bytes.
 
 Without a board, `build`, `fpga-build` and `mif-update` run real Quartus on
 the build host, with warnings reviewed against the
-[DE2-115 dispositions](../../src/nand2tetris/fpga/DE2-115.md#synthesis-results).
+[DE2-115 dispositions](../../src/nand2tetris/system/HAS.md#synthesis-results).
 Bridge and keyboard paths are proven against RTL by composition: the
 `hack_uart_bridge` Verilator test drives the `hack_uart.Bridge`/`read_frame`
 encoders into the running Hack computer, and `hack_jtag_keys` delivers

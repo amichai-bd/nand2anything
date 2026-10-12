@@ -11,6 +11,6 @@ Run from the repository root:
 python3 src/nand2mario/tools/sw_games.py build menu --output workdir/games
 ```
 
-The [menu/library contract](../../../../../wiki/src/nand2mario/sw/menu.md)
+The [menu/library contract](../../../../../wiki/src/nand2mario/sw/HAS.md)
 owns execution and verification. The import manifest records every included
 file. Unused donor design studies and their renderers are not runtime assets.

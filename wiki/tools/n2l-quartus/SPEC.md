@@ -57,7 +57,7 @@ from working-tree freshness.
 
 ## Explicit ROM staging
 
-The closure uses the [`n2a_rom`](../../src/common/memory/SHARED_CONTRACTS.md#synchronous-rom-with-initial-contents)
+The closure uses the [`n2a_rom`](../../src/common/memory/HAS.md#synchronous-rom-with-initial-contents)
 contract with `n2a_rom_intel.sv`, never the portable file. The owner's
 `rom_images` map names every `n2a_rom` instance by its exact chain from the top
 with the top-level image parameter, producer hex, `.mif` and `DATA_WIDTH x

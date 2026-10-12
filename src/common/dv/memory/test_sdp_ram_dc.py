@@ -1,6 +1,6 @@
 """Contract test for the common independent-clock simple-dual-port RAM.
 
-The oracle is the SHARED_CONTRACTS collision-undefined contract, not either
+The oracle is the common memory HAS collision-undefined contract, not either
 backend. A Python dictionary tracks the stored words by the simulation time
 of each write edge. A read edge at time t_r expects the word stored by every
 write edge before t_r, EXCEPT when a write to the same address has an edge

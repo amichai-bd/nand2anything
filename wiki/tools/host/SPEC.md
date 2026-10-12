@@ -73,7 +73,7 @@ install <pkg>`; the check never runs them. The `host` resolution is the
 importable `is_wsl(Host())`, used by
 [`n2t_quartus.py`](../../../src/nand2tetris/tools/n2t_quartus.py) to take no
 heavy lock on the WSL build host
-([DE2-115 build flow](../../src/nand2tetris/fpga/DE2-115.md#build-flow)).
+([DE2-115 build flow](../../src/nand2tetris/system/HAS.md#build-flow)).
 
 ## WSL2 Windows Quartus
 

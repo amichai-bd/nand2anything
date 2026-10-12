@@ -79,4 +79,4 @@ python3 -m src.nand2tetris.tools.tetris_sim --target hack_tetris \
 
 DE2-115 preparation: [`fpga/`](fpga/) holds the board top, PLL and Quartus
 project for a later synthesis run; only Verilator lint and pin provenance are
-checked ([board page](../../wiki/src/nand2tetris/fpga/DE2-115.md)).
+checked ([board page](../../wiki/src/nand2tetris/system/HAS.md#de2-115-board-port)).

@@ -81,7 +81,7 @@ board runs have no sound.
 
 The optional `CART_LIBRARY=1` system profile runs the pinned original menu,
 snapshot window and CRC-checked game switch/return ABI. The default ordinary
-cartridge configuration is unchanged. [Menu/library](../../wiki/src/nand2mario/sw/menu.md)
+cartridge configuration is unchanged. [Menu/library](../../wiki/src/nand2mario/sw/HAS.md)
 owns catalogue/provenance, commands, independent pixel scenarios for on-chip
 and SDRAM source backings, and the DE2-115 board dependency.
 

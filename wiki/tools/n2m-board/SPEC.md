@@ -12,10 +12,10 @@ captures and decodes [frame snapshots](#frame-snapshot). Programming and every
 ## Board selection
 
 Every command takes `--board de10_lite|de2_115` (default DE10-Lite); both UART
-profiles use 115200 baud. The DE2 [electrical profile](../../src/nand2mario/fpga/DE2-115.md)
+profiles use 115200 baud. The DE2 [electrical profile](../../src/nand2mario/fpga/HAS.md#de2-115-profile)
 owns wiring and SDRAM/DAC timing. `--library` (only with `de2_115`, on
 `n2m_quartus.py`, `compile` and `program`) selects the
-[menu library profile](../../src/nand2mario/fpga/DE2-115.md#menu-library-profile):
+[menu library profile](../../src/nand2mario/fpga/HAS.md#menu-library-profile):
 `CART_LIBRARY=1` plus the active-store RAM gate, project `n2m_de2_115_library`.
 It is never inferred from an image; without it the library path is disabled.
 The complete resolved configuration (inherited pins, clocks, constraints) is
@@ -47,7 +47,7 @@ nonpositive timeouts are rejected.
 
 Tools: `--quartus`, `QUARTUS_SH`, then `quartus_sh` on PATH, siblings from its
 directory; `TBB_MALLOC_DISABLE_REPLACEMENT=1` for Quartus processes only. The
-gate's acceptance is the [FPGA MAS](../../src/nand2mario/fpga/MAS.md#timing-and-report-gate).
+gate's acceptance is the [FPGA MAS](../../src/nand2mario/fpga/HAS.md#timing-and-report-gate).
 On success `evidence.json` records resources, the RAM table, every corner's
 slack per check and clock, Fmax, clocks, `check_timing` counts, connectivity
 rows and warnings; the command prints LEs, M9Ks and minimum slack. Any failed

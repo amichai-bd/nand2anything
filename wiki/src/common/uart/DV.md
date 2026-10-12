@@ -1,48 +1,28 @@
-# Common UART byte-PHY design-verification plan
+# Common UART byte-PHY verification
 
-## Focused loopback smoke
+## Strategy
 
-The `common_uart_byte_phy` target instantiates the TX and synchronized RX at
-the default `CLKS_PER_BIT=217`, connects the serial output to the serial input,
-and drives only public fixture ports. The deterministic cocotb test uses the
-repository 25 MHz clock and transmits byte `0xA6`, whose mixed bits make a
-reversed ordering visible.
+Loopback fixtures connect TX to the synchronized RX and drive only public
+ports at 25 MHz. Verilator warnings are failures; output stays under
+`workdir/cocotb/<target>/`.
 
-The test proves:
+## Test map
 
-1. reset produces idle-high serial, ready TX, idle RX, and no completion pulse;
-2. a ready/valid edge accepts exactly one byte and asserts TX busy;
-3. every clock of the start bit is low, all eight data bits last exactly 217
-   clocks and match `0xA6` least-significant bit first, and every clock of the
-   217-clock stop bit is high;
-4. RX emits one valid completion with byte `0xA6` and no framing error; and
-5. TX remains busy through the stop bit, then returns to ready and idle high.
+| Target | Configuration | Checks |
+| --- | --- | --- |
+| `common_uart_byte_phy` | `CLKS_PER_BIT=217`; seed 8; 2,304 edges; 150 us cocotb, 30 s builder | Reset gives idle-high serial, ready TX, idle RX, no pulse; one ready/valid edge accepts one byte and raises busy; byte `0xA6`: every start clock low, eight 217-clock data bits LSB first, every stop clock high; one RX valid with `0xA6`, no framing error; TX busy through stop, then ready and idle high |
+| `common_uart_fractional` | `n2a_uart_loopback_frac_fixture`, `CLKS_PER_BIT=8`, `FRAC_NUM=1_000_000`, `FRAC_DEN=3_000_000` (3 Mbaud); seed 9; 1,000 clocks | Five back-to-back bytes, mixed and constant patterns: every clock matches bit `k` on `[floor(25k/3), floor(25(k+1)/3))`, each frame ends after exactly 83 clocks with TX ready, RX returns all five in order without framing error |
 
-The target uses seed `8`, a 2,304-edge logical bound, a 150-microsecond cocotb
-timeout, and a 30-second builder timeout. Verilator warnings are failures.
-Generated results and logs remain under `workdir/cocotb/common_uart_byte_phy/`.
+The nand2doom streaming target separately checks the PHY against an
+exact-3 Mbaud host on absolute time.
 
 ```text
 python3 tools/build/build.py plan common_uart_byte_phy --action test
 python3 tools/build/build.py test common_uart_byte_phy --verilator /path/to/verilator
-```
-
-## Fractional period
-
-The `common_uart_fractional` target instantiates the same loopback through
-`n2a_uart_loopback_frac_fixture` at `CLKS_PER_BIT=8`, `FRAC_NUM=1_000_000`,
-`FRAC_DEN=3_000_000`: 3 Mbaud from 25 MHz. Seed `9` sends five back-to-back
-bytes with mixed and constant bit patterns. Every clock of every frame must
-match bit `k` on `[floor(25k/3), floor(25(k+1)/3))`, each frame must end after
-exactly 83 clocks with TX ready, and the receiver must return all five bytes in
-order without a framing error. The bound is 1,000 clocks. The nand2doom
-streaming target separately drives and samples the same PHY against an
-exact-3 Mbaud host on absolute time.
-
-```text
 python3 tools/build/build.py test common_uart_fractional --verilator /path/to/verilator
 ```
 
-False starts, malformed stops, baud mismatch, randomized
-streams, and long-run project integration are follow-up coverage rather than
-claims of this minimal smoke.
+## Gaps
+
+False starts, malformed stops, baud mismatch, randomized streams and long-run
+integration are not covered.

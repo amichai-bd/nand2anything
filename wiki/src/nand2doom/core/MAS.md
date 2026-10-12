@@ -6,8 +6,7 @@ Every Doom core instantiates the common `n2a_rv32_regfile` directly as
 `u_register_file`; there is no nand2doom wrapper, so no state, bypass, reset
 adaptation, clock logic, or project policy sits between the cores and the
 common storage. The [common HAS](../../common/riscv/HAS.md) owns observable
-behavior and the [common MAS](../../common/riscv/MAS.md) owns storage and
-assertions.
+behavior, storage and assertions.
 
 The register-file interface uses explicit five-bit register indices and 32-bit data:
 

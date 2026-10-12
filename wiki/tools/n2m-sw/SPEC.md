@@ -99,7 +99,7 @@ no fault, lock or STOP, and title, play and right frames are non-blank and
 pairwise different; frames are written as PNG/shades. `N2M_SIM_LAUNCHER`
 optionally prefixes the simulation with a host queue wrapper. The menu builds
 unchanged with `--profile dmg-loader-v1`; `run menu` dispatches to its
-[native library scenario](../../src/nand2mario/sw/menu.md) (independent pixel
+[native library scenario](../../src/nand2mario/sw/HAS.md) (independent pixel
 frames, navigation, refusal, switch/return). `game_library.py build` packs
 the approved games and menu; `game_library.py run --backing sdram` runs the
 same scenario with the real SDRAM controller and UART loading.

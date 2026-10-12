@@ -515,7 +515,7 @@ programmer or ownership namespace). Launch policy:
 | [`tools/build/build.py`](../../../tools/build/build.py) | Public standard-library entry point. |
 | [`tools/build/cocotb_driver.py`](../../../tools/build/cocotb_driver.py) | Pinned cocotb runner adapter (not a public CLI). |
 | [`tools/build/requirements-dv.txt`](../../../tools/build/requirements-dv.txt) | DV dependency pin. |
-| [`tools/build/rom_image.py`](../../../tools/build/rom_image.py) | Shared `n2a_rom` image rule: `$readmemh` completeness, Verilog-hex to `.mif` with round-trip proof, staging record ([shared memory contracts](../../src/common/memory/SHARED_CONTRACTS.md#synchronous-rom-with-initial-contents)). |
+| [`tools/build/rom_image.py`](../../../tools/build/rom_image.py) | Shared `n2a_rom` image rule: `$readmemh` completeness, Verilog-hex to `.mif` with round-trip proof, staging record ([shared memory contracts](../../src/common/memory/HAS.md#synchronous-rom-with-initial-contents)). |
 | [`tools/build/run_history.py`](../../../tools/build/run_history.py), `regression.py`, `inventory.py`, `regress.py`, `campaign_client.py`, `measurement_evidence.py`, `physical_*.py`, [`process_worker.py`](../../../tools/build/process_worker.py) | History, policy, inventory, runner, supervisor, evidence check, physical adapter, owned-process worker. |
 | [`cfg/targets.json`](../../../cfg/targets.json), `cfg/regression.json`, `cfg/regression_actions.json` | Target registry, regression configuration, standalone checks. |
 | [`src/nand2doom/tools/n2d_image.py`](../../../src/nand2doom/tools/n2d_image.py), [`n2d_doom.py`](../../../src/nand2doom/tools/n2d_doom.py) | nand2doom image builders. |

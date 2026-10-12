@@ -17,7 +17,7 @@ Data arrays are not reset. Synchronous active-high reset clears I-cache valid
 and replacement state and every protocol and response register; the D-cache
 clears its per-set metadata words with a hardware sweep after reset (below).
 Storage uses the
-[common memory contracts](../../common/memory/SHARED_CONTRACTS.md): each
+[common memory contracts](../../common/memory/HAS.md): each
 I-cache way is one single-port `n2a_sync_ram` instance `g_way[w].u_way_ram`
 holding the packed `{tag[12:0], line[127:0]}` word (its read and write
 addresses are the same set). Each D-cache way has a simple-dual-port

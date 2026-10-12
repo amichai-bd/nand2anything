@@ -80,7 +80,7 @@ The DE10-Lite framebuffer uses the half-width geometry: two banks of two
 Each lane has two synchronized physical copies, one for software read-first
 access and one for scanout: a single-port `n2a_sync_ram` and a
 simple-dual-port `n2a_sdp_ram` from the
-[common memory contracts](../../common/memory/SHARED_CONTRACTS.md), each
+[common memory contracts](../../common/memory/HAS.md), each
 realized by the explicit Intel `altsyncram` backend in the Quartus source list
 and by the portable backend under Verilator. Both copies receive identical
 writes. The four lanes are `g_framebuffer[0..3]` (bank 0 lanes 0 and 1, then
