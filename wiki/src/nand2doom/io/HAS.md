@@ -194,7 +194,7 @@ CRC32 is IEEE reflected `0xedb88320`, init and final XOR `0xffffffff`
 `n2d_uart_debug` derives the bit period from `CLOCK_HZ` (default
 `N2D_SYSTEM_CLOCK_HZ`, 25 MHz) and `BAUD` (default `N2D_UART_BAUD`, 1 Mbaud) as
 whole clocks plus a remainder fed to the common PHYs' fractional accumulator
-([fractional period](../../common/uart/MAS.md#fractional-period)), so the
+([fractional period](../../common/uart/HAS.md#fractional-period)), so the
 average rate is exact. `n2d_system` exposes `UART_BAUD` (default 1 Mbaud: the
 DE10-Lite and simulation fixtures). The DE2-115 selects `N2D_UART_LOAD_BAUD`,
 **3 Mbaud** (8 1/3 clocks/bit) for the whole link.
@@ -346,7 +346,7 @@ errors do not, and a refusal never sets overflow.
 (`u_jtag_keyboard`) on `clk_i`/`reset_i` and joins `inject_*` to the
 scan-inject port. The endpoint owns the IR1/IR2 protocol, TCK/system
 crossings and the hub's late-TDI rule (the command is the last 64 bits)
-([common MAS](../../common/jtag/MAS.md)). `n2d_jtag_tap` has two same-named
+([common HAS](../../common/jtag/HAS.md)). `n2d_jtag_tap` has two same-named
 backends selected by source list: `n2d_jtag_tap_intel.sv` wraps
 `n2a_jtag_virtual` (`sld_virtual_jtag`, manual instance 0, two-bit IR) in the
 Quartus list with `src/common/rtl/n2a_jtag_virtual.sv`;

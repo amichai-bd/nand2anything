@@ -129,7 +129,7 @@ different. Frames are written as PNG/shades under the output directory.
 `N2M_SIM_LAUNCHER` optionally prefixes the simulation with a host queue
 wrapper. The original menu is built unchanged with `--profile dmg-loader-v1`;
 `sw_games.py run menu` dispatches to its
-[native library scenario](../../src/nand2mario/sw/menu.md), which checks independent
+[native library scenario](../../src/nand2mario/sw/HAS.md), which checks independent
 pixel frames, navigation, refusal and switch/return behavior. `game_library.py
 build` packs the approved original games and menu for the enabled system.
 `game_library.py run --backing sdram` uses the same complete scenario with the

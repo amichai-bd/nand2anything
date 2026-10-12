@@ -346,7 +346,7 @@ addressed by `{set, way}`. In the product I geometry (64 KiB, 8 ways) it is
 1024x128 with `{set[7:0], way[1:0]}`; in the 4 KiB profile it is 256x128 with
 `{set[5:0], way[1:0]}`.
 Each is an `n2l_cache_array` backed by the common
-[`n2a_sdp_ram_enabled`](../../common/memory/SHARED_CONTRACTS.md#enabled-simple-dual-port-same-clock-ram).
+[`n2a_sdp_ram_enabled`](../../common/memory/HAS.md#enabled-simple-dual-port-same-clock-ram).
 An ordinary lookup first enables the tag read; comparison then selects the
 sole line address. Only a hit enables the data read. Store/probe hits select
 the matching line; a dirty refill reads its victim before overwriting it;
@@ -1563,11 +1563,11 @@ bits and the constants are never narrowed.
 The text and font RAMs (`n2l_vga_ram`, one instance each) are four
 byte lanes of 1024 words, each lane built from two common memory contracts
 (`g_lane[*]`): a bus-side
-[`n2a_sync_ram_held`](../../common/memory/SHARED_CONTRACTS.md#enabled-read-hold-composition)
+[`n2a_sync_ram_held`](../../common/memory/HAS.md#enabled-read-hold-composition)
 (`u_bus`: write `wr_en && lane_wr_en[lane]`, read enabled by `rd_en`, held
 word while `rd_en` is low, OLD byte on a same-address read/write edge) and a
 scan-out replica
-[`n2a_sdp_ram_dc`](../../common/memory/SHARED_CONTRACTS.md#independent-clock-read-replica-collision-undefined)
+[`n2a_sdp_ram_dc`](../../common/memory/HAS.md#independent-clock-read-replica-collision-undefined)
 (`u_pix`: the same lane write on `clk`, one byte read per `pix_clk` at the
 word index, lane selected by the registered low two address bits). `rst`
 qualifies the module's assertions only; storage, enabled reads and the held

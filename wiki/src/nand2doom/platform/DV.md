@@ -32,9 +32,8 @@ clocks and 480 s wall.
 
 ### Structure and macro compatibility checks
 
-- Source moves: compare every moved file byte for byte; validate source
-  lists, header staging, links and plans; names, hierarchy and targets are
-  unchanged. Not new hardware evidence.
+- Source moves: byte-compare moved files and validate source lists, header
+  staging, links and plans; not hardware evidence.
 - Macro adoption: expand the common definitions and compare token sequences
   with the pre-conversion RTL, normal and `SYNTHESIS`, covering synchronous
   and asynchronous processes, array writes, multiple writes and the debug

@@ -22,8 +22,6 @@ and [BKMs](../../bkm/) cover what is not specialized here.
 | [Performance roadmap](performance-roadmap.md) | Target, baseline, levers and studies |
 | [RTL diagram](rtl-diagram/README.md) | Elaborated instance viewer |
 
-Each block page links its DV plan.
-
 ## Product source layout and compatibility
 
 Product SystemVerilog keeps the `n2d_` prefix in three owner categories under

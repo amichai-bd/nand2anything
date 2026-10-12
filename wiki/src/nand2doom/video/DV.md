@@ -42,7 +42,5 @@ development but never replace the 800x525 gate.
 
 ## Gaps
 
-Quartus packing, pins, monitor tolerance and physical quality belong to the
-[FPGA plan](../fpga/DV.md) and authorized board work; the half-width render
-oracle belongs to the
-[native rendering gate](../platform/DV.md#render-verification).
+Packing and physical quality: [FPGA plan](../fpga/DV.md); half-width render
+oracle: [native rendering gate](../platform/DV.md#render-verification).

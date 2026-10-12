@@ -60,10 +60,16 @@ aligned-word data and byte-lane masks.
 | `n2d_rv32i_program_smoke` | DV composition: two 64-word `n2a_sync_ram`s with one-cycle responses; misaligned or ≥256-byte addresses error. Host preload under reset and a registered debug read while `run_i` is low; never concurrent with `run_i`. |
 | `n2d_rv32im_core` | Product core: complete RV32I (LUI/AUIPC, JAL/JALR, six branches, all ALU ops, signed/unsigned B/H/W loads, B/H/W stores, `FENCE`), all eight RV32M operations, machine-mode SYSTEM. Parameters `RAS_DEPTH` (default 8) and `BTB_ENTRIES` (default 1024, power of two 2..2048); 0 removes either. |
 
+`n2d_rv32i_decode_alu` inputs:
+
+| Port | Direction | Width | Meaning |
+| --- | --- | ---: | --- |
+| `instruction_i` | input | 32 | Candidate RV32 instruction bits |
+| `rs1_data_i`, `rs2_data_i` | input | 32 each | Current register-file operand values |
+
 ## Pipeline
 
-Six in-order single-issue stages, one instruction per clock on hits, modeled
-on the nand2linux Q100H..Q105H structure without MMU, privilege or replay.
+Six in-order stages (nand2linux Q100H..Q105H without MMU, privilege or replay), one instruction per clock on hits.
 
 | Stage | Module | Responsibility |
 | --- | --- | --- |

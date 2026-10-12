@@ -59,7 +59,7 @@ Software writes all 256 inactive entries before each commit.
 - Each lane has two identical copies with identical writes: CPU copy
   `g_framebuffer[k].u_cpu_ram`, single-port `n2a_sync_ram`, and scan copy
   `g_framebuffer[k].u_scan_ram`, simple-dual-port `n2a_sdp_ram`, both
-  16,384x8 ([common contracts](../../common/memory/SHARED_CONTRACTS.md));
+  16,384x8 ([common contracts](../../common/memory/HAS.md#same-clock-cycle-model));
   `k` holds bank `k / LANES`, lane `k % LANES`. Sixteen RAMs at full width,
   eight at half ([packing](../fpga/HAS.md#memory-implementation)).
 - A lane is written for a back-bank write with its strobe set to a live

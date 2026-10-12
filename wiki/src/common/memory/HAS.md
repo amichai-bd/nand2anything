@@ -1,110 +1,268 @@
-# Common portable synchronous RAM architecture
+# Common memory contracts
 
-## Purpose and consumers
+Shared memory contracts, their backend selection boundary and the SDRAM
+sharing boundary. Each contract has a portable and an explicit Intel MAX 10 M9K
+backend (`n2a_sync_ram` also an ASIC one). Address maps, cache policy,
+arbitration, images, reset sequencing and board clocks stay product-owned.
 
-`n2a_sync_ram` is the project-neutral, inferred storage primitive for small
-one-clock memories. It gives early CPU and storage smokes one explicit cycle
-contract without importing a project address map, image format, byte-lane
-policy, or vendor simulation model.
+<!-- wiki-budget: owns seven memory contracts, the exact altsyncram parameter table and the consumer map in one page -->
 
-Named consumers are nand2tetris CPU/storage integration, nand2mario, the
-nand2doom caches and framebuffer, and nand2linux. A consumer whose
-latency, ports, or collision policy differs keeps a thin project wrapper or a
-project-owned memory rather than changing this common contract.
+## Same-clock cycle model
 
-The nand2linux [display RAM](../../nand2linux/platform/MAS.md#display-and-software-baseline)
-(`n2l_vga_ram`) uses four 1024x8 instances per CPU-facing memory at 12.5 MHz. Its wrapper
-owns byte masks, reset write gating and a delayed read qualifier/held-output
-mux preserving the one-edge read and disabled-read hold contract. Separate
-project-owned pixel replicas provide the second clock; the common RAM is unchanged.
+Applies to `n2a_sync_ram`, `n2a_sdp_ram`, `n2a_sdp_ram_enabled` and each port of
+`n2a_tdp_ram`. Every rising edge of the single clock (25 MHz default) captures
+into the registered output the word at the read address immediately before the
+edge; an enabled write then updates the full word. Same-edge same-address read
+and write is **read-first**: the output gets the complete old word, a later
+read the new one.
 
-The nand2doom [bulk UART adapter](../../nand2doom/io/HAS.md#bulk-wire-extension)
-uses this primitive at 4096x8 for RX/read-response staging. Its disjoint phases
-select the one port and wait for the synchronous read before serializing bytes;
-it adds no reset or new common-memory behavior.
+- **Latency:** exactly one edge in every backend; no combinational read.
+- **Hold:** none without a read enable; the output re-samples every edge.
+- **Masks:** none; byte lanes are composed from independent instances.
+- **Reset and initialization:** none (a reset sweep would defeat inference).
+  Startup contents and output are unspecified; consumers write before reading
+  and ignore the output until a known read completes.
+- **Writes:** `write_enable` low leaves storage unchanged; different addresses
+  are independent.
+- **Geometry:** `DATA_WIDTH >= 1`, power-of-two `DEPTH >= 2`,
+  `ADDR_WIDTH == $clog2(DEPTH)`, so every encoded address is a real word and no
+  illegal-address policy exists. Widths need not be byte multiples (16,384x8,
+  512x128, 512x13 and packed 512x141 are tested). Invalid parameters fail at
+  time zero with an `N2A_ASSERT_PARAM` diagnostic naming the module; defensive
+  internal dimensions keep invalid sets elaborating until then.
+- **Clock:** one clock; an independent read clock is the separate
+  [`n2a_sdp_ram_dc`](#independent-clock-read-replica-collision-undefined),
+  never a parameter.
 
-## Interface
+| Contract | Ports | Read address | Intel shape |
+| --- | --- | --- | --- |
+| `n2a_sync_ram` | `clk_i`, `write_enable_i`, `address_i`, `write_data_i`, `read_data_o` | shared with write | `SINGLE_PORT`, port-A `OLD_DATA` |
+| `n2a_sdp_ram` | `clk_i`, `write_enable_i`, `write_address_i`, `write_data_i`, `read_address_i`, `read_data_o` | independent | `DUAL_PORT`, mixed `OLD_DATA`, port B on `CLOCK0` |
+| `n2a_sdp_ram_enabled` | `n2a_sdp_ram` plus `read_enable_i` | independent | `DUAL_PORT` with `rden_b` |
+| `n2a_tdp_ram` | `clk_i`; per port `x_write_enable_i`, `x_address_i`, `x_write_data_i`, `x_read_data_o` (`x` = `a`, `b`) | one per port | `BIDIR_DUAL_PORT`, `OLD_DATA` on A, B and mixed, port B on `CLOCK0` |
 
-| Port or parameter | Direction/type | Contract |
+`n2a_sync_ram` defaults `DATA_WIDTH=32`, `DEPTH=256`. Portable bodies are the
+`N2A_MEM_READ` and `N2A_MEM_WRITE` macro processes, read-first by nonblocking
+order, with no vendor primitive or bypass.
+
+### Enabled simple-dual-port same-clock RAM
+
+`n2a_sdp_ram_enabled`: one enabled edge returns the pre-edge word at
+`read_address_i`; disabled, no read happens and `read_data_o` keeps the previous
+result even if its address is written. Writes are never suppressed by a
+disabled read; an enabled same-address collision returns `OLD_DATA`. Both
+modules live in each SDP backend file; `n2a_sdp_ram` is the always-enabled
+wrapper. Portable: `N2A_MEM_READ_EN`. Intel: `read_enable_i` drives `rden_b`;
+MAX 10 [retains output while disabled](https://docs.altera.com/r/docs/683431/current/max-10-embedded-memory-user-guide/read-enable),
+[keeps enables independent](https://docs.altera.com/r/docs/683431/current/max-10-embedded-memory-user-guide/intel-max-10-embedded-memory-general-features)
+and defines collisions only [single-clock](https://docs.altera.com/r/docs/683431/current/max-10-embedded-memory-user-guide/output-read-data-in-simultaneous-read-and-write).
+Linux caches use it (see the [Linux cache geometry](../../nand2linux/platform/MAS.md#cache-geometry));
+one 128-bit port may span several M9Ks.
+
+### True dual-port same-clock RAM
+
+`n2a_tdp_ram`: each port reads before the edge, then both ports' writes land.
+Same- and mixed-port collisions return the old word to the reader, the new
+word next edge. **Two writes to one address in one edge are forbidden**: no
+winner is defined; consumers exclude it by protocol.
+
+## Independent-clock read replica (collision-undefined)
+
+`n2a_sdp_ram_dc` has independent write and read clocks, for replicated storage
+one domain writes and another scans (Linux pixel replicas).
+
+| Port or parameter | Contract |
+| --- | --- |
+| `DATA_WIDTH`, `DEPTH`, `ADDR_WIDTH` | As `n2a_sdp_ram`; `n2a_sdp_ram_dc` diagnostics. |
+| `write_clk_i`, `write_enable_i`, `write_address_i`, `write_data_i` | Full word stored on each enabled `write_clk_i` edge. |
+| `read_clk_i`, `read_address_i`, `read_data_o` | Word at the address as stored at that `read_clk_i` edge; one-edge latency, no enable, no hold. |
+
+A read overlapping a same-word write returns an unspecified value (any bits)
+for that read only; storage stays intact and later reads return the written
+word. No ordering, handshake or CDC; what overlaps in hardware is the board
+fit's timing. No reset, enable, mask or initialization. Simulator values for an
+overlap are artifacts; the [DV](DV.md) masking window is test policy.
+
+## Enabled read hold composition
+
+`n2a_sync_ram_held` is `n2a_sync_ram` plus `read_enable_i`, same parameters,
+`n2a_sync_ram_held` diagnostics, one file for every backend.
+
+| Edge N inputs | Output after edge N |
+| --- | --- |
+| `read_enable_i = 1`, address A | Word at A before edge N (a same-edge write to A lands after, so OLD) |
+| `read_enable_i = 0` | Unchanged, even across address changes and writes to the held word |
+| `write_enable_i = 1` | The write lands regardless of `read_enable_i` |
+
+Output is unspecified until the first enabled read. The inner `n2a_sync_ram`
+reads every edge and a delayed qualifier selects it or a captured copy
+(`DATA_WIDTH + 1` flops), the Linux display-RAM qualifier promoted verbatim; a
+vendor `clocken0` or `rden_a` realization is not this contract.
+
+## Synchronous ROM with initial contents
+
+| Port or parameter | Contract |
+| --- | --- |
+| `DATA_WIDTH`, `DEPTH`, `ADDR_WIDTH` | As the RAMs; `n2a_rom` diagnostics. |
+| `INIT_FILE` | Portable: Verilog-hex word image for `$readmemh`. Intel: the staged `.mif` with identical words. Defaults differ per backend. |
+| `INIT_PLUSARG_FORMAT` | Default `""` (fixed `INIT_FILE`). Non-empty (e.g. `"ROM_HEX=%s"`): simulation loads the plusarg image and a missing plusarg is fatal at time zero. Intel rejects non-empty at elaboration. |
+| `clk_i`, `address_i`, `read_data_o` | Word one edge later, every edge. No enable, hold, write or reset. |
+
+Image rules, enforced by [`tools/build/rom_image.py`](../../../../tools/build/rom_image.py):
+
+| Rule | Requirement |
+| --- | --- |
+| P1 completeness | Intel staging precondition: exactly `DEPTH` lines of exactly `ceil(DATA_WIDTH / 4)` hex digits below `2**DATA_WIDTH`; no `@`, `x`, `z`, `_`, comments, blanks or CR; final newline. Fails closed naming the line, never pads or truncates; producers pad. |
+| P2 representation | Hex word `i` is `.mif` address `i` (`WIDTH=DATA_WIDTH`, `DEPTH=DEPTH`, hex); `$readmemh` byte order kept. |
+| P3 proof | Record of hex and `.mif` sha256, converter version and source sha256, line count, verdict; the `.mif` is parsed back word for word. |
+| P4 portable unchanged | `$readmemh` semantics; P1 surfaces short images, never zero fill. |
+| P6 plusargs | Same producer expectation; unchecked by portable, unseen by Intel. |
+
+Only the Intel ROM has a non-`UNUSED` `init_file`; Quartus lists with
+`n2a_rom_intel.sv` stage a `.mif` per image, never a `.hex`. Simulation targets
+name a fixed image by bare file name as a
+[builder runtime input](../../../tools/build/SPEC.md#verilator-registry-schema).
+
+## Backend selection boundary
+
+Each contract's files define the **same module name**; product RTL instantiates
+the module and holds no vendor primitive, `ramstyle` or memory `SYNTHESIS`
+conditional, and no backend file contains an `` `ifdef ``. The source list
+selects. Mixing per contract is allowed.
+
+| Contract | Portable (Verilator, inference) | Intel (Quartus lists only) | ASIC (ASIC lists only) |
+| --- | --- | --- | --- |
+| `n2a_sync_ram` | `src/common/rtl/n2a_sync_ram.sv` | `n2a_sync_ram_intel.sv` | `n2a_sync_ram_asic.sv` |
+| `n2a_sdp_ram`, `n2a_sdp_ram_enabled` | `n2a_sdp_ram_portable.sv` | `n2a_sdp_ram_intel.sv` | — |
+| `n2a_sdp_ram_dc` | `n2a_sdp_ram_dc_portable.sv` | `n2a_sdp_ram_dc_intel.sv` | — |
+| `n2a_rom` | `n2a_rom_portable.sv` | `n2a_rom_intel.sv` | — |
+| `n2a_tdp_ram` | `n2a_tdp_ram_portable.sv` | `n2a_tdp_ram_intel.sv` | — |
+| `n2a_sync_ram_held` | `n2a_sync_ram_held.sv` in every list; inner RAM per its row | same | — |
+
+The ASIC file is a behavioral array for Yosys/OpenROAD, not an OpenRAM macro. Rules enforced by
+[`test_memory_backends.py`](../../../../src/common/dv/memory/test_memory_backends.py):
+
+- No source list (targets, `src/*/cfg/*quartus*.json`,
+  `src/nand2linux/fpga/n2l_de2_115.qsf`) holds both files of a pair or two
+  `n2a_sync_ram` backends; Quartus never lists the ASIC file.
+- Vendor simulation models never enter Verilator. The DV-only
+  [`n2a_altsyncram_port_stub.sv`](../../../../src/common/dv/memory/n2a_altsyncram_port_stub.sv),
+  listed only by `*_intel_stub` and `common_altsyncram_stub_reject_*` targets,
+  rejects every parameter set outside the five shapes below and models only
+  contract semantics.
+- Intel files request exactly the parameters, pins and ties below.
+- Intel, ASIC and stub files waive only their own `DECLFILENAME` and
+  `PINMISSING` around `altsyncram` for pins absent in the mode: `SINGLE_PORT` `address_b`, `data_b`, `q_b`,
+  `eccstatus`; `DUAL_PORT` `data_b`, `q_a`, `eccstatus`; `ROM` `wren_a`,
+  `data_a`, `address_b`, `data_b`, `q_b`, `eccstatus`; `BIDIR_DUAL_PORT`
+  `eccstatus`. Tying them would only cause Warning 287013; none is expected.
+
+Simulation never proves vendor mapping: every consuming board build owes fresh
+fitter evidence (mode, clocking, RDW mode, depth, width, M9K count).
+
+## Intel altsyncram parameters
+
+Each Intel backend instantiates one `altsyncram` named `u_ram`. All values
+are fixed obligations except the two `INTEL_*` module parameters, which default
+to DE10-Lite facts so another Intel board can select its family. Unregistered
+outputs give one-edge latency; `OLD_DATA` gives read-first; two clocks force
+mixed `DONT_CARE`, which is the collision-undefined contract; the TDP port-B
+registers must equal `address_reg_b`. Every backend sets
+`intended_device_family = INTEL_DEVICE_FAMILY` (default `MAX 10`),
+`ram_block_type = INTEL_RAM_BLOCK_TYPE` (default `M9K`), `width_a`,
+`widthad_a`, `numwords_a` from the geometry and `power_up_uninitialized = FALSE`.
+
+| Parameter | `sync_ram` | `sdp_ram` | `sdp_ram_dc` | `rom` | `tdp_ram` |
+| --- | --- | --- | --- | --- | --- |
+| `operation_mode` | `SINGLE_PORT` | `DUAL_PORT` | `DUAL_PORT` | `ROM` | `BIDIR_DUAL_PORT` |
+| `width_b`, `widthad_b`, `numwords_b` | unused | = port A | = port A | unused | = port A |
+| `width_byteena_a`/`_b` | `1`, B unused | `1`, B unused | `1`, B unused | `1`, B unused | `1`, `1` |
+| `outdata_reg_a`/`_b` | `UNREGISTERED` | `UNREGISTERED` | `UNREGISTERED` | `UNREGISTERED` (A) | `UNREGISTERED` (both) |
+| `read_during_write_mode_port_a`/`_b` | `OLD_DATA`, B unused | vendor default | vendor default | vendor default | `OLD_DATA`, `OLD_DATA` |
+| `read_during_write_mode_mixed_ports` | vendor default | `OLD_DATA` | `DONT_CARE` | vendor default | `OLD_DATA` |
+| `address_reg_b`, `rdcontrol_reg_b` | unused | `CLOCK0` | `CLOCK1` | unused | `CLOCK0` |
+| `indata_reg_b`, `wrcontrol_wraddress_reg_b`, `byteena_reg_b` | unused | unused | unused | unused | `CLOCK0` |
+| `clock_enable_input_*`, `clock_enable_output_*` | `BYPASS` | `BYPASS` | `BYPASS` | `BYPASS` (A) | `BYPASS` |
+| `init_file` | `UNUSED` | `UNUSED` | `UNUSED` | `INIT_FILE` (staged `.mif`) | `UNUSED` |
+| `init_file_layout` | unused | unused | unused | `PORT_A` (fixed) | unused |
+
+Pins: `clock0` carries `clk_i` or `write_clk_i`; `clock1` carries `read_clk_i`
+in `n2a_sdp_ram_dc_intel`, else tied high; `wren_a`, `address_a`, `data_a`
+carry the write port (ROM: `address_a` carries `address_i`); `address_b`/`q_b`
+carry the read port in `DUAL_PORT`, `q_a` in `SINGLE_PORT` and `ROM`. In
+`BIDIR_DUAL_PORT` port A (`wren_a`, `address_a`, `data_a`, `q_a`) and port B
+(`wren_b`, `address_b`, `data_b`, `q_b`) map to the `a_*` and `b_*` ports.
+Unused existing controls tie inactive: `wren_b=0` where B is read-only,
+`rden_*=1`, `byteena_*=1`, `aclr*=0`, `addressstall_*=0`.
+
+Grounding: the Quartus 25.1std rule set (`altsyncram.tdf`) allows `OLD_DATA`
+on MAX 10 (a Cyclone III style family), limits mixed modes to
+`OLD_DATA|DONT_CARE` and forces `DONT_CARE` with two clocks; the MAX 10 atom
+(`fiftyfivenm_atoms.v`) realizes `old_data` as read-before-write, hence
+`OLD_DATA` rather than `NEW_DATA_NO_NBE_READ`. Quartus chose these shapes for
+inferred nand2doom and [Linux](../../nand2linux/fpga/DE2-115.md#fit-and-timing)
+arrays; only a fresh fit proves the explicit backends.
+
+## Consumer mapping
+
+| Consumer array | Geometry | Read address | Write | Contract | Notes |
+| --- | --- | --- | --- | --- | --- |
+| nand2doom I-cache way data+tag (x2) | 512 x 141 packed `{tag, line}` | `request_set` (= write) | refill | `n2a_sync_ram` | 8 M9Ks/way. |
+| nand2doom D-cache way data (x2) | 512 x 128 | `read_set` | refill or hit | `n2a_sdp_ram` | 8 M9Ks each. |
+| nand2doom D-cache way tag (x2) | 512 x 13 | `read_set` | refill | `n2a_sdp_ram` | 1 M9K each. |
+| nand2doom framebuffer `cpu_ram` (x4) | 16,384 x 8 | `byte_address[15:2]` (= write) | lane write | `n2a_sync_ram` | 16 M9Ks each. |
+| nand2doom framebuffer `scan_ram` (x4) | 16,384 x 8 | `scan_address[15:2]` | same lane write | `n2a_sdp_ram` | 16 M9Ks each. |
+| nand2doom palette (`u_palette_low`, `u_palette_high`) | 512 x 8, 512 x 4 as `{bank, index}` | A `{~active_bank, index}`, B `{active_bank, scan_index}` | A only | `n2a_tdp_ram` ([video HAS](../../nand2doom/video/HAS.md)) | Ports address different banks; black until first commit. |
+| nand2doom bulk UART staging | 4096 x 8 | shared | phase-selected | `n2a_sync_ram` | [io HAS](../../nand2doom/io/HAS.md#bulk-wire-extension) |
+| nand2linux VGA bus lanes (`g_lane[*].u_bus`, 4 each, text and font) | 1024 x 8 | shared, `rd_en` | `wr_en && lane_wr_en[lane]`, no reset gating | `n2a_sync_ram_held` | Hold under stall, OLD data on collision; `rst` qualifies assertions only; oracle `n2l_vga_ram_contract` ([display](../../nand2linux/platform/MAS.md#display-and-software-baseline)). |
+| nand2linux VGA pixel replicas (`g_lane[*].u_pix`) | 1024 x 8 | `pix_word_idx` on `pix_clk` | lane write on `clk` | `n2a_sdp_ram_dc` | QSF selects Intel. |
+| nand2linux cache arrays (`n2l_cache_array u_ram`) | `2**SET_ADRS_WIDTH` x `4*(31-SET_ADRS_WIDTH)` tag (256x92 DE2-115, 64x100 DE10-Lite); `4*2**SET_ADRS_WIDTH` x 128 line | `rd_address` | `!rst && (clearing_Q1H \|\| wr_en)` | `n2a_sdp_ram_enabled` | Consumer clear sweep; oracle `n2l_array_contract`. |
+| nand2linux host window (`n2l_hostwin g_lane[*].u_plane`, 4) | 16,384 x 8 | A `host_win_idx`, B `core_win_idx` | A host, B core lane write | `n2a_tdp_ram` ([hostbridge](../../nand2linux/hostbridge/HAS.md#shared-window)) | Disjoint areas; core holds its Q104H word while `ready_Q103H` low. |
+| nand2linux boot ROM (`n2l_boot_rom u_rom`) | 256 x 128 | `pick_idx` | none | `n2a_rom` | `BOOT_ROM_HEX_NAME`; `PLUSARG_INIT` selects `+BOOT_ROM_HEX=<file>`; oracles `n2l_boot_rom_contract`, `n2l_boot_rom_plusarg`. |
+| nand2tetris ROM, RAM, screen | 32768 x 16, 16384 x 16, 8192 x 16 | | | `n2a_rom`, `n2a_sync_ram`, `n2a_tdp_ram` | [Hack computer](../../nand2tetris/system/HAS.md). |
+
+Coinciding read and write addresses use `n2a_sync_ram` (keeping `Single
+Port`); Doom queues and FIFOs are register arrays. Fitter gates match RAM-report
+names `<consumer>|<contract>:<instance>|altsyncram:u_ram|...` (held:
+`n2a_sync_ram_held:<instance>|n2a_sync_ram:u_ram|...`) and expect:
+
+| Contract | Fitted shape |
+| --- | --- |
+| `n2a_sync_ram` (also inside held) | `Single Port`, `Single Clock`, `Port A RDW Mode = Old data` |
+| `n2a_sdp_ram` | `Simple Dual Port`, `Single Clock`, `Mixed Width RDW Mode = Old data` |
+| `n2a_tdp_ram` | `True Dual Port`, `Single Clock`, Port A, Port B and Mixed Width RDW `Old data` |
+| `n2a_sdp_ram_dc` | `Simple Dual Port`, `Dual Clock`, `Mixed Width RDW Mode = Don't care` |
+| `n2a_rom` | `ROM` |
+
+The Doom mapping expects 166 M9Ks over 15 instances; only a fresh fit
+establishes the count.
+
+## Independent-clock classes
+
+| Class | Collision definition | Consumer | Status |
+| --- | --- | --- | --- |
+| Collision-undefined | Overlap permitted; that read's value unspecified, storage intact | Linux VGA pixel replicas | [`n2a_sdp_ram_dc`](#independent-clock-read-replica-collision-undefined) |
+| Collision-excluded | Overlap forbidden by an ownership/CDC protocol and asserted | e.g. [Mario dual-port RAM](../../../../src/nand2mario/rtl/memory/n2m_dual_port_ram.sv): port A with same-port `NEW_DATA`, read port B, masks, held reads, valid/reset | Not implemented; more than assertions over `n2a_sdp_ram_dc`; deferred until a product consumer exists |
+
+Promoting the excluded class needs phase-varied traffic tests and an adverse
+check of its protocol; neither class may be silently turned into the other.
+
+## SDRAM compatibility boundary
+
+Both systems move 128-bit lines over an x16 device; neither controller is common.
+
+| Property | Linux controller | Doom controller |
 | --- | --- | --- |
-| `DATA_WIDTH` | unsigned parameter, default `32` | Width of stored words and data ports; at least 1. |
-| `DEPTH` | unsigned parameter, default `256` | Number of words; a power of two and at least 2. |
-| `ADDR_WIDTH` | unsigned parameter, default `$clog2(DEPTH)` | Width of `address_i`; must equal `$clog2(DEPTH)`. |
-| `clk_i` | input logic | Single read/write clock; 25 MHz by default. |
-| `write_enable_i` | input logic | When high at a rising edge, store `write_data_i` at `address_i`. |
-| `address_i` | input logic `[ADDR_WIDTH-1:0]` | Word address used by both read and optional write. Every encoded address is legal. |
-| `write_data_i` | input logic `[DATA_WIDTH-1:0]` | Word written when `write_enable_i` is high. |
-| `read_data_o` | output logic `[DATA_WIDTH-1:0]` | Registered read result from the most recent rising edge. |
+| Device mode | Sequential BL8, CAS 2 | Sequential BL1, CAS 2 |
+| Line transfer | One eight-beat burst | Eight single-beat commands |
+| Completion | Read response-valid; writes via idle/busy sequencing | One response with error status per accepted request |
+| Phase and capture | Inverted device clock (half a period behind); board capture CL-1, unlike simulation | Own command/CAS capture and board adapter timing |
+| Board clock | DE10-Lite 12.5 MHz, DE2-115 25 MHz | 25 MHz |
+| Initialization | 5000 power-up cycles (400 us at 12.5 MHz, kept as a count), eight refreshes | Two refreshes |
 
-Inputs meet normal synchronous setup/hold requirements around `clk_i`. The
-block embeds no frequency-dependent logic and uses the repository-default
-25 MHz clock unless an owning consumer specifies another clock.
-
-## Cycle behavior
-
-On every rising edge, `read_data_o` captures the contents addressed immediately
-before that edge. When `write_enable_i` is also high, the addressed word is
-updated with `write_data_i` for subsequent cycles. A same-address read/write
-therefore has deterministic **read-first** behavior: the output receives the
-old word on the collision edge and the new word is observable on a later read.
-
-There is no reset port, read enable, or initialization file. Memory contents
-and `read_data_o` are unspecified at startup. A consumer must initialize an
-address before using a read result from it and must ignore the output until a
-known address has completed a read edge. Verilator's two-state startup value
-is not part of the contract.
-
-## Configuration failures
-
-Simulation terminates with an actionable diagnostic when `DATA_WIDTH` is zero,
-`DEPTH` is smaller than two or not a power of two, or `ADDR_WIDTH` differs from
-`$clog2(DEPTH)`. Valid configurations make every encoded address legal and do
-not require runtime out-of-range policy.
-
-## Exclusions
-
-This block does not provide dual ports, dual clocks, byte enables, masks, ECC,
-reset clearing, ROM/image loading, sparse storage, cache policy, framebuffer
-ownership, Quartus IP, or project address decoding. Those behaviors require a
-separate owning contract.
-
-## Backends
-
-This contract has three implementations that define the same module name:
-the portable `n2a_sync_ram.sv` used by Verilator product targets and by
-inference, `n2a_sync_ram_intel.sv`, an explicit Intel MAX 10 M9K
-`altsyncram` in `SINGLE_PORT` mode with port-A `OLD_DATA` and an unregistered
-output, and `n2a_sync_ram_asic.sv`, a behavioral array for an ASIC source
-list that Yosys/OpenROAD can map to registers or soft memory. A source list
-selects one; product RTL never does, and no backend file contains an
-`` `ifdef ``. The
-[shared contracts page](SHARED_CONTRACTS.md#backend-selection-boundary) owns
-the selection rule, the exact vendor parameters and the synthesis evidence
-obligation. No backend changes any port, contract parameter, or cycle
-behavior on this page. The ASIC file is not an OpenRAM macro and is not a
-Quartus source.
-
-## Sharing boundaries
-
-The [shared memory and SDRAM boundaries](SHARED_CONTRACTS.md) own the sibling
-`n2a_sdp_ram` contract with an independent read address, the same read-first
-one-edge cycle model, and the independent-clock classes that remain
-unimplemented. They also preserve the separate Linux BL8 and Doom BL1 SDRAM
-protocols without claiming a common controller.
-
-## Owned documents
-
-- [Microarchitecture](MAS.md)
-- [Verification plan](DV.md)
-- [Common inventory](../README.md#candidate-classification)
-- [RTL BKM](../../../bkm/bkm_rtl.md)
-
-## Enabled SDP sibling contract
-
-The [enabled same-clock SDP contract](SHARED_CONTRACTS.md#enabled-simple-dual-port-same-clock-ram)
-owns independent read/write enables and read-first collision semantics for the
-Linux cache tag and single line-wide data arrays. The portable and Intel-stub
-`enabled_sdp_contract` oracle initializes distinct 128-bit patterns, toggles
-addresses while disabled, writes the last-read address while disabled, and
-checks enabled same-address OLD_DATA and subsequent read visibility. The
-always-enabled SDP consumers retain their existing oracle and interface.
+The Linux [platform MAS](../../nand2linux/platform/MAS.md) and Doom
+[memory HAS](../../nand2doom/memory/HAS.md#sdram-controller) own each profile;
+neither inherits the other's timing, and no merge or BL1-to-BL8 conversion is
+authorized. Promotion needs a compatible consumer, a thin wrapper and
+pin-level evidence for capture, masks, beat order, initialization, phase,
+refresh and completion against both DV plans.
