@@ -42,7 +42,7 @@ then `quartus_sh` on PATH; the other executables come from its directory.
 `TBB_MALLOC_DISABLE_REPLACEMENT=1` is set for the Quartus processes only.
 
 The gate's acceptance is owned by the
-[FPGA MAS](../../src/nand2mario/fpga/MAS.md#timing-and-report-gate). On
+[FPGA MAS](../../src/nand2mario/fpga/HAS.md#timing-and-report-gate). On
 success `evidence.json` records resources and the RAM table, every corner's
 slack per check and clock, Fmax, clocks, `check_timing` counts, connectivity
 rows and the warning set; the command prints LEs, M9Ks and the minimum
@@ -212,12 +212,12 @@ confinement. The RTL path is the
 Every `n2m_board.py` subcommand accepts `--board de10_lite|de2_115`; the
 default stays DE10-Lite. `n2m_quartus.py` accepts the same selector and
 rejects a `--config` that differs from the complete maintained selection. The DE2
-[electrical profile](../../src/nand2mario/fpga/DE2-115.md) owns wiring and
+[electrical profile](../../src/nand2mario/fpga/HAS.md#de2-115-profile) owns wiring and
 SDRAM/DAC timing. Both UART profiles retain 115200 baud.
 
 `n2m_quartus.py` and the board tool's `compile`/`program` commands additionally
 accept `--library`, only with `--board de2_115`. This explicitly selects the
-maintained [menu library profile](../../src/nand2mario/fpga/DE2-115.md#menu-library-profile),
+maintained [menu library profile](../../src/nand2mario/fpga/HAS.md#menu-library-profile),
 which adds `CART_LIBRARY=1` and the active-store RAM gate to the ordinary
 board facts. Its project/output name is `n2m_de2_115_library`. It accepts no
 arbitrary profile override and never infers the selection from a transferred

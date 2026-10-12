@@ -48,7 +48,6 @@
         {
           "dir": "wiki/src/nand2mario",
           "items": [
-            "wiki/src/nand2mario/game-qualification.md",
             "wiki/src/nand2mario/source-lineage.md",
             {
               "dir": "wiki/src/nand2mario/audio",
@@ -61,7 +60,6 @@
               "dir": "wiki/src/nand2mario/cartridge",
               "items": [
                 "wiki/src/nand2mario/cartridge/HAS.md",
-                "wiki/src/nand2mario/cartridge/MAS.md",
                 "wiki/src/nand2mario/cartridge/DV.md"
               ]
             },
@@ -75,7 +73,6 @@
               "dir": "wiki/src/nand2mario/core",
               "items": [
                 "wiki/src/nand2mario/core/HAS.md",
-                "wiki/src/nand2mario/core/MAS.md",
                 "wiki/src/nand2mario/core/DV.md"
               ]
             },
@@ -83,7 +80,6 @@
               "dir": "wiki/src/nand2mario/display",
               "items": [
                 "wiki/src/nand2mario/display/HAS.md",
-                "wiki/src/nand2mario/display/MAS.md",
                 "wiki/src/nand2mario/display/DV.md"
               ]
             },
@@ -91,7 +87,6 @@
               "dir": "wiki/src/nand2mario/dma",
               "items": [
                 "wiki/src/nand2mario/dma/HAS.md",
-                "wiki/src/nand2mario/dma/MAS.md",
                 "wiki/src/nand2mario/dma/DV.md"
               ]
             },
@@ -99,16 +94,13 @@
               "dir": "wiki/src/nand2mario/fpga",
               "items": [
                 "wiki/src/nand2mario/fpga/HAS.md",
-                "wiki/src/nand2mario/fpga/MAS.md",
-                "wiki/src/nand2mario/fpga/DV.md",
-                "wiki/src/nand2mario/fpga/DE2-115.md"
+                "wiki/src/nand2mario/fpga/DV.md"
               ]
             },
             {
               "dir": "wiki/src/nand2mario/interrupts",
               "items": [
                 "wiki/src/nand2mario/interrupts/HAS.md",
-                "wiki/src/nand2mario/interrupts/MAS.md",
                 "wiki/src/nand2mario/interrupts/DV.md"
               ]
             },
@@ -116,7 +108,6 @@
               "dir": "wiki/src/nand2mario/joypad",
               "items": [
                 "wiki/src/nand2mario/joypad/HAS.md",
-                "wiki/src/nand2mario/joypad/MAS.md",
                 "wiki/src/nand2mario/joypad/DV.md"
               ]
             },
@@ -124,7 +115,6 @@
               "dir": "wiki/src/nand2mario/memory",
               "items": [
                 "wiki/src/nand2mario/memory/HAS.md",
-                "wiki/src/nand2mario/memory/MAS.md",
                 "wiki/src/nand2mario/memory/DV.md"
               ]
             },
@@ -138,7 +128,6 @@
               "dir": "wiki/src/nand2mario/serial",
               "items": [
                 "wiki/src/nand2mario/serial/HAS.md",
-                "wiki/src/nand2mario/serial/MAS.md",
                 "wiki/src/nand2mario/serial/DV.md"
               ]
             },
@@ -146,21 +135,19 @@
               "dir": "wiki/src/nand2mario/storage",
               "items": [
                 "wiki/src/nand2mario/storage/HAS.md",
-                "wiki/src/nand2mario/storage/MAS.md",
                 "wiki/src/nand2mario/storage/DV.md"
               ]
             },
             {
               "dir": "wiki/src/nand2mario/sw",
               "items": [
-                "wiki/src/nand2mario/sw/menu.md"
+                "wiki/src/nand2mario/sw/HAS.md"
               ]
             },
             {
               "dir": "wiki/src/nand2mario/system",
               "items": [
                 "wiki/src/nand2mario/system/HAS.md",
-                "wiki/src/nand2mario/system/MAS.md",
                 "wiki/src/nand2mario/system/DV.md"
               ]
             },
@@ -168,7 +155,6 @@
               "dir": "wiki/src/nand2mario/timer",
               "items": [
                 "wiki/src/nand2mario/timer/HAS.md",
-                "wiki/src/nand2mario/timer/MAS.md",
                 "wiki/src/nand2mario/timer/DV.md"
               ]
             },
@@ -176,7 +162,6 @@
               "dir": "wiki/src/nand2mario/uart",
               "items": [
                 "wiki/src/nand2mario/uart/HAS.md",
-                "wiki/src/nand2mario/uart/MAS.md",
                 "wiki/src/nand2mario/uart/DV.md"
               ]
             },
@@ -184,7 +169,6 @@
               "dir": "wiki/src/nand2mario/video",
               "items": [
                 "wiki/src/nand2mario/video/HAS.md",
-                "wiki/src/nand2mario/video/MAS.md",
                 "wiki/src/nand2mario/video/DV.md"
               ]
             }

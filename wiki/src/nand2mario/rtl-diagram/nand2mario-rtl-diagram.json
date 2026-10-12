@@ -224,7 +224,7 @@
    },
    {
     "path": "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
-    "sha256": "346e2ef8e71db155875272b22d30e28abce556839dd76ad599341b39ef932352"
+    "sha256": "dcabfd5a1397c69847a02f3990d43ae677f79f5ff33e4a00b1494b8058237dff"
    },
    {
     "path": "src/nand2mario/rtl/core/n2m_cpu.sv",
@@ -308,11 +308,11 @@
    },
    {
     "path": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv",
-    "sha256": "6793dc4330937bde458b4d94e1399a3fc460226da0452f0b6daf72c9ebea9265"
+    "sha256": "dfa15cc54d018e4caffdd726e720c8b5a0498b8699cba1a32b68a277500620f2"
    },
    {
     "path": "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
-    "sha256": "3100134e6475883edfd94d65042db4bc7d7cf75692fa08fffa0214cdb3c7ae78"
+    "sha256": "a2eaf5e57facccd1b1866679a285c4d3b5f122e0c5ecca1fb45dd77e316766a9"
    },
    {
     "path": "src/nand2mario/rtl/system/n2m_system.sv",
@@ -614,7 +614,7 @@
    }
   ]
  },
- "inventory_sha256": "6e302152f8903a163ecacffe6e39c5d99e52f6968d549ad7bdf1bca9c91be609",
+ "inventory_sha256": "6723ade5a91b2a4149587a92d5a6371dd713db0ef76f994793626e0ccb891c7f",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -6823,7 +6823,7 @@
      "loc": 56,
      "name": "n2m_library_pkg",
      "source": "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
-     "tldr": "Owner-authored loader ABI adapted from nand2mario 510be34b. The source record and native byte-port timing are in wiki/src/nand2mario/sw/menu.md."
+     "tldr": "Owner-authored loader ABI adapted from nand2mario 510be34b. The source record and native byte-port timing are in wiki/src/nand2mario/sw/HAS.md."
     },
     {
      "category": "product",
@@ -7162,13 +7162,13 @@
      "lines": 106,
      "path": "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
      "role": "design",
-     "sha256": "3100134e6475883edfd94d65042db4bc7d7cf75692fa08fffa0214cdb3c7ae78"
+     "sha256": "a2eaf5e57facccd1b1866679a285c4d3b5f122e0c5ecca1fb45dd77e316766a9"
     },
     {
      "lines": 222,
      "path": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv",
      "role": "design",
-     "sha256": "6793dc4330937bde458b4d94e1399a3fc460226da0452f0b6daf72c9ebea9265"
+     "sha256": "dfa15cc54d018e4caffdd726e720c8b5a0498b8699cba1a32b68a277500620f2"
     },
     {
      "lines": 148,
@@ -7192,7 +7192,7 @@
      "lines": 59,
      "path": "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
      "role": "design",
-     "sha256": "346e2ef8e71db155875272b22d30e28abce556839dd76ad599341b39ef932352"
+     "sha256": "dcabfd5a1397c69847a02f3990d43ae677f79f5ff33e4a00b1494b8058237dff"
     },
     {
      "lines": 272,
@@ -10889,13 +10889,13 @@
      "lines": 106,
      "path": "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
      "role": "design",
-     "sha256": "3100134e6475883edfd94d65042db4bc7d7cf75692fa08fffa0214cdb3c7ae78"
+     "sha256": "a2eaf5e57facccd1b1866679a285c4d3b5f122e0c5ecca1fb45dd77e316766a9"
     },
     {
      "lines": 222,
      "path": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv",
      "role": "design",
-     "sha256": "6793dc4330937bde458b4d94e1399a3fc460226da0452f0b6daf72c9ebea9265"
+     "sha256": "dfa15cc54d018e4caffdd726e720c8b5a0498b8699cba1a32b68a277500620f2"
     },
     {
      "lines": 148,
@@ -12196,7 +12196,7 @@
      "loc": 56,
      "name": "n2m_library_pkg",
      "source": "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
-     "tldr": "Owner-authored loader ABI adapted from nand2mario 510be34b. The source record and native byte-port timing are in wiki/src/nand2mario/sw/menu.md."
+     "tldr": "Owner-authored loader ABI adapted from nand2mario 510be34b. The source record and native byte-port timing are in wiki/src/nand2mario/sw/HAS.md."
     }
    ],
    "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_library",
@@ -12217,7 +12217,7 @@
      "lines": 59,
      "path": "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
      "role": "design",
-     "sha256": "346e2ef8e71db155875272b22d30e28abce556839dd76ad599341b39ef932352"
+     "sha256": "dcabfd5a1397c69847a02f3990d43ae677f79f5ff33e4a00b1494b8058237dff"
     },
     {
      "lines": 114,
@@ -12550,7 +12550,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "90b81ad81db7804135281af53c6e7e58985cda44",
+ "repository_head": "ddcfbb9241c342152753e8f6b36a5e096aeda8fe",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
