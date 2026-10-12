@@ -7,7 +7,7 @@
 // non-overlapping read returns the written word. No ordering, handshake or
 // clock-domain crossing is provided; the consumer owns any ownership
 // protocol. The owning contract is
-// wiki/src/common/memory/SHARED_CONTRACTS.md.
+// wiki/src/common/memory/HAS.md.
 //
 // This file and n2a_sdp_ram_dc_intel.sv define the same module name. A build
 // selects exactly one of them: Verilator targets list this file; a Quartus

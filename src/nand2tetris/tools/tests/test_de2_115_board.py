@@ -1,7 +1,7 @@
 """DE2-115 board project checks: pin provenance and Verilator lint, no Quartus.
 
-The board top is prepared for a later synthesis run (wiki/src/nand2tetris/fpga/
-DE2-115.md). These checks prove that every pin/electrical line is copied
+The board top is prepared for a later synthesis run (wiki/src/nand2tetris/system/
+HAS.md, DE2-115 board port). These checks prove that every pin/electrical line is copied
 verbatim from the reviewed nand2linux DE2-115 project, that every source the
 Quartus project names exists, and that the board top lints clean under
 Verilator -Wall with the same file list (portable memory backends in place of

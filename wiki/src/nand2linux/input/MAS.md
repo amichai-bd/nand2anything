@@ -77,7 +77,7 @@ sources; its regeneration is a recorded gate in [DV](DV.md).
 
 ## JTAG endpoint
 
-The common [`n2a_jtag_keyboard`](../../common/jtag/MAS.md) is instantiated
+The common [`n2a_jtag_keyboard`](../../common/jtag/HAS.md) is instantiated
 in `n2l_soc` as `u_jtag_keyboard` on `rst_func_i`, alongside `n2l_ps2`. The
 common `n2a_jtag_virtual` is the board-only Intel primitive wrapper bound by
 `n2l_de2_115`; Verilator fixtures drive the neutral scan

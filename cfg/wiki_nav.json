@@ -27,14 +27,7 @@
               "dir": "wiki/src/nand2tetris/core",
               "items": [
                 "wiki/src/nand2tetris/core/HAS.md",
-                "wiki/src/nand2tetris/core/MAS.md",
                 "wiki/src/nand2tetris/core/DV.md"
-              ]
-            },
-            {
-              "dir": "wiki/src/nand2tetris/fpga",
-              "items": [
-                "wiki/src/nand2tetris/fpga/DE2-115.md"
               ]
             },
             {
@@ -47,7 +40,6 @@
               "dir": "wiki/src/nand2tetris/system",
               "items": [
                 "wiki/src/nand2tetris/system/HAS.md",
-                "wiki/src/nand2tetris/system/MAS.md",
                 "wiki/src/nand2tetris/system/DV.md"
               ]
             }
@@ -384,7 +376,6 @@
               "dir": "wiki/src/common/clock_reset",
               "items": [
                 "wiki/src/common/clock_reset/HAS.md",
-                "wiki/src/common/clock_reset/MAS.md",
                 "wiki/src/common/clock_reset/DV.md"
               ]
             },
@@ -392,7 +383,6 @@
               "dir": "wiki/src/common/jtag",
               "items": [
                 "wiki/src/common/jtag/HAS.md",
-                "wiki/src/common/jtag/MAS.md",
                 "wiki/src/common/jtag/DV.md"
               ]
             },
@@ -400,16 +390,13 @@
               "dir": "wiki/src/common/memory",
               "items": [
                 "wiki/src/common/memory/HAS.md",
-                "wiki/src/common/memory/MAS.md",
-                "wiki/src/common/memory/DV.md",
-                "wiki/src/common/memory/SHARED_CONTRACTS.md"
+                "wiki/src/common/memory/DV.md"
               ]
             },
             {
               "dir": "wiki/src/common/ps2",
               "items": [
                 "wiki/src/common/ps2/HAS.md",
-                "wiki/src/common/ps2/MAS.md",
                 "wiki/src/common/ps2/DV.md"
               ]
             },
@@ -417,7 +404,6 @@
               "dir": "wiki/src/common/riscv",
               "items": [
                 "wiki/src/common/riscv/HAS.md",
-                "wiki/src/common/riscv/MAS.md",
                 "wiki/src/common/riscv/DV.md"
               ]
             },
@@ -425,7 +411,6 @@
               "dir": "wiki/src/common/uart",
               "items": [
                 "wiki/src/common/uart/HAS.md",
-                "wiki/src/common/uart/MAS.md",
                 "wiki/src/common/uart/DV.md"
               ]
             },
@@ -433,7 +418,6 @@
               "dir": "wiki/src/common/vga",
               "items": [
                 "wiki/src/common/vga/HAS.md",
-                "wiki/src/common/vga/MAS.md",
                 "wiki/src/common/vga/DV.md"
               ]
             }
@@ -459,7 +443,6 @@
               "dir": "wiki/src/nand2playground/dma",
               "items": [
                 "wiki/src/nand2playground/dma/HAS.md",
-                "wiki/src/nand2playground/dma/MAS.md",
                 "wiki/src/nand2playground/dma/DV.md"
               ]
             }

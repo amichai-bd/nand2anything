@@ -320,7 +320,7 @@ contract as the VGA RAM: window-local word index, positioned byte lanes, one
 Q104H answer for the core, a host word answered the next cycle. The host port
 and the core both read and write it word by word with byte lanes (four
 8-bit byte planes, each one common
-[`n2a_tdp_ram`](../../common/memory/SHARED_CONTRACTS.md#true-dual-port-same-clock-ram),
+[`n2a_tdp_ram`](../../common/memory/HAS.md#true-dual-port-same-clock-ram),
 port A the host and port B the core; a same-word write from both sides in one
 cycle has no defined winner, and software must prevent one: the legacy drop has a single
 writer; the [Files RPC protocol](FILES.md) alternates ownership of the window). The core's Q104H word holds while

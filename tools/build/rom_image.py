@@ -8,7 +8,7 @@ representation to the other without changing any word, and proves the
 conversion by parsing the result back. It is standard-library only and
 runs without a simulator or Quartus.
 
-Image completeness (contract P1, wiki/src/common/memory/SHARED_CONTRACTS.md):
+Image completeness (contract P1, wiki/src/common/memory/HAS.md):
 exactly DEPTH data lines, no `@` address records, every line exactly
 ceil(DATA_WIDTH / 4) hex digits, value below 2**DATA_WIDTH, no `x`, `z`, `_`,
 comments or blank lines. A violation fails closed with the offending line

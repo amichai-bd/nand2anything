@@ -55,7 +55,7 @@ configurations, and the name does not mean every gate is built from NAND.
 | [nand2linux](src/nand2linux/README.md) | RV32IMA, M/S/U, Sv32 MMU, I/D TLBs and caches, SDRAM, OpenSBI, Linux | Linux boots to a shell on the board; physical keyboard input unproven | DE2-115 | [Linux](wiki/showcase/nand2linux/README.md) |
 | [nand2doom](src/nand2doom/README.md) | Cached RV32IM machine-mode platform, SDRAM, indexed framebuffer, bare-metal Doom | Board framebuffer readbacks of recorded builds; no FPS claim | DE10-Lite, DE2-115 | [Doom](wiki/showcase/doom/README.md) |
 | [nand2mario](src/nand2mario/README.md) | Game Boy LR35902 CPU, MBC1, PPU, DMA, SDRAM, VGA, silent APU; not RISC-V | Games played on the board and in Verilator | DE10-Lite, DE2-115 | [Mario](wiki/showcase/nand2mario/README.md) |
-| [nand2tetris](src/nand2tetris/README.md) | Hack CPU/computer, Python Jack toolchain, minimal Jack OS, Tetris | Simulation coverage and a recorded [DE2-115 Tetris run](wiki/src/nand2tetris/fpga/DE2-115.md); keyboard unproven | DE2-115 | [Tetris](wiki/showcase/tetris/README.md) |
+| [nand2tetris](src/nand2tetris/README.md) | Hack CPU/computer, Python Jack toolchain, minimal Jack OS, Tetris | Simulation coverage and a recorded [DE2-115 Tetris run](wiki/src/nand2tetris/system/HAS.md#de2-115-board-port); keyboard unproven | DE2-115 | [Tetris](wiki/showcase/tetris/README.md) |
 | [nand2fabric](wiki/src/nand2fabric/README.md) | RISC-V processors on a router mesh | Architectural destination only | none yet | none |
 
 The [architecture overview](wiki/project/architecture.md#implemented-checkpoints-and-evidence)

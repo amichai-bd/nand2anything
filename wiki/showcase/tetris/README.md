@@ -126,5 +126,5 @@ Entries are ordered by recorded duration on a compressed timeline.
 
 `project-stats.svg` counts code and tests at commit `6749097` by the
 [counting rules](../../tools/showcase/SPEC.md#counting-rules). Hardware size is
-the same diagram profile; the FPGA fit is the DE2-115 [synthesis results](../../src/nand2tetris/fpga/DE2-115.md#synthesis-results) recorded with [#227](https://github.com/amichai-bd/nand2anything/pull/227) on 2026-10-06; that section names no source commit. No fit was run for this
+the same diagram profile; the FPGA fit is the DE2-115 [synthesis results](../../src/nand2tetris/system/HAS.md#synthesis-results) recorded with [#227](https://github.com/amichai-bd/nand2anything/pull/227) on 2026-10-06; that section names no source commit. No fit was run for this
 panel.

@@ -8,7 +8,7 @@
 // module name. Only an ASIC source list selects this file. Verilator product
 // targets keep n2a_sync_ram.sv. Quartus source lists keep
 // n2a_sync_ram_intel.sv. The selection rule is
-// wiki/src/common/memory/SHARED_CONTRACTS.md.
+// wiki/src/common/memory/HAS.md.
 // The selection boundary needs one module name in differently named files,
 // so the filename lint is waived for this file only.
 /* verilator lint_off DECLFILENAME */

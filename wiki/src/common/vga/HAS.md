@@ -1,74 +1,61 @@
-# Common VGA raster timing architecture
+# Common VGA raster timing
 
-## Purpose and consumers
+`n2a_vga_timing` generates raster coordinates, blanking, sync levels and
+boundary events, separate from framebuffer, pixel format, palette, clock
+generation and pins. Consumers: nand2mario display, nand2doom framebuffer
+scanout, nand2linux display, nand2tetris `hack_vga` and the common composition
+smoke (not the nand2fabric mesh); each keeps scaling, buffering and output in a
+thin wrapper ([inventory](../README.md#candidate-classification)).
 
-`n2a_vga_timing` generates project-neutral raster coordinates, blanking state,
-sync levels, and boundary events. It separates scan timing from framebuffer,
-pixel-format, palette, clock-generation, and board-pin policy.
+## Interface
 
-Named consumers are nand2mario display integration, nand2doom indexed
-framebuffer scanout, nand2linux display integration, and the common
-composition smoke (not the nand2fabric mesh). Each consumer supplies pixels and
-keeps scaling, buffering, and physical output in a thin project wrapper.
+`clk_i` advances one position per rising edge (normally 25 MHz). `reset_i` is
+synchronous active high: a reset edge sets position `(0, 0)`; boundary events
+are low while `reset_i` is high, while sync and visibility describe position 0.
 
-## Clock and reset
+Each axis has four positive segment lengths `*_VISIBLE`, `*_FRONT_PORCH`,
+`*_SYNC`, `*_BACK_PORCH` summing to its total. `H_COORD_WIDTH` and
+`V_COORD_WIDTH` must equal `$clog2` of the totals. `H_SYNC_ACTIVE` and
+`V_SYNC_ACTIVE` set the asserted level. Defaults: 640x480 at about 60 Hz from
+25 MHz.
 
-`clk_i` advances one raster position per rising edge and normally runs at the
-repository-default 25 MHz. `reset_i` is active high and synchronous. A reset
-edge places the current position at `(0, 0)`. Boundary-event outputs are low
-while `reset_i` is asserted; sync and visibility still describe position zero.
-
-## Parameters
-
-The horizontal and vertical axes each have four positive unsigned segment
-lengths: `*_VISIBLE`, `*_FRONT_PORCH`, `*_SYNC`, and `*_BACK_PORCH`. Their sums
-are the horizontal and vertical totals. Every segment must be at least one
-clock or line. `H_COORD_WIDTH` and `V_COORD_WIDTH` must equal the ceiling base-2
-logarithm of their respective totals.
-
-`H_SYNC_ACTIVE` and `V_SYNC_ACTIVE` select the asserted sync level. Defaults
-describe standard 640x480 timing at approximately 60 Hz from a 25 MHz pixel
-clock:
-
-| Axis | Visible | Front porch | Sync | Back porch | Total | Active level |
+| Axis | Visible | Front | Sync | Back | Total | Active |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Horizontal | 640 | 16 | 96 | 48 | 800 clocks | low |
 | Vertical | 480 | 10 | 2 | 33 | 525 lines | low |
 
-Clock generation and tolerance relative to the nominal 25.175 MHz VGA mode are
-consumer and FPGA-wrapper policy; this block divides or synthesizes no clock.
-
-## Outputs and cycle contract
-
-| Output | Contract for the current raster position |
+| Output | Contract for the current position |
 | --- | --- |
-| `pixel_x_o`, `pixel_y_o` | Zero-based coordinates across the complete raster, including blanking. |
-| `visible_o` | High exactly when both coordinates are within their visible segments. |
-| `hsync_o` | `H_SYNC_ACTIVE` from horizontal `VISIBLE+FRONT_PORCH` through the following `SYNC` clocks; inverse otherwise. |
-| `vsync_o` | `V_SYNC_ACTIVE` for the equivalent vertical sync lines; inverse otherwise. |
-| `line_start_o` | One clock at horizontal coordinate zero on every active-reset-free line. |
-| `line_end_o` | One clock at horizontal coordinate `H_TOTAL-1`. |
-| `frame_start_o` | One clock at coordinate `(0, 0)`. |
-| `frame_end_o` | One clock at `(H_TOTAL-1, V_TOTAL-1)`. |
+| `pixel_x_o`, `pixel_y_o` | Zero-based coordinates across the whole raster, including blanking. |
+| `visible_o` | Both coordinates within their visible segments. |
+| `hsync_o` | `H_SYNC_ACTIVE` from `VISIBLE+FRONT_PORCH` for `SYNC` clocks; inverse otherwise. |
+| `vsync_o` | `V_SYNC_ACTIVE` for the vertical sync lines. |
+| `line_start_o` / `line_end_o` | One clock at horizontal 0 / `H_TOTAL-1`. |
+| `frame_start_o` / `frame_end_o` | One clock at `(0, 0)` / `(H_TOTAL-1, V_TOTAL-1)`. |
 
-At each non-reset rising edge, horizontal position advances. Horizontal wrap
-advances vertical position, and the final position wraps both axes to zero.
+Any zero segment or wrong coordinate width terminates simulation at time zero
+(`N2A_ASSERT_PARAM` labels `g_invalid_horizontal_timing`,
+`g_invalid_vertical_timing`, `g_invalid_horizontal_width`,
+`g_invalid_vertical_width`). Clock generation and tolerance against the nominal
+25.175 MHz mode are consumer policy.
 
-## Configuration failures
+## Architecture
 
-Simulation terminates with an actionable diagnostic when any segment is zero
-or either coordinate width differs from the required total width. Supported
-configurations therefore represent every raster coordinate without truncation.
+One horizontal and one vertical counter, each `N2A_DFF_RST` with next values
+in one `always_comb`: horizontal wrap increments vertical, the final position
+wraps both, reset zeroes both. Every output is a combinational function of the
+counters: positions map `0..VISIBLE-1 | FRONT_PORCH | SYNC | BACK_PORCH`, and
+events are equality tests gated low by `reset_i`. Defensive minimum totals keep
+malformed parameter sets elaborating until their diagnostics fire. No pipeline,
+generated clock, clock enable, RAM, pixel input, RGB, CDC, PLL or pin mapping;
+consumers align registered RGB or storage latency outside the block.
 
-## Exclusions
+## Files
 
-The block has no pixel input or RGB output, framebuffer, palette, renderer,
-scaler, storage latency, clock-domain crossing, PLL, DE10-Lite pin mapping, or
-Quartus-generated model.
-
-## Owned documents
-
-- [Microarchitecture](MAS.md)
-- [Verification plan](DV.md)
-- [Common inventory](../README.md#candidate-classification)
-- [RTL BKM](../../../bkm/bkm_rtl.md)
+| Path | Role |
+| --- | --- |
+| `src/common/rtl/n2a_vga_timing.sv` | RTL |
+| `src/common/dv/vga/n2a_vga_timing_short_fixture.sv` | Short-frame fixture |
+| `src/common/dv/vga/test_vga_timing.py` | Python oracle |
+| `src/common/dv/vga/n2a_vga_timing_invalid_*_fixture.sv` | Invalid-parameter probes |
+| `cfg/targets.json` `common_vga_timing*` | Targets |

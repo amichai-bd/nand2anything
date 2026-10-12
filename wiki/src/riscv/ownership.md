@@ -1,205 +1,108 @@
 # RISC-V execution ownership boundary
 
-## Purpose and status
-
-This page owns the cross-project architectural boundary between nand2doom and
-nand2linux. It defines a **shared-candidate** RV32IM execution contract and its
-architectural observation interface. Shared-candidate means both projects may
-consume the contract; it does not mean the RTL is already in `src/common/`.
-
-An implementation remains project-owned while it has only one real consumer.
-A block moves to common only through the promotion gates below; the RV32
-register file is the first completed promotion. The
-[nand2doom core](../nand2doom/core/HAS.md) owns its machine-mode composition;
-the [nand2linux platform](../nand2linux/platform/HAS.md) owns privilege,
-translation, devices, and boot. Those project pages link this contract rather
-than restating it.
-
-## Independent Linux execution
-
-nand2linux uses a project-owned pipeline adapted, with owner authorization,
-from the owner-authored Linux baseline; it does not consume the Doom execution
-datapath. The request/response and base observation interfaces below are the
-Doom shared-candidate contract; they do not mandate the Linux pipeline's
-internal stage timing. The Linux platform HAS/MAS owns its explicit pipeline,
-privilege, memory and retirement ports. The Linux product register file
-(`n2l_regfile`) forwards in-flight writes; a nand2linux DV consumer wrapper
-keeps the common register file compiled and tested in that project.
+Owns a **shared-candidate** RV32IM contract and observation record that
+nand2doom and nand2linux may consume (not RTL in `src/common/`), and per-block
+promotion gates. The [nand2doom core](../nand2doom/core/HAS.md) implements the
+candidate; the [nand2linux platform](../nand2linux/platform/HAS.md) owns its
+own pipeline (adapted from the owner-authored baseline), privilege,
+translation, devices and boot, and is not bound to the port timing below.
 
 ## Shared-candidate RV32IM contract
 
-The end-state candidate is a single-hart, little-endian, 32-bit integer
-execution engine implementing RV32I and all eight RV32M operations. The
-nand2doom cores implement it: a decode/ALU step core, a bounded RV32I program
-smoke, and the complete RV32IM core.
+Single hart, little-endian, RV32I plus all eight RV32M operations.
 
-The neutral architectural rules are:
+- 32 registers; `x0` reads zero and ignores writes; `x1`-`x31` reset to zero.
+- RV32I follows the ISA; a misaligned access raises a synchronous exception
+  with no partial effect.
+- The eight M operations follow signedness, divide-by-zero and overflow rules;
+  a multi-cycle unit may stall but gives no partial or duplicate result.
+- Effects in program order; at most one outstanding instruction and one data
+  request; no speculative side effects.
+- Illegal instruction, access errors, misalignment, `ecall` and `ebreak`
+  request a precise exception before any effect of the faulting instruction;
+  project policy decides cause, trap state, privilege and redirect.
+- The project holds a 32-bit boot PC stable during reset; the candidate samples
+  it on the first rising edge with reset low. The candidate owns no reset
+  vector, address map, cacheability, firmware convention or ABI.
 
-- XLEN is 32. There are 32 integer registers; `x0` always reads zero and
-  ignores writes. For deterministic reset and DV, `x1` through `x31` reset to
-  zero.
-- RV32I arithmetic, logical, shift, compare, branch, jump, load, and store
-  behavior follows the ISA. Naturally aligned accesses are required by the
-  initial contract; a misaligned operation reports a synchronous exception and
-  has no partial register or memory effect.
-- `MUL`, `MULH`, `MULHSU`, `MULHU`, `DIV`, `DIVU`, `REM`, and `REMU` follow
-  architectural signedness, divide-by-zero, and signed-overflow rules. A
-  multi-cycle unit may stall but produces no partial result or duplicate
-  observation event.
-- Effects are in program order. The candidate permits at most one outstanding
-  instruction request and one outstanding data request. It has no speculative
-  architectural side effects.
-- Illegal instructions, instruction/data access errors, misalignment,
-  `ecall`, and `ebreak` produce a precise synchronous-exception request before
-  any effect from the faulting instruction. Project policy decides the final
-  architectural cause, trap state, target privilege, and redirect PC.
-- The project holds a 32-bit boot PC stable while reset is asserted; the
-  candidate samples it on the first rising edge with reset low. The candidate
-  owns no reset vector, physical address map, cacheability rule, firmware
-  convention, or ABI.
-
-Atomics, compressed, floating-point, vector, privilege modes and CSRs, external
-interrupt controllers, an MMU, page-table walking, TLBs, caches, debug
-transport, and devices are outside this shared-candidate contract. A project
-may wrap or extend it without changing the base behavior.
-
-### Register-file slice
-
-The register file implements two five-bit combinational read indices and data outputs plus
-one synchronous write port (`write_enable`, five-bit destination, 32-bit data).
-Index zero always reads zero and a write to it has no effect. Indices 1-31 read
-the current registered value. A write becomes visible after its active rising
-edge; reads before that edge return the old value and there is no pre-edge
-write-through bypass. Synchronous active-high reset has priority over write and
-sets registers 1-31 to zero. The five-bit interface admits no out-of-range
-index; unknown-value checking may be an assertion aid but is not the behavioral
-oracle in Verilator's two-state flow.
+Outside it: atomics, compressed, FP, vector, privilege and CSRs, interrupt
+controllers, MMU, TLBs, caches, debug transport and devices; projects may wrap
+or extend without changing base behavior.
 
 ## Request and response boundary
 
-All interfaces use the 25 MHz functional clock and synchronous active-high
-reset. A request payload remains stable from `valid` assertion through the
-edge where `ready` accepts it. A request is accepted only on a rising edge with
-reset low and both request `valid` and `ready` high. Each port has at most one
-outstanding request and accepts no next request until the current transaction
-completes or reset cancels it. A transaction completes on the rising edge that
-samples its response pulse; the next request may be accepted on that same
-edge.
+25 MHz clock, synchronous active-high reset.
 
-Instruction and data responses have no `ready` because the candidate is always
-able to sample a response for its pending request. Their exact accounting is:
+- A request payload is stable from `valid` until accepted (rising edge, reset
+  low, `valid` and `ready`). One outstanding request per port; it completes on
+  the edge sampling its response, where the next may be accepted.
+- Responses have no `ready`: earliest the cycle after acceptance, exactly one
+  cycle long, exactly one per accepted request, illegal with nothing pending.
+  Under the n2d extension (acceptance on the sampling edge) `valid` may stay
+  high, each edge a distinct completion, and acceptance beats clearing pending.
+- Reset starts a new epoch: unanswered requests are cancelled, `valid`s are low
+  in reset, no old-epoch response appears afterwards (adapters discard drained
+  completions), and no observation is emitted.
 
-- a responder must not assert response `valid` in the cycle in which the
-  request is accepted; the earliest permitted response pulse is the following
-  clock cycle;
-- each response is valid for exactly one clock cycle, and its data/error
-  payload is valid in that cycle; it is never held or repeated awaiting
-  acceptance. Where the n2d port timing extension below allows acceptance on
-  the response-sampling edge, `valid` may stay high across consecutive cycles,
-  and each such edge carries a distinct completion;
-- every accepted request receives exactly one response pulse unless reset
-  cancels it, and a response pulse is illegal when that port has no pending
-  request; and
-- the candidate samples the response on its rising edge and clears the
-  pending state on that same edge, unless it accepts a new request on that
-  edge (n2d port timing extension). In that case the new request becomes the
-  pending one: acceptance takes priority over the clear.
-
-Reset starts a new transaction epoch. On a rising edge with reset high, both
-candidate and responder cancel every accepted request that has not yet produced
-its response pulse. Request and response `valid` are low while reset is high,
-and no response from the old epoch may appear after reset is released. A cache,
-translator, arbiter, or physical-memory adapter may need to drain an internal
-operation after reset, but it discards that completion instead of publishing a
-stale response. Reset therefore wins over completion and removes any ambiguity
-between an old response and the first request of the new epoch. Reset emits no
-architectural observation.
-
-| Port | Candidate output | Candidate input | Required behavior |
+| Port | Candidate output | Candidate input | Behavior |
 | --- | --- | --- | --- |
-| Instruction | request `valid`, 32-bit byte address | request `ready`; then one-cycle response `valid`, 32-bit instruction, access-error flag | Address is four-byte aligned. The response follows the latency, pulse, pending, and reset-epoch rules above. |
-| Data | request `valid`, read/write, 32-bit byte address, 32-bit write data, four byte enables | request `ready`; then one-cycle response `valid`, 32-bit read data, access-error flag | Loads and stores both receive completion under the same latency, pulse, pending, and reset-epoch rules. |
-| Exception | `valid`, faulting PC/instruction, four-bit reason and 32-bit proposed trap value | `ready`, 32-bit architectural cause/trap value, and 32-bit redirect PC | Payload is held until accepted. The project applies its trap policy; the candidate then reports one trap observation with the returned cause, trap value, and redirect. |
+| Instruction | `valid`, 32-bit byte address (4-aligned) | `ready`; response `valid`, 32-bit instruction, access error | Rules above. |
+| Data | `valid`, read/write, 32-bit address, 32-bit write data, 4 byte enables | `ready`; response `valid`, 32-bit read data, access error | Loads and stores both complete. |
+| Exception | `valid`, faulting PC/instruction, 4-bit reason, 32-bit proposed trap value | `ready`, 32-bit cause/trap value, 32-bit redirect PC | Payload held until accepted; then one trap observation with the returned values. |
 
-The exception reason encoding is candidate-local: 0 instruction-address
-misaligned, 1 instruction access fault, 2 illegal instruction, 3 breakpoint,
-4 load-address misaligned, 5 load access fault, 6 store-address misaligned,
-7 store access fault, and 8 environment call. The project maps reason 8 to the
-architectural environment-call cause for its current privilege. For a fetch
-fault the observation `insn` is zero; otherwise it is the faulting instruction.
-The proposed trap value is the faulting address for address/access faults, the
-instruction bits for an illegal instruction, and zero for breakpoint or
-environment call. Project policy may replace it when accepting the request.
-
-A project may place caches, translation, arbitration, or error synthesis after
-these ports. Such wrappers preserve accepted-request accounting and must not
-change instruction or data effects observed at retirement.
+Reasons: 0 instruction-address misaligned, 1 instruction access fault, 2
+illegal instruction, 3 breakpoint, 4 load-address misaligned, 5 load access
+fault, 6 store-address misaligned, 7 store access fault, 8 environment call
+(project maps it by privilege). `insn` is zero for a fetch fault. The proposed
+value is the faulting address, the instruction (illegal) or zero (breakpoint,
+ecall). Wrappers behind the ports preserve accounting and retired effects.
 
 ## Architectural retirement interface
 
-Python DV consumes one project-neutral retirement/exception observation
-record. `valid` pulses once for each completed architectural step: either one
-retired instruction (`trap=0`) or one precise synchronous exception
-(`trap=1`). `order` increments
-for every valid observation and is a DV sequence number, not the architectural
-`minstret` CSR. Squashed or stalled work emits no record.
+One record per completed step: a retired instruction (`trap=0`) or a precise
+exception (`trap=1`). Squashed or stalled work emits nothing. Fields without an
+effect are zero.
 
 | Field | Width | Contract |
 | --- | ---: | --- |
-| `valid` | 1 | This cycle contains one complete observation. |
-| `order` | 64 | Monotonic zero-based observation sequence with no gaps or duplicates. |
-| `pc` / `insn` / `next_pc` | 32 each | Instruction address and bits, then the next PC selected after normal execution or project trap policy. |
-| `rd_addr` / `rd_wen` / `rd_wdata` | 5 / 1 / 32 | Committed integer-register write. `rd_wen` is zero for `x0` and for traps. |
-| `mem_valid` / `mem_write` | 1 / 1 | A completed architectural load or store and its direction. Both are zero for a trap. |
-| `mem_addr` | 32 | Byte address of the completed memory effect. |
-| `mem_rdata` / `mem_wdata` | 32 each | Aligned bus word containing the load result or store payload. |
-| `mem_rmask` / `mem_wmask` | 4 each | Active byte lanes for the load or store; unused masks are zero. |
-| `trap` / `cause` / `tval` | 1 / 32 / 32 | Precise synchronous-exception indication and architectural cause/value; zero on ordinary retirement. |
+| `valid` | 1 | One complete observation this cycle. |
+| `order` | 64 | Zero-based, gap- and duplicate-free DV sequence (not `minstret`). |
+| `pc` / `insn` / `next_pc` | 32 each | Address, bits, next PC after execution or trap policy. |
+| `rd_addr` / `rd_wen` / `rd_wdata` | 5 / 1 / 32 | Committed write; `rd_wen` zero for `x0` and traps. |
+| `mem_valid` / `mem_write` | 1 / 1 | Completed load or store and direction; zero for traps. |
+| `mem_addr` | 32 | Byte address. |
+| `mem_rdata` / `mem_wdata` | 32 each | Aligned bus word of the load result or store payload. |
+| `mem_rmask` / `mem_wmask` | 4 each | Active lanes; unused masks zero. |
+| `trap` / `cause` / `tval` | 1 / 32 / 32 | Exception flag and architectural cause/value; zero otherwise. |
 
-Fields without an effect are zero so independent scoreboards do not inherit
-pipeline-private state. A consumer of this candidate may publish a separate observation sideband
-for privilege, CSR, interrupt, atomics, and translation, keyed by the same
-`order`. That sideband must not alter the base record. nand2doom may similarly
-observe machine CSRs outside this record.
+Projects may add a sideband keyed by `order`; the base record never changes.
 
 ## Project ownership
 
 | Concern | nand2doom | nand2linux |
 | --- | --- | --- |
-| Base execution and observation | Consumes the common register file; implements the complete RV32IM candidate. | Owns one independently adapted Linux pipeline with its own forwarding register file; a DV consumer wrapper exercises the common register file; promotions remain per block. |
-| Boot PC and address map | Boot PC `0x0000_0000`; Doom physical map and cacheability. | nand2linux reset vector and declarative platform map. |
-| Privilege and traps | Machine mode and the bounded machine CSR/trap policy in the core HAS. | M/S/U privilege, delegation, full Linux CSR/trap/return policy. |
-| ISA extensions | RV32IM only for the Doom milestone. | RV32A, Zicsr, and Zifencei in the project-owned Linux pipeline; no common promotion. |
-| Translation | Physical addresses only; no MMU, page tables, or TLB. | Sv32 page-table walking and permission/fault policy; optional TLBs behind identical behavior. |
-| Memory system | Project I/D caches, memory controller, SDRAM, framebuffer, and debug coherence. | Linux-owned I/D caches, MMU/TLBs, memory controller and SDRAM. |
-| Interrupts and devices | Polled PS/2 and Doom platform devices; asynchronous CPU interrupts are not required initially. | CLINT, PLIC, 16550, Linux devices, firmware, and boot policy. |
-| Debug | Doom precise halt/resume and host peek/poke policy. | Project-specific console, host bridge and debug policy. |
-| Port timing extension | One-edge cache hits and acceptance on the response-sampling edge; instruction requests may be withdrawn before acceptance, data requests may not ([core HAS](../nand2doom/core/HAS.md#pipelined-memory-handshake)). | Pipeline memory ports owned by the Linux platform HAS/MAS. |
+| Base execution | Common register file; RV32IM candidate. | Own pipeline, forwarding `n2l_regfile`; DV wrapper uses the common register file. |
+| Boot, map | Boot PC `0x0000_0000`; Doom map. | Linux reset vector, declarative map. |
+| Privilege, ISA | Machine mode, bounded CSRs; RV32IM only. | M/S/U, delegation; RV32A, Zicsr, Zifencei (not promoted). |
+| Translation, memory | Physical only; Doom caches, SDRAM, framebuffer. | Sv32, optional TLBs; Linux caches and SDRAM. |
+| Devices, debug | Polled PS/2, Doom devices; precise halt/resume, peek/poke. | CLINT, PLIC, 16550, firmware; console, host bridge. |
+| Port timing extension | One-edge cache hits and acceptance on the response-sampling edge; instruction requests may be withdrawn before acceptance, data requests may not ([core HAS](../nand2doom/core/HAS.md#pipelined-memory-handshake)). | Linux platform HAS/MAS. |
 
-No nand2linux requirement may enter the nand2doom candidate merely to avoid a
-wrapper. No nand2doom address, cache, framebuffer, or debug rule may enter the
-nand2linux platform.
+Neither project's requirements enter the other's design to avoid a wrapper.
 
 ## Promotion gates
 
-Promotion is per block, never for an aspirational whole core. An implementation
-moves into `src/common/rtl/` only when all of these are true:
+Promotion is per block, never a whole core. A block moves to `src/common/rtl/`
+only when:
 
-1. A first project has warning-clean focused Python/Verilator behavior tests.
-2. A second real project consumes that exact behavior without copying the RTL,
-   and its own bounded test passes.
-3. Both owning project specifications agree on widths, reset, cycle timing,
-   errors, and observation semantics; project policy remains in thin wrappers.
-4. A dedicated promotion change creates or updates
-   `wiki/src/common/riscv/HAS.md` and `MAS.md`, moves one implementation with
-   compatible provenance, runs the common test and both consumer regressions,
-   and removes the project-local duplicate.
+1. a first project has warning-clean focused Python/Verilator tests;
+2. a second real project consumes the exact behavior without copying and its
+   bounded test passes;
+3. both project specs agree on widths, reset, timing, errors and observation,
+   with policy in thin wrappers;
+4. one change creates or updates `wiki/src/common/riscv/HAS.md`, moves one
+   implementation with compatible provenance, runs the common test and both
+   consumer regressions, and removes the project duplicate.
 
-The RV32 register file is the one promoted block: nand2doom's cores and a
-nand2linux consumer exercise the same
-[`src/common/rtl/`](../../../src/common/rtl/) implementation. ALU,
-decode, control, load/store, M-unit, trap adapters, and complete-core RTL each
-need their own second-consumer evidence before promotion.
-
-The [nand2doom core](../nand2doom/core/HAS.md) remains the nand2doom platform
-authority; it does not make Linux a Doom requirement.
+Only the [RV32 register file](../common/riscv/HAS.md) is promoted; ALU, decode, control, load/store,
+M-unit, trap adapters and complete cores each need second-consumer evidence.
