@@ -52,5 +52,20 @@ tools; do not scaffold empty specifications.
 - Validate local links, path examples, terminology, and front matter before
   review.
 
+## Site navigation
+
+The wiki is published as a static site by the
+[wiki site tool](../tools/wiki-site/SPEC.md), whose tabs and sidebars come from
+[`cfg/wiki_nav.json`](../../cfg/wiki_nav.json). A PR that adds, moves or
+deletes a wiki page (`wiki/**/*.md` or a standalone `wiki/**/*.html`) updates
+that file in the same PR: list the page once, in the tab and folder category
+it belongs to. The `pages` workflow's strict build fails the PR on an
+unlisted page, a dangling nav entry, or any broken link, anchor or asset;
+run it locally first:
+
+```text
+python3 -B tools/wiki_site/wiki_site.py build --strict
+```
+
 The [ownership map](../ownership.md) resolves where facts belong, and the
 [root-layout page](../project/root-layout.md) defines repository paths.

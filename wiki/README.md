@@ -5,6 +5,11 @@ specifications, DV plans, FPGA integration notes, and decisions. Documents
 describe the present contract and link to source and tests rather than repeat
 implementation details.
 
+The wiki is also published as a browsable site with tabs, search and dark
+mode at <https://amichai-bd.github.io/nand2anything/>; the
+[wiki site SPEC](tools/wiki-site/SPEC.md) owns how it is built, and every
+page is listed in [`cfg/wiki_nav.json`](../cfg/wiki_nav.json).
+
 Start with the canonical indexes:
 
 - [Lavish phone access](tools/lavish/SPEC.md) serves the

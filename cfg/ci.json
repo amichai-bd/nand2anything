@@ -101,7 +101,7 @@
     "python:tools/jtag/tests/test_n2a_jtag_keyboard.py": "flaky under parallel load: cold-start deadline test reported \"device release unconfirmed\" at --jobs 4",
     "python:tools/launchers/tests/test_terminal.py": "needs Textual, which lives only in the main checkout's workdir/dashboard/venv (skips without it)",
     "python:tools/rtl_diagram/tests/test_browser_gate.py": "needs an installed Chrome (RTL_DIAGRAM_BROWSER; skips without it)",
-    "check:markdown-links": "the repository has no link checker",
+    "check:markdown-links": "the strict wiki link check runs in the pages workflow (tools/wiki_site), not in ci-gate",
     "check:whitespace-full-tree": "main carries pre-existing blank-line-at-EOF debt; only the change is checked"
   },
 

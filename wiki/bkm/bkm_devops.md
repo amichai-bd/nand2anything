@@ -127,7 +127,12 @@ The [CI configuration](../../cfg/ci.json) lists the checks, and each excluded
 suite or check with its reason. Suites are excluded when they need a host
 compiler, Verilator, Textual, Git LFS objects or other local tools; when they
 fail on `main` regardless of CI; when they are flaky; or when they take more
-than 20 s. The repository has no Markdown link checker. A full-tree
+than 20 s. Markdown links are not checked in `ci-gate`; the separate
+`pages` workflow ([`.github/workflows/pages.yml`](../../.github/workflows/pages.yml))
+builds the [wiki site](../tools/wiki-site/SPEC.md#pages-workflow) with a strict
+link, anchor and nav check on every PR that touches the wiki, `README.md`,
+`docs/` or the site tool, and deploys the site to GitHub Pages from `main`.
+It is not a required check. A full-tree
 whitespace check is excluded because `main` still carries blank-line-at-EOF
 debt. The [CI SPEC](../tools/ci/SPEC.md) owns the counts and measured
 timings. A full run of 285 suites and 9 checks takes about 2.5 minutes at

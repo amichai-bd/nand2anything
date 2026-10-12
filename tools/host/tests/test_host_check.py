@@ -22,7 +22,7 @@ class FakeHost:
 
     def __init__(self, wsl=False, env=None, executables=None, files=(), cocotb='2.1.0',
                  python=(3, 14), managed=False, pillow='10.2.0', os_ids=('ubuntu', 'debian'),
-                 modules=('yaml', 'pytest')):
+                 modules=('yaml', 'pytest', 'markdown_it', 'pygments')):
         self.wsl = wsl
         self.env = dict(env or {})
         self.executables = dict(executables or {})
@@ -198,12 +198,12 @@ class CheckTests(unittest.TestCase):
         self.assertEqual((items['quartus'].status, items['quartus-sh'].status), ('PASS', 'FAIL'))
 
     def test_missing_level0_modules_fail_with_distro_commands(self):
-        items = by_name(ready_native(modules=('pytest',)))
+        items = by_name(ready_native(modules=('pytest', 'markdown_it', 'pygments')))
         self.assertEqual(items['level0-python'].status, 'FAIL')
         self.assertEqual(items['level0-python'].fix[0], 'sudo apt install python3-yaml')
         arch = by_name(ready_native(modules=(), os_ids=('arch',)))['level0-python']
-        self.assertEqual(arch.fix[0], 'sudo pacman -S --needed python-yaml python-pytest')
-        self.assertIn('pip install --user pyyaml pytest', arch.fix[1])
+        self.assertEqual(arch.fix[0], 'sudo pacman -S --needed python-yaml python-pytest python-markdown-it-py python-pygments')
+        self.assertIn('pip install --user pyyaml pytest markdown-it-py pygments', arch.fix[1])
 
     def test_riscv_pin_covers_every_prefixed_tool(self):
         host = ready_native()

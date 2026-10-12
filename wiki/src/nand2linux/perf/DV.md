@@ -157,7 +157,7 @@ choice changes host runtime, not controller clock or workload cycle counts.
 The SV model's 12 ns publication delay is a digital functional stress case;
 it does not establish the measured pad-to-D or earliest next-beat envelope.
 Physical capture qualification uses the separate Python pin campaign and
-[all-corner register/clock budget](../platform/DV.md#100-mhz-controller-and-crossing).
+[all-corner register/clock budget](../platform/DV.md#100-mhz-controller-and-io-verification).
 The full stock-shell result remains functional evidence at its launched
 source identity when these oracle/documentation corrections leave its actual
 compiled closure and Python stimulus unchanged.

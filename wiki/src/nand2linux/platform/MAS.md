@@ -655,7 +655,7 @@ Its input setup multicycle selects the intended 13 ns launch-to-capture
 relationship, only to DQ input registers. **No input hold multicycle** is
 permitted: the next beat is launched 3 ns before capture. Actual fit must
 prove the input-path minimum delay and all setup/hold corners. The independent
-[digital window oracle](DV.md#100-mhz-controller-and-crossing) uses outward
+[digital window oracle](DV.md#100-mhz-controller-and-io-verification) uses outward
 pad-to-D bounds [1.4,4.0] ns qualified against all 384 rising/falling input
 transitions of fitted source `09de996`. Actual pad-to-D extrema are
 [1.453,3.594] ns; FF-inclusive TimeQuest data delays are [1.565,3.834] ns.
