@@ -1,53 +1,27 @@
 # Wiki
 
-The wiki owns current roadmaps, requirements, architecture, module
-specifications, DV plans, FPGA integration notes, and decisions. Documents
-describe the present contract concisely and link to source and tests rather
-than repeat implementation details. The [wiki BKM](bkm/bkm_wiki.md) owns the
-page set (block `HAS.md` + `DV.md`, tool `SPEC.md`) and word budgets.
+The wiki owns current roadmaps, requirements, architecture, specifications,
+DV plans, FPGA notes and decisions, linking to source and tests rather than
+repeating them. The [wiki BKM](bkm/bkm_wiki.md) owns the page set and word
+budgets. The browsable site (tabs, search, dark mode) is at
+<https://amichai-bd.github.io/nand2anything/>, built per the
+[wiki site SPEC](tools/wiki-site/SPEC.md) from
+[`cfg/wiki_nav.json`](../cfg/wiki_nav.json).
 
-The wiki is also published as a browsable site with tabs, search and dark
-mode at <https://amichai-bd.github.io/nand2anything/>; the
-[wiki site SPEC](tools/wiki-site/SPEC.md) owns how it is built, and every
-page is listed in [`cfg/wiki_nav.json`](../cfg/wiki_nav.json).
+| Start here | Owns |
+| --- | --- |
+| [Project architectures](project/architecture.md) | The five destinations, shared foundations and each project's implemented checkpoints and status |
+| [Repository ownership](ownership.md) | Which document is the authority for each kind of fact |
+| [Root layout](project/root-layout.md) | Where tracked and generated content belongs |
+| [Best Known Methodologies](bkm/README.md) | Repository-wide RTL, DV, DevOps, host, FPGA and wiki practice |
+| [Screen showcase](showcase/README.md) | Real media and placeholders per destination, with provenance |
+| [Performance history](perf-history/README.md) | Per-PR n2l performance records; [interactive dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/) |
+| [Presentations](presentations/README.md) | HTML decks, including the [UART tour](presentations/uart-tour.html) (host software, FPGA routing, five operating modes, file transfers) |
+| [Lavish phone access](tools/lavish/SPEC.md) | Private Tailscale access to the [n2l field guide](presentations/n2l-explorer.html), with session ownership and optional feedback |
 
-Start with the canonical indexes:
-
-- [Lavish phone access](tools/lavish/SPEC.md) serves the
-  [n2l field guide](presentations/n2l-explorer.html) privately through Tailscale,
-  with explicit session ownership and optional feedback listening.
-
-- [Presentations](presentations/README.md) includes the
-  [nand2linux UART presentation](presentations/uart-tour.html), covering
-  host software, FPGA routing, the five operating modes and file transfers.
-  Open the HTML in a browser for slides and interactive route highlighting.
-- [Screen showcase](showcase/README.md) tracks five project destinations,
-  existing real media/placeholders and pending screenshot/GIF requirements.
-- [Project architectures](project/architecture.md) compares the five FPGA
-  destinations, software/tool stacks, shared foundations and implemented
-  checkpoints without treating target requirements as delivery evidence.
-- [Repository ownership](ownership.md) identifies the authority for each kind
-  of fact.
-- [Root layout](project/root-layout.md) defines where tracked and generated
-  content belongs.
-- [Best Known Methodologies](bkm) define repository-wide RTL, DV, DevOps,
-  FPGA, and wiki practice.
-- [nand2tetris specifications](src/nand2tetris) define the Hack ALU/CPU
-  checkpoint; the complete Tetris/compiler/minimal-RTOS destination remains
-  unimplemented with ISA/software choices unresolved.
-- [nand2mario specifications](src/nand2mario) define its source lineage,
-  core boundary, system composition, provenance, and verification tiers.
-- [nand2doom architecture](src/nand2doom) defines the 25 MHz RV32IM Doom
-  platform, its memory and display systems, I/O, software boundary, and
-  verification milestones.
-- [nand2linux architecture](src/nand2linux) defines the single `n2l_`
-  RV32IMA Linux implementation (12.5 MHz DE10-Lite board profile), its
-  composition and verification. Per-commit IPC/FPS history:
-  [interactive n2l performance dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/).
-- [nand2fabric architecture](src/nand2fabric/README.md) owns the RISC-V
-  processor/router mesh destination and unresolved distributed-demo choices;
-  shared common composition is infrastructure, not mesh delivery.
-
-Product specifications are added with the implementation that first needs
-them. Do not create speculative inventories or empty specification
-trees.
+Project specifications: [nand2tetris](src/nand2tetris/README.md),
+[nand2mario](src/nand2mario/README.md), [nand2doom](src/nand2doom/README.md),
+[nand2linux](src/nand2linux/README.md) and
+[nand2fabric](src/nand2fabric/README.md); the architecture page states what
+each has delivered. Specifications arrive with the implementation that first
+needs them; no speculative inventories or empty trees.

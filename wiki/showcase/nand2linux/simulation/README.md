@@ -3,11 +3,10 @@
 Animated terminal SVGs of one recorded **Verilator RTL simulation** of the
 nand2linux SoC (`n2l_halt_fixture`, public ports only) at the canonical
 25 MHz clock: OpenSBI banner, Linux boot, then scripted `pwd`, `echo`, `top`
-and the repository's `donut` demo at the BusyBox root shell. Tracking issue:
-[#435](https://github.com/amichai-bd/nand2anything/issues/435).
-
-**This is simulation, not board evidence.** Physical captures live in the
-[hardware showcase](../README.md) and are owned by #357/#358.
+and the `donut` demo at the BusyBox root shell
+([#435](https://github.com/amichai-bd/nand2anything/issues/435)). **Simulation,
+not board evidence**; physical captures are in the
+[hardware showcase](../README.md) (#357/#358).
 
 ## Shortcuts used (all disclosed in every caption)
 
@@ -31,16 +30,12 @@ and the repository's `donut` demo at the BusyBox root shell. Tracking issue:
 | `top -b -n 1` | [top.svg](top.svg) · [top.gif](top.gif) |
 | `donut 4 1` | [donut.svg](donut.svg) · [donut.gif](donut.gif) |
 
-SVGs animate with CSS and show their first frame where animation is off; GIFs
+SVGs animate with CSS and show their first frame when animation is off. GIFs
 are rasterised from the same keyframes with cairosvg (4-colour palette, 3–8
-sampled keyframes per stage to keep all six under 256 KiB) and loop with
-editorial timing.
-
-**Input pacing:** the scripted injector waits for the shell's echo of each
-byte plus 20k idle cycles. An earlier unpaced run dropped three `echo` bytes;
-its pwd/echo/top clips were replaced by the paced run.
-
-Measured cycles, wall clock and hashes: [provenance.json](provenance.json).
+keyframes per stage, all six under 256 KiB) and loop with editorial timing.
+The injector waits for the shell's echo of each byte plus 20k idle cycles
+(pwd/echo/top come from this paced run). Measured cycles, wall clock and
+hashes: [provenance.json](provenance.json).
 
 ## Reproduce
 
@@ -52,5 +47,5 @@ nohup python3 $T run --verilator <pinned verilator> [--test-dir NAME] &   # ~1.7
 python3 $T render --runs test-run1,test-paced,test-donut --gif     # SVGs + GIFs (GIF needs cairosvg, pillow)
 ```
 
-The run is a showcase recipe, not a regression target; it is not registered in
-`targets.json` and asserts nothing beyond reaching each prompt.
+A showcase recipe, not a regression target: not in `targets.json`, and it
+asserts only that each prompt is reached.
