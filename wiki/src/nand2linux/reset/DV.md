@@ -81,7 +81,9 @@ panic, but no warning-free claim. No keyboard was connected; readback is
 CPU/cache-visible, not backing-SDRAM persistence; no relay/Files/input/
 performance or shutdown acceptance follows.
 
-## Model suite
+## Warm-reset supervisor block
+
+### Model suite
 
 The [refresh-boundary tests](../../../../src/nand2linux/dv/reset/test_refresh_boundary.py)
 exercise the [recurrence](MAS.md#registered-refresh-boundary-model-contract):
@@ -110,7 +112,7 @@ is not RTL proof. The whole suite (36 tests):
 timeout 10s python3 -B -Werror -m unittest discover -s src/nand2linux/dv/reset -v
 ```
 
-## RTL targets
+### RTL targets
 
 | Target | Composition | Bounds | Checks |
 | --- | --- | --- | --- |
@@ -271,6 +273,15 @@ and 210003 clocks for one 800x525 raster plus CDC/latch alignment. Startup
 diagnostics (first retirement, reset-vector retirement, first decoded frame, at
 most 32 checkpoints at 2048-cycle spacing) are saved on failure. No extension
 or retry is authorized.
+
+[`test_warm_consumers_oracle.py`](../../../../src/nand2linux/dv/reset/test_warm_consumers_oracle.py)
+runs the actual byte-wait helper: from platform-ready 5040 the plain deadline is
+22504 (16384 + 1080 after start) and the first-byte deadline 38888; the
+recorded first byte at 29694 fails the plain deadline and passes the startup
+one; arrivals at 38888, 38889 and 40000 fail; `ROM_STARTUP_WORK` is 32768; the
+allowance never carries into the second byte (a late second byte fails). It
+also checks the startup diagnostics: at most 32 checkpoints and a first-ROM
+retirement and first decoded frame that later events cannot overwrite.
 
 `n2l_warm_consumers_lint.v` (first in both targets) covers exactly 193
 full-message identities (220 occurrences) in 386 path forms; it matches the

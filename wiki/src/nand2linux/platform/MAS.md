@@ -548,6 +548,22 @@ v9 result (5,686 LEs, 3,426 registers, 0 M9K, about 2 minutes; identical with
 and without physical-synthesis assignments). v8 had wrongly relaxed DQ hold and
 all slow-to-fast controls; only v9 is the feasibility result.
 
+| Step (worst setup slack, ns, Slow 85 C) | `clk_mem` (Fmax) | SDRAM IO | `clk_cpu` | LEs |
+| --- | --- | --- | --- | --- |
+| v1: as-is MC/controller, command/address IO registers, unregistered fast-to-slow | -4.751 (67.8 MHz) | -2.677 | -1.534 | 4,811 |
+| v2: + registered queue removal; DQ out/OE/in IO registers; aligned views | -1.680 (85.6 MHz) | note | +37.4 | 5,433 |
+| v3: + registered arbitration | -0.722 (93.3 MHz) | note | +37.0 | 5,706 |
+| v4: + registered candidate | -0.696 (93.5 MHz) | note | +37.3 | 5,485 |
+| v5: + registered forwarding | -0.033 (99.7 MHz) | note | +38.0 | 5,589 |
+| v6: + registered `mem_last` | +0.319 (103.3 MHz) | note | +37.7 | 5,594 |
+| v8: all DE2-115 pins placed, before SDC corrections | +0.405 (104.2 MHz) | +1.562 | +37.8 | 5,595 |
+| **v9: corrected DQ hold, scoped request multicycles** | **+0.097 (100.98 MHz)** | **+1.575** | **+36.963** | **5,686** |
+
+Note: until v8 `DRAM_DQ[31:16]` had no location; one fitter-placed upper DQ pin
+per fit missed by about 0.33 ns while every board-assigned pin passed at
++1.56 ns or better. Registered arbitration cost -0.1% Fast IPC
+(`D100_io_p1`); a second MC stage would cost 1.7 points (`D100_io_p2`).
+
 | v9 worst slack (ns) | Slow 85 C setup / hold | Slow 0 C | Fast 0 C |
 | --- | --- | --- | --- |
 | `clk_mem` (setup includes DQ input) | +0.097 / +0.383 | +0.866 / +0.336 | +2.894 / +0.173 |
