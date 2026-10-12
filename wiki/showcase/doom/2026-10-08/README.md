@@ -2,10 +2,10 @@
 
 **Physical FPGA memory-readback samples**, acquired 2026-10-08 from
 production source `206b4f74d24cfe5522994757aa44e694f01e5e96` at 25 MHz after
-a fresh SOF program and full verified firmware/Freedoom load. This is the
-executed source, not a claim that the gallery PR head ran on the board. The
-[historical DE10-Lite gallery](../README.md#uart-framebuffer-samples) keeps its
-files and attribution.
+a fresh SOF program and full verified firmware/Freedoom load (the executed
+source, not the gallery PR head). Readback establishes framebuffer contents
+only: not a photograph, electrical VGA/sync capture or FPS, and capture pauses
+execution. [Historical DE10-Lite gallery](../README.md#uart-framebuffer-samples).
 
 | Completed gameplay frame | Sequence | Native 320x200 PNG | Bytes |
 | --- | --- | --- | --- |
@@ -15,12 +15,9 @@ files and attribution.
 
 ![Three fresh sampled Doom frames](sampled.gif)
 
-**Sampled animation** in that order, three 1000 ms frames, loop=0, 83,862
-bytes; editorial durations, not FPS. This set totals **159,287 bytes**; with
-the unchanged 164,970-byte historical set, memory-readback media totals
-**324,257 bytes**, within the
-[finite 384 KiB exception](../../../bkm/bkm_devops.md#output-and-evidence)
-and each set below 256 KiB. No new photograph is published here.
+**Sampled animation**: three 1000 ms frames in order, loop=0, 83,862 bytes.
+Set total **159,287 bytes**; with the 164,970-byte historical set,
+**324,257 bytes** ([limits](../../../bkm/bkm_devops.md#output-and-evidence)).
 
 <!-- wiki-budget: verbatim acquisition commands and the exact-verification script are the reproduction record -->
 
@@ -41,10 +38,9 @@ deadlines and failure handling.
 | Capture deadlines | entry age ≤ 10 s, 120 s operation, 105 s new-command cutoff, 15 s generation, 30 s READY |
 | Generation triples (before/READY/after) | 2/18698/18699, 18738/34600/34602, 34646/72559/72562 |
 
-Fresh programming, load and resume establish the conditional clock history;
-continuity depends on the operator's exclusive-history attestation and
-observed service. The final maintained Halt ends that interval and resources
-were released; no later indefinite Resume is qualified.
+Clock continuity is conditional on fresh programming/load/resume, the
+operator's exclusive-history attestation and observed service; the final Halt
+ends it and no later Resume is qualified.
 
 [provenance.json](provenance.json) records source, build, tool and artifact
 hashes; raw report, index, palette and RGB hashes; frame metadata, release
@@ -59,20 +55,16 @@ RGB/sync, release and clock progress, separately from physical acquisition.
 All three PNGs were inspected: room, wall/weapon and side alcove views are
 distinct; only Freedoom scene/HUD pixels appear (the HUD face is artwork), no
 private material or identifiable person. No cropping, interpolation,
-recoloring or generated pixels. Readback establishes framebuffer contents,
-not VGA electrical/sync behavior or FPS; capture pauses execution. These are
-not photographs or electrical VGA captures.
+recoloring or generated pixels.
 
 ## Reproducing qualified build and acquisition
 
-These commands document the executed procedure and grant no device access.
-The authorized operator reserves the board, verifies device, wiring and
-voltages, rehashes the qualified inputs, supplies the verified
-port/cable/device and agrees the final state before any live option. Stop on
-failed or uncertain state: no automatic reload, Resume or recovery. Use a
-fresh known load, never Resume an old halted image. The SOF may be reused
-only after all relevant source, configuration and constraint hashes match
-provenance again.
+The executed procedure; it grants no device access. The authorized operator
+reserves the board, verifies device, wiring and voltages, rehashes inputs,
+supplies the verified port/cable/device and agrees the final state first.
+Stop on uncertain state (no automatic reload, Resume or recovery); always use
+a fresh load. Reuse the SOF only while all source, configuration and
+constraint hashes match provenance.
 
 ```sh
 python3 -B src/nand2doom/tools/n2d_doom.py build --variant production \
@@ -115,9 +107,9 @@ python3 -B src/nand2doom/tools/n2d_frame_decode.py \
   --duration-ms 1000 1000 1000 --output workdir/fresh-media
 ```
 
-Outputs `frame-000.png` to `frame-002.png` are published frames 41/81/126.
-Palette entries are little-endian u32 RGB444, upper bits zero, each nibble
-expanded by 17. Independent integer arithmetic compared every PNG and GIF RGB
+Outputs `frame-000.png` to `frame-002.png` are published frames 41/81/126
+(palette format as in the [decoder recipe](../README.md#reconstructing-the-media)).
+Independent integer arithmetic compared every PNG and GIF RGB
 pixel with the raw indices and palette and checked count, order, durations,
 loop, dimensions and hashes; pairwise changed-pixel counts are 42,700, 42,057
 and 41,242. All passed, independently of decoder helpers.
@@ -176,7 +168,4 @@ print('PASS: raw hashes, exact RGB, GIF order/timing and finite media budgets')
 
 ## Artwork notice
 
-Freedoom 0.13.0 artwork is copyright © 2001–2024 Contributors to the Freedoom
-project. The [complete redistribution notice](../FREEDOOM-COPYING.txt) applies;
-contributors are credited in the upstream `CREDITS.txt`; no endorsement is
-implied. No commercial WAD, firmware or engine is published.
+The [Freedoom notice](../README.md#artwork-notice) applies.

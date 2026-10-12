@@ -1,13 +1,9 @@
 # Screen showcase
 
-The screen gallery reserves one card per FPGA destination. Gallery placement
-is not evidence that a project's display or software is ready, and grants no
-device reservation, programming, camera access or publication permission.
-The [architecture overview](../project/architecture.md) owns project status.
-Each product page also has an **Architecture and tests** section: hierarchy,
-level0 replay and stats SVGs from the [showcase tool](../tools/showcase/SPEC.md).
-They are repository data, not screen evidence, and sit outside the PNG/GIF
-gallery rule.
+One gallery card per FPGA destination. Placement is not readiness evidence
+and grants no device, camera or publication permission; the
+[architecture overview](../project/architecture.md) owns status.
+Each product page also has [architecture and tests panels](#architecture-and-tests-panels).
 
 ## Replacement ownership
 
@@ -24,11 +20,8 @@ gallery rule.
 - Each project's gallery needs a lossless PNG screenshot and a small GIF of
   its actual FPGA VGA output with at least two distinct captured frames.
   PNG/GIF only; SVG placeholders are documentation, not screen evidence.
-- Reviewed digital display-memory reconstruction is allowed with its stated
-  acquisition limits; it is not a raster measurement or photograph. Doom's
-  physical-framebuffer requirement is stricter. Linux's character/font-memory
-  samples satisfy the VGA-GIF rule; its UART replay (typeset from retained
-  UART bytes, with editorial cards and time compression) does not.
+- Reviewed display-memory reconstruction counts, with its stated limits
+  (Doom requires physical framebuffer readback); Linux's UART replay does not.
 - Every real-media entry states **physical hardware**, **Verilator
   simulation** or **emulator simulation**; names source revision, build and
   acquisition method; and links reviewed evidence. Photographs are labelled
@@ -37,15 +30,26 @@ gallery rule.
   licenses/notices. Verify the still and every decoded GIF frame against
   retained source pixels. Label GIFs **sampled animation** with explicit
   frame durations; never imply real-time frame rate.
-- Publish only redistributable content: no private machine details,
-  commercial game assets or synthetic substitute pixels. Camera capture and
-  sharing have separate authorization boundaries.
+- Only redistributable content: no private details, commercial assets or
+  synthetic pixels. Camera capture and sharing need separate authorization.
 
 The [DevOps output policy](../bkm/bkm_devops.md#output-and-evidence) lists
-every publishable file and its size limit; the
-[root layout](../project/root-layout.md) points there. Raw dumps, logs and
-temporary renders stay in ignored `workdir/`. Other captures need a policy
-change and notices first.
+every publishable file and size limit.
+
+## Architecture and tests panels
+
+Each product page's **Architecture and tests** section shows three SVGs
+rendered by the [showcase tool](../tools/showcase/SPEC.md) from simulation,
+tooling and synthesis records: **repository data, not board or screen
+evidence**, outside the PNG/GIF gallery rule.
+`python3 -B tools/showcase/showcase.py check` fails when a panel no longer
+matches its inputs.
+
+| Panel | Content |
+| --- | --- |
+| `system-hierarchy.svg` | One profile of the project's RTL-diagram model: elaborated instances in lanes by RTL source, no connections |
+| `build-and-tests.svg` | Replays `regress-level0-summary.json`, one real `regress.py run --area <area> --level level0 --jobs 2`, entries ordered by duration on a compressed timeline |
+| `project-stats.svg` | Code and tests by the [counting rules](../tools/showcase/SPEC.md#counting-rules); hardware size from the same profile; FPGA fit from the recorded source named per page. No fit is run for the panel |
 
 ## Reproducing placeholder formats
 

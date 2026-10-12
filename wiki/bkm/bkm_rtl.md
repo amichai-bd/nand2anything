@@ -2,43 +2,13 @@
 
 ## Scope
 
-This page owns repository-wide SystemVerilog style defaults; a block's
-`HAS.md` owns its behavior and implementation choices. The `nand2*` names
-describe lineage, **not** a requirement to build RTL from NAND or other
-primitive gates. Write readable, architecture-level SystemVerilog; structural
-primitive composition needs a concrete educational, library or
-implementation reason stated in the owning specification.
-
-## Source and specification shape
-
-```text
-src/nand2linux/rtl/{core,ls,other}/n2l_<name>.sv
-src/nand2doom/rtl/{core,ls,other}/n2d_<name>.sv
-src/common/rtl/n2a_<name>.sv
-wiki/src/<project>/<block>/HAS.md
-wiki/src/<project>/<block>/DV.md
-```
-
-| Location | Contents |
-| --- | --- |
-| Linux/Doom `rtl/core/` | CPU pipeline, decode, execute, registers, core control |
-| Linux/Doom `rtl/ls/` | caches, TLB, MMU, memory controllers, all load/store logic |
-| Linux/Doom `rtl/other/` | peripherals, board integration, packages, compositions without a clearer owner |
-| Other projects | `src/<project>/rtl/<block>/` |
-| `fpga/` | constraints |
-| `src/<project>/dv/<block>/` | project tests, models, fixtures, simulation-only compositions |
-| `src/common/dv/<block>/` | common verification |
-
-Each project's layout page owns its exact file map. A wiki block is one
-coherent subsystem (`core`, `uart`, `vga`) and may hold several modules. Its
-HAS states requirements, interfaces, clocking, reset, consumers,
-decomposition, state, timing and invariants; the
-[wiki BKM](bkm_wiki.md#page-set) owns the page set.
-
-Search `src/common/` and existing contracts before adding project-local
-RTL. Move a block to `common` only with a project-neutral interface, at least
-one real consumer and common behavior tests. Address maps, timing policy and
-board policy stay in thin project wrappers.
+This page owns repository-wide SystemVerilog style; a block's `HAS.md` owns
+its behavior. The `nand2*` names describe lineage, **not** a requirement to
+build from NAND or other primitive gates: write architecture-level RTL, and
+use structural primitives only where the owning spec gives a concrete reason.
+File placement and common-promotion rules are in AGENTS.md and the
+[root layout](../project/root-layout.md); the [wiki BKM](bkm_wiki.md#page-set)
+owns the HAS/DV page set.
 
 ## SystemVerilog rules
 
@@ -56,37 +26,30 @@ board policy stay in thin project wrappers.
 
 ### Types and shared constants live in packages
 
-- Every product-RTL `typedef` (struct, enum, union, scalar alias) is declared
-  in a package (`*_pkg.sv`), never in a module.
-- A constant or parameter default used by more than one module lives in a
-  package. A module-local `localparam` is fine for a value derived only
-  inside that module (for example a width from its own parameters).
+- Every product-RTL `typedef` lives in a package (`*_pkg.sv`), never a module.
+- A constant or parameter default used by several modules lives in a package;
+  a `localparam` derived only inside its module stays local.
 - Package hierarchy:
   - one project package for project-wide types and constants (`n2l_pkg`);
   - subsystem packages for subsystem contracts (`n2l_cache_pkg`,
     `n2l_sdram_pkg`, `n2l_boot_dma_pkg`, `n2l_hostbridge_pkg`), adding one
     such as `n2l_mem_pkg` or `n2l_uart_pkg` when a block needs its own;
   - `src/common/rtl/*_pkg.sv` only for a project-neutral contract with a real
-    consumer, under the [reuse rules](#source-and-specification-shape) and
-    `AGENTS.md`.
-- Packages cannot see module parameters. Preferred form for a struct field
-  sized by one (for example a slot vector sized by `SLOT_COUNT`): split it out
-  of the packaged struct into its own register beside it, with the same reset
-  value; the rest stays one packaged struct.
-- A subsystem may add a type-only package (types; no constants or functions)
-  for blocks compiled in closures that do not list its main package, because
-  pulling the main package in adds unused-parameter lint there. Examples:
+    consumer (AGENTS.md reuse rules).
+- Packages cannot see module parameters: split a parameter-sized field (for
+  example a vector sized by `SLOT_COUNT`) out of the packaged struct into its
+  own register with the same reset value.
+- A type-only package (no constants or functions) serves blocks compiled
+  without the main package, avoiding unused-parameter lint. Examples:
   `n2l_boot_types_pkg` beside `n2l_boot_dma_pkg`, `n2l_ps2_pkg`,
   `n2l_mc_types_pkg`, common `n2a_types_pkg`, and nand2doom's
   `n2d_core_types_pkg`, `n2d_ls_types_pkg` and `n2d_types_pkg` beside
   `n2d_core_pkg` and `n2d_pkg`.
 
-**Parameter-dependent exception.** A whole typedef may stay module-local
-only when splitting cannot apply. SystemVerilog has no synthesizable
-parameterized package: the parameterized-class form
-(`pkg::geom#(W)::t_tag`) is rejected by Quartus Lite 25.1 (error 10170) and
-unsupported by Verilator 5.052, so it is not used. The exception holds only
-while **all** are true:
+**Parameter-dependent exception.** No synthesizable parameterized package
+exists (`pkg::geom#(W)::t_tag` is rejected by Quartus Lite 25.1, error 10170,
+and unsupported by Verilator 5.052), so a whole typedef may stay module-local
+only while **all** are true:
 
 - real instances or tests set the parameters to more than one value, so a
   fixed-width package type would need one copy per geometry;
@@ -258,20 +221,11 @@ the tool version and exact warning applicability; a fatal-warning exit is not
 a warning-clean PASS. Behavioral memory or controller changes are separate
 work, never inferred from a filename or macro refactor.
 
-## Clock, reset, and timing
+## Reset and clock domains
 
-The default clock is 25 MHz (40 ns). Prefer simplicity and easy closure over
-speculative pipelining or frequency work. Another clock domain needs an
-explicit interface need, an owning spec and documented CDC behavior. Each
-module documents reset polarity, synchronous or asynchronous assertion,
-release and reset values. Prefer clock enables to fabric-generated clocks; no
-signal crosses a domain without a specified synchronizer or protocol.
-
-## Compatibility and verification
-
-Verilator is the only RTL simulator. RTL lints and compiles without warnings
-under the configured policy, and its focused Python test passes. No
-Questa-only constructs, Quartus-generated simulation models or pragmas that
-change simulated behavior. FPGA-bound RTL must synthesize in Quartus, which
-does not replace behavioral verification. Method: [Python DV](bkm_dv.md);
-FPGA boundaries: [FPGA BKM](bkm_fpga.md).
+Each module documents reset polarity, synchronous or asynchronous assertion,
+release and reset values. Prefer clock enables to fabric-generated clocks; a
+second clock domain needs an owning spec, and no signal crosses domains
+without a specified synchronizer or protocol. The 25 MHz default, the
+Verilator-only rule and the Quartus boundary are in AGENTS.md and the
+[FPGA BKM](bkm_fpga.md); the method is [Python DV](bkm_dv.md).

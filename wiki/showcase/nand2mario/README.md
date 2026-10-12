@@ -19,33 +19,17 @@ Start released, play, Right pressed. GIFs show them at 1000 ms each
 
 ## Architecture and tests
 
-**Repository data, not board evidence.** Rendered by the
-[showcase tool](../../tools/showcase/SPEC.md) from simulation, tooling and
-synthesis records; `python3 -B tools/showcase/showcase.py check` fails when a
-panel no longer matches its inputs.
+[Panels explained](../README.md#architecture-and-tests-panels): repository data, not board evidence.
 
 ![n2m_system elaborated hierarchy](system-hierarchy.svg)
-
-The `system` profile of
-[nand2mario-rtl-diagram.json](../../src/nand2mario/rtl-diagram/nand2mario-rtl-diagram.json)
-(fresh per `rtl_diagram.py check`): elaborated instances, lanes by RTL
-directory, no connections.
-
 ![Regression replay](build-and-tests.svg)
-
-Replays [regress-level0-summary.json](regress-level0-summary.json): one real
-`python3 tools/build/regress.py run --area mario --level level0 --jobs 2` at
-main `6749097` in the cloud agent container (56/56 PASS, 196.7 s wall),
-ordered by duration on a compressed timeline.
-
 ![nand2mario project stats](project-stats.svg)
 
-Code and tests at `6749097` by the
-[counting rules](../../tools/showcase/SPEC.md#counting-rules); hardware size
-from the same profile; FPGA fit from the DE10-Lite
-[fitted results](../../src/nand2mario/fpga/MAS.md#fitted-results) at source
-`2c669dc` ([#529](https://github.com/amichai-bd/nand2anything/pull/529)). No
-fit was run for the panel.
+| Panel | Data |
+| --- | --- |
+| Hierarchy | `system` profile of [nand2mario-rtl-diagram.json](../../src/nand2mario/rtl-diagram/nand2mario-rtl-diagram.json) (fresh per `rtl_diagram.py check`), lanes by RTL directory |
+| Regression | [regress-level0-summary.json](regress-level0-summary.json): `--area mario`, main `6749097`, cloud agent container, 56/56 PASS, 196.7 s wall |
+| Stats | commit `6749097`; fit from the DE10-Lite [fitted results](../../src/nand2mario/fpga/MAS.md#fitted-results) at source `2c669dc` ([#529](https://github.com/amichai-bd/nand2anything/pull/529)) |
 
 ## Games gallery (all pinned ROM-only homebrew)
 

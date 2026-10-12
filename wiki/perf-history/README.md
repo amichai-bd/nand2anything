@@ -2,12 +2,9 @@
 
 <!-- wiki-budget: this index also owns the record format, the commit rule and the retroactive procedure -->
 
-Every performance-relevant PR leaves one small machine-readable record here,
-tying its numbers to the exact PR and commits: short-tier simulation IPC, the
-FPGA fit (utilization, slack, Fmax), the board run (donut FPS and IPC, load
-and boot time) and a one-to-three-sentence summary of what may affect
-performance. The record is the single committed home of these numbers; PR
-text and local evidence link it.
+One machine-readable record per performance-relevant PR: simulation IPC, FPGA
+fit, board run and a short summary, bound to exact commits. It is the only
+committed home of these numbers.
 
 ```text
 wiki/perf-history/
@@ -17,14 +14,10 @@ wiki/perf-history/
     records/<YYYY-MM-DD>-pr<NNNN>.json
 ```
 
-Another project adds its own `<project>/` with its own schema; nothing at the
-top level changes.
-
 ## n2l record format
 
-One file per PR, `<YYYY-MM-DD>-pr<NNNN>.json` (UTC record date, zero-padded
-PR), so names sort chronologically. No shared index, so concurrent PRs never
-conflict; readers list `records/`. The authority is
+One file per PR, `<YYYY-MM-DD>-pr<NNNN>.json` (UTC date, zero-padded PR),
+sorting chronologically; no shared index, so PRs never conflict. Authority:
 [`n2l/schema/record.schema.json`](n2l/schema/record.schema.json):
 `schema_version` 3 for newly qualified tier runs; versions 1 and 2 stay valid
 under their original strict measured-source rule.
@@ -68,10 +61,9 @@ A record names its truthful **measured source** at a clean tree.
 | 1, 2 | Every later commit may change only `wiki/perf-history/`. A receipt added after the run cannot upgrade them to evidence reuse; their active acceptance is unchanged. |
 | 3 | Emitted only from a new run carrying the qualified receipt in the [performance HAS](../src/nand2linux/perf/HAS.md#qualified-evidence-reuse). Both sides of a matched comparison need qualified receipts and strict same-work identities; the base receipt binds its own measured source; the head measured source is an ancestor of the reviewed head. The validator rebuilds the mandatory source closure at both commits and requires it to match the receipt and each other. Changes outside the closure (documentation, host unit tests) need no new identical simulation; a changed dependency does, and no receipt-supplied file list can exclude one. |
 
-Review and local regression still cover the exact head. A changed closure,
-incomplete receipt or unknown version needs new evidence, never relabeling.
-Qualified and legacy summaries cannot form a matched comparison; new
-qualified pairs also bind auxiliary snapshot input bytes and seed.
+A changed closure, incomplete receipt or unknown version needs new evidence,
+never relabeling. Qualified and legacy summaries never pair; qualified pairs
+also bind snapshot input bytes and seed.
 
 1. With the code final, run Fast at the measured source, and at the base when
    the PR claims a performance change (for deltas). Standard is optional.
@@ -154,14 +146,9 @@ other:
   merge commit is on `origin/main`, its squash subject ends with `(#<N>)`, the
   measured head is available and an ancestor of the merge.
 
-Fit and board sections of #253, #266, #280, #297, #307, #311 and #328, and a
-tier-less record for #224 (no Fast tier then), were backfilled by #345 copying
-only numbers stated in those PRs' comments; the rest are null. The worked
-example is [`2026-10-06-pr0253.json`](n2l/records/2026-10-06-pr0253.json)
-(#240 / PR #253), measured with Fast at PR head 0a9d79b and reproducing the
-cited weighted IPC 0.2649. A PR whose tree cannot run the current Fast tier
-(before the #221 telemetry or the pinned image) is not backfilled; general
-backfill is future work.
+Backfilled sections copy only numbers stated in the PR's own comments (others
+null). Worked example: [`2026-10-06-pr0253.json`](n2l/records/2026-10-06-pr0253.json).
+A PR whose tree cannot run the current Fast tier is not backfilled.
 
 ## Reading the history
 
@@ -169,9 +156,7 @@ backfill is future work.
 prints one row per record in name order: PR, date, Fast base and head IPC,
 Standard head IPC, donut FPS and IPC, load and boot seconds, LE, M9K, Slow
 85C setup slack and Fmax; missing values print `-` (empty in CSV).
-`validate-records` checks every record: schema, file name against date and
-PR, tier and commit identities, one record per PR and per measured commit,
-and size. To plot, read `records/*.json` in name order:
-`tiers[].head.metrics.weighted.ipc` is the headline series and `tiers[].delta`
-each PR's own change. Records with different calibration snapshots or image
-compare only through their own deltas; the run identity says which.
+`validate-records` checks schema, file name, identities, one record per PR and
+per measured commit, and size. To plot, read `records/*.json` in name order:
+`tiers[].head.metrics.weighted.ipc` is the headline series; records with
+different snapshots or images compare only through their own `tiers[].delta`.

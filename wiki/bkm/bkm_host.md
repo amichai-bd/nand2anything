@@ -1,11 +1,8 @@
 # Host Setup Best Known Methodology
 
-<!-- wiki-budget: install procedures are verbatim, checksum-pinned command blocks; the prose is already minimal -->
+<!-- wiki-budget: install procedures are verbatim, checksum-pinned command blocks -->
 
 ## Scope
-
-This page owns the host toolchain inventory, its installation and
-[host routing](#host-routing).
 
 | Host kind | Distribution | Package manager | Role |
 | --- | --- | --- | --- |
@@ -14,34 +11,27 @@ This page owns the host toolchain inventory, its installation and
 | Claude Code cloud session | Ubuntu 24.04 container (claude.ai/code) | `apt` via a [SessionStart hook](#claude-code-cloud-session) | Disposable simulation and Quartus host. No board; no physical evidence possible. |
 | Restricted cloud workspace | Debian 13 (validated) | [User-space install](#restricted-debian-cloud-host-user-space-installation), no root | Simulation and Quartus host. No board. |
 
-`python3 tools/host/host_check.py check` prints `READY` when every required
-item passes and a distribution-specific fix for each gap. Pins live in
-[`cfg/host.json`](../../cfg/host.json); RISC-V and DTC pins in
+`python3 tools/host/host_check.py check` prints `READY` or a fix per gap
+([host readiness SPEC](../tools/host/SPEC.md)); pins live in
+[`cfg/host.json`](../../cfg/host.json) and, for RISC-V and DTC,
 [`src/nand2linux/cfg/platform.json`](../../src/nand2linux/cfg/platform.json).
-The [host readiness SPEC](../tools/host/SPEC.md) owns each check.
-
-Install nothing system-wide that this page does not list. Never commit
-credentials or machine-private details.
+Install nothing system-wide that is not listed here.
 
 ## Host routing
 
-This section is the single owner of host routing. Herdr
-(`herdr --machine <label> ...`) reaches the WSL2 desktop and the Omarchy
-laptop.
+Single owner of host routing. Herdr (`herdr --machine <label> ...`) reaches
+both hosts.
 
 | Work | Where |
 | --- | --- |
-| Compute: simulation, regression, Quartus synthesis, fit, timing | **Either host**, by capacity and scheduling room. WSL2 is faster for long jobs. Omarchy's heavy lock still applies to compute there. Let a progressing fit finish rather than restart it to move hosts. |
-| Physical board work: programming, UART, webcam | **Omarchy only**: the only host with the board. |
+| Compute: simulation, regression, Quartus | **Either host** by capacity (WSL2 is faster); Omarchy's heavy lock applies there; never restart a progressing fit to move it. |
+| Board work: programming, UART, webcam | **Omarchy only** |
 
-A SOF built off the board host travels with its SHA-256, exact source and
-staged-input manifest, Quartus version and timing/warning evidence. The
-board-host agent verifies the received bytes and target identity before
-separately authorized programming. Record the build host and source apart
-from physical observations; a build host never claims physical evidence. A
-nand2linux board session records its numbers in the PR's
-[performance-history record](../perf-history/README.md#fit-and-board-numbers),
-not in board-host files.
+An off-host SOF travels with its SHA-256, source and staged-input manifest,
+Quartus version and timing/warning evidence; the board host verifies bytes and
+target before separately authorized programming. A build host never claims
+physical evidence. nand2linux board numbers go in the PR's
+[performance-history record](../perf-history/README.md#fit-and-board-numbers).
 
 ## Canonical locations
 
@@ -57,10 +47,9 @@ workspace may use the [user-space prefix](#restricted-debian-cloud-host-user-spa
 | Python 3.12 venv (cloud session only) | `~/tools/n2a-py312` | Made by the [cloud hook](#claude-code-cloud-session), first on `PATH`; other hosts use system `python3`. |
 | Windows Quartus (WSL2 fallback only) | `/mnt/c/altera_lite/25.1std/quartus` via `quartus-shims` | Only when a native install is impossible; some flows differ (#178). |
 
-`~/.bashrc` holds exactly one copy of this block (a later second copy
-silently overrides the first). On Arch with packaged Verilator 5.052, drop
-the two Verilator entries. Agent sessions inherit it: open a new shell after
-a change.
+`~/.bashrc` holds exactly one copy of this block (a second silently
+overrides it); on Arch with packaged Verilator drop its two Verilator entries;
+open a new shell after a change.
 
 ```bash
 # >>> n2a host setup (tools/host/host_check.py) >>>
@@ -107,9 +96,8 @@ extraction) need nothing else.
 
 ### CI runners
 
-Two GitHub Actions self-hosted runners on the WSL2 desktop run the
-[`ci-gate` workflow](bkm_devops.md#continuous-integration), so two PRs do not
-queue. Both carry labels `self-hosted, Linux, X64, wsl, n2a-ci`; the workflow
+Two self-hosted runners on the WSL2 desktop run
+[`ci-gate`](bkm_devops.md#continuous-integration). Labels `self-hosted, Linux, X64, wsl, n2a-ci`; the workflow
 targets `runs-on: [self-hosted, n2a-ci]`.
 
 | Runner | Directory | Work folder | systemd user unit |
@@ -120,10 +108,10 @@ targets `runs-on: [self-hosted, n2a-ci]`.
 Each unit runs `%h/<directory>/run.sh` from its directory with
 `Restart=always`, `RestartSec=10`, `KillMode=process`, `KillSignal=SIGTERM`,
 `TimeoutStopSec=5min`, `Nice=10`, `CPUWeight=20`, `IOWeight=20`,
-`MemoryMax=3G`, `WantedBy=default.target`. User lingering is on
+`MemoryMax=3G`, `WantedBy=default.target`. Lingering is on
 (`loginctl show-user $USER -p Linger` prints `Linger=yes`), so units start at
-WSL boot without a login. The workflow runs `ci.py` under `nice -n 10` with at
-most two concurrent suites per job.
+WSL boot. The workflow runs `ci.py` under `nice -n 10`, at most two suites per
+job.
 
 **Install** runner 2.338.0 (repeat with `-2` names for the second; the token
 is fetched inline and never printed). The runner then self-updates; the pin
@@ -171,25 +159,19 @@ Check both from WSL without changing them:
   "Get-ScheduledTask Herdr-WSL-KeepAlive,WSL-AlwaysOn | Select TaskName,State"
 ```
 
-Expected recovery after `wsl --shutdown`: keep-alive restarts `wsl.exe`
-within 5 s, systemd boots, lingering starts the user manager and
-`default.target` starts both units. This chain is **unproven** because
-`wsl --shutdown` stops every WSL agent. Prove it in a window with no active
-agents: run `wsl --shutdown` from Windows, wait about a minute without opening
-a WSL terminal, then run
+Recovery after `wsl --shutdown` (keep-alive → systemd → lingering → both
+units) is **unproven**; test it with no active agents: `wsl --shutdown`, wait a
+minute, then
 `wsl -d Ubuntu-24.04 --exec systemctl --user is-active github-runner-n2a.service github-runner-n2a-2.service`
-and the runner listing; both must show `active` and `online`. Otherwise,
-opening a WSL terminal starts the distribution and units.
+and the runner listing must show `active` and `online`. Opening a WSL terminal
+otherwise starts them.
 
 ### Linux vendor inputs in worktrees
 
-`git lfs fetch` fills the clone's shared LFS store. Linux input verification
-and staging resolve pointers to that store and check each object's manifest
-size and SHA256, so worktrees keep small pointer files; they neither download
-nor rewrite inputs ([vendor contract](../tools/n2l-vendor/SPEC.md)). A tool
-that needs materialized files runs
-`git lfs checkout src/nand2linux/sw/third_party` after fetching (local, no
-network).
+After `git lfs fetch`, Linux input staging resolves worktree pointers to the
+shared LFS store, checking manifest size and SHA256 without downloading
+([vendor contract](../tools/n2l-vendor/SPEC.md)). For materialized files run
+`git lfs checkout src/nand2linux/sw/third_party` (local, no network).
 
 ### Verilator
 
@@ -240,15 +222,11 @@ sha256sum "$N2L_CLANG" "$N2L_LLD"
 "$N2L_LLD" --version
 ```
 
-- Stop on any failed download or checksum; never run unverified binaries.
-  Compare executable hashes with the
-  [VGA helper pins](../../src/nand2linux/sw/vga_text/README.md#pinned-local-toolchain-and-bounded-command).
-- Keep the name `ld.lld`: LLD picks its driver from `argv[0]`.
-- The headers and sanitizer runtimes serve the sanitized host-relay tests;
-  compilation still obeys the host budget.
-- Delete both downloads after verifying.
-- Source `env.sh` only in the nand2linux command's shell, never in the shared
-  profile, so other projects' compiler and library environment stay intact:
+Stop on any failed checksum; compare executable hashes with the
+[VGA helper pins](../../src/nand2linux/sw/vga_text/README.md#pinned-local-toolchain-and-bounded-command);
+keep the name `ld.lld` (LLD picks its driver from `argv[0]`); delete both
+downloads. The sanitizer runtimes serve the host-relay tests. Source `env.sh`
+only in the nand2linux command's shell, never the shared profile:
 
 ```bash
 setsid --wait timeout -k 30 1800 bash -c \
@@ -287,9 +265,9 @@ including WSL2, so project paths stay on the Linux filesystem.
    `host_check.py check` reports `quartus` PASS at
    `~/intelFPGA_lite/25.1/quartus/bin`.
 
-Without an `en_US.UTF-8` locale Quartus prints a harmless `setlocale`
-warning. Silence it with `sudo locale-gen en_US.UTF-8` (Ubuntu) or by enabling
-the line in `/etc/locale.gen` and running `sudo locale-gen` (Arch).
+A harmless `setlocale` warning means no `en_US.UTF-8`: `sudo locale-gen
+en_US.UTF-8` (Ubuntu) or enable it in `/etc/locale.gen` and `sudo locale-gen`
+(Arch).
 
 **WSL2 fallback:** a Windows-only Quartus runs through
 `python3 tools/host/host_check.py quartus-shims --dir $HOME/tools/quartus-wsl/bin`
@@ -302,40 +280,29 @@ on `PATH`. Known limitation: nand2doom DE10-Lite synthesis needs the
 registered in `.claude/settings.json`, provisions the inventory at session
 start and is a no-op outside a cloud session (`CLAUDE_CODE_REMOTE`).
 
-- Installs the core, synth and software items the host check verifies,
-  except clang/lld, at the canonical locations.
-- Reads versions and locations from `cfg/host.json` and the platform file it
-  names; only the Quartus installer build and its SHA-1s live in the hook. A
-  missing, malformed or incomplete config stops it before installing anything.
-- Adds a Python 3.12 venv at `~/tools/n2a-py312` with cocotb, PyYAML, pytest
-  and Pillow (the image's `python3` may be older than 3.12).
-- Exports `PATH`, `VERILATOR`, `QUARTUS_BIN`, `QUARTUS_ROOTDIR` and `LC_ALL`
-  through `CLAUDE_ENV_FILE`.
-- Skips each step whose tool is present: seconds on a cached container,
-  several minutes on a fresh one.
+It installs the checked core, synth and software items except clang/lld at
+the canonical locations, reading versions from `cfg/host.json` and the
+platform file (only the Quartus build and SHA-1s live in the hook; a bad
+config stops it before installing). It adds a Python 3.12 venv at
+`~/tools/n2a-py312` (cocotb, PyYAML, pytest, Pillow), exports `PATH`,
+`VERILATOR`, `QUARTUS_BIN`, `QUARTUS_ROOTDIR` and `LC_ALL` via
+`CLAUDE_ENV_FILE`, and skips present tools (seconds cached, minutes fresh).
 
-Altera's CDN refuses the container's address, so Quartus comes from the
-owner's private Google Drive folder holding the three installer files split
-into parts below 100 MB. Set its link as `N2A_QUARTUS_GDRIVE_FOLDER` in the
-cloud environment settings; never commit it (the files are licensed). The hook
-downloads with `gdown`, joins the parts, verifies the pinned SHA-1s, installs
-unattended and unzips the Cyclone IV device file, which the installer misses.
-Without the variable it skips Quartus and says so. `host_check.py check` then
-prints `READY`; `python-zstd` stays a warning (no Python 3.14 in the image).
+Altera's CDN refuses the container, so Quartus comes from the owner's
+private Google Drive folder (the three files in parts below 100 MB), linked by
+`N2A_QUARTUS_GDRIVE_FOLDER` in the environment settings and never committed.
+The hook fetches with `gdown`, joins, verifies the SHA-1s, installs and unzips
+the Cyclone IV file the installer misses; without the variable it skips
+Quartus. Result: `READY` with a `python-zstd` warning.
 
 ### Restricted Debian cloud host (user-space installation)
 
-Validated on Debian 13 without root. Prerequisites to inspect first: Python
->= 3.12, GCC/G++, make, Perl, zlib headers/libraries, `curl`, `dpkg-deb`,
-`git-lfs`, `patch`, `unzip` and `en_US.utf8`. The Ubuntu hook is not portable
-unchanged (its apt and locale steps need system write access). Never bypass a
-permission denial.
-
-An explicitly permitted writable prefix below `workdir/` replaces the home
-locations. Export actual paths; never change repository pins for the host.
-The commands match the current [host pins](../../cfg/host.json) and
-[platform pins](../../src/nand2linux/cfg/platform.json); reconcile with those
-owners after a version change.
+Validated on Debian 13 without root. Needs Python >= 3.12, GCC/G++, make,
+Perl, zlib, `curl`, `dpkg-deb`, `git-lfs`, `patch`, `unzip` and `en_US.utf8`
+(the Ubuntu hook needs system writes). Never bypass a permission denial. A
+permitted prefix below `workdir/` replaces home locations; never change pins
+for the host, and reconcile commands with the [host](../../cfg/host.json) and
+[platform](../../src/nand2linux/cfg/platform.json) pins after a version change.
 
 ```bash
 set -euo pipefail
@@ -393,10 +360,8 @@ for name, row in records.items():
 PY
 ```
 
-The validated host's Debian runtime libraries satisfied these packages. On
-another host, check versions and `ldd` of ELF binaries; fetch a missing
-dependency as an official verified package rather than replace host
-libraries. Never substitute newer RISC-V versions.
+On another host check `ldd` of the binaries; fetch missing dependencies as
+verified official packages, never newer RISC-V versions.
 
 #### Build-tool relocation and source builds
 
@@ -432,25 +397,19 @@ make -C "$N2A_TOOLS/build/dtc-src" NO_PYTHON=1 NO_YAML=1 \
   install PREFIX="$N2A_TOOLS/dtc-1.7.2"
 ```
 
-Limit make jobs to available memory (four were used). `CPATH` prevents the
-`FlexLexer.h` failure of an unrelocated install. DTC helpers such as `fdtget`
-need the installed `lib` on `LD_LIBRARY_PATH`; `dtc` itself does not.
+Size make jobs to memory. `CPATH` prevents the `FlexLexer.h` failure; DTC
+helpers such as `fdtget` need its `lib` on `LD_LIBRARY_PATH`.
 
 #### Quartus and environment
 
-- Follow the [Quartus procedure](#quartus) with its SHA-1 checks and the
-  [private download precautions](#claude-code-cloud-session).
-- Download into a fresh `workdir/` directory with the folder URL only in an
-  environment variable; disable shell tracing and keep the URL out of logs.
-- Join chunks in numeric order, verify the three assembled files against the
-  table, stop on a mismatch.
-- Obtain authorization for the vendor license before `--accept_eula 1`.
-- Use `--installdir $N2A_TOOLS/intelFPGA_lite/25.1`; keep MAX 10 beside the
-  installer and separately unzip the verified Cyclone archive into that prefix.
-- Verify both families, then delete the private downloads, chunks and
-  assembled installers. Never republish licensed files.
-- Inspect `locale -a` rather than make an unauthorized system locale edit
-  (the validated host already had `en_US.utf8`).
+Install Quartus per [the procedure](#quartus) with the
+[private download precautions](#claude-code-cloud-session): fresh `workdir/`
+download, URL only in an environment variable, no shell tracing; join chunks
+in order and verify the SHA-1s; get license authorization before
+`--accept_eula 1`; `--installdir $N2A_TOOLS/intelFPGA_lite/25.1`, unzipping the
+verified Cyclone archive into it; verify both families, then delete all
+private downloads and never republish them. Check `locale -a` instead of
+editing system locales.
 
 Save this in a local `workdir/` environment file with the real absolute
 `N2A_TOOLS` and source it in every task shell:
@@ -467,21 +426,16 @@ export PATH="$N2A_TOOLS/n2a-py312/bin:$N2A_TOOLS/verilator-5.052/bin:$N2A_TOOLS/
 export LD_LIBRARY_PATH="$N2A_TOOLS/dtc-1.7.2/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 ```
 
-Recheck paths and versions after an environment replacement. Cloud
-persistence, resources and quotas are not promised.
+Recheck paths after an environment replacement; persistence is not promised.
 
 #### Genuine checkout and acceptance
 
-A connector source export alone cannot satisfy run recording. Prefer an
-authenticated clone. With only authenticated Git object reads, an exact
-shallow reconstruction must preserve every blob, mode, original tree and
-signed commit byte sequence, verify all object hashes against GitHub, mark
-the original commit shallow and pass `git fsck --full`, `git rev-parse HEAD`
-and `git status --porcelain`. Never forge Git output, present a synthetic
-import commit as upstream or bypass recording; get a supported checkout if
-metadata cannot be verified.
-
-Run the original commands unchanged, with output below `workdir/`:
+Recording needs a genuine checkout, not a connector export. A shallow
+reconstruction from authenticated object reads must preserve every blob, mode,
+tree and signed commit byte, verify all hashes against GitHub and pass
+`git fsck --full`, `git rev-parse HEAD` and `git status --porcelain`; never
+forge Git output or a synthetic upstream commit. Acceptance commands, run
+unchanged with output below `workdir/`:
 
 ```bash
 python3 tools/host/host_check.py check
@@ -491,20 +445,17 @@ python3 tools/build/regress.py run --area tetris --level level1
 python3 src/nand2doom/tools/quartus.py --board de2_115
 ```
 
-Only the `python-zstd` warning is expected with `READY`. A zero compile exit
-is not enough: the Quartus launcher also audits resources, timing and
-reviewed warnings before its full hardware gate passes.
+Expect `READY` with only the `python-zstd` warning; the Quartus gate passes
+only after its resource, timing and warning audit, not on compile exit 0.
 
 ### RISC-V toolchain on Arch
 
-nand2linux requires each tool's first `--version` line to name exactly GCC
-13.2.0 or binutils 2.42. `n2d_cache_study.py`, `n2d_doom.py` (nm beside
-objcopy) and two nand2linux DV tests call the `riscv64-unknown-elf-*` names
-directly. Arch's `riscv64-elf-*` packages are newer with another prefix;
-xPack `riscv-none-elf` 13.2.0 ships binutils 2.41. Use the WSL2 desktop's
-Ubuntu 24.04 packages (`gcc-riscv64-unknown-elf` 13.2.0-11ubuntu1+12,
-`binutils-riscv64-unknown-elf` 2.42-1ubuntu1+6) in distrobox, which shares
-`$HOME` so repository paths work unchanged:
+nand2linux requires exactly GCC 13.2.0 / binutils 2.42 in each first
+`--version` line, and `n2d_cache_study.py`, `n2d_doom.py` and two nand2linux
+DV tests call `riscv64-unknown-elf-*` directly. Arch's `riscv64-elf-*` is newer
+with another prefix; xPack 13.2.0 ships binutils 2.41. Run Ubuntu 24.04's
+`gcc-riscv64-unknown-elf` 13.2.0-11ubuntu1+12 and
+`binutils-riscv64-unknown-elf` 2.42-1ubuntu1+6 in distrobox (shares `$HOME`):
 
 ```bash
 sudo pacman -S --needed distrobox podman
@@ -534,46 +485,18 @@ Pass `--dtc $HOME/tools/dtc-1.7.2/bin/dtc` (Ubuntu) or `--dtc /usr/bin/dtc`
 
 ### Board access
 
-- **Native Linux:** `jtagconfig`/`quartus_pgm` need a udev rule granting the
-  user the Altera USB device (vendor `09fb`). The FTDI UART needs the serial
-  group (`uucp` on Arch, `dialout` on Ubuntu). Log out and in after a group
-  change; agent sessions keep old groups until restarted.
-- **WSL2:** pass the USB-Blaster through with usbipd-win (`usbipd list`,
-  `usbipd bind --busid <id>`, `usbipd attach --wsl --busid <id>`); the udev
-  rule then applies. **Unvalidated**: until a board session proves it, WSL2
-  board tools keep the native Windows Python and Quartus paths their SPECs
-  define.
+- **Native Linux:** a udev rule grants the Altera USB device (vendor `09fb`)
+  for `jtagconfig`/`quartus_pgm`; the FTDI UART needs group `uucp` (Arch) or
+  `dialout` (Ubuntu). Re-login (and restart agents) after a group change.
+- **WSL2 (unvalidated):** usbipd-win (`usbipd list`, `usbipd bind --busid <id>`,
+  `usbipd attach --wsl --busid <id>`), then the udev rule applies; until
+  proven, WSL2 board tools keep the Windows Python and Quartus paths of their
+  SPECs.
 
 ## Validation record
 
 | Host, date | Result |
 | --- | --- |
-| WSL2 desktop (Ubuntu 24.04), 2026-10-05 | Native Quartus 25.1std; Verilator 5.052 and DTC 1.7.2 source builds; cocotb, Pillow, PyYAML, pytest; Ubuntu RISC-V GCC 13.2.0 / binutils 2.42. Host check `READY`; `python3 src/nand2doom/tools/quartus.py` (DE10-Lite) passed its full hardware gate natively. |
-| Omarchy laptop | Arch commands are the documented package names. Recorded regression profiles show Python 3.14.8, Verilator 5.052, cocotb 2.1.0. Run `host_check.py check` after any change and record it here. |
-
-Restricted Debian 13 cloud workspace, 2026-10-10, unchanged main
-`d323791df0cfcad08bb7938bc4de494defd8ca45`:
-
-| Command / measurement | Result | Reference comparison |
-| --- | --- | --- |
-| `python3 tools/host/host_check.py check` | `READY`; only `python-zstd` WARN | Expected |
-| `quartus_sh --tcl_eval get_family_list` | Cyclone IV E, Cyclone IV GX, MAX 10 | Both required families present |
-| `python3 tools/build/build.py test n2l_atomic_boundary` | PASS, 21 cases, seed 85; 8 s wall | Matches 21-case contract |
-| `python3 tools/build/regress.py run --area tetris --level level1` | 11/11 PASS; 35.81 s group / 39 s wrapper wall; 4 jobs | Prior approximately 90 s on 4 vCPU |
-| `python3 src/nand2doom/tools/quartus.py --board de2_115` | Full hardware gate passed; 368 s including audit | Prior approximately 390 s on 8 vCPU / 510 s on 4 vCPU |
-| Fitted LEs | 27,765 / 114,480 (24%) | 27,765 (24%) |
-| Worst setup, Slow 1200 mV 85 C, `sdram_clock` | 6.717 ns | 6.717 ns |
-| Hold, Slow 1200 mV 85 C | 0.376 ns | 0.376 ns |
-| Minimum slack across all audited corners | 0.149 ns (Fast 1200 mV 0 C hold) | 0.149 ns |
-
-Timing comparisons use identical source, pins and QSF/SDC; elapsed times are
-observations, not normalized benchmarks (Quartus kept the two-processor QSF
-setting). Compilation: zero errors, 96 warnings, all accepted by the
-unchanged audit. Evidence lived under `workdir/quartus/n2d_de2_115/`
-(`evidence.json`, `compile.log`, `audit.log`,
-`output_files/n2d_de2_115.sta.rpt`), `workdir/regression/<run-id>/summary.json`
-and `workdir/cocotb/n2l_atomic_boundary/`. No physical board claim. A
-freestanding RV32IMA/Zicsr ILP32 compile/link smoke passed with GCC 13.2.0
-and binutils 2.42 (`readelf`, `nm`, `objdump`, `objcopy`); DTC 1.7.2 passed a
-byte-identical DTS/DTB round trip. The private Quartus downloads were removed
-after version and family validation.
+| WSL2 desktop (Ubuntu 24.04), 2026-10-05 | `READY`; native Quartus, Verilator and DTC source builds, Ubuntu RISC-V toolchain; nand2doom DE10-Lite Quartus gate passed |
+| Restricted Debian 13 workspace, 2026-10-10, main `d323791` | `READY` (only `python-zstd` WARN); [user-space procedure](#restricted-debian-cloud-host-user-space-installation) and its acceptance commands passed, with fit and timing identical to the reference; RV32IMA compile/link smoke and DTC round trip passed |
+| Omarchy laptop | Arch package names documented; Python 3.14.8, Verilator 5.052, cocotb 2.1.0 seen in regression profiles. Run `host_check.py check` after any change and record it here. |

@@ -59,10 +59,7 @@ seeds, results and coverage limits in the PR.
 
 ## Python/cocotb boundary
 
-Project tests, models, fixtures and simulation-only HDL tops live in
-`src/<project>/dv/<block>/`; board tests in `dv/fpga/`; host helpers and their
-unit tests in project `tools/`. Common block DV keeps its block-local layout
-([root layout](../project/root-layout.md)).
+DV file placement is in the [root layout](../project/root-layout.md).
 
 - Focused RTL DV uses pinned `cocotb==2.1.0` and the native
   `cocotb_tools.runner` Verilator backend via the

@@ -31,14 +31,11 @@ font RAM stays empty until the Linux VGA console driver loads VGA8x16 about
   `ls`, `ls /`, `uname -a`, `cat /proc/cpuinfo`, `free`, `top` for about 8 s,
   `q`. Keys are held 30 ms with seeded 120 to 220 ms gaps (seed 533); each
   command starts 0.8 s after its prompt.
-- The 80x30 text memory was read at most every 30 ms: 1281 readouts, none
-  lost, 0 resync bytes.
-- The GIF starts just after `clear`, which removed the recorder's checked
-  setup commands, and plays at real intervals with the final screen held 3 s.
-- Each readout reads the 2400 cells in address order over about 14 ms while
-  Linux writes: not an atomic raster capture, refresh rate or photograph; a
-  readout during an update can mix old and new rows. Font RAM and color
-  registers were checked as for the boot and donut below.
+- 1281 readouts by the [method below](#live-vga-text-readouts-on-the-de2-115),
+  none lost, 0 resync bytes; a readout during an update can mix old and new
+  rows.
+- The GIF starts just after `clear` (which removed the recorder's checked
+  setup commands), at real intervals, final screen held 3 s.
 
 The board ran main `58334368` SOF `48692487…f7bd7498` with the same Linux
 6.12.109 images as below, captured 2026-10-11 (UTC times in the
@@ -77,16 +74,17 @@ the shell: about 2.6 frames per second on the 25 MHz CPU per its own HUD (wall
 about 382 ms per frame). 501 frames from 2236 readouts over 60 s at real
 intervals; some catch the demo mid-redraw, the actual memory state then.
 
-**How they were made.** The
+**Readout method (boot, donut and shell).** The
 [readout recorder](../../tools/n2l-capture/SPEC.md#live-readout-recording)
-read the 2400 character cells with the bridge's FRAME readout over the 2 Mbaud
-console UART while Linux ran, at most one readout per 30 ms (0 lost, 0 resync
-bytes). The bridge cannot read font RAM or the color register, so frames use
-the kernel VGA8x16 font and color `0x70` the driver loads; after boot, the
-board's font RAM (all 4096 bytes, hashed on the guest in four quarters) and
-CTRL/COLOR registers were read back and match. Each readout takes about 14 ms
-in address order: not an atomic raster capture, refresh rate or photograph.
-The palette is the exact digital IRGB mapping.
+reads the 80x30 (2400-cell) text memory with the bridge's FRAME readout over
+the 2 Mbaud console UART while Linux runs, at most one readout per 30 ms, each
+taking about 14 ms in address order: not an atomic raster capture, refresh
+rate or photograph. Boot and donut: 0 lost readouts, 0 resync bytes. The
+bridge cannot read font RAM or the color register, so frames use the kernel
+VGA8x16 font and color `0x70` the driver loads; after boot the board's font
+RAM (all 4096 bytes, hashed on the guest in four quarters) and CTRL/COLOR
+registers were read back and match. The palette is the exact digital IRGB
+mapping.
 
 **The readout does not disturb the boot.** Three recorded and two unrecorded
 boots reach the prompt 4.008 to 4.023 s after CPU release. printk times
@@ -102,11 +100,10 @@ recorded.
 | ![Webcam photograph of the DE2-115 VGA monitor at the end of the boot](de2-115-webcam-boot.jpg) | Boot readout 270: the kernel log ending in `# [ 5.846314] random: crng init done` and the block cursor. The 160 readouts around it are identical. |
 | ![Webcam photograph of the DE2-115 VGA monitor after the donut finished](de2-115-webcam-donut.jpg) | Donut readout 1992: the last torus frame, `avg ms: wall 382.5 render 304.4 output 35.8`, and the prompt. The 160 readouts around it are identical. |
 
-The photographs are dim and oblique and show the same line layout, wraps, HUD
-and prompt as the readouts. The [manifest](de2-115-vga-manifest.json) records
-source revision, SOF, Linux image and donut hashes, capture UTC times, readout
-counts, the font and color check, the timing comparison and media hashes;
-see also the [Linux font source and GPL notice](LINUX-FONT-NOTICE.md).
+The dim, oblique photographs match the readouts' layout, wraps, HUD and
+prompt. The [manifest](de2-115-vga-manifest.json) records revisions, hashes,
+UTC times, readout counts, the font check and the timing comparison;
+[font notice](LINUX-FONT-NOTICE.md).
 Reproduce on a freshly programmed DE2-115 waiting in its loader:
 
 ```bash
@@ -140,14 +137,10 @@ Sequential memory-derived digital reconstruction; not an atomic raster or photog
 | Media | both 640x480, together 17,756 bytes; GIF has exactly two 1000 ms editorial samples, looping, not measured FPS; digital IRGB mapped exactly to RGB8, no smoothing or monitor calibration |
 | Review | every decoded PNG/GIF pixel compared independently with the raw samples |
 
-[Sanitized capture provenance](linux-vga-text-provenance.json) records
-source, loaded-artifact, raw-capture, timing, font, RGB and media hashes; the
-[Linux font notice](LINUX-FONT-NOTICE.md) applies. The
+[Provenance](linux-vga-text-provenance.json) holds all hashes; the
 [capture contract](../../tools/n2l-capture/SPEC.md) keeps the quiet-writer,
-sequential/ABA/tearing and cross-clock limits. Decoding proves neither atomic
-raster sampling, refresh behavior, host throughput nor input acceptance.
-Failed attempts and wrapper results stay failures; separate artifact and
-receipt reviews qualify these captures.
+sequential/ABA/tearing and cross-clock limits. Failed attempts stay failures;
+separate artifact and receipt reviews qualify these captures.
 
 ### Webcam and UART evidence
 
@@ -180,9 +173,8 @@ and commands, not a VGA recording, framebuffer image or real-time rate.
   3500, 4000 ms. The load002 operation alone took 728.853 s.
 - Raw NUL shows as `<NUL>`; echo wrapping and BusyBox color controls are
   represented; omitted kernel-log ranges and added wrapping are labelled.
-- Fixed 12-color palette, no dithering, DejaVu Sans Mono 12 px, Pillow 10.2.0.
-  Review verified every decoded frame against its source PNG and reproduced
-  the exact GIF bytes; promotion copied the reviewed GIF.
+- Fixed 12-color palette, no dithering, DejaVu Sans Mono 12 px, Pillow
+  10.2.0; review verified every frame and reproduced the exact GIF bytes.
 
 ### Demonstrated commands and preserved failures
 
@@ -233,45 +225,23 @@ paths. Native execution used 46 tracked inputs plus the generated ROM.
 
 ### Scope and notices
 
-Text001 returned status 1 with no data; text002 timed out at 60 s with target
-state unknown. Neither is a valid grid; the captures above supply text
-values. The [platform DV plan](../../src/nand2linux/platform/DV.md) owns
-evidence mapping and the [capture tool](../../tools/n2l-capture/SPEC.md)
-reusable readout. The replay uses the
-[DejaVu/Bitstream Vera notices](DEJAVU-NOTICE.txt) with exact pins in
-provenance; no font binary or donor source is bundled. The
-[Linux source provenance](../../../src/nand2linux/cfg/provenance.json) owns
-donor code; the [media policy](../../bkm/bkm_devops.md#output-and-evidence)
-names every asset here.
+Text001 returned status 1 with no data and text002 timed out at 60 s (target
+state unknown): no valid grid. The [platform DV plan](../../src/nand2linux/platform/DV.md)
+owns evidence mapping. The replay uses the
+[DejaVu/Bitstream Vera notices](DEJAVU-NOTICE.txt) (pins in provenance; no
+font binary bundled); donor code is in the
+[Linux source provenance](../../../src/nand2linux/cfg/provenance.json).
 
 ## Architecture and tests
 
-**Repository data, not board evidence.** Rendered by the
-[showcase tool](../../tools/showcase/SPEC.md) from simulation, tooling and
-synthesis records; `python3 -B tools/showcase/showcase.py check` fails when a
-panel no longer matches its inputs.
+[Panels explained](../README.md#architecture-and-tests-panels): repository data, not board evidence.
 
 ![n2l_de2_115 elaborated hierarchy](system-hierarchy.svg)
-
-The `de2-115-synthesis` profile of
-[nand2linux-rtl-diagram.json](../../src/nand2linux/rtl-diagram/nand2linux-rtl-diagram.json):
-elaborated instances, lanes by RTL source, no connections. The board top's
-`u_n2l_soc` is expanded into its blocks; board-level clock, reset, JTAG and
-UART PHY instances form the last lane.
-
 ![Regression replay](build-and-tests.svg)
-
-Replays [regress-level0-summary.json](regress-level0-summary.json): one real
-`python3 tools/build/regress.py run --area linux --level level0 --jobs 2` at
-main `6749097` in the cloud agent container (41/41 PASS, 12.9 s wall),
-ordered by duration on a compressed timeline.
-
 ![nand2linux project stats](project-stats.svg)
 
-Code and tests at `6749097` by the
-[counting rules](../../tools/showcase/SPEC.md#counting-rules); hardware size
-from the same profile; FPGA fit from the DE2-115 Quartus section of
-[2026-10-11-pr0544.json](../../perf-history/n2l/records/2026-10-11-pr0544.json)
-(fitted commit `40db2d6`), device totals from the fitter-report utilization
-in the n2l [performance history](../../src/nand2linux/perf-history.json). No
-fit was run for the panel.
+| Panel | Data |
+| --- | --- |
+| Hierarchy | `de2-115-synthesis` profile of [nand2linux-rtl-diagram.json](../../src/nand2linux/rtl-diagram/nand2linux-rtl-diagram.json); `u_n2l_soc` is expanded into its blocks and board-level clock, reset, JTAG and UART PHY instances form the last lane |
+| Regression | [regress-level0-summary.json](regress-level0-summary.json): `--area linux`, main `6749097`, cloud agent container, 41/41 PASS, 12.9 s wall |
+| Stats | commit `6749097`; fit from the DE2-115 Quartus section of [2026-10-11-pr0544.json](../../perf-history/n2l/records/2026-10-11-pr0544.json) (fitted commit `40db2d6`), device totals from the fitter-report utilization in the n2l [performance history](../../src/nand2linux/perf-history.json) |

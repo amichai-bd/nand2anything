@@ -2,12 +2,9 @@
 
 ## Scope
 
-This page owns build-tool shape, configuration boundaries, generated output
-and delivery principles. The issue-to-merge procedure is the
-[agent-flow skill](../../.agents/skills/agent-flow/SKILL.md): issue, isolated
-branch and worktree, implement/test loop, draft PR, independent
-`REVIEW-VERDICT`, squash merge and verified cleanup. A failed test or review
-returns to implementation and reruns at the new commit.
+This page owns build-tool shape, configuration boundaries, regression
+evidence, CI and generated output. The delivery procedure is the
+[agent-flow skill](../../.agents/skills/agent-flow/SKILL.md).
 
 ## Tools and configuration
 
@@ -20,40 +17,25 @@ src/<project>/cfg/           declarative project, target, and regression facts
 workdir/                      disposable generated output
 ```
 
-- The SPEC is mandatory in the issue that creates a tool; the
-  [wiki BKM](bkm_wiki.md#page-set) owns its page set. `tools/README.md`
-  indexes entry points without repeating SPECs.
-- Tools are small Python programs with a small composable command surface:
-  explicit inputs, configuration validated before expensive work, useful
-  plans, propagated failures, deterministic paths and exit codes.
-- Project names, source lists, top modules, clocks and regression membership
-  live in shared or project `cfg/`, not Python conditionals. The shared
-  builder consumes explicit registry paths and duplicates no project facts.
+- The issue that creates a tool writes its SPEC; `tools/README.md` only
+  indexes entry points.
+- Tools take explicit inputs, validate configuration before expensive work,
+  print plans, propagate failures and use deterministic paths and exit codes.
+- Project names, sources, tops, clocks and regression membership live in
+  `cfg/`, not Python conditionals; the builder consumes explicit registry
+  paths.
 - No wrapper layer until two real consumers share a need.
 
-## Simulation and synthesis actions
-
-Verilator is the sole simulator; Python is the default orchestration and DV
-language. Prefer one focused compile/test command per block and a bounded
-end-to-end smoke per project. Caching may not weaken dependency correctness
-or reproducibility. Quartus synthesis, timing, assembly and programming are
-separate actions that never invoke or require Questa. Default timing is
-25 MHz ([FPGA BKM](bkm_fpga.md)).
-
-## Host setup
-
-The [host setup BKM](bkm_host.md) owns toolchains and installs. A host is
-ready when `python3 tools/host/host_check.py check` prints `READY`; run it on
-a new host and whenever a flow fails before reaching the design.
+Prefer one focused compile/test command per block and a bounded end-to-end
+smoke per project; caching may not weaken dependency correctness. Quartus
+actions stay separate ([FPGA BKM](bkm_fpga.md)). Run
+`python3 tools/host/host_check.py check` ([host BKM](bkm_host.md)) on a new
+host and whenever a flow fails before reaching the design.
 
 ## Regression evidence
 
-The merge gate is the independent verdict, a green
-[`ci-gate`](#continuous-integration) on the exact head, and local regression
-evidence the author ran and recorded at the reviewed head. `ci-gate` runs
-only fast Python suites and static checks and never replaces that evidence.
-The reviewer audits code, test selection and evidence without rerunning
-tests; missing evidence is a finding for the author.
+Local regression evidence is the author's, recorded at the reviewed head;
+the reviewer audits it without rerunning, and missing evidence is a finding.
 
 `python3 tools/build/regress.py` is the entry point; the
 [build SPEC](../tools/build/SPEC.md#execution-and-bounded-calibration) and
@@ -86,14 +68,11 @@ need not be fully green to merge.
 
 ## Continuous integration
 
-The `ci` workflow ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml))
-runs on every PR to `main`, every push to `main` and every manual dispatch, on
-the [self-hosted WSL runners](bkm_host.md#ci-runners). Its single job,
-`ci-gate`, is a required check on `main`, enforced for administrators because
-all agents share the owner's identity. It always runs and reports, and passes
-when every selected item passes (including when only the always-on whitespace
-check is selected), so it is never left pending. Superseded PR runs are
-cancelled; each push to `main` keeps its run.
+AGENTS.md sets the triggers and the required, admin-enforced status of the
+[`ci.yml`](../../.github/workflows/ci.yml) job `ci-gate`
+([runners](bkm_host.md#ci-runners)). The job always reports and passes when
+every selected item passes, even if only the always-on whitespace check is
+selected. Superseded PR runs are cancelled; each push to `main` keeps its run.
 
 **What runs:** only deterministic, offline, seconds-fast work needing no
 Verilator, cocotb, Quartus, board or network.
@@ -107,18 +86,11 @@ Verilator, cocotb, Quartus, board or network.
   check (tracked `cfg` JSON parses, `regress.py` loads `cfg/regression.json`,
   `build.py list` loads the target registries).
 
-[`cfg/ci.json`](../../cfg/ci.json) lists checks and each exclusion with its
-reason: needs a host compiler, Verilator, Textual, LFS objects or other local
-tool; fails on `main` regardless; flaky; or slower than 20 s. A full-tree
-whitespace check is excluded while `main` carries blank-line-at-EOF debt.
-Markdown links are checked not here but by the `pages` workflow
-([`.github/workflows/pages.yml`](../../.github/workflows/pages.yml)), which
-builds the [wiki site](../tools/wiki-site/SPEC.md#pages-workflow) with strict
-link, anchor and nav checks on PRs touching the wiki, `README.md`, `docs/` or
-the site tool, and deploys from `main`; it is not required. The
-[CI SPEC](../tools/ci/SPEC.md) owns counts and timings: a full run of 285
-suites and 9 checks takes about 2.5 minutes at `--jobs 2` under `nice` on a
-light host, about 5 minutes beside parallel simulations.
+[`cfg/ci.json`](../../cfg/ci.json) lists each exclusion with its reason:
+needs a local tool (host compiler, Verilator, Textual, LFS objects), fails on
+`main` regardless, flaky, or slower than 20 s. The [CI SPEC](../tools/ci/SPEC.md)
+owns counts and timings. Markdown links are checked by the non-required
+`pages` workflow's strict [site build](../tools/wiki-site/SPEC.md#pages-workflow).
 
 **Selection.** [`tools/ci/ci.py`](../../tools/ci/ci.py) diffs the PR merge
 commit against its base parent:
@@ -135,39 +107,31 @@ commit against its base parent:
 | `cfg/regression.json` | the registry check and shared-tool (`infra`) suites |
 | Any unmatched path (for example `cfg/targets.json`, `bin/`, `docs/`) | everything |
 
-Any suite whose import closure literally names a changed path is also
-selected, documentation included (some tests assert on skills and spec
-tables). The ordered rules in `cfg/ci.json` are the declared part of this
-map; the first match wins. The log and job summary give one reason per
-selected item: rule, import chain, path reference or safe default.
+Any suite whose import closure literally names a changed path (documentation
+included) is also selected. Rules in `cfg/ci.json` are ordered, first match
+wins; the log gives one reason per selected item.
 
-**Rerun and reproduce.** Rerun from the PR Checks tab or
-`gh run rerun <run-id> --repo amichai-bd/nand2anything`; full run:
-`gh workflow run ci --repo amichai-bd/nand2anything --ref <branch>`. Locally:
-`python3 tools/ci/ci.py select --diff <base> <head>` (selection only) or
-`python3 tools/ci/ci.py run --diff <base> <head> [--all]`.
-
-**Add a suite or check.** A new `test_*.py` under `src/` or `tools/` joins
-automatically once `regress.py` discovers it; CI keeps no test list. Add a
-slow, flaky or tool-dependent module to `excluded` in `cfg/ci.json` with its
-reason. A new static check, exclusion or path rule goes in `cfg/ci.json` with
-its reason and a selector test in `tools/ci/tests/test_ci.py`.
+**Rerun:** `gh run rerun <run-id> --repo amichai-bd/nand2anything`; full run
+`gh workflow run ci --repo amichai-bd/nand2anything --ref <branch>`; locally
+`python3 tools/ci/ci.py select|run --diff <base> <head> [--all]`.
+**Extend:** new `test_*.py` suites join automatically; a new check, exclusion
+or path rule goes in `cfg/ci.json` with its reason and a selector test in
+`tools/ci/tests/test_ci.py`.
 
 ## Output and evidence
 
-Generated content goes below the active worktree's `workdir/`, at a path
-naming project, target and action. It is disposable and never committed,
-except the exact publication allowances below. Render under `workdir/` first
-and promote only reviewed files. Any other real capture or generated asset
-needs a change to this policy; no allowance grants device access or wider
-publication authority.
+Generated content goes below the worktree's `workdir/` at a path naming
+project, target and action, and is never committed except the allowances
+below. Every published capture is rendered under `workdir/` first, reviewed,
+and carries sanitized provenance and its notices. Anything else needs a
+change to this table; no allowance grants device access or wider publication.
 
 | Allowance | Exact files | Limits and conditions | Owner page |
 | --- | --- | --- | --- |
 | Placeholders | `wiki/showcase/nand2{tetris,mario,doom,linux}-placeholder.{png,gif}` (8 files), derived from the four hand-authored SVGs | source, rendering, frame and size rules | [showcase recipe](../showcase/README.md#reproducing-placeholder-formats) |
-| Doom memory readback | `wiki/showcase/doom/frame-{005,009,013}.png`, `doom/sampled.gif`; `doom/2026-10-08/frame-{041,081,126}.png`, `doom/2026-10-08/sampled.gif` | two sets of three lossless physical-framebuffer stills plus sampled GIF, with sanitized provenance and the Freedoom notice; each set ≤ 256 KiB, both ≤ 384 KiB (currently 324,257 bytes). A finite exception for these eight files, not for further dated galleries | [Doom](../showcase/doom/README.md), [fresh set](../showcase/doom/2026-10-08/README.md) |
+| Doom memory readback | `wiki/showcase/doom/frame-{005,009,013}.png`, `doom/sampled.gif`; `doom/2026-10-08/frame-{041,081,126}.png`, `doom/2026-10-08/sampled.gif` | two sets of three lossless physical-framebuffer stills plus sampled GIF (Freedoom notice); each set ≤ 256 KiB, both ≤ 384 KiB (currently 324,257 bytes). A finite exception for these eight files, not for further dated galleries | [Doom](../showcase/doom/README.md), [fresh set](../showcase/doom/2026-10-08/README.md) |
 | Doom webcam | `wiki/showcase/doom/webcam-vga.png` with `webcam-provenance.json` | owner-authorized 640x360 single frame, unchanged, < 256 KiB | [Doom webcam](../showcase/doom/README.md#webcam-photograph) |
-| Linux DE10-Lite webcam and UART replay | `wiki/showcase/nand2linux/linux-vga-camera-004.png` (unchanged 640x360 still, 194,439 bytes), `nand2linux-uart-replay.gif` (640x360, 12 frames, 37,500 ms loop, 106,473 bytes) | sanitized provenance and DejaVu notice; no further captures, raw logs or local paths | [Linux](../showcase/nand2linux/README.md) |
+| Linux DE10-Lite webcam and UART replay | `wiki/showcase/nand2linux/linux-vga-camera-004.png` (unchanged 640x360 still, 194,439 bytes), `nand2linux-uart-replay.gif` (640x360, 12 frames, 37,500 ms loop, 106,473 bytes) | DejaVu notice | [Linux](../showcase/nand2linux/README.md) |
 | Linux text-memory reconstructions | `wiki/showcase/nand2linux/linux-vga-text.png`, `linux-vga-text-sampled.gif`, `linux-vga-text-provenance.json`, font source/license notices | [capture publication](../tools/n2l-capture/SPEC.md#publication) checks: final-image control, text and font reads, target exit, independent exact-pixel checks, two distinct frames, privacy and redistribution review. Sequential memory-derived digital reconstructions, not photographs or atomic raster captures | [Linux](../showcase/nand2linux/README.md) |
 | Linux DE2-115 readouts | `wiki/showcase/nand2linux/de2-115-{boot,donut,shell}.gif` (640x480 renderings of live FRAME readouts by the [readout recorder](../tools/n2l-capture/SPEC.md#live-readout-recording)), `de2-115-uart-boot.gif` (640x480 terminal rendering of a passive console UART capture, captioned UART not VGA); stills `de2-115-webcam-{boot,donut,shell}.jpg` (unchanged 1280x720 DV20 USB, each ≤ 256 KiB); `de2-115-vga-manifest.json` | four GIFs together ≤ 4 MiB; matching board font check, zero lost readouts in the published range, caption states any speed-up or editorial hold | [Linux](../showcase/nand2linux/README.md) |
 | Mario board | `wiki/showcase/nand2mario/board/{max-pirate,square-fall,unstoppable-knight,stackdrop,springtrail}.gif`, `webcam-square-fall.jpg` (unchanged 1280x720 DV20 USB), `provenance.json` | together ≤ 256 KiB (currently 91,437 bytes of media); each GIF is four raw 160x144 DE2-115 frame-store snapshots read over UART at editorial 1000 ms, matching its raw records exactly; labelled **BOARD** | [board page](../showcase/nand2mario/board/README.md) |
@@ -178,9 +142,8 @@ publication authority.
 | RTL diagrams | `wiki/src/<project>/rtl-diagram/<project>-rtl-diagram.{html,json}` for `nand2tetris`, `nand2mario`, `nand2doom`, `nand2linux` | reviewed, reproducible, source-hash-bound models and offline viewers naming source, profile and tool, distinguishing opaque vendor instances, unreachable definitions and failed elaborations; not lint, timing or physical proof | [diagram SPEC](../tools/rtl-diagram/SPEC.md) |
 | Third-party inputs | each project's `sw/third_party/` | owner-authorized public software with exact manifests and notices; large archives in Git LFS; permits the licensed Freedoom distribution, not commercial Doom assets or generated firmware/build databases. Verbatim upstream notices keep their whitespace and line endings and only those paths are exempt from Git whitespace checks | project manifests |
 
-Raw dumps, palettes, proprietary WADs, logs, transcripts, run directories,
-other camera images, compiler ASTs, machine paths and build databases always
-stay ignored.
+Raw dumps, WADs, logs, transcripts, run directories, other images, ASTs,
+machine paths and build databases stay ignored.
 
 Local state outside the repository:
 
@@ -194,16 +157,10 @@ Local state outside the repository:
   [dashboard HW storage contract](../tools/dashboard/SPEC.md#persistent-hw-outputs).
   Cleanup preserves them; temporary extraction copies stay disposable.
 
-Durable PR evidence records the exact command, version, seed where relevant,
-result and limitation, never logs or build databases. After verified
-integration, remove obsolete builds, logs and worktrees under
-[agent-flow cleanup](../../.agents/skills/agent-flow/SKILL.md#7-verify-and-clean-up-after-merge),
-keeping needed evidence in the PR or issue and preserving unfinished work and
-the run-history store.
-
-Credentials, private machine details, proprietary ROMs, commercial assets and
-unredistributable tool output never enter source, issues, PRs, prompts or
-terminal panes.
+PR evidence records command, version, seed, result and limitation, never
+logs. Cleanup follows
+[agent-flow](../../.agents/skills/agent-flow/SKILL.md#7-verify-and-clean-up-after-merge)
+and preserves unfinished work and the run-history store.
 
 ### Retained evidence budget
 

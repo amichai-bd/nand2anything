@@ -62,18 +62,8 @@ simulation samples.
 ### DE2-115 webcam photograph (tracked in #230)
 
 **Not captured.** [Issue #230](https://github.com/amichai-bd/nand2anything/issues/230)
-owns a webcam photograph of the current Tetris image on the DE2-115 and the
-deferred physical checks; nothing here stands in for it. Reserved slot:
-
-| Field | Reserved value |
-| --- | --- |
-| Path | `wiki/showcase/tetris/webcam-de2-115.jpg` (unmodified DV20 USB still) |
-| Provenance | `wiki/showcase/tetris/webcam-de2-115-provenance.json`: capture UTC time, source commit, programmed SOF SHA-256, photo SHA-256, size, board and observation |
-| Caption | Physical DE2-115 VGA output photographed by the DV20 USB webcam, with the source commit and what the image does and does not establish |
-
-Publishing it adds the file names to the
-[DevOps output policy](../../bkm/bkm_devops.md#output-and-evidence) in the same
-change.
+owns a photograph of the current image on the DE2-115, its reserved file
+names and the deferred physical checks; nothing here stands in for it.
 
 ### Historical webcam photograph
 
@@ -89,29 +79,14 @@ and is explicitly unknown.
 
 ## Architecture and tests
 
-**Repository data, not board evidence.** Rendered by the
-[showcase tool](../../tools/showcase/SPEC.md) from simulation, tooling and
-synthesis records; `python3 -B tools/showcase/showcase.py check` fails when a
-panel no longer matches its inputs.
+[Panels explained](../README.md#architecture-and-tests-panels): repository data, not board evidence.
 
 ![hack_computer elaborated hierarchy](system-hierarchy.svg)
-
-The `hack-computer` profile of
-[nand2tetris-rtl-diagram.json](../../src/nand2tetris/rtl-diagram/nand2tetris-rtl-diagram.json):
-elaborated instances, lanes by RTL source, no connections.
-
 ![Regression replay](build-and-tests.svg)
-
-Replays [regress-level0-summary.json](regress-level0-summary.json): one real
-`python3 tools/build/regress.py run --area tetris --level level0 --jobs 2` at
-main `6749097` in the cloud agent container (17/17 PASS, 37.5 s wall),
-ordered by duration on a compressed timeline.
-
 ![nand2tetris project stats](project-stats.svg)
 
-Code and tests at `6749097` by the
-[counting rules](../../tools/showcase/SPEC.md#counting-rules); hardware size
-from the same profile; FPGA fit from the DE2-115
-[synthesis results](../../src/nand2tetris/fpga/DE2-115.md#synthesis-results)
-recorded with [#227](https://github.com/amichai-bd/nand2anything/pull/227) on
-2026-10-06 (no source commit named there). No fit was run for the panel.
+| Panel | Data |
+| --- | --- |
+| Hierarchy | `hack-computer` profile of [nand2tetris-rtl-diagram.json](../../src/nand2tetris/rtl-diagram/nand2tetris-rtl-diagram.json) |
+| Regression | [regress-level0-summary.json](regress-level0-summary.json): `--area tetris`, main `6749097`, cloud agent container, 17/17 PASS, 37.5 s wall |
+| Stats | commit `6749097`; fit from the DE2-115 [synthesis results](../../src/nand2tetris/fpga/DE2-115.md#synthesis-results) recorded with [#227](https://github.com/amichai-bd/nand2anything/pull/227) on 2026-10-06 (no source commit named there) |
