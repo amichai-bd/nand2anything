@@ -11,7 +11,7 @@
 // SystemVerilog `string` parameter is an unsupported aggregate there). The
 // image producer owns completeness: $readmemh semantics are unchanged, so a
 // short image leaves the remaining words uninitialized in simulation.
-// The owning contract is wiki/src/common/memory/HAS.md.
+// The owning contract is wiki/src/common/memory/SHARED_CONTRACTS.md.
 //
 // This file and n2a_rom_intel.sv define the same module name. A build
 // selects exactly one of them: Verilator targets list this file; a Quartus

@@ -8,7 +8,7 @@
 // source list selects this file; Verilator product targets keep the portable
 // n2a_sync_ram.sv. Verilator lint of the wiring uses the DV-only port stub in
 // src/common/dv/memory/. Parameter rationale and the synthesis evidence
-// obligation are in wiki/src/common/memory/HAS.md.
+// obligation are in wiki/src/common/memory/SHARED_CONTRACTS.md.
 // The selection boundary needs one module name in two differently named
 // files, so the filename lint is waived for this file only.
 /* verilator lint_off DECLFILENAME */

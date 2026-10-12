@@ -15,7 +15,7 @@
 // There is one file for both backends: the inner n2a_sync_ram takes its
 // portable or Intel backend from the source list, exactly as every other
 // consumer does. The owning contract is
-// wiki/src/common/memory/HAS.md.
+// wiki/src/common/memory/SHARED_CONTRACTS.md.
 `include "src/common/rtl/macros.vh"
 
 module n2a_sync_ram_held #(

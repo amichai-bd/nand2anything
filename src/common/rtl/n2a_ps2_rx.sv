@@ -1,6 +1,6 @@
 `include "src/common/rtl/macros.vh"
 
-// Physical receive algorithm adapted from n2d_ps2_keyboard; see ps2/HAS.md.
+// Physical receive algorithm adapted from n2d_ps2_keyboard; see ps2/MAS.md.
 module n2a_ps2_rx #(
   parameter int unsigned CLOCK_HZ = 25000000,
   parameter int unsigned TIMEOUT_US = 200
