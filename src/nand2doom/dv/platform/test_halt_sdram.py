@@ -18,17 +18,20 @@ from src.nand2doom.tools.n2d_uart_debug_host import (
 BASE = 0x10000
 # D-cache geometry of the fixture, set by _geometry() at test start: dirty
 # lines that fill every way of every set, their byte span, and the
-# memory/HAS.md "Maintained Halt bound" for that many dirty lines.
+# memory/HAS.md "Maintained Halt bound" for that many dirty lines: a 24-clock
+# slot per line plus CPU drain 256, victim buffer drain 24 (serial: the walk
+# starts only after the buffer empties), I-cache walk 514 and coordination 16.
+HALT_FIXED = 256 + 24 + 514 + 16
 LINES = 1024
 SPAN = LINES * 16
-BUDGET = LINES * 24 + 786
+BUDGET = LINES * 24 + HALT_FIXED
 
 
 def _geometry(dut):
     global LINES, SPAN, BUDGET
     LINES = 512 * int(dut.DCACHE_WAYS.value)
     SPAN = LINES * 16
-    BUDGET = LINES * 24 + 786
+    BUDGET = LINES * 24 + HALT_FIXED
     cocotb.log.info("D-cache %d ways: %d lines, Halt budget %d clocks",
                     LINES // 512, LINES, BUDGET)
 
