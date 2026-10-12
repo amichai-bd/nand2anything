@@ -21,8 +21,8 @@ empty scaffolding.
 | `wiki/bkm/` | Repository-wide engineering methods. |
 | `wiki/project/` | Repository and cross-project architecture. |
 | `wiki/showcase/` | README PNG/GIF gallery documentation and the exact curated placeholder, Doom, Linux and Tetris assets with provenance/notices listed by the [DevOps policy](../bkm/bkm_devops.md#output-and-evidence), including the gated Linux digital text-memory reconstructions, the DE2-115 Linux boot and donut readout GIFs with their webcam stills and manifest, and Tetris emulator-simulation stills/GIF, and each product project's generated architecture, level0-replay and stats panels with their level0 summary. Other generated-media publication requires a DevOps policy change first. |
-| `wiki/src/<project>/<block>/` | RTL block HAS, MAS, and associated plans. |
-| `wiki/tools/<tool>/` | Mandatory PRD and SPEC for a tool. |
+| `wiki/src/<project>/<block>/` | RTL block `HAS.md` and `DV.md` ([page set](../bkm/bkm_wiki.md#page-set)). |
+| `wiki/tools/<tool>/` | Mandatory `SPEC.md` and optional `DV.md` for a tool. |
 | `wiki/decisions/` | Rationale for accepted cross-cutting decisions. |
 | `worktrees/` | Dedicated issue worktrees; only its guide is tracked. |
 | `workdir/` | Ignored, disposable output scoped to the active worktree. |

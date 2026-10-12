@@ -2,8 +2,9 @@
 
 The wiki owns current roadmaps, requirements, architecture, module
 specifications, DV plans, FPGA integration notes, and decisions. Documents
-describe the present contract and link to source and tests rather than repeat
-implementation details.
+describe the present contract concisely and link to source and tests rather
+than repeat implementation details. The [wiki BKM](bkm/bkm_wiki.md) owns the
+page set (block `HAS.md` + `DV.md`, tool `SPEC.md`) and word budgets.
 
 The wiki is also published as a browsable site with tabs, search and dark
 mode at <https://amichai-bd.github.io/nand2anything/>; the

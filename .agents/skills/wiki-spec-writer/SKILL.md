@@ -1,33 +1,68 @@
 ---
 name: wiki-spec-writer
-description: Create or update nand2anything roadmaps, requirements, architecture, common-component interfaces, module specifications, DV plans, and decisions as current source-of-truth documents.
+description: Create, update or condense nand2anything roadmaps, requirements, architecture, common-component interfaces, block and tool specifications, DV plans, and decisions as concise current source-of-truth documents.
 ---
 
 # Wiki specification writer
 
-Follow the canonical [wiki BKM](../../../wiki/bkm/bkm_wiki.md); this skill adds
-the repeatable specification-writing procedure and does not redefine document
-ownership.
+The [wiki BKM](../../../wiki/bkm/bkm_wiki.md) owns the page set, concision
+rules, word budgets and merge procedure. This skill adds the writing steps and
+templates.
 
-Keep block architecture owners at `wiki/src/<project>/<block>/` even though
-project implementation is category-first (Linux/Doom `rtl/{core,ls,other}/`,
-other projects' `rtl/<block>/`, and `dv/<block>/`).
-Use the root-layout contract for source, tools, and configuration links;
-do not move wiki pages merely to mirror implementation categories.
+## Procedure
 
-Use the [project architecture owner](../../../wiki/project/architecture.md)
-for destinations. Separate them from implemented checkpoints and exact
-simulation/native/physical evidence; preserve authorship and unresolved choices
-instead of filling gaps with an invented design or relabelled historical result.
+1. Find the single owning page. A block has `HAS.md` (design) and `DV.md`;
+   a tool has `SPEC.md` and an optional `DV.md`. Keep block owners at
+   `wiki/src/<project>/<block>/`, not mirrored to `rtl/{core,ls,other}/`.
+2. Write the contract: requirements, interface, timing, reset, failure
+   behavior, consumers and verification, exact enough for independent
+   implementation and test. Default clock is 25 MHz. Common specs separate
+   the shared contract from project-wrapper policy.
+3. Use the [project architecture owner](../../../wiki/project/architecture.md)
+   for destinations; keep targets apart from simulation, synthesis and
+   physical evidence, and record open choices as issues.
+4. Cut: one fact in one place, tables over prose, no preamble, no history.
+5. Check: links, paths and examples; `wiki_budget` and the strict site build
+   ([BKM](../../../wiki/bkm/bkm_wiki.md#condensing-or-merging-a-page)).
 
-Determine the single owning page. Describe current requirements, interfaces,
-timing, failure behavior, consumers, and verification obligations precisely
-enough for independent implementation and test. The default system clock is
-25 MHz. Common-component specs distinguish their stable shared contract from
-project-wrapper policy.
+## Templates
 
-Link to source and tests; do not mirror them or turn the spec into a delivery
-diary. Separate requirements from design choices and record unresolved choices
-as issues. Update affected cross-links together. Check links, paths,
-terminology, and examples locally. Historical rationale belongs in an explicit
-decision record rather than the current contract.
+Omit empty sections. Requirement IDs (`<BLK>-R<n>`) tie `HAS.md` to `DV.md`.
+
+`HAS.md`:
+
+```markdown
+# <Block> architecture
+
+<2-4 sentences: what it is, consumers, clock/reset domain.>
+
+## Requirements      | ID | Requirement |
+## Interface         ports/registers/parameters tables, timing
+## Architecture      decomposition, state, data flow, cycle timing, invariants
+## Files             | Path | Role |
+## Open choices      issue links
+```
+
+`DV.md`:
+
+```markdown
+# <Block> verification
+
+## Strategy          model, stimulus, checkers, seeds (method: DV BKM)
+## Test map          | Requirement | Test | Command |
+## Gaps              issue links
+```
+
+Tool `SPEC.md`:
+
+```markdown
+# <Tool>
+
+<2-4 sentences: who uses it, for what.>
+
+## Outcomes          numbered user-visible outcomes
+## Command line      synopsis, options table, exit codes
+## Behavior          inputs, outputs, failures
+## Files             | Path | Role |
+## Tests             | Behavior | Test |
+```

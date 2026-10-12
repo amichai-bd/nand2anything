@@ -16,9 +16,9 @@ Keep the
 public command surface compact, support a non-mutating plan or dry-run for
 costly actions, and write every generated artifact below `workdir/`.
 
-Every tool at `tools/<tool>/` has an owning PRD and SPEC under
+Every tool at `tools/<tool>/` has an owning `SPEC.md` under
 `wiki/tools/<tool>/`; see the
-[DevOps BKM](../wiki/bkm/bkm_devops.md) for the canonical shape.
+[wiki BKM](../wiki/bkm/bkm_wiki.md#page-set) for the page set.
 
 Available entry points:
 
@@ -40,6 +40,11 @@ Available entry points:
   strict link, anchor and nav-drift check; its
   [PRD](../wiki/tools/wiki-site/PRD.md) and [SPEC](../wiki/tools/wiki-site/SPEC.md)
   own the nav file, link rules and the `pages` workflow.
+
+- [`wiki budget`](wiki_budget/wiki_budget.py) reports wiki words and files per
+  area against the page-type budgets, legacy pages and dangling wiki citations
+  (`[--check] [PATH ...]`); its [SPEC](../wiki/tools/wiki-budget/SPEC.md) owns
+  the report and check.
 
 - [`RTL style checker`](style/rtl_style.py) is the seconds-long
   lexical gate for the register-macro RTL style (`check --project ...` fails on

@@ -2,8 +2,8 @@
 
 ## Scope and oracle
 
-This page owns repository-wide DV practice. A block's HAS defines expected
-behavior; its DV plan maps those requirements to tests. Tests derive their
+This page owns repository-wide DV practice. A block's `HAS.md` defines expected
+behavior; its `DV.md` maps those requirements to tests. Tests derive their
 oracle from the specification, not from the RTL structure.
 
 Python is the primary language for stimulus, reference models, scoreboards,

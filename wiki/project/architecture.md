@@ -7,7 +7,7 @@ computer systems on real FPGA hardware. The human owns product direction;
 agents execute engineering through independently reviewed delivery. Existing
 owner-authored work and upstream software retain their authorship and licenses.
 
-Project HAS/MAS pages own detailed behavior; tool PRD/SPEC pages own commands.
+Block HAS pages own detailed behavior; tool SPEC pages own commands.
 These are different architectures, not five configurations of one CPU or a
 requirement to implement every gate literally from NAND primitives.
 
