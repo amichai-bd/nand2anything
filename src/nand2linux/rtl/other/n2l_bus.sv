@@ -27,7 +27,7 @@
 // against the core's pop). Every other address, the rest of the MMIO
 // aperture included, is unmapped: the core sees it as an access fault (causes
 // 1/5/7) and the host port answers ERROR, the same physical-memory attributes
-// the golden model applies (wiki/src/dv/golden-model.md "Memory map").
+// the golden model applies (wiki/src/nand2linux/platform/HAS.md "Address map and devices").
 //----------------------------------------------------------
 
 `include "src/common/rtl/macros.vh"

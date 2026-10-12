@@ -47,7 +47,7 @@ nonpositive timeouts are rejected.
 
 Tools: `--quartus`, `QUARTUS_SH`, then `quartus_sh` on PATH, siblings from its
 directory; `TBB_MALLOC_DISABLE_REPLACEMENT=1` for Quartus processes only. The
-gate's acceptance is the [FPGA MAS](../../src/nand2mario/fpga/HAS.md#timing-and-report-gate).
+gate's acceptance is the [FPGA HAS](../../src/nand2mario/fpga/HAS.md#timing-and-report-gate).
 On success `evidence.json` records resources, the RAM table, every corner's
 slack per check and clock, Fmax, clocks, `check_timing` counts, connectivity
 rows and warnings; the command prints LEs, M9Ks and minimum slack. Any failed

@@ -68,7 +68,7 @@ module n2l_soc #(
     // logic); the default drives the 640x480 raster from vga_pix_clk
     parameter bit  VGA_ENABLE = 1'b1,
     // The frequency of `clk`, the domain the PS/2 receiver times its 200 us
-    // frame timeout in (common/ps2/MAS.md): the repository's 25 MHz
+    // frame timeout in (wiki/src/common/ps2/HAS.md): the repository's 25 MHz
     // default in simulation (5000 clocks); each board passes its own clock
     // (DE2-115 25 MHz, 5000 clocks). Never the pixel or
     // SDRAM clock.
@@ -1170,7 +1170,7 @@ module n2l_soc #(
         .vga_b         (vga_b)
     );
 
-    // Receive-only PS/2 keyboard at N2L_N2L_PS2_BASE_ADDR (input/MAS.md):
+    // Receive-only PS/2 keyboard at N2L_N2L_PS2_BASE_ADDR (wiki/src/nand2linux/input/HAS.md):
     // the bus's one-shot request is presented already qualified by
     // ready_Q103H and the response slot drains under the same ready_Q103H, so
     // presentation is acceptance (request_ready is 1 outside reset, asserted
