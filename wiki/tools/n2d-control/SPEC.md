@@ -45,9 +45,9 @@ window. The [play command](../n2d-play/SPEC.md) runs this tool with
 ## Supported logical actions
 
 This table is the GUI's binding policy. The firmware
-[keyboard map](../../src/nand2doom/software/MAS.md#doom-keyboard-map) maps
+[keyboard map](../../src/nand2doom/software/HAS.md#doom-keyboard-map) maps
 every listed make code to a Doom key.
-Events use the existing [ten-bit Set-2 contract](../../src/nand2doom/io/MAS.md#ps2-keyboard-receiver).
+Events use the existing [ten-bit Set-2 contract](../../src/nand2doom/io/HAS.md#ps2-keyboard-receiver).
 Make is the listed value; break ORs0x100, preserving extended bit0x200.
 
 | Action | Keyboard keys | Make | Break |

@@ -18,7 +18,7 @@ from src.nand2doom.tools.n2d_uart_debug_host import (
 BASE = 0x10000
 # D-cache geometry of the fixture, set by _geometry() at test start: dirty
 # lines that fill every way of every set, their byte span, and the
-# memory/MAS.md "Maintained Halt bound" for that many dirty lines.
+# memory/HAS.md "Maintained Halt bound" for that many dirty lines.
 LINES = 1024
 SPAN = LINES * 16
 BUDGET = LINES * 24 + 786

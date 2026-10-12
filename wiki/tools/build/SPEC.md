@@ -155,14 +155,14 @@ downloads and unpacked toolchain when they exist, instead of fetching and
 extracting about 1.3 GB again; every input is still digest-verified. Each manifest
 records its variant name, compiler defines and time source. The deterministic
 variant's behavior is owned by the
-[software MAS](../../src/nand2doom/software/MAS.md#deterministic-time-verification-build);
+[software HAS](../../src/nand2doom/software/HAS.md#deterministic-time-verification-build);
 the performance harness uses it for its CRC oracle. The cocotb Doom gate and
 board loading use the production image.
 
 Each variant has a default engine compiler profile: production and
 deterministic build the upstream engine `-O2` with engine-only LTO;
 render-verification builds it `-Os` without LTO
-([software MAS](../../src/nand2doom/software/MAS.md#engine-compiler-experiments)).
+([software HAS](../../src/nand2doom/software/HAS.md#engine-compiler-experiments)).
 `build --engine-opt Os|O2|O3` and `--engine-lto`/`--no-engine-lto` override
 the variant's profile for an experiment; LTO is serial `-flto=1`
 compilation/linking with one LTO partition. Platform, startup, memory, clock,

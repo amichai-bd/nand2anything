@@ -63,7 +63,7 @@ package n2d_pkg;
     } n2d_debug_mem_rsp_t;
 
     // ---------------------------------------------------------------------
-    // Host debug protocol constants (io/MAS.md). Compositions that elaborate
+    // Host debug protocol constants (io/HAS.md). Compositions that elaborate
     // n2d_uart_bulk without the debug engine (the bulk-router fixture) use
     // none of the engine-only framing/status values, so they are exempt from
     // the unused-parameter rule here; their values are still checked by the
@@ -174,7 +174,7 @@ package n2d_pkg;
     endfunction
 
     // ---------------------------------------------------------------------
-    // Streaming image-load session (io/MAS.md "Streaming load session").
+    // Streaming image-load session (io/HAS.md "Streaming load session").
     // Compositions without n2d_uart_stream (the bulk-router fixture) use none
     // of these values, so they share the unused-parameter exemption above.
     // ---------------------------------------------------------------------
@@ -188,7 +188,7 @@ package n2d_pkg;
     localparam logic [31:0] N2D_STREAM_IDENTITY     = 32'h3153_324e;
     localparam logic [31:0] N2D_STREAM_MAX_PAYLOAD  = 32'd1024;
     localparam logic [31:0] N2D_SDRAM_BYTES         = 32'h0400_0000;
-    // Debug UART link rates (io/MAS.md "Link rate"). The bit period is
+    // Debug UART link rates (io/HAS.md "Link rate"). The bit period is
     // N2D_SYSTEM_CLOCK_HZ / baud clocks. The default link is 1 Mbaud
     // (25 clocks); the load rate is the FTDI FT232R maximum, 3 Mbaud
     // (8 1/3 clocks through the PHY's fractional accumulator).

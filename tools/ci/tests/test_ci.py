@@ -83,7 +83,7 @@ class Selection(unittest.TestCase):
         self.assertEqual({'check:whitespace'}, set(reasons))
 
     def test_docs_named_by_a_suite_select_it(self):
-        for doc, suite in (('wiki/src/nand2doom/fpga/MAS.md', 'src/nand2doom/tools/tests/test_n2d_timing.py'),
+        for doc, suite in (('wiki/src/nand2doom/fpga/HAS.md', 'src/nand2doom/tools/tests/test_n2d_timing.py'),
                            ('.agents/skills/herdr-orchestration/SKILL.md',
                             'src/nand2linux/tools/tests/test_n2l_console_doctor.py')):
             reasons = chosen(doc)

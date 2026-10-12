@@ -1,279 +1,353 @@
 # nand2doom memory architecture
 
-## Purpose and ownership
+The memory system joins the core's instruction and data ports to external
+SDRAM, keeping framebuffer traffic outside the caches. It owns the I-cache,
+D-cache, line arbiter, debug adapter, SDRAM controller, cache maintenance and
+the portable fast memory model, all at 25 MHz. The
+[platform address map](../platform/HAS.md#address-map) owns region values;
+this page owns their cacheability and transactions. Framebuffer storage is
+owned by [video](../video/HAS.md); M9K packing and fits by the
+[FPGA page](../fpga/HAS.md#memory-implementation). The [DV plan](DV.md) owns
+verification.
 
-The memory system joins the core's independent instruction and data ports to
-external SDRAM while keeping framebuffer traffic outside the caches. It owns
-the I-cache, D-cache, line-memory controller, SDRAM controller boundary, cache
-maintenance, and the portable simulation memory behind that boundary.
+<!-- wiki-budget: cache, arbiter and SDRAM command/latency tables plus the maintained Halt budget are cycle contracts the RTL and DV check -->
 
-The [platform address map](../platform/HAS.md#address-map) owns region values.
-This page owns their cacheability and transaction behavior. The framebuffer
-storage itself is owned by the [video architecture](../video/HAS.md).
+## Requirements
 
-The [bulk UART extension](../io/MAS.md#bulk-wire-extension) composes these
-unchanged eight-word atomic debug transactions. A larger write is deliberately
-not globally atomic: its checked completed-prefix count excludes a failing
-subtransaction only after that transaction's rollback completes. The adapter
-and arbiter never release accepted ownership to meet a host deadline.
+| ID | Requirement |
+| --- | --- |
+| MEM-R1 | Separate blocking, physically addressed caches: read-only I-cache, write-back write-allocate D-cache ([geometry](#cache-and-line-contracts)). |
+| MEM-R2 | SDRAM is cached and executable; framebuffer, palette and peripheral windows are uncached and bypass the D-cache. |
+| MEM-R3 | Cache hits respond exactly one edge after acceptance; back-to-back hits sustain one access per cycle ([handshake](#cache-and-line-contracts)). |
+| MEM-R4 | Debug Halt drains the core, writes back every dirty line, invalidates both caches and only then succeeds; Resume starts with both caches invalid. Host access needs no snooping. |
+| MEM-R5 | No dirty data is lost: refill, writeback and maintenance errors retain the dirty line for retry. |
+| MEM-R6 | One outstanding line transaction; retained-owner round robin: under continuous requests each master is accepted at least once per three completions. Prefetch and background drain have lowest priority. |
+| MEM-R7 | Debug writes are all-or-original-image: up to eight words commit together or every published line is restored. |
+| MEM-R8 | SDRAM refresh gaps never exceed 195 clocks (7.8 µs) under any traffic ([controller](#sdram-controller)). |
+| MEM-R9 | Maintained Halt completes in under 65,536 clocks for either D-cache geometry on a healthy controller. |
 
 ## Cache and line contracts
 
-The instruction and data caches are separate and set-associative. Both use
-16-byte lines and 512 sets, with four 32-bit words per line. The I-cache is
-16 KiB, two-way. The D-cache way count is the one geometry parameter, selected
-by the board top (`n2d_system` `DCACHE_WAYS`); there is no broader parameter
-surface:
+The D-cache way count (`n2d_system` `DCACHE_WAYS`) is the only geometry
+parameter; four-way 32 KiB won the trace study of
+[#74](https://github.com/amichai-bd/nand2anything/issues/74). The DE10-Lite
+keeps two ways because 32 KiB two-way needs 16 more M9Ks than remain.
 
 | Board | D-cache | Replacement | D-cache M9Ks |
 | --- | --- | --- | ---: |
-| DE2-115 (product default) | 32 KiB, four-way | tree pseudo-LRU (three bits per set) | 36 |
-| DE10-Lite | 16 KiB, two-way | one victim bit per set (the two-way tree) | 18 |
+| DE2-115 (default) | 32 KiB, four-way | Tree pseudo-LRU, three bits per set | 36 |
+| DE10-Lite | 16 KiB, two-way | One victim bit per set | 18 |
 
-The four-way 32 KiB D-cache is the measured winner of the issue #74 trace
-study (PR #142). The DE10-Lite keeps 16 KiB two-way: a 32 KiB two-way
-D-cache needs 16 more M9Ks than its 12 remaining
-([embedded-memory budget](../fpga/HAS.md#embedded-memory-budget)).
+Address bits `[3:0]` select within a line, `[12:4]` the set, `[25:13]` the
+13-bit tag, independent of way count.
 
-- The I-cache is read-only, blocking, and physically addressed. A miss obtains
-  one complete 128-bit line. Host image writes invalidate it before resume.
-- The D-cache is blocking, write-back, and write-allocate. It merges byte and
-  halfword stores using byte enables, refills before writing back a dirty victim from a one-line buffer,
-  and returns one completion for every accepted load or store. On both boards
-  it prefetches the next sequential line after each install into a two-line
-  buffer, at the lowest memory arbitration priority
-  ([next-line prefetch](MAS.md#next-line-prefetch)); `n2d_system`
-  `DCACHE_PREFETCH_LINES` 0 disables it.
-- SDRAM is cached and executable. Framebuffer, palette, and peripheral windows
-  are uncached and bypass the D-cache.
-- Cache state resets invalid; the D-cache clears its metadata RAM with a
-  512-clock sweep after reset and accepts no request or maintenance until it
-  finishes. Data RAM contents need not reset. The debug halt
-  sequence drains the core, writes back every dirty D-cache line, then
-  invalidates both caches before returning a successful debug Halt response.
-  The core's separate halt acknowledgement may assert earlier and is not a
-  cache-maintenance completion indication. Resume starts
-  with both caches invalid, so host peek/poke and image load are coherent
-  without live cache snooping.
+### CPU port handshake
 
-Core-side requests are 32-bit word transactions with byte addresses and byte
-enables. Cache misses and writebacks use a project-local 128-bit line
-ready/valid interface carrying operation, aligned 26-bit SDRAM byte address,
-write data, sixteen byte-write enables, response data, and error. Cache
-writeback uses all byte enables; halted-host word writes select only their four
-lanes so image segments need no read-modify-write. A requester holds its
-complete payload until acceptance; a response names its captured owner.
+The caches implement the pipelined extension of the
+[shared boundary](../../riscv/ownership.md#request-and-response-boundary); the
+[core](../core/HAS.md#pipelined-memory-handshake) owns the requester side.
+Requests are 32-bit word transactions with byte address and byte enables.
 
-The cache CPU ports implement the pipelined extension of the
-[shared request and response boundary](../../riscv/ownership.md#request-and-response-boundary).
-The [core architecture](../core/HAS.md#pipelined-memory-handshake) owns the
-matching requester obligations.
+- A request is accepted on a rising edge with reset low and valid and ready
+  high; the payload is captured on that edge.
+- One request outstanding per port; the edge that samples a response may
+  accept the next request.
+- A hit, or a request completed locally with error, responds one edge after
+  acceptance. A miss responds after refill and any buffer drain.
+- Ready depends only on cache state, never on valid: high when idle and in a
+  hit's response cycle; low during a miss and while maintenance is requested
+  or active.
+- An instruction request may be withdrawn or re-addressed before acceptance
+  with no effect. A data request and payload stay stable until accepted.
+- Response valid has no ready; each sampled-high edge completes exactly the
+  oldest pending request. Back-to-back hits keep it high with a new
+  completion every edge; it never holds or repeats a response.
+- Addresses outside the 26-bit SDRAM space, and unaligned instruction
+  requests, complete locally with error and no lookup or event. Data requests
+  keep their low address bits for lane selection.
 
-- A request is accepted only on a rising edge with reset low and both request
-  valid and ready high; the cache captures the complete payload on that edge.
-- At most one request is outstanding per port. The rising edge that samples a
-  response completes that transaction, and the same edge may accept the next
-  request. No other overlap is allowed.
-- A hit responds exactly one edge after acceptance: its response pulse is
-  valid in the cycle following the accept edge and is sampled by the next
-  edge. A request completed locally with error also responds one edge after
-  acceptance. A miss responds later, after its refill and any required buffer-space/hazard drain.
-- Request ready is a function of cache state only, never of request valid. It
-  is high when the cache is idle and during a hit's response cycle, and low
-  while a miss is serviced and while maintenance is requested or active.
-- An instruction request may be withdrawn, or replaced by a different address,
-  before it is accepted, for example on a redirect. An unaccepted request has
-  no effect. A data request may not be withdrawn: once presented, it and its
-  payload stay stable until accepted, so no uncached device access is
-  speculative.
-- Response valid has no ready. Each edge on which response valid is sampled high
-  completes exactly one accepted request: the oldest pending one, carrying that
-  cycle's data and error. Under back-to-back hits, response valid therefore stays
-  high across consecutive cycles with a new completion on every edge. It never
-  holds one response for longer than one cycle or repeats it.
+### Line port
 
-The cache holds every line request payload while line-valid is high and
-line-ready is low. A line response is accepted only after the matching
-request handshake; each cache has exactly one outstanding line transaction.
-Demand refill errors complete the captured CPU request with error and do not
-install a refill or displace its dirty victim. A background writeback failure
-retains its dirty buffer entry; a demand requiring that entry to drain receives
-an error if its retry fails. Maintenance reports a failed buffer drain and
-retains the line for retry, rather than acknowledging a precise halt. Physical addresses outside the 26-bit SDRAM space complete
-locally with error. Instruction requests must be word-aligned. Data requests
-retain their byte address low bits so legal byte and halfword accesses select
-the proper lanes of the returned aligned word.
+A 128-bit ready/valid line port carries operation, aligned 26-bit byte
+address, write data, sixteen byte enables, response data and error. The
+requester holds the full payload until accepted; exactly one later response
+pulse returns to the captured owner. Reads use zero enables; writebacks all
+16; halted-host word writes only their four lanes (no read-modify-write).
+Lines must be 16-byte aligned within `0x0000_0000..0x03ff_ffff`; violations
+return an error without an SDRAM command. An error response has no write side
+effect. Each cache owns one outstanding line transaction.
 
-Each cache exposes a maintenance valid/ready handshake and a completion pulse.
-I-cache maintenance invalidates all sets. D-cache maintenance first drains the
-victim buffer, then scans set zero
-through 511 and, within each set, the ways in ascending order, writes back every valid dirty line,
-then invalidates it. A writeback failure ends maintenance with an error and
-leaves that dirty entry valid, so software may retry rather than silently lose
-data. Maintenance is accepted only after the active CPU transaction drains;
-the cache accepts no CPU request until maintenance completes. The system debug
-controller must complete both cache operations before reporting precise halt.
-The [maintained Halt bound](MAS.md#maintained-halt-bound) reserves a separate
-65,536-cycle platform deadline for core drain and a full dirty-cache walk of
-either D-cache geometry.
-Short debug-memory transaction watchdogs remain 4,096 cycles. Expiry does not
-discard dirty entries or cancel the requested halt; maintenance may finish
-later, but no unsolicited success response or automatic Resume follows.
+### Pipeline
 
-Hit and miss event pulses are observability signals for performance counters
-and verification. They do not affect replacement or completion semantics.
-One event is emitted per valid lookup: a hit on either way, otherwise a miss.
+Both caches drive the RAM read address from request bits `[12:4]` whenever
+they can accept, so the accept edge reads every way's tag and data. LOOKUP,
+the next cycle, compares tags, selects way and word and drives the hit
+response combinationally from RAM outputs with ready still high. This RAM →
+tag compare → ready/response capture path is the longest cache path. A miss
+leaves LOOKUP with ready low and responds through registered fields the cycle
+after the line response. Hit and registered responses never coincide; hit and
+miss event pulses (one per valid lookup) are registered one edge after
+LOOKUP.
 
-### Dirty-victim buffer ordering
+### Instruction cache
 
-One full 16-byte victim slot decouples a dirty eviction's writeback from its
-refill. Ownership transfers from the array to that slot only on a successful
-refill; errors leave the old array line intact. A second dirty eviction waits
-for free space. A demand read of the buffered line waits until its writeback
-completes before reading memory; a stale prefetch copy cannot satisfy it.
-Clean misses to other lines have priority over an unpresented drain.
-`line_request_background_o` identifies the victim drain; the system combines
-it with the prefetch hint for lowest priority at the shared arbiter, below
-instruction and debug demand. Once a
-drain is presented, its payload holds until accepted and its response completes
-before another D-cache line request, so the external one-transaction contract
-is unchanged. The drain runs while cache hits proceed; maintenance drains it
-before invalidating any array entry. It uses flops, not an additional M9K.
+`n2d_icache`: each way is one single-port `n2a_sync_ram` `g_way[w].u_way_ram`
+of packed `{tag[12:0], line[127:0]}`. A miss picks the first invalid way,
+else the replacement way, requests one line, installs it and returns the word
+in the same completion; selecting a way makes the other the next victim. A
+failed refill changes nothing. The RAM is addressed by the captured set only
+in the line-response state (ready low). Valid and replacement bits are reset
+flops (`N2A_DFF_RST_EN`). Invalidation clears both ways of one set per cycle
+through set 511 without touching data.
 
-All CPU SDRAM data accesses use the D-cache. Uncached framebuffer/MMIO windows
-cannot alias a buffered SDRAM line. Debug/loader SDRAM reads and writes remain
-closed until maintained halt drains both buffered and resident dirty data.
-Live instruction/data coherence remains unchanged: software must maintain
-caches before publishing modified executable bytes to instruction fetch.
+### Data cache
 
-PMON 94 counts occupied-slot clocks and 95 counts miss clocks waiting for a
-full slot or same-line drain. They overlap other events and are not added to
-the exclusive cycle stack. Existing writeback traffic and `dmiss_writeback`
-retain their definitions.
+`n2d_dcache` (`WAYS` 2 or 4): per way an SDP `n2a_sdp_ram`
+`g_way[w].u_data_ram` (512x128), and one SDP `u_set_ram` metadata word per set
+`{tag[WAYS-1:0][12:0], valid[WAYS-1:0], dirty[WAYS-1:0], plru[WAYS-2:0]}`
+(512x31 or 512x63), separate because maintenance and the next request read a
+set other than the one written.
 
-## Memory controller and SDRAM
+- **Store hit.** Enabled bytes merge into the read line, which is written on
+  the edge ending LOOKUP and marked dirty: no bubble. A one-cycle forward
+  record (line, set, way, sharing the victim-line register) substitutes the
+  written line in the next lookup of that set and way.
+- **Metadata.** Every change rewrites the whole word: hit updates the tree
+  (and dirty on a store); install writes tag, valid, dirty and tree;
+  maintenance drops one way's valid and dirty. One write per clock. A
+  one-cycle metadata forward covers same-set reads on the write edge.
+- **Reset sweep.** Data RAMs are not reset. After reset the sweep writes zero
+  to sets 0..511, one per clock, with request and maintenance ready low for
+  those 512 clocks; a second reset forgets resident, even dirty, lines.
+- **Replacement.** Lowest invalid way, else tree pseudo-LRU: `WAYS − 1` node
+  bits heap-ordered (node `n` at bit `n−1`, children `2n`, `2n+1`), each
+  naming the subtree of the next victim. A hit or install points every node
+  on its path away from it. Two ways reduce to the I-cache bit. Maintenance
+  does not reset the tree. An assertion forbids one tag in two ways.
+- **Miss.** LOOKUP captures the victim line, tag and dirty ownership. Refill
+  comes first unless the dirty victim needs an occupied buffer slot or the
+  requested line is the buffered victim. A pending store merges before
+  install and marks dirty. A refill or required-drain error completes the CPU
+  operation with error and never installs. An assertion checks that an
+  unaccepted data request stays stable.
 
-The memory controller arbitrates I-cache, D-cache, and halted-host line
-requests. It accepts only complete 16-byte operations and initially allows one
-outstanding SDRAM transaction. Arbitration is retained-owner round robin: the
-accepted owner remains selected through its response or error, and selection
-starts after that owner for the next transaction. Under continuously asserted
-requests, each of the three masters is therefore accepted at least once every
-three completed transactions. Debug traffic enters only while the CPU is
-halted, so it needs no live cache-coherence path.
+### Dirty-victim buffer
 
-The shared line contract is the cache line contract above: `valid` and the
-entire request payload remain stable until `ready`; exactly one later response
-pulse returns 128 data bits and an error bit to the captured owner. Reads use
-zero byte enables. Writes apply each asserted lane independently. Addresses
-must be 16-byte aligned and span `0x0000_0000..0x03ff_ffff`; violations return
-an error without an SDRAM command. Reset discards an unaccepted request, and
-software holds all masters quiescent while reset is asserted.
+One slot (valid, line address, 128 data bits, flops) owns displaced dirty
+bytes until a successful full-mask write response. Only a successful install
+transfers the victim; a refill error leaves it valid and dirty in the array.
 
-The debug word adapter stages up to eight accepted writes between transaction
-begin and commit. Staging acknowledges no external write. Before publishing
-each word, commit reads and retains that line's prior image. It publishes in
-order; on a later error or abort it restores successful publications in reverse
-order, retrying restoration until the eventually-completing line service
-accepts it. Only then does the completion handshake report error. The line
-contract defines an error response as having no write side effect. This gives
-the UART bridge an all-or-original-image result, including failures after an
-earlier word was published.
+- A second dirty eviction waits for space; a demand read of the buffered
+  line waits for its writeback (a stale prefetch copy cannot serve it).
+- The drain (`line_request_background_o`) is lowest priority at the arbiter
+  and loses to a clean demand refill until presented; once presented it holds
+  until accepted and its response completes before another D-cache line
+  request. Hits continue meanwhile.
+- A failed background drain keeps the slot and stops idle retries; a blocked
+  demand or maintenance retries it and completes with error if that fails.
+- Maintenance drains the slot before any array invalidation. Reset forgets
+  buffered data: reset is a destructive boundary, not a flush.
+- PMON 94 counts occupied-slot clocks and 95 miss clocks waiting for space
+  or a same-line drain; both overlap other events.
 
-External memory is a 64 MiB, x16 SDRAM: the DE10-Lite chip, or the low chip
-of the DE2-115 32-bit bus ([board contract](../fpga/HAS.md#de2-115-board-contract)).
-The SDRAM controller runs
-at the 25 MHz system rate, performs initialization and refresh, and converts one
-128-bit line into eight 16-bit beats. It uses 13 row bits, two bank bits, and
-ten x16 column bits. The vendor-independent fast model implements the same
-accepted-request and completed-response contract without pin timing or vendor
-libraries. Pin-level command/DQ behavior has a separate bounded Python test and
-is never required to run ordinary core or C-program tests.
+### Next-line prefetch
 
-The fast model has an explicit integration-test fault input. A request accepted
-while it is asserted completes with error and has no write side effect. Normal
-targets tie it low; the compiled-C platform test uses it to prove failed cache
-writeback isolation and retry without changing the production line protocol.
-For large optional software images, the model also has a simulation-only
-256-byte preload write. The platform wrapper exposes it only while product
-reset is asserted and rejects use after release. It changes no ordinary-line
-latency or arbitration and is absent from every product source closure. The
-serial C target independently retains end-to-end proof of the real load path.
+`PREFETCH_LINES` (0, 1 or 2; module default 0) sizes a flop buffer;
+`n2d_system` `DCACHE_PREFETCH_LINES` selects it and both board tops pass 2.
 
-The first controller profile uses a 26-bit byte address. At 25 MHz it waits
-5,000 clocks (200 us) at power-up, precharges all banks, emits two auto-refresh
-commands, programs sequential burst-length-eight/CAS-two mode, and keeps every
-refresh-command gap at or below 195 clocks (7.8 us), including continuous
-worst-case traffic. Exact state timing and address
-mapping are in the MAS. Board pin constraints and clock-generation proof remain
-owned by the DE10-Lite Quartus delivery issue.
+- **Trigger.** Every install (from memory or buffer) queues the next 16-byte
+  line unless maintenance is requested, a prefetch is owed, or that line is
+  buffered or in flight. Arrays are not checked.
+- **Priority.** A queued candidate is offered only after demand completes, on
+  an idle or completing-hit edge with no new CPU request, maintenance request
+  or buffered dirty victim. A same-line demand cancels it; a newer install
+  replaces it; maintenance cancels an unoffered one. Once presented
+  (`line_request_prefetch_o`) its payload is held and service completes, so a
+  miss waits at most one prefetch line service.
+- **Buffer hit.** In the refill-request cycle, a buffered copy of the miss
+  line installs as a refill would (store merged, dirty) with no line request;
+  the response follows one edge later (three edges after acceptance with a
+  clean victim). A miss on the in-flight line waits for it. A buffer hit is
+  still an array miss for events.
+- **Fill.** A successful response fills the lowest free slot, else the
+  round-robin slot; an error response is dropped.
+- **Coherence.** A dirty-victim enqueue drops any buffered copy; a prefetch
+  response matching an enqueued or buffered dirty victim is discarded; a new
+  prefetch of a buffered dirty line waits for its drain. Lines in the arrays
+  are never looked up in the buffer.
+- **Maintenance.** Start clears the buffer and discards a presented or
+  in-flight prefetch's response; none starts while maintenance is requested.
+- **Events.** `prefetch_issue_event_o` when a candidate is offered,
+  `prefetch_useful_event_o` per buffer refill, `prefetch_drop_event_o` per
+  line dropped unused (several per clock drain from a backlog counter): PMON
+  80..82. Canceled intent is event 97; deferred clocks event 96
+  ([PMON](../core/HAS.md#performance-monitor)).
 
-## DE10-Lite embedded-memory budget
+### Maintenance
 
-The [FPGA specification](../fpga/HAS.md#embedded-memory-budget) compares the
-DE10-Lite and DE2-115 M9K budgets. The DE10-Lite is the tighter board.
+Each cache has a valid/ready request and a completion pulse, accepted only
+after the active CPU transaction drains; no CPU request is accepted until it
+completes. I-cache: invalidate all sets. D-cache: drain the buffer, then scan
+sets 0..511 and ways ascending, prefetching the next set as the last way
+retires (one clean entry per cycle); clean entries invalidate at once, dirty
+ones after a successful full-line write. An error ends the walk with done and
+error, preserving the entry; a retry rescans. The platform completes both
+caches before reporting precise halt.
 
+## Maintained Halt bound
 
-The board provides 1,638 Kbit of M9K memory and 64 MiB of external SDRAM. The
-following logical-bit budget must be considered before Quartus packing and
-parity/width overhead:
+The platform budgets **65,536 clocks (2.62144 ms)** for core drain plus
+maintenance, separate from the 4,096-clock debug-memory watchdogs. It assumes
+an initialized, progressing controller, no injected errors and completing MMIO.
+A blocked peripheral or repeated errors produce a bounded Halt failure; a
+deadline never discards dirty data.
 
-| Consumer | Logical storage | Bits |
-| --- | ---: | ---: |
-| Two half-width 160x200 framebuffer banks, rounded to 64 KiB | 65,536 x 8 | 524,288 |
-| I-cache data | 16 KiB | 131,072 |
-| D-cache data | 16 KiB | 131,072 |
-| Approximate I/D tags, valid/dirty, and replacement state | two 512-set, two-way caches | under 48,000 |
-| Two 256-entry RGB444 palette banks | 512 x 12 | 6,144 |
-| **Planned subtotal** | | **under 841,000 bits** |
+| Contribution | Clocks | Reason |
+| --- | ---: | --- |
+| CPU drain | 256 | Owed fetch, owed data operation and one execute-stage access: five 24-clock line services plus 16 pipeline clocks (136); a divide (34) excludes the second data access; a presented prefetch adds one service (160). |
+| Victim buffer drain | 24 | One full-line write before the walk. |
+| D-cache walk | 2,048 x 24 = 49,152 (two-way 1,024 x 24 = 24,576) | One slot per way and set. |
+| I-cache walk | 514 | 512 steps plus handshake; added although concurrent. |
+| Coordination | 16 | Edge detection, RAM startup, completion. A Halt during the 512-clock post-reset sweep sees a clean cache. |
+| **Total** | **49,962 (two-way 25,386)** | Below 65,536; no serial time charged. |
 
-The subtotal is about 51 percent of the advertised embedded-memory bits before
-packing overhead and leaves roughly 797 Kbit for register files, FIFOs, and
-other inferred memories. A second full-width framebuffer bank would add another
-524,288 bits and leave too little margin, so the DE10-Lite double-buffers at
-[half horizontal resolution](../video/HAS.md#framebuffer-and-palette): two
-160x200 banks occupy the storage of one 320x200 image.
+A slot is 24 clocks: the slowest [SDRAM line](#sdram-controller) (row-miss
+read 11, write 10), plus 4 for a refresh before acceptance and 5 for
+sequencing. 2,048 dirty writes alone need ≥16,384 controller clocks, so a
+4,096-clock allowance cannot work. After core acknowledgement no CPU request
+competes. Ping reports only core acknowledgement; an expired Halt leaves
+maintenance active and sends no late success.
 
-The MAX 10 implementation physically replicates each framebuffer lane's
-read port to retain software read-first semantics and independent scanout.
-This adds 524,288 bits without creating another software-visible bank.
-The configured framebuffer/cache subtotal is 128 framebuffer M9Ks, 16
-I-cache M9Ks with tags packed alongside data, and 18 D-cache M9Ks (16 data
-plus two tags): 162 of 182 blocks. The configured UART staging RAM adds four
-M9Ks, stream payload RAM adds two and the two palette RAMs (512x8 and
-512x4) add two, making 170 configured blocks and 12 nominal blocks remaining. These are configuration expectations, not an actual
-fitter utilization claim; inferred memories and packing must be checked in the
-canonical DE10-Lite report. Replication uses
-1,048,576 physical framebuffer bits for two logical 160x200x8 banks plus
-their reserved tails. Palette control state remains registers; the
-palette entries are the two palette RAMs ([video MAS](../video/MAS.md)). The [FPGA specification](../fpga/MAS.md) owns the implementation
-and actual fitter evidence; the logical budget above is not a packing claim.
+## Arbitration and debug adaptation
 
-This calculation selects an on-chip framebuffer instead of an SDRAM scanout
-DMA and line buffers. It removes display traffic and framebuffer coherency from
-the SDRAM controller while retaining external SDRAM for executable code, static
-data, heap, stack, and authorized game data. Quartus reports, not this estimate,
-must prove actual M9K use and timing before FPGA acceptance. If packing fails,
-a later decision may move the framebuffer to SDRAM; it must then specify line
-buffers, display priority, cache coherence, and underrun behavior.
+`n2d_memory_controller` connects the I-cache, D-cache and debug line ports to
+`n2d_memory_arbiter` and the SDRAM controller. Debug traffic enters only while
+halted.
 
-Board capacity facts come from the
-[Terasic DE10-Lite board specification](https://www.terasic.com.tw/cgi-bin/page/archive.pl?CategoryNo=218&Language=English&No=1021&PartNo=2).
+- **Arbiter.** Three packed line ports in owner order instruction, data,
+  debug/loader. A round-robin pointer starts after the last completed owner;
+  the chosen request handshakes directly downstream, its owner is captured
+  and all others wait until its one response is routed. A request marked
+  prefetch or background drain (`master_request_prefetch_i`) is a candidate
+  only when no master presents demand; the pointer still advances past it. A
+  stalled chosen request stays chosen until accepted, so a later request
+  cannot change a stalled payload. Bounded progress assumes the controller
+  completes every legal request.
+- **Debug adapter.** `n2d_debug_memory_adapter` reads one line per word read.
+  Writes stage in an eight-entry register queue between begin and commit
+  (staging acknowledges nothing). Commit reads each target line into an
+  original-image queue, then publishes the partial-line write, in order. On a
+  later error or abort it writes the saved lines back in reverse order,
+  retrying a failed restore, and pulses done/error only after rollback. The
+  UART bridge holds its grant through that pulse
+  ([bulk](../io/HAS.md#bulk-wire-extension) composes these transactions and
+  is not globally atomic).
+- **Composition.** `n2d_cached_rv32im` wires the core to both caches and
+  exposes independent line ports, both maintenance handshakes and hit/miss
+  events; bypass policy is outside it.
 
-## Verification obligations
+## SDRAM controller
 
-- I-cache tests cover cold fill, all word offsets, same-line hits, conflicts,
-  invalidation, delayed response, held requests, back-to-back one-edge hits,
-  a hit accepted on a refill's response edge, and a withdrawn request.
-- D-cache tests run both geometries and use an independent Python byte-array
-  oracle for byte lanes, write allocation, dirty eviction, conflicting lines,
-  hand-derived replacement order with every way full, flush/invalidate, delay,
-  errors, back-to-back one-edge hits, store-then-load to the same line and
-  set, and maintenance after random traffic under random backpressure.
-- Controller tests issue simultaneous I/D demand, vary readiness and response
-  delay, check response ownership and payload stability, and bound starvation.
-- The fast SDRAM model checks architectural data only. The pin-level Python BFM
-  separately checks initialization, command ordering, bank/row boundaries,
-  eight-beat reads/writes, masks, refresh, and watchdog limits.
-- The compiled-C and system tests require observed cache hits and misses so a
-  bypassed or inert cache cannot pass only by producing the final signature.
+`n2d_sdram_controller`: one transaction, open row, 25 MHz, one burst of eight
+x16 beats per line. The board top binds commands, DQ output enable and the
+inverted clock to pins ([FPGA](../fpga/HAS.md#composition)).
+
+| SDRAM field | Byte-address bits |
+| --- | --- |
+| row | `[25:13]` |
+| bank | `[12:11]` XOR `[14:13]` |
+| x16 column | `[10:1]`; a line starts at column `[2:0]=0` |
+| byte lane | `[0]`, represented by DQM |
+
+The bijective map spreads neighbouring 2 KiB regions over all four banks, and
+the XOR sends a victim and its refill (same set, different tag) to different
+banks in three of four cases.
+
+- **Initialization.** NOP for 5,000 cycles (200 µs), precharge-all, two
+  auto-refreshes, mode `0x023` (burst eight, sequential, CAS two), two idle
+  clocks between commands. The registered init-done output stays high until
+  reset and releases the platform.
+- **Row policy.** Per bank open flag and row. Row hit: column command next
+  clock. Closed bank: ACTIVE, then column (tRCD). Row miss: PRECHARGE that
+  bank (A10 low), ACTIVE (tRP), then column; other banks stay open. No
+  auto-precharge.
+- **Read capture.** READ issues at controller edge C0 and is registered by the
+  inverted device clock at C0+20 ns. CL2 data launches after device edge n+1
+  plus tAC (≤6 ns) ([datasheet p. 28](https://www.alldatasheet.com/html-pdf/2160567/ISSI/IS42S16320D-7TL/3521/28/IS42S16320D-7TL.html)),
+  so beat k is captured at C0+(80+40k) ns on consecutive controller edges;
+  the response pulses on the last capture. One edge later would drop beat
+  zero. Cycle-level models return beat k before edge N+1+k.
+- **Write.** WRITE carries beat zero, the next seven clocks beats one to
+  seven, each with its own DQM pair; the response pulses the edge after the
+  last beat. After a read burst at least one idle clock precedes driving DQ.
+
+| Line | Closed bank | Row hit | Row miss |
+| --- | ---: | ---: | ---: |
+| Read | 10 | 9 | 11 |
+| Write | 9 | 8 | 10 |
+
+Latency is acceptance to registered response in clocks; a due refresh adds
+up to four before acceptance; the arbiter adds one to the owner.
+
+| Parameter (IS42S16320D-7) | Minimum | Clocks | Controller |
+| --- | ---: | ---: | --- |
+| tRCD | 15 ns | 1 | exactly 1 |
+| tRP | 15 ns | 1 | exactly 1 |
+| tRAS | 37 ns | 1 | ≥10 (a burst follows every ACTIVE) |
+| tRC | 60 ns | 2 | ≥2 |
+| tRFC | 60 ns | 2 | ≥2 |
+| tWR (tDPL) | 14 ns | 1 | ≥2 |
+| tMRD | 14 ns | 1 | 2 |
+
+Refresh: the age counter reserves 32 clocks; at age 163 it blocks new
+requests, precharges all banks if any row is open, waits one clock, refreshes
+and resets age. The worst path (row-miss read accepted at 162) reaches
+REFRESH 14 clocks later; a parameter check covers the reserve and an assertion
+enforces 195 clocks. Refresh also bounds row-open time. Refresh runs as soon
+as due.
+
+### Fast model
+
+`n2d_sdram_fast_model` replaces the controller in fast system tests with the
+same accepted-request/response contract: architectural line data, byte masks
+and deterministic latency, no pin timing or vendor library. Its
+integration-test fault input makes a request accepted while asserted complete
+with error and no write (tied low except in the compiled-C target). A
+simulation-only reset-time preload writes up to 256 byte-enabled bytes per
+clock; only the simulation platform wrapper connects it, and it is absent from
+every product closure.
+
+## Register style
+
+Each controller keeps its state in one packed `regs_q` of the type-only
+`n2d_ls_types_pkg`, computed in a blocking `always_comb` and registered
+through one `N2A_DFF_RST_VAL`. Parameter-sized fields (D-cache victim,
+forward and maintenance ways, miss/forward metadata, prefetch buffer;
+adapter staged counts and indices) are separate zero-reset registers. The
+adapter's staged words and saved lines use the reset-clearing indexed write.
+Pulse outputs default low each clock.
+
+## Files
+
+| Path | Role |
+| --- | --- |
+| `src/nand2doom/rtl/ls/n2d_icache.sv`, `n2d_dcache.sv` | Caches |
+| `src/nand2doom/rtl/ls/n2d_cached_rv32im.sv` | Core plus caches |
+| `src/nand2doom/rtl/ls/n2d_memory_arbiter.sv`, `n2d_memory_controller.sv` | Arbitration and composition |
+| `src/nand2doom/rtl/ls/n2d_debug_memory_adapter.sv` | Debug word adapter |
+| `src/nand2doom/rtl/ls/n2d_sdram_controller.sv` | SDRAM controller |
+| `src/nand2doom/rtl/ls/n2d_ls_types_pkg.sv` | State records |
+| `src/nand2doom/dv/memory/n2d_sdram_fast_model.sv` | Fast model |
+
+## Framebuffer placement
+
+The framebuffer is on chip, not SDRAM scanout DMA, which keeps display
+traffic and coherence out of the controller. DE10-Lite logical budget
+([board](https://www.terasic.com.tw/cgi-bin/page/archive.pl?CategoryNo=218&Language=English&No=1021&PartNo=2):
+1,638 Kbit M9K, 64 MiB SDRAM): two half-width banks 524,288 bits, I- and
+D-cache data 131,072 bits each, tags and state under 48,000, palette 6,144:
+under 841,000 bits (51%). Read-port replication for scanout doubles the
+framebuffer to 1,048,576 physical bits. A second full-width bank does not
+fit, hence [half width](../video/HAS.md#framebuffer-and-palette). If packing
+ever fails, moving the framebuffer to SDRAM needs a new decision covering line
+buffers, display priority, coherence and underrun.

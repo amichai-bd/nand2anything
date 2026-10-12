@@ -1,83 +1,48 @@
-# nand2doom indexed-framebuffer video verification plan
+# nand2doom indexed-framebuffer video verification
 
 ## Strategy
 
-All targets use Verilator and cocotb 2.1.0 at the repository-default 25 MHz.
-Every test body runs in both bank geometries: the `n2d_framebuffer_vga*`
-targets elaborate `FULL_WIDTH=1` and the `n2d_framebuffer_vga_half*` targets
-`FULL_WIDTH=0`. A Python bank model holds each bank as the displayed 320x200
-index image: a half-width write stores only bytes 0 and 2 and fills both
-source pixels each represents. The model independently computes read-first
-responses, the known-pattern pixel index, RGB444 palette values, VGA segment
-boundaries, 2x scaling, borders, and CRC32. Tests access only public RTL
-ports and keep all generated output below `workdir/`.
+Verilator and cocotb 2.1.0 at 25 MHz; every test runs in both geometries
+(`n2d_framebuffer_vga*` with `FULL_WIDTH=1`, `n2d_framebuffer_vga_half*` with
+`FULL_WIDTH=0`). A Python bank model holds each bank as the displayed
+320x200 image (a half-width write stores bytes 0 and 2 and fills both pixels
+each represents) and independently computes read-first responses, pattern
+indices, RGB444, VGA segments, 2x scaling, borders and CRC32. Tests use only
+public ports; output stays under `workdir/`. Smaller timings may speed
+development but never replace the 800x525 gate.
 
-## Focused contract
+## Test map
 
-`n2d_framebuffer_vga` and `n2d_framebuffer_vga_half` are the fast edit-loop
-targets, seeded with `32` and bounded to 128 cycles. They check:
+| Requirement | Target (seed 32) | Checks |
+| --- | --- | --- |
+| VID-R2, R3, R5 | `n2d_framebuffer_vga`, `_half` (128 cycles) | Reset front bank 0, nothing pending, black RGB; full-word and byte back-bank writes with read-first responses, half-width odd-byte drop and read doubling; last active word; zero-reading write-ignoring tail; a write on the front view changes nothing; inactive palette RGB444 write/read ignoring upper bits; commit and swap both pending before blank; a write while pending still targets the back bank. |
+| VID-R1..R5 | `n2d_framebuffer_vga_frame`, `_half_frame` (2,300,000 cycles, 600 s) | See [actual frame](#actual-frame). |
+| VID-R1, R4 | `n2d_framebuffer_vga_vblank`, `_half_vblank` (1,800,000 cycles) | Swap and commit armed together one clock before, on, and one clock after the first blank clock stay pending together and flip on the same edge: one clock later, that clock, one raster later. |
+| System frames | [Platform DV](../platform/DV.md) | Frames are taken at bank swaps; the front bank after a swap is the submitted frame. |
 
-- reset front bank zero, no swap pending, and black RGB output;
-- full-word and individual-byte back-bank writes with read-first responses
-  against the model, including half-width odd-byte dropping and read doubling;
-- the last active word and the zero-reading, write-ignoring reserved tail;
-- a write presented on the read-only front view changing nothing;
-- inactive palette RGB444 write/read with ignored upper entry bits;
-- palette commit and swap request both pending before the next vertical
-  blank, and a write while the swap is pending still targeting the back bank.
+### Actual frame
 
-## Actual-frame contract
+- All 16,000 back-bank words through the CPU port with index
+  `(3*x + 5*y) mod 256`, and all 256 inactive palette entries with
+  red=`i[7:4]`, green=`i[3:0]`, blue=red XOR green.
+- The last word is rewritten on the swap-request clock (with a commit) and
+  word zero twice while pending; the swap and palette flip exactly at public
+  `(799, 479)` with pending held every clock before; front-view reads show all
+  those writes.
+- One real 800x525 frame checks coordinates, visibility, active-low syncs,
+  frame events, black borders, 2x mapping and RGB444 every cycle. CRC32 over
+  each 12-bit value as two big-endian bytes for all 420,000 clocks:
+  `0xc3aeaaef` full width, `0x39e9750f` half width.
+- Row, lane and image-end words of the new back bank are rewritten: back
+  reads return new values, front-view reads old, a second frame reproduces
+  the CRC, and a final swap exposes the rewritten bank.
+- Inactive palette bank 0 is written white and reset pulsed: with bank 0
+  active and no commit, the first two image lines (1,280 pixels) stay black.
+  Undefined entries are never read.
 
-`n2d_framebuffer_vga_frame` and `n2d_framebuffer_vga_half_frame` are seeded
-with `32`, bounded to 2,300,000 cycles and a 600-second wall timeout. Each
-writes all 16,000 image words of the back bank through the public 32-bit CPU
-port and all 256 inactive palette entries through the public palette port.
-Source pixel `(x, y)` receives index `(3*x + 5*y) mod 256`; palette index `i`
-maps to red=`i[7:4]`, green=`i[3:0]`, and blue=red XOR green.
+## Gaps
 
-Posted-write ordering: the last image word is rewritten on the same clock as
-the swap request, with a palette commit, and word zero is rewritten twice on
-the following clocks while the swap is pending. The swap must happen exactly
-at the first vertical-blank line (public coordinates `(799, 479)` on the flip
-edge, pending held every clock before it), the palette must flip with it, and
-front-view reads must return all of those writes.
-
-The test then observes one real 800x525 frame. Every cycle checks aligned
-coordinates, visibility, active-low sync windows, frame events, border black,
-the 2x source mapping, and RGB444. CRC32 is accumulated over each 12-bit RGB
-value encoded as two big-endian bytes across all 420,000 raster clocks. The
-fixed expected CRC is `0xc3aeaaef` at full width and `0x39e9750f` at half
-width, where each stored pixel spans four output pixels.
-
-Back-bank invisibility: words at row, lane and image-end boundaries of the new
-back bank are then rewritten; back reads return the new values, front-view
-reads return the old ones, and a second complete frame must reproduce the
-same CRC. A final swap exposes the rewritten bank through the front view.
-
-Warm-reset black: all 256 entries of inactive palette bank 0 are then written
-white and reset is pulsed for one clock. Reset makes bank 0 active again over
-the retained front image, yet no commit has taken effect, so every output
-pixel must be black through the first two image lines (1,280 visible image
-pixels). Palette entries never written since reset are undefined and no test
-reads them.
-
-## Swap and palette vertical-blank contract
-
-`n2d_framebuffer_vga_vblank` and `n2d_framebuffer_vga_half_vblank` (seed `32`,
-1,800,000 cycles) arm a swap and a palette commit on the same clock one clock
-before, exactly on, and one clock after the first vertical-blank clock. Both
-must stay pending together and flip on the same edge: one clock later, on
-that clock, and one raster later respectively.
-
-## Limits
-
-These tests prove portable RTL behavior and embedded-memory isolation, not
-Quartus M9K packing, board pins, 25 MHz monitor tolerance, physical display
-quality, or a renderer. FPGA resource/timing evidence and physical
-observation remain separate.
-
-The [native state-qualified rendering gate](../platform/DV.md#native-performance-harness)
-selects full or half geometry explicitly. Half pixels are independently projected
-from the hash-pinned full baseline; both geometries retain all state, compiled
-call/mode and zero swap-guard checks. This no-input verification workload does
-not replace production input assertions or timing-faithful FPS measurement.
+Quartus packing, pins, monitor tolerance and physical quality belong to the
+[FPGA plan](../fpga/DV.md) and authorized board work; the half-width render
+oracle belongs to the
+[native rendering gate](../platform/DV.md#render-verification).

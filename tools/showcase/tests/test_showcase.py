@@ -42,7 +42,7 @@ SELECTION_ANCHORS = (
     "wiki/showcase/doom/project-stats.svg",
     "wiki/showcase/doom/regress-level0-summary.json",
     "wiki/showcase/doom/system-hierarchy.svg",
-    "wiki/src/nand2doom/fpga/MAS.md",
+    "wiki/src/nand2doom/fpga/HAS.md",
     "wiki/src/nand2doom/performance-btb-capacity-364.md",
     "wiki/src/nand2doom/rtl-diagram/nand2doom-rtl-diagram.json",
     "src/nand2linux/cfg/showcase.json",

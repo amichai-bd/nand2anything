@@ -2,7 +2,7 @@
 
 ## Bulk API and finite transfers
 
-The bulk wire format is owned by [I/O MAS](../../src/nand2doom/io/MAS.md#bulk-wire-extension).
+The bulk wire format is owned by [I/O HAS](../../src/nand2doom/io/HAS.md#bulk-wire-extension).
 `Client.capabilities()` sends the non-mutating legacy capability query once and
 requires N2B2/4096/flags3. `Client.bulk_write(address, data)` and
 `Client.bulk_read(address, length)` each perform exactly one bulk exchange and
@@ -44,7 +44,7 @@ No caller may treat that prefix as an accepted partial image.
 ## Streaming load
 
 The stream wire format is owned by
-[I/O MAS](../../src/nand2doom/io/MAS.md#streaming-load-session).
+[I/O HAS](../../src/nand2doom/io/HAS.md#streaming-load-session).
 `load MANIFEST --stream [--resume]` runs: identity Ping, maintained Halt,
 stream Hello (identity `N2S1`), all segment bytes as windowed Write frames,
 one chained stored-SDRAM Digest per segment, End, reset-PC, and optional
@@ -92,7 +92,7 @@ per-frame turnaround. Modelled timing is not physical transfer-rate evidence.
 [`n2d_uart.py`](../../../src/nand2doom/tools/n2d_uart.py) preserves the legacy API of the
 [`N2D1 and bulk codec`](../../../src/nand2doom/tools/n2d_uart_debug_host.py).
 [`uart.json`](../../../src/nand2doom/cfg/uart.json) records host baud, identity,
-and allowed windows matching the [I/O protocol](../../src/nand2doom/io/MAS.md).
+and allowed windows matching the [I/O protocol](../../src/nand2doom/io/HAS.md).
 The existing serial-pin DV consumers retain the codec's API and wire behavior.
 
 Run from the checkout root with Python 3.10 or newer (including native Windows
@@ -165,7 +165,7 @@ within the existing default one-second command timeout. No host timeout or
 wire-format change is required. A Halt timeout may leave the CPU stopped with
 maintenance still active; Ping cannot establish completed maintenance, and a
 later completion cannot repair unknown firmware clock history. The owning
-[Halt contract](../../src/nand2doom/memory/MAS.md#maintained-halt-bound) does
+[Halt contract](../../src/nand2doom/memory/HAS.md#maintained-halt-bound) does
 not authorize automatic retry, reset, Resume, or reuse of a failed capture.
 Exit codes are 0 success, 2 argument/manifest failure, and 3 dependency,
 transport, device, readback, or close failure. An operator interrupt also closes

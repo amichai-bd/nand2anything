@@ -397,7 +397,7 @@ belong to the owning project issue; this table is the API guidance.
 | nand2doom D-cache way tag (x2) | 512 x 13 | `read_set` | refill | `n2a_sdp_ram` | One M9K each. |
 | nand2doom framebuffer `cpu_ram` (x4) | 16,384 x 8 | `byte_address[15:2]` (= write address) | lane write | `n2a_sync_ram` | 16 M9Ks each, `Single Port` mode preserved. Probed by `common_sync_ram_16384x8`. |
 | nand2doom framebuffer `scan_ram` (x4) | 16,384 x 8 | `scan_address[15:2]` | same lane write | `n2a_sdp_ram` | 16 M9Ks each; mixed-port `Old data`. Probed by `common_sdp_ram_16384x8`. |
-| nand2doom VGA palette (`u_palette_low`, `u_palette_high`) | 512 x 8 (bits 7:0), 512 x 4 (bits 11:8), both banks as `{bank, index}` | port A `{~active_bank, index}` (software), port B `{active_bank, scan_index}` (scan) | port A: strobe 0 / strobe 1 palette write; port B: never | `n2a_tdp_ram` ([video MAS](../../nand2doom/video/MAS.md)) | The ports always address different banks, so no collision occurs. No reset; scanout is black until the first commit. |
+| nand2doom VGA palette (`u_palette_low`, `u_palette_high`) | 512 x 8 (bits 7:0), 512 x 4 (bits 11:8), both banks as `{bank, index}` | port A `{~active_bank, index}` (software), port B `{active_bank, scan_index}` (scan) | port A: strobe 0 / strobe 1 palette write; port B: never | `n2a_tdp_ram` ([video HAS](../../nand2doom/video/HAS.md)) | The ports always address different banks, so no collision occurs. No reset; scanout is black until the first commit. |
 | nand2doom bulk UART staging | 4096 x 8 | shared | phase-selected | `n2a_sync_ram` (already) | Follows the same Quartus file selection as the other single-port arrays. |
 | nand2linux VGA bus lanes (text and font, `g_lane[*].u_bus`, 4 lanes each) | 1024 x 8 | shared, enabled by `rd_en` | `wr_en && lane_wr_en[lane]`, no reset gating | `n2a_sync_ram_held` ([platform MAS](../../nand2linux/platform/MAS.md)) | Hold under stall and OLD data on the bus collision; `rst` qualifies assertions only. Oracle `n2l_vga_ram_contract`. |
 | nand2linux VGA pixel replicas (text and font, `g_lane[*].u_pix`, 4 lanes each) | 1024 x 8 | `pix_word_idx` on `pix_clk` | same lane write on `clk` | `n2a_sdp_ram_dc` | Explicit replication instead of an inferred three-port array; probed by `common_sdp_ram_dc_1024x8`; the checked-in QSF selects the Intel files. |
@@ -464,7 +464,7 @@ its existing power-up cycle count rather than recalculating it from a nominal
 frequency: the board's 5000 cycles are 400 microseconds at 12.5 MHz. Its
 controller initializes with eight refresh commands. Doom's
 [memory HAS](../../nand2doom/memory/HAS.md) and
-[MAS](../../nand2doom/memory/MAS.md#sdram-controller) own its request acceptance,
+[HAS](../../nand2doom/memory/HAS.md#sdram-controller) own its request acceptance,
 response/error behavior, two initialization refreshes, per-beat commands,
 precharge and refresh scheduling. Neither profile inherits the other's timing.
 

@@ -150,5 +150,5 @@ the same diagram profile; the FPGA fit is the latest recorded one, the 1024-entr
 (recorded with [#539](https://github.com/amichai-bd/nand2anything/pull/539) on 2026-10-11:
 DE10-Lite 25,895 LE and 174/182 M9K, DE2-115 27,715 LE and 320/432 M9K). That
 study records no register count, so the panel says "registers not recorded";
-device capacities come from the [fitted results](../../src/nand2doom/fpga/MAS.md#fitted-results). No fit was run for this
+device capacities come from the [fitted results](../../src/nand2doom/fpga/HAS.md#fitted-results). No fit was run for this
 panel.

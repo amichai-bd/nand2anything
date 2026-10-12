@@ -67,7 +67,7 @@ game is printed before the controls open.
 
 ## Stream load with digest skip
 
-One [stream session](../../src/nand2doom/io/MAS.md#streaming-load-session)
+One [stream session](../../src/nand2doom/io/HAS.md#streaming-load-session)
 covers the load: Hello, then per manifest segment in address order:
 
 - The **program segment** (the one holding the entry) is always loaded: its

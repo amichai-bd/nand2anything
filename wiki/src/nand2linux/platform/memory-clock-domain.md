@@ -244,7 +244,7 @@ rule 6; request and payload registers still obey rule 2.
 - Today's capture does not scale. DQ is sampled by the controller edge half a
   period after the 180-degree device clock edge. n2d measured that path on
   the same DE2-115 pins and SDC budget
-  ([n2d timing baseline](../../nand2doom/fpga/MAS.md#timing-baseline-and-50-mhz-analysis),
+  ([n2d timing baseline](../../nand2doom/fpga/HAS.md#timing-baseline-and-50-mhz-analysis),
   #310):
   - DQ lands 12.3-14.4 ns after launch;
   - that limits the system to about 35-40 MHz.

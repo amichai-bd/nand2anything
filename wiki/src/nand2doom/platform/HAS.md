@@ -1,20 +1,12 @@
 # nand2doom platform architecture
 
-## System contract
-
-nand2doom is a 25 MHz RV32IM machine-mode system whose product milestone is a
-freestanding C build of Doom with VGA video and keyboard input. It has no MMU
-or TLB. The project uses modern SystemVerilog at architectural block boundaries;
-the `nand2` name does not imply NAND-gate decomposition.
-
-The cross-project [RISC-V ownership boundary](../../riscv/ownership.md) owns
-neutral RV32IM execution ports and architectural observation. nand2doom owns
-the machine-mode trap adapter, physical address map, caches, precise debug
-stop, and all Doom devices around that boundary. nand2linux privilege, MMU,
-TLB, interrupt-controller, firmware, and address-map policy are not parameters
-of this platform.
-
-The platform integrates these owners:
+nand2doom is a 25 MHz RV32IM machine-mode system without MMU or TLB whose
+product milestone is freestanding C Doom with VGA video and keyboard input.
+The [RISC-V ownership boundary](../../riscv/ownership.md) owns neutral
+execution ports and observation; nand2doom owns the trap adapter, physical
+address map, caches, precise debug stop and every Doom device. nand2linux
+privilege, MMU, interrupt, firmware and address-map policy are not parameters
+of this platform. The [DV plan](DV.md) owns verification.
 
 | Owner | Responsibility | Primary interfaces |
 | --- | --- | --- |
@@ -23,32 +15,26 @@ The platform integrates these owners:
 | [Video](../video/HAS.md) | Double-buffered 8bpp framebuffer, palette, 2x scanout, RGB/sync | uncached CPU/host port, VGA RGB444/HSYNC/VSYNC |
 | [I/O](../io/HAS.md) | UART packet debug and unified PS/2/host Set-2 input | serial pins, host-memory master, Virtual JTAG keyboard, input MMIO |
 | [Software](../software/HAS.md) | `ilp32` runtime, linker/image format, Doom platform shim | SDRAM image, MMIO, framebuffer, external game-data manifest |
+| [FPGA](../fpga/HAS.md) | Board tops, clocks, pins, Quartus gate | board pins |
 
-Shared blocks are reused only through stable project-neutral contracts. Address
-decode, cacheability, boot policy, and error responses remain thin nand2doom
-integration policy rather than parameters forced into common RTL.
+Shared blocks are reused only through project-neutral contracts; decode,
+cacheability, boot and error policy stay thin nand2doom integration.
 
-## Clock, reset, and boot
+## Requirements
 
-The DE10-Lite board wrapper derives one 25 MHz system/pixel clock from its
-50 MHz oscillator using a board-specific clock block. Portable Verilator tops
-receive 25 MHz directly and do not instantiate vendor simulation libraries.
-SDRAM clock phase and pin timing belong to the
-[FPGA specification](../fpga/HAS.md) and memory specification.
-
-External reset assertion is synchronized into the 25 MHz domain and reset
-deassertion is synchronous. Reset starts SDRAM initialization, clears valid and
-control state, blanks VGA, empties input queues, invalidates caches, and holds
-the CPU stopped at PC `0x0000_0000`. Once SDRAM reports initialized, UART host
-commands may load an image. Only explicit resume lets the CPU execute. No
-implicit boot ROM, filesystem, MMU, or firmware monitor is required for the
-first milestone.
+| ID | Requirement |
+| --- | --- |
+| PLAT-R1 | One 25 MHz system/pixel clock; portable Verilator tops receive it directly with no vendor library. Reset asserts asynchronously and releases synchronously. |
+| PLAT-R2 | Reset starts SDRAM initialization, clears valid and control state, blanks VGA, empties input queues, invalidates caches and holds the CPU at PC `0x0000_0000`. After SDRAM initialization the host may load; only an explicit Resume executes. No boot ROM, filesystem or monitor. |
+| PLAT-R3 | Every accepted data request selects exactly one owner; unmapped requests return an access error with no side effect. |
+| PLAT-R4 | Every accepted operation completes or errors; arbitration is starvation-free; no block drops backpressure. |
+| PLAT-R5 | A framebuffer swap takes effect only at vertical blank; a swap and palette commit in one write flip at the same blank. |
+| PLAT-R6 | Precise Halt succeeds only when I-cache invalidation and D-cache maintenance both succeed; a writeback error keeps debug memory closed, times out the Halt and retries while halt stays requested. Timeout never resumes. |
+| PLAT-R7 | The product top has no preload, fault-injection, direct-array or fast-memory port. |
 
 ## Address map
 
-All addresses are 32-bit byte addresses. Configuration will become the
-executable source for these values when RTL is introduced; until then this page
-owns them.
+32-bit byte addresses. Subsystem pages own register offsets.
 
 | Inclusive range | Owner | Behavior |
 | --- | --- | --- |
@@ -58,114 +44,104 @@ owns them.
 | `0x1002_0000`-`0x1002_ffff` | Framebuffer front view | Uncached read-only view of the displayed bank in the same layout; a write is an access error. |
 | `0x2000_0000`-`0x2000_0fff` | System | Identification, completion/failure marker, monotonic tick, reset/halt status. |
 | `0x2000_1000`-`0x2000_1fff` | Video control | Palette commit, framebuffer swap, active banks, frame sequence, and video status. |
-| `0x2000_2000`-`0x2000_2fff` | Input | Unified FIFO data/status/control/inject for PS/2, UART and JTAG events. |
+| `0x2000_2000`-`0x2000_2fff` | Input | Unified FIFO data/status/control/inject for PS/2, UART and JTAG events ([registers](../io/HAS.md#ps2-mmio-registers)). |
 | `0x2000_3000`-`0x2000_3fff` | UART application/status | Optional software byte queues and transport diagnostics; not the host debug master. |
 | all other addresses | Platform decoder | Access error with no side effect. |
 
-Individual register offsets and bit fields belong to subsystem MAS documents
-and generated configuration. An implementation must reject overlap and ensure
-that each accepted request selects exactly one owner.
+### System and video-control registers
 
-## Integrated validation platform
+| Window | Offset | Access | Definition |
+| --- | ---: | --- | --- |
+| System | `0x000` | read | Identity |
+| System | `0x004` | read/write, byte strobes | Software completion/failure marker |
+| System | `0x008` | read | Wrapping 25 MHz tick |
+| System | `0x00c` | read | Halt and maintenance status |
+| Video | `0x000` | write lane 0 | Bit 0 requests a palette commit |
+| Video | `0x004` | read | Active palette bank, pending commit, frame sequence |
+| Video | `0x008` | read/write lane 0 | Write: bit 0 swap, bit 1 palette commit, armed the same clock. Read `{30'b0, swap_pending, front_bank}`. No lane 0 is an access error. |
+
+## Composition
 
 [`n2d_system`](../../../../src/nand2doom/rtl/other/n2d_system.sv) is the
-synthesizable portable 25 MHz integration top. It composes the product RV32IM
-core, I- and D-caches, precise UART debug path, embedded framebuffer/palette/
-VGA, and unified PS/2/UART/JTAG Set-2 input FIFO behind an external three-master
-line-memory boundary. System
-registers provide identity at offset `0x000`, software completion at `0x004`,
-a wrapping 25 MHz tick at `0x008`, and halt/maintenance status at `0x00c`.
-Video-control offset `0x000` requests a palette commit, offset `0x004`
-reports palette and frame status, and offset `0x008` requests a framebuffer
-swap, optionally together with a palette commit, and reports the front bank
-and swap pending. The
-`FRAMEBUFFER_FULL_WIDTH` parameter selects the [bank geometry](../video/HAS.md#framebuffer-and-palette):
-full width by default and on the DE2-115, half width on the DE10-Lite.
+synthesizable single-clock integration top: core, both caches, UART debug,
+framebuffer/palette/VGA and the unified Set-2 FIFO behind an external
+three-master line-memory boundary (I-cache, D-cache, halted UART SDRAM
+adapter). `FRAMEBUFFER_FULL_WIDTH` selects the
+[bank geometry](../video/HAS.md#framebuffer-and-palette): full width by default
+and on the DE2-115, half width on the DE10-Lite.
 
-The product top has no preload, fault-injection, direct-array, or fast-memory
-port. A simulation-only wrapper excluded under `SYNTHESIS` preloads the exact
-manifest as byte-enabled 256-byte bursts while reset holds product logic inactive;
-an assertion rejects use after reset release. The serial wrapper instead loads
-the identical manifest through UART. The `n2d_system_product` target compiles
-only the synthesizable source closure and structurally excludes both wrappers.
+- Instruction traffic always enters the I-cache. Data addresses select
+  exactly one of SDRAM via the D-cache, the back-bank window, the front view,
+  palette, system/video control or input; a front-view write decodes as
+  unmapped.
+- Both framebuffer windows share one always-ready port with a one-clock
+  response landing in the core's memory-completion slot, so framebuffer
+  accesses complete without a hold (UNCACHED_WAIT zero), stores are
+  effectively posted, and program order holds against swap requests.
+- One registered owner routes the single outstanding data response; a
+  request accepted on the response-sampling edge takes ownership on that
+  edge, so the core can issue back to back across devices.
+- Framebuffer and palette debug transactions pass through a second atomic
+  staging adapter and a line-to-word bridge
+  (`n2d_debug_device_line_bridge`) into their published ports, so an aborted
+  multiword device command has no side effect.
+- PS/2, UART `CMD_INPUT` and the JTAG byte stream meet only at the FIFO;
+  input never enters a debug-memory adapter or maintenance control.
+- `framebuffer_front_bank_o` and `framebuffer_swap_pending_o` let monitors
+  attribute writes to the back bank and take frames at swaps; debug
+  framebuffer requests always use the back bank.
+- Assertions: one-hot decode, framebuffer bounds, debug exclusion after
+  maintenance failure, reset-only use of simulation preload.
 
-## Bandwidth and progress
+Scanout uses embedded RAM, so SDRAM bandwidth is shared only by instruction
+fills, data fills/writebacks and halted-host traffic. Software draws directly
+into the back bank with uncached stores that never miss in or evict from the
+D-cache. The [maintained Halt bound](../memory/HAS.md#maintained-halt-bound)
+gives 65,536 clocks; short debug watchdogs stay 4,096.
 
-Framebuffer scanout uses embedded RAM and therefore cannot starve SDRAM. SDRAM
-bandwidth is shared only by instruction fills, data fills/writebacks, and
-halted-host traffic. The blocking first implementation values bounded progress
-over throughput: every accepted operation completes or returns an error, cache
-arbitration is starvation-free, and no block silently drops backpressure.
+### Simulation wrappers
 
-Software draws each frame directly into the back framebuffer bank with
-uncached embedded-RAM stores that never wait, so screen writes neither miss in
-nor evict from the D-cache. VGA reads the front bank on independent RAM
-ports. A framebuffer swap takes effect only at a vertical-blank boundary, so
-the display never tears. A swap and a palette commit requested by the same
-video-control write take effect at the same vertical blank, so no raster
-shows a frame with another frame's palette; a palette commit requested alone
-applies at the next vertical blank on its own.
-
-A precise debug halt is not complete merely because both maintenance engines
-pulse done. I-cache invalidation and D-cache maintenance must both succeed.
-A D-cache writeback error keeps debug memory closed, causes the active UART
-Halt command to time out, and leaves the dirty line valid while the platform
-retries maintenance. A later command can succeed only after an error-free
-retry makes memory coherent.
-The [memory timing owner](../memory/MAS.md#maintained-halt-bound) derives the
-separate 65,536-cycle maintained-Halt allowance. The platform's 4,096-cycle
-short debug transaction watchdog is unchanged; Ping's core-halted bit does not
-prove maintenance completion. A timeout never implies automatic Resume.
-
-## Verification ladder
-
-All RTL simulation uses Verilator and Python is the primary stimulus, model,
-scoreboard, and orchestration language. Generated output stays under
-`workdir/`.
-
-| Tier | Required evidence | Speed policy |
+| Wrapper | Memory | Loading |
 | --- | --- | --- |
-| Sub-IP | Focused core, M-unit, cache, arbiter, framebuffer, UART, and PS/2 tests against independent Python models | Default edit loop; compile only the changed dependency cone. |
-| Compiled C | Fresh RV32IM image loaded over serialized UART debug, fast abstract line memory, retirement scoreboard, completion signature, cache activity, and framebuffer hash | Bounded default project smoke; no backdoor preload. |
-| Integrated system | CPU, caches, memory controller, framebuffer, real serial UART, and real PS/2 pins; both input transports feed one software FIFO | Level above the C smoke; still uses portable memories. |
-| Pin protocols | SDRAM command/DQ BFM, UART serial timing, PS/2 serialized frames, and one actual-size VGA frame | Focused and bounded; not multiplied into every software test. |
-| Doom E2E | Authorized engine/data manifests, boot marker, deterministic first frame, injected key press/release, later state/frame marker | Opt-in slow gate with explicit timeout and artifact digest. |
-| FPGA | Structural checks, Quartus resource/timing evidence at 25 MHz, then separately authorized physical observation | Never substitutes for Verilator behavior. |
+| `n2d_c_runtime_system` | Fast model | Serial UART Load of the manifest |
+| `n2d_integrated_system` | Fast model | Simulation-only 256-byte byte-enabled preload of the exact manifest while product reset is asserted; excluded under `SYNTHESIS`; assertion rejects use after release |
+| `n2d_sdram_system` | Product `n2d_memory_controller` and `n2d_sdram_device_model` | Preload; system held in reset until SDRAM initialization |
 
-Tests fail on timeout, warning, unknown architectural result, duplicate or
-missing retirement, protocol instability, signature mismatch, or frame-hash
-mismatch. Seeded tests print their seed. Fast C and system tests preload exact
-manifest bytes through a harness; a distinct UART test proves serial loading so
-every regression does not pay serial-wire time.
+Both fast wrappers run the same generated RV32IM/ILP32 image.
+`n2d_system_product` compiles only the synthesizable closure and structurally
+excludes every wrapper.
 
-## Ordered implementation milestones
+## RTL style
 
-1. Build/DV, reset/assertion, and portable RAM foundations.
-2. Register file, RV32I decode/ALU, control/load-store, and retirement.
-3. Generated RV32I program followed by all RV32M operations and compiled-C
-   execution.
-4. I-cache, D-cache, memory controller, fast line memory, then pin-level SDRAM.
-5. UART host halt/load/peek/poke and its Python host utility.
-6. PS/2 FIFO and true indexed framebuffer/palette/VGA scanout.
-7. Integrated owned C renderer and Doom-shaped cache/input/video stress test.
-8. Separately licensed Doom source integration and authorized game-data policy.
-9. Bounded Doom boot, frame, and input E2E evidence.
-10. DE10-Lite Quartus integration and separately authorized physical bring-up.
+All product files keep the `n2d_` prefix under `src/nand2doom/rtl/{core,ls,other}/`
+([project layout](../README.md#product-source-layout-and-compatibility)).
+Product RTL writes no clocked process of its own: each register group is a
+packed struct (or a few scalars) computed in a blocking `always_comb` from
+`_q` values and registered through one canonical
+[common register macro](../../common/clock_reset/HAS.md); asynchronous-reset
+blocks use the asynchronous forms. Flop arrays use the common array and
+indexed-write macros; RAMs use `n2a_sync_ram`/`n2a_sdp_ram`/`n2a_tdp_ram`.
+Nets are `logic` with separate `assign`s; `DRAM_DQ` is the only `tri`.
+Assertions use the common clocked, property, initial and parameter forms; no
+product file has an `` `ifdef SYNTHESIS ``. Vendor-versus-portable selection
+is only by source lists naming one backend per pair. Pure helpers live in
+`n2d_pkg`; every state record and enum is a package type
+([RTL BKM](../../../bkm/bkm_rtl.md#types-and-shared-constants-live-in-packages)):
+core-stage records in `n2d_core_pkg`, others in the type-only
+`n2d_core_types_pkg`, `n2d_ls_types_pkg` and `n2d_types_pkg`. A
+parameter-sized field is its own zero-reset register beside the record. Each
+source list names a package before its first user.
 
-Each milestone is delivered through one or more bounded issues. A later issue
-may tune cache geometry or M-unit latency only after behavior is preserved and
-measurement shows a need.
+## Milestones
 
-## Provenance and reuse
+In order: (1) build/DV, reset and RAM foundations; (2) register file,
+decode/ALU, load/store, retirement; (3) RV32I program, RV32M, compiled C;
+(4) caches, controller, fast memory, pin-level SDRAM; (5) UART host debug;
+(6) PS/2 and framebuffer/VGA; (7) owned C renderer stress test; (8) licensed
+Doom and game-data policy; (9) Doom boot, frame and input evidence;
+(10) Quartus and authorized physical bring-up.
 
-Local reference designs are evidence for interface hazards and test ideas, not
-an implicit source license. Product code may be copied or adapted only when its
-provenance record names the exact source revision, file list, compatible license, retained
-notice, adaptation, and independent verification. Files without an explicit
-grant are clean-room concept references only.
-
-The available MIT provenance record for a 25 MHz SDRAM controller makes that
-controller a possible later adaptation; this architecture does not import it.
-UART, PS/2, CPU, cache, framebuffer, software, and DV are independently
-specified here unless their own implementation issue establishes compatible
-provenance. Proprietary game assets and commercial build output are excluded.
+Cache geometry or M-unit latency changes need preserved behavior and a
+measured need. Reference designs are interface and test evidence only; code
+is adapted only with the provenance record AGENTS.md requires. Proprietary
+game assets and commercial build output are excluded.

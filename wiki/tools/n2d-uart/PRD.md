@@ -3,7 +3,7 @@
 The host needs a small native Windows or POSIX Python CLI for the existing
 N2D1 debug endpoint: inspect status, halt, inspect or modify bounded memory,
 load a generated image, choose its entry point, resume explicitly, and inject
-Set-2 events. The existing [wire protocol](../../src/nand2doom/io/MAS.md#version-1-wire-protocol)
+Set-2 events. The existing [wire protocol](../../src/nand2doom/io/HAS.md#version-1-wire-protocol)
 and [image/asset contract](../../src/nand2doom/software/HAS.md) remain authoritative.
 
 The tool must validate all arguments and all manifest bytes before opening a
@@ -19,7 +19,7 @@ support mandatory full readback for bulk loading, and leave execution stopped un
 requested and preceding operations succeed. Failure must stop subsequent
 commands and produce a nonzero status with finite diagnostics.
 
-The capability-checked [bulk extension](../../src/nand2doom/io/MAS.md#bulk-wire-extension)
+The capability-checked [bulk extension](../../src/nand2doom/io/HAS.md#bulk-wire-extension)
 reduces USB round trips without changing baud or driver configuration. It adds
 CRC32-protected 4..4096-byte aligned SDRAM writes and SDRAM/framebuffer reads;
 masked legacy tails preserve adjacent bytes. The CLI remains usable on native

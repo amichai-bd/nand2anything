@@ -69,7 +69,7 @@ module n2d_de2_115
 
     // Architectural observation ports are simulation/debug monitors, not pins.
     /* verilator lint_off PINCONNECTEMPTY */
-    // The whole debug link runs at the 3 Mbaud load rate (io/MAS.md "Link
+    // The whole debug link runs at the 3 Mbaud load rate (io/HAS.md "Link
     // rate"); two full-width 320x200 framebuffer banks fit the DE2-115 M9K
     // budget (video/HAS.md), as does the 32 KiB four-way D-cache
     // (memory/HAS.md).

@@ -922,7 +922,7 @@ async def _check_btb_index_tag_boundaries(dut) -> None:
 
 async def _check_btb_reset_sweep(dut) -> None:
     """The reset sweep clears the whole table and no lookup hits before it
-    ends (core/MAS.md "Reset sweep"). Sites at index N - 1 and index 0 are
+    ends (core/HAS.md "Reset sweep"). Sites at index N - 1 and index 0 are
     trained (their second calls predicted at fetch); after a reset and the
     N-clock sweep the same program sees cold entries again. A loop at the
     top indices is predicted at fetch after the sweep; run again from reset

@@ -18,7 +18,7 @@ owns byte masks, reset write gating and a delayed read qualifier/held-output
 mux preserving the one-edge read and disabled-read hold contract. Separate
 project-owned pixel replicas provide the second clock; the common RAM is unchanged.
 
-The nand2doom [bulk UART adapter](../../nand2doom/io/MAS.md#bulk-wire-extension)
+The nand2doom [bulk UART adapter](../../nand2doom/io/HAS.md#bulk-wire-extension)
 uses this primitive at 4096x8 for RX/read-response staging. Its disjoint phases
 select the one port and wait for the synchronous read before serializing bytes;
 it adds no reset or new common-memory behavior.

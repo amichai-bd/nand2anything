@@ -20,7 +20,7 @@
 `include "src/common/rtl/macros.vh"
 
 module n2d_rv32im_core #(
-    // Fetch predictors (core/MAS.md); 0 removes either one
+    // Fetch predictors (core/HAS.md); 0 removes either one
     parameter int RAS_DEPTH = n2d_core_pkg::RAS_DEPTH_DEFAULT,
     parameter int BTB_ENTRIES = n2d_core_pkg::BTB_ENTRIES_DEFAULT
 ) (
