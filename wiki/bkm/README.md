@@ -1,6 +1,6 @@
 # Best Known Methodologies
 
-These pages are the canonical repository-wide engineering methods:
+Repository-wide engineering methods:
 
 - [RTL](bkm_rtl.md)
 - [Design verification](bkm_dv.md)

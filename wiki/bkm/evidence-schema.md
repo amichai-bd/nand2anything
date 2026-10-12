@@ -1,16 +1,13 @@
 # Retained evidence schema (`n2a-evidence/1`)
 
 Every directory under the main checkout's `workdir/evidence/` holds one
-`evidence.json` in this format, so retained results can be parsed and
-compared across PRs. The [retained evidence budget](bkm_devops.md#retained-evidence-budget)
-owns what may be kept beside it. The
-[evidence tool](../tools/evidence/SPEC.md) validates this format and prints
-history tables from it.
-
-The PR or issue text stays the durable proof, and a nand2linux PR's numbers
-live in its [performance-history record](../perf-history/README.md).
-`evidence.json` is a machine index: identity, checks and links, plus numbers
-only where no record exists. It never copies logs.
+`evidence.json` in this format, so retained results parse and compare across
+PRs. The [retained evidence budget](bkm_devops.md#retained-evidence-budget)
+owns what may sit beside it; the [evidence tool](../tools/evidence/SPEC.md)
+validates it and prints history tables. It is a machine index (identity,
+checks, links, and numbers only where no
+[performance-history record](../perf-history/README.md) exists), never a copy
+of logs; the PR or issue text stays the durable proof.
 
 ## Fields
 
@@ -39,11 +36,9 @@ not known is `null`, an empty list or an empty object, never a guess.
 | `board` | Physical results: `boot_s` (Linux boot seconds), `donut_fps`, `donut_ipc` |
 
 A PR with a performance-history record sets `links.perf_history` and leaves
-`metrics` empty: the record is the single source of its IPC, fit and board
-numbers, and the tool reads them from it. A document with both a link and any
-`metrics` section is rejected. `metrics` holds numbers only when no record
-exists, for example a study measured before records began or another
-project's run.
+`metrics` empty; the tool reads the numbers from the record. A link plus any
+`metrics` section is rejected. `metrics` is for runs without a record (a study
+before records began, another project's run).
 
 ## Example
 

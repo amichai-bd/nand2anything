@@ -1,11 +1,11 @@
 # Doom: fresh DE2-115 memory-readback gallery
 
-These are **physical FPGA memory-readback samples** acquired on 2026-10-08
-from production source `206b4f74d24cfe5522994757aa44e694f01e5e96` at 25 MHz.
-A fresh SOF program and full verified firmware/Freedoom load preceded startup.
-This is the executed source, not a claim that the gallery PR head ran on board.
-The [historical DE10-Lite gallery](../README.md#uart-framebuffer-samples) retains
-its original files, attribution and README references.
+**Physical FPGA memory-readback samples**, acquired 2026-10-08 from
+production source `206b4f74d24cfe5522994757aa44e694f01e5e96` at 25 MHz after
+a fresh SOF program and full verified firmware/Freedoom load (the executed
+source, not the gallery PR head). Readback establishes framebuffer contents
+only: not a photograph, electrical VGA/sync capture or FPS, and capture pauses
+execution. [Historical DE10-Lite gallery](../README.md#uart-framebuffer-samples).
 
 | Completed gameplay frame | Sequence | Native 320x200 PNG | Bytes |
 | --- | --- | --- | --- |
@@ -15,74 +15,56 @@ its original files, attribution and README references.
 
 ![Three fresh sampled Doom frames](sampled.gif)
 
-The GIF is **sampled animation**, in that order, with three 1000 ms frames and
-loop=0; it is 83,862 bytes. These editorial durations do not measure FPS.
-All four files total **159,287 bytes**. Together with the unchanged historical
-164,970-byte set, memory-readback media totals **324,257 bytes**, below the
-[finite 384 KiB exception](../../../bkm/bkm_devops.md#output-and-evidence).
-Each individual set is below 256 KiB. The existing webcam has its separate
-256 KiB bound; no new photograph is published here.
+**Sampled animation**: three 1000 ms frames in order, loop=0, 83,862 bytes.
+Set total **159,287 bytes**; with the 164,970-byte historical set,
+**324,257 bytes** ([limits](../../../bkm/bkm_devops.md#output-and-evidence)).
+
+<!-- wiki-budget: verbatim acquisition commands and the exact-verification script are the reproduction record -->
 
 ## Acquisition and qualification
 
 The [capture specification](../../../tools/n2d-capture/SPEC.md) owns the ABI,
-deadlines and failure handling. The actual 1120-byte mailbox at `0x9c900`,
-request at `0x9c90c`, frozen palette at `0x9c960` and linked identity at `0x39e98`
-were resolved from this manifest/ELF rather than copied from historical addresses.
-The double-buffer seam completes the pending swap, copies displayed front to
-back, settles palette coherence and waits two raster advances before publishing
-READY last. Each capture reads 64,000 indices plus 1024 palette bytes in exactly
-17 checked bulk exchanges. Maintained Halt writes back caches; release succeeds,
-clock generation advances and the handle closes. No inactive palette-MMIO read
-or host color substitution supplies pixels.
+deadlines and failure handling.
 
-The physical operator verified the fresh load (29,194,492 bytes, zero skipped)
-and a running Ping, acquired sequences 1/2/3 at completed gameplay frames
-41/81/126, and reported successful release and close for all three. The two
-intervening commands used `n2d_jtag_keyboard.py --seconds 5 --yes key
-'Turn right' --mode tap --hold 0.35`, sending make `E0 74` and break `E0 F0 74`,
-with requested 0.5-second neutral intervals afterward. Actual make-to-break
-holds were not measured: whole commands took 1.82 and 1.57 seconds, including
-transport overhead. No precise held duration is inferred from them.
+| Item | Value |
+| --- | --- |
+| Addresses (resolved from this manifest/ELF, not copied from history) | 1120-byte mailbox `0x9c900`, request `0x9c90c`, frozen palette `0x9c960`, linked identity `0x39e98` |
+| Display seam | completes the pending swap, copies displayed front to back, settles palette coherence, waits two raster advances, publishes READY last |
+| Per capture | 64,000 indices plus 1024 palette bytes in exactly 17 checked bulk exchanges; maintained Halt writes back caches; release succeeds, clock generation advances, handle closes; no inactive palette-MMIO read or host color substitution |
+| Load | fresh, 29,194,492 bytes, zero skipped, then a running Ping |
+| Sequences | 1/2/3 at completed gameplay frames 41/81/126; release and close succeeded for all three |
+| Input between captures | `n2d_jtag_keyboard.py --seconds 5 --yes key 'Turn right' --mode tap --hold 0.35` (make `E0 74`, break `E0 F0 74`), then a requested 0.5 s neutral interval. Make-to-break holds were not measured; whole commands took 1.82 and 1.57 s including transport, so no held duration is inferred |
+| Agreed envelope | fifteen-minute replacement slot and final **HALTED** state, agreed before delegation |
+| Capture deadlines | entry age ≤ 10 s, 120 s operation, 105 s new-command cutoff, 15 s generation, 30 s READY |
+| Generation triples (before/READY/after) | 2/18698/18699, 18738/34600/34602, 34646/72559/72562 |
 
-A fifteen-minute replacement slot and final **HALTED** state were explicitly
-agreed before delegation. Fresh programming/load/resume establishes the
-conditional clock history; captures enforce entry age at most 10 seconds,
-120-second operation deadline, 105-second new-command cutoff, 15-second
-generation deadline and 30-second READY deadline. Observed generation triples
-(before/READY/after) were 2/18698/18699, 18738/34600/34602 and
-34646/72559/72562. Clock continuity depends on the operator's exclusive-history
-attestation and observed service; the final maintained Halt ends that running
-interval. Resources were released. No indefinite later Resume is qualified.
+Clock continuity is conditional on fresh programming/load/resume, the
+operator's exclusive-history attestation and observed service; the final Halt
+ends it and no later Resume is qualified.
 
-[provenance.json](provenance.json) records source/build/tool/artifact hashes,
-raw report/index/palette/RGB hashes, frame metadata, release progress, input
-limits and publication budgets without private machine paths. The reused SOF
-was qualified against all 46 board source/constraint inputs, identical board
-configuration and the original fit gate; no identical RTL was rebuilt.
-Focused capture/helper/decoder tests passed (46), control tests passed (57),
-and native Verilator `n2d_capture` and `n2d_capture_system` passed at seed 68.
-The system gate covers real double-buffer captures, public VGA RGB/sync,
-release and clock progress; simulation is separate from physical acquisition.
+[provenance.json](provenance.json) records source, build, tool and artifact
+hashes; raw report, index, palette and RGB hashes; frame metadata, release
+progress, input limits and publication budgets, without private paths. The
+reused SOF was qualified against all 46 board source and constraint inputs,
+identical board configuration and the original fit gate; no identical RTL was
+rebuilt. Focused capture/helper/decoder tests (46) and control tests (57)
+passed, as did native Verilator `n2d_capture` and `n2d_capture_system` at
+seed 68; the system gate covers real double-buffer captures, public VGA
+RGB/sync, release and clock progress, separately from physical acquisition.
 
-All three PNGs were visually inspected: room, wall/weapon, then side alcove
-views are distinct. Only Freedoom scene/HUD pixels appear; no readable private
-material or identifiable person appears. The HUD face is artwork. No cropping,
-interpolation, recoloring or generated pixels were applied. Readback establishes
-framebuffer contents, not physical VGA electrical/sync behavior or measured FPS.
-Capture pauses execution. The samples are hardware memory readback, not a
-photograph, an electrical VGA capture or measured real-time FPS.
+All three PNGs were inspected: room, wall/weapon and side alcove views are
+distinct; only Freedoom scene/HUD pixels appear (the HUD face is artwork), no
+private material or identifiable person. No cropping, interpolation,
+recoloring or generated pixels.
 
 ## Reproducing qualified build and acquisition
 
-These commands document the executed procedure; they grant no device access.
-The authorized operator must reserve the board, verify device/wiring/voltages,
-rehash the qualified inputs, supply the verified port/cable/device and agree
-final state before using live options. Stop on failed or uncertain state;
-there is no automatic reload, Resume or recovery. Use a fresh known load,
-never Resume an old indefinitely halted image. The SOF hash and its original
-fit evidence are recorded in provenance; reproduction may reuse it only after
-all relevant source/configuration/constraint hashes match again.
+The executed procedure; it grants no device access. The authorized operator
+reserves the board, verifies device, wiring and voltages, rehashes inputs,
+supplies the verified port/cable/device and agrees the final state first.
+Stop on uncertain state (no automatic reload, Resume or recovery); always use
+a fresh load. Reuse the SOF only while all source, configuration and
+constraint hashes match provenance.
 
 ```sh
 python3 -B src/nand2doom/tools/n2d_doom.py build --variant production \
@@ -104,19 +86,18 @@ python3 -B src/nand2doom/tools/n2d_jtag_keyboard.py \
   --seconds 5 --yes key 'Turn right' --mode tap --hold 0.35
 ```
 
-Start the first capture within five seconds after fresh Resume/running Ping.
-After successful capture/release, one Right command and a 0.5-second neutral
-interval precede frame02. Repeat that input once before frame03, using distinct
-output directories. The history attestation must remain truthful for each
-capture. Confirm all three successful releases/handle closes before the agreed
-final maintained Halt and resource release. Compiler/libc/source hashes and tool
-versions in provenance pin the build; a later build must resolve its own ELF
-addresses and identity rather than reuse these addresses.
+Start the first capture within five seconds of fresh Resume and running Ping.
+After each successful capture and release, one Right command and a 0.5 s
+neutral interval precede the next capture (frame02, then frame03), each in a
+distinct output directory, with a truthful history attestation each time.
+Confirm all three releases and handle closes before the agreed final Halt and
+resource release. Provenance pins compiler, libc, source hashes and tool
+versions; a later build resolves its own ELF addresses and identity.
 
 ## Offline reproduction and exact verification
 
-Use Python 3.12.3 and Pillow 10.2.0 with authorized raw captures, without device
-access:
+With Python 3.12.3, Pillow 10.2.0 and authorized raw captures (no device
+access):
 
 ```sh
 python3 -B src/nand2doom/tools/n2d_frame_decode.py \
@@ -126,17 +107,16 @@ python3 -B src/nand2doom/tools/n2d_frame_decode.py \
   --duration-ms 1000 1000 1000 --output workdir/fresh-media
 ```
 
-Outputs `frame-000.png` through `frame-002.png` correspond to published frames
-41/81/126. Raw palette entries are little-endian u32 RGB444 with upper bits zero;
-each nibble expands by 17. Independent integer arithmetic compared every PNG
-and GIF RGB pixel to the raw indices/palette, and checked count/order/durations,
-loop, dimensions and hashes. Pairwise changed pixel counts are 42,700, 42,057
-and 41,242. All checks passed, independently of decoder helper functions.
+Outputs `frame-000.png` to `frame-002.png` are published frames 41/81/126
+(palette format as in the [decoder recipe](../README.md#reconstructing-the-media)).
+Independent integer arithmetic compared every PNG and GIF RGB
+pixel with the raw indices and palette and checked count, order, durations,
+loop, dimensions and hashes; pairwise changed-pixel counts are 42,700, 42,057
+and 41,242. All passed, independently of decoder helpers.
 
-Raw reports and operation logs remain ignored evidence with the operator through
-review; they are not publication assets. Exact raw pixels remain recoverable
-from these indexed PNGs after disposable raw-output cleanup. From the repository
-root, this independent check reconstructs each original index buffer and full
+Raw reports and logs stay with the operator through review and are not
+published; the indexed PNGs keep the exact raw pixels recoverable after
+cleanup. From the repository root, this check rebuilds each index buffer and
 palette, verifies their recorded hashes, then checks PNG/GIF RGB and budgets:
 
 ```python
@@ -188,8 +168,4 @@ print('PASS: raw hashes, exact RGB, GIF order/timing and finite media budgets')
 
 ## Artwork notice
 
-Freedoom 0.13.0 artwork is copyright © 2001–2024 Contributors to the Freedoom
-project. The existing [complete redistribution notice](../FREEDOOM-COPYING.txt)
-applies to these rendered samples; contributors are credited in the upstream
-`CREDITS.txt`. No endorsement is implied. No commercial WAD, firmware or engine
-is published as gallery media.
+The [Freedoom notice](../README.md#artwork-notice) applies.
