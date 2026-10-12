@@ -6,3 +6,7 @@
 /src/nand2linux/sw/third_party/downloads/**/*.tar.xz filter=lfs diff=lfs merge=lfs -text
 /src/nand2linux/sw/third_party/downloads/**/*.tar.gz filter=lfs diff=lfs merge=lfs -text
 /src/nand2linux/sw/third_party/downloads/**/*.tar.bz2 filter=lfs diff=lfs merge=lfs -text
+
+# Vendored, unmodified minified site assets (wiki/tools/wiki-site/SPEC.md):
+# plain Git (the Pages checkout skips LFS), exempt from whitespace checks.
+/tools/wiki_site/theme/vendor/*.js -whitespace -diff linguist-vendored

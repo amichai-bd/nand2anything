@@ -38,6 +38,8 @@ GITHUB = "https://github.com/amichai-bd/nand2anything"
 DASHBOARD = ("docs/n2l-perf", "n2l-perf")  # copied unchanged to keep its URL
 LEXER_ALIASES = {"sh": "bash", "shell": "bash", "console": "bash", "sv": "systemverilog"}
 PLAIN = {"", "text", "txt", "plain"}
+# Mermaid 11.4.1 (MIT), pinned and vendored so the site needs no view-time CDN.
+MERMAID = ("vendor/mermaid.min.js", "vendor/mermaid-LICENSE.txt")
 ATTR = re.compile(r"""(\b(?:href|src)\s*=\s*)(["'])(.*?)\2""", re.I | re.S)
 HTML_ID = re.compile(r"""\b(?:id|name)\s*=\s*["']([^"']+)["']""", re.I)
 TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
@@ -261,6 +263,8 @@ class Site:
     def _fence(renderer, tokens, idx, options, env):
         tok = tokens[idx]
         lang = tok.info.strip().split()[0].lower() if tok.info.strip() else ""
+        if lang == "mermaid":  # drawn in the browser by assets/mermaid.min.js (wiki.js)
+            return f'<pre class="mermaid">{escape(tok.content)}</pre>\n'
         lexer = None
         if lang not in PLAIN:
             try:
@@ -527,6 +531,8 @@ def build(root: Path, out: Path, sha: str, nav_path: Path | None = None) -> tupl
     assets.mkdir(exist_ok=True)
     (assets / "wiki.css").write_text(theme_css())
     shutil.copyfile(HERE / "theme" / "wiki.js", assets / "wiki.js")
+    for vendored in MERMAID:
+        shutil.copyfile(HERE / "theme" / vendored, assets / PurePosixPath(vendored).name)
     index = search_index(site, nav)
     (assets / "search-index.js").write_text(index)
     problems = nav.problems + site.problems

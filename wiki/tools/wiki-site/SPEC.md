@@ -14,8 +14,8 @@ Readers:
    Tools, BKM, Showcase, Perf, Presentations.
 2. Browse a collapsible sidebar following the `wiki/` folders, an "On this
    page" outline following the scroll, and title/heading search on every page.
-3. See highlighted code, tables, GitHub-compatible heading anchors, images
-   and GIFs, in light or dark mode (OS default, remembered toggle), at
+3. See highlighted code, Mermaid diagrams, tables, GitHub-compatible heading
+   anchors, images and GIFs, in light or dark mode (OS default, remembered toggle), at
    desktop or phone width.
 4. Open standalone HTML pages (presentations, RTL diagrams) full screen; the
    [n2l performance dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/)
@@ -28,7 +28,8 @@ anchor or asset, an unlisted wiki page, or a dangling nav entry.
 
 Requirements: one Python generator using only `markdown-it-py` 3.x
 (CommonMark plus GFM tables and strikethrough, no plugins) and `pygments`
-2.x; no Node, framework or view-time CDN; same tree and commit give the same
+2.x; no Node, framework or view-time CDN (the one browser library, Mermaid,
+is vendored); same tree and commit give the same
 bytes; navigation explicit in [`cfg/wiki_nav.json`](../../../cfg/wiki_nav.json)
 with every published page listed exactly once; deployment on the self-hosted
 runners, independent of `ci-gate`. The WSL runners have `python3-markdown-it`
@@ -71,6 +72,7 @@ resolved. Without `--strict` the site is still written.
 | `docs/n2l-perf/**` | `n2l-perf/**`, byte for byte |
 | linked folder or nav category without `README.md` | generated `<folder>/index.html` listing pages, subfolders, files |
 | theme and search | `assets/wiki.css`, `assets/wiki.js`, `assets/search-index.js` |
+| vendored Mermaid | `assets/mermaid.min.js`, `assets/mermaid-LICENSE.txt`, byte for byte |
 
 Two sources publishing one path is a problem. Hidden files are skipped;
 `docs/index.html` is not published.
@@ -144,6 +146,18 @@ Fenced code is highlighted when the info string names a pygments lexer (`sh`,
 `shell` map to `bash`); `text`, empty and unknown are plain. The theme is set
 before first paint from `localStorage.theme`, else `prefers-color-scheme`.
 
+A `mermaid` fence becomes `<pre class="mermaid">` holding its escaped
+source, not highlighted. On a page that has one, `wiki.js` loads
+`assets/mermaid.min.js` (a script, so `file://` works; no network), draws
+every diagram with `securityLevel: "strict"` and Mermaid's `default` (light)
+or `dark` theme, and redraws from the kept source when the theme changes.
+Other pages never load it. The bundle is Mermaid 11.4.1 `dist/mermaid.min.js`
+from the npm tarball `mermaid-11.4.1.tgz` (integrity `sha512-Mb01JT/x6CKDWaxigwfZYuYmDZ6xtrNwNlidKZwkSrDaY9n90tdrJTV5Umk+wP1fZscGptmKFXHsXMDEVZ+Q6A==`),
+unmodified (SHA-256 `a43bc1afd446f9c4cc66ac5dd45d02e8d65e26fc5344ec0ef787f88d6ddb6f9e`), MIT
+licensed; it is plain Git (not LFS, which the Pages checkout skips), marked
+`-whitespace -diff linguist-vendored` in `.gitattributes`. An
+upgrade replaces both vendored files and this provenance in one PR.
+
 Search loads `assets/search-index.js` (a script, so `file://` works) on first
 focus: every listed page's title, site path and H2/H3 headings with anchors,
 about 100 KiB. Title matches rank before heading matches; every
@@ -169,7 +183,8 @@ the workflow is not a required check.
 | --- | --- |
 | [`tools/wiki_site/wiki_site.py`](../../../tools/wiki_site/wiki_site.py) | Scan, nav check, link rewriting, rendering, search index. |
 | [`tools/wiki_site/theme/wiki.css`](../../../tools/wiki_site/theme/wiki.css) | Theme; pygments `default` (light) and `github-dark` rules appended at build. |
-| [`tools/wiki_site/theme/wiki.js`](../../../tools/wiki_site/theme/wiki.js) | Theme toggle, mobile sidebar, scroll spy, search. |
+| [`tools/wiki_site/theme/wiki.js`](../../../tools/wiki_site/theme/wiki.js) | Theme toggle, mobile sidebar, scroll spy, search, Mermaid drawing. |
+| [`tools/wiki_site/theme/vendor/`](../../../tools/wiki_site/theme/vendor/) | Pinned Mermaid bundle and its license. |
 | [`tools/wiki_site/tests/test_wiki_site.py`](../../../tools/wiki_site/tests/test_wiki_site.py) | Unit tests and the repository nav-drift check. |
 
 ## Tests
@@ -181,6 +196,7 @@ reports; folder-link anchors against README or generated index;
 percent-encoded anchors; strict and lenient CLI; determinism; nav drift
 (unlisted, dangling, duplicate, missing folder, dead `href`, item outside
 folder); sidebar labels and active state; generated indexes; byte-identical
-passthrough of HTML, assets and the dashboard. The repository test checks
+passthrough of HTML, assets and the dashboard; Mermaid fences to escaped
+`pre.mermaid` with other fences unchanged and the vendored bundle shipped. The repository test checks
 `cfg/wiki_nav.json` against the tree, so `ci-gate` selects it when the nav
 changes.

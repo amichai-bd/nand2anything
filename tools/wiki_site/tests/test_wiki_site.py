@@ -118,6 +118,20 @@ class LinkRewriteTest(SiteCase):
         self.assertIn('<pre class="highlight" data-lang="python"><code><span class="n">x</span>',
                       self.page("wiki/guide.html"))
 
+    def test_mermaid_blocks_become_diagrams_and_ship_the_vendored_bundle(self):
+        tree(self.root, {"wiki/guide.md": "# Guide\n\n## Second step\n\n```mermaid\nflowchart LR\n  A[a & <b>] --> B\n```\n\n"
+                                          "```python\nx = 1\n```\n\n```text\nA --> B\n```\n"})
+        self.assertEqual(self.build()[0], [])
+        guide = self.page("wiki/guide.html")
+        self.assertIn('<pre class="mermaid">flowchart LR\n  A[a &amp; &lt;b&gt;] --&gt; B\n</pre>', guide)
+        self.assertEqual(guide.count('class="mermaid"'), 1)
+        self.assertIn('<pre class="highlight" data-lang="python"><code><span class="n">x</span>', guide)
+        self.assertIn('<pre class="highlight" data-lang="text"><code>A --&gt; B\n</code></pre>', guide)
+        for vendored in wiki_site.MERMAID:
+            src = wiki_site.HERE / "theme" / vendored
+            self.assertEqual((self.out / "assets" / Path(vendored).name).read_bytes(), src.read_bytes())
+        self.assertIn('assets/mermaid.min.js', (self.out / "assets" / "wiki.js").read_text())
+
     def test_broken_links_anchors_and_assets_are_reported(self):
         tree(self.root, {"wiki/guide.md": "# Guide\n\n[gone](missing.md) [bad](#nope) "
                                           "[far](../README.md#nope) ![img](no.png) [out](../src/none.py)\n"})
