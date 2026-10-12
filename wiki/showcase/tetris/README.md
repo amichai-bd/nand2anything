@@ -59,11 +59,11 @@ encoded GIF bytes may differ across Pillow versions with identical pixels.
 Physical media is labelled apart from, and never derived from, the
 simulation samples.
 
-### DE2-115 webcam photograph (tracked in #230)
+### No DE2-115 webcam photograph planned
 
-**Not captured.** [Issue #230](https://github.com/amichai-bd/nand2anything/issues/230)
-owns a photograph of the current image on the DE2-115, its reserved file
-names and the deferred physical checks; nothing here stands in for it.
+No photograph of the current Tetris image on the DE2-115 is planned:
+[#230](https://github.com/amichai-bd/nand2anything/issues/230) closed as not
+planned on 2026-10-10. Nothing here stands in for one.
 
 ### Historical webcam photograph
 

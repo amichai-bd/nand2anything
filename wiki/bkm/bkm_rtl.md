@@ -226,6 +226,7 @@ work, never inferred from a filename or macro refactor.
 Each module documents reset polarity, synchronous or asynchronous assertion,
 release and reset values. Prefer clock enables to fabric-generated clocks; a
 second clock domain needs an owning spec, and no signal crosses domains
-without a specified synchronizer or protocol. The 25 MHz default, the
-Verilator-only rule and the Quartus boundary are in AGENTS.md and the
-[FPGA BKM](bkm_fpga.md); the method is [Python DV](bkm_dv.md).
+without a specified synchronizer or protocol. Never use synthesis pragmas that
+change simulated behavior. The 25 MHz default, the Verilator-only rule and the
+Quartus boundary are in AGENTS.md and the [FPGA BKM](bkm_fpga.md); the method
+is [Python DV](bkm_dv.md).
