@@ -15,15 +15,15 @@ CONTROL_SHA = '978fef4205afc6db373248ddb664920a3ed29aa95a5191316d18716457e88d03'
 # PINS bind the bus admission arbitration, the VGA sources and the memory primitives.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
 PINS = {
-    "src/nand2linux/rtl/core/n2l_pkg.sv": "a053c63f399aef06f288c0c69e487e628c93a7bb358819daab2b37452cae158e",
+    "src/nand2linux/rtl/core/n2l_pkg.sv": "7370c4e346d7ad14eeaebf302cc177320435f5dc1d7ae202a67f826acae60d1d",
     "src/common/rtl/n2a_sync_ram.sv": "0691c3987a461375028ed3b4286c5929b6042dfa92567a1d85d2eb8535a0628c",
-    "src/common/rtl/n2a_sync_ram_held.sv": "8ba716b909452fbd65307471dd1e6593080d47ef5ce3e9a357ceb68215c4142b",
-    "src/common/rtl/n2a_sdp_ram_dc_portable.sv": "3708c9a17f0f9766b1ce7ed8ffaa943d1e76a10ffde0c5e63f61572258043dca",
+    "src/common/rtl/n2a_sync_ram_held.sv": "e3f26e1023e5d8fe3efb2e206ebcd01864b1fee22ab5a9d7de3666fa0d36750f",
+    "src/common/rtl/n2a_sdp_ram_dc_portable.sv": "ce0f5121a4560d4ffc66b7d10b4609d2a377bc013b2a57b0071bb4e16258af36",
     "src/nand2linux/rtl/other/n2l_vga_ram.sv": "b30c042a3cd7cc31269d5ac65e5fc2b110e256eb99b890d5ad2717fd176b34a2",
     "src/nand2linux/rtl/other/n2l_vga_sync_gen.sv": "557eacf250f7b3ada4441c5292d8d347adbb602dc881377cf54effe2b589bfbd",
     "src/nand2linux/rtl/other/n2l_vga_engine.sv": "257f14d025e456fb3b3d5fe150f6c65ff9694bf99666fba1f226b8da549c70eb",
     "src/nand2linux/rtl/other/n2l_vga.sv": "af465c8178f7a5aa255ed9b14ce4a331cbf531ad09f174512ab85eea51ab231d",
-    "src/nand2linux/rtl/other/n2l_bus.sv": "0d0afda866c615e668d391ac0729854429ade7909af95d123d27bbc842fd1150",
+    "src/nand2linux/rtl/other/n2l_bus.sv": "0d3eb340b23a9183f47f3564a58594267847bffb15234b79796e53349f8a6031",
     "src/nand2linux/dv/display/n2l_vga_bus_fixture.sv": "4f97584c1bd0c81a651194f44e8fe01d49fb7268681e30102257b00a96255ff3",
     "src/common/rtl/macros.vh": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd",
     "src/common/rtl/assertion_macros.vh": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"

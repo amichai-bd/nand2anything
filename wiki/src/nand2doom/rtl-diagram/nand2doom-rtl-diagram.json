@@ -354,7 +354,7 @@
    },
    {
     "path": "src/nand2doom/rtl/ls/n2d_sdram_controller.sv",
-    "sha256": "fd59ab0d4245183bde45038e51d1a3a9cae4a190138eb7f732e9396d36c8919d"
+    "sha256": "439e31c9f7f5aef58a82d8c9b233ad1dd29768d40eb7f7343f474d6717cd02d0"
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_de10_lite.sv",
@@ -652,7 +652,7 @@
    }
   ]
  },
- "inventory_sha256": "cfa07f8e839d379fec359d60326c6e8bc6b635d0f7a2f20023b76a1333b8b143",
+ "inventory_sha256": "c537c0e5d1b4be7a689369b32d3d7722089fdf428cdbe40a264d6f4ed8486c1c",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -4329,7 +4329,7 @@
      "lines": 80,
      "path": "src/common/rtl/n2a_sdp_ram_portable.sv",
      "role": "design",
-     "sha256": "39ab3f0679fe27b40d2e9ca66505ad4ea6f57309ca2d8a4d0c488f8499db4d5e"
+     "sha256": "554c34d454d09d0a9191e38908ec124222e489f4ace6a74a1e872f44d10db24e"
     },
     {
      "lines": 51,
@@ -4521,7 +4521,7 @@
      "lines": 64,
      "path": "src/common/rtl/n2a_tdp_ram_portable.sv",
      "role": "design",
-     "sha256": "5fb53314e49275f26adccfbf06dc5540192d7eedd340edb53b09b5c5deeca1f4"
+     "sha256": "3555309adfdf2a0c7927cbe7a612f43c164303ce47eb4cc556c8fc2cfe4f796c"
     },
     {
      "lines": 327,
@@ -8419,7 +8419,7 @@
      "lines": 80,
      "path": "src/common/rtl/n2a_sdp_ram_portable.sv",
      "role": "design",
-     "sha256": "39ab3f0679fe27b40d2e9ca66505ad4ea6f57309ca2d8a4d0c488f8499db4d5e"
+     "sha256": "554c34d454d09d0a9191e38908ec124222e489f4ace6a74a1e872f44d10db24e"
     },
     {
      "lines": 51,
@@ -8611,7 +8611,7 @@
      "lines": 64,
      "path": "src/common/rtl/n2a_tdp_ram_portable.sv",
      "role": "design",
-     "sha256": "5fb53314e49275f26adccfbf06dc5540192d7eedd340edb53b09b5c5deeca1f4"
+     "sha256": "3555309adfdf2a0c7927cbe7a612f43c164303ce47eb4cc556c8fc2cfe4f796c"
     },
     {
      "lines": 327,
@@ -13442,13 +13442,13 @@
      "lines": 88,
      "path": "src/common/rtl/n2a_sync_ram_intel.sv",
      "role": "design",
-     "sha256": "478fa3d75616d020e592f81b56d9027b6d3cb64d28766c09fa3a3e402a5900b7"
+     "sha256": "b6a072ec0e2c32c65a7a9c9433bb3d3881621847e1cadd4949a5257e74956131"
     },
     {
      "lines": 129,
      "path": "src/common/rtl/n2a_sdp_ram_intel.sv",
      "role": "design",
-     "sha256": "1036c8ded67a1af69f46a4790a5f1348464465332c343996ab9a33f97f6301f1"
+     "sha256": "b0aff714d3989880d9f5d6675fa60687123ccc1c01ff068d0a35e58247fb8b48"
     },
     {
      "lines": 369,
@@ -13478,7 +13478,7 @@
      "lines": 112,
      "path": "src/common/rtl/n2a_tdp_ram_intel.sv",
      "role": "design",
-     "sha256": "355020abac35ca6311fc022c3ee9968cba4c34433aac67329128b4b5ea0e729d"
+     "sha256": "bad8c35377f294ab6574527638dea5cc12ba6460acbf1e48415828f269ff7bcf"
     },
     {
      "lines": 327,
@@ -13538,7 +13538,7 @@
      "lines": 237,
      "path": "src/nand2doom/rtl/ls/n2d_sdram_controller.sv",
      "role": "design",
-     "sha256": "fd59ab0d4245183bde45038e51d1a3a9cae4a190138eb7f732e9396d36c8919d"
+     "sha256": "439e31c9f7f5aef58a82d8c9b233ad1dd29768d40eb7f7343f474d6717cd02d0"
     },
     {
      "lines": 111,
@@ -17679,7 +17679,7 @@
      "lines": 80,
      "path": "src/common/rtl/n2a_sdp_ram_portable.sv",
      "role": "design",
-     "sha256": "39ab3f0679fe27b40d2e9ca66505ad4ea6f57309ca2d8a4d0c488f8499db4d5e"
+     "sha256": "554c34d454d09d0a9191e38908ec124222e489f4ace6a74a1e872f44d10db24e"
     },
     {
      "lines": 51,
@@ -17883,7 +17883,7 @@
      "lines": 64,
      "path": "src/common/rtl/n2a_tdp_ram_portable.sv",
      "role": "design",
-     "sha256": "5fb53314e49275f26adccfbf06dc5540192d7eedd340edb53b09b5c5deeca1f4"
+     "sha256": "3555309adfdf2a0c7927cbe7a612f43c164303ce47eb4cc556c8fc2cfe4f796c"
     },
     {
      "lines": 327,
@@ -19651,7 +19651,7 @@
      "lines": 80,
      "path": "src/common/rtl/n2a_sdp_ram_portable.sv",
      "role": "design",
-     "sha256": "39ab3f0679fe27b40d2e9ca66505ad4ea6f57309ca2d8a4d0c488f8499db4d5e"
+     "sha256": "554c34d454d09d0a9191e38908ec124222e489f4ace6a74a1e872f44d10db24e"
     },
     {
      "lines": 41,
@@ -20517,7 +20517,7 @@
   "wiki_dir": "wiki/src/nand2doom/rtl-diagram"
  },
  "render_identity_sha256": "b4721a40be5f7c75d36112f9593f413f13e268ea7c7f7786ed0bcd817314ec9e",
- "repository_head": "fd3652ada1eb194b71a75180d58305d8283fb1af",
+ "repository_head": "9ad5f50776b5f6b0543f01f1fe7132037c20e13f",
  "rtl_roots": [
   "src/nand2doom/rtl"
  ],
