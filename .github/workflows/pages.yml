@@ -1,0 +1,62 @@
+# Wiki site on the self-hosted WSL runners; see wiki/tools/wiki-site/SPEC.md.
+# A PR builds with the strict link and nav check and never deploys; a push to
+# main or a manual dispatch builds and deploys to GitHub Pages.
+name: pages
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "wiki/**"
+      - "README.md"
+      - "docs/**"
+      - "cfg/wiki_nav.json"
+      - "tools/wiki_site/**"
+      - ".github/workflows/pages.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: [self-hosted, n2a-ci]
+    timeout-minutes: 10
+    concurrency:
+      group: pages-build-${{ github.event.pull_request.number || github.ref }}
+      # Superseded PR heads are cancelled; every push to main keeps its own build.
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          lfs: false
+          persist-credentials: false
+      - name: Build the site with the strict link and nav check
+        run: nice -n 10 python3 -B tools/wiki_site/wiki_site.py build --strict --sha "$GITHUB_SHA" --out workdir/wiki-site
+      - name: Upload the Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: workdir/wiki-site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: [self-hosted, n2a-ci]
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    # One deployment at a time; a queued deploy waits instead of cancelling a running one.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

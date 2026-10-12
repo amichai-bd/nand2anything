@@ -14,6 +14,16 @@
       "pip": "pytest",
       "apt": "python3-pytest",
       "pacman": "python-pytest"
+    },
+    "markdown_it": {
+      "pip": "markdown-it-py",
+      "apt": "python3-markdown-it",
+      "pacman": "python-markdown-it-py"
+    },
+    "pygments": {
+      "pip": "pygments",
+      "apt": "python3-pygments",
+      "pacman": "python-pygments"
     }
   },
   "verilator": {

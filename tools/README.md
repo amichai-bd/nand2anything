@@ -34,6 +34,13 @@ Available entry points:
   [PRD](../wiki/tools/ci/PRD.md) and [SPEC](../wiki/tools/ci/SPEC.md) own the
   selection map, checks and timings.
 
+- [`wiki site`](wiki_site/wiki_site.py) builds the README and `wiki/` as the
+  Docusaurus-style GitHub Pages site (`build [--strict]`, into
+  `workdir/wiki-site/`), with tabs and sidebars from `cfg/wiki_nav.json` and a
+  strict link, anchor and nav-drift check; its
+  [PRD](../wiki/tools/wiki-site/PRD.md) and [SPEC](../wiki/tools/wiki-site/SPEC.md)
+  own the nav file, link rules and the `pages` workflow.
+
 - [`RTL style checker`](style/rtl_style.py) is the seconds-long
   lexical gate for the register-macro RTL style (`check --project ...` fails on
   violations; `inventory` reports every project); its

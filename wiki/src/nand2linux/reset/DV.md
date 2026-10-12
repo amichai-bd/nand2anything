@@ -771,4 +771,4 @@ campaign exercises this boundary, eight REFRESH commands and MODE, exactly
 one held reinit completion and memory readback. Composed boot-DMA tests add
 warm reload and injected late readiness/drain faults. Assertions and their
 reset disable sampling/severity remain unchanged; the exact #361 reset/SVA
-admission is owned by [platform DV](../platform/DV.md#exact-reset-sva-diagnostic-admission).
+admission is owned by [platform DV](../platform/DV.md#exact-resetsva-diagnostic-admission).

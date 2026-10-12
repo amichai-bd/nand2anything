@@ -1,0 +1,765 @@
+{
+  "schema_version": 1,
+  "title": "nand2anything",
+  "tabs": [
+    {
+      "label": "Home",
+      "items": [
+        "README.md",
+        "wiki/README.md"
+      ]
+    },
+    {
+      "label": "Project",
+      "items": [
+        "wiki/project/architecture.md",
+        "wiki/project/root-layout.md",
+        "wiki/ownership.md"
+      ]
+    },
+    {
+      "label": "Specs",
+      "items": [
+        {
+          "dir": "wiki/src/nand2tetris",
+          "items": [
+            {
+              "dir": "wiki/src/nand2tetris/core",
+              "items": [
+                "wiki/src/nand2tetris/core/HAS.md",
+                "wiki/src/nand2tetris/core/MAS.md",
+                "wiki/src/nand2tetris/core/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2tetris/fpga",
+              "items": [
+                "wiki/src/nand2tetris/fpga/DE2-115.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2tetris/rtl-diagram",
+              "items": [
+                "wiki/src/nand2tetris/rtl-diagram/nand2tetris-rtl-diagram.html"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2tetris/system",
+              "items": [
+                "wiki/src/nand2tetris/system/HAS.md",
+                "wiki/src/nand2tetris/system/MAS.md",
+                "wiki/src/nand2tetris/system/DV.md"
+              ]
+            }
+          ]
+        },
+        {
+          "dir": "wiki/src/nand2mario",
+          "items": [
+            "wiki/src/nand2mario/game-qualification.md",
+            "wiki/src/nand2mario/source-lineage.md",
+            {
+              "dir": "wiki/src/nand2mario/audio",
+              "items": [
+                "wiki/src/nand2mario/audio/HAS.md",
+                "wiki/src/nand2mario/audio/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/cartridge",
+              "items": [
+                "wiki/src/nand2mario/cartridge/HAS.md",
+                "wiki/src/nand2mario/cartridge/MAS.md",
+                "wiki/src/nand2mario/cartridge/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/conformance",
+              "items": [
+                "wiki/src/nand2mario/conformance/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/core",
+              "items": [
+                "wiki/src/nand2mario/core/HAS.md",
+                "wiki/src/nand2mario/core/MAS.md",
+                "wiki/src/nand2mario/core/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/display",
+              "items": [
+                "wiki/src/nand2mario/display/HAS.md",
+                "wiki/src/nand2mario/display/MAS.md",
+                "wiki/src/nand2mario/display/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/dma",
+              "items": [
+                "wiki/src/nand2mario/dma/HAS.md",
+                "wiki/src/nand2mario/dma/MAS.md",
+                "wiki/src/nand2mario/dma/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/fpga",
+              "items": [
+                "wiki/src/nand2mario/fpga/HAS.md",
+                "wiki/src/nand2mario/fpga/MAS.md",
+                "wiki/src/nand2mario/fpga/DV.md",
+                "wiki/src/nand2mario/fpga/DE2-115.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/interrupts",
+              "items": [
+                "wiki/src/nand2mario/interrupts/HAS.md",
+                "wiki/src/nand2mario/interrupts/MAS.md",
+                "wiki/src/nand2mario/interrupts/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/joypad",
+              "items": [
+                "wiki/src/nand2mario/joypad/HAS.md",
+                "wiki/src/nand2mario/joypad/MAS.md",
+                "wiki/src/nand2mario/joypad/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/memory",
+              "items": [
+                "wiki/src/nand2mario/memory/HAS.md",
+                "wiki/src/nand2mario/memory/MAS.md",
+                "wiki/src/nand2mario/memory/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/rtl-diagram",
+              "items": [
+                "wiki/src/nand2mario/rtl-diagram/nand2mario-rtl-diagram.html"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/serial",
+              "items": [
+                "wiki/src/nand2mario/serial/HAS.md",
+                "wiki/src/nand2mario/serial/MAS.md",
+                "wiki/src/nand2mario/serial/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/storage",
+              "items": [
+                "wiki/src/nand2mario/storage/HAS.md",
+                "wiki/src/nand2mario/storage/MAS.md",
+                "wiki/src/nand2mario/storage/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/sw",
+              "items": [
+                "wiki/src/nand2mario/sw/menu.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/system",
+              "items": [
+                "wiki/src/nand2mario/system/HAS.md",
+                "wiki/src/nand2mario/system/MAS.md",
+                "wiki/src/nand2mario/system/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/timer",
+              "items": [
+                "wiki/src/nand2mario/timer/HAS.md",
+                "wiki/src/nand2mario/timer/MAS.md",
+                "wiki/src/nand2mario/timer/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/uart",
+              "items": [
+                "wiki/src/nand2mario/uart/HAS.md",
+                "wiki/src/nand2mario/uart/MAS.md",
+                "wiki/src/nand2mario/uart/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2mario/video",
+              "items": [
+                "wiki/src/nand2mario/video/HAS.md",
+                "wiki/src/nand2mario/video/MAS.md",
+                "wiki/src/nand2mario/video/DV.md"
+              ]
+            }
+          ]
+        },
+        {
+          "dir": "wiki/src/nand2doom",
+          "items": [
+            "wiki/src/nand2doom/performance-btb-capacity-364.md",
+            "wiki/src/nand2doom/performance-demand-prefetch-348.md",
+            "wiki/src/nand2doom/performance-drawers-368.md",
+            "wiki/src/nand2doom/performance-roadmap.md",
+            "wiki/src/nand2doom/performance-wall-loop-370.md",
+            {
+              "dir": "wiki/src/nand2doom/core",
+              "items": [
+                "wiki/src/nand2doom/core/HAS.md",
+                "wiki/src/nand2doom/core/MAS.md",
+                "wiki/src/nand2doom/core/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2doom/fpga",
+              "items": [
+                "wiki/src/nand2doom/fpga/HAS.md",
+                "wiki/src/nand2doom/fpga/MAS.md",
+                "wiki/src/nand2doom/fpga/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2doom/io",
+              "items": [
+                "wiki/src/nand2doom/io/HAS.md",
+                "wiki/src/nand2doom/io/MAS.md",
+                "wiki/src/nand2doom/io/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2doom/memory",
+              "items": [
+                "wiki/src/nand2doom/memory/HAS.md",
+                "wiki/src/nand2doom/memory/MAS.md",
+                "wiki/src/nand2doom/memory/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2doom/platform",
+              "items": [
+                "wiki/src/nand2doom/platform/HAS.md",
+                "wiki/src/nand2doom/platform/MAS.md",
+                "wiki/src/nand2doom/platform/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2doom/rtl-diagram",
+              "items": [
+                "wiki/src/nand2doom/rtl-diagram/nand2doom-rtl-diagram.html"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2doom/software",
+              "items": [
+                "wiki/src/nand2doom/software/HAS.md",
+                "wiki/src/nand2doom/software/MAS.md",
+                "wiki/src/nand2doom/software/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2doom/video",
+              "items": [
+                "wiki/src/nand2doom/video/HAS.md",
+                "wiki/src/nand2doom/video/MAS.md",
+                "wiki/src/nand2doom/video/DV.md"
+              ]
+            }
+          ]
+        },
+        {
+          "dir": "wiki/src/nand2linux",
+          "items": [
+            "wiki/src/nand2linux/cpu-benchmark.md",
+            "wiki/src/nand2linux/cpu-pipeline-dv.md",
+            "wiki/src/nand2linux/cpu-profile-dv.md",
+            "wiki/src/nand2linux/perf-history.md",
+            "wiki/src/nand2linux/performance-roadmap.md",
+            "wiki/src/nand2linux/rtl-layout.md",
+            {
+              "dir": "wiki/src/nand2linux/fpga",
+              "items": [
+                "wiki/src/nand2linux/fpga/DE2-115.md",
+                "wiki/src/nand2linux/fpga/QUARTUS_WARNINGS.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2linux/hostbridge",
+              "items": [
+                "wiki/src/nand2linux/hostbridge/HAS.md",
+                "wiki/src/nand2linux/hostbridge/DV.md",
+                "wiki/src/nand2linux/hostbridge/FILES.md",
+                "wiki/src/nand2linux/hostbridge/LINUX.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2linux/input",
+              "items": [
+                "wiki/src/nand2linux/input/HAS.md",
+                "wiki/src/nand2linux/input/MAS.md",
+                "wiki/src/nand2linux/input/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2linux/monitor",
+              "items": [
+                "wiki/src/nand2linux/monitor/HAS.md",
+                "wiki/src/nand2linux/monitor/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2linux/perf",
+              "items": [
+                "wiki/src/nand2linux/perf/HAS.md",
+                "wiki/src/nand2linux/perf/DV.md",
+                "wiki/src/nand2linux/perf/decisions.md",
+                {
+                  "dir": "wiki/src/nand2linux/perf/studies",
+                  "items": [
+                    "wiki/src/nand2linux/perf/studies/235.md",
+                    "wiki/src/nand2linux/perf/studies/304.md",
+                    "wiki/src/nand2linux/perf/studies/306.md",
+                    "wiki/src/nand2linux/perf/studies/308.md",
+                    "wiki/src/nand2linux/perf/studies/312.md",
+                    "wiki/src/nand2linux/perf/studies/316.md",
+                    "wiki/src/nand2linux/perf/studies/354.md",
+                    "wiki/src/nand2linux/perf/studies/362.md",
+                    "wiki/src/nand2linux/perf/studies/371.md",
+                    "wiki/src/nand2linux/perf/studies/392.md"
+                  ]
+                }
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2linux/platform",
+              "items": [
+                "wiki/src/nand2linux/platform/HAS.md",
+                "wiki/src/nand2linux/platform/MAS.md",
+                "wiki/src/nand2linux/platform/DV.md",
+                "wiki/src/nand2linux/platform/memory-clock-domain.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2linux/pmon",
+              "items": [
+                "wiki/src/nand2linux/pmon/HAS.md",
+                "wiki/src/nand2linux/pmon/MAS.md",
+                "wiki/src/nand2linux/pmon/DV.md",
+                "wiki/src/nand2linux/pmon/SOFTWARE.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2linux/reset",
+              "items": [
+                "wiki/src/nand2linux/reset/HAS.md",
+                "wiki/src/nand2linux/reset/MAS.md",
+                "wiki/src/nand2linux/reset/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2linux/rtl-diagram",
+              "items": [
+                "wiki/src/nand2linux/rtl-diagram/nand2linux-rtl-diagram.html"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2linux/sw",
+              "items": [
+                "wiki/src/nand2linux/sw/dropbox.md"
+              ]
+            }
+          ]
+        },
+        {
+          "dir": "wiki/src/nand2fabric",
+          "items": []
+        },
+        {
+          "dir": "wiki/src/common",
+          "items": [
+            {
+              "dir": "wiki/src/common/clock_reset",
+              "items": [
+                "wiki/src/common/clock_reset/HAS.md",
+                "wiki/src/common/clock_reset/MAS.md",
+                "wiki/src/common/clock_reset/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/common/jtag",
+              "items": [
+                "wiki/src/common/jtag/HAS.md",
+                "wiki/src/common/jtag/MAS.md",
+                "wiki/src/common/jtag/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/common/memory",
+              "items": [
+                "wiki/src/common/memory/HAS.md",
+                "wiki/src/common/memory/MAS.md",
+                "wiki/src/common/memory/DV.md",
+                "wiki/src/common/memory/SHARED_CONTRACTS.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/common/ps2",
+              "items": [
+                "wiki/src/common/ps2/HAS.md",
+                "wiki/src/common/ps2/MAS.md",
+                "wiki/src/common/ps2/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/common/riscv",
+              "items": [
+                "wiki/src/common/riscv/HAS.md",
+                "wiki/src/common/riscv/MAS.md",
+                "wiki/src/common/riscv/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/common/uart",
+              "items": [
+                "wiki/src/common/uart/HAS.md",
+                "wiki/src/common/uart/MAS.md",
+                "wiki/src/common/uart/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/common/vga",
+              "items": [
+                "wiki/src/common/vga/HAS.md",
+                "wiki/src/common/vga/MAS.md",
+                "wiki/src/common/vga/DV.md"
+              ]
+            }
+          ]
+        },
+        {
+          "dir": "wiki/src/riscv",
+          "items": [
+            "wiki/src/riscv/ownership.md"
+          ]
+        },
+        {
+          "dir": "wiki/src/nand2playground",
+          "items": [
+            {
+              "dir": "wiki/src/nand2playground/c2c",
+              "items": [
+                "wiki/src/nand2playground/c2c/HAS.md",
+                "wiki/src/nand2playground/c2c/DV.md"
+              ]
+            },
+            {
+              "dir": "wiki/src/nand2playground/dma",
+              "items": [
+                "wiki/src/nand2playground/dma/HAS.md",
+                "wiki/src/nand2playground/dma/MAS.md",
+                "wiki/src/nand2playground/dma/DV.md"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Tools",
+      "items": [
+        {
+          "dir": "wiki/tools/build",
+          "items": [
+            "wiki/tools/build/PRD.md",
+            "wiki/tools/build/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/cache-model",
+          "items": [
+            "wiki/tools/cache-model/PRD.md",
+            "wiki/tools/cache-model/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/ci",
+          "items": [
+            "wiki/tools/ci/PRD.md",
+            "wiki/tools/ci/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/dashboard",
+          "items": [
+            "wiki/tools/dashboard/PRD.md",
+            "wiki/tools/dashboard/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/evidence",
+          "items": [
+            "wiki/tools/evidence/PRD.md",
+            "wiki/tools/evidence/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/host",
+          "items": [
+            "wiki/tools/host/PRD.md",
+            "wiki/tools/host/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/jtag",
+          "items": [
+            "wiki/tools/jtag/PRD.md",
+            "wiki/tools/jtag/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/launchers",
+          "items": [
+            "wiki/tools/launchers/PRD.md",
+            "wiki/tools/launchers/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/lavish",
+          "items": [
+            "wiki/tools/lavish/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2d-capture",
+          "items": [
+            "wiki/tools/n2d-capture/PRD.md",
+            "wiki/tools/n2d-capture/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2d-control",
+          "items": [
+            "wiki/tools/n2d-control/PRD.md",
+            "wiki/tools/n2d-control/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2d-frame-decode",
+          "items": [
+            "wiki/tools/n2d-frame-decode/PRD.md",
+            "wiki/tools/n2d-frame-decode/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2d-jtag-keyboard",
+          "items": [
+            "wiki/tools/n2d-jtag-keyboard/PRD.md",
+            "wiki/tools/n2d-jtag-keyboard/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2d-play",
+          "items": [
+            "wiki/tools/n2d-play/PRD.md",
+            "wiki/tools/n2d-play/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2d-uart",
+          "items": [
+            "wiki/tools/n2d-uart/PRD.md",
+            "wiki/tools/n2d-uart/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2l-boot",
+          "items": [
+            "wiki/tools/n2l-boot/PRD.md",
+            "wiki/tools/n2l-boot/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2l-capture",
+          "items": [
+            "wiki/tools/n2l-capture/PRD.md",
+            "wiki/tools/n2l-capture/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2l-console",
+          "items": [
+            "wiki/tools/n2l-console/PRD.md",
+            "wiki/tools/n2l-console/SPEC.md",
+            "wiki/tools/n2l-console/ACTIONS.md",
+            "wiki/tools/n2l-console/AGENT-CLI.md",
+            "wiki/tools/n2l-console/CONTROL.md",
+            "wiki/tools/n2l-console/FILES.md",
+            "wiki/tools/n2l-console/LIVE.md",
+            "wiki/tools/n2l-console/SDK_QUALIFICATION.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2l-linux",
+          "items": [
+            "wiki/tools/n2l-linux/PRD.md",
+            "wiki/tools/n2l-linux/SPEC.md",
+            "wiki/tools/n2l-linux/IMAGE003_QUALIFICATION.md",
+            "wiki/tools/n2l-linux/PERF_IMAGE_QUALIFICATION.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2l-quartus",
+          "items": [
+            "wiki/tools/n2l-quartus/PRD.md",
+            "wiki/tools/n2l-quartus/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2l-vendor",
+          "items": [
+            "wiki/tools/n2l-vendor/PRD.md",
+            "wiki/tools/n2l-vendor/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2m-board",
+          "items": [
+            "wiki/tools/n2m-board/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2m-sw",
+          "items": [
+            "wiki/tools/n2m-sw/PRD.md",
+            "wiki/tools/n2m-sw/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2t-sw",
+          "items": [
+            "wiki/tools/n2t-sw/PRD.md",
+            "wiki/tools/n2t-sw/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/n2t-tui",
+          "items": [
+            "wiki/tools/n2t-tui/PRD.md",
+            "wiki/tools/n2t-tui/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/rtl-diagram",
+          "items": [
+            "wiki/tools/rtl-diagram/PRD.md",
+            "wiki/tools/rtl-diagram/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/showcase",
+          "items": [
+            "wiki/tools/showcase/PRD.md",
+            "wiki/tools/showcase/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/style",
+          "items": [
+            "wiki/tools/style/PRD.md",
+            "wiki/tools/style/SPEC.md"
+          ]
+        },
+        {
+          "dir": "wiki/tools/wiki-site",
+          "items": [
+            "wiki/tools/wiki-site/PRD.md",
+            "wiki/tools/wiki-site/SPEC.md"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "BKM",
+      "items": [
+        "wiki/bkm/README.md",
+        "wiki/bkm/bkm_devops.md",
+        "wiki/bkm/bkm_dv.md",
+        "wiki/bkm/bkm_fpga.md",
+        "wiki/bkm/bkm_host.md",
+        "wiki/bkm/bkm_rtl.md",
+        "wiki/bkm/bkm_wiki.md",
+        "wiki/bkm/evidence-schema.md"
+      ]
+    },
+    {
+      "label": "Showcase",
+      "items": [
+        "wiki/showcase/README.md",
+        {
+          "dir": "wiki/showcase/tetris",
+          "items": []
+        },
+        {
+          "dir": "wiki/showcase/nand2mario",
+          "items": [
+            {
+              "dir": "wiki/showcase/nand2mario/board",
+              "items": []
+            }
+          ]
+        },
+        {
+          "dir": "wiki/showcase/doom",
+          "items": [
+            {
+              "dir": "wiki/showcase/doom/2026-10-08",
+              "items": []
+            }
+          ]
+        },
+        {
+          "dir": "wiki/showcase/nand2linux",
+          "items": [
+            "wiki/showcase/nand2linux/LINUX-FONT-NOTICE.md",
+            {
+              "dir": "wiki/showcase/nand2linux/simulation",
+              "items": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Perf",
+      "items": [
+        "wiki/perf-history/README.md",
+        {
+          "dir": "wiki/perf-history/n2l",
+          "items": [
+            {
+              "dir": "wiki/perf-history/n2l/retroactive",
+              "items": []
+            }
+          ]
+        },
+        {
+          "label": "n2l performance dashboard",
+          "href": "n2l-perf/index.html"
+        }
+      ]
+    },
+    {
+      "label": "Presentations",
+      "items": [
+        "wiki/presentations/README.md",
+        "wiki/presentations/n2l-explorer.html",
+        "wiki/presentations/n2l-hardware-all-instances.html",
+        "wiki/presentations/n2l-hardware-simple.html",
+        "wiki/presentations/uart-tour.html"
+      ]
+    }
+  ]
+}
