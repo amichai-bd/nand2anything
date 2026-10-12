@@ -775,7 +775,7 @@ class Recover:
                      'workdir/console/doctor/<stamp>/retired-native-owner/')
         moved = retire_native_record(self.env.repo_root, record, check, still_free=lambda: not self.env.discover(),
                                      console_instances=0, tool='bin/n2l_doctor recover',
-                                     authority='wiki/tools/n2l-console/DOCTOR.md#doctor-cli: verified PID-gone and device-free '
+                                     authority='wiki/tools/n2l-console/SPEC.md#doctor-cli: verified PID-gone and device-free '
                                                'release with the TUI quit; moved, never deleted')
         self.log.append({'step': 'native-release', 'outcome': 'moved', 'to': str(moved)})
         self.say(f'  moved to {moved} (RESOLUTION.json beside it)')

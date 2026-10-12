@@ -521,18 +521,7 @@
           "dir": "wiki/tools/n2l-console",
           "items": [
             "wiki/tools/n2l-console/SPEC.md",
-            "wiki/tools/n2l-console/CONTROL.md",
-            "wiki/tools/n2l-console/APP.md",
-            "wiki/tools/n2l-console/BRIDGE.md",
-            "wiki/tools/n2l-console/BUILD.md",
-            "wiki/tools/n2l-console/SDK.md",
-            "wiki/tools/n2l-console/LOADER.md",
-            "wiki/tools/n2l-console/SERIAL.md",
-            "wiki/tools/n2l-console/LIVE.md",
-            "wiki/tools/n2l-console/WIRE.md",
-            "wiki/tools/n2l-console/WORKBENCH.md",
-            "wiki/tools/n2l-console/FILES.md",
-            "wiki/tools/n2l-console/DOCTOR.md"
+            "wiki/tools/n2l-console/FILES.md"
           ]
         },
         {

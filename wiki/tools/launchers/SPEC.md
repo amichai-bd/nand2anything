@@ -42,7 +42,7 @@ fallback.
 
 `bin/n2l_app` with no arguments dispatches `--interactive` at once; the
 Textual app shows its own prefilled setup form
-([console app](../n2l-console/APP.md#textual-console-app-dashboard-styling)).
+([console app](../n2l-console/SPEC.md#textual-console-app-dashboard-styling)).
 The launcher owns the settings file the form reads and writes,
 `workdir/launchers/n2l_tui.json` (mode 0600 on creation; symlinks rejected),
 schema `port`, `transport`, `windows_python`, `host_directory`,
@@ -68,7 +68,7 @@ wrapped explanations, optional wizard frame) serves the other recipes.
 
 | Entry | Guided actions | Owner |
 |---|---|---|
-| n2l_app | Dashboard-styled Textual console with its own setup | [console app](../n2l-console/APP.md#textual-console-app-dashboard-styling) |
+| n2l_app | Dashboard-styled Textual console with its own setup | [console app](../n2l-console/SPEC.md#textual-console-app-dashboard-styling) |
 | dashbord / dashboard | Read-only dashboard, checkout-derived project | [dashboard](../dashboard/SPEC.md) |
 | build | list, plan, confirmed compile/test; composed target selection | [build](../build/SPEC.md) |
 | rtl_style | inventory, check selected projects | [style](../style/SPEC.md) |

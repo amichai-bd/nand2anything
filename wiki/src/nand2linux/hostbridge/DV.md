@@ -174,7 +174,7 @@ never setting `OE`.
 ## Shared-window probe
 
 `n2l_hostbridge_window_probe` runs the console
-[probe](../../../tools/n2l-console/WORKBENCH.md#shared-window-probe) (Session,
+[probe](../../../tools/n2l-console/SPEC.md#shared-window-probe) (Session,
 BridgeMemory, Exchange) unmodified over the FAST fixture wire, seed 208, within
 400,000 cycles and 300 s (about 34,000 cycles measured). An independent token
 preloads 4 KiB at `0xF000`; the probe saves, writes and reads back its pattern

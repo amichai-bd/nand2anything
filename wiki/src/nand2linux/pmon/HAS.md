@@ -184,7 +184,7 @@ errors and close every descriptor preserving errno. IPC needs
 running == enabled > 0; counts are never scaled. Selection is fixed per
 campaign; no I/O in the region. Donut uses CPU0 scope, HUD `CPU0 perf; U+S+M`,
 showing IPC `N/A` on permission or incomplete samples
-([Donut contract](../../../tools/n2l-console/BUILD.md#donut-performance-measurements)).
+([Donut contract](../../../tools/n2l-console/SPEC.md#donut-performance-measurements)).
 
 **Provenance.** OpenSBI v1.3.1 commit `057eb10b6d523540012e6947d5c9f63e95244e94`
 (BSD-2-Clause); Linux 6.12.109, archive SHA256

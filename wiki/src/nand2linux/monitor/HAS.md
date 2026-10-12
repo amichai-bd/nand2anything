@@ -8,7 +8,7 @@ digest, then idles as a host-bridge and drop vehicle. Sources:
 `src/nand2linux/sw/include/n2l/memory_map.h`. The
 [Linux software spec](../../../tools/n2l-linux/SPEC.md#loader-payload-sets) owns
 the loader payload set; the
-[console spec](../../../tools/n2l-console/LOADER.md#explicit-session-loader-operations)
+[console spec](../../../tools/n2l-console/SPEC.md#explicit-session-loader-operations)
 owns the `/monitor` transaction and **Monitor** chip.
 
 **Path rule: monitor first, Linux for Linux.** Load the monitor first on a new

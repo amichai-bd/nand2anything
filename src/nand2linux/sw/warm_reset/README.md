@@ -30,7 +30,7 @@ qualified artifact at fixed `/tmp/n2lr` with the reviewed hash. The TUI consumer
 rehashes the guest file before the read-only capability check. It does not upload
 or replace this file itself.
 
-Use only through the confirmed [console consumer](../../../../wiki/tools/n2l-console/LOADER.md#once-only-warm-reset-consumer).
+Use only through the confirmed [console consumer](../../../../wiki/tools/n2l-console/SPEC.md#once-only-warm-reset-consumer).
 There is no default reset-capable deployment record. Existing qualified older
 hardware is refused. Host C fakes include this actual implementation with bounded
 fake MMIO; they do not establish Linux `/dev/mem`, privilege, actual RV32 codegen,

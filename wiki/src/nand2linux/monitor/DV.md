@@ -9,7 +9,7 @@ digest, the host-port drop protocol and the UART echo, with VGA scan-out
 disabled (`VGA_ENABLE = 0`). The boot ROM `W`/`G` path, physical baud, bridge
 packets and scan-out are owned by [platform DV](../platform/DV.md),
 [hostbridge DV](../hostbridge/DV.md) and the
-[console SPEC](../../../tools/n2l-console/LOADER.md#explicit-session-loader-operations)
+[console SPEC](../../../tools/n2l-console/SPEC.md#explicit-session-loader-operations)
 (judged offline by `test_loader_monitor.py`, `test_n2l_console_tui.py` and app
 pilot tests with the same oracle).
 

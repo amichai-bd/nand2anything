@@ -20,7 +20,7 @@ UART owner while the console app holds the port.
 
 The prompt names `workdir/console/doctor/<UTC YYYYMMDD-HHMMSS>/bundle.json` and its
 `SUMMARY.md` ([writer](../../../src/nand2linux/tools/n2l_console_doctor.py),
-schema in the [console spec](../../../wiki/tools/n2l-console/DOCTOR.md#doctor)).
+schema in the [console spec](../../../wiki/tools/n2l-console/SPEC.md#doctor)).
 Keys that matter:
 
 | Key | What it tells you |
@@ -43,7 +43,7 @@ owner ran it first, the newest `workdir/console/doctor/<stamp>/script.json` and
 its `SUMMARY.md` record every stage, each repair and answer, and the stage that
 stopped it. Read them before repeating a check; never repeat a board action
 the owner skipped or stopped there without asking again
-([spec](../../../wiki/tools/n2l-console/DOCTOR.md#script-doctor)).
+([spec](../../../wiki/tools/n2l-console/SPEC.md#script-doctor)).
 
 The bundle is a snapshot at the moment of the press. Before any repair, read
 the live evidence (`events.jsonl` tail, the transcript) to confirm nothing has
@@ -166,7 +166,7 @@ the same single-owner CLI, never both at once.
   typed `yes`, or `--restart-tui` once the owner has agreed. It never
   touches quarantine. `bin/n2l_doctor agent` is how the owner starts you
   when the TUI cannot. Contract:
-  [console spec](../../../wiki/tools/n2l-console/DOCTOR.md#doctor-cli).
+  [console spec](../../../wiki/tools/n2l-console/SPEC.md#doctor-cli).
 
 Read `.agents/skills/herdr-orchestration/SKILL.md` if you need another pane,
 and never send credentials through prompts or panes.
