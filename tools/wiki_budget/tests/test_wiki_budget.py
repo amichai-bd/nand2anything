@@ -104,10 +104,48 @@ class WikiBudgetTests(unittest.TestCase):
         self.assertEqual(wiki_budget.area("README.md"), "(root)")
 
     def test_dangling_references_check_pages_and_anchors(self):
-        refs = wiki_budget.dangling(self.root)
-        self.assertEqual(len(refs), 2, refs)
-        self.assertIn("src/p/a.py:2: missing page wiki/src/p/gone/HAS.md", refs)
-        self.assertIn("src/p/a.py:2: missing anchor wiki/tools/t/SPEC.md#nope", refs)
+        refs, unchecked = wiki_budget.dangling(self.root)
+        self.assertEqual(unchecked, [])
+        self.assertEqual(sorted(map(str, refs)), ["src/p/a.py:2: missing anchor wiki/tools/t/SPEC.md#nope",
+                                                  "src/p/a.py:2: missing page wiki/src/p/gone/HAS.md"])
+        self.assertEqual(refs[0].page, "src/p/gone/HAS.md")
+
+    def test_own_source_cites_nothing_dangling(self):
+        source = (HERE.parent / "wiki_budget.py").read_text()
+        cited = [m.group(0) for m in wiki_budget.REF.finditer(source)]
+        self.assertTrue(cited)  # it does cite real pages, e.g. the BKM
+        for ref in cited:
+            self.assertTrue((wiki_budget.REPO / ref.partition("#")[0]).is_file(), ref)
+        self.assertEqual(wiki_budget.REF.findall("`wiki/...md` and wiki/<page>.md"), [])
+
+    def test_scope_matches_folders_not_name_prefixes(self):
+        (self.root / "wiki/src/p/platform2").mkdir(parents=True)
+        (self.root / "wiki/src/p/platform2/HAS.md").write_text("# P2\n")
+        (self.root / "src/p/b.py").write_text("# wiki/src/p/platform2/GONE.md\n")
+        code, out, err = self.run_main("--check", "wiki/src/p/platform")
+        self.assertEqual(code, 0, err)
+        self.assertIn("files=0", out)
+        code, _, err = self.run_main("--check", "wiki/src/p/platform2")
+        self.assertEqual(code, 1)
+        self.assertIn("platform2/GONE.md", err)
+
+    def test_missing_site_dependencies_warn_in_report_and_fail_check(self):
+        saved = sys.modules.get("wiki_site")
+        sys.modules["wiki_site"] = None  # makes `import wiki_site` raise ImportError
+        try:
+            code, out, err = self.run_main()
+            self.assertEqual(code, 0)
+            self.assertIn("WARN: 3 anchor checks skipped", err)
+            self.assertIn("dangling_refs=1", out)
+            code, _, err = self.run_main("--check")
+            self.assertEqual(code, 2)
+            self.assertIn("ERROR: 3 anchor checks skipped", err)
+            self.assertIn("markdown-it-py", err)
+        finally:
+            if saved is None:
+                del sys.modules["wiki_site"]
+            else:
+                sys.modules["wiki_site"] = saved
 
     def test_report_is_default_and_exits_zero(self):
         code, out, _ = self.run_main()

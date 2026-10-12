@@ -2,7 +2,7 @@
 
 Budgets and page types come from the `## Word budgets` table in
 wiki/bkm/bkm_wiki.md. The report also counts files per area, legacy pages the
-two-file layout merges, and wiki paths/anchors cited outside the wiki that no
+two-file layout merges, and page paths/anchors cited outside the wiki that no
 longer resolve. `--check` fails on unjustified over-budget pages and dangling
 references. See wiki/tools/wiki-budget/SPEC.md.
 """
@@ -20,7 +20,9 @@ REPO = Path(__file__).resolve().parents[2]
 BKM = "wiki/bkm/bkm_wiki.md"
 JUSTIFY = re.compile(r"<!--\s*wiki-budget:\s*(\S.*?)\s*-->")
 # A repository-relative citation, not a URL into another repository or commit.
-REF = re.compile(r"(?<![\w-])(?<![\w-]/)wiki/[A-Za-z0-9_./-]+?\.md(?:#[A-Za-z0-9_-]+)?")
+REF = re.compile(r"(?<![\w-])(?<![\w-]/)wiki/[A-Za-z0-9_][A-Za-z0-9_./-]*?\.md(?:#[A-Za-z0-9_-]+)?")
+NO_SITE = ("anchor checks skipped: the wiki site dependencies (markdown-it-py 3.x, pygments 2.x) "
+           "are not installed; see wiki/tools/wiki-site/SPEC.md")
 WORD = re.compile(r"[^ \t\n\r\f\v]+")
 CANONICAL = {"src": {"HAS.md", "DV.md", "README.md"}, "tools": {"SPEC.md", "DV.md"}}
 REF_ROOTS = ("AGENTS.md", "README.md", ".agents", ".github", "cfg", "src", "tools")
@@ -156,18 +158,39 @@ def tracked(root: Path) -> list[str]:
     return sorted(p for p in out if PurePosixPath(p).suffix in REF_SUFFIXES or "/" not in p)
 
 
-def anchors(path: Path) -> set[str]:
-    """Heading anchors and explicit ids, as the wiki site computes them."""
+@dataclass(frozen=True)
+class Dangling:
+    source: str  # repository-relative citing file
+    line: int
+    ref: str  # the citation, `wiki/<page>.md[#anchor]`
+    what: str  # "page" or "anchor"
+
+    @property
+    def page(self) -> str:
+        """Cited page relative to wiki/."""
+        return self.ref.partition("#")[0].removeprefix("wiki/")
+
+    def __str__(self) -> str:
+        return f"{self.source}:{self.line}: missing {self.what} {self.ref}"
+
+
+def anchors(path: Path) -> set[str] | None:
+    """Heading anchors and explicit ids, as the wiki site computes them; None
+    when the site's Markdown dependencies are not installed."""
     site_dir = str(REPO / "tools" / "wiki_site")
     if site_dir not in sys.path:
         sys.path.insert(0, site_dir)
-    import wiki_site  # noqa: PLC0415 - optional dependency, only for anchor checks
+    try:
+        import wiki_site  # noqa: PLC0415 - lazy: only anchor checks need markdown-it/pygments
+    except ImportError:
+        return None
     return wiki_site.Page(wiki_site.new_md(), path.name, path.read_text(encoding="utf-8")).ids
 
 
-def dangling(root: Path) -> list[str]:
-    """`wiki/...md[#anchor]` citations outside the wiki whose page or anchor is gone."""
-    problems, cache = [], {}
+def dangling(root: Path) -> tuple[list[Dangling], list[Dangling]]:
+    """Citations of `wiki/<page>.md[#anchor]` outside the wiki whose page or
+    anchor is gone, and the anchor citations that could not be checked."""
+    problems, cache, unchecked = [], {}, []
     for rel in tracked(root):
         path = root / rel
         if PurePosixPath(rel).name.startswith("test_") or not path.is_file():
@@ -182,20 +205,30 @@ def dangling(root: Path) -> list[str]:
                 page, _, anchor = ref.partition("#")
                 target = root / page
                 if not target.is_file():
-                    problems.append(f"{rel}:{lineno}: missing page {ref}")
+                    problems.append(Dangling(rel, lineno, ref, "page"))
                 elif anchor:
                     if page not in cache:
                         cache[page] = anchors(target)
-                    if anchor not in cache[page]:
-                        problems.append(f"{rel}:{lineno}: missing anchor {ref}")
-    return problems
+                    if cache[page] is None:
+                        unchecked.append(Dangling(rel, lineno, ref, "unchecked anchor"))
+                    elif anchor not in cache[page]:
+                        problems.append(Dangling(rel, lineno, ref, "anchor"))
+    return problems, unchecked
+
+
+def scope(prefixes: list[str]) -> list[str] | None:
+    """Wiki-relative folders or pages named on the command line; None = everything."""
+    norm = [p.removeprefix("wiki/").rstrip("/") for p in prefixes]
+    return None if not norm or "" in norm or "wiki" in prefixes else norm
+
+
+def in_scope(rel: str, norm: list[str] | None) -> bool:
+    return norm is None or any(rel == n or rel.startswith(n + "/") for n in norm)
 
 
 def selected(pages: list[PageReport], prefixes: list[str]) -> list[PageReport]:
-    norm = [p.removeprefix("wiki/").rstrip("/") for p in prefixes]
-    if not norm or "" in norm or "wiki" in prefixes:
-        return pages
-    return [p for p in pages if any(p.path == n or p.path.startswith(n + "/") for n in norm)]
+    norm = scope(prefixes)
+    return [p for p in pages if in_scope(p.path, norm)]
 
 
 def summary(pages: list[PageReport]) -> dict:
@@ -211,7 +244,7 @@ def summary(pages: list[PageReport]) -> dict:
             "areas": dict(sorted(areas.items()))}
 
 
-def render(pages: list[PageReport], refs: list[str], top: int) -> str:
+def render(pages: list[PageReport], refs: list[Dangling], top: int) -> str:
     s = summary(pages)
     lines = [f"wiki: files={s['files']} words={s['words']} over_budget={s['over']} "
              f"legacy={s['legacy']} dangling_refs={len(refs)}", "",
@@ -243,19 +276,23 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
-    refs = dangling(args.root)
-    if args.paths:
-        norm = [p.removeprefix("wiki/").rstrip("/") for p in args.paths]
-        refs = [r for r in refs if any(f"wiki/{n}" in r for n in norm)]
+    refs, unchecked = dangling(args.root)
+    norm = scope(args.paths)
+    refs = [r for r in refs if in_scope(r.page, norm)]
+    unchecked = [r for r in unchecked if in_scope(r.page, norm)]
+    if unchecked:
+        print(f"{'ERROR' if args.check else 'WARN'}: {len(unchecked)} {NO_SITE}", file=sys.stderr)
+        if args.check:
+            return 2
     if args.json:
-        print(json.dumps({**summary(pages), "dangling": refs,
+        print(json.dumps({**summary(pages), "dangling": [str(r) for r in refs],
                           "pages": [{**p.__dict__, "over": p.over} for p in pages]}, indent=1))
     else:
         print(render(pages, refs, args.top))
     if not args.check:
         return 0
     failures = [f"wiki/{p.path}: {p.words} words > {p.budget} ({p.kind}) without a wiki-budget justification"
-                for p in pages if p.over and not p.justification] + refs
+                for p in pages if p.over and not p.justification] + [str(r) for r in refs]
     for f in failures:
         print(f"FAIL: {f}", file=sys.stderr)
     print(f"{'FAIL' if failures else 'PASS'}: check failures={len(failures)}")

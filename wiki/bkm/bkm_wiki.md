@@ -65,7 +65,8 @@ table; the first matching row wins and paths are relative to `wiki/`.
    keeping every requirement, interface, number and test mapping.
 3. Delete merged pages; do not leave redirect stubs. Update every inbound link
    and `cfg/wiki_nav.json` in the same PR. Keep a heading's text when code or
-   tests cite its anchor, or update those citations.
+   tests cite its anchor, or update those citations. External URLs to deleted
+   pages may 404: list every deleted path and its replacement in the PR body.
 4. Prove it: `python3 -B tools/wiki_budget/wiki_budget.py --check <area>` and
    the strict site build below are clean.
 

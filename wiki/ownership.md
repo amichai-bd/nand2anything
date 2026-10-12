@@ -15,14 +15,14 @@ requirements without restating or weakening the parent contract.
 | Build/tool shape and generated output | [DevOps BKM](bkm/bkm_devops.md) | Tool SPEC and `cfg/` own concrete behavior/data. |
 | Host toolchains, versions and install procedures | [Host setup BKM](bkm/bkm_host.md) | [Host readiness SPEC](tools/host/SPEC.md) owns the checks; `cfg/host.json` and project `cfg/` own pins. |
 | FPGA integration method | [FPGA BKM](bkm/bkm_fpga.md) | Board/project specifications and checked-in constraints. |
-| Documentation form, page set, word budgets and maintenance | [Wiki BKM](bkm/bkm_wiki.md) | Each named HAS, DV, SPEC, roadmap, or decision. |
-| Product behavior, interfaces and microarchitecture | `wiki/src/<project>/<block>/HAS.md` (legacy `MAS.md` until its area merge) | SystemVerilog source implements it. |
-| Common RTL promotion, provenance, and replacement of project-local copies | [Common RTL inventory](src/common/README.md) | Component HAS/MAS pages own approved interfaces. |
-| Cross-project RV32IM execution, transactions, architectural observation, and promotion gates | [RISC-V ownership boundary](src/riscv/ownership.md) | nand2doom and nand2linux HAS/MAS pages own only project-specific policy; common RISC-V HAS/MAS pages own a block after approved promotion. |
-| nand2linux platform behavior and common boundary | [nand2linux platform HAS](src/nand2linux/platform/HAS.md) | The canonical platform MAS owns composition. |
-| nand2fabric processor/router mesh destination and unresolved design choices | [nand2fabric architecture](src/nand2fabric/README.md) | Future scoped mesh HAS/MAS/DV and demonstration issues; common block specs remain infrastructure owners. |
-| nand2mario source lineage, license findings and reuse action | [nand2mario source lineage](src/nand2mario/source-lineage.md) | Core/system and later subsystem HAS/MAS pages own behavior and microarchitecture. |
-| Tool outcomes, CLI/API and design | `wiki/tools/<tool>/SPEC.md` (legacy `PRD.md` until its area merge) | Python source implements it. |
+| Documentation form, page set, word budgets and maintenance | [Wiki BKM](bkm/bkm_wiki.md) | Each named HAS, DV, SPEC, roadmap, or decision; legacy MAS, FILES and PRD pages count as part of their HAS or SPEC until their [area merge](bkm/bkm_wiki.md#page-set). |
+| Product behavior, interfaces and microarchitecture | `wiki/src/<project>/<block>/HAS.md` | SystemVerilog source implements it. |
+| Common RTL promotion, provenance, and replacement of project-local copies | [Common RTL inventory](src/common/README.md) | Component HAS pages own approved interfaces. |
+| Cross-project RV32IM execution, transactions, architectural observation, and promotion gates | [RISC-V ownership boundary](src/riscv/ownership.md) | nand2doom and nand2linux HAS pages own only project-specific policy; common RISC-V HAS pages own a block after approved promotion. |
+| nand2linux platform behavior and common boundary | [nand2linux platform HAS](src/nand2linux/platform/HAS.md) | The same HAS owns composition. |
+| nand2fabric processor/router mesh destination and unresolved design choices | [nand2fabric architecture](src/nand2fabric/README.md) | Future scoped mesh HAS/DV and demonstration issues; common block specs remain infrastructure owners. |
+| nand2mario source lineage, license findings and reuse action | [nand2mario source lineage](src/nand2mario/source-lineage.md) | Core/system and later subsystem HAS pages own behavior and microarchitecture. |
+| Tool outcomes, CLI/API and design | `wiki/tools/<tool>/SPEC.md` | Python source implements it. |
 | Project/source lists and regression membership | Project `src/<project>/cfg/`; shared facts and composition in root `cfg/` | Tools validate and consume the data. |
 | Executable implementation | `src/` or `tools/` | Tests demonstrate conformance; they do not redefine it. |
 | Delivery scope and deferred work | GitHub issue | The PR supplies implementation and evidence. |
