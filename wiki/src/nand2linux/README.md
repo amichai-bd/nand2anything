@@ -28,7 +28,7 @@ measurement and optimization directions without changing the current contract;
 the [simulation performance-analysis regression](perf/HAS.md) is their evidence
 source. The [simulated IPC history](perf-history.md) tracks core-kernel, donut, store-miss and VIPT IPC per merged PR; explore it in the [interactive n2l performance dashboard](https://amichai-bd.github.io/nand2anything/n2l-perf/).
 
-The [exact image003 qualification](../../tools/n2l-linux/IMAGE003_QUALIFICATION.md)
+The [exact image003 qualification](../../tools/n2l-linux/SPEC.md#image003-diagnostic-disposition)
 records the supervisor FAIL separately from accepted source/artifact
 dispositions. Actual destination Linux boot and the
 [two character/font-memory captures](../../showcase/nand2linux/README.md) bind

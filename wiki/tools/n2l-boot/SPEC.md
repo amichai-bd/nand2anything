@@ -1,106 +1,81 @@
-# Boot build interface
+# nand2linux boot artifacts
 
-`python3 src/nand2linux/tools/n2l_boot.py --plan` prints the output directory,
-ROM/workspace map, compiler and timeout configuration without mutation.
-`--build` compiles the local freestanding RV32IMA loader and emits a padded
-4096-word `boot.hex`, ELF, binary, board DTS/DTB and JSON manifest. Default
-output is `workdir/nand2linux/boot`; alternate outputs must resolve beneath
-this checkout's workdir. Existing output symlinks are rejected before tools run.
-GCC 13.2.0, binutils 2.42 and DTC 1.7.2 are required, matching platform tooling.
-`--timeout-cycles` explicitly selects a DV timeout; the default is the configured clock, 12500000.
-The manifest records the choice and every source/tool/output hash. It is not a
-physical deployment record. Compiler warnings fail the build.
+Builds the destination loader ROM and the matching DE2-115 device tree
+(12.5 MHz timebase) from explicit repository source, with outputs, tool
+versions and input/output hashes recoverable below `workdir/`. Plans write
+nothing and open no hardware; the tool builds no donor artifact and programs
+nothing. Kernel and OpenSBI recipes belong to the
+[Linux software tool](../n2l-linux/SPEC.md); the
+[platform MAS](../../src/nand2linux/platform/MAS.md#n2l1-boundary) owns memory
+and loader behavior; physical delivery is a separate gate.
 
-`--test-payload` additionally compiles the original `dv/fpga/loader_payload.S`
-at the configured firmware address and emits `payload.elf`, `payload.bin` and
-`payload.hexbytes` for the public-pin loader test. It is allowed only with an
-explicitly shortened timeout. Its extra source and output hashes are recorded;
-the production Quartus preparation rejects that DV manifest.
+## Boot build (`n2l_boot.py`)
 
-The board DTS derives from the platform template/configuration with a 12.5 MHz
-timebase and UART clock-frequency 200000000 for prescale 1. The simulation
-recipe is unchanged. Failures return nonzero and do not claim artifact validity.
-`--display` explicitly adds the board's `nand2linux,vga-text` node at the
-board-configured 16 KiB aperture. Only this projection selects
-`console=tty0 console=ttyS0,500000 earlycon=sbi`: kernel printk requests both
-the foreground VT and serial console, with ttyS0 last for `/dev/console`.
-The original single-serial bootargs must match exactly before replacement;
-changed or duplicate bootargs fail instead of silently dropping options.
-Timer/UART clocks remain the board contract; the shell VT mirror is separately
-owned by the display rootfs.
-The manifest records this option. Without it the existing loader/flat-compatible
-projection has no display node. The option changes generated DTS/DTB, not loader
-instructions or protocol. Source-only projection tests do not replace a scheduled
-DTC compile/roundtrip or driver probe on the real board.
-The [platform MAS](../../src/nand2linux/platform/MAS.md#n2l1-boundary) owns memory and loader behavior.
+| Option | Behavior |
+| --- | --- |
+| `--plan` | Prints output directory, ROM/workspace map, compiler and timeout configuration; no mutation. |
+| `--build` | Compiles the freestanding RV32IMA loader; emits padded 4096-word `boot.hex`, ELF, binary, board DTS/DTB and a JSON manifest (every source, tool and output hash; not a deployment record). Default output `workdir/nand2linux/boot`; others must resolve under this checkout's `workdir/`; existing output symlinks are rejected before tools run. Requires GCC 13.2.0, binutils 2.42, DTC 1.7.2. Compiler warnings fail. |
+| `--timeout-cycles` | Explicit DV timeout; default the configured clock, 12500000; recorded. |
+| `--test-payload` | Also compiles `dv/fpga/loader_payload.S` at the firmware address into `payload.elf`, `payload.bin`, `payload.hexbytes` for the public-pin loader test; only with a shortened timeout; hashes recorded; production Quartus preparation rejects this DV manifest. |
+| `--display` | Adds the board's `nand2linux,vga-text` node at the 16 KiB aperture and selects `console=tty0 console=ttyS0,500000 earlycon=sbi` (ttyS0 last for `/dev/console`). The original single-serial bootargs must match exactly before replacement; changed or duplicate bootargs fail. Changes DTS/DTB only, not loader code; recorded. Without it there is no display node. |
 
-## Build (`n2l_boot_build.py`)
+The board DTS derives from the platform template with a 12.5 MHz timebase and
+UART `clock-frequency` 200000000 (prescale 1); the simulation recipe is
+unchanged. Failures exit nonzero. Source projection tests do not replace a
+scheduled DTC roundtrip or driver probe on the board.
+
+## Boot ROM directory (`n2l_boot_build.py`)
 
 [`n2l_boot_build.py --output workdir/<fresh>`](../../../src/nand2linux/tools/n2l_boot_build.py)
-produces the N2L1 boot ROM directory the Quartus staging owner consumes:
-`boot_loader.elf`, `boot_loader.bin`, `n2l_boot_rom.hex`, `nand2linux.dtb` and
-`manifest.json` with exactly the producer contract `n2l_quartus.validate_cached`
-checks (`protocol` N2L1, the inputs declared in `cfg/de2_115.json`
-`boot_manifest` with their sha256, the four outputs, `linker_sha256` of
-`render_linker(pinned_layout())`, `map_sha256`). Command shape equals the
-reviewed cached boot producer: two freestanding compiles
-(`-march=rv32ima_zicsr_zifencei -mabi=ilp32 -ffreestanding -fno-builtin -Os
--Wall -Wextra -I src/nand2linux/sw/include`), a `-nostdlib -nostartfiles
--Wl,--build-id=none -T<rendered linker>` link, `objcopy -O binary
---only-section=.text`, `dtc -I dts -O dtb` with a DTB→DTB roundtrip that must be
-byte-identical, then `pack_rom` for the hex. The ELF is struct-parsed (ELF32 LE
-RISC-V EXEC, entry at the ROM base, allocated sections exactly `.text` filling
-the ROM window from its base and `.bss` inside the loader data window) and
-`.text` must equal the extracted binary; the input closure is re-hashed after
-the build. Tools: `riscv64-unknown-elf-gcc`/`objcopy` from PATH and the pinned
-DTC copy below the main checkout's `workdir/` (all overridable with
-`--gcc/--objcopy/--dtc`); each must report
-the version pinned in `cfg/platform.json` (GCC 13.2.0, binutils 2.42, DTC
-1.7.2). Every child has a 60 s deadline and must exit 0 with empty stderr; the
-output directory must be fresh and below `workdir/`; `build.log` and
-`tools.json` (tool paths and hashes) are written next to the artifacts. The
-build reproduces the programmed aa76 ROM byte for byte (hex `bcaa1b7f…`,
-binary `6d68fb67…`, DTB `14a7b9dd…`). The console's
-Synthesize step runs this build first whenever its boot directory setting is
-blank, and its **Rebuild boot dir and synthesize** action runs the same build
-into a fresh stamped sibling when a configured directory's recorded inputs no
-longer match the checkout ([console SPEC](../n2l-console/SPEC.md), "Bring-up
-pipeline strip").
+produces the N2L1 boot ROM directory the [Quartus staging](../n2l-quartus/SPEC.md)
+consumes: `boot_loader.elf`, `boot_loader.bin`, `n2l_boot_rom.hex`,
+`nand2linux.dtb` and `manifest.json` with exactly the contract
+`n2l_quartus.validate_cached` checks (`protocol` N2L1, the inputs declared in
+`cfg/de2_115.json` `boot_manifest` with sha256, the four outputs,
+`linker_sha256` of `render_linker(pinned_layout())`, `map_sha256`).
 
-## UART build policy
+| Step | Contract |
+| --- | --- |
+| Compile | Two freestanding compiles `-march=rv32ima_zicsr_zifencei -mabi=ilp32 -ffreestanding -fno-builtin -Os -Wall -Wextra -I src/nand2linux/sw/include`. |
+| Link | `-nostdlib -nostartfiles -Wl,--build-id=none -T<rendered linker>`. |
+| Extract | `objcopy -O binary --only-section=.text`; `dtc -I dts -O dtb` with a byte-identical DTB→DTB roundtrip; `pack_rom` for the hex. |
+| Check | ELF32 LE RISC-V EXEC, entry at the ROM base, allocated sections exactly `.text` filling the ROM window and `.bss` inside the loader data window; `.text` equals the binary; input closure re-hashed after the build. |
+| Tools | `riscv64-unknown-elf-gcc`/`objcopy` from PATH and the pinned DTC under the main checkout's `workdir/` (`--gcc/--objcopy/--dtc` override), each reporting the `cfg/platform.json` pin. Every child 60 s, exit 0, empty stderr. |
+| Output | Fresh directory under `workdir/`; `build.log` and `tools.json` (paths, hashes) beside the artifacts. |
 
-Current ROM reset, monitor initialization and the board DTS use 500000 baud.
-The DTS supplies OpenSBI's early UART rate and Linux's serial console rate.
-The boot PTY wrapper inherits termios; the shipped inittab has no getty.
-The board remains 12.5 MHz SoC / 25 MHz VGA with a 200 MHz 16550 reference
-clock: divisor 25 gives exactly 500000 baud. No PLL or clock change is required.
+It reproduces the programmed aa76 ROM byte for byte (hex `bcaa1b7f…`, binary
+`6d68fb67…`, DTB `14a7b9dd…`). The console's Synthesize runs it when the boot
+directory setting is blank, and **Rebuild boot dir and synthesize** runs it
+into a fresh stamped sibling when recorded inputs no longer match
+([console board chips](../n2l-console/SPEC.md#board-chips)).
 
-For the verified-DMA runtime experiment, run
-`python3 -m src.nand2linux.tools.n2l_runtime_dtb --output workdir/<fresh>`.
-This builds both the normal `nand2linux.dts` and opt-in
-`nand2linux_2m.dts` with the pinned DTC and records source, tool and output
-hashes in `manifest.json`. The 2 Mbaud tree includes the normal tree and
-changes only the three runtime UART properties; the builder rejects any
-additional decoded property difference. Bind `nand2linux_2m.dtb` and its
-recorded hash to the verified-DMA image manifest. The N2L1 boot producer
-above continues to compile the normal DTS. `test_n2l_runtime_dtb` checks the
-two compiled trees and the fresh-output/provenance contract. Selecting this
-source is not a production-rate or board-boot qualification.
+## UART policy
 
-`cfg/console_uart.json` is the one loader wire contract: the all-500000 UART
-policy, the command limits and the codec prototype digest every approved v2
-loader profile declares. Mixed or other policies are rejected. Profiles must
-name the current protocol source, and its hash must equal the qualified ROM
-source hash; old artifact hashes are never reclassified as a current
-deployment. The retired 115200 v1 loader profile and its git-snapshot sources
-no longer exist. Profiles still require all hardware and payload binding
-checks.
+ROM reset, monitor initialization and the board DTS use 500000 baud (OpenSBI
+early UART and Linux console); the boot PTY wrapper inherits termios; the
+inittab has no getty. 12.5 MHz SoC / 25 MHz VGA with a 200 MHz 16550 reference:
+divisor 25 gives exactly 500000; no PLL change. The ROM's explicit B command
+remains after loader admission (B108 ≈ 115200; reset restores 500000); no baud
+sweep or fallback.
 
-The ROM's explicit B command remains available after known loader admission.
-B108 selects approximately 115200 on this board; reset restores 500000.
-There is no baud sweep or automatic recovery fallback.
+`cfg/console_uart.json` is the one loader wire contract: the all-500000 policy,
+command limits and codec prototype digest every v2 loader profile declares;
+mixed or other policies are rejected; profiles name the current protocol
+source, whose hash must equal the qualified ROM source hash (old hashes are
+never reclassified). The retired 115200 v1 profile no longer exists.
 
-Validation includes the native actual-source ROM overrun test, ROM/DTS
-compiler and DTB roundtrip, and current-policy, mixed and retired-policy
-rejection tests in `test_uart_policy.py`. Hardware qualification and
-physical UART observation remain separate from these build checks.
+`python3 -m src.nand2linux.tools.n2l_runtime_dtb --output workdir/<fresh>`
+builds the normal `nand2linux.dts` and opt-in `nand2linux_2m.dts` (2 Mbaud
+runtime experiment) with the pinned DTC, recording source, tool and output
+hashes in `manifest.json`; the 2 Mbaud tree includes the normal one and changes
+only the three runtime UART properties (any other decoded difference is
+rejected). Bind `nand2linux_2m.dtb` and its hash to the verified-DMA image
+manifest; the N2L1 producer keeps the normal DTS. Not a production-rate
+qualification.
+
+## Tests
+
+| Test | Coverage |
+| --- | --- |
+| `test_uart_policy.py` | Native actual-source ROM overrun, ROM/DTS compile and DTB roundtrip, current-policy, mixed and retired-policy rejection. |
+| `test_n2l_runtime_dtb` | Both compiled trees, fresh output and provenance. |

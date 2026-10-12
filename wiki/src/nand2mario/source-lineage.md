@@ -267,8 +267,7 @@ Per-file hashes and adaptations are recorded in
 MIT opcode notices accompany the tools.
 Original CPU smoke sources live under `src/nand2mario/sw/cpu/`.
 No external oracle, vendor library, commercial image or sibling checkout is a
-runtime dependency. The [software PRD](../../tools/n2m-sw/PRD.md) and
-[SPEC](../../tools/n2m-sw/SPEC.md) own the runnable tool contract.
+runtime dependency. The [SPEC](../../tools/n2m-sw/SPEC.md) owns the runnable tool contract.
 
 ## Original menu and native library ABI
 

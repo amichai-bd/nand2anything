@@ -12,7 +12,7 @@ non-release, clock-activity non-error, close/open and a stale IRQ after close.
 Three deliberate source mutations (booleanized repeat, omitted release and
 stale IRQ admission) must fail the harness. The input boundary models the
 pinned Linux6.12.109 filtering of unchanged0/1 versus repeat2.
-The [exact image003 qualification](../../../tools/n2l-linux/IMAGE003_QUALIFICATION.md)
+The [exact image003 qualification](../../../tools/n2l-linux/SPEC.md#image003-diagnostic-disposition)
 separately records the completed kernel and project-driver build; it does not
 turn this host harness into kernel execution evidence. Actual physical keyboard
 delivery through Linux VT remains unproven; no attached-keyboard test is claimed.
