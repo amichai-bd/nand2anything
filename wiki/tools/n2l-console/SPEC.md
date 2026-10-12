@@ -562,7 +562,7 @@ helper/text behavior.
 
 | Command | Contract |
 | --- | --- |
-| `/connect`, `/listen`, `/sync` | Sync only after firstmate establishes an idle Linux shell. Plain lines (`pwd`, `cd /tmp/example`, ...) use `Session.exec`; the session keeps directory changes. `/help` lists controls and unsupported reasons; F1 the key legend. |
+| `/connect`, `/listen`, `/sync` | Sync only after firstmate establishes an idle Linux shell. Plain lines (`pwd`, `cd /tmp/example`, ...) use `Session.exec`; a persistent session keeps directory changes. `/help` lists controls and unsupported reasons; F1 the key legend. |
 | `/readtext`, `/refresh N` | One sample, or 1..30 samples 5 s apart; keyboard activity or failure stops the series; none during a command. |
 | `/input LINE`, `/key HEX` | Raw UART bytes (for example `03`), not PS/2; mode becomes unknown (listen, establish state, sync). |
 | `/cancel`, Ctrl-C | Host cancel only, never a guest interrupt. |
@@ -631,7 +631,7 @@ sample only.
 | --- | --- | --- | --- | --- | --- |
 | Seconds | 2 | 5 | 30 | 5 | 20 |
 
-API overrides are in (0,60] and include transmission. Echo, body, status and
+API overrides must be in (0,60] and include transmission. Echo, body, status and
 prompt share a 1 MiB reply cap. A transport result returned after the deadline
 is rejected and kept. The relay prelaunch probe has its own
 [allowances](#relay-identity-probe-timing).
@@ -2981,45 +2981,47 @@ Plain-handler actions (same handler and admission as their TUI entry point):
 | Inspect, arguments | `build.browse-enter {name}`, `build.browse-page {offset}`, `build.browse-path {path}`, `files.entries {offset, limit}`, `host.entries {offset, limit}`, `files.select-item {side: string, index: integer}`, `view.follow {mode}`, `view.preview {mode, delta}`, `view.preview-edge {where}`, `view.section {name}`, `view.stage {key}`, `view.tab {pane}` |
 | Control, arguments | `files.copy-options {decisions: object}` |
 
-Actions with specific behavior (all `console.command.*` and `files.command.*`
-need Control except `help`, `status`):
+Actions with specific behavior:
 
-| Action | Arguments | Purpose |
-| --- | --- | --- |
-| `app.cancel-job` | `{job}` | Safe cancellation of an exact retained job; completes on domain acknowledgement. |
-| `app.confirm`, `app.reject-confirmation` | `{token}` | Confirm an exact current preview; discard the owned preview unexecuted. |
-| `app.script-doctor` | `{}` | Start (or show) the Script Doctor; its board questions are TUI dialogs only. |
-| `build.*` program actions | | [Build program actions](#build-program-actions). |
-| `console.command.bridge`, `bridge-probe`, `cancel`, `connect`, `connect-passive`, `disconnect`, `readtext`, `sync` | `{}` | Start the bridge; bounded presence probe; cancel the console worker; configured open; read-only open; safe disconnect; sample with the configured helper; verify the prompt. |
-| `console.command.help`, `status` | `{}` | Inspect: supported commands; status. |
-| `console.command.console-input` | `{arguments}` | `legacy` or `persistent-v1`, matching the deployed console contract. |
-| `console.command.exec` | `{arguments}` | One printable ASCII shell line ≤ 2048 characters. |
-| `console.command.input`, `console.command.key` | `{arguments}` | ASCII line plus newline (invalidates verified mode); hex bytes. |
-| `console.command.listen`, `console.command.refresh` | `{arguments}` | SECONDS in (0,60]; COUNT 1..30. |
-| `console.command.load`, `go` | `{arguments}` | PROFILE SHA BINDING FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY; creates a plan. |
-| `console.command.monitor` | `{arguments}` | PROFILE SHA BINDING MONITOR_BIN BAUD LOADER_READY; creates a plan. |
-| `console.command.live`, `upload-program`, `upload-workbench`, `workbench` | `{arguments}` | ELF SHA GUEST: relay plan, upload-only plan, bounded workbench upload plan, new capability-matched Files session plan. |
-| `console.command.run-program` | `{arguments}` | ELF SHA GUEST [ARG ...]; execution plan. |
-| `console.command.warm-reset` | `{arguments}` | DEPLOYMENT_JSON APPROVED_SHA256 HELPER_ELF; confirmation preview. |
-| `console.command.window-probe` | `{arguments}` | OFFSET BYTES SEED ([shared-window probe](#shared-window-probe)). |
-| `console.restart` | `{}` | Inspect: presentation reset only; no connection, process, device or FPGA restart. |
-| `files.command.cancel-child`, `cancel-file`, `cleanup-child`, `run` | `{}` | Cancel an unlaunched reservation; cooperative file cancel; explicit child-family cleanup; exact reserved-child run confirmation. |
-| `files.command.delete-guest` | `{arguments}` | GUEST: exact reviewed regular-file delete. |
-| `files.command.download` | `{arguments}` | GUEST LOCAL [OFFSET LENGTH]: bounded verified no-replace download. |
-| `files.command.inspect`, `list` | `{arguments}` | GUEST without following links; [DIR] bounded listing. |
-| `files.command.rename` | `{arguments}` | New basename after a publication conflict. |
-| `files.command.reserve` | `{arguments}` | JSON `{argv: string[], cwd: string}`; reserve without execution. |
-| `files.command.rm` | `{arguments}` | `/host/NAME` with exact delete confirmation. |
-| `files.command.upload`, `upload-data` | `{arguments}` | PATH [0700] validated build artifact; PATH [0600] data snapshot; never executed. |
-| `input.send` | `{hex}` | Control: 1..2048 hex-encoded bytes to the active live input queue; no implicit mode change. |
-| `pipeline.inspect` | `{}` | Inspect: chip states, actions, provenance, reasons. |
-| `settings.save` | `{data: object, connect: boolean, passive: boolean}` | Control: validate and save exact settings (existing schema); requires disconnected idle state; optional explicit connect. |
-| `view.field` | `{name, value}` | Inspect: edit a presentation field; actions capture the value at admission. |
-| `view.select` | `{area, index}` | Inspect: select a row for later actions; never changes admitted inputs. |
-| `view.preview-state` | `{}` | Inspect: null, or `{mode, top, lines}` (bounded). |
-| `view.transcript` | `{}` | Inspect: first pages of the last 100 checked output lines and messages (separate from the audit). |
-| `view.transcript-page` | `{kind, offset, limit}` | Inspect: a page within the current last-100 window (which may advance). |
-| `view.vga` | `{}` | Inspect: `{rows, sample_state, provenance}`, the actual 30 rows. |
+| Action | Arguments | Authority | Purpose |
+| --- | --- | --- | --- |
+| `app.cancel-job` | `{job}` | Control | Safe cancellation of an exact retained job; completes on domain acknowledgement. |
+| `app.confirm` | `{token}` | Control | Confirm an exact current preview. |
+| `app.reject-confirmation` | `{token}` | Control | Discard the owned preview unexecuted. |
+| `app.script-doctor` | `{}` | Control | Start (or show) the Script Doctor; its board questions are TUI dialogs only. |
+| `build.*` program actions | see [Build program actions](#build-program-actions) | | |
+| `console.command.bridge`, `bridge-probe`, `cancel`, `connect`, `connect-passive`, `disconnect`, `readtext`, `sync` | `{}` | Control | Start the bridge; bounded presence probe; cancel the console worker; configured open; read-only open; safe disconnect; sample with the configured helper; verify the prompt. |
+| `console.command.help`, `status` | `{}` | Inspect | Supported commands; status. |
+| `console.command.console-input` | `{arguments}` | Control | `legacy` or `persistent-v1`, matching the deployed console contract. |
+| `console.command.exec` | `{arguments}` | Control | One printable ASCII shell line ≤ 2048 characters. |
+| `console.command.input` | `{arguments}` | Control | ASCII line plus newline; invalidates verified mode. |
+| `console.command.key` | `{arguments}` | Control | Hex bytes. |
+| `console.command.listen` | `{arguments}` | Control | SECONDS in (0,60]. |
+| `console.command.refresh` | `{arguments}` | Control | COUNT 1..30. |
+| `console.command.load`, `go` | `{arguments}` | Control | PROFILE SHA BINDING FIRMWARE KERNEL DTB ROOTFS BAUD LOADER_READY; creates a plan. |
+| `console.command.monitor` | `{arguments}` | Control | PROFILE SHA BINDING MONITOR_BIN BAUD LOADER_READY; creates a plan. |
+| `console.command.live`, `upload-program`, `upload-workbench`, `workbench` | `{arguments}` | Control | ELF SHA GUEST: relay plan, upload-only plan, bounded workbench upload plan, new capability-matched Files session plan. |
+| `console.command.run-program` | `{arguments}` | Control | ELF SHA GUEST [ARG ...]; execution plan. |
+| `console.command.warm-reset` | `{arguments}` | Control | DEPLOYMENT_JSON APPROVED_SHA256 HELPER_ELF; confirmation preview. |
+| `console.command.window-probe` | `{arguments}` | Control | OFFSET BYTES SEED ([shared-window probe](#shared-window-probe)). |
+| `console.restart` | `{}` | Inspect | Presentation reset only; no connection, process, device or FPGA restart. |
+| `files.command.cancel-child`, `cancel-file`, `cleanup-child`, `run` | `{}` | Control | Cancel an unlaunched reservation; cooperative file cancel; explicit child-family cleanup; exact reserved-child run confirmation. |
+| `files.command.delete-guest` | `{arguments}` | Control | GUEST: exact reviewed regular-file delete. |
+| `files.command.download` | `{arguments}` | Control | GUEST LOCAL [OFFSET LENGTH]: bounded verified no-replace download. |
+| `files.command.inspect`, `list` | `{arguments}` | Control | GUEST without following links; [DIR] bounded listing. |
+| `files.command.rename` | `{arguments}` | Control | New basename after a publication conflict. |
+| `files.command.reserve` | `{arguments}` | Control | JSON `{argv: string[], cwd: string}`; reserve without execution. |
+| `files.command.rm` | `{arguments}` | Control | `/host/NAME` with exact delete confirmation. |
+| `files.command.upload`, `upload-data` | `{arguments}` | Control | PATH [0700] validated build artifact; PATH [0600] data snapshot; never executed. |
+| `input.send` | `{hex}` | Control | 1..2048 hex-encoded bytes to the active live input queue; no implicit mode change. |
+| `pipeline.inspect` | `{}` | Inspect | Chip states, actions, provenance, reasons. |
+| `settings.save` | `{data: object, connect: boolean, passive: boolean}` | Control | Validate and save exact settings (existing schema); requires disconnected idle state; optional explicit connect. |
+| `view.field` | `{name, value}` | Inspect | Edit a presentation field; actions capture the value at admission. |
+| `view.select` | `{area, index}` | Inspect | Select a row for later actions; never changes admitted inputs. |
+| `view.preview-state` | `{}` | Inspect | Null, or `{mode, top, lines}` (bounded). |
+| `view.transcript` | `{}` | Inspect | First pages of the last 100 checked output lines and messages (separate from the audit). |
+| `view.transcript-page` | `{kind, offset, limit}` | Inspect | A page within the current last-100 window (which may advance). |
+| `view.vga` | `{}` | Inspect | `{rows, sample_state, provenance}`: the actual 30 rows. |
 
 | Field | Values |
 | --- | --- |
