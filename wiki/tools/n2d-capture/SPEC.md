@@ -44,7 +44,7 @@ with `n2d_frame_decode.py`; the
 documents the three-sample conversion and publication set. A poisoned session
 or unknown clock history needs operator reconciliation before another run.
 
-## Identity
+## Identity and exact addresses
 
 The [Doom builder](../build/SPEC.md) hashes owned firmware sources, builder
 source, the adapted engine tree, pinned engine/WAD hashes, verified libc and
