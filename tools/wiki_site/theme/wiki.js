@@ -21,8 +21,13 @@
   document.querySelector(".navbar-toggle").addEventListener("click", function () {
     document.body.classList.toggle("sidebar-open");
   });
-  var active = document.querySelector(".sidebar a.active");
-  if (active) active.scrollIntoView({ block: "center" });
+  // Centre the current page in the sidebar without scrolling the window.
+  var sidebar = document.querySelector(".sidebar");
+  var active = sidebar.querySelector(".menu a.active");
+  if (active) {
+    var a = active.getBoundingClientRect(), s = sidebar.getBoundingClientRect();
+    sidebar.scrollTop += a.top - s.top - s.height / 2;
+  }
 
   // ---- "On this page" scroll spy ----
   var tocLinks = Array.prototype.slice.call(document.querySelectorAll(".toc a"));
