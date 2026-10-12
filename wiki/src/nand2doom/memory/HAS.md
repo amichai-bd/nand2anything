@@ -205,11 +205,11 @@ deadline never discards dirty data.
 | Contribution | Clocks | Reason |
 | --- | ---: | --- |
 | CPU drain | 256 | Owed fetch, owed data operation and one execute-stage access: five 24-clock line services plus 16 pipeline clocks (136); a divide (34) excludes the second data access; a presented prefetch adds one service (160). |
-| Victim buffer drain | 24 | One full-line write before the walk. |
+| Victim buffer drain | 24 | One full-line write; serial, since the walk starts only once the buffer is empty. |
 | D-cache walk | 2,048 x 24 = 49,152 (two-way 1,024 x 24 = 24,576) | One slot per way and set. |
 | I-cache walk | 514 | 512 steps plus handshake; added although concurrent. |
 | Coordination | 16 | Edge detection, RAM startup, completion. A Halt during the 512-clock post-reset sweep sees a clean cache. |
-| **Total** | **49,962 (two-way 25,386)** | Below 65,536; no serial time charged. |
+| **Total** | **49,962 (two-way 25,386)** | D-cache slots x 24 + 810; below 65,536; no serial time charged. |
 
 A slot is 24 clocks: the slowest [SDRAM line](#sdram-controller) (row-miss
 read 11, write 10), plus 4 for a refresh before acceptance and 5 for
