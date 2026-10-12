@@ -140,7 +140,7 @@ python3 tools/build/build.py test n2m_display_snapshot --seed <n>
 ```
 
 The host decoder of the record is covered by its
-[unit test](../../../tools/n2m-board/SPEC.md#verification).
+[unit test](../../../tools/n2m-board/SPEC.md#tests).
 
 ## System VGA frame
 

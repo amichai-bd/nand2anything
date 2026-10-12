@@ -24,7 +24,7 @@
   transport and command line are covered too, and the snapshot command
   codes, the SNAP_READ response length and NO_FRAME/NOT_PINNED as final
   answers. The snapshot client sequence is covered by the
-  [frame-snapshot tool test](../../../tools/n2m-board/SPEC.md#verification).
+  [frame-snapshot tool test](../../../tools/n2m-board/SPEC.md#tests).
 
 ## `n2m_uart_loader`
 

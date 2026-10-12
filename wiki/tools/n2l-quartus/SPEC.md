@@ -55,7 +55,7 @@ and original QSF SHA-256 are recorded under `vendor_libraries.altera_sld` in
 machine paths are never committed. The console excludes the staged vendor copy
 from working-tree freshness.
 
-## ROM staging
+## Explicit ROM staging
 
 The closure uses the [`n2a_rom`](../../src/common/memory/SHARED_CONTRACTS.md#synchronous-rom-with-initial-contents)
 contract with `n2a_rom_intel.sv`, never the portable file. The owner's

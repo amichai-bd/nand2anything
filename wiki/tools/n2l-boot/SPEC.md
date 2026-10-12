@@ -49,7 +49,7 @@ directory setting is blank, and **Rebuild boot dir and synthesize** runs it
 into a fresh stamped sibling when recorded inputs no longer match
 ([console board chips](../n2l-console/SPEC.md#board-chips)).
 
-## UART policy
+## UART build policy
 
 ROM reset, monitor initialization and the board DTS use 500000 baud (OpenSBI
 early UART and Linux console); the boot PTY wrapper inherits termios; the

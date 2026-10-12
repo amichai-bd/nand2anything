@@ -2,7 +2,7 @@
 
 ## UART debug bridge
 
-The [host-tool verification contract](../../../tools/n2d-uart/SPEC.md#verification-and-reference-inspection)
+The [host-tool verification contract](../../../tools/n2d-uart/SPEC.md#tests)
 adds hardware-free byte-transport and manifest tests without replacing either
 serial-pin target below. Host-only implementation changes run those two focused
 targets for codec compatibility; they do not claim physical acceptance.
