@@ -86,6 +86,10 @@ class RepositoryLayoutTests(unittest.TestCase):
                 relative = source.relative_to(project / 'asic')
                 if source.is_dir():
                     self.assertLessEqual(len(relative.parts), 3, str(source))
+                elif source.is_file() and len(relative.parts) == 2:
+                    # One shared design include per design: <flow>/<design>.mk.
+                    self.assertEqual('.mk', source.suffix,
+                                     f'only a <flow>/<design>.mk include may sit beside platforms: {source}')
                 elif source.is_file():
                     self.assertEqual(4, len(relative.parts),
                                      f'ASIC inputs must use flow/platform/design: {source}')
@@ -120,8 +124,9 @@ class RepositoryLayoutTests(unittest.TestCase):
             design.mkdir(parents=True)
             for name in ('config.mk', 'constraint.sdc', 'floorplan.tcl'):
                 (design / name).write_text('# physical-design input\n')
+            (asic / 'openroad/hack_cpu.mk').write_text('# shared design include\n')
             self.assert_project_layout(root)
-            for relative in ('config.mk', 'openroad/constraint.sdc',
+            for relative in ('config.mk', 'openroad/constraint.sdc', 'openroad/hack_cpu.tcl',
                              'openroad/sky130hd/hack_cpu/rtl.sv',
                              'openroad/sky130hd/hack_cpu/test_model.py',
                              'openroad/sky130hd/hack_cpu/layout.gds',

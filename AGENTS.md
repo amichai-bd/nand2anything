@@ -66,10 +66,12 @@ project helpers and their unit tests in
 `tools/`, and project facts in `cfg/`. Board tests belong in `dv/fpga/`.
 ASIC physical-design inputs may use `asic/<flow>/<platform>/<design>/`:
 only Make configuration (`.mk`), timing constraints (`.sdc`), and physical-flow
-Tcl scripts (`.tcl`) belong there. Product RTL and verification remain in
-`rtl/` and `dv/`; project Python helpers remain in `tools/`. Do not vendor a
-PDK or generated netlists, layouts, reports, or flow databases into `asic/`;
-all generated output stays under `workdir/`.
+Tcl scripts (`.tcl`) belong there, plus one shared design include per design at
+`asic/<flow>/<design>.mk` (RTL file list, design name, defines). Product
+RTL and verification remain in `rtl/` and `dv/`; project Python helpers
+remain in `tools/`. Do not vendor a PDK or generated netlists, layouts,
+reports, or flow databases into `asic/`; all generated output stays under
+`workdir/`.
 This also applies to nand2Fabric when introduced. Root `tools/` and `cfg/`
 own only general/shared functionality and configuration. Common RTL is flat
 in `src/common/rtl/`, with verification in `src/common/dv/<block>/` and

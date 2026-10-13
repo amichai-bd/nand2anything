@@ -1,11 +1,14 @@
 current_design hack_cpu
 
-# 25 MHz integration clock on clk_i (wiki/src/nand2tetris/core/HAS.md).
-# 40 ns is that contract, not a relaxed stand-in for a missing n2t spec.
-# First floorplan constraint only; not a closed sky130 timing signoff.
+# The 25 MHz n2t product clock on clk_i (wiki/src/nand2tetris/core/HAS.md):
+# 40.0 ns. tools/asic/asic.py may set N2A_CLOCK_PERIOD (in ns) for a study
+# clock sweep; that is an estimate, never a product clock change.
 set clk_name core_clock
 set clk_port_name clk_i
 set clk_period 40.0
+if { [info exists ::env(N2A_CLOCK_PERIOD)] } {
+  set clk_period $::env(N2A_CLOCK_PERIOD)
+}
 set clk_io_pct 0.2
 
 set clk_port [get_ports $clk_port_name]

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "home_env": "N2A_ASIC_HOME",
+  "home_default": "~/.cache/n2a-asic",
+  "toolchain": {
+    "nix_file": "tools/asic/toolchain.nix",
+    "nixpkgs": "https://releases.nixos.org/nixos/26.05/nixos-26.05.11767.7993f34ee47e/nixexprs.tar.xz",
+    "nixpkgs_sha256": "1zlk74yi9xzdbbhr7pbwilzx3ij0wa6xn148a5nzg8vwm8y0nw2f",
+    "yosys_slang_url": "https://github.com/povik/yosys-slang.git",
+    "yosys_slang_rev": "64b44616a3798f07453b14ea03e4ac8a16b77313",
+    "versions": {
+      "yosys": "0.62",
+      "openroad": "26Q2",
+      "klayout": "0.30.8"
+    }
+  },
+  "nix_portable": {
+    "url": "https://github.com/DavHau/nix-portable/releases/download/v012/nix-portable-x86_64",
+    "sha256": "b409c55904c909ac3aeda3fb1253319f86a89ddd1ba31a5dec33d4a06414c72a"
+  },
+  "orfs": {
+    "url": "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts.git",
+    "tag": "26Q2",
+    "commit": "036d106273e66855cd5214d49518fd0f0df7de61",
+    "sparse": [
+      "/*",
+      "!/flow/platforms/*",
+      "/flow/platforms/common/",
+      "/flow/platforms/sky130hd/",
+      "/flow/platforms/sky130hs/rcx_patterns.rules",
+      "/flow/platforms/ihp-sg13g2/",
+      "/flow/platforms/asap7/",
+      "!/flow/designs/*",
+      "!/tools/",
+      "!/docs/"
+    ]
+  },
+  "platforms": {
+    "sky130hd": {"time_unit_ns": 1.0, "role": "comparison open PDK, fabricable"},
+    "ihp-sg13g2": {"time_unit_ns": 1.0, "role": "primary open PDK, fabricable"},
+    "asap7": {"time_unit_ns": 0.001, "role": "predictive 7 nm, timing and area only"}
+  },
+  "stages": ["synth", "floorplan", "place", "cts", "route", "finish"],
+  "smoke": {"design": "nand2tetris/hack_cpu", "platform": "ihp-sg13g2", "stage": "synth"}
+}

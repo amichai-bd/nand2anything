@@ -416,6 +416,12 @@
       "label": "Tools",
       "items": [
         {
+          "dir": "wiki/tools/asic",
+          "items": [
+            "wiki/tools/asic/SPEC.md"
+          ]
+        },
+        {
           "dir": "wiki/tools/build",
           "items": [
             "wiki/tools/build/SPEC.md"

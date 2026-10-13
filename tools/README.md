@@ -22,6 +22,11 @@ Every tool at `tools/<tool>/` has an owning `SPEC.md` under
 
 Available entry points:
 
+- [`ASIC flow`](asic/asic.py) runs a block's RTL through OpenROAD-flow-scripts
+  on sky130hd, ihp-sg13g2 or asap7 and writes a summary JSON; `doctor` checks
+  the pinned toolchain. Its [SPEC](../wiki/tools/asic/SPEC.md) owns the
+  commands and outputs.
+
 - [`host readiness`](host/host_check.py) reports, read-only, whether this
   native-Linux or WSL2 host can run Verilator simulation and Quartus synthesis
   and prints the fix for each gap. `quartus-shims` forwards a Windows Quartus

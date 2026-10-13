@@ -16,6 +16,7 @@ else. Paths are created only when a scoped issue has real content.
 | `workdir/evidence/<issue>/` | Root checkout only: untracked evidence kept after a worktree is removed; the issue or PR names what and why. |
 | `cfg/targets.json` | Lists the project registries, whose paths resolve from the repository root; target names are independent of file placement. The builder is `python3 tools/build/build.py`. |
 | `<project>/dv/fpga/` | Board verification. |
+| `src/<project>/asic/` | Rule in [`AGENTS.md`](../../AGENTS.md#canonical-layout-and-reuse); the [ASIC tool](../tools/asic/SPEC.md#design-inputs) consumes it. |
 | `src/common/rtl/` | Flat common RTL plus canonical `macros.vh` and `assertion_macros.vh`; common DV in `src/common/dv/<block>/`. |
 
 Every project's `rtl/` tree is HDL-only (`.sv`, `.svh`, `.v`); the layout check
