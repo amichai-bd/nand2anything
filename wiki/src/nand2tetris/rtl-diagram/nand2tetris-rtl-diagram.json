@@ -29,11 +29,11 @@
    },
    {
     "name": "hack_chip",
-    "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
    },
    {
     "name": "hack_chip_computer",
-    "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+    "source": "src/nand2tetris/rtl/chip/hack_chip_computer.sv"
    },
    {
     "name": "hack_computer",
@@ -145,20 +145,20 @@
  "inventory": {
   "files": [
    {
+    "path": "src/nand2tetris/rtl/chip/hack_chip.sv",
+    "sha256": "b6ece8203927fe22f8b6b1a431cf5e0cbe49275b273ddc20bcb0630f1fd7ebf5"
+   },
+   {
+    "path": "src/nand2tetris/rtl/chip/hack_chip_computer.sv",
+    "sha256": "e15adceb911723b9f622c1438edc1e6685ac4d4590edc78a64802215b9ac92d5"
+   },
+   {
     "path": "src/nand2tetris/rtl/core/hack_alu.sv",
     "sha256": "b8623a4ba97c5aa627196c3545efba3581f0f3d70bb1b23888d751b969a28f4d"
    },
    {
     "path": "src/nand2tetris/rtl/core/hack_cpu.sv",
     "sha256": "a3e22bf69e31afe1c06eae1799c2d23715166d1000025718e5d7bc361fc0e075"
-   },
-   {
-    "path": "src/nand2tetris/rtl/system/hack_chip.sv",
-    "sha256": "389c52d6d1665d0dff0abc88e6f4e5c25bf38eb8d2d05e2422fb1f592b36a1d2"
-   },
-   {
-    "path": "src/nand2tetris/rtl/system/hack_chip_computer.sv",
-    "sha256": "e15adceb911723b9f622c1438edc1e6685ac4d4590edc78a64802215b9ac92d5"
    },
    {
     "path": "src/nand2tetris/rtl/system/hack_computer.sv",
@@ -191,6 +191,18 @@
   ],
   "modules": [
    {
+    "end_line": 138,
+    "line": 23,
+    "name": "hack_chip",
+    "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
+   },
+   {
+    "end_line": 134,
+    "line": 20,
+    "name": "hack_chip_computer",
+    "source": "src/nand2tetris/rtl/chip/hack_chip_computer.sv"
+   },
+   {
     "end_line": 36,
     "line": 1,
     "name": "hack_alu",
@@ -201,18 +213,6 @@
     "line": 3,
     "name": "hack_cpu",
     "source": "src/nand2tetris/rtl/core/hack_cpu.sv"
-   },
-   {
-    "end_line": 138,
-    "line": 23,
-    "name": "hack_chip",
-    "source": "src/nand2tetris/rtl/system/hack_chip.sv"
-   },
-   {
-    "end_line": 134,
-    "line": 20,
-    "name": "hack_chip_computer",
-    "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
    },
    {
     "end_line": 137,
@@ -252,7 +252,7 @@
    }
   ]
  },
- "inventory_sha256": "1fb72b5f262ee3073aa69838af9039b182167bc3ca525956001664c34871c0d2",
+ "inventory_sha256": "97dd2b2f8b2ffe439ccbf64d8e777d70895390bfdfe9ae49ba64703f3c736ef8",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -539,14 +539,14 @@
      "line": 23,
      "loc": 116,
      "name": "hack_chip",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "end_line": 134,
      "line": 20,
      "loc": 115,
      "name": "hack_chip_computer",
-     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip_computer.sv"
     },
     {
      "end_line": 137,
@@ -1681,14 +1681,14 @@
      "line": 23,
      "loc": 116,
      "name": "hack_chip",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "end_line": 134,
      "line": 20,
      "loc": 115,
      "name": "hack_chip_computer",
-     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip_computer.sv"
     }
    ],
    "verilator": {
@@ -1773,14 +1773,14 @@
      "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
      "src/nand2tetris/rtl/system/hack_vga.sv",
      "src/nand2tetris/rtl/system/hack_computer_core.sv",
-     "src/nand2tetris/rtl/system/hack_chip_computer.sv",
-     "src/nand2tetris/rtl/system/hack_chip.sv",
-     "src/nand2tetris/dv/system/hack_chip_fixture.sv"
+     "src/nand2tetris/rtl/chip/hack_chip_computer.sv",
+     "src/nand2tetris/rtl/chip/hack_chip.sv",
+     "src/nand2tetris/dv/chip/hack_chip_fixture.sv"
     ],
     "summary": "IHP ASIC chip top (pad ring, reset synchronizer, Hack computer core with the IHP SRAM backends and external program port) under the hack_chip_smoke target with DV macro and pad models.",
     "top": "hack_chip"
    },
-   "identity_sha256": "5b872de24dca9c045a369646b11f55af7a7f42c6b23077b0ac122bfda0b73e74",
+   "identity_sha256": "e00445d015859a3213949aae28ffede6bb95652ad62d355792ee1736a82cbf80",
    "instances": [
     {
      "children": [
@@ -1844,7 +1844,7 @@
      "nets": [],
      "parent": null,
      "path": "hack_chip",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -1860,7 +1860,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_clk",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -1876,7 +1876,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_rst",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -1892,7 +1892,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_ps2_clk",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -1908,7 +1908,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_ps2_data",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -1924,7 +1924,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_uart_rx",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -1940,7 +1940,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_uart_tx",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -1956,7 +1956,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_vga_hs",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -1972,7 +1972,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_vga_vs",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -1988,7 +1988,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_vga_video",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2004,7 +2004,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_0",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2020,7 +2020,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_1",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2036,7 +2036,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_2",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2052,7 +2052,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_3",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2068,7 +2068,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_4",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2084,7 +2084,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_5",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2100,7 +2100,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_6",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2116,7 +2116,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_7",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2132,7 +2132,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_8",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2148,7 +2148,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_9",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2164,7 +2164,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_10",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2180,7 +2180,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_11",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2196,7 +2196,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_12",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2212,7 +2212,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_13",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2228,7 +2228,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_addr_14",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2244,7 +2244,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_0",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2260,7 +2260,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_1",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2276,7 +2276,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_2",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2292,7 +2292,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_3",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2308,7 +2308,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_4",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2324,7 +2324,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_5",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2340,7 +2340,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_6",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2356,7 +2356,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_7",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2372,7 +2372,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_8",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2388,7 +2388,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_9",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2404,7 +2404,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_10",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2420,7 +2420,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_11",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2436,7 +2436,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_12",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2452,7 +2452,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_13",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2468,7 +2468,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_14",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2484,7 +2484,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_prog_data_15",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2497,7 +2497,7 @@
      "nets": [],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_vdd_0",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2510,7 +2510,7 @@
      "nets": [],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_vss_0",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2523,7 +2523,7 @@
      "nets": [],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_iovdd_0",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2536,7 +2536,7 @@
      "nets": [],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_iovss_0",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2549,7 +2549,7 @@
      "nets": [],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_vdd_1",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2562,7 +2562,7 @@
      "nets": [],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_vss_1",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2575,7 +2575,7 @@
      "nets": [],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_iovdd_1",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2588,7 +2588,7 @@
      "nets": [],
      "parent": 0,
      "path": "hack_chip.sg13g2_IOPad_iovss_1",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [],
@@ -2605,7 +2605,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.u_reset_sync",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [
@@ -2638,7 +2638,7 @@
      ],
      "parent": 0,
      "path": "hack_chip.u_computer",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv"
     },
     {
      "children": [
@@ -2681,7 +2681,7 @@
      ],
      "parent": 50,
      "path": "hack_chip.u_computer.u_core",
-     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip_computer.sv"
     },
     {
      "children": [
@@ -2997,7 +2997,7 @@
      ],
      "parent": 50,
      "path": "hack_chip.u_computer.u_ram",
-     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip_computer.sv"
     },
     {
      "children": [],
@@ -3099,7 +3099,7 @@
      ],
      "parent": 50,
      "path": "hack_chip.u_computer.u_screen",
-     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip_computer.sv"
     },
     {
      "children": [],
@@ -3161,7 +3161,7 @@
      ],
      "parent": 50,
      "path": "hack_chip.u_computer.u_scan",
-     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+     "source": "src/nand2tetris/rtl/chip/hack_chip_computer.sv"
     },
     {
      "children": [
@@ -4208,7 +4208,7 @@
      "loc": 116,
      "opaque": false,
      "orig_name": "hack_chip",
-     "source": "src/nand2tetris/rtl/system/hack_chip.sv",
+     "source": "src/nand2tetris/rtl/chip/hack_chip.sv",
      "specialization": "",
      "tldr": "IHP SG13G2 chip top: 48-pad sg13g2_io ring (40 signal, 8 supply), clock pad, reset synchronizer and hack_chip_computer.",
      "tldr_source": "curated"
@@ -4221,7 +4221,7 @@
      "loc": 115,
      "opaque": false,
      "orig_name": "hack_chip_computer",
-     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv",
+     "source": "src/nand2tetris/rtl/chip/hack_chip_computer.sv",
      "specialization": "",
      "tldr": "Hack computer as the ASIC chip composes it: hack_computer_core, a registered external program-memory port, write-through RAM and screen CPU copy, and a read-first screen scan replica.",
      "tldr_source": "curated"
@@ -4690,19 +4690,19 @@
     },
     {
      "lines": 134,
-     "path": "src/nand2tetris/rtl/system/hack_chip_computer.sv",
+     "path": "src/nand2tetris/rtl/chip/hack_chip_computer.sv",
      "role": "design",
      "sha256": "e15adceb911723b9f622c1438edc1e6685ac4d4590edc78a64802215b9ac92d5"
     },
     {
      "lines": 138,
-     "path": "src/nand2tetris/rtl/system/hack_chip.sv",
+     "path": "src/nand2tetris/rtl/chip/hack_chip.sv",
      "role": "design",
-     "sha256": "389c52d6d1665d0dff0abc88e6f4e5c25bf38eb8d2d05e2422fb1f592b36a1d2"
+     "sha256": "b6ece8203927fe22f8b6b1a431cf5e0cbe49275b273ddc20bcb0630f1fd7ebf5"
     },
     {
      "lines": 140,
-     "path": "src/nand2tetris/dv/system/hack_chip_fixture.sv",
+     "path": "src/nand2tetris/dv/chip/hack_chip_fixture.sv",
      "role": "design",
      "sha256": "35890631d8e78b6ce48bfcc27da14ece8afed60b2160d0307efc95d173de9964"
     },
@@ -4778,9 +4778,9 @@
      "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
      "src/nand2tetris/rtl/system/hack_vga.sv",
      "src/nand2tetris/rtl/system/hack_computer_core.sv",
-     "src/nand2tetris/rtl/system/hack_chip_computer.sv",
-     "src/nand2tetris/rtl/system/hack_chip.sv",
-     "src/nand2tetris/dv/system/hack_chip_fixture.sv"
+     "src/nand2tetris/rtl/chip/hack_chip_computer.sv",
+     "src/nand2tetris/rtl/chip/hack_chip.sv",
+     "src/nand2tetris/dv/chip/hack_chip_fixture.sv"
     ],
     "diagnostics": [],
     "policy": "-Wno-fatal keeps the front end running for metadata extraction only. Every %Warning line is retained verbatim below and any other diagnostic is flagged; this record is not lint, timing or physical approval, which the shared builder owns.",
@@ -4807,7 +4807,7 @@
   "wiki_dir": "wiki/src/nand2tetris/rtl-diagram"
  },
  "render_identity_sha256": "ba22862e78cb6682dad30ea616a8d2f03dc5c7a0f353af442fe68816d596259d",
- "repository_head": "8cd44f19299c0ab177f502e660b00c704f4e9ba8",
+ "repository_head": "fba932c49ee67c92a3eeaba1e1228301a0847393",
  "rtl_roots": [
   "src/nand2tetris/rtl"
  ],

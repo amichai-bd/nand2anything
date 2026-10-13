@@ -213,16 +213,16 @@
         "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
         "src/nand2tetris/rtl/system/hack_vga.sv",
         "src/nand2tetris/rtl/system/hack_computer_core.sv",
-        "src/nand2tetris/rtl/system/hack_chip_computer.sv",
-        "src/nand2tetris/rtl/system/hack_chip.sv",
-        "src/nand2tetris/dv/system/hack_chip_fixture.sv"
+        "src/nand2tetris/rtl/chip/hack_chip_computer.sv",
+        "src/nand2tetris/rtl/chip/hack_chip.sv",
+        "src/nand2tetris/dv/chip/hack_chip_fixture.sv"
       ],
       "runtime_inputs": [
         "src/nand2tetris/dv/system/rom_images/hack_smoke_rom.hex"
       ],
       "clock_hz": 25000000,
       "timeout_seconds": 1200,
-      "test_module": "src.nand2tetris.dv.system.test_hack_chip",
+      "test_module": "src.nand2tetris.dv.chip.test_hack_chip",
       "testcase": "chip_smoke",
       "default_seed": 7,
       "max_cycles": 3000000

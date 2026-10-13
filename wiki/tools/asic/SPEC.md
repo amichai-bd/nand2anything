@@ -82,7 +82,7 @@ The [layout rule](../../../AGENTS.md#canonical-layout-and-reuse) allows:
 | `.../<platform>/<design>/constraint.sdc` | `clk_period` at 25 MHz in the platform unit, overridable by `N2A_CLOCK_PERIOD` |
 
 A new platform is one config and SDC pair plus a `cfg/asic.json` entry. A full
-IHP chip (first: [`hack_chip`](../../src/nand2tetris/system/HAS.md#asic-chip))
+IHP chip (first: [`hack_chip`](../../src/nand2tetris/chip/HAS.md))
 adds `DIE_AREA`/`CORE_AREA`, ORFS `pad.tcl` as `FOOTPRINT_TCL` with
 `IO_*_PINS`, and its own `pdn.tcl` and `macros.tcl` beside the config. Its SRAM
 views come from `$N2A_IHP_SRAM`, which `run` exports as
@@ -98,6 +98,7 @@ views come from `$N2A_IHP_SRAM`, which `run` exports as
 | `summary.json` key | Source |
 | --- | --- |
 | `area_um2.stdcell`, `cells` | Latest stage's ORFS metrics; Yosys `stat` after synthesis |
+| `area_um2.macros`, `macros`, `area_um2.padcells` | Hard-macro (SRAM) area and count, pad-ring cell area; `null` for a block without them |
 | `area_um2.core`, `area_um2.die`, `utilization` | ORFS floorplan and later metrics |
 | `setup_ws_ns`, `hold_ws_ns`, `timing_met` | Worst slack, converted to ns |
 | `fmax_reg2reg_mhz` | ORFS `timing__fmax__clock:core_clock`, register to register only; `sweep` covers IO paths |

@@ -34,8 +34,8 @@ export VERILOG_FILES = \
     $(N2A_ROOT)/src/nand2tetris/rtl/system/hack_uart_bridge.sv \
     $(N2A_ROOT)/src/nand2tetris/rtl/system/hack_vga.sv \
     $(N2A_ROOT)/src/nand2tetris/rtl/system/hack_computer_core.sv \
-    $(N2A_ROOT)/src/nand2tetris/rtl/system/hack_chip_computer.sv \
-    $(N2A_ROOT)/src/nand2tetris/rtl/system/hack_chip.sv
+    $(N2A_ROOT)/src/nand2tetris/rtl/chip/hack_chip_computer.sv \
+    $(N2A_ROOT)/src/nand2tetris/rtl/chip/hack_chip.sv
 export VERILOG_INCLUDE_DIRS = $(N2A_ROOT)
 export VERILOG_DEFINES = -DSYNTHESIS
 export SYNTH_HDL_FRONTEND = slang

@@ -247,6 +247,16 @@ class Reports(unittest.TestCase):
         self.assertEqual(25.0, summary['clock_mhz'])
         self.assertEqual({'route_violations': 0, 'klayout_violations': 2,
                           'klayout_rules': {'M4.S.5': 2}}, summary['drc'])
+        self.assertIsNone(summary['macros'])
+        self.assertIsNone(summary['area_um2']['macros'])
+        chip = asic.summarize(CFG, {'finish__design__instance__area__macros': 2786880.0,
+                                    'finish__design__instance__count__macros': 14,
+                                    'finish__design__instance__area__padcells': 1944000.0},
+                              design='nand2tetris/hack_chip', platform='ihp-sg13g2',
+                              stage='finish', period_ns=40.0, drc=None)
+        self.assertEqual(14, chip['macros'])
+        self.assertEqual(2786880.0, chip['area_um2']['macros'])
+        self.assertEqual(1944000.0, chip['area_um2']['padcells'])
         failing = asic.summarize(CFG, {'cts__timing__setup__ws': -0.1}, design='nand2tetris/hack_cpu',
                                  platform='sky130hd', stage='cts', period_ns=5.0, drc=None)
         self.assertFalse(failing['timing_met'])

@@ -398,10 +398,14 @@ def summarize(config: dict, metrics: dict, *, design: str, platform: str, stage:
         "clock_mhz": round(1e3 / period_ns, 3),
         "area_um2": {
             "stdcell": latest(metrics, "design__instance__area__stdcell"),
+            # Hard macros (SRAM) and the pad ring, present only on full chips.
+            "macros": latest(metrics, "design__instance__area__macros"),
+            "padcells": latest(metrics, "design__instance__area__padcells"),
             "core": latest(metrics, "design__core__area"),
             "die": latest(metrics, "design__die__area"),
         },
         "cells": latest(metrics, "design__instance__count__stdcell"),
+        "macros": latest(metrics, "design__instance__count__macros"),
         "utilization": latest(metrics, "design__instance__utilization"),
         "setup_ws_ns": setup_ns,
         "hold_ws_ns": None if hold_ws is None else hold_ws * unit,

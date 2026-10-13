@@ -16,10 +16,10 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, Timer
 
-from . import hack_smoke_program as program
-from .ps2_stimulus import press, release
-from .uart_capture import BIT_NS, UartCapture
-from .uart_stimulus import send_bytes
+from ..system import hack_smoke_program as program
+from ..system.ps2_stimulus import press, release
+from ..system.uart_capture import BIT_NS, UartCapture
+from ..system.uart_stimulus import send_bytes
 from ...tools.hack_uart import ACK_WRITE, encode_block, encode_peek, encode_poke
 
 CLOCK_HZ = 25_000_000

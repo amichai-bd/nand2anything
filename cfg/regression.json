@@ -4131,7 +4131,7 @@
         "registry.json"
       ],
       "tools": {},
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_tetris:test",
         "run_id": "762fda667b8f42789912194408d82549",
@@ -4222,7 +4222,7 @@
       }
     },
     "registry:hack_system_smoke:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_system_smoke:test",
         "run_id": "dc638e10baf14008ab85f1f55b1071c7",
@@ -4287,7 +4287,7 @@
       }
     },
     "registry:hack_uart_bridge:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:hack_uart_bridge:test",
         "run_id": "6ef27204eb874662a15c39f6f13cd61c",

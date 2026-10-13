@@ -1,5 +1,5 @@
 """Static checks of the Hack full-chip and logic-only OpenROAD-flow-scripts
-inputs (wiki/src/nand2tetris/system/HAS.md#asic-chip, wiki/tools/asic/SPEC.md).
+inputs (wiki/src/nand2tetris/chip/HAS.md, wiki/tools/asic/SPEC.md).
 
 No OpenROAD, Yosys or PDK is required.
 - hack_computer_core (logic only) has a config on every platform in
@@ -21,7 +21,7 @@ OPENROAD = ROOT / "src/nand2tetris/asic/openroad"
 ASIC = json.loads((ROOT / "cfg/asic.json").read_text())
 PLATFORMS = ASIC["platforms"]
 CHIP = OPENROAD / "ihp-sg13g2/hack_chip"
-CHIP_RTL = ROOT / "src/nand2tetris/rtl/system/hack_chip.sv"
+CHIP_RTL = ROOT / "src/nand2tetris/rtl/chip/hack_chip.sv"
 PRODUCT_PERIOD_NS = 40.0
 PLATFORM_KEYS = {"PLATFORM", "SDC_FILE", "CORNER", "CORE_UTILIZATION",
                  "PLACE_DENSITY_LB_ADDON", "TNS_END_PERCENT"}
@@ -72,7 +72,7 @@ class FullChip(unittest.TestCase):
                          sorted(p.parent.parent.name for p in OPENROAD.glob("*/hack_chip/config.mk")))
         listed = sources(OPENROAD / "hack_chip.mk")
         for name in ("src/common/rtl/n2a_sync_ram_wt_ihp.sv", "src/common/rtl/n2a_sdp_ram_ihp.sv",
-                     "src/nand2tetris/rtl/system/hack_chip.sv"):
+                     "src/nand2tetris/rtl/chip/hack_chip.sv"):
             self.assertIn(name, listed)
         for name in listed:
             self.assertTrue((ROOT / name).is_file(), name)

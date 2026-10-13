@@ -4,7 +4,7 @@
 // hack_chip_computer. It only connects pads, the clock and the reset; the
 // pad placement (sides and order) is
 // src/nand2tetris/asic/openroad/ihp-sg13g2/hack_chip/config.mk and the pin
-// list is wiki/src/nand2tetris/system/HAS.md#asic-chip.
+// list is wiki/src/nand2tetris/chip/HAS.md#pins.
 //
 // 48 pads: 40 signal pads (4 mA outputs, plain inputs) and 2 each of core
 // VDD/VSS and IO IOVDD/IOVSS. The 25 MHz clock enters through an input pad;
