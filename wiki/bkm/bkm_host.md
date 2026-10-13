@@ -493,6 +493,70 @@ Pass `--dtc $HOME/tools/dtc-1.7.2/bin/dtc` (Ubuntu) or `--dtc /usr/bin/dtc`
   proven, WSL2 board tools keep the Windows Python and Quartus paths of their
   SPECs.
 
+## ASIC toolchain
+
+Install for [`tools/asic/asic.py`](../tools/asic/SPEC.md) on Ubuntu 24.04,
+native or WSL2, by any agent or person. It needs no Docker and no Nix daemon,
+and changes nothing on the board host. Pins live in
+[`cfg/asic.json`](../../cfg/asic.json). Everything lands in `/nix` and
+`$N2A_ASIC_HOME` (default `~/.cache/n2a-asic`), outside every checkout.
+
+| Need | Amount |
+| --- | --- |
+| Disk | About 4 GB: the `/nix` closure is about 3 GB and ORFS is about 0.6 GB. Each run's `workdir/asic/` takes 30–60 MB; delete it after recording evidence. |
+| RAM | Peak under 1 GB for hack_cpu (detailed route); 4 GB is comfortable. |
+| Time | About 10 minutes on 4 cores: cache downloads, a 5 to 6 minute yosys-slang build, and the ORFS fetch. A hack_cpu `finish` takes 2–7 minutes per platform. |
+
+**Network.** The install needs HTTPS to:
+- `nixos.org` and `releases.nixos.org` (installer, pinned nixpkgs);
+- `cache.nixos.org` (prebuilt binaries);
+- `github.com` git (ORFS, yosys-slang and its slang/fmt submodules).
+
+It does not need `api.github.com` or Docker Hub. Behind a TLS-intercepting
+proxy, keep `HTTPS_PROXY` set and point `NIX_SSL_CERT_FILE` and
+`GIT_SSL_CAINFO` at the proxy CA bundle. `toolchain.nix` fetches git sources
+with `builtins.fetchGit` on the host, so the host's git proxy and CA settings
+apply. After the install, runs are offline.
+
+1. **Host packages and Nix, single-user.** Skip the Nix step if `nix-build
+   --version` already works.
+
+   ```bash
+   sudo apt install -y git make python3 python3-yaml curl xz-utils
+   sh <(curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install) --no-daemon
+   . ~/.nix-profile/etc/profile.d/nix.sh
+   ```
+
+2. **Pinned toolchain and ORFS.** Run from a checkout of this repository:
+
+   ```bash
+   export N2A_ASIC_HOME=$HOME/.cache/n2a-asic
+   python3 -B tools/asic/asic.py install --dry-run   # shows the plan
+   python3 -B tools/asic/asic.py install
+   ```
+
+   This builds `tools/asic/toolchain.nix` to `$N2A_ASIC_HOME/toolchain`. That
+   gives OpenROAD 26Q2, Yosys 0.62 with yosys-slang `64b44616`, KLayout 0.30.8
+   and GNU time. It also checks out ORFS `26Q2` (`036d1062`) sparsely into
+   `$N2A_ASIC_HOME/orfs`, with only the `common`, `sky130hd`, `ihp-sg13g2` and
+   `asap7` platforms, plus sky130hd's RCX rules target in `sky130hs`. The
+   toolchain link is a Nix GC root, so `nix-collect-garbage` keeps it.
+
+3. **Environment.** `asic.py` reads only `N2A_ASIC_HOME`; it passes the tool
+   paths to ORFS itself. Add it to `~/.bashrc` when it is not the default:
+
+   ```bash
+   export N2A_ASIC_HOME=$HOME/.cache/n2a-asic
+   ```
+
+4. **Verify.** Both commands must end in `PASS`. The smoke synthesizes
+   hack_cpu on ihp-sg13g2 in a few seconds.
+
+   ```bash
+   python3 -B tools/asic/asic.py doctor
+   python3 -B tools/asic/asic.py smoke
+   ```
+
 ## Validation record
 
 | Host, date | Result |

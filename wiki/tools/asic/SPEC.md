@@ -1,0 +1,143 @@
+# ASIC flow
+
+`tools/asic/asic.py` runs a product block's unchanged RTL through
+OpenROAD-flow-scripts (ORFS): synthesis, floorplan, place, CTS, route and GDS
+on one of three platforms. It then writes a summary JSON, so the same RTL can
+be compared across targets. It is a local, offline-after-install estimation
+tool. It does not tape out and does not run in `ci-gate`. The
+[host BKM](../../bkm/bkm_host.md#asic-toolchain) owns the install procedure.
+
+## Outcomes
+
+1. One command takes `<project>/<design>` through ORFS to a chosen stage on
+   `sky130hd`, `ihp-sg13g2` or `asap7`. All output goes under `workdir/asic/`.
+2. Each run writes a `summary.json` with:
+   - area and cell count;
+   - setup and hold worst slack;
+   - register-to-register fmax;
+   - utilization and power;
+   - route and KLayout DRC per rule;
+   - the pinned tool versions.
+3. `sweep` reruns the flow at several study clock periods and reports the
+   fastest period at which timing is met.
+4. `doctor` checks every tool, version and the ORFS checkout, printing PASS or
+   FAIL with a fix for each. `smoke` proves an install with a hack_cpu
+   synthesis in seconds.
+
+## Platforms and clock
+
+| Platform | Role | Corner | SDC time unit |
+| --- | --- | --- | --- |
+| `ihp-sg13g2` | Primary open PDK (130 nm, fabricable, dense SRAM macros) | typ 1.20 V 25 C | ns |
+| `sky130hd` | Comparison open PDK (130 nm, fabricable) | tt 1.80 V 25 C | ns |
+| `asap7` | Predictive 7 nm. Timing and area only; never fabricable. KLayout DRC is reported, not gated. | TC (TT 0.7 V) | ps |
+
+Configs constrain the products' 25 MHz clock (40 ns) by default. `--period-ns`
+and `sweep` set `N2A_CLOCK_PERIOD` (in the platform unit) and
+`ABC_CLOCK_PERIOD_IN_PS`. That gives a **study clock** for estimates. It is
+never a product clock change; the AGENTS.md 25 MHz default still governs
+products. IO paths keep the SDC's 20% input and 20% output budgets of the
+period.
+
+## Command line
+
+```text
+python3 -B tools/asic/asic.py doctor
+python3 -B tools/asic/asic.py install [--dry-run]
+python3 -B tools/asic/asic.py smoke
+python3 -B tools/asic/asic.py run   --design P/D --platform X [--stage S] [--period-ns N] [--no-drc] [--jobs J] [--timeout-seconds T]
+python3 -B tools/asic/asic.py sweep --design P/D --platform X --periods-ns 40,20,10 [--stage S] [--jobs J] [--timeout-seconds T]
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--design` | required | `<project>/<design>`, e.g. `nand2tetris/hack_cpu` |
+| `--platform` | required | A key of `platforms` in [`cfg/asic.json`](../../../cfg/asic.json) |
+| `--stage` | `finish` (`run`), `cts` (`sweep`) | `synth`, `floorplan`, `place`, `cts`, `route` or `finish`. Each runs every earlier stage. |
+| `--period-ns` | `40` | Study clock period |
+| `--no-drc` | off | Skip KLayout DRC after `finish` |
+| `--jobs` | `2` | ORFS `NUM_CORES` |
+| `--timeout-seconds` | `3600` (`smoke`: 600) | Recommended bound per make target, not an acceptance limit. On expiry, rerun with a larger bound. |
+
+| Command | Behavior | Exit |
+| --- | --- | --- |
+| `doctor` | `PASS`/`FAIL name detail` lines with `fix:` hints, then `doctor: PASS` or `doctor: FAIL (names)` | 1 on any FAIL |
+| `install` | Prints, then runs: `nix-build tools/asic/toolchain.nix -o $N2A_ASIC_HOME/toolchain`, then a sparse, blobless fetch of the pinned ORFS commit into `$N2A_ASIC_HOME/orfs`. `--dry-run` only prints. | nonzero on a failed step |
+| `smoke` | `cfg/asic.json` `smoke` (hack_cpu, ihp-sg13g2, synth); `smoke: PASS` needs a pass status and a nonzero cell count | 1 on FAIL |
+| `run` | One flow, then `summary.json` printed and written | 1 unless status `pass` |
+| `sweep` | One `run` per period, slowest first, then `sweep.json` | 1 if any point failed to run |
+
+Usage errors (bad design, platform, stage or periods) exit 2. Each run
+deletes and recreates its work directory, so a stale ORFS log never masks a
+failure.
+
+## Design inputs
+
+The [layout rule](../../../AGENTS.md#canonical-layout-and-reuse) allows:
+
+| Path | Holds |
+| --- | --- |
+| `src/<project>/asic/openroad/<design>.mk` | Shared design facts: `DESIGN_NAME`, `VERILOG_FILES`, include dirs, defines, `SYNTH_HDL_FRONTEND = slang` |
+| `src/<project>/asic/openroad/<platform>/<design>/config.mk` | Includes the shared file. Sets only `PLATFORM`, `SDC_FILE`, the corner and placement knobs (and later macro views) |
+| `.../<platform>/<design>/constraint.sdc` | `clk_period` at 25 MHz in the platform unit, overridable by `N2A_CLOCK_PERIOD` |
+
+A new platform is one config and SDC pair plus a `cfg/asic.json` entry. A full
+chip with an IHP padring later adds ORFS `FOOTPRINT_TCL`/`pad.tcl` inputs to
+the platform directory. No tool change is needed.
+
+## Outputs
+
+`workdir/asic/<project>/<design>/<platform>/<tag>/` holds ORFS `logs/`,
+`reports/`, `results/` (GDS, DEF, netlist), `objects/`, `flow.log` and
+`summary.json`. The tag is `p<period>ns`, `smoke`, or `sweep/p<period>ns`;
+`sweep.json` sits in `.../sweep/`.
+
+| `summary.json` key | Source |
+| --- | --- |
+| `area_um2.stdcell`, `cells` | Latest stage's ORFS metrics; Yosys `stat` after synthesis |
+| `area_um2.core`, `area_um2.die`, `utilization` | ORFS floorplan and later metrics |
+| `setup_ws_ns`, `hold_ws_ns`, `timing_met` | Worst slack, converted to ns |
+| `fmax_reg2reg_mhz` | ORFS `timing__fmax__clock:core_clock`, register to register only; `sweep` covers IO paths |
+| `power_w` | ORFS total power at the stage corner (default activity) |
+| `drc.route_violations` | Detailed-router DRC count |
+| `drc.klayout_violations`, `drc.klayout_rules` | KLayout deck result (`6_drc.lyrdb`) per rule |
+| `toolchain`, `status`, `elapsed_s`, `work` | Tool versions, `pass` or the failure reason, wall time, work dir |
+
+## Toolchain pins
+
+[`cfg/asic.json`](../../../cfg/asic.json) and
+[`tools/asic/toolchain.nix`](../../../tools/asic/toolchain.nix) must agree.
+`doctor` enforces this.
+
+| Item | Pin |
+| --- | --- |
+| nixpkgs | nixos-26.05 channel `7993f34ee47e`. OpenROAD, Yosys, KLayout and GNU time come prebuilt from cache.nixos.org. |
+| OpenROAD | `26Q2` |
+| Yosys | `0.62`, with the yosys-slang plugin at `64b44616` (the commit ORFS 26Q2 pins), built from source |
+| KLayout | `0.30.8` |
+| ORFS | tag `26Q2`, `036d1062`; sparse: `common`, `sky130hd`, `sky130hs/rcx_patterns.rules` (sky130hd's RCX link target), `ihp-sg13g2`, `asap7` |
+
+ORFS and OpenROAD use the same quarterly tag. A newer ORFS against OpenROAD
+26Q2 fails in its final report (newer RCX and GUI commands). Bump the pins
+together.
+
+## Files
+
+| Path | Role |
+| --- | --- |
+| [`tools/asic/asic.py`](../../../tools/asic/asic.py) | CLI |
+| [`tools/asic/toolchain.nix`](../../../tools/asic/toolchain.nix) | Pinned toolchain |
+| [`cfg/asic.json`](../../../cfg/asic.json) | Pins, platforms, smoke design |
+| `src/<project>/asic/openroad/` | Design inputs (above) |
+
+## Tests
+
+| Behavior | Test |
+| --- | --- |
+| Version parsing, doctor PASS/FAIL and hints, install plan, argv, units, synth/DRC report parsing, summary, sweep choice, CLI errors | [`test_asic.py`](../../../tools/asic/tests/test_asic.py) |
+| hack_cpu configs on every platform: shared include, allowed keys, 25 MHz SDC per unit, override hook | [`test_hack_cpu_sky130_floorplan.py`](../../../src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py) |
+| `asic/` layout, including the shared include | [`test_layout.py`](../../../tools/build/tests/test_layout.py) |
+
+These run in `ci-gate` through the [`cfg/ci.json`](../../../cfg/ci.json) ASIC
+rule. Flow runs are local evidence recorded in the PR. Results live in the
+owning HAS, e.g. the [n2t core](../../src/nand2tetris/core/HAS.md#asic-estimates).
