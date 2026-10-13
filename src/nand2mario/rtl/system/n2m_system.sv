@@ -19,8 +19,11 @@
 // frames and whose scanout drives the 3x scaled 640x480 VGA output; the
 // loader can pin the displayed frame and read it back over the UART.
 //
-// The cartridge backing is the on-chip store sized by parameter or, with
-// CART_SDRAM set, the DE10-Lite SDRAM behind the adapted controller. The
+// The cartridge backing is the on-chip store sized by parameter, with
+// CART_SDRAM set the DE10-Lite SDRAM behind the adapted controller or, with
+// CART_EXTERNAL set, the off-chip cartridge bus of the ASIC chip top. With
+// DISPLAY clear the display tier's outputs are not used (VGA pins parked,
+// the loader sees no snapshot), so synthesis removes the tier. The
 // UART cartridge loader and the backing live in the system reset domain; the
 // console core (everything else) is held in reset while the loader holds it
 // and until the backing is initialized. The direct load port remains the
@@ -37,6 +40,10 @@ module n2m_system #(
   parameter int unsigned CART_RAM_BYTES = 32768,
   // 0: on-chip backing sized above; 1: SDRAM backing on the dram_* pins.
   parameter int unsigned CART_SDRAM = 0,
+  // 1: backing on the off-chip cartridge bus (cart_bus_* pins).
+  parameter int unsigned CART_EXTERNAL = 0,
+  // 1: the display tier drives the VGA pins and serves frame snapshots.
+  parameter int unsigned DISPLAY = 1,
   // 1: backing contains the pinned 16-slot library; boot its menu on release.
   parameter int unsigned CART_LIBRARY = 0,
   // Loader UART bit period in clocks (217 is 115200 baud at 25 MHz);
@@ -102,7 +109,12 @@ module n2m_system #(
   output logic                               dram_we_n_o,
   output logic [15:0]                        dram_dq_o,
   output logic                               dram_dq_oe_o,
-  input  logic [15:0]                        dram_dq_i
+  input  logic [15:0]                        dram_dq_i,
+  // Off-chip cartridge bus (idle when CART_EXTERNAL is 0): backing records
+  // with ready/response, one outstanding request (n2m_cartridge_external).
+  output n2m_cartridge_pkg::backing_request_t  cart_bus_request_o,
+  input  logic                                 cart_bus_ready_i,
+  input  n2m_cartridge_pkg::backing_response_t cart_bus_response_i
 );
   logic                                core_reset, library_hold;
   logic                                legacy_cart_ready;
@@ -157,6 +169,12 @@ module n2m_system #(
   n2m_snapshot_pkg::snapshot_request_t  snapshot_request;
   n2m_snapshot_pkg::snapshot_response_t snapshot_response;
   logic                                lcd_enable;
+  // Display tier outputs before the DISPLAY selection.
+  logic [3:0]                          display_red, display_green, display_blue;
+  logic                                display_hsync, display_vsync, display_pixel_start;
+  logic                                display_swapped, display_dropped, display_repeated;
+  logic                                display_valid, display_pinned, display_snapshot_ready;
+  n2m_snapshot_pkg::snapshot_response_t display_snapshot_response;
 
   // Core reset: the console runs only when the system reset is released, the
   // loader is not holding it and the backing is initialized.
@@ -267,8 +285,10 @@ module n2m_system #(
   // Keep the ordinary mapper instance and hierarchy unchanged for existing
   // CPU/DMA/cartridge consumers. The library configuration owns the backing
   // reader and serves CPU reads from its private active image instead.
+  `N2A_ASSERT_PARAM(g_one_backing, (CART_SDRAM == 0) || (CART_EXTERNAL == 0),
+      "n2m_system selects one cartridge backing: CART_SDRAM or CART_EXTERNAL")
   `N2A_ASSERT_PARAM(g_library_capacity,
-      (CART_LIBRARY == 0) || (CART_SDRAM != 0) ||
+      (CART_LIBRARY == 0) || (CART_SDRAM != 0) || (CART_EXTERNAL != 0) ||
       (CART_ROM_BYTES >= n2m_library_pkg::LIBRARY_ROM_BYTES),
       "library backing must hold all 64 window banks (at least 1 MiB)")
   generate
@@ -360,6 +380,43 @@ module n2m_system #(
         .dram_dq_oe_o    (dram_dq_oe_o),
         .dram_dq_i       (dram_dq_i)
       );
+      assign cart_bus_request_o = '0;
+      /* verilator lint_off UNUSEDSIGNAL */
+      logic unused_cart_bus;
+      assign unused_cart_bus = ^{cart_bus_ready_i, cart_bus_response_i};
+      /* verilator lint_on UNUSEDSIGNAL */
+    end else if (CART_EXTERNAL != 0) begin : g_external
+      n2m_cartridge_external u_backing (
+        .clk_i           (clk_i),
+        .reset_i         (reset_i),
+        .request_i       (backing_request),
+        .ready_o         (backing_ready),
+        .response_o      (backing_response),
+        .load_request_i  (load_request),
+        .load_ready_o    (load_ready),
+        .load_response_o (load_response),
+        .initialized_o   (backing_initialized),
+        .cart_request_o  (cart_bus_request_o),
+        .cart_ready_i    (cart_bus_ready_i),
+        .cart_response_i (cart_bus_response_i)
+      );
+      // The SDRAM pins idle as in the on-chip configuration.
+      assign dram_addr_o = '0;
+      assign dram_ba_o = '0;
+      assign dram_cas_n_o = 1'b1;
+      assign dram_cke_o = 1'b0;
+      assign dram_clk_o = 1'b0;
+      assign dram_cs_n_o = 1'b1;
+      assign dram_dqml_o = 1'b1;
+      assign dram_dqmh_o = 1'b1;
+      assign dram_ras_n_o = 1'b1;
+      assign dram_we_n_o = 1'b1;
+      assign dram_dq_o = '0;
+      assign dram_dq_oe_o = 1'b0;
+      /* verilator lint_off UNUSEDSIGNAL */
+      logic [15:0] unused_dram_dq;
+      assign unused_dram_dq = dram_dq_i;
+      /* verilator lint_on UNUSEDSIGNAL */
     end else begin : g_onchip
       n2m_cartridge_backing #(
         .ROM_BYTES (CART_ROM_BYTES),
@@ -391,7 +448,10 @@ module n2m_system #(
       /* verilator lint_off UNUSEDSIGNAL */
       logic [15:0] unused_dram_dq;
       assign unused_dram_dq = dram_dq_i;
+      logic unused_cart_bus;
+      assign unused_cart_bus = ^{cart_bus_ready_i, cart_bus_response_i};
       /* verilator lint_on UNUSEDSIGNAL */
+      assign cart_bus_request_o = '0;
     end
   endgenerate
 
@@ -525,25 +585,47 @@ module n2m_system #(
     .pixel_shade_i    (pixel_shade_o),
     .pixel_x_i        (pixel_x_o),
     .pixel_y_i        (pixel_y_o),
-    .vga_red_o        (vga_red_o),
-    .vga_green_o      (vga_green_o),
-    .vga_blue_o       (vga_blue_o),
-    .vga_hsync_o      (vga_hsync_o),
-    .vga_vsync_o      (vga_vsync_o),
-    .pixel_start_o    (pixel_start_o),
+    .vga_red_o        (display_red),
+    .vga_green_o      (display_green),
+    .vga_blue_o       (display_blue),
+    .vga_hsync_o      (display_hsync),
+    .vga_vsync_o      (display_vsync),
+    .pixel_start_o    (display_pixel_start),
     .frame_complete_o (),
-    .frame_swapped_o  (frame_swapped_o),
-    .frame_dropped_o  (frame_dropped_o),
-    .frame_repeated_o (frame_repeated_o),
-    .display_valid_o  (display_valid_o),
+    .frame_swapped_o  (display_swapped),
+    .frame_dropped_o  (display_dropped),
+    .frame_repeated_o (display_repeated),
+    .display_valid_o  (display_valid),
     .snapshot_pin_i      (snapshot_pin),
     .snapshot_release_i  (snapshot_release),
-    .snapshot_pinned_o   (snapshot_pinned),
+    .snapshot_pinned_o   (display_pinned),
     .snapshot_request_i  (snapshot_request),
-    .snapshot_ready_o    (snapshot_ready),
-    .snapshot_response_o (snapshot_response)
+    .snapshot_ready_o    (display_snapshot_ready),
+    .snapshot_response_o (display_snapshot_response)
   );
   /* verilator lint_on PINCONNECTEMPTY */
+
+  // DISPLAY selection: without the display tier the VGA pins are parked
+  // (syncs inactive high), no frame is ever valid or pinned and the loader
+  // answers snapshot commands with its no-frame/not-pinned status. Nothing
+  // then consumes the tier, so synthesis removes it.
+  localparam logic DISPLAY_ON = DISPLAY != 0;
+  assign vga_red_o = DISPLAY_ON ? display_red : '0;
+  assign vga_green_o = DISPLAY_ON ? display_green : '0;
+  assign vga_blue_o = DISPLAY_ON ? display_blue : '0;
+  assign vga_hsync_o = DISPLAY_ON ? display_hsync : 1'b1;
+  assign vga_vsync_o = DISPLAY_ON ? display_vsync : 1'b1;
+  assign pixel_start_o = DISPLAY_ON && display_pixel_start;
+  assign frame_swapped_o = DISPLAY_ON && display_swapped;
+  assign frame_dropped_o = DISPLAY_ON && display_dropped;
+  assign frame_repeated_o = DISPLAY_ON && display_repeated;
+  assign display_valid_o = DISPLAY_ON && display_valid;
+  assign snapshot_pinned = DISPLAY_ON && display_pinned;
+  assign snapshot_ready = DISPLAY_ON && display_snapshot_ready;
+  always_comb begin
+    snapshot_response = display_snapshot_response;
+    snapshot_response.valid = DISPLAY_ON && display_snapshot_response.valid;
+  end
 
   // I/O fan-out: the block that claims the forwarded address answers in the
   // same cycle; an unclaimed address reads open-bus $FF and ignores writes.

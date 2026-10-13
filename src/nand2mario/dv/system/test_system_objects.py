@@ -21,7 +21,7 @@ from ..dma import dma_model as dm
 from ..memory.memory_model import GameBoyMemory
 from ..video import ppu_model as m
 from .test_system import (idle_host, HALT_OPCODE, compare_signature, defined_signature, interrupt_entry,
-                          load_image, power_up, store_bytes, ticks_at)
+                          load_image, power_up, store_bytes, ticks_at, store_array)
 from .test_system_background import (DOTS_PER_FRAME, DOT_EDGES, HALT_WAKE_CYCLES, VideoPeripherals,
                                      compare_frame, dot_edge, dots_at)
 
@@ -187,13 +187,13 @@ async def system_objects_frame(dut):
     # pinned register/handler evidence.
     for name, store in (('vram', dut.u_memory.u_vram), ('wram', dut.u_memory.u_wram),
                         ('hram', dut.u_memory.u_hram), ('oam', dut.u_memory.u_oam)):
-        observed, expected = defined_signature(store_bytes(store.memory), memory, name)
+        observed, expected = defined_signature(store_bytes(store_array(store)), memory, name)
         compare_signature(observed, expected, name.upper())
-    oam = store_bytes(dut.u_memory.u_oam.memory)[:160]
+    oam = store_bytes(store_array(dut.u_memory.u_oam))[:160]
     shadow = bytes(memory.wram[0x100:0x1A0])
     assert len(memory.defined['oam']) == 160 and oam == shadow, 'OAM must equal the WRAM shadow after the DMA'
     lcd = peripherals.lcd
-    wram = store_bytes(dut.u_memory.u_wram.memory)
+    wram = store_bytes(store_array(dut.u_memory.u_wram))
     assert wram[:9] == bytes((lcd[m.LCDC], lcd[m.SCY], lcd[m.SCX], lcd[m.BGP], lcd[m.OBP0], lcd[m.OBP1],
                               lcd[m.WY], lcd[m.WX], 0x00)), ('register readback signature', wram[:9].hex())
     assert wram[9:13] == bytes((1, 144, 0xC1, 0xE0)), ('VBlank count, LY, DMA readback, IF', wram[9:13].hex())

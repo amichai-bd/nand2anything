@@ -128,6 +128,7 @@
     "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
     "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
     "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
+    "src/nand2mario/rtl/cartridge/n2m_cartridge_external.sv",
     "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
     "src/nand2mario/rtl/timer/n2m_timer.sv",
     "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",

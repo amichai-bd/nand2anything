@@ -72,6 +72,21 @@ def load_image(button_script=None):
     return data, triggers
 
 
+def store_array(ram):
+    """The storage array of one n2m_dual_port_ram instance in either backend:
+    the portable array, or the ASIC backend's two-port array or shared
+    single-port store (n2m_dual_port_ram_asic.sv)."""
+    for path in (('memory',), ('g_two_port', 'memory'), ('g_shared_sram', 'u_store', 'memory')):
+        handle = ram
+        try:
+            for name in path:
+                handle = getattr(handle, name)
+        except AttributeError:
+            continue
+        return handle
+    raise AttributeError(f'no storage array under {ram._path}')
+
+
 def store_bytes(array):
     return bytes(int(array[index].value) for index in range(len(array)))
 
@@ -102,10 +117,10 @@ def power_up(dut, rng, rom_bytes=32768, onchip=True):
     if onchip:
         backing = dut.g_onchip.u_backing
         if rom_bytes:
-            fill_garbage(backing.u_rom.memory, rng, rom_bytes)
-        fill_garbage(backing.u_ram.memory, rng)
+            fill_garbage(store_array(backing.u_rom), rng, rom_bytes)
+        fill_garbage(store_array(backing.u_ram), rng)
     for store in (dut.u_memory.u_vram, dut.u_memory.u_wram, dut.u_memory.u_oam, dut.u_memory.u_hram):
-        fill_garbage(store.memory, rng)
+        fill_garbage(store_array(store), rng)
     cocotb.log.info('power-up garbage fill took %.2f s', time.monotonic() - started)
 
 
@@ -166,7 +181,7 @@ async def system_smoke(dut):
     await FallingEdge(dut.clk_i)
     # Boot VRAM clear: the reset held over the 32 KiB load swept the
     # garbage-filled VRAM to zero, as the DMG boot ROM leaves it.
-    assert store_bytes(dut.u_memory.u_vram.memory) == bytes(8192), 'VRAM not cleared during reset'
+    assert store_bytes(store_array(dut.u_memory.u_vram)) == bytes(8192), 'VRAM not cleared during reset'
     dut.reset_i.value = 0
     release_edge = cycles
 
@@ -274,8 +289,8 @@ async def system_smoke(dut):
 
     # Exact memory signature: every byte the program defined, read back from
     # the RTL stores. Bytes the program never wrote have no expected value.
-    stores = {'wram': dut.u_memory.u_wram.memory, 'hram': dut.u_memory.u_hram.memory,
-              'vram': dut.u_memory.u_vram.memory, 'oam': dut.u_memory.u_oam.memory}
+    stores = {'wram': store_array(dut.u_memory.u_wram), 'hram': store_array(dut.u_memory.u_hram),
+              'vram': store_array(dut.u_memory.u_vram), 'oam': store_array(dut.u_memory.u_oam)}
     signatures = {}
     for name, array in stores.items():
         observed, expected = defined_signature(store_bytes(array), memory, name)
@@ -287,7 +302,7 @@ async def system_smoke(dut):
         'the program must define a WRAM signature and every HRAM byte')
     # Timer evidence pinned independently of the oracle: the reloaded TMA
     # value seen after the interrupt, the acknowledged flag, one handler run.
-    wram = store_bytes(dut.u_memory.u_wram.memory)
+    wram = store_bytes(store_array(dut.u_memory.u_wram))
     assert wram[0x13] == 0xA5 and wram[0x14] == 0xE0, ('post-interrupt TIMA/IF', wram[0x13], wram[0x14])
     assert wram[0xF0] == 1 and wram[0xF1] == 0xA5 and wram[0xF2] == 0xE0, ('handler evidence', wram[0xF0:0xF3].hex())
     assert wram[0x0E] == 0xFB and wram[0x11] == 0x00 and wram[0x12] == 0x01, ('TAC/DIV evidence', wram[0x0E], wram[0x11], wram[0x12])

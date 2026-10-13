@@ -20,7 +20,7 @@ from ..memory.memory_model import GameBoyMemory
 from ..video import ppu_model as m
 from .peripheral_model import Peripherals
 from .test_system import (idle_host, HALT_OPCODE, compare_signature, defined_signature, interrupt_entry,
-                          load_image, power_up, store_bytes, ticks_at)
+                          load_image, power_up, store_bytes, ticks_at, store_array)
 
 CLOCK_PERIOD_NS = 40
 INSTRUCTION_BOUND = 30000
@@ -196,12 +196,12 @@ async def system_background_frame(dut):
         f'interrupt entry at tick {entry_tick}, flag visible at tick {visible_tick}')
 
     # Signature: the program-defined VRAM bytes and the register/handler evidence.
-    vram_observed, vram_expected = defined_signature(store_bytes(dut.u_memory.u_vram.memory), memory, 'vram')
+    vram_observed, vram_expected = defined_signature(store_bytes(store_array(dut.u_memory.u_vram)), memory, 'vram')
     compare_signature(vram_observed, vram_expected, 'VRAM')
-    wram_observed, wram_expected = defined_signature(store_bytes(dut.u_memory.u_wram.memory), memory, 'wram')
+    wram_observed, wram_expected = defined_signature(store_bytes(store_array(dut.u_memory.u_wram)), memory, 'wram')
     compare_signature(wram_observed, wram_expected, 'WRAM')
     lcdc, scy, scx, bgp = (peripherals.lcd[r] for r in (m.LCDC, m.SCY, m.SCX, m.BGP))
-    wram = store_bytes(dut.u_memory.u_wram.memory)
+    wram = store_bytes(store_array(dut.u_memory.u_wram))
     assert wram[:4] == bytes((lcdc, scy, scx, bgp)), 'register readback signature'
     assert wram[4:7] == bytes((1, 144, 0xE0)), ('VBlank count, LY in the handler, IF after acknowledge', wram[4:7].hex())
     assert lcdc & 0x80 and len(vram_observed) == 48 + 16 + 1024, (lcdc, len(vram_observed))
