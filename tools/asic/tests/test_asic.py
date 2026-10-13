@@ -232,9 +232,22 @@ class Pins(unittest.TestCase):
         self.assertNotIn(pin['sha256'], guide)
         self.assertNotIn(pin['url'], guide)
         self.assertIn("['nix_portable']", guide)
-        download = guide.index('curl -L -o ~/bin/nix-portable')
-        check = guide.index('sha256sum -c -', download)
-        self.assertLess(check, guide.index('chmod +x ~/bin/nix-portable', download))
+        start = guide.index('### No-root route')
+        block = guide[guide.index('```bash', start):]
+        block = block[:block.index('\n```', 7)].splitlines()[1:]
+        # Fail closed: the block is one `set -euo pipefail` subshell, and the
+        # checksum is a standalone pipeline (set -e ignores failures inside an
+        # `&&` list), immediately followed by chmod, before any use.
+        self.assertTrue(block[0].startswith('( set -euo pipefail'), block[0])
+        self.assertEqual(')', block[-1])
+        check = next(i for i, line in enumerate(block) if 'sha256sum -c -' in line)
+        self.assertRegex(block[check], r'^echo .*\| sha256sum -c -(\s+#.*)?$')
+        self.assertEqual('chmod +x ~/bin/nix-portable', block[check + 1])
+        download = next(i for i, line in enumerate(block) if 'curl -fL -o ~/bin/nix-portable' in line)
+        first_use = next(i for i, line in enumerate(block) if line.startswith('~/bin/nix-portable'))
+        self.assertLess(download, check)
+        self.assertLess(check, first_use)
+        self.assertEqual(1, sum('chmod' in line for line in block))
 
 
 class Cli(unittest.TestCase):

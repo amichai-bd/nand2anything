@@ -583,14 +583,16 @@ mounts its own store at `/nix/store` inside a user namespace (bwrap, with
 proot as fallback). Binary-cache substitution keeps working, and it builds
 the same toolchain store path. It needs unprivileged user namespaces
 (`/proc/sys/user/max_user_namespaces` greater than 0) for bwrap; otherwise it
-uses the slower proot. From the repository checkout, download the binary pinned in `cfg/asic.json`
-`nix_portable` and check its sha256 before running it. Then do steps 2–4 like
-this:
+uses the slower proot. Run this block from the repository checkout. It
+downloads the binary pinned in `cfg/asic.json` `nix_portable`, and a sha256
+mismatch stops the block before anything runs the binary. It then does
+steps 2–4:
 
 ```bash
+( set -euo pipefail   # the subshell stops at the first failure, keeping your shell
 pin() { python3 -c "import json; print(json.load(open('cfg/asic.json'))['nix_portable']['$1'])"; }
-mkdir -p ~/bin && curl -L -o ~/bin/nix-portable "$(pin url)"
-echo "$(pin sha256)  $HOME/bin/nix-portable" | sha256sum -c -   # stop unless OK
+mkdir -p ~/bin && curl -fL -o ~/bin/nix-portable "$(pin url)"
+echo "$(pin sha256)  $HOME/bin/nix-portable" | sha256sum -c -   # mismatch: exit here
 chmod +x ~/bin/nix-portable
 export N2A_ASIC_HOME=$HOME/.cache/n2a-asic
 ~/bin/nix-portable nix-build tools/asic/toolchain.nix -o $N2A_ASIC_HOME/toolchain
@@ -598,11 +600,14 @@ python3 -B tools/asic/asic.py install --orfs-only
 NP="$HOME/bin/nix-portable nix shell $(readlink $N2A_ASIC_HOME/toolchain) --command"
 $NP python3 -B tools/asic/asic.py doctor
 $NP python3 -B tools/asic/asic.py smoke
+)
 ```
 
-The tools exist only inside the nix-portable namespace, so every `asic.py`
-command after the install runs under `$NP`. `doctor` prints
-`WARN nix-build` there; that is expected and does not fail it. The store
+The checksum line stands alone: `set -e` does not stop on a failure inside
+an `&&` list, but it does stop on a failed standalone pipeline. The tools exist
+only inside the nix-portable namespace, so every later `asic.py` command runs
+under `~/bin/nix-portable nix shell $(readlink $N2A_ASIC_HOME/toolchain)
+--command`. `doctor` prints `WARN nix-build` there; that is expected and does not fail it. The store
 lives in `~/.nix-portable`, which reached 4.5 GB after the build.
 
 ### Reproduced on
