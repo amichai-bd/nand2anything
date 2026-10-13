@@ -497,9 +497,20 @@ def run_flow(config: dict, env: dict, *, design: str, platform: str, stage: str,
     summary["status"] = status
     summary["elapsed_s"] = round(time.monotonic() - started, 1)
     summary["toolchain"] = tool_versions(config, env)
+    summary["source"] = source_revision()
     summary["work"] = str(work.relative_to(ROOT))
     (work / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
+
+
+def source_revision() -> dict:
+    """The repository commit a run or render used, and whether the working
+    tree differed from it (so a published number can be pinned)."""
+    def git(*args):
+        done = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+        return done.stdout.strip() if done.returncode == 0 else None
+    status = git("status", "--porcelain", "--untracked-files=no")
+    return {"revision": git("rev-parse", "HEAD"), "dirty": None if status is None else bool(status)}
 
 
 # ---------------------------------------------------------------- render
@@ -565,10 +576,10 @@ def run_render(config: dict, env: dict, *, design: str, platform: str, tag: str,
                        "bytes": Path(spec["out"]).stat().st_size,
                        "sha256": file_sha256(Path(spec["out"])), "box_um": info["box_um"],
                        "outlined_instances": info["outlined"]})
-    revision = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
-                              capture_output=True, text=True).stdout.strip()
+    summary_path = work / "summary.json"
+    run_source = json.loads(summary_path.read_text()).get("source") if summary_path.is_file() else None
     record = {"design": design, "platform": platform, "evidence": "post-route layout, not fabricated",
-              "source_revision": revision, "gds_sha256": file_sha256(gds),
+              "run_source": run_source, "render_source": source_revision(), "gds_sha256": file_sha256(gds),
               "klayout": tool_versions(config, env).get("klayout"), "images": images}
     (out_dir / "render.json").write_text(json.dumps(record, indent=2) + "\n")
     return record

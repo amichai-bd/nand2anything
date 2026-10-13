@@ -108,6 +108,7 @@ views come from `$N2A_IHP_SRAM`, which `run` exports as
 | `drc.route_violations` | Detailed-router DRC count |
 | `drc.klayout_violations`, `drc.klayout_rules` | KLayout deck result (`6_drc.lyrdb`) per rule |
 | `toolchain`, `status`, `elapsed_s`, `work` | Tool versions, `pass` or the failure reason, wall time, work dir |
+| `source.revision`, `source.dirty` | Repository commit at run start and whether tracked files differed from it, so a published number can be pinned |
 
 ## Toolchain pins
 
