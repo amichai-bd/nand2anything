@@ -583,12 +583,15 @@ mounts its own store at `/nix/store` inside a user namespace (bwrap, with
 proot as fallback). Binary-cache substitution keeps working, and it builds
 the same toolchain store path. It needs unprivileged user namespaces
 (`/proc/sys/user/max_user_namespaces` greater than 0) for bwrap; otherwise it
-uses the slower proot. Install it, then do steps 2–4 like this:
+uses the slower proot. From the repository checkout, download the binary pinned in `cfg/asic.json`
+`nix_portable` and check its sha256 before running it. Then do steps 2–4 like
+this:
 
 ```bash
-mkdir -p ~/bin && curl -L -o ~/bin/nix-portable \
-  https://github.com/DavHau/nix-portable/releases/download/v012/nix-portable-x86_64
-chmod +x ~/bin/nix-portable   # sha256 b409c55904c909ac3aeda3fb1253319f86a89ddd1ba31a5dec33d4a06414c72a
+pin() { python3 -c "import json; print(json.load(open('cfg/asic.json'))['nix_portable']['$1'])"; }
+mkdir -p ~/bin && curl -L -o ~/bin/nix-portable "$(pin url)"
+echo "$(pin sha256)  $HOME/bin/nix-portable" | sha256sum -c -   # stop unless OK
+chmod +x ~/bin/nix-portable
 export N2A_ASIC_HOME=$HOME/.cache/n2a-asic
 ~/bin/nix-portable nix-build tools/asic/toolchain.nix -o $N2A_ASIC_HOME/toolchain
 python3 -B tools/asic/asic.py install --orfs-only

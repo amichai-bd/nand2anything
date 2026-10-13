@@ -14,6 +14,10 @@
       "klayout": "0.30.8"
     }
   },
+  "nix_portable": {
+    "url": "https://github.com/DavHau/nix-portable/releases/download/v012/nix-portable-x86_64",
+    "sha256": "b409c55904c909ac3aeda3fb1253319f86a89ddd1ba31a5dec33d4a06414c72a"
+  },
   "orfs": {
     "url": "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts.git",
     "tag": "26Q2",

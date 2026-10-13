@@ -224,6 +224,18 @@ class Pins(unittest.TestCase):
                 self.assertNotIn(CFG['toolchain'][key], nix)
         self.assertNotRegex(nix, r'"[0-9a-f]{40}"|https?://')
 
+    def test_nix_portable_pin_is_verified_and_stored_once(self):
+        pin = CFG['nix_portable']
+        self.assertRegex(pin['sha256'], r'^[0-9a-f]{64}$')
+        self.assertRegex(pin['url'], r'^https://github\.com/DavHau/nix-portable/releases/download/v\d+/')
+        guide = (ROOT / 'wiki/bkm/bkm_host.md').read_text()
+        self.assertNotIn(pin['sha256'], guide)
+        self.assertNotIn(pin['url'], guide)
+        self.assertIn("['nix_portable']", guide)
+        download = guide.index('curl -L -o ~/bin/nix-portable')
+        check = guide.index('sha256sum -c -', download)
+        self.assertLess(check, guide.index('chmod +x ~/bin/nix-portable', download))
+
 
 class Cli(unittest.TestCase):
     def test_bad_design_is_a_clean_error(self):
