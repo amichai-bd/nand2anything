@@ -212,7 +212,8 @@
   },
   "platforms": {
     "sky130hd": {"time_unit_ns": 1.0, "role": "comparison open PDK, fabricable"},
-    "ihp-sg13g2": {"time_unit_ns": 1.0, "role": "primary open PDK, fabricable"},
+    "ihp-sg13g2": {"time_unit_ns": 1.0, "role": "primary open PDK, fabricable",
+                   "gatesim_liberty": "lib/sg13g2_stdcell_typ_1p20V_25C.lib"},
     "asap7": {"time_unit_ns": 0.001, "role": "predictive 7 nm, timing and area only"}
   },
   "stages": ["synth", "floorplan", "place", "cts", "route", "finish"],

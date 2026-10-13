@@ -585,6 +585,94 @@ def run_render(config: dict, env: dict, *, design: str, platform: str, tag: str,
     return record
 
 
+# ---------------------------------------------------------------- gatesim
+
+NETLISTS = {"synth": "1_2_yosys.v", "final": "6_final.v"}
+# Product RTL that the netlist replaces in a registry target's source list.
+RTL_PREFIXES = ("src/common/rtl/",)
+
+
+def registry_target(name: str) -> dict:
+    """A cocotb target from the root registry or a project registry."""
+    root = json.loads((ROOT / "cfg/targets.json").read_text())
+    for registry in ["cfg/targets.json", *root["project_registries"]]:
+        targets = json.loads((ROOT / registry).read_text())["targets"]
+        if name in targets:
+            if targets[name].get("kind") != "cocotb":
+                raise AsicError(f"gatesim needs a cocotb target: {name}")
+            return targets[name]
+    raise AsicError(f"no registry target {name}")
+
+
+def gatesim_sources(target: dict, netlist: Path, cells: Path, waiver: Path) -> list[str]:
+    """The target's sources with product RTL replaced by the cell models and
+    the netlist; DV models, fixtures and the waiver stay, in order."""
+    kept = [s for s in target["sources"]
+            if not (s.startswith(RTL_PREFIXES) or re.match(r"src/[^/]+/rtl/", s))]
+    return [str(waiver), str(cells), *kept, str(netlist)]
+
+
+def run_gatesim(config: dict, env: dict, *, design: str, platform: str, tag: str, target_name: str,
+                netlist_kind: str, timeout: int) -> dict:
+    """Simulate a run's gate-level netlist (synthesis or final) under a
+    registry cocotb target: the std cells become functional models generated
+    from the platform liberty by Yosys, product RTL is dropped, the target's
+    DV macro/pad models, fixture and test stay."""
+    facts = config["platforms"].get(platform)
+    if not facts or "gatesim_liberty" not in facts:
+        raise AsicError(f"no gatesim liberty for platform {platform}")
+    _, name = design_parts(design)
+    work = work_dir(design, platform, tag)
+    netlist = work / "results" / platform / name / "base" / NETLISTS[netlist_kind]
+    if not netlist.is_file():
+        raise AsicError(f"no {netlist_kind} netlist: {netlist.relative_to(ROOT)}")
+    target = registry_target(target_name)
+    home = asic_home(config, env)
+    out = work / f"gatesim-{netlist_kind}"
+    if out.exists():
+        shutil.rmtree(out)
+    (out / "test").mkdir(parents=True)
+    liberty = tool_paths(home)["orfs"] / "flow/platforms" / platform / facts["gatesim_liberty"]
+    cells = out / "cells.v"
+    done = subprocess.run([str(tool_paths(home)["yosys"]), "-q", "-p",
+                           f"read_liberty -ignore_miss_func {liberty}; write_verilog -noattr {cells}"],
+                          capture_output=True, text=True, env=env, timeout=PROBE_TIMEOUT)
+    if done.returncode != 0:
+        raise AsicError(f"yosys cell models failed: {done.stderr[-300:]}")
+    # Generated cell models and the netlist are not repository RTL: lint off
+    # for those two files only; the DV models and fixture keep full lint.
+    waiver = out / "gatesim.vlt"
+    waiver.write_text("`verilator_config\n"
+                      f'lint_off -file "{cells}"\nlint_off -file "{netlist}"\n')
+    for name_ in target.get("runtime_inputs", []):
+        shutil.copy2(ROOT / name_, out / "test" / Path(name_).name)
+    sources = gatesim_sources(target, netlist, cells, waiver)
+    argv = [sys.executable, str(ROOT / "tools/build/cocotb_driver.py"), "--action", "test",
+            "--top", target["top"], "--test-module", target["test_module"],
+            "--testcase", target["testcase"], "--seed", str(target["default_seed"]),
+            "--clock-hz", str(target["clock_hz"]), "--max-cycles", str(target["max_cycles"]),
+            "--verilator", env.get("VERILATOR") or shutil.which("verilator", path=env.get("PATH")) or "verilator",
+            "--build-dir", str(out / "build"), "--test-dir", str(out / "test"),
+            "--results", str(out / "test/results.xml"), "--build-log", str(out / "build.log"),
+            "--test-log", str(out / "test.log")]
+    for source in sources:
+        argv += ["--source", source]
+    started = time.monotonic()
+    try:
+        ran = subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
+        (out / "driver.log").write_text(ran.stdout + ran.stderr)
+        status = "pass" if ran.returncode == 0 else f"fail rc={ran.returncode}; see {out / 'driver.log'}"
+    except subprocess.TimeoutExpired:
+        status = f"timeout after {timeout}s (a recommended bound; rerun with a larger --timeout-seconds)"
+    record = {"design": design, "platform": platform, "netlist": netlist_kind,
+              "netlist_sha256": file_sha256(netlist), "liberty": facts["gatesim_liberty"],
+              "target": target_name, "testcase": target["testcase"], "seed": target["default_seed"],
+              "status": status, "elapsed_s": round(time.monotonic() - started, 1),
+              "source": source_revision(), "work": str(out.relative_to(ROOT))}
+    (out / "gatesim.json").write_text(json.dumps(record, indent=2) + "\n")
+    return record
+
+
 def parse_periods(text: str) -> list[float]:
     try:
         periods = [float(item) for item in text.split(",") if item.strip()]
@@ -634,6 +722,13 @@ def main(argv: list[str] | None = None) -> int:
     flow_args(sweep, "cts")
     sweep.add_argument("--periods-ns", required=True, help="comma-separated, e.g. 40,20,10,5")
     sub.add_parser("smoke", help="synthesis-only hack_cpu check of an installed toolchain")
+    gatesim = sub.add_parser("gatesim", help="simulate a run's gate-level netlist under a cocotb target")
+    gatesim.add_argument("--design", required=True)
+    gatesim.add_argument("--platform", required=True)
+    gatesim.add_argument("--target", required=True, help="registry cocotb target, e.g. hack_chip_smoke")
+    gatesim.add_argument("--netlist", choices=list(NETLISTS), default="final")
+    gatesim.add_argument("--tag", default="p40ns")
+    gatesim.add_argument("--timeout-seconds", type=int, default=DEFAULT_TIMEOUT)
     render = sub.add_parser("render", help="render a finished run's GDS to PNGs (KLayout batch)")
     render.add_argument("--design", required=True)
     render.add_argument("--platform", required=True)
@@ -665,6 +760,12 @@ def main(argv: list[str] | None = None) -> int:
                                timeout=args.timeout_seconds)
             print(json.dumps(summary, indent=2))
             return 0 if summary["status"] == "pass" else 1
+        if args.command == "gatesim":
+            record = run_gatesim(config, env, design=args.design, platform=args.platform,
+                                 tag=args.tag, target_name=args.target, netlist_kind=args.netlist,
+                                 timeout=args.timeout_seconds)
+            print(json.dumps(record, indent=2))
+            return 0 if record["status"] == "pass" else 1
         if args.command == "render":
             record = run_render(config, env, design=args.design, platform=args.platform,
                                 tag=args.tag, out_dir=args.out)

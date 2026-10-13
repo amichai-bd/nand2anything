@@ -357,6 +357,38 @@ class Render(unittest.TestCase):
         self.assertIn('no final GDS to render', err.getvalue())
 
 
+class GateSim(unittest.TestCase):
+    def test_sources_replace_product_rtl_with_cells_and_netlist(self):
+        target = asic.registry_target('hack_chip_smoke')
+        sources = asic.gatesim_sources(target, Path('/w/6_final.v'), Path('/w/cells.v'), Path('/w/g.vlt'))
+        self.assertEqual(['/w/g.vlt', '/w/cells.v'], sources[:2])
+        self.assertEqual('/w/6_final.v', sources[-1])
+        middle = sources[2:-1]
+        self.assertTrue(middle)
+        self.assertTrue(all('/dv/' in s for s in middle), middle)
+        self.assertIn('src/nand2tetris/dv/chip/hack_chip_fixture.sv', middle)
+        self.assertIn('src/common/dv/memory/RM_IHPSG13_2P_1024x16_c2_bm_bist.sv', middle)
+        dropped = [s for s in target['sources'] if s not in middle]
+        self.assertTrue(dropped)
+        self.assertTrue(all('/rtl/' in s for s in dropped), dropped)
+
+    def test_only_cocotb_registry_targets_and_known_netlists(self):
+        with self.assertRaises(asic.AsicError):
+            asic.registry_target('no_such_target')
+        self.assertEqual({'synth': '1_2_yosys.v', 'final': '6_final.v'}, asic.NETLISTS)
+        self.assertIn('gatesim_liberty', CFG['platforms']['ihp-sg13g2'])
+
+    def test_gatesim_errors_are_clean(self):
+        for argv, message in (
+                (['gatesim', '--design', 'nand2tetris/hack_chip', '--platform', 'asap7',
+                  '--target', 'hack_chip_smoke'], 'no gatesim liberty'),
+                (['gatesim', '--design', 'nand2tetris/hack_chip', '--platform', 'ihp-sg13g2',
+                  '--target', 'hack_chip_smoke', '--tag', 'no-such-run'], 'no final netlist')):
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(2, asic.main(argv))
+            self.assertIn(message, err.getvalue())
+
+
 class Cli(unittest.TestCase):
     def test_bad_design_is_a_clean_error(self):
         with contextlib.redirect_stderr(io.StringIO()) as err:
