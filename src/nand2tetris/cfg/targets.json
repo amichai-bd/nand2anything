@@ -134,6 +134,7 @@
         "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
         "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
         "src/nand2tetris/rtl/system/hack_vga.sv",
+        "src/nand2tetris/rtl/system/hack_computer_core.sv",
         "src/nand2tetris/rtl/system/hack_computer.sv",
         "src/nand2tetris/dv/system/hack_system_fixture.sv"
       ],
@@ -168,6 +169,7 @@
         "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
         "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
         "src/nand2tetris/rtl/system/hack_vga.sv",
+        "src/nand2tetris/rtl/system/hack_computer_core.sv",
         "src/nand2tetris/rtl/system/hack_computer.sv",
         "src/nand2tetris/dv/system/hack_system_fixture.sv"
       ],
@@ -180,6 +182,50 @@
       "testcase": "uart_bridge_peek_poke",
       "default_seed": 7,
       "max_cycles": 2500000
+    },
+    "hack_chip_smoke": {
+      "kind": "cocotb",
+      "description": "nand2tetris ASIC chip top hack_chip: IHP pad ring, write-through RAM and screen copy, 2P scan replica (DV macro and pad models) and an external program memory running the smoke ROM; bridge peek/poke, PS/2, UART prints and one VGA frame at the pins",
+      "top": "hack_chip_fixture",
+      "sources": [
+        "src/common/dv/pads/sg13g2_IOPadIn.sv",
+        "src/common/dv/pads/sg13g2_IOPadOut4mA.sv",
+        "src/common/dv/pads/sg13g2_IOPadVdd.sv",
+        "src/common/dv/pads/sg13g2_IOPadVss.sv",
+        "src/common/dv/pads/sg13g2_IOPadIOVdd.sv",
+        "src/common/dv/pads/sg13g2_IOPadIOVss.sv",
+        "src/common/dv/memory/RM_IHPSG13_1P_4096x16_c3_bm_bist.sv",
+        "src/common/dv/memory/RM_IHPSG13_2P_1024x16_c2_bm_bist.sv",
+        "src/common/rtl/n2a_sync_ram_wt_ihp.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp.sv",
+        "src/common/rtl/n2a_reset_sync.sv",
+        "src/common/rtl/n2a_vga_timing.sv",
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
+        "src/common/rtl/n2a_ps2_rx.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
+        "src/nand2tetris/rtl/core/hack_alu.sv",
+        "src/nand2tetris/rtl/core/hack_cpu.sv",
+        "src/nand2tetris/rtl/system/hack_system_pkg.sv",
+        "src/nand2tetris/rtl/system/hack_uart_mmio.sv",
+        "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
+        "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
+        "src/nand2tetris/rtl/system/hack_vga.sv",
+        "src/nand2tetris/rtl/system/hack_computer_core.sv",
+        "src/nand2tetris/rtl/system/hack_chip_computer.sv",
+        "src/nand2tetris/rtl/system/hack_chip.sv",
+        "src/nand2tetris/dv/system/hack_chip_fixture.sv"
+      ],
+      "runtime_inputs": [
+        "src/nand2tetris/dv/system/rom_images/hack_smoke_rom.hex"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 1200,
+      "test_module": "src.nand2tetris.dv.system.test_hack_chip",
+      "testcase": "chip_smoke",
+      "default_seed": 7,
+      "max_cycles": 3000000
     },
     "hack_tetris": {
       "kind": "cocotb",
@@ -202,6 +248,7 @@
         "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
         "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
         "src/nand2tetris/rtl/system/hack_vga.sv",
+        "src/nand2tetris/rtl/system/hack_computer_core.sv",
         "src/nand2tetris/rtl/system/hack_computer.sv",
         "src/nand2tetris/dv/system/hack_tetris_fixture.sv"
       ],

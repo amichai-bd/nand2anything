@@ -5,8 +5,10 @@ is the complete Hack computer: [`hack_cpu`](../core/HAS.md), a 32Kx16 ROM,
 16Kx16 RAM, an 8Kx16 screen RAM scanned out as 640x480 VGA, a PS/2 keyboard
 decoder, a UART transmitter register, a frame counter and a UART debug bridge.
 One 25 MHz clock; synchronous active-high `rst_i` clears every register except
-memory contents, holds the CPU at PC 0 and suppresses every write. The
-DE2-115 board top is specified [below](#de2-115-board-port).
+memory contents, holds the CPU at PC 0 and suppresses every write. Its logic is
+`hack_computer_core`, which takes every memory through ports; `hack_computer`
+adds the FPGA and simulation memories and the [ASIC chip](#asic-chip) its own.
+The DE2-115 board top is specified [below](#de2-115-board-port).
 
 ## Memory map
 
@@ -22,7 +24,8 @@ One instruction every two clocks. Phase 0 presents PC to the ROM and A to the
 data space (registered reads); phase 1 executes with the fetched word and M
 operand, landing writes and updating A, D and PC at its edge. Every data read
 returns the word selected at one edge on the next cycle, for CPU and debug
-alike; a same-edge read of a written address returns the old word. A frame is
+alike. The word returned for a write edge is the old one on the FPGA build
+and the new one on the chip; no consumer reads it (asserted). A frame is
 420000 clocks (210000 unstalled instructions).
 
 ## Screen and VGA
@@ -111,14 +114,16 @@ state types live in `hack_system_pkg`, listed first in every source list.
 
 | Module | Design |
 | --- | --- |
-| `hack_computer` | `phase_q` drives `step_i`; next phase `phase_q ? 0 : !stall_request` with stall request = bridge `stall_o` OR `dbg_stall_i`, and `dbg_stalled_o = !phase_q && stall_request`. PC and A hold across both phases, so a stall only lengthens phase 0. The data port is muxed by `dbg_stalled_o` (bridge while its `stall_o`, else `dbg_*`), write gated by `!rst_i`. Decode: bit 14 clear RAM, `14:13 = 10` SCREEN, `11` I/O word `12:0` (0 KBD, 1 UART_TX, 2 FRAME). RAM `n2a_sync_ram` 16384x16; screen `n2a_tdp_ram` 8192x16 (A data, B VGA); the I/O word and source select (`SOURCE_RAM`, `SOURCE_SCREEN`, `SOURCE_IO`) are registered for uniform one-cycle reads. |
+| `hack_computer_core` | `phase_q` drives `step_i`; next phase `phase_q ? 0 : !stall_request` with stall request = bridge `stall_o` OR `dbg_stall_i`, and `dbg_stalled_o = !phase_q && stall_request`. PC and A hold across both phases, so a stall only lengthens phase 0. The data port is muxed by `dbg_stalled_o` (bridge while its `stall_o`, else `dbg_*`), write gated by `!rst_i`. Decode: bit 14 clear RAM, `14:13 = 10` SCREEN, `11` I/O word `12:0` (0 KBD, 1 UART_TX, 2 FRAME). Memory ports: `rom_*` (PC, word one edge later), `ram_*` 16384x16, `screen_*` 8192x16 data side, `scan_*` 8192x16 VGA side, one shared write word; the I/O word and source select (`SOURCE_RAM`, `SOURCE_SCREEN`, `SOURCE_IO`) are registered for uniform one-cycle reads. `write_edge_word_reaches_cpu` and `_bridge` assert that the word read on a data write edge is never consumed: the CPU never steps in the next cycle (a write edge is followed by phase 0) and the bridge captures only its own read edge. |
+| `hack_computer` | Core plus `n2a_rom` `u_rom` (32768x16, `ROM_INIT_FILE`), `n2a_sync_ram` `u_ram` and `n2a_tdp_ram` `u_screen` (A data, B scan); the instance names the QSF and fitter checks use are unchanged. |
+| `hack_chip_computer`, `hack_chip` | The [ASIC chip](#asic-chip) composition and its pad ring. |
 | `hack_vga` | `in_box` is x 64..575, y 112..367; word `{box_y, box_x[8:4]}`, bit `box_x[3:0]`. Two register stages align pixel, sync and blank two clocks after the counters; one read per pixel, no FIFO. `frame_o` counts `frame_end_o`. |
 | `hack_ps2_keys` | Takes a clean frame or, with no frame event that cycle, the injected byte (`inject_ready_o = !rx_valid`). State: `break_pending`, `extended_pending`, two shift flags, held `{held_extended, held_scan}`; `F0`/`E0` set flags that the next byte consumes; makes store the raw identity, matching breaks clear it, so a release matches its press across shift changes. A table maps identity to code; `\` and `"` are spelled `8'h5C`, `8'h22` (Quartus rejects those escapes). |
 | `hack_uart_mmio` | `pending_q`/`byte_q` hold one CPU byte. TX valid is `dbg_tx_valid_i \|\| pending_q`, bridge byte first; the CPU byte is accepted only with the bridge idle and TX ready, clearing `pending_q`; a write in the acceptance cycle leaves the new byte pending. `busy_o = pending_q \|\| uart busy`. |
 | `hack_uart_bridge` | State: `is_write`, `is_block`, 15-bit address, 16-bit `word` and `count`, plus an `idle` counter. `IDLE` (left only on `'R'`, `'W'`, `'B'`) → `ADDR_HI` → `ADDR_LO` → `DATA_HI` → `DATA_LO`; while collecting, `idle` reaching `IDLE_LIMIT_BITS * CLKS_PER_BIT - 1` returns to `IDLE`; count 0 returns from `DATA_LO`. `ACCESS` holds `stall_o` until `stalled_i`; reads then `CAPTURE` the word; `SEND_HI`/`SEND_LO` offer `'K'` or the word until `tx_ready_i` (a poke's `'K'` beats a just-poked UART_TX byte). A block with `count > 1` steps the address and returns to `ACCESS`. `write_o` is gated by `rst_i`. |
 
 Common PS/2 and UART blocks use `rst_i` asynchronously (its release is already
-synchronous): `SYNCASYNCNET` is waived in `hack_computer.sv`, and unused common
+synchronous): `SYNCASYNCNET` is waived in `hack_computer_core.sv`, and unused common
 outputs have scoped `PINCONNECTEMPTY` waivers. Asserted: no CPU write while
 `dbg_stalled_o`; zero RGB while blank; bridge writes only while stalled and
 outside reset, offered byte stable until accepted.

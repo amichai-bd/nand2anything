@@ -61,8 +61,8 @@ python3 -B tools/asic/asic.py sweep --design P/D --platform X --periods-ns 40,20
 
 | Command | Behavior | Exit |
 | --- | --- | --- |
-| `doctor` | `PASS`/`WARN`/`FAIL name detail` lines with `fix:` hints, then `doctor: PASS` or `doctor: FAIL (names)`. Only a missing `nix-build` is a WARN, since only `install` needs it. | 1 on any FAIL |
-| `install` | Prints, then runs: `nix-build tools/asic/toolchain.nix -o $N2A_ASIC_HOME/toolchain`, then a sparse, blobless fetch of the pinned ORFS commit into `$N2A_ASIC_HOME/orfs`. `--dry-run` only prints; `--orfs-only` skips `nix-build` (for the [no-root route](../../bkm/bkm_host.md#no-root-route-nix-portable)). | nonzero on a failed step |
+| `doctor` | `PASS`/`WARN`/`FAIL name detail` lines with `fix:` hints, then `doctor: PASS` or `doctor: FAIL (names)`; `ihp sram views` checks every pinned file's sha256. Only a missing `nix-build` is a WARN, since only `install` needs it. | 1 on any FAIL |
+| `install` | Prints, then runs: `nix-build tools/asic/toolchain.nix -o $N2A_ASIC_HOME/toolchain`, then a sparse, blobless fetch of the pinned ORFS commit into `$N2A_ASIC_HOME/orfs`, then `curl` of each pinned IHP SRAM view into `$N2A_ASIC_HOME/ihp-sram`, kept only if its sha256 matches (else deleted, nonzero). `--dry-run` only prints; `--orfs-only` skips `nix-build` (for the [no-root route](../../bkm/bkm_host.md#no-root-route-nix-portable)). | nonzero on a failed step |
 | `smoke` | `cfg/asic.json` `smoke` (hack_cpu, ihp-sg13g2, synth); `smoke: PASS` needs a pass status and a nonzero cell count | 1 on FAIL |
 | `run` | One flow, then `summary.json` printed and written | 1 unless status `pass` |
 | `sweep` | One `run` per period, slowest first, then `sweep.json` | 1 if any point failed to run |
@@ -82,8 +82,11 @@ The [layout rule](../../../AGENTS.md#canonical-layout-and-reuse) allows:
 | `.../<platform>/<design>/constraint.sdc` | `clk_period` at 25 MHz in the platform unit, overridable by `N2A_CLOCK_PERIOD` |
 
 A new platform is one config and SDC pair plus a `cfg/asic.json` entry. A full
-chip with an IHP padring later adds ORFS `FOOTPRINT_TCL`/`pad.tcl` inputs to
-the platform directory. No tool change is needed.
+IHP chip (first: [`hack_chip`](../../src/nand2tetris/system/HAS.md#asic-chip))
+adds `DIE_AREA`/`CORE_AREA`, ORFS `pad.tcl` as `FOOTPRINT_TCL` with
+`IO_*_PINS`, and its own `pdn.tcl` and `macros.tcl` beside the config. Its SRAM
+views come from `$N2A_IHP_SRAM`, which `run` exports as
+`$N2A_ASIC_HOME/ihp-sram`.
 
 ## Outputs
 
@@ -120,6 +123,7 @@ the pins:
 | Yosys | `0.62`, with the yosys-slang plugin at `64b44616` (the commit ORFS 26Q2 pins), built from source |
 | KLayout | `0.30.8` |
 | ORFS | tag `26Q2`, `036d1062`; sparse: `common`, `sky130hd`, `sky130hs/rcx_patterns.rules` (sky130hd's RCX link target), `ihp-sg13g2`, `asap7` |
+| IHP SRAM views | IHP-Open-PDK `5e6d592e` (Apache-2.0), `cfg/asic.json` `ihp_sram`: LEF, GDS, CDL, datasheet and typ/slow/fast liberty of `RM_IHPSG13_1P_4096x16_c3` and `RM_IHPSG13_2P_1024x16_c2`, one sha256 each. ORFS 26Q2 lacks the 2P macro, and its 1P liberty gives `max_capacitance` in farads, which the resizer reads as 0 pF ([memory HAS](../../src/common/memory/HAS.md#ihp-sg13g2-sram-backends)). |
 
 ORFS and OpenROAD use the same quarterly tag. A newer ORFS against OpenROAD
 26Q2 fails in its final report (newer RCX and GUI commands). Bump the pins
@@ -138,8 +142,9 @@ together.
 
 | Behavior | Test |
 | --- | --- |
-| Pins read only from `cfg/asic.json`, version parsing, doctor PASS/FAIL and hints, install plan, argv, units, synth/DRC report parsing, summary, sweep choice, CLI errors | [`test_asic.py`](../../../tools/asic/tests/test_asic.py) |
+| Pins read only from `cfg/asic.json`, version parsing, doctor PASS/FAIL and hints (SRAM views missing or changed), install plan, SRAM fetch failing closed on a digest mismatch, argv, units, synth/DRC report parsing, summary, sweep choice, CLI errors | [`test_asic.py`](../../../tools/asic/tests/test_asic.py) |
 | hack_cpu configs on every platform: shared include, allowed keys, 25 MHz SDC per unit, override hook | [`test_hack_cpu_sky130_floorplan.py`](../../../src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py) |
+| hack_computer_core on every platform; hack_chip IHP-only: IHP backends, every pad once (12 per side), every SRAM bank placed once inside the core, clock pad at 40 ns, pinned views | [`test_hack_chip_asic.py`](../../../src/nand2tetris/tools/tests/test_hack_chip_asic.py) |
 | `asic/` layout, including the shared include | [`test_layout.py`](../../../tools/build/tests/test_layout.py) |
 
 These run in `ci-gate` through the [`cfg/ci.json`](../../../cfg/ci.json) ASIC

@@ -31,6 +31,24 @@ change reruns its stub targets and the source test before a fresh fit.
 | `common_sync_ram_intel_stub` | `n2a_sync_ram_intel.sv` through the stub |
 | `common_sync_ram_asic` | `n2a_sync_ram_asic.sv`, 256 x 32 |
 
+## Write-through single-port contract
+
+`test_sync_ram_wt.py`, testcase `sync_ram_wt_contract`, seed 22, 24 cycles,
+40 us; widths from the ports.
+
+| Requirement | Check |
+| --- | --- |
+| Write-through | Writes to 0, `DEPTH-1`, 1 and `DEPTH/2` each return the new word on their own edge |
+| Registered reads | Six reads alternating between those words (between banks on IHP) |
+| Overwrite | All-bits-different write returns the new word; the next read keeps it |
+| Disabled write, bank switch | Storage unchanged; a write then reads of another bank and back |
+
+| Target | Backend and geometry |
+| --- | --- |
+| `common_sync_ram_wt` | portable, 256 x 32 |
+| `common_sync_ram_wt_8192x16` | portable, Hack screen CPU copy |
+| `common_sync_ram_wt_ihp` | `n2a_sync_ram_wt_ihp.sv`, 8192 x 16 (two 1P banks), DV macro model |
+
 ## Simple-dual-port contract
 
 `common_sdp_ram` (`test_sdp_ram.py`), seed 21, 24 cycles, 40 us.
@@ -45,7 +63,11 @@ change reruns its stub targets and the source test before a fresh fit.
 | Enabled variant (`enabled_sdp_contract`, portable and stub) | 128-bit patterns; addresses toggled and last-read address written while disabled; enabled `OLD_DATA` and later visibility |
 
 Targets: `common_sdp_ram` (256 x 32), `common_sdp_ram_16384x8`,
-`common_sdp_ram_512x141`, `common_sdp_ram_intel_stub`.
+`common_sdp_ram_512x141`, `common_sdp_ram_intel_stub`, `common_sdp_ram_ihp`
+(`n2a_sdp_ram_ihp.sv`, 8192 x 16, eight 2P banks and the DV macro model, so
+the read-first collision proves the falling-edge read port). Inputs change
+1 ns after a rising edge, as from registers, because the IHP read port samples
+on the falling edge.
 
 ## True-dual-port contract
 
@@ -155,6 +177,18 @@ message; at most Verilator's companion `Verilog $stop` error at that line; no
 [`negative_oracles.json`](../../../../src/common/dv/memory/negative_oracles.json);
 an unexecuted target stays unverified until a supervised run.
 
+## IHP macro models
+
+`src/common/dv/memory/RM_IHPSG13_1P_4096x16_c3_bm_bist.sv` and
+`RM_IHPSG13_2P_1024x16_c2_bm_bist.sv` are DV-only models written from the
+IHP-Open-PDK datasheet operation tables: no operation, read, masked write and
+write-through, output one edge later and held otherwise, `$fatal` unless BIST
+is off and `*_DLY` is 1. The 2P model also fails on a same-instant
+same-address access by both ports (the datasheet's undefined conflict).
+Mutations caught: a read-first `n2a_sync_ram_wt` (write-through check) and a
+rising-edge 2P read port (`common_sdp_ram_ihp` registered read). Pad models
+for the chip live in `src/common/dv/pads/` (pass-through, supply pads empty).
+
 ## Backend boundary unit test
 
 `python3 -m unittest src/common/dv/memory/test_memory_backends.py` (no
@@ -167,6 +201,9 @@ simulator) requires:
   and the stub's `BIDIR_DUAL_PORT` rules;
 - forbidden literals, no `ifdef`, a backend-neutral held composition, shared
   ROM image selectors;
+- the IHP backends' ports equal to their portable twins, the datasheet ties,
+  the SDP falling-edge read port, and IHP files only in IHP-only ORFS design
+  includes or beside their DV model in Verilator (guard mutations rejected);
 - the source-list rules of the [backend boundary](HAS.md#backend-selection-boundary),
   a `.mif` staging entry for every Quartus list with `n2a_rom_intel.sv`, and
   committed ROM images tracked despite the `*.hex` ignore rule;

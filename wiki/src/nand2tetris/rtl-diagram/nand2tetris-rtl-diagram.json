@@ -9,18 +9,39 @@
  "complete": true,
  "config_path": "cfg/rtl_diagram.json",
  "configured_profiles": [
+  "hack-chip",
   "hack-computer",
   "hack-smoke"
  ],
  "cross_profile": {
   "reached_in_some_profile": [
    {
+    "name": "RM_IHPSG13_1P_4096x16_c3_bm_bist",
+    "source": "src/common/dv/memory/RM_IHPSG13_1P_4096x16_c3_bm_bist.sv"
+   },
+   {
+    "name": "RM_IHPSG13_2P_1024x16_c2_bm_bist",
+    "source": "src/common/dv/memory/RM_IHPSG13_2P_1024x16_c2_bm_bist.sv"
+   },
+   {
     "name": "hack_alu",
     "source": "src/nand2tetris/rtl/core/hack_alu.sv"
    },
    {
+    "name": "hack_chip",
+    "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+   },
+   {
+    "name": "hack_chip_computer",
+    "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+   },
+   {
     "name": "hack_computer",
     "source": "src/nand2tetris/rtl/system/hack_computer.sv"
+   },
+   {
+    "name": "hack_computer_core",
+    "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
    },
    {
     "name": "hack_computer_smoke",
@@ -55,12 +76,28 @@
     "source": "src/common/rtl/n2a_ps2_rx.sv"
    },
    {
+    "name": "n2a_reset_sync",
+    "source": "src/common/rtl/n2a_reset_sync.sv"
+   },
+   {
     "name": "n2a_rom",
     "source": "src/common/rtl/n2a_rom_portable.sv"
    },
    {
+    "name": "n2a_sdp_ram",
+    "source": "src/common/rtl/n2a_sdp_ram_ihp.sv"
+   },
+   {
+    "name": "n2a_sdp_ram_enabled",
+    "source": "src/common/rtl/n2a_sdp_ram_ihp.sv"
+   },
+   {
     "name": "n2a_sync_ram",
     "source": "src/common/rtl/n2a_sync_ram.sv"
+   },
+   {
+    "name": "n2a_sync_ram_wt",
+    "source": "src/common/rtl/n2a_sync_ram_wt_ihp.sv"
    },
    {
     "name": "n2a_tdp_ram",
@@ -77,6 +114,30 @@
    {
     "name": "n2a_vga_timing",
     "source": "src/common/rtl/n2a_vga_timing.sv"
+   },
+   {
+    "name": "sg13g2_IOPadIOVdd",
+    "source": "src/common/dv/pads/sg13g2_IOPadIOVdd.sv"
+   },
+   {
+    "name": "sg13g2_IOPadIOVss",
+    "source": "src/common/dv/pads/sg13g2_IOPadIOVss.sv"
+   },
+   {
+    "name": "sg13g2_IOPadIn",
+    "source": "src/common/dv/pads/sg13g2_IOPadIn.sv"
+   },
+   {
+    "name": "sg13g2_IOPadOut4mA",
+    "source": "src/common/dv/pads/sg13g2_IOPadOut4mA.sv"
+   },
+   {
+    "name": "sg13g2_IOPadVdd",
+    "source": "src/common/dv/pads/sg13g2_IOPadVdd.sv"
+   },
+   {
+    "name": "sg13g2_IOPadVss",
+    "source": "src/common/dv/pads/sg13g2_IOPadVss.sv"
    }
   ],
   "unreached_in_every_profile": []
@@ -92,8 +153,20 @@
     "sha256": "a3e22bf69e31afe1c06eae1799c2d23715166d1000025718e5d7bc361fc0e075"
    },
    {
+    "path": "src/nand2tetris/rtl/system/hack_chip.sv",
+    "sha256": "389c52d6d1665d0dff0abc88e6f4e5c25bf38eb8d2d05e2422fb1f592b36a1d2"
+   },
+   {
+    "path": "src/nand2tetris/rtl/system/hack_chip_computer.sv",
+    "sha256": "e15adceb911723b9f622c1438edc1e6685ac4d4590edc78a64802215b9ac92d5"
+   },
+   {
     "path": "src/nand2tetris/rtl/system/hack_computer.sv",
-    "sha256": "c823d4295c157dea5454e7167d32db707e6ad3324dd067230a441ce3a6aab99c"
+    "sha256": "c9d7a63bb26c79e6b11ce9c6d62053cc68d9fcf2d55e02313b5ba3b0acacacbf"
+   },
+   {
+    "path": "src/nand2tetris/rtl/system/hack_computer_core.sv",
+    "sha256": "235024db355246fe63b57c8d88e461346dd9fc287d974b2df1f785b71c84fdfa"
    },
    {
     "path": "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
@@ -130,10 +203,28 @@
     "source": "src/nand2tetris/rtl/core/hack_cpu.sv"
    },
    {
-    "end_line": 313,
-    "line": 36,
+    "end_line": 138,
+    "line": 23,
+    "name": "hack_chip",
+    "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+   },
+   {
+    "end_line": 134,
+    "line": 20,
+    "name": "hack_chip_computer",
+    "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+   },
+   {
+    "end_line": 137,
+    "line": 11,
     "name": "hack_computer",
     "source": "src/nand2tetris/rtl/system/hack_computer.sv"
+   },
+   {
+    "end_line": 326,
+    "line": 48,
+    "name": "hack_computer_core",
+    "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
    },
    {
     "end_line": 214,
@@ -161,7 +252,7 @@
    }
   ]
  },
- "inventory_sha256": "86a1fe2b5f8cc12cded7ad8b4f2437a14326d4ca9dd704ab51336f61208a7967",
+ "inventory_sha256": "1fb72b5f262ee3073aa69838af9039b182167bc3ca525956001664c34871c0d2",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -438,17 +529,38 @@
     "modules": 4,
     "modules_without_curated_summary": [],
     "packages": 0,
-    "unreached_modules": 5
+    "unreached_modules": 8
    },
    "summary": "Bounded Hack CPU plus common RAM smoke composition from the hack_program_smoke target.",
    "top": "hack_computer_smoke",
    "unreached_modules": [
     {
-     "end_line": 313,
-     "line": 36,
-     "loc": 278,
+     "end_line": 138,
+     "line": 23,
+     "loc": 116,
+     "name": "hack_chip",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "end_line": 134,
+     "line": 20,
+     "loc": 115,
+     "name": "hack_chip_computer",
+     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+    },
+    {
+     "end_line": 137,
+     "line": 11,
+     "loc": 127,
      "name": "hack_computer",
      "source": "src/nand2tetris/rtl/system/hack_computer.sv"
+    },
+    {
+     "end_line": 326,
+     "line": 48,
+     "loc": 279,
+     "name": "hack_computer_core",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
     },
     {
      "end_line": 214,
@@ -537,29 +649,26 @@
      "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
      "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
      "src/nand2tetris/rtl/system/hack_vga.sv",
+     "src/nand2tetris/rtl/system/hack_computer_core.sv",
      "src/nand2tetris/rtl/system/hack_computer.sv",
      "src/nand2tetris/dv/system/hack_system_fixture.sv"
     ],
     "summary": "Complete Hack computer (CPU, ROM, RAM, screen RAM, VGA, PS/2, UART_TX, FRAME, debug hook) under the hack_system_smoke fixture.",
     "top": "hack_computer"
    },
-   "identity_sha256": "0fccc3ae48dc55cb45e1f39b8046025e7fade71ce3c2af3ee75580ee9b61da2d",
+   "identity_sha256": "e7e0dc84d087e5dac4ea62e85280da98b13166ec971108b4ff2b071b36fcb7a8",
    "instances": [
     {
      "children": [
       1,
-      4,
-      6,
-      7,
-      8,
-      9,
-      13,
-      15
+      15,
+      16,
+      17
      ],
      "depth": 0,
      "gen_scope": "",
      "id": 0,
-     "line": 36,
+     "line": 11,
      "module": "hack_computer",
      "name": "hack_computer",
      "nets": [],
@@ -569,12 +678,68 @@
     },
     {
      "children": [
-      2
+      2,
+      5,
+      7,
+      11,
+      13
      ],
      "depth": 1,
      "gen_scope": "",
      "id": 1,
-     "line": 147,
+     "line": 58,
+     "module": "hack_computer_core",
+     "name": "u_core",
+     "nets": [
+      "clk_i",
+      "data_write_data",
+      "dbg_address_i",
+      "dbg_read_data_o",
+      "dbg_stall_i",
+      "dbg_stalled_o",
+      "dbg_tx_byte_i",
+      "dbg_tx_ready_o",
+      "dbg_tx_valid_i",
+      "dbg_write_data_i",
+      "dbg_write_i",
+      "pc_o",
+      "ps2_clk_i",
+      "ps2_data_i",
+      "ram_address",
+      "ram_read_data",
+      "ram_write_enable",
+      "rom_address",
+      "rom_data",
+      "rst_i",
+      "scan_address",
+      "scan_data",
+      "scan_inject_byte_i",
+      "scan_inject_ready_o",
+      "scan_inject_valid_i",
+      "screen_address",
+      "screen_read_data",
+      "screen_write_enable",
+      "uart_rx_i",
+      "uart_tx_o",
+      "vga_b_o",
+      "vga_blank_o",
+      "vga_g_o",
+      "vga_hs_o",
+      "vga_r_o",
+      "vga_vs_o"
+     ],
+     "parent": 0,
+     "path": "hack_computer.u_core",
+     "source": "src/nand2tetris/rtl/system/hack_computer.sv"
+    },
+    {
+     "children": [
+      3
+     ],
+     "depth": 2,
+     "gen_scope": "",
+     "id": 2,
+     "line": 173,
      "module": "hack_uart_bridge",
      "name": "u_bridge",
      "nets": [
@@ -591,17 +756,17 @@
       "rst_i",
       "uart_rx_i"
      ],
-     "parent": 0,
-     "path": "hack_computer.u_bridge",
-     "source": "src/nand2tetris/rtl/system/hack_computer.sv"
+     "parent": 1,
+     "path": "hack_computer.u_core.u_bridge",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
     },
     {
      "children": [
-      3
+      4
      ],
-     "depth": 2,
+     "depth": 3,
      "gen_scope": "",
-     "id": 2,
+     "id": 3,
      "line": 82,
      "module": "n2a_uart_rx",
      "name": "u_uart_rx",
@@ -612,15 +777,15 @@
       "rx_valid",
       "uart_rx_i"
      ],
-     "parent": 1,
-     "path": "hack_computer.u_bridge.u_uart_rx",
+     "parent": 2,
+     "path": "hack_computer.u_core.u_bridge.u_uart_rx",
      "source": "src/nand2tetris/rtl/system/hack_uart_bridge.sv"
     },
     {
      "children": [],
-     "depth": 3,
+     "depth": 4,
      "gen_scope": "",
-     "id": 3,
+     "id": 4,
      "line": 68,
      "module": "n2a_cdc_bit_sync__Rz2",
      "name": "rx_synchronizer",
@@ -630,18 +795,18 @@
       "rx_i",
       "rx_sync"
      ],
-     "parent": 2,
-     "path": "hack_computer.u_bridge.u_uart_rx.rx_synchronizer",
+     "parent": 3,
+     "path": "hack_computer.u_core.u_bridge.u_uart_rx.rx_synchronizer",
      "source": "src/common/rtl/n2a_uart_rx.sv"
     },
     {
      "children": [
-      5
+      6
      ],
-     "depth": 1,
+     "depth": 2,
      "gen_scope": "",
-     "id": 4,
-     "line": 165,
+     "id": 5,
+     "line": 191,
      "module": "hack_cpu",
      "name": "u_cpu",
      "nets": [
@@ -655,15 +820,15 @@
       "read_data",
       "rst_i"
      ],
-     "parent": 0,
-     "path": "hack_computer.u_cpu",
-     "source": "src/nand2tetris/rtl/system/hack_computer.sv"
+     "parent": 1,
+     "path": "hack_computer.u_core.u_cpu",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
     },
     {
      "children": [],
-     "depth": 2,
+     "depth": 3,
      "gen_scope": "",
-     "id": 5,
+     "id": 6,
      "line": 32,
      "module": "hack_alu",
      "name": "u_alu",
@@ -675,22 +840,202 @@
       "d_q",
       "instruction_i"
      ],
-     "parent": 4,
-     "path": "hack_computer.u_cpu.u_alu",
+     "parent": 5,
+     "path": "hack_computer.u_core.u_cpu.u_alu",
      "source": "src/nand2tetris/rtl/core/hack_cpu.sv"
+    },
+    {
+     "children": [
+      8
+     ],
+     "depth": 2,
+     "gen_scope": "",
+     "id": 7,
+     "line": 270,
+     "module": "hack_ps2_keys",
+     "name": "u_keys",
+     "nets": [
+      "clk_i",
+      "key_code",
+      "ps2_clk_i",
+      "ps2_data_i",
+      "rst_i",
+      "scan_inject_byte_i",
+      "scan_inject_ready_o",
+      "scan_inject_valid_i"
+     ],
+     "parent": 1,
+     "path": "hack_computer.u_core.u_keys",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
+    },
+    {
+     "children": [
+      9,
+      10
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 8,
+     "line": 57,
+     "module": "n2a_ps2_rx",
+     "name": "u_ps2_rx",
+     "nets": [
+      "clk_i",
+      "frame_error",
+      "parity_error",
+      "ps2_clk_i",
+      "ps2_data_i",
+      "rst_i",
+      "rx_byte",
+      "rx_valid"
+     ],
+     "parent": 7,
+     "path": "hack_computer.u_core.u_keys.u_ps2_rx",
+     "source": "src/nand2tetris/rtl/system/hack_ps2_keys.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 9,
+     "line": 25,
+     "module": "n2a_cdc_bit_sync__Rz2",
+     "name": "u_clock",
+     "nets": [
+      "clk_i",
+      "clock_sync",
+      "ps2_clk_i",
+      "reset_i"
+     ],
+     "parent": 8,
+     "path": "hack_computer.u_core.u_keys.u_ps2_rx.u_clock",
+     "source": "src/common/rtl/n2a_ps2_rx.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 10,
+     "line": 27,
+     "module": "n2a_cdc_bit_sync__Rz2",
+     "name": "u_data",
+     "nets": [
+      "clk_i",
+      "data_sync",
+      "ps2_data_i",
+      "reset_i"
+     ],
+     "parent": 8,
+     "path": "hack_computer.u_core.u_keys.u_ps2_rx.u_data",
+     "source": "src/common/rtl/n2a_ps2_rx.sv"
+    },
+    {
+     "children": [
+      12
+     ],
+     "depth": 2,
+     "gen_scope": "",
+     "id": 11,
+     "line": 283,
+     "module": "hack_uart_mmio",
+     "name": "u_uart",
+     "nets": [
+      "clk_i",
+      "dbg_tx_byte",
+      "dbg_tx_ready",
+      "dbg_tx_valid",
+      "rst_i",
+      "uart_busy",
+      "uart_tx_o",
+      "uart_write",
+      "uart_write_byte"
+     ],
+     "parent": 1,
+     "path": "hack_computer.u_core.u_uart",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 12,
+     "line": 62,
+     "module": "n2a_uart_tx",
+     "name": "u_uart_tx",
+     "nets": [
+      "clk_i",
+      "rst_i",
+      "tx_o",
+      "uart_busy",
+      "uart_byte",
+      "uart_byte_ready",
+      "uart_byte_valid"
+     ],
+     "parent": 11,
+     "path": "hack_computer.u_core.u_uart.u_uart_tx",
+     "source": "src/nand2tetris/rtl/system/hack_uart_mmio.sv"
+    },
+    {
+     "children": [
+      14
+     ],
+     "depth": 2,
+     "gen_scope": "",
+     "id": 13,
+     "line": 295,
+     "module": "hack_vga",
+     "name": "u_vga",
+     "nets": [
+      "clk_i",
+      "frame",
+      "rst_i",
+      "vga_b_o",
+      "vga_blank_o",
+      "vga_g_o",
+      "vga_hs_o",
+      "vga_r_o",
+      "vga_screen_address",
+      "vga_screen_data",
+      "vga_vs_o"
+     ],
+     "parent": 1,
+     "path": "hack_computer.u_core.u_vga",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 14,
+     "line": 64,
+     "module": "n2a_vga_timing",
+     "name": "u_timing",
+     "nets": [
+      "clk_i",
+      "frame_end",
+      "hsync",
+      "pixel_x",
+      "pixel_y",
+      "rst_i",
+      "visible",
+      "vsync"
+     ],
+     "parent": 13,
+     "path": "hack_computer.u_core.u_vga.u_timing",
+     "source": "src/nand2tetris/rtl/system/hack_vga.sv"
     },
     {
      "children": [],
      "depth": 1,
      "gen_scope": "",
-     "id": 6,
-     "line": 187,
+     "id": 15,
+     "line": 103,
      "module": "n2a_rom__D10_DB8000_Af_Iz1",
      "name": "u_rom",
      "nets": [
       "clk_i",
-      "instruction",
-      "pc"
+      "rom_address",
+      "rom_data"
      ],
      "parent": 0,
      "path": "hack_computer.u_rom",
@@ -700,8 +1045,8 @@
      "children": [],
      "depth": 1,
      "gen_scope": "",
-     "id": 7,
-     "line": 215,
+     "id": 16,
+     "line": 113,
      "module": "n2a_sync_ram__D10_DB4000_Ae",
      "name": "u_ram",
      "nets": [
@@ -719,392 +1064,240 @@
      "children": [],
      "depth": 1,
      "gen_scope": "",
-     "id": 8,
-     "line": 227,
+     "id": 17,
+     "line": 126,
      "module": "n2a_tdp_ram__D10_DB2000_Ad",
      "name": "u_screen",
      "nets": [
       "clk_i",
       "data_write_data",
+      "scan_address",
+      "scan_data",
       "screen_address",
       "screen_read_data",
-      "screen_write_enable",
-      "vga_screen_address",
-      "vga_screen_data"
+      "screen_write_enable"
      ],
      "parent": 0,
      "path": "hack_computer.u_screen",
      "source": "src/nand2tetris/rtl/system/hack_computer.sv"
-    },
-    {
-     "children": [
-      10
-     ],
-     "depth": 1,
-     "gen_scope": "",
-     "id": 9,
-     "line": 271,
-     "module": "hack_ps2_keys",
-     "name": "u_keys",
-     "nets": [
-      "clk_i",
-      "key_code",
-      "ps2_clk_i",
-      "ps2_data_i",
-      "rst_i",
-      "scan_inject_byte_i",
-      "scan_inject_ready_o",
-      "scan_inject_valid_i"
-     ],
-     "parent": 0,
-     "path": "hack_computer.u_keys",
-     "source": "src/nand2tetris/rtl/system/hack_computer.sv"
-    },
-    {
-     "children": [
-      11,
-      12
-     ],
-     "depth": 2,
-     "gen_scope": "",
-     "id": 10,
-     "line": 57,
-     "module": "n2a_ps2_rx",
-     "name": "u_ps2_rx",
-     "nets": [
-      "clk_i",
-      "frame_error",
-      "parity_error",
-      "ps2_clk_i",
-      "ps2_data_i",
-      "rst_i",
-      "rx_byte",
-      "rx_valid"
-     ],
-     "parent": 9,
-     "path": "hack_computer.u_keys.u_ps2_rx",
-     "source": "src/nand2tetris/rtl/system/hack_ps2_keys.sv"
-    },
-    {
-     "children": [],
-     "depth": 3,
-     "gen_scope": "",
-     "id": 11,
-     "line": 25,
-     "module": "n2a_cdc_bit_sync__Rz2",
-     "name": "u_clock",
-     "nets": [
-      "clk_i",
-      "clock_sync",
-      "ps2_clk_i",
-      "reset_i"
-     ],
-     "parent": 10,
-     "path": "hack_computer.u_keys.u_ps2_rx.u_clock",
-     "source": "src/common/rtl/n2a_ps2_rx.sv"
-    },
-    {
-     "children": [],
-     "depth": 3,
-     "gen_scope": "",
-     "id": 12,
-     "line": 27,
-     "module": "n2a_cdc_bit_sync__Rz2",
-     "name": "u_data",
-     "nets": [
-      "clk_i",
-      "data_sync",
-      "ps2_data_i",
-      "reset_i"
-     ],
-     "parent": 10,
-     "path": "hack_computer.u_keys.u_ps2_rx.u_data",
-     "source": "src/common/rtl/n2a_ps2_rx.sv"
-    },
-    {
-     "children": [
-      14
-     ],
-     "depth": 1,
-     "gen_scope": "",
-     "id": 13,
-     "line": 284,
-     "module": "hack_uart_mmio",
-     "name": "u_uart",
-     "nets": [
-      "clk_i",
-      "dbg_tx_byte",
-      "dbg_tx_ready",
-      "dbg_tx_valid",
-      "rst_i",
-      "uart_busy",
-      "uart_tx_o",
-      "uart_write",
-      "uart_write_byte"
-     ],
-     "parent": 0,
-     "path": "hack_computer.u_uart",
-     "source": "src/nand2tetris/rtl/system/hack_computer.sv"
-    },
-    {
-     "children": [],
-     "depth": 2,
-     "gen_scope": "",
-     "id": 14,
-     "line": 62,
-     "module": "n2a_uart_tx",
-     "name": "u_uart_tx",
-     "nets": [
-      "clk_i",
-      "rst_i",
-      "tx_o",
-      "uart_busy",
-      "uart_byte",
-      "uart_byte_ready",
-      "uart_byte_valid"
-     ],
-     "parent": 13,
-     "path": "hack_computer.u_uart.u_uart_tx",
-     "source": "src/nand2tetris/rtl/system/hack_uart_mmio.sv"
-    },
-    {
-     "children": [
-      16
-     ],
-     "depth": 1,
-     "gen_scope": "",
-     "id": 15,
-     "line": 296,
-     "module": "hack_vga",
-     "name": "u_vga",
-     "nets": [
-      "clk_i",
-      "frame",
-      "rst_i",
-      "vga_b_o",
-      "vga_blank_o",
-      "vga_g_o",
-      "vga_hs_o",
-      "vga_r_o",
-      "vga_screen_address",
-      "vga_screen_data",
-      "vga_vs_o"
-     ],
-     "parent": 0,
-     "path": "hack_computer.u_vga",
-     "source": "src/nand2tetris/rtl/system/hack_computer.sv"
-    },
-    {
-     "children": [],
-     "depth": 2,
-     "gen_scope": "",
-     "id": 16,
-     "line": 64,
-     "module": "n2a_vga_timing",
-     "name": "u_timing",
-     "nets": [
-      "clk_i",
-      "frame_end",
-      "hsync",
-      "pixel_x",
-      "pixel_y",
-      "rst_i",
-      "visible",
-      "vsync"
-     ],
-     "parent": 15,
-     "path": "hack_computer.u_vga.u_timing",
-     "source": "src/nand2tetris/rtl/system/hack_vga.sv"
     }
    ],
    "kind": "simulation",
    "layout": {
-    "height": 567.49,
+    "height": 704.21,
     "nodes": {
      "0": {
-      "h": 83.57,
-      "w": 167.15,
-      "x": 565.05,
+      "h": 64.62,
+      "w": 129.24,
+      "x": 584.01,
       "y": 40.0
      },
      "1": {
-      "h": 73.72,
-      "w": 147.43,
-      "x": 199.17,
-      "y": 195.57
+      "h": 83.67,
+      "w": 167.35,
+      "x": 497.76,
+      "y": 176.62
      },
      "10": {
-      "h": 54.44,
-      "w": 108.89,
-      "x": 1101.94,
-      "y": 342.55
+      "h": 43.43,
+      "w": 86.87,
+      "x": 762.39,
+      "y": 620.78
      },
      "11": {
-      "h": 43.43,
-      "w": 86.87,
-      "x": 1055.52,
-      "y": 484.06
-     },
-     "12": {
-      "h": 43.43,
-      "w": 86.87,
-      "x": 1170.39,
-      "y": 484.06
-     },
-     "13": {
       "h": 51.81,
       "w": 103.63,
-      "x": 53.77,
-      "y": 195.57
+      "x": 175.19,
+      "y": 332.29
      },
-     "14": {
+     "12": {
       "h": 65.59,
       "w": 131.17,
-      "x": 40.0,
-      "y": 342.55
+      "x": 161.42,
+      "y": 479.27
      },
-     "15": {
+     "13": {
       "h": 60.68,
       "w": 121.37,
-      "x": 904.73,
-      "y": 195.57
+      "x": 878.67,
+      "y": 332.29
      },
-     "16": {
+     "14": {
       "h": 62.1,
       "w": 124.2,
-      "x": 903.32,
-      "y": 342.55
+      "x": 877.26,
+      "y": 479.27
      },
-     "2": {
-      "h": 69.51,
-      "w": 139.02,
-      "x": 203.38,
-      "y": 342.55
-     },
-     "3": {
-      "h": 43.43,
-      "w": 86.87,
-      "x": 229.45,
-      "y": 484.06
-     },
-     "4": {
-      "h": 61.75,
-      "w": 123.5,
-      "x": 374.6,
-      "y": 195.57
-     },
-     "5": {
-      "h": 45.92,
-      "w": 91.84,
-      "x": 390.43,
-      "y": 342.55
-     },
-     "6": {
+     "15": {
       "h": 49.95,
       "w": 99.9,
-      "x": 526.1,
-      "y": 195.57
+      "x": 1157.36,
+      "y": 176.62
      },
-     "7": {
+     "16": {
       "h": 46.71,
       "w": 93.42,
-      "x": 654.0,
-      "y": 195.57
+      "x": 40.0,
+      "y": 176.62
      },
-     "8": {
+     "17": {
       "h": 49.95,
       "w": 99.9,
-      "x": 775.42,
-      "y": 195.57
+      "x": 1029.46,
+      "y": 176.62
      },
-     "9": {
+     "2": {
+      "h": 73.72,
+      "w": 147.43,
+      "x": 320.59,
+      "y": 332.29
+     },
+     "3": {
+      "h": 69.51,
+      "w": 139.02,
+      "x": 324.8,
+      "y": 479.27
+     },
+     "4": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 350.87,
+      "y": 620.78
+     },
+     "5": {
+      "h": 61.75,
+      "w": 123.5,
+      "x": 496.02,
+      "y": 332.29
+     },
+     "6": {
+      "h": 45.92,
+      "w": 91.84,
+      "x": 511.85,
+      "y": 479.27
+     },
+     "7": {
       "h": 74.98,
       "w": 149.96,
-      "x": 1081.41,
-      "y": 195.57
+      "x": 673.41,
+      "y": 332.29
+     },
+     "8": {
+      "h": 54.44,
+      "w": 108.89,
+      "x": 693.94,
+      "y": 479.27
+     },
+     "9": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 647.52,
+      "y": 620.78
      }
     },
     "order": {
      "0": [
-      13,
+      16,
       1,
-      4,
-      6,
-      7,
-      8,
-      15,
-      9
+      17,
+      15
      ],
      "1": [
-      2
-     ],
-     "10": [
       11,
+      2,
+      5,
+      7,
+      13
+     ],
+     "11": [
       12
      ],
      "13": [
       14
      ],
-     "15": [
-      16
-     ],
      "2": [
       3
      ],
-     "4": [
-      5
+     "3": [
+      4
      ],
-     "9": [
+     "5": [
+      6
+     ],
+     "7": [
+      8
+     ],
+     "8": [
+      9,
       10
      ]
     },
     "rows": {
      "0": {
-      "height": 83.57,
+      "height": 64.62,
       "top": 40.0
      },
      "1": {
-      "height": 74.98,
-      "top": 195.57
+      "height": 83.67,
+      "top": 176.62
      },
      "2": {
-      "height": 69.51,
-      "top": 342.55
+      "height": 74.98,
+      "top": 332.29
      },
      "3": {
+      "height": 69.51,
+      "top": 479.27
+     },
+     "4": {
       "height": 43.43,
-      "top": 484.06
+      "top": 620.78
      }
     },
     "sibling_links": [
      [
       1,
-      4,
-      1
+      15,
+      3
      ],
      [
       1,
-      13,
+      16,
+      5
+     ],
+     [
+      1,
+      17,
+      7
+     ],
+     [
+      2,
+      5,
       1
      ],
      [
-      4,
-      6,
-      2
-     ],
-     [
-      7,
-      8,
-      1
-     ],
-     [
-      8,
-      15,
-      2
-     ],
-     [
+      2,
       11,
-      12,
+      1
+     ],
+     [
+      9,
+      10,
+      2
+     ],
+     [
+      15,
+      16,
+      1
+     ],
+     [
+      15,
+      17,
+      1
+     ],
+     [
+      16,
+      17,
       2
      ]
     ],
@@ -1126,15 +1319,28 @@
     },
     "hack_computer": {
      "category": "product",
-     "end_line": 313,
+     "end_line": 137,
      "instance_count": 1,
-     "line": 36,
-     "loc": 278,
+     "line": 11,
+     "loc": 127,
      "opaque": false,
      "orig_name": "hack_computer",
      "source": "src/nand2tetris/rtl/system/hack_computer.sv",
      "specialization": "",
-     "tldr": "Complete Hack computer: two-clock instruction phase, 15-bit data-space decode (RAM, SCREEN, KBD, UART_TX, FRAME), shared read path, debug stall/data port shared by the UART bridge and an external port, and the CPU, ROM, RAM, screen RAM, VGA, PS/2, UART and bridge instances.",
+     "tldr": "Complete Hack computer for the FPGA and simulation: hack_computer_core plus the common ROM (32Kx16 image), read-first RAM (16Kx16) and true-dual-port screen RAM (8Kx16) instances.",
+     "tldr_source": "curated"
+    },
+    "hack_computer_core": {
+     "category": "product",
+     "end_line": 326,
+     "instance_count": 1,
+     "line": 48,
+     "loc": 279,
+     "opaque": false,
+     "orig_name": "hack_computer_core",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv",
+     "specialization": "",
+     "tldr": "Hack computer logic without memories: two-clock instruction phase, 15-bit data-space decode (RAM, SCREEN, KBD, UART_TX, FRAME), shared read path, debug stall/data port shared by the UART bridge and an external port, memory ports, and the CPU, VGA, PS/2, UART and bridge instances.",
      "tldr_source": "curated"
     },
     "hack_cpu": {
@@ -1429,10 +1635,16 @@
      "sha256": "5ac98480000ef13f492e5f93efb6a8d485412157f6f3c8bf288dc4c147f60a40"
     },
     {
-     "lines": 314,
+     "lines": 327,
+     "path": "src/nand2tetris/rtl/system/hack_computer_core.sv",
+     "role": "design",
+     "sha256": "235024db355246fe63b57c8d88e461346dd9fc287d974b2df1f785b71c84fdfa"
+    },
+    {
+     "lines": 137,
      "path": "src/nand2tetris/rtl/system/hack_computer.sv",
      "role": "design",
-     "sha256": "c823d4295c157dea5454e7167d32db707e6ad3324dd067230a441ce3a6aab99c"
+     "sha256": "c9d7a63bb26c79e6b11ce9c6d62053cc68d9fcf2d55e02313b5ba3b0acacacbf"
     },
     {
      "lines": 62,
@@ -1454,16 +1666,31 @@
     }
    ],
    "stats": {
-    "instances": 17,
-    "max_depth": 3,
-    "modules": 15,
+    "instances": 18,
+    "max_depth": 4,
+    "modules": 16,
     "modules_without_curated_summary": [],
     "packages": 2,
-    "unreached_modules": 0
+    "unreached_modules": 2
    },
    "summary": "Complete Hack computer (CPU, ROM, RAM, screen RAM, VGA, PS/2, UART_TX, FRAME, debug hook) under the hack_system_smoke fixture.",
    "top": "hack_computer",
-   "unreached_modules": [],
+   "unreached_modules": [
+    {
+     "end_line": 138,
+     "line": 23,
+     "loc": 116,
+     "name": "hack_chip",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "end_line": 134,
+     "line": 20,
+     "loc": 115,
+     "name": "hack_chip_computer",
+     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+    }
+   ],
    "verilator": {
     "command": [
      "verilator",
@@ -1495,8 +1722,3065 @@
      "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
      "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
      "src/nand2tetris/rtl/system/hack_vga.sv",
+     "src/nand2tetris/rtl/system/hack_computer_core.sv",
      "src/nand2tetris/rtl/system/hack_computer.sv",
      "src/nand2tetris/dv/system/hack_system_fixture.sv"
+    ],
+    "diagnostics": [],
+    "policy": "-Wno-fatal keeps the front end running for metadata extraction only. Every %Warning line is retained verbatim below and any other diagnostic is flagged; this record is not lint, timing or physical approval, which the shared builder owns.",
+    "version": "Verilator 5.052 2026-09-05 rev v5.052",
+    "warning_lines": [],
+    "warnings": 0
+   }
+  },
+  {
+   "closure": {
+    "complete": true,
+    "origin": "verilator-file-map",
+    "unresolved_includes": []
+   },
+   "defines": [],
+   "identity": {
+    "blocked": "",
+    "defines": [],
+    "kind": "simulation",
+    "name": "hack-chip",
+    "opaque_modules": [],
+    "source_origin": "src/nand2tetris/cfg/targets.json#targets.hack_chip_smoke",
+    "sources": [
+     "src/common/dv/pads/sg13g2_IOPadIn.sv",
+     "src/common/dv/pads/sg13g2_IOPadOut4mA.sv",
+     "src/common/dv/pads/sg13g2_IOPadVdd.sv",
+     "src/common/dv/pads/sg13g2_IOPadVss.sv",
+     "src/common/dv/pads/sg13g2_IOPadIOVdd.sv",
+     "src/common/dv/pads/sg13g2_IOPadIOVss.sv",
+     "src/common/dv/memory/RM_IHPSG13_1P_4096x16_c3_bm_bist.sv",
+     "src/common/dv/memory/RM_IHPSG13_2P_1024x16_c2_bm_bist.sv",
+     "src/common/rtl/n2a_sync_ram_wt_ihp.sv",
+     "src/common/rtl/n2a_sdp_ram_ihp.sv",
+     "src/common/rtl/n2a_reset_sync.sv",
+     "src/common/rtl/n2a_vga_timing.sv",
+     "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
+     "src/common/rtl/n2a_ps2_rx.sv",
+     "src/common/rtl/n2a_uart_tx.sv",
+     "src/common/rtl/n2a_uart_rx.sv",
+     "src/nand2tetris/rtl/core/hack_alu.sv",
+     "src/nand2tetris/rtl/core/hack_cpu.sv",
+     "src/nand2tetris/rtl/system/hack_system_pkg.sv",
+     "src/nand2tetris/rtl/system/hack_uart_mmio.sv",
+     "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
+     "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
+     "src/nand2tetris/rtl/system/hack_vga.sv",
+     "src/nand2tetris/rtl/system/hack_computer_core.sv",
+     "src/nand2tetris/rtl/system/hack_chip_computer.sv",
+     "src/nand2tetris/rtl/system/hack_chip.sv",
+     "src/nand2tetris/dv/system/hack_chip_fixture.sv"
+    ],
+    "summary": "IHP ASIC chip top (pad ring, reset synchronizer, Hack computer core with the IHP SRAM backends and external program port) under the hack_chip_smoke target with DV macro and pad models.",
+    "top": "hack_chip"
+   },
+   "identity_sha256": "5b872de24dca9c045a369646b11f55af7a7f42c6b23077b0ac122bfda0b73e74",
+   "instances": [
+    {
+     "children": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50
+     ],
+     "depth": 0,
+     "gen_scope": "",
+     "id": 0,
+     "line": 23,
+     "module": "hack_chip",
+     "name": "hack_chip",
+     "nets": [],
+     "parent": null,
+     "path": "hack_chip",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 1,
+     "line": 57,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_clk",
+     "nets": [
+      "clk",
+      "clk_pad"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_clk",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 2,
+     "line": 58,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_rst",
+     "nets": [
+      "rst_async",
+      "rst_pad"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_rst",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 3,
+     "line": 59,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_ps2_clk",
+     "nets": [
+      "ps2_clk",
+      "ps2_clk_pad"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_ps2_clk",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 4,
+     "line": 60,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_ps2_data",
+     "nets": [
+      "ps2_data",
+      "ps2_data_pad"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_ps2_data",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 5,
+     "line": 61,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_uart_rx",
+     "nets": [
+      "uart_rx",
+      "uart_rx_pad"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_uart_rx",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 6,
+     "line": 62,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_uart_tx",
+     "nets": [
+      "uart_tx",
+      "uart_tx_pad"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_uart_tx",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 7,
+     "line": 63,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_vga_hs",
+     "nets": [
+      "vga_hs",
+      "vga_hs_pad"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_vga_hs",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 8,
+     "line": 64,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_vga_vs",
+     "nets": [
+      "vga_vs",
+      "vga_vs_pad"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_vga_vs",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 9,
+     "line": 65,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_vga_video",
+     "nets": [
+      "vga_video",
+      "vga_video_pad"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_vga_video",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 10,
+     "line": 66,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_0",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_0",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 11,
+     "line": 67,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_1",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_1",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 12,
+     "line": 68,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_2",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_2",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 13,
+     "line": 69,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_3",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_3",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 14,
+     "line": 70,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_4",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_4",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 15,
+     "line": 71,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_5",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_5",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 16,
+     "line": 72,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_6",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_6",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 17,
+     "line": 73,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_7",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_7",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 18,
+     "line": 74,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_8",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_8",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 19,
+     "line": 75,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_9",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_9",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 20,
+     "line": 76,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_10",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_10",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 21,
+     "line": 77,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_11",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_11",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 22,
+     "line": 78,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_12",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_12",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 23,
+     "line": 79,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_13",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_13",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 24,
+     "line": 80,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_prog_addr_14",
+     "nets": [
+      "prog_addr_pad",
+      "program_address"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_addr_14",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 25,
+     "line": 81,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_0",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_0",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 26,
+     "line": 82,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_1",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_1",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 27,
+     "line": 83,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_2",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_2",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 28,
+     "line": 84,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_3",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_3",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 29,
+     "line": 85,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_4",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_4",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 30,
+     "line": 86,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_5",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_5",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 31,
+     "line": 87,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_6",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_6",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 32,
+     "line": 88,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_7",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_7",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 33,
+     "line": 89,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_8",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_8",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 34,
+     "line": 90,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_9",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_9",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 35,
+     "line": 91,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_10",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_10",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 36,
+     "line": 92,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_11",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_11",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 37,
+     "line": 93,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_12",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_12",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 38,
+     "line": 94,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_13",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_13",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 39,
+     "line": 95,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_14",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_14",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 40,
+     "line": 96,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_prog_data_15",
+     "nets": [
+      "prog_data_pad",
+      "program_data"
+     ],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_prog_data_15",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 41,
+     "line": 99,
+     "module": "sg13g2_IOPadVdd",
+     "name": "sg13g2_IOPad_vdd_0",
+     "nets": [],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_vdd_0",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 42,
+     "line": 100,
+     "module": "sg13g2_IOPadVss",
+     "name": "sg13g2_IOPad_vss_0",
+     "nets": [],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_vss_0",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 43,
+     "line": 101,
+     "module": "sg13g2_IOPadIOVdd",
+     "name": "sg13g2_IOPad_iovdd_0",
+     "nets": [],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_iovdd_0",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 44,
+     "line": 102,
+     "module": "sg13g2_IOPadIOVss",
+     "name": "sg13g2_IOPad_iovss_0",
+     "nets": [],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_iovss_0",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 45,
+     "line": 103,
+     "module": "sg13g2_IOPadVdd",
+     "name": "sg13g2_IOPad_vdd_1",
+     "nets": [],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_vdd_1",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 46,
+     "line": 104,
+     "module": "sg13g2_IOPadVss",
+     "name": "sg13g2_IOPad_vss_1",
+     "nets": [],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_vss_1",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 47,
+     "line": 105,
+     "module": "sg13g2_IOPadIOVdd",
+     "name": "sg13g2_IOPad_iovdd_1",
+     "nets": [],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_iovdd_1",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 48,
+     "line": 106,
+     "module": "sg13g2_IOPadIOVss",
+     "name": "sg13g2_IOPad_iovss_1",
+     "nets": [],
+     "parent": 0,
+     "path": "hack_chip.sg13g2_IOPad_iovss_1",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 49,
+     "line": 108,
+     "module": "n2a_reset_sync",
+     "name": "u_reset_sync",
+     "nets": [
+      "clk",
+      "rst",
+      "rst_async"
+     ],
+     "parent": 0,
+     "path": "hack_chip.u_reset_sync",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [
+      51,
+      65,
+      70,
+      73
+     ],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 50,
+     "line": 117,
+     "module": "hack_chip_computer",
+     "name": "u_computer",
+     "nets": [
+      "clk",
+      "program_address",
+      "program_data",
+      "ps2_clk",
+      "ps2_data",
+      "rst",
+      "uart_rx",
+      "uart_tx",
+      "vga_b",
+      "vga_blank",
+      "vga_g",
+      "vga_hs",
+      "vga_r",
+      "vga_vs"
+     ],
+     "parent": 0,
+     "path": "hack_chip.u_computer",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv"
+    },
+    {
+     "children": [
+      52,
+      55,
+      57,
+      61,
+      63
+     ],
+     "depth": 2,
+     "gen_scope": "",
+     "id": 51,
+     "line": 58,
+     "module": "hack_computer_core",
+     "name": "u_core",
+     "nets": [
+      "clk_i",
+      "data_write_data",
+      "program_address_o",
+      "program_data_q",
+      "ps2_clk_i",
+      "ps2_data_i",
+      "ram_address",
+      "ram_read_data",
+      "ram_write_enable",
+      "rst_i",
+      "scan_address",
+      "scan_data",
+      "screen_address",
+      "screen_read_data",
+      "screen_write_enable",
+      "uart_rx_i",
+      "uart_tx_o",
+      "vga_b_o",
+      "vga_blank_o",
+      "vga_g_o",
+      "vga_hs_o",
+      "vga_r_o",
+      "vga_vs_o"
+     ],
+     "parent": 50,
+     "path": "hack_chip.u_computer.u_core",
+     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+    },
+    {
+     "children": [
+      53
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 52,
+     "line": 173,
+     "module": "hack_uart_bridge",
+     "name": "u_bridge",
+     "nets": [
+      "bridge_address",
+      "bridge_stall",
+      "bridge_tx_byte",
+      "bridge_tx_valid",
+      "bridge_write",
+      "bridge_write_data",
+      "clk_i",
+      "dbg_stalled_o",
+      "dbg_tx_ready",
+      "read_data",
+      "rst_i",
+      "uart_rx_i"
+     ],
+     "parent": 51,
+     "path": "hack_chip.u_computer.u_core.u_bridge",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
+    },
+    {
+     "children": [
+      54
+     ],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 53,
+     "line": 82,
+     "module": "n2a_uart_rx",
+     "name": "u_uart_rx",
+     "nets": [
+      "clk_i",
+      "rst_i",
+      "rx_byte",
+      "rx_valid",
+      "uart_rx_i"
+     ],
+     "parent": 52,
+     "path": "hack_chip.u_computer.u_core.u_bridge.u_uart_rx",
+     "source": "src/nand2tetris/rtl/system/hack_uart_bridge.sv"
+    },
+    {
+     "children": [],
+     "depth": 5,
+     "gen_scope": "",
+     "id": 54,
+     "line": 68,
+     "module": "n2a_cdc_bit_sync__Rz1",
+     "name": "rx_synchronizer",
+     "nets": [
+      "clk_i",
+      "reset_i",
+      "rx_i",
+      "rx_sync"
+     ],
+     "parent": 53,
+     "path": "hack_chip.u_computer.u_core.u_bridge.u_uart_rx.rx_synchronizer",
+     "source": "src/common/rtl/n2a_uart_rx.sv"
+    },
+    {
+     "children": [
+      56
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 55,
+     "line": 191,
+     "module": "hack_cpu",
+     "name": "u_cpu",
+     "nets": [
+      "clk_i",
+      "cpu_address",
+      "cpu_step",
+      "cpu_write_data",
+      "cpu_write_enable",
+      "instruction",
+      "pc",
+      "read_data",
+      "rst_i"
+     ],
+     "parent": 51,
+     "path": "hack_chip.u_computer.u_core.u_cpu",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 56,
+     "line": 32,
+     "module": "hack_alu",
+     "name": "u_alu",
+     "nets": [
+      "alu_negative",
+      "alu_result",
+      "alu_y",
+      "alu_zero",
+      "d_q",
+      "instruction_i"
+     ],
+     "parent": 55,
+     "path": "hack_chip.u_computer.u_core.u_cpu.u_alu",
+     "source": "src/nand2tetris/rtl/core/hack_cpu.sv"
+    },
+    {
+     "children": [
+      58
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 57,
+     "line": 270,
+     "module": "hack_ps2_keys",
+     "name": "u_keys",
+     "nets": [
+      "clk_i",
+      "key_code",
+      "ps2_clk_i",
+      "ps2_data_i",
+      "rst_i",
+      "scan_inject_byte_i",
+      "scan_inject_ready_o",
+      "scan_inject_valid_i"
+     ],
+     "parent": 51,
+     "path": "hack_chip.u_computer.u_core.u_keys",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
+    },
+    {
+     "children": [
+      59,
+      60
+     ],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 58,
+     "line": 57,
+     "module": "n2a_ps2_rx",
+     "name": "u_ps2_rx",
+     "nets": [
+      "clk_i",
+      "frame_error",
+      "parity_error",
+      "ps2_clk_i",
+      "ps2_data_i",
+      "rst_i",
+      "rx_byte",
+      "rx_valid"
+     ],
+     "parent": 57,
+     "path": "hack_chip.u_computer.u_core.u_keys.u_ps2_rx",
+     "source": "src/nand2tetris/rtl/system/hack_ps2_keys.sv"
+    },
+    {
+     "children": [],
+     "depth": 5,
+     "gen_scope": "",
+     "id": 59,
+     "line": 25,
+     "module": "n2a_cdc_bit_sync__Rz1",
+     "name": "u_clock",
+     "nets": [
+      "clk_i",
+      "clock_sync",
+      "ps2_clk_i",
+      "reset_i"
+     ],
+     "parent": 58,
+     "path": "hack_chip.u_computer.u_core.u_keys.u_ps2_rx.u_clock",
+     "source": "src/common/rtl/n2a_ps2_rx.sv"
+    },
+    {
+     "children": [],
+     "depth": 5,
+     "gen_scope": "",
+     "id": 60,
+     "line": 27,
+     "module": "n2a_cdc_bit_sync__Rz1",
+     "name": "u_data",
+     "nets": [
+      "clk_i",
+      "data_sync",
+      "ps2_data_i",
+      "reset_i"
+     ],
+     "parent": 58,
+     "path": "hack_chip.u_computer.u_core.u_keys.u_ps2_rx.u_data",
+     "source": "src/common/rtl/n2a_ps2_rx.sv"
+    },
+    {
+     "children": [
+      62
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 61,
+     "line": 283,
+     "module": "hack_uart_mmio",
+     "name": "u_uart",
+     "nets": [
+      "clk_i",
+      "dbg_tx_byte",
+      "dbg_tx_ready",
+      "dbg_tx_valid",
+      "rst_i",
+      "uart_busy",
+      "uart_tx_o",
+      "uart_write",
+      "uart_write_byte"
+     ],
+     "parent": 51,
+     "path": "hack_chip.u_computer.u_core.u_uart",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 62,
+     "line": 62,
+     "module": "n2a_uart_tx",
+     "name": "u_uart_tx",
+     "nets": [
+      "clk_i",
+      "rst_i",
+      "tx_o",
+      "uart_busy",
+      "uart_byte",
+      "uart_byte_ready",
+      "uart_byte_valid"
+     ],
+     "parent": 61,
+     "path": "hack_chip.u_computer.u_core.u_uart.u_uart_tx",
+     "source": "src/nand2tetris/rtl/system/hack_uart_mmio.sv"
+    },
+    {
+     "children": [
+      64
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 63,
+     "line": 295,
+     "module": "hack_vga",
+     "name": "u_vga",
+     "nets": [
+      "clk_i",
+      "frame",
+      "rst_i",
+      "vga_b_o",
+      "vga_blank_o",
+      "vga_g_o",
+      "vga_hs_o",
+      "vga_r_o",
+      "vga_screen_address",
+      "vga_screen_data",
+      "vga_vs_o"
+     ],
+     "parent": 51,
+     "path": "hack_chip.u_computer.u_core.u_vga",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 64,
+     "line": 64,
+     "module": "n2a_vga_timing",
+     "name": "u_timing",
+     "nets": [
+      "clk_i",
+      "frame_end",
+      "hsync",
+      "pixel_x",
+      "pixel_y",
+      "rst_i",
+      "visible",
+      "vsync"
+     ],
+     "parent": 63,
+     "path": "hack_chip.u_computer.u_core.u_vga.u_timing",
+     "source": "src/nand2tetris/rtl/system/hack_vga.sv"
+    },
+    {
+     "children": [
+      66,
+      67,
+      68,
+      69
+     ],
+     "depth": 2,
+     "gen_scope": "",
+     "id": 65,
+     "line": 102,
+     "module": "n2a_sync_ram_wt__D10_DB4000_Ae",
+     "name": "u_ram",
+     "nets": [
+      "clk_i",
+      "data_write_data",
+      "ram_address",
+      "ram_read_data",
+      "ram_write_enable"
+     ],
+     "parent": 50,
+     "path": "hack_chip.u_computer.u_ram",
+     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "g_bank[0]",
+     "id": 66,
+     "line": 78,
+     "module": "RM_IHPSG13_1P_4096x16_c3_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "bank_select",
+      "clk_i",
+      "macro_address",
+      "macro_write_data",
+      "write_enable_i"
+     ],
+     "parent": 65,
+     "path": "hack_chip.u_computer.u_ram.g_bank[0].u_sram",
+     "source": "src/common/rtl/n2a_sync_ram_wt_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "g_bank[1]",
+     "id": 67,
+     "line": 78,
+     "module": "RM_IHPSG13_1P_4096x16_c3_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "bank_select",
+      "clk_i",
+      "macro_address",
+      "macro_write_data",
+      "write_enable_i"
+     ],
+     "parent": 65,
+     "path": "hack_chip.u_computer.u_ram.g_bank[1].u_sram",
+     "source": "src/common/rtl/n2a_sync_ram_wt_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "g_bank[2]",
+     "id": 68,
+     "line": 78,
+     "module": "RM_IHPSG13_1P_4096x16_c3_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "bank_select",
+      "clk_i",
+      "macro_address",
+      "macro_write_data",
+      "write_enable_i"
+     ],
+     "parent": 65,
+     "path": "hack_chip.u_computer.u_ram.g_bank[2].u_sram",
+     "source": "src/common/rtl/n2a_sync_ram_wt_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "g_bank[3]",
+     "id": 69,
+     "line": 78,
+     "module": "RM_IHPSG13_1P_4096x16_c3_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "bank_select",
+      "clk_i",
+      "macro_address",
+      "macro_write_data",
+      "write_enable_i"
+     ],
+     "parent": 65,
+     "path": "hack_chip.u_computer.u_ram.g_bank[3].u_sram",
+     "source": "src/common/rtl/n2a_sync_ram_wt_ihp.sv"
+    },
+    {
+     "children": [
+      71,
+      72
+     ],
+     "depth": 2,
+     "gen_scope": "",
+     "id": 70,
+     "line": 114,
+     "module": "n2a_sync_ram_wt__D10_DB2000_Ad",
+     "name": "u_screen",
+     "nets": [
+      "clk_i",
+      "data_write_data",
+      "screen_address",
+      "screen_read_data",
+      "screen_write_enable"
+     ],
+     "parent": 50,
+     "path": "hack_chip.u_computer.u_screen",
+     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "g_bank[0]",
+     "id": 71,
+     "line": 78,
+     "module": "RM_IHPSG13_1P_4096x16_c3_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "bank_select",
+      "clk_i",
+      "macro_address",
+      "macro_write_data",
+      "write_enable_i"
+     ],
+     "parent": 70,
+     "path": "hack_chip.u_computer.u_screen.g_bank[0].u_sram",
+     "source": "src/common/rtl/n2a_sync_ram_wt_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "g_bank[1]",
+     "id": 72,
+     "line": 78,
+     "module": "RM_IHPSG13_1P_4096x16_c3_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "bank_select",
+      "clk_i",
+      "macro_address",
+      "macro_write_data",
+      "write_enable_i"
+     ],
+     "parent": 70,
+     "path": "hack_chip.u_computer.u_screen.g_bank[1].u_sram",
+     "source": "src/common/rtl/n2a_sync_ram_wt_ihp.sv"
+    },
+    {
+     "children": [
+      74
+     ],
+     "depth": 2,
+     "gen_scope": "",
+     "id": 73,
+     "line": 126,
+     "module": "n2a_sdp_ram__D10_DB2000_Ad",
+     "name": "u_scan",
+     "nets": [
+      "clk_i",
+      "data_write_data",
+      "scan_address",
+      "scan_data",
+      "screen_address",
+      "screen_write_enable"
+     ],
+     "parent": 50,
+     "path": "hack_chip.u_computer.u_scan",
+     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv"
+    },
+    {
+     "children": [
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 74,
+     "line": 159,
+     "module": "n2a_sdp_ram_enabled__pi1",
+     "name": "u_enabled",
+     "nets": [
+      "clk_i",
+      "read_address_i",
+      "read_data_o",
+      "write_address_i",
+      "write_data_i",
+      "write_enable_i"
+     ],
+     "parent": 73,
+     "path": "hack_chip.u_computer.u_scan.u_enabled",
+     "source": "src/common/rtl/n2a_sdp_ram_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "g_bank[0]",
+     "id": 75,
+     "line": 105,
+     "module": "RM_IHPSG13_2P_1024x16_c2_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "clk_i",
+      "macro_write_data",
+      "read_address",
+      "read_clock",
+      "read_select",
+      "write_address",
+      "write_enable_i",
+      "write_port_read_data",
+      "write_select"
+     ],
+     "parent": 74,
+     "path": "hack_chip.u_computer.u_scan.u_enabled.g_bank[0].u_sram",
+     "source": "src/common/rtl/n2a_sdp_ram_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "g_bank[1]",
+     "id": 76,
+     "line": 105,
+     "module": "RM_IHPSG13_2P_1024x16_c2_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "clk_i",
+      "macro_write_data",
+      "read_address",
+      "read_clock",
+      "read_select",
+      "write_address",
+      "write_enable_i",
+      "write_port_read_data",
+      "write_select"
+     ],
+     "parent": 74,
+     "path": "hack_chip.u_computer.u_scan.u_enabled.g_bank[1].u_sram",
+     "source": "src/common/rtl/n2a_sdp_ram_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "g_bank[2]",
+     "id": 77,
+     "line": 105,
+     "module": "RM_IHPSG13_2P_1024x16_c2_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "clk_i",
+      "macro_write_data",
+      "read_address",
+      "read_clock",
+      "read_select",
+      "write_address",
+      "write_enable_i",
+      "write_port_read_data",
+      "write_select"
+     ],
+     "parent": 74,
+     "path": "hack_chip.u_computer.u_scan.u_enabled.g_bank[2].u_sram",
+     "source": "src/common/rtl/n2a_sdp_ram_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "g_bank[3]",
+     "id": 78,
+     "line": 105,
+     "module": "RM_IHPSG13_2P_1024x16_c2_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "clk_i",
+      "macro_write_data",
+      "read_address",
+      "read_clock",
+      "read_select",
+      "write_address",
+      "write_enable_i",
+      "write_port_read_data",
+      "write_select"
+     ],
+     "parent": 74,
+     "path": "hack_chip.u_computer.u_scan.u_enabled.g_bank[3].u_sram",
+     "source": "src/common/rtl/n2a_sdp_ram_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "g_bank[4]",
+     "id": 79,
+     "line": 105,
+     "module": "RM_IHPSG13_2P_1024x16_c2_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "clk_i",
+      "macro_write_data",
+      "read_address",
+      "read_clock",
+      "read_select",
+      "write_address",
+      "write_enable_i",
+      "write_port_read_data",
+      "write_select"
+     ],
+     "parent": 74,
+     "path": "hack_chip.u_computer.u_scan.u_enabled.g_bank[4].u_sram",
+     "source": "src/common/rtl/n2a_sdp_ram_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "g_bank[5]",
+     "id": 80,
+     "line": 105,
+     "module": "RM_IHPSG13_2P_1024x16_c2_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "clk_i",
+      "macro_write_data",
+      "read_address",
+      "read_clock",
+      "read_select",
+      "write_address",
+      "write_enable_i",
+      "write_port_read_data",
+      "write_select"
+     ],
+     "parent": 74,
+     "path": "hack_chip.u_computer.u_scan.u_enabled.g_bank[5].u_sram",
+     "source": "src/common/rtl/n2a_sdp_ram_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "g_bank[6]",
+     "id": 81,
+     "line": 105,
+     "module": "RM_IHPSG13_2P_1024x16_c2_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "clk_i",
+      "macro_write_data",
+      "read_address",
+      "read_clock",
+      "read_select",
+      "write_address",
+      "write_enable_i",
+      "write_port_read_data",
+      "write_select"
+     ],
+     "parent": 74,
+     "path": "hack_chip.u_computer.u_scan.u_enabled.g_bank[6].u_sram",
+     "source": "src/common/rtl/n2a_sdp_ram_ihp.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "g_bank[7]",
+     "id": 82,
+     "line": 105,
+     "module": "RM_IHPSG13_2P_1024x16_c2_bm_bist",
+     "name": "u_sram",
+     "nets": [
+      "bank_read_data",
+      "clk_i",
+      "macro_write_data",
+      "read_address",
+      "read_clock",
+      "read_select",
+      "write_address",
+      "write_enable_i",
+      "write_port_read_data",
+      "write_select"
+     ],
+     "parent": 74,
+     "path": "hack_chip.u_computer.u_scan.u_enabled.g_bank[7].u_sram",
+     "source": "src/common/rtl/n2a_sdp_ram_ihp.sv"
+    }
+   ],
+   "kind": "simulation",
+   "layout": {
+    "height": 837.0,
+    "nodes": {
+     "0": {
+      "h": 62.79,
+      "w": 125.58,
+      "x": 3850.99,
+      "y": 40.0
+     },
+     "1": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 40.0,
+      "y": 174.79
+     },
+     "10": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 3874.96,
+      "y": 174.79
+     },
+     "11": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 3976.59,
+      "y": 174.79
+     },
+     "12": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 4078.22,
+      "y": 174.79
+     },
+     "13": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 4179.85,
+      "y": 174.79
+     },
+     "14": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 4281.48,
+      "y": 174.79
+     },
+     "15": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 4383.11,
+      "y": 174.79
+     },
+     "16": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 4484.74,
+      "y": 174.79
+     },
+     "17": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 4586.37,
+      "y": 174.79
+     },
+     "18": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 4688.0,
+      "y": 174.79
+     },
+     "19": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 4789.63,
+      "y": 174.79
+     },
+     "2": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 3163.55,
+      "y": 174.79
+     },
+     "20": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 4891.26,
+      "y": 174.79
+     },
+     "21": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 4992.89,
+      "y": 174.79
+     },
+     "22": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 5094.52,
+      "y": 174.79
+     },
+     "23": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 5196.15,
+      "y": 174.79
+     },
+     "24": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 5297.78,
+      "y": 174.79
+     },
+     "25": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 5399.41,
+      "y": 174.79
+     },
+     "26": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 5501.04,
+      "y": 174.79
+     },
+     "27": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 5602.67,
+      "y": 174.79
+     },
+     "28": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 5704.3,
+      "y": 174.79
+     },
+     "29": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 5805.93,
+      "y": 174.79
+     },
+     "3": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 3061.92,
+      "y": 174.79
+     },
+     "30": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 5907.56,
+      "y": 174.79
+     },
+     "31": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6009.19,
+      "y": 174.79
+     },
+     "32": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6110.82,
+      "y": 174.79
+     },
+     "33": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6212.45,
+      "y": 174.79
+     },
+     "34": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6314.08,
+      "y": 174.79
+     },
+     "35": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6415.71,
+      "y": 174.79
+     },
+     "36": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6517.34,
+      "y": 174.79
+     },
+     "37": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6618.97,
+      "y": 174.79
+     },
+     "38": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6720.6,
+      "y": 174.79
+     },
+     "39": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6822.23,
+      "y": 174.79
+     },
+     "4": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 3265.18,
+      "y": 174.79
+     },
+     "40": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6923.86,
+      "y": 174.79
+     },
+     "41": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 7025.49,
+      "y": 174.79
+     },
+     "42": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 7124.25,
+      "y": 174.79
+     },
+     "43": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 7223.01,
+      "y": 174.79
+     },
+     "44": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 7321.77,
+      "y": 174.79
+     },
+     "45": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 7420.53,
+      "y": 174.79
+     },
+     "46": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 7519.29,
+      "y": 174.79
+     },
+     "47": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 7618.05,
+      "y": 174.79
+     },
+     "48": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 7716.81,
+      "y": 174.79
+     },
+     "49": {
+      "h": 42.86,
+      "w": 85.71,
+      "x": 141.63,
+      "y": 174.79
+     },
+     "5": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 3366.81,
+      "y": 174.79
+     },
+     "50": {
+      "h": 62.62,
+      "w": 125.23,
+      "x": 1582.01,
+      "y": 174.79
+     },
+     "51": {
+      "h": 83.67,
+      "w": 167.35,
+      "x": 1083.57,
+      "y": 309.41
+     },
+     "52": {
+      "h": 73.72,
+      "w": 147.43,
+      "x": 906.39,
+      "y": 465.08
+     },
+     "53": {
+      "h": 69.51,
+      "w": 139.02,
+      "x": 910.6,
+      "y": 612.06
+     },
+     "54": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 936.67,
+      "y": 753.57
+     },
+     "55": {
+      "h": 61.75,
+      "w": 123.5,
+      "x": 1081.82,
+      "y": 465.08
+     },
+     "56": {
+      "h": 45.92,
+      "w": 91.84,
+      "x": 1097.65,
+      "y": 612.06
+     },
+     "57": {
+      "h": 74.98,
+      "w": 149.96,
+      "x": 1259.21,
+      "y": 465.08
+     },
+     "58": {
+      "h": 54.44,
+      "w": 108.89,
+      "x": 1279.74,
+      "y": 612.06
+     },
+     "59": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 1233.32,
+      "y": 753.57
+     },
+     "6": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 3468.44,
+      "y": 174.79
+     },
+     "60": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 1348.19,
+      "y": 753.57
+     },
+     "61": {
+      "h": 51.81,
+      "w": 103.63,
+      "x": 760.99,
+      "y": 465.08
+     },
+     "62": {
+      "h": 65.59,
+      "w": 131.17,
+      "x": 747.22,
+      "y": 612.06
+     },
+     "63": {
+      "h": 60.68,
+      "w": 121.37,
+      "x": 1464.47,
+      "y": 465.08
+     },
+     "64": {
+      "h": 62.1,
+      "w": 124.2,
+      "x": 1463.06,
+      "y": 612.06
+     },
+     "65": {
+      "h": 56.1,
+      "w": 112.2,
+      "x": 431.18,
+      "y": 309.41
+     },
+     "66": {
+      "h": 47.48,
+      "w": 94.97,
+      "x": 255.34,
+      "y": 465.08
+     },
+     "67": {
+      "h": 47.48,
+      "w": 94.97,
+      "x": 378.31,
+      "y": 465.08
+     },
+     "68": {
+      "h": 47.48,
+      "w": 94.97,
+      "x": 501.28,
+      "y": 465.08
+     },
+     "69": {
+      "h": 47.48,
+      "w": 94.97,
+      "x": 624.25,
+      "y": 465.08
+     },
+     "7": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 3570.07,
+      "y": 174.79
+     },
+     "70": {
+      "h": 56.1,
+      "w": 112.2,
+      "x": 2868.85,
+      "y": 309.41
+     },
+     "71": {
+      "h": 47.48,
+      "w": 94.97,
+      "x": 2815.98,
+      "y": 465.08
+     },
+     "72": {
+      "h": 47.48,
+      "w": 94.97,
+      "x": 2938.95,
+      "y": 465.08
+     },
+     "73": {
+      "h": 41.67,
+      "w": 83.34,
+      "x": 2159.95,
+      "y": 309.41
+     },
+     "74": {
+      "h": 62.1,
+      "w": 124.2,
+      "x": 2139.52,
+      "y": 465.08
+     },
+     "75": {
+      "h": 61.04,
+      "w": 122.09,
+      "x": 1615.26,
+      "y": 612.06
+     },
+     "76": {
+      "h": 61.04,
+      "w": 122.09,
+      "x": 1765.35,
+      "y": 612.06
+     },
+     "77": {
+      "h": 61.04,
+      "w": 122.09,
+      "x": 1915.44,
+      "y": 612.06
+     },
+     "78": {
+      "h": 61.04,
+      "w": 122.09,
+      "x": 2065.53,
+      "y": 612.06
+     },
+     "79": {
+      "h": 61.04,
+      "w": 122.09,
+      "x": 2215.62,
+      "y": 612.06
+     },
+     "8": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 3671.7,
+      "y": 174.79
+     },
+     "80": {
+      "h": 61.04,
+      "w": 122.09,
+      "x": 2365.71,
+      "y": 612.06
+     },
+     "81": {
+      "h": 61.04,
+      "w": 122.09,
+      "x": 2515.8,
+      "y": 612.06
+     },
+     "82": {
+      "h": 61.04,
+      "w": 122.09,
+      "x": 2665.89,
+      "y": 612.06
+     },
+     "9": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 3773.33,
+      "y": 174.79
+     }
+    },
+    "order": {
+     "0": [
+      1,
+      49,
+      50,
+      3,
+      2,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "50": [
+      65,
+      51,
+      73,
+      70
+     ],
+     "51": [
+      61,
+      52,
+      55,
+      57,
+      63
+     ],
+     "52": [
+      53
+     ],
+     "53": [
+      54
+     ],
+     "55": [
+      56
+     ],
+     "57": [
+      58
+     ],
+     "58": [
+      59,
+      60
+     ],
+     "61": [
+      62
+     ],
+     "63": [
+      64
+     ],
+     "65": [
+      66,
+      67,
+      68,
+      69
+     ],
+     "70": [
+      71,
+      72
+     ],
+     "73": [
+      74
+     ],
+     "74": [
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82
+     ]
+    },
+    "rows": {
+     "0": {
+      "height": 62.79,
+      "top": 40.0
+     },
+     "1": {
+      "height": 62.62,
+      "top": 174.79
+     },
+     "2": {
+      "height": 83.67,
+      "top": 309.41
+     },
+     "3": {
+      "height": 74.98,
+      "top": 465.08
+     },
+     "4": {
+      "height": 69.51,
+      "top": 612.06
+     },
+     "5": {
+      "height": 43.43,
+      "top": 753.57
+     }
+    },
+    "sibling_links": [
+     [
+      1,
+      49,
+      1
+     ],
+     [
+      1,
+      50,
+      1
+     ],
+     [
+      2,
+      49,
+      1
+     ],
+     [
+      3,
+      50,
+      1
+     ],
+     [
+      4,
+      50,
+      1
+     ],
+     [
+      5,
+      50,
+      1
+     ],
+     [
+      6,
+      50,
+      1
+     ],
+     [
+      7,
+      50,
+      1
+     ],
+     [
+      8,
+      50,
+      1
+     ],
+     [
+      49,
+      50,
+      2
+     ],
+     [
+      51,
+      65,
+      5
+     ],
+     [
+      51,
+      70,
+      5
+     ],
+     [
+      51,
+      73,
+      6
+     ],
+     [
+      52,
+      55,
+      1
+     ],
+     [
+      52,
+      61,
+      1
+     ],
+     [
+      59,
+      60,
+      2
+     ],
+     [
+      65,
+      70,
+      2
+     ],
+     [
+      65,
+      73,
+      2
+     ],
+     [
+      66,
+      67,
+      6
+     ],
+     [
+      66,
+      68,
+      6
+     ],
+     [
+      66,
+      69,
+      6
+     ],
+     [
+      67,
+      68,
+      6
+     ],
+     [
+      67,
+      69,
+      6
+     ],
+     [
+      68,
+      69,
+      6
+     ],
+     [
+      70,
+      73,
+      4
+     ],
+     [
+      71,
+      72,
+      6
+     ]
+    ],
+    "width": 7827.57
+   },
+   "modules": {
+    "RM_IHPSG13_1P_4096x16_c3_bm_bist": {
+     "category": "simulation-only",
+     "end_line": 52,
+     "instance_count": 6,
+     "line": 11,
+     "loc": 42,
+     "opaque": false,
+     "orig_name": "RM_IHPSG13_1P_4096x16_c3_bm_bist",
+     "source": "src/common/dv/memory/RM_IHPSG13_1P_4096x16_c3_bm_bist.sv",
+     "specialization": "",
+     "tldr": "DV-only model of the IHP SG13G2 4096x16 single-port SRAM macro (read, write, write-through).",
+     "tldr_source": "curated"
+    },
+    "RM_IHPSG13_2P_1024x16_c2_bm_bist": {
+     "category": "simulation-only",
+     "end_line": 116,
+     "instance_count": 8,
+     "line": 11,
+     "loc": 106,
+     "opaque": false,
+     "orig_name": "RM_IHPSG13_2P_1024x16_c2_bm_bist",
+     "source": "src/common/dv/memory/RM_IHPSG13_2P_1024x16_c2_bm_bist.sv",
+     "specialization": "",
+     "tldr": "DV-only model of the IHP SG13G2 1024x16 two-port SRAM macro; the scan replica writes port A on the rising edge and reads port B on the falling edge.",
+     "tldr_source": "curated"
+    },
+    "hack_alu": {
+     "category": "product",
+     "end_line": 36,
+     "instance_count": 1,
+     "line": 1,
+     "loc": 36,
+     "opaque": false,
+     "orig_name": "hack_alu",
+     "source": "src/nand2tetris/rtl/core/hack_alu.sv",
+     "specialization": "",
+     "tldr": "Combinational Hack ALU: zero/negate controls on both 16-bit inputs, add-or-and function select, output negate, plus zero and negative flags.",
+     "tldr_source": "curated"
+    },
+    "hack_chip": {
+     "category": "product",
+     "end_line": 138,
+     "instance_count": 1,
+     "line": 23,
+     "loc": 116,
+     "opaque": false,
+     "orig_name": "hack_chip",
+     "source": "src/nand2tetris/rtl/system/hack_chip.sv",
+     "specialization": "",
+     "tldr": "IHP SG13G2 chip top: 48-pad sg13g2_io ring (40 signal, 8 supply), clock pad, reset synchronizer and hack_chip_computer.",
+     "tldr_source": "curated"
+    },
+    "hack_chip_computer": {
+     "category": "product",
+     "end_line": 134,
+     "instance_count": 1,
+     "line": 20,
+     "loc": 115,
+     "opaque": false,
+     "orig_name": "hack_chip_computer",
+     "source": "src/nand2tetris/rtl/system/hack_chip_computer.sv",
+     "specialization": "",
+     "tldr": "Hack computer as the ASIC chip composes it: hack_computer_core, a registered external program-memory port, write-through RAM and screen CPU copy, and a read-first screen scan replica.",
+     "tldr_source": "curated"
+    },
+    "hack_computer_core": {
+     "category": "product",
+     "end_line": 326,
+     "instance_count": 1,
+     "line": 48,
+     "loc": 279,
+     "opaque": false,
+     "orig_name": "hack_computer_core",
+     "source": "src/nand2tetris/rtl/system/hack_computer_core.sv",
+     "specialization": "",
+     "tldr": "Hack computer logic without memories: two-clock instruction phase, 15-bit data-space decode (RAM, SCREEN, KBD, UART_TX, FRAME), shared read path, debug stall/data port shared by the UART bridge and an external port, memory ports, and the CPU, VGA, PS/2, UART and bridge instances.",
+     "tldr_source": "curated"
+    },
+    "hack_cpu": {
+     "category": "product",
+     "end_line": 112,
+     "instance_count": 1,
+     "line": 3,
+     "loc": 110,
+     "opaque": false,
+     "orig_name": "hack_cpu",
+     "source": "src/nand2tetris/rtl/core/hack_cpu.sv",
+     "specialization": "",
+     "tldr": "Hack CPU: A and D registers, program counter, instruction decode of A- and C-instructions, ALU operand steering, memory address/write control and jump evaluation.",
+     "tldr_source": "curated"
+    },
+    "hack_ps2_keys": {
+     "category": "product",
+     "end_line": 214,
+     "instance_count": 1,
+     "line": 15,
+     "loc": 200,
+     "opaque": false,
+     "orig_name": "hack_ps2_keys",
+     "source": "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
+     "specialization": "",
+     "tldr": "PS/2 set-2 decoder: make/break/E0/shift tracking of the held key over the common receiver, mapped to Hack key codes.",
+     "tldr_source": "curated"
+    },
+    "hack_uart_bridge": {
+     "category": "product",
+     "end_line": 213,
+     "instance_count": 1,
+     "line": 24,
+     "loc": 190,
+     "opaque": false,
+     "orig_name": "hack_uart_bridge",
+     "source": "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
+     "specialization": "",
+     "tldr": "Hack UART debug bridge: 'R'/'W' peek and poke commands over the common receiver, one stalled data-port access per command, responses with priority on the shared transmitter.",
+     "tldr_source": "curated"
+    },
+    "hack_uart_mmio": {
+     "category": "product",
+     "end_line": 71,
+     "instance_count": 1,
+     "line": 12,
+     "loc": 60,
+     "opaque": false,
+     "orig_name": "hack_uart_mmio",
+     "source": "src/nand2tetris/rtl/system/hack_uart_mmio.sv",
+     "specialization": "",
+     "tldr": "Hack UART_TX register: one-byte holding register with busy, sharing the common transmitter with a priority bridge port.",
+     "tldr_source": "curated"
+    },
+    "hack_vga": {
+     "category": "product",
+     "end_line": 117,
+     "instance_count": 1,
+     "line": 14,
+     "loc": 104,
+     "opaque": false,
+     "orig_name": "hack_vga",
+     "source": "src/nand2tetris/rtl/system/hack_vga.sv",
+     "specialization": "",
+     "tldr": "Hack screen scanout: common 640x480 timing, 512x256 letterbox at (64,112), one screen-word fetch per pixel clock, LSB-first pixel order, registered RGB/sync/blank and the FRAME counter.",
+     "tldr_source": "curated"
+    },
+    "n2a_cdc_bit_sync__Rz1": {
+     "category": "common",
+     "end_line": 29,
+     "instance_count": 3,
+     "line": 3,
+     "loc": 27,
+     "opaque": false,
+     "orig_name": "n2a_cdc_bit_sync",
+     "source": "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "specialization": "Rz1",
+     "tldr": "Parameterized multi-stage flop chain that brings one stable asynchronous level into the local clock domain; STAGES below 2 is rejected at elaboration.",
+     "tldr_source": "curated"
+    },
+    "n2a_ps2_rx": {
+     "category": "common",
+     "end_line": 75,
+     "instance_count": 1,
+     "line": 4,
+     "loc": 72,
+     "opaque": false,
+     "orig_name": "n2a_ps2_rx",
+     "source": "src/common/rtl/n2a_ps2_rx.sv",
+     "specialization": "",
+     "tldr": "Receive-only PS2 frame receiver: synchronizes clock/data, samples falling edges, emits completed raw bytes with parity/stop error tags and reports activity or incomplete-frame timeout. Enable/abort control reception; no scan-code interpretation, FIFO or transmit path.",
+     "tldr_source": "curated"
+    },
+    "n2a_reset_sync": {
+     "category": "common",
+     "end_line": 27,
+     "instance_count": 1,
+     "line": 3,
+     "loc": 25,
+     "opaque": false,
+     "orig_name": "n2a_reset_sync",
+     "source": "src/common/rtl/n2a_reset_sync.sv",
+     "specialization": "",
+     "tldr": "Reset synchronizer: asserts asynchronously and releases synchronously after STAGES clocks so consumers see a clean deasserting edge.",
+     "tldr_source": "curated"
+    },
+    "n2a_sdp_ram__D10_DB2000_Ad": {
+     "category": "common",
+     "end_line": 165,
+     "instance_count": 1,
+     "line": 145,
+     "loc": 21,
+     "opaque": false,
+     "orig_name": "n2a_sdp_ram",
+     "source": "src/common/rtl/n2a_sdp_ram_ihp.sv",
+     "specialization": "D10_DB2000_Ad",
+     "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
+     "tldr_source": "curated"
+    },
+    "n2a_sdp_ram_enabled__pi1": {
+     "category": "common",
+     "end_line": 142,
+     "instance_count": 1,
+     "line": 31,
+     "loc": 112,
+     "opaque": false,
+     "orig_name": "n2a_sdp_ram_enabled",
+     "source": "src/common/rtl/n2a_sdp_ram_ihp.sv",
+     "specialization": "pi1",
+     "tldr": "Common same-clock simple-dual-port RAM with an explicit read enable: one-edge registered read-first data, holding the previous read result while disabled, and independent writes. Source lists select portable storage or the Intel altsyncram backend; no reset or initialization.",
+     "tldr_source": "curated"
+    },
+    "n2a_sync_ram_wt__D10_DB2000_Ad": {
+     "category": "common",
+     "end_line": 98,
+     "instance_count": 1,
+     "line": 19,
+     "loc": 80,
+     "opaque": false,
+     "orig_name": "n2a_sync_ram_wt",
+     "source": "src/common/rtl/n2a_sync_ram_wt_ihp.sv",
+     "specialization": "D10_DB2000_Ad",
+     "tldr": "Common write-through single-port RAM contract (new word on a write edge); here its IHP backend banking RM_IHPSG13_1P_4096x16 macros.",
+     "tldr_source": "curated"
+    },
+    "n2a_sync_ram_wt__D10_DB4000_Ae": {
+     "category": "common",
+     "end_line": 98,
+     "instance_count": 1,
+     "line": 19,
+     "loc": 80,
+     "opaque": false,
+     "orig_name": "n2a_sync_ram_wt",
+     "source": "src/common/rtl/n2a_sync_ram_wt_ihp.sv",
+     "specialization": "D10_DB4000_Ae",
+     "tldr": "Common write-through single-port RAM contract (new word on a write edge); here its IHP backend banking RM_IHPSG13_1P_4096x16 macros.",
+     "tldr_source": "curated"
+    },
+    "n2a_uart_rx": {
+     "category": "common",
+     "end_line": 165,
+     "instance_count": 1,
+     "line": 7,
+     "loc": 159,
+     "opaque": false,
+     "orig_name": "n2a_uart_rx",
+     "source": "src/common/rtl/n2a_uart_rx.sv",
+     "specialization": "",
+     "tldr": "8-N-1 UART byte receiver clocked at CLKS_PER_BIT per bit with mid-bit sampling, busy indication and framing-error report.",
+     "tldr_source": "curated"
+    },
+    "n2a_uart_tx": {
+     "category": "common",
+     "end_line": 137,
+     "instance_count": 1,
+     "line": 5,
+     "loc": 133,
+     "opaque": false,
+     "orig_name": "n2a_uart_tx",
+     "source": "src/common/rtl/n2a_uart_tx.sv",
+     "specialization": "",
+     "tldr": "8-N-1 UART byte transmitter with valid/ready handshake and CLKS_PER_BIT bit timing.",
+     "tldr_source": "curated"
+    },
+    "n2a_vga_timing": {
+     "category": "common",
+     "end_line": 114,
+     "instance_count": 1,
+     "line": 3,
+     "loc": 112,
+     "opaque": false,
+     "orig_name": "n2a_vga_timing",
+     "source": "src/common/rtl/n2a_vga_timing.sv",
+     "specialization": "",
+     "tldr": "VGA raster timing generator: horizontal and vertical counters, sync pulses, visible-area flag and pixel coordinates for the configured resolution and porches.",
+     "tldr_source": "curated"
+    },
+    "sg13g2_IOPadIOVdd": {
+     "category": "simulation-only",
+     "end_line": 5,
+     "instance_count": 2,
+     "line": 4,
+     "loc": 2,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadIOVdd",
+     "source": "src/common/dv/pads/sg13g2_IOPadIOVdd.sv",
+     "specialization": "",
+     "tldr": "DV-only model of the IHP SG13G2 IOVdd supply pad (no signal pins).",
+     "tldr_source": "curated"
+    },
+    "sg13g2_IOPadIOVss": {
+     "category": "simulation-only",
+     "end_line": 5,
+     "instance_count": 2,
+     "line": 4,
+     "loc": 2,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadIOVss",
+     "source": "src/common/dv/pads/sg13g2_IOPadIOVss.sv",
+     "specialization": "",
+     "tldr": "DV-only model of the IHP SG13G2 IOVss supply pad (no signal pins).",
+     "tldr_source": "curated"
+    },
+    "sg13g2_IOPadIn": {
+     "category": "simulation-only",
+     "end_line": 9,
+     "instance_count": 21,
+     "line": 4,
+     "loc": 6,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadIn",
+     "source": "src/common/dv/pads/sg13g2_IOPadIn.sv",
+     "specialization": "",
+     "tldr": "DV-only model of the IHP SG13G2 input pad (pass-through).",
+     "tldr_source": "curated"
+    },
+    "sg13g2_IOPadOut4mA": {
+     "category": "simulation-only",
+     "end_line": 10,
+     "instance_count": 19,
+     "line": 5,
+     "loc": 6,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadOut4mA",
+     "source": "src/common/dv/pads/sg13g2_IOPadOut4mA.sv",
+     "specialization": "",
+     "tldr": "DV-only model of the IHP SG13G2 4 mA output pad (pass-through).",
+     "tldr_source": "curated"
+    },
+    "sg13g2_IOPadVdd": {
+     "category": "simulation-only",
+     "end_line": 5,
+     "instance_count": 2,
+     "line": 4,
+     "loc": 2,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadVdd",
+     "source": "src/common/dv/pads/sg13g2_IOPadVdd.sv",
+     "specialization": "",
+     "tldr": "DV-only model of the IHP SG13G2 Vdd supply pad (no signal pins).",
+     "tldr_source": "curated"
+    },
+    "sg13g2_IOPadVss": {
+     "category": "simulation-only",
+     "end_line": 5,
+     "instance_count": 2,
+     "line": 4,
+     "loc": 2,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadVss",
+     "source": "src/common/dv/pads/sg13g2_IOPadVss.sv",
+     "specialization": "",
+     "tldr": "DV-only model of the IHP SG13G2 Vss supply pad (no signal pins).",
+     "tldr_source": "curated"
+    }
+   },
+   "name": "hack-chip",
+   "opaque_boundaries": {},
+   "opaque_modules": [],
+   "packages": [
+    {
+     "category": "product",
+     "end_line": 46,
+     "line": 5,
+     "loc": 42,
+     "name": "hack_system_pkg",
+     "source": "src/nand2tetris/rtl/system/hack_system_pkg.sv",
+     "tldr": "Type-only package of the nand2tetris system block (wiki/src/nand2tetris/system/). It holds no constants or functions, so a block compiled on its own (hack_ps2_keys, hack_uart_bridge) lists it without unused-parameter lint."
+    },
+    {
+     "category": "common",
+     "end_line": 60,
+     "line": 6,
+     "loc": 55,
+     "name": "n2a_types_pkg",
+     "source": "src/common/rtl/n2a_types_pkg.sv",
+     "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
+    }
+   ],
+   "source_origin": "src/nand2tetris/cfg/targets.json#targets.hack_chip_smoke",
+   "sources": [
+    {
+     "lines": 9,
+     "path": "src/common/dv/pads/sg13g2_IOPadIn.sv",
+     "role": "design",
+     "sha256": "540b7a02f6db30e9ad4122ca3fa340a95f3ee54c3a2f6cf7d7f0983b106bffac"
+    },
+    {
+     "lines": 10,
+     "path": "src/common/dv/pads/sg13g2_IOPadOut4mA.sv",
+     "role": "design",
+     "sha256": "ecf0fc355ecaf11ed49d79890e0468f6e597028820310373e1aa7b75d1d5d8f3"
+    },
+    {
+     "lines": 5,
+     "path": "src/common/dv/pads/sg13g2_IOPadVdd.sv",
+     "role": "design",
+     "sha256": "e24549b6ebb1df51e1fc83a8882ad2b8d59090a803d548eb2cd9022f62a6bc6c"
+    },
+    {
+     "lines": 5,
+     "path": "src/common/dv/pads/sg13g2_IOPadVss.sv",
+     "role": "design",
+     "sha256": "a77aa07e61cee4b741744155aa0e9153bbd7eaa745ed5e22827f82d212db4f5a"
+    },
+    {
+     "lines": 5,
+     "path": "src/common/dv/pads/sg13g2_IOPadIOVdd.sv",
+     "role": "design",
+     "sha256": "f11d40945a0617bebdeafaee1077a887871dd4514607517bbe9d94a73c3579b0"
+    },
+    {
+     "lines": 5,
+     "path": "src/common/dv/pads/sg13g2_IOPadIOVss.sv",
+     "role": "design",
+     "sha256": "50638f34886ab6dbe4f72e73e119ec9df1bcb7c6cc70088b36b41dc3e3b9de02"
+    },
+    {
+     "lines": 52,
+     "path": "src/common/dv/memory/RM_IHPSG13_1P_4096x16_c3_bm_bist.sv",
+     "role": "design",
+     "sha256": "b3fdd54ffb1952b9c3b117089cee7733bee9945607eb3f6cd3e186ddbc3c2807"
+    },
+    {
+     "lines": 116,
+     "path": "src/common/dv/memory/RM_IHPSG13_2P_1024x16_c2_bm_bist.sv",
+     "role": "design",
+     "sha256": "d12d0953d67e1f9f67437816c2b43f9769941cf9ab8cb85aa1742e111d58a225"
+    },
+    {
+     "lines": 98,
+     "path": "src/common/rtl/n2a_sync_ram_wt_ihp.sv",
+     "role": "design",
+     "sha256": "b23518fdfd4ec543e68727a826904432625140617803aa16b3be1d9b1521daa8"
+    },
+    {
+     "lines": 165,
+     "path": "src/common/rtl/n2a_sdp_ram_ihp.sv",
+     "role": "design",
+     "sha256": "37ab3f4e1b4d5adcb11d18e0e3dc8eac3ed3c178bd8f8304180e1d94fc85ec2c"
+    },
+    {
+     "lines": 27,
+     "path": "src/common/rtl/n2a_reset_sync.sv",
+     "role": "design",
+     "sha256": "205ede2e19864809f93f10432635971538ade842805cb5b3755dc9daf46f4160"
+    },
+    {
+     "lines": 114,
+     "path": "src/common/rtl/n2a_vga_timing.sv",
+     "role": "design",
+     "sha256": "6fe2b5dea259ae173fb3be641bd044b63f415cfe7d6e7bb2d6600d938c5cb635"
+    },
+    {
+     "lines": 29,
+     "path": "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "role": "design",
+     "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
+    },
+    {
+     "lines": 60,
+     "path": "src/common/rtl/n2a_types_pkg.sv",
+     "role": "design",
+     "sha256": "e497df9e5e7273e2527da5608d4928cd136c913b7f9e8b09c9b1bc04a8a4926a"
+    },
+    {
+     "lines": 75,
+     "path": "src/common/rtl/n2a_ps2_rx.sv",
+     "role": "design",
+     "sha256": "61b999d8c39bf18b8e0842fe4d62d816cb04c049a03a425b36f0f02a76cd77f4"
+    },
+    {
+     "lines": 137,
+     "path": "src/common/rtl/n2a_uart_tx.sv",
+     "role": "design",
+     "sha256": "818f758743c18415fd360b6597af66ff8b6c1c45cd54cf18a4484592bc028496"
+    },
+    {
+     "lines": 165,
+     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "role": "design",
+     "sha256": "79790592f860b8d3fe3b0c61d78408b3e32ec546d0ba4b8214e251edc494300e"
+    },
+    {
+     "lines": 36,
+     "path": "src/nand2tetris/rtl/core/hack_alu.sv",
+     "role": "design",
+     "sha256": "b8623a4ba97c5aa627196c3545efba3581f0f3d70bb1b23888d751b969a28f4d"
+    },
+    {
+     "lines": 112,
+     "path": "src/nand2tetris/rtl/core/hack_cpu.sv",
+     "role": "design",
+     "sha256": "a3e22bf69e31afe1c06eae1799c2d23715166d1000025718e5d7bc361fc0e075"
+    },
+    {
+     "lines": 46,
+     "path": "src/nand2tetris/rtl/system/hack_system_pkg.sv",
+     "role": "design",
+     "sha256": "db85487f8cab4564929ae9c39db52b19fe8c09acbb45081102ba4859dfb628e4"
+    },
+    {
+     "lines": 71,
+     "path": "src/nand2tetris/rtl/system/hack_uart_mmio.sv",
+     "role": "design",
+     "sha256": "8d39e081d87f8b947e47aa5d233228b345f00b21c1a05787a5826f3da8f2f470"
+    },
+    {
+     "lines": 213,
+     "path": "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
+     "role": "design",
+     "sha256": "480b89369b6497ae75f078303dc2f87148e1ebd36be28d07f7a337db6b022f0c"
+    },
+    {
+     "lines": 214,
+     "path": "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
+     "role": "design",
+     "sha256": "7ea4c56779790ee410e0331e65c2294cf928f20d4971de8477534115a3142152"
+    },
+    {
+     "lines": 117,
+     "path": "src/nand2tetris/rtl/system/hack_vga.sv",
+     "role": "design",
+     "sha256": "5ac98480000ef13f492e5f93efb6a8d485412157f6f3c8bf288dc4c147f60a40"
+    },
+    {
+     "lines": 327,
+     "path": "src/nand2tetris/rtl/system/hack_computer_core.sv",
+     "role": "design",
+     "sha256": "235024db355246fe63b57c8d88e461346dd9fc287d974b2df1f785b71c84fdfa"
+    },
+    {
+     "lines": 134,
+     "path": "src/nand2tetris/rtl/system/hack_chip_computer.sv",
+     "role": "design",
+     "sha256": "e15adceb911723b9f622c1438edc1e6685ac4d4590edc78a64802215b9ac92d5"
+    },
+    {
+     "lines": 138,
+     "path": "src/nand2tetris/rtl/system/hack_chip.sv",
+     "role": "design",
+     "sha256": "389c52d6d1665d0dff0abc88e6f4e5c25bf38eb8d2d05e2422fb1f592b36a1d2"
+    },
+    {
+     "lines": 140,
+     "path": "src/nand2tetris/dv/system/hack_chip_fixture.sv",
+     "role": "design",
+     "sha256": "35890631d8e78b6ce48bfcc27da14ece8afed60b2160d0307efc95d173de9964"
+    },
+    {
+     "lines": 276,
+     "path": "src/common/rtl/assertion_macros.vh",
+     "role": "include",
+     "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
+    },
+    {
+     "lines": 315,
+     "path": "src/common/rtl/macros.vh",
+     "role": "include",
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
+    }
+   ],
+   "stats": {
+    "instances": 83,
+    "max_depth": 5,
+    "modules": 27,
+    "modules_without_curated_summary": [],
+    "packages": 2,
+    "unreached_modules": 1
+   },
+   "summary": "IHP ASIC chip top (pad ring, reset synchronizer, Hack computer core with the IHP SRAM backends and external program port) under the hack_chip_smoke target with DV macro and pad models.",
+   "top": "hack_chip",
+   "unreached_modules": [
+    {
+     "end_line": 137,
+     "line": 11,
+     "loc": 127,
+     "name": "hack_computer",
+     "source": "src/nand2tetris/rtl/system/hack_computer.sv"
+    }
+   ],
+   "verilator": {
+    "command": [
+     "verilator",
+     "--json-only",
+     "--timing",
+     "--assert",
+     "-Wno-fatal",
+     "--top-module",
+     "hack_chip",
+     "--Mdir",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-chip",
+     "--json-only-output",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-chip/hack_chip.tree.json",
+     "--json-only-meta-output",
+     "workdir/rtl_diagram/nand2tetris/verilator/hack-chip/hack_chip.meta.json",
+     "src/common/dv/pads/sg13g2_IOPadIn.sv",
+     "src/common/dv/pads/sg13g2_IOPadOut4mA.sv",
+     "src/common/dv/pads/sg13g2_IOPadVdd.sv",
+     "src/common/dv/pads/sg13g2_IOPadVss.sv",
+     "src/common/dv/pads/sg13g2_IOPadIOVdd.sv",
+     "src/common/dv/pads/sg13g2_IOPadIOVss.sv",
+     "src/common/dv/memory/RM_IHPSG13_1P_4096x16_c3_bm_bist.sv",
+     "src/common/dv/memory/RM_IHPSG13_2P_1024x16_c2_bm_bist.sv",
+     "src/common/rtl/n2a_sync_ram_wt_ihp.sv",
+     "src/common/rtl/n2a_sdp_ram_ihp.sv",
+     "src/common/rtl/n2a_reset_sync.sv",
+     "src/common/rtl/n2a_vga_timing.sv",
+     "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
+     "src/common/rtl/n2a_ps2_rx.sv",
+     "src/common/rtl/n2a_uart_tx.sv",
+     "src/common/rtl/n2a_uart_rx.sv",
+     "src/nand2tetris/rtl/core/hack_alu.sv",
+     "src/nand2tetris/rtl/core/hack_cpu.sv",
+     "src/nand2tetris/rtl/system/hack_system_pkg.sv",
+     "src/nand2tetris/rtl/system/hack_uart_mmio.sv",
+     "src/nand2tetris/rtl/system/hack_uart_bridge.sv",
+     "src/nand2tetris/rtl/system/hack_ps2_keys.sv",
+     "src/nand2tetris/rtl/system/hack_vga.sv",
+     "src/nand2tetris/rtl/system/hack_computer_core.sv",
+     "src/nand2tetris/rtl/system/hack_chip_computer.sv",
+     "src/nand2tetris/rtl/system/hack_chip.sv",
+     "src/nand2tetris/dv/system/hack_chip_fixture.sv"
     ],
     "diagnostics": [],
     "policy": "-Wno-fatal keeps the front end running for metadata extraction only. Every %Warning line is retained verbatim below and any other diagnostic is flagged; this record is not lint, timing or physical approval, which the shared builder owns.",
@@ -1523,7 +4807,7 @@
   "wiki_dir": "wiki/src/nand2tetris/rtl-diagram"
  },
  "render_identity_sha256": "ba22862e78cb6682dad30ea616a8d2f03dc5c7a0f353af442fe68816d596259d",
- "repository_head": "9ad5f50776b5f6b0543f01f1fe7132037c20e13f",
+ "repository_head": "8cd44f19299c0ab177f502e660b00c704f4e9ba8",
  "rtl_roots": [
   "src/nand2tetris/rtl"
  ],
@@ -1555,10 +4839,10 @@
    "sha256": "5dd01d71dd75f2383e376fa1385dd5ac7e9bce2edb3bcabf9e93e2946dcee9c1"
   },
   {
-   "lines": 11,
+   "lines": 23,
    "path": "wiki/src/nand2tetris/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "1e1df731231458dc26353c96eca7260dc3311a40b5d8b82a06bb2ed3c04cce9a"
+   "sha256": "d423c96cee995a9f372aa82940848cd2d35a6e1b2b82222c2234dd7e07860ba1"
   }
  ]
 }

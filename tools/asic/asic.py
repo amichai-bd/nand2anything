@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, field
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -116,6 +117,32 @@ class Host:
     def exists(self, path: Path) -> bool:
         return path.exists()
 
+    def sha256(self, path: Path) -> str | None:
+        try:
+            return file_sha256(path)
+        except OSError:
+            return None
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def sram_dir(config: dict, home: Path) -> Path:
+    """Where `install` puts the pinned IHP SRAM views ORFS 26Q2 lacks."""
+    return home / config["ihp_sram"]["dir"]
+
+
+def sram_files(config: dict, home: Path) -> list[tuple[str, Path, str]]:
+    """(url, destination, sha256) of every pinned IHP SRAM view."""
+    spec = config["ihp_sram"]
+    return [(spec["url"] + name, sram_dir(config, home) / name, digest)
+            for name, digest in spec["files"].items()]
+
 
 def doctor(config: dict, host: Host) -> list[Check]:
     home = asic_home(config, host.env)
@@ -179,6 +206,15 @@ def doctor(config: dict, host: Host) -> list[Check]:
         rcx = orfs / "flow/platforms/sky130hs/rcx_patterns.rules"
         found = host.exists(rcx)
         checks.append(Check("sky130hd rcx rules", found, str(rcx), [] if found else [install]))
+
+    # IHP SRAM views ORFS 26Q2 does not ship (the 2P macro), pinned by sha256.
+    files = sram_files(config, home)
+    bad = [dest.name for _, dest, digest in files if host.sha256(dest) != digest]
+    checks.append(Check("ihp sram views",
+                        not bad,
+                        f"{len(files) - len(bad)}/{len(files)} pinned files in {sram_dir(config, home)}"
+                        + (f"; missing or changed: {', '.join(bad)}" if bad else ""),
+                        [] if not bad else [install]))
     return checks
 
 
@@ -215,12 +251,41 @@ def install_plan(config: dict, home: Path, orfs_only: bool = False
     return plan
 
 
+def fetch_argv(url: str, dest: Path) -> list[str]:
+    return ["curl", "-fsSL", "--retry", "3", "-o", str(dest), url]
+
+
+def fetch_sram(config: dict, home: Path, env: dict, dry_run: bool) -> None:
+    """Download each pinned IHP SRAM view and keep it only if its sha256
+    matches cfg/asic.json (fail closed: a mismatch is deleted and fatal)."""
+    for url, dest, digest in sram_files(config, home):
+        if not dry_run and dest.is_file() and file_sha256(dest) == digest:
+            print(f"ok: {dest} (sha256 {digest[:12]})")
+            continue
+        partial = dest.with_name(dest.name + ".part")
+        print(f"{'plan' if dry_run else 'run'}: {' '.join(fetch_argv(url, partial))}"
+              f"  then sha256 {digest[:12]} -> {dest}")
+        if dry_run:
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        done = subprocess.run(fetch_argv(url, partial), env=env)
+        if done.returncode != 0:
+            partial.unlink(missing_ok=True)
+            raise AsicError(f"install fetch failed rc={done.returncode}: {url}")
+        found = file_sha256(partial)
+        if found != digest:
+            partial.unlink()
+            raise AsicError(f"sha256 mismatch for {url}: got {found}, pinned {digest}")
+        partial.replace(dest)
+
+
 def run_install(config: dict, env: dict, dry_run: bool, orfs_only: bool = False) -> int:
     home = asic_home(config, env)
     plan = install_plan(config, home, orfs_only)
     for argv, cwd in plan:
         print(f"{'plan' if dry_run else 'run'}: {' '.join(argv)}" + (f"  (in {cwd})" if cwd else ""))
     if dry_run:
+        fetch_sram(config, home, env, dry_run=True)
         return 0
     home.mkdir(parents=True, exist_ok=True)
     for argv, cwd in plan:
@@ -229,6 +294,7 @@ def run_install(config: dict, env: dict, dry_run: bool, orfs_only: bool = False)
         done = subprocess.run(argv, cwd=cwd, env=env)
         if done.returncode != 0:
             raise AsicError(f"install step failed rc={done.returncode}: {' '.join(argv)}")
+    fetch_sram(config, home, env, dry_run=False)
     return 0
 
 
@@ -400,6 +466,8 @@ def run_flow(config: dict, env: dict, *, design: str, platform: str, stage: str,
     # rules; pass it explicitly so a sweep also retargets synthesis.
     run_env["ABC_CLOCK_PERIOD_IN_PS"] = f"{period_ns * 1000:g}"
     run_env["PATH"] = f"{home / 'toolchain/bin'}{os.pathsep}{env.get('PATH', '')}"
+    # Design configs that use the extra IHP SRAM views find them here.
+    run_env[config["ihp_sram"]["env"]] = str(sram_dir(config, home))
     log = work / "flow.log"
     targets = [STAGE_TARGETS[stage]] + (["drc"] if drc and stage == "finish" else [])
     started = time.monotonic()
