@@ -59,7 +59,7 @@
     }
   },
   "render": {
-    "width_px": 1200,
+    "width_px": 1000,
     "colors": 32,
     "outline_cells": "RM_IHPSG13_\\w+|sg13g2_IOPad\\w+|sg13g2_Corner",
     "corner": {
@@ -69,7 +69,7 @@
         240,
         160
       ],
-      "width_px": 900
+      "width_px": 800
     },
     "layers": {
       "ihp-sg13g2": [
