@@ -30,8 +30,8 @@ export ADDITIONAL_FAST_LIBS = $(_N2M_IHP_VIEWS)/lib/$(N2M_IHP_MACRO)_fast_1p32V_
 
 export FOOTPRINT_TCL = $(FLOW_HOME)/platforms/ihp-sg13g2/pad.tcl
 export PDN_TCL = $(_N2A_HERE)/pdn.tcl
-export DIE_AREA = 0 0 2400 2400
-export CORE_AREA = 380 380 2020 2020
+export DIE_AREA = 0 0 2600 2600
+export CORE_AREA = 380 380 2220 2220
 export MAX_ROUTING_LAYER = TopMetal2
 export PLACE_DENSITY = 0.60
 export MACRO_PLACE_HALO = 30 30

@@ -111,10 +111,14 @@ module n2m_system #(
   output logic                               dram_dq_oe_o,
   input  logic [15:0]                        dram_dq_i,
   // Off-chip cartridge bus (idle when CART_EXTERNAL is 0): backing records
-  // with ready/response, one outstanding request (g_external below).
+  // with ready/response, one outstanding request (g_external below). The
+  // other backings ignore the inputs (waived here, so no placeholder object
+  // reaches a Quartus build).
   output n2m_cartridge_pkg::backing_request_t  cart_bus_request_o,
+  /* verilator lint_off UNUSEDSIGNAL */
   input  logic                                 cart_bus_ready_i,
   input  n2m_cartridge_pkg::backing_response_t cart_bus_response_i
+  /* verilator lint_on UNUSEDSIGNAL */
 );
   logic                                core_reset, library_hold;
   logic                                legacy_cart_ready;
@@ -381,10 +385,6 @@ module n2m_system #(
         .dram_dq_i       (dram_dq_i)
       );
       assign cart_bus_request_o = '0;
-      /* verilator lint_off UNUSEDSIGNAL */
-      logic unused_cart_bus;
-      assign unused_cart_bus = ^{cart_bus_ready_i, cart_bus_response_i};
-      /* verilator lint_on UNUSEDSIGNAL */
     end else if (CART_EXTERNAL != 0) begin : g_external
       // Off-chip backing (ASIC chip): the mapper's backing port and the load
       // port share the cartridge bus through the SDRAM backing's arbiter
@@ -470,8 +470,6 @@ module n2m_system #(
       /* verilator lint_off UNUSEDSIGNAL */
       logic [15:0] unused_dram_dq;
       assign unused_dram_dq = dram_dq_i;
-      logic unused_cart_bus;
-      assign unused_cart_bus = ^{cart_bus_ready_i, cart_bus_response_i};
       /* verilator lint_on UNUSEDSIGNAL */
       assign cart_bus_request_o = '0;
     end
