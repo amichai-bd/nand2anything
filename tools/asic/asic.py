@@ -1,0 +1,523 @@
+#!/usr/bin/env python3
+"""Portable open ASIC flow: run a product block's RTL through
+OpenROAD-flow-scripts (ORFS) on sky130hd, ihp-sg13g2 or asap7 and write a
+summary JSON (area, cells, slack, fmax, utilization, power, DRC).
+
+Contract: wiki/tools/asic/SPEC.md. Pinned facts: cfg/asic.json.
+Install procedure: wiki/bkm/bkm_host.md#asic-toolchain.
+All generated output goes below workdir/asic/.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass, field
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG = ROOT / "cfg/asic.json"
+PROBE_TIMEOUT = 120
+DEFAULT_TIMEOUT = 3600
+
+# Make target per stage; each ORFS target also runs every earlier stage.
+STAGE_TARGETS = {
+    "synth": "synth",
+    "floorplan": "floorplan",
+    "place": "place",
+    "cts": "cts",
+    "route": "route",
+    "finish": "finish",
+}
+# ORFS metric prefixes, latest stage first.
+METRIC_PREFIXES = ("finish", "detailedroute", "globalroute", "cts", "detailedplace",
+                   "globalplace", "floorplan", "synth")
+
+
+class AsicError(Exception):
+    """A user-facing failure; main() prints it and exits nonzero."""
+
+
+def load_config(path: Path = CONFIG) -> dict:
+    config = json.loads(path.read_text())
+    if config.get("schema_version") != 1:
+        raise AsicError(f"{path}: unsupported schema_version")
+    return config
+
+
+def asic_home(config: dict, env: dict) -> Path:
+    return Path(os.path.expanduser(env.get(config["home_env"]) or config["home_default"]))
+
+
+def tool_paths(home: Path) -> dict[str, Path]:
+    bin_dir = home / "toolchain/bin"
+    return {
+        "yosys": bin_dir / "yosys",
+        "openroad": bin_dir / "openroad",
+        "sta": bin_dir / "sta",
+        "klayout": bin_dir / "klayout",
+        "orfs": home / "orfs",
+    }
+
+
+# ---------------------------------------------------------------- versions
+
+def parse_yosys_version(text: str) -> str | None:
+    match = re.search(r"\bYosys\s+(\d+\.\d+)", text)
+    return match.group(1) if match else None
+
+
+def parse_openroad_version(text: str) -> str | None:
+    match = re.search(r"\bOpenROAD\s+(\S+)", text)
+    if match:
+        return match.group(1)
+    first = text.strip().splitlines()[:1]
+    return first[0].strip() or None if first else None
+
+
+def parse_klayout_version(text: str) -> str | None:
+    match = re.search(r"\bKLayout\s+(\d+(?:\.\d+)+)", text)
+    return match.group(1) if match else None
+
+
+# ---------------------------------------------------------------- doctor
+
+@dataclass
+class Check:
+    name: str
+    ok: bool
+    detail: str
+    fix: list[str] = field(default_factory=list)
+
+
+class Host:
+    """The real host; tests substitute a fake with the same methods."""
+
+    def __init__(self, env: dict | None = None):
+        self.env = dict(os.environ if env is None else env)
+
+    def run(self, argv: list[str], cwd: Path | None = None) -> tuple[int, str]:
+        try:
+            done = subprocess.run(argv, capture_output=True, text=True, timeout=PROBE_TIMEOUT,
+                                  env=self.env, cwd=cwd, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return 127, f"{type(error).__name__}: {error}"
+        return done.returncode, done.stdout + done.stderr
+
+    def which(self, name: str) -> str | None:
+        return shutil.which(name, path=self.env.get("PATH"))
+
+    def exists(self, path: Path) -> bool:
+        return path.exists()
+
+
+def doctor(config: dict, host: Host) -> list[Check]:
+    home = asic_home(config, host.env)
+    paths = tool_paths(home)
+    want = config["toolchain"]["versions"]
+    install = "python3 -B tools/asic/asic.py install"
+    guide = "see wiki/bkm/bkm_host.md#asic-toolchain"
+    checks: list[Check] = [Check("home", True, f"{config['home_env']}={home}")]
+
+    for name in ("make", "git", "python3"):
+        found = host.which(name)
+        checks.append(Check(name, bool(found), found or "not on PATH",
+                            [] if found else [f"install {name} with the host package manager"]))
+    rc, _ = host.run([sys.executable, "-c", "import yaml"])
+    checks.append(Check("python3 yaml", rc == 0, "importable" if rc == 0 else "missing",
+                        [] if rc == 0 else ["sudo apt install python3-yaml (ORFS reads YAML)"]))
+    nix = host.which("nix-build")
+    checks.append(Check("nix-build", bool(nix), nix or "not on PATH (needed only to install)",
+                        [] if nix else [guide]))
+
+    probes = (
+        ("yosys", [str(paths["yosys"]), "-V"], parse_yosys_version),
+        ("openroad", [str(paths["openroad"]), "-version"], parse_openroad_version),
+        ("klayout", [str(paths["klayout"]), "-zz", "-v"], parse_klayout_version),
+    )
+    for name, argv, parse in probes:
+        if not host.exists(paths[name]):
+            checks.append(Check(name, False, f"{paths[name]} missing", [install, guide]))
+            continue
+        rc, out = host.run(argv)
+        version = parse(out) if rc == 0 else None
+        ok = version == want[name]
+        detail = f"{version} (want {want[name]})" if version else f"probe failed rc={rc}"
+        checks.append(Check(name, ok, detail, [] if ok else [install]))
+    if host.exists(paths["sta"]):
+        checks.append(Check("sta", True, str(paths["sta"])))
+    else:
+        checks.append(Check("sta", False, f"{paths['sta']} missing", [install]))
+
+    if host.exists(paths["yosys"]):
+        rc, out = host.run([str(paths["yosys"]), "-q", "-p", "plugin -i slang; help read_slang"])
+        checks.append(Check("yosys slang", rc == 0,
+                            "plugin -i slang loads" if rc == 0 else out.strip()[-200:],
+                            [] if rc == 0 else [install]))
+
+    orfs = paths["orfs"]
+    want_commit = config["orfs"]["commit"]
+    if not host.exists(orfs / "flow/Makefile"):
+        checks.append(Check("orfs", False, f"{orfs} has no flow/Makefile", [install]))
+    else:
+        rc, out = host.run(["git", "-C", str(orfs), "rev-parse", "HEAD"])
+        head = out.strip() if rc == 0 else "unknown"
+        ok = head == want_commit
+        checks.append(Check("orfs", ok, f"{head[:12]} (want {want_commit[:12]} = {config['orfs']['tag']})",
+                            [] if ok else [install]))
+        for platform in config["platforms"]:
+            path = orfs / "flow/platforms" / platform / "config.mk"
+            found = host.exists(path)
+            checks.append(Check(f"platform {platform}", found, str(path.parent),
+                                [] if found else [install]))
+        rcx = orfs / "flow/platforms/sky130hs/rcx_patterns.rules"
+        found = host.exists(rcx)
+        checks.append(Check("sky130hd rcx rules", found, str(rcx), [] if found else [install]))
+    return checks
+
+
+def print_checks(checks: list[Check]) -> int:
+    for check in checks:
+        print(f"{'PASS' if check.ok else 'FAIL'}  {check.name:<20} {check.detail}")
+        for hint in check.fix:
+            print(f"      fix: {hint}")
+    failed = [c.name for c in checks if not c.ok]
+    print("doctor: " + ("PASS" if not failed else f"FAIL ({', '.join(failed)})"))
+    return 1 if failed else 0
+
+
+# ---------------------------------------------------------------- install
+
+def install_plan(config: dict, home: Path) -> list[tuple[list[str], Path | None]]:
+    orfs = home / "orfs"
+    spec = config["orfs"]
+    plan: list[tuple[list[str], Path | None]] = [
+        (["nix-build", str(ROOT / config["toolchain"]["nix_file"]), "-o", str(home / "toolchain")], None),
+    ]
+    if not (orfs / ".git").exists():
+        plan += [
+            (["git", "init", "-q", str(orfs)], None),
+            (["git", "remote", "add", "origin", spec["url"]], orfs),
+        ]
+    plan += [
+        (["git", "sparse-checkout", "set", "--no-cone", *spec["sparse"]], orfs),
+        (["git", "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", spec["commit"]], orfs),
+        (["git", "checkout", "-q", "--detach", spec["commit"]], orfs),
+    ]
+    return plan
+
+
+def run_install(config: dict, env: dict, dry_run: bool) -> int:
+    home = asic_home(config, env)
+    plan = install_plan(config, home)
+    for argv, cwd in plan:
+        print(f"{'plan' if dry_run else 'run'}: {' '.join(argv)}" + (f"  (in {cwd})" if cwd else ""))
+    if dry_run:
+        return 0
+    home.mkdir(parents=True, exist_ok=True)
+    for argv, cwd in plan:
+        if cwd is not None:
+            cwd.mkdir(parents=True, exist_ok=True)
+        done = subprocess.run(argv, cwd=cwd, env=env)
+        if done.returncode != 0:
+            raise AsicError(f"install step failed rc={done.returncode}: {' '.join(argv)}")
+    return 0
+
+
+# ---------------------------------------------------------------- run
+
+def design_parts(design: str) -> tuple[str, str]:
+    parts = design.split("/")
+    if len(parts) != 2 or not all(re.fullmatch(r"[A-Za-z0-9_]+", p) for p in parts):
+        raise AsicError(f"--design must be <project>/<design>: {design!r}")
+    return parts[0], parts[1]
+
+
+def design_config(design: str, platform: str, root: Path = ROOT) -> Path:
+    project, name = design_parts(design)
+    path = root / "src" / project / "asic/openroad" / platform / name / "config.mk"
+    if not path.is_file():
+        raise AsicError(f"no ORFS config for {design} on {platform}: {path.relative_to(root)}")
+    return path
+
+
+def period_in_platform_units(config: dict, platform: str, period_ns: float) -> str:
+    unit = config["platforms"][platform]["time_unit_ns"]
+    return f"{period_ns / unit:g}"
+
+
+def work_dir(design: str, platform: str, tag: str, root: Path = ROOT) -> Path:
+    project, name = design_parts(design)
+    return root / "workdir/asic" / project / name / platform / tag
+
+
+def make_argv(config: dict, home: Path, design: str, platform: str, work: Path,
+              target: str, jobs: int) -> list[str]:
+    paths = tool_paths(home)
+    return [
+        "make", "-C", str(paths["orfs"] / "flow"),
+        f"DESIGN_CONFIG={design_config(design, platform)}",
+        f"WORK_HOME={work}",
+        f"NUM_CORES={jobs}",
+        f"YOSYS_EXE={paths['yosys']}",
+        f"OPENROAD_EXE={paths['openroad']}",
+        f"OPENSTA_EXE={paths['sta']}",
+        f"KLAYOUT_CMD={paths['klayout']}",
+        target,
+    ]
+
+
+def read_metrics(work: Path, platform: str, design: str) -> dict:
+    _, name = design_parts(design)
+    metrics: dict = {}
+    logs = work / "logs" / platform / name / "base"
+    for path in sorted(logs.glob("*.json")):
+        try:
+            metrics.update(json.loads(path.read_text()))
+        except (OSError, ValueError):
+            continue
+    return read_synth_stat(work, platform, design) | metrics
+
+
+def parse_synth_stat(text: str) -> dict:
+    """Cell count and area from Yosys `stat` (synth_stat.txt); ORFS 26Q2 does
+    not put synthesis metrics in its JSON logs."""
+    cells = re.search(r"^\s*(\d+)\s+\S+\s+cells\s*$", text, re.M)
+    area = re.search(r"Chip area for (?:module|top module) '\\?[^']*':\s*([0-9.]+)", text)
+    return {
+        "synth__design__instance__count__stdcell": int(cells.group(1)) if cells else None,
+        "synth__design__instance__area__stdcell": float(area.group(1)) if area else None,
+    }
+
+
+def read_synth_stat(work: Path, platform: str, design: str) -> dict:
+    _, name = design_parts(design)
+    path = work / "reports" / platform / name / "base/synth_stat.txt"
+    try:
+        found = parse_synth_stat(path.read_text())
+    except OSError:
+        return {}
+    return {k: v for k, v in found.items() if v is not None}
+
+
+def latest(metrics: dict, suffix: str):
+    for prefix in METRIC_PREFIXES:
+        key = f"{prefix}__{suffix}"
+        if key in metrics:
+            return metrics[key]
+    return None
+
+
+def summarize(config: dict, metrics: dict, *, design: str, platform: str, stage: str,
+              period_ns: float, drc: dict | None) -> dict:
+    unit = config["platforms"][platform]["time_unit_ns"]
+    setup_ws = latest(metrics, "timing__setup__ws")
+    hold_ws = latest(metrics, "timing__hold__ws")
+    reg2reg = latest(metrics, "timing__fmax__clock:core_clock")
+    setup_ns = None if setup_ws is None else setup_ws * unit
+    route_drc = metrics.get("detailedroute__route__drc_errors")
+    return {
+        "design": design,
+        "platform": platform,
+        "stage": stage,
+        "clock_period_ns": period_ns,
+        "clock_mhz": round(1e3 / period_ns, 3),
+        "area_um2": {
+            "stdcell": latest(metrics, "design__instance__area__stdcell"),
+            "core": latest(metrics, "design__core__area"),
+            "die": latest(metrics, "design__die__area"),
+        },
+        "cells": latest(metrics, "design__instance__count__stdcell"),
+        "utilization": latest(metrics, "design__instance__utilization"),
+        "setup_ws_ns": setup_ns,
+        "hold_ws_ns": None if hold_ws is None else hold_ws * unit,
+        "timing_met": (setup_ws is not None and setup_ws >= 0
+                       and (hold_ws is None or hold_ws >= 0)),
+        # Register-to-register only; IO paths are covered by `sweep`.
+        "fmax_reg2reg_mhz": None if reg2reg is None else round(reg2reg / 1e6, 3),
+        "power_w": latest(metrics, "power__total"),
+        "drc": {
+            "route_violations": route_drc,
+            "klayout_violations": None if drc is None else sum(drc.values()),
+            "klayout_rules": drc,
+        },
+        "warnings": latest(metrics, "flow__warnings__count"),
+        "errors": latest(metrics, "flow__errors__count"),
+    }
+
+
+def parse_drc_report(text: str) -> dict[str, int]:
+    """Violation count per rule from a KLayout report database (.lyrdb)."""
+    counts: dict[str, int] = {}
+    for item in re.findall(r"<item>(.*?)</item>", text, re.S):
+        match = re.search(r"<category>'?([^<']*)'?</category>", item)
+        if match:
+            rule = match.group(1).strip() or "(unnamed)"
+            counts[rule] = counts.get(rule, 0) + 1
+    return dict(sorted(counts.items()))
+
+
+def read_drc(work: Path, platform: str, design: str) -> dict | None:
+    _, name = design_parts(design)
+    path = work / "reports" / platform / name / "base/6_drc.lyrdb"
+    try:
+        return parse_drc_report(path.read_text())
+    except OSError:
+        return None
+
+
+def tool_versions(config: dict, home: Path) -> dict:
+    host = Host()
+    versions = {}
+    for check in doctor(config, host):
+        if check.name in ("yosys", "openroad", "klayout", "orfs"):
+            versions[check.name] = check.detail.split(" (want")[0]
+    return versions
+
+
+def run_flow(config: dict, env: dict, *, design: str, platform: str, stage: str,
+             period_ns: float, jobs: int, drc: bool, tag: str, timeout: int) -> dict:
+    if platform not in config["platforms"]:
+        raise AsicError(f"unknown platform {platform}; known: {', '.join(config['platforms'])}")
+    if stage not in STAGE_TARGETS:
+        raise AsicError(f"unknown stage {stage}; known: {', '.join(STAGE_TARGETS)}")
+    home = asic_home(config, env)
+    work = work_dir(design, platform, tag)
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    run_env = dict(env)
+    run_env["N2A_CLOCK_PERIOD"] = period_in_platform_units(config, platform, period_ns)
+    # ORFS derives the ABC target from the SDC text with per-platform unit
+    # rules; pass it explicitly so a sweep also retargets synthesis.
+    run_env["ABC_CLOCK_PERIOD_IN_PS"] = f"{period_ns * 1000:g}"
+    run_env["PATH"] = f"{home / 'toolchain/bin'}{os.pathsep}{env.get('PATH', '')}"
+    log = work / "flow.log"
+    targets = [STAGE_TARGETS[stage]] + (["drc"] if drc and stage == "finish" else [])
+    started = time.monotonic()
+    status = "pass"
+    with log.open("w") as handle:
+        for target in targets:
+            argv = make_argv(config, home, design, platform, work, target, jobs)
+            print(f"run: {' '.join(argv)}  [N2A_CLOCK_PERIOD={run_env['N2A_CLOCK_PERIOD']}]",
+                  flush=True)
+            try:
+                done = subprocess.run(argv, stdout=handle, stderr=subprocess.STDOUT,
+                                      env=run_env, timeout=timeout)
+            except subprocess.TimeoutExpired:
+                status = (f"timeout after {timeout}s (a recommended bound, not an acceptance "
+                          "limit; rerun with a larger --timeout-seconds)")
+                break
+            if done.returncode != 0:
+                status = f"make {target} failed rc={done.returncode}; see {log}"
+                break
+    summary = summarize(config, read_metrics(work, platform, design), design=design,
+                        platform=platform, stage=stage, period_ns=period_ns,
+                        drc=read_drc(work, platform, design) if drc else None)
+    summary["status"] = status
+    summary["elapsed_s"] = round(time.monotonic() - started, 1)
+    summary["toolchain"] = tool_versions(config, home)
+    summary["work"] = str(work.relative_to(ROOT))
+    (work / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    return summary
+
+
+def parse_periods(text: str) -> list[float]:
+    try:
+        periods = [float(item) for item in text.split(",") if item.strip()]
+    except ValueError as error:
+        raise AsicError(f"--periods-ns must be comma-separated numbers: {text!r}") from error
+    if not periods or any(p <= 0 for p in periods):
+        raise AsicError("--periods-ns needs at least one positive period")
+    return sorted(set(periods), reverse=True)
+
+
+def sweep_result(points: list[dict]) -> dict:
+    met = [p for p in points if p["status"] == "pass" and p["timing_met"]]
+    best = min(met, key=lambda p: p["clock_period_ns"]) if met else None
+    return {
+        "points": [{k: p[k] for k in ("clock_period_ns", "clock_mhz", "setup_ws_ns", "hold_ws_ns",
+                                      "timing_met", "fmax_reg2reg_mhz", "status")}
+                   for p in points],
+        "fastest_met_mhz": best["clock_mhz"] if best else None,
+        "fastest_met_period_ns": best["clock_period_ns"] if best else None,
+    }
+
+
+# ---------------------------------------------------------------- CLI
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("doctor", help="check every tool, version and the ORFS checkout")
+    install = sub.add_parser("install", help="build the pinned toolchain and fetch ORFS")
+    install.add_argument("--dry-run", action="store_true")
+
+    def flow_args(p, stage_default):
+        p.add_argument("--design", required=True, help="<project>/<design>, e.g. nand2tetris/hack_cpu")
+        p.add_argument("--platform", required=True)
+        p.add_argument("--stage", default=stage_default, choices=list(STAGE_TARGETS))
+        p.add_argument("--jobs", type=int, default=2)
+        p.add_argument("--timeout-seconds", type=int, default=DEFAULT_TIMEOUT)
+
+    run = sub.add_parser("run", help="run ORFS to a stage and write summary.json")
+    flow_args(run, "finish")
+    run.add_argument("--period-ns", type=float, default=40.0,
+                     help="study clock; default is the 25 MHz product clock")
+    run.add_argument("--no-drc", action="store_true", help="skip KLayout DRC after finish")
+    sweep = sub.add_parser("sweep", help="rerun at several clock periods; report the fastest met")
+    flow_args(sweep, "cts")
+    sweep.add_argument("--periods-ns", required=True, help="comma-separated, e.g. 40,20,10,5")
+    sub.add_parser("smoke", help="synthesis-only hack_cpu check of an installed toolchain")
+    args = parser.parse_args(argv)
+
+    try:
+        config = load_config()
+        env = dict(os.environ)
+        if args.command == "doctor":
+            return print_checks(doctor(config, Host(env)))
+        if args.command == "install":
+            return run_install(config, env, args.dry_run)
+        if args.command == "smoke":
+            smoke = config["smoke"]
+            summary = run_flow(config, env, design=smoke["design"], platform=smoke["platform"],
+                               stage=smoke["stage"], period_ns=40.0, jobs=2, drc=False,
+                               tag="smoke", timeout=600)
+            ok = summary["status"] == "pass" and (summary["cells"] or 0) > 0
+            print(json.dumps({k: summary[k] for k in ("design", "platform", "stage", "cells",
+                                                      "area_um2", "status", "elapsed_s")}, indent=2))
+            print("smoke: " + ("PASS" if ok else "FAIL"))
+            return 0 if ok else 1
+        if args.command == "run":
+            summary = run_flow(config, env, design=args.design, platform=args.platform,
+                               stage=args.stage, period_ns=args.period_ns, jobs=args.jobs,
+                               drc=not args.no_drc, tag=f"p{args.period_ns:g}ns",
+                               timeout=args.timeout_seconds)
+            print(json.dumps(summary, indent=2))
+            return 0 if summary["status"] == "pass" else 1
+        if args.command == "sweep":
+            points = []
+            for period in parse_periods(args.periods_ns):
+                points.append(run_flow(config, env, design=args.design, platform=args.platform,
+                                       stage=args.stage, period_ns=period, jobs=args.jobs,
+                                       drc=False, tag=f"sweep/p{period:g}ns",
+                                       timeout=args.timeout_seconds))
+            result = sweep_result(points) | {"design": args.design, "platform": args.platform,
+                                             "stage": args.stage}
+            out = work_dir(args.design, args.platform, "sweep") / "sweep.json"
+            out.write_text(json.dumps(result, indent=2) + "\n")
+            print(json.dumps(result, indent=2))
+            return 0 if all(p["status"] == "pass" for p in points) else 1
+    except AsicError as error:
+        print(f"asic: error: {error}", file=sys.stderr)
+        return 2
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

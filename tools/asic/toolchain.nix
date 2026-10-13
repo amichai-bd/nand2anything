@@ -38,5 +38,7 @@ pkgs.symlinkJoin {
     (pkgs.yosys.withPlugins [ yosys-slang ])
     pkgs.openroad
     pkgs.klayout
+    # ORFS stage scripts call GNU `time` for their elapsed/peak-memory lines.
+    pkgs.time
   ];
 }
