@@ -119,6 +119,11 @@ module n2m_dual_port_ram #(
           read_a_i && (read_b_i || pend_q))
       `N2A_ASSERT_NEVER(shared_one_posted_write, clk_a_i, reset_any,
           write_a && pend_q)
+      // No output takes the store's word of a write edge: a port-A read on
+      // a port-A write edge is bypassed, and a store write never shares an
+      // edge with a port-B read, so the store's collision rule is unused.
+      `N2A_ASSERT_NEVER(shared_write_word_unused, clk_a_i, reset_any,
+          store_write && ((read_a_i && !write_a_i) || read_b_i))
     end else begin : g_two_port
       // The portable backend's array: port A writes enabled lanes, both
       // ports read their address on every edge, read-first.
