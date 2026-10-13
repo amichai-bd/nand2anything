@@ -14,7 +14,116 @@
       "items": [
         "wiki/project/architecture.md",
         "wiki/project/root-layout.md",
-        "wiki/ownership.md"
+        "wiki/ownership.md",
+        {
+          "dir": "wiki/experiments/asic-floorplans",
+          "items": [
+            "wiki/experiments/asic-floorplans/CONTRACT.md",
+            "wiki/experiments/asic-floorplans/PROMPTS.md",
+            {
+              "dir": "wiki/experiments/asic-floorplans/nand2tetris",
+              "items": [
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2tetris/dots-firstmate",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2tetris/grok-bot",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2tetris/claude-cloud",
+                  "items": []
+                }
+              ]
+            },
+            {
+              "dir": "wiki/experiments/asic-floorplans/nand2mario",
+              "items": [
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2mario/dots-firstmate",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2mario/grok-bot",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2mario/claude-cloud",
+                  "items": []
+                }
+              ]
+            },
+            {
+              "dir": "wiki/experiments/asic-floorplans/nand2doom",
+              "items": [
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2doom/dots-firstmate",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2doom/grok-bot",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2doom/claude-cloud",
+                  "items": []
+                }
+              ]
+            },
+            {
+              "dir": "wiki/experiments/asic-floorplans/nand2linux",
+              "items": [
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2linux/dots-firstmate",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2linux/grok-bot",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2linux/claude-cloud",
+                  "items": []
+                }
+              ]
+            },
+            {
+              "dir": "wiki/experiments/asic-floorplans/nand2playground",
+              "items": [
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2playground/dots-firstmate",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2playground/grok-bot",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2playground/claude-cloud",
+                  "items": []
+                }
+              ]
+            },
+            {
+              "dir": "wiki/experiments/asic-floorplans/nand2fabric",
+              "items": [
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2fabric/dots-firstmate",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2fabric/grok-bot",
+                  "items": []
+                },
+                {
+                  "dir": "wiki/experiments/asic-floorplans/nand2fabric/claude-cloud",
+                  "items": []
+                }
+              ]
+            }
+          ]
+        }
       ]
     },
     {
