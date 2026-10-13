@@ -37,7 +37,6 @@ export VERILOG_FILES = \
     $(N2A_ROOT)/src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv \
     $(N2A_ROOT)/src/nand2mario/rtl/cartridge/n2m_cartridge.sv \
     $(N2A_ROOT)/src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv \
-    $(N2A_ROOT)/src/nand2mario/rtl/cartridge/n2m_cartridge_external.sv \
     $(N2A_ROOT)/src/nand2mario/rtl/timer/n2m_timer_pkg.sv \
     $(N2A_ROOT)/src/nand2mario/rtl/timer/n2m_timer.sv \
     $(N2A_ROOT)/src/nand2mario/rtl/interrupts/n2m_interrupts.sv \

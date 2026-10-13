@@ -111,7 +111,7 @@ module n2m_system #(
   output logic                               dram_dq_oe_o,
   input  logic [15:0]                        dram_dq_i,
   // Off-chip cartridge bus (idle when CART_EXTERNAL is 0): backing records
-  // with ready/response, one outstanding request (n2m_cartridge_external).
+  // with ready/response, one outstanding request (g_external below).
   output n2m_cartridge_pkg::backing_request_t  cart_bus_request_o,
   input  logic                                 cart_bus_ready_i,
   input  n2m_cartridge_pkg::backing_response_t cart_bus_response_i
@@ -386,20 +386,42 @@ module n2m_system #(
       assign unused_cart_bus = ^{cart_bus_ready_i, cart_bus_response_i};
       /* verilator lint_on UNUSEDSIGNAL */
     end else if (CART_EXTERNAL != 0) begin : g_external
-      n2m_cartridge_external u_backing (
-        .clk_i           (clk_i),
-        .reset_i         (reset_i),
-        .request_i       (backing_request),
-        .ready_o         (backing_ready),
-        .response_o      (backing_response),
-        .load_request_i  (load_request),
-        .load_ready_o    (load_ready),
-        .load_response_o (load_response),
-        .initialized_o   (backing_initialized),
-        .cart_request_o  (cart_bus_request_o),
-        .cart_ready_i    (cart_bus_ready_i),
-        .cart_response_i (cart_bus_response_i)
-      );
+      // Off-chip backing (ASIC chip): the mapper's backing port and the load
+      // port share the cartridge bus through the SDRAM backing's arbiter
+      // (the mapper first). The bus carries the backing records unchanged:
+      // a request is held until sampled with cart_bus_ready_i, exactly one
+      // response follows on a later edge, one request is outstanding and the
+      // next is presented after the edge that sampled the response. Each
+      // response goes to the owner recorded at acceptance; the system reset
+      // clears the outstanding flag, so a response then is dropped. With a
+      // device that is always ready and answers on the next edge the mapper
+      // sees exactly the on-chip backing's timing.
+      logic ext_outstanding_q, ext_outstanding_d, ext_owner_load_q;
+      logic ext_accept, ext_response_valid;
+      assign backing_ready = !ext_outstanding_q && cart_bus_ready_i;
+      assign load_ready = backing_ready && !backing_request.valid;
+      always_comb begin
+        cart_bus_request_o = backing_request.valid ? backing_request : load_request;
+        cart_bus_request_o.valid = !ext_outstanding_q && (backing_request.valid || load_request.valid);
+      end
+      assign ext_accept = cart_bus_request_o.valid && cart_bus_ready_i;
+      assign ext_response_valid = ext_outstanding_q && cart_bus_response_i.valid;
+      assign ext_outstanding_d = ext_accept || (ext_outstanding_q && !cart_bus_response_i.valid);
+      `N2A_DFF_RST(ext_outstanding_q, ext_outstanding_d, clk_i, reset_i)
+      `N2A_DFF_RST_EN(ext_owner_load_q, !backing_request.valid, clk_i, ext_accept, reset_i, 1'b0)
+      assign backing_initialized = 1'b1;
+      always_comb begin
+        backing_response.valid = ext_response_valid && !ext_owner_load_q;
+        backing_response.read_data = cart_bus_response_i.read_data;
+        load_response.valid = ext_response_valid && ext_owner_load_q;
+        load_response.read_data = cart_bus_response_i.read_data;
+      end
+      `N2A_ASSERT_KNOWN(cart_bus_ready_known, clk_i, reset_i, cart_bus_ready_i)
+      `N2A_ASSERT_KNOWN(cart_bus_response_valid_known, clk_i, reset_i, cart_bus_response_i.valid)
+      `N2A_ASSERT(cart_bus_response_requested, clk_i, reset_i,
+          !cart_bus_response_i.valid || ext_outstanding_q)
+      `N2A_ASSERT_NEVER(cart_bus_rom_write_rejected, clk_i, reset_i,
+          backing_request.valid && !backing_request.ram && backing_request.write)
       // The SDRAM pins idle as in the on-chip configuration.
       assign dram_addr_o = '0;
       assign dram_ba_o = '0;

@@ -145,7 +145,6 @@ class ProjectTargetTests(unittest.TestCase):
                 target = targets[name]
                 self.assertEqual("n2m_system", target.top)
                 self.assertEqual(cartridge + ["src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
-                                             "src/nand2mario/rtl/cartridge/n2m_cartridge_external.sv",
                                              "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
                                              "src/nand2mario/rtl/cartridge/n2m_library.sv"],
                                  [s for s in target.sources if s.startswith("src/nand2mario/rtl/cartridge/")])

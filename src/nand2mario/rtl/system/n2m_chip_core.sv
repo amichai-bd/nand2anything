@@ -33,7 +33,7 @@ module n2m_chip_core #(
   output logic [1:0]  pixel_shade_o,
   output logic        line_start_o,
   output logic        frame_start_o,
-  // Off-chip cartridge bus (n2m_cartridge_external): request held until
+  // Off-chip cartridge bus (n2m_system g_external): request held until
   // sampled with cart_ready_i, one response per request on a later edge.
   output logic        cart_valid_o,
   output logic        cart_write_o,
