@@ -5,6 +5,8 @@
   "toolchain": {
     "nix_file": "tools/asic/toolchain.nix",
     "nixpkgs": "https://releases.nixos.org/nixos/26.05/nixos-26.05.11767.7993f34ee47e/nixexprs.tar.xz",
+    "nixpkgs_sha256": "1zlk74yi9xzdbbhr7pbwilzx3ij0wa6xn148a5nzg8vwm8y0nw2f",
+    "yosys_slang_url": "https://github.com/povik/yosys-slang.git",
     "yosys_slang_rev": "64b44616a3798f07453b14ea03e4ac8a16b77313",
     "versions": {
       "yosys": "0.62",

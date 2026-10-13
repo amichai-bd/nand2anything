@@ -100,10 +100,19 @@ class Doctor(unittest.TestCase):
     def test_missing_install_and_host_tools(self):
         host = FakeHost(which=('git',), yaml_ok=False)
         names = failed(asic.doctor(CFG, host))
-        for name in ('make', 'python3', 'python3 yaml', 'nix-build', 'yosys', 'openroad',
+        for name in ('make', 'python3', 'python3 yaml', 'yosys', 'openroad',
                      'klayout', 'sta', 'orfs'):
             self.assertIn(name, names)
         self.assertNotIn('git', names)
+
+    def test_missing_nix_build_only_warns(self):
+        host = healthy(which=('make', 'git', 'python3'))
+        checks = asic.doctor(CFG, host)
+        self.assertEqual([], failed(checks))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(0, asic.print_checks(checks))
+        self.assertIn('WARN  nix-build', out.getvalue())
+        self.assertIn('doctor: PASS', out.getvalue())
 
 
 class Planning(unittest.TestCase):
@@ -113,6 +122,8 @@ class Planning(unittest.TestCase):
                           str(HOME / 'toolchain')], plan[0])
         self.assertIn(['git', 'remote', 'add', 'origin', CFG['orfs']['url']], plan)
         self.assertEqual(['git', 'checkout', '-q', '--detach', CFG['orfs']['commit']], plan[-1])
+        orfs_only = [argv for argv, _ in asic.install_plan(CFG, HOME, orfs_only=True)]
+        self.assertEqual(plan[1:], orfs_only)
         sparse = next(a for a in plan if a[1] == 'sparse-checkout')
         for platform in CFG['platforms']:
             self.assertIn(f'/flow/platforms/{platform}/', sparse)
@@ -200,6 +211,18 @@ class Reports(unittest.TestCase):
         self.assertEqual(10, result['fastest_met_period_ns'])
         self.assertEqual(100.0, result['fastest_met_mhz'])
         self.assertIsNone(asic.sweep_result([point(5, False)])['fastest_met_mhz'])
+
+
+class Pins(unittest.TestCase):
+    def test_toolchain_nix_reads_its_source_pins_from_cfg(self):
+        nix = (ROOT / CFG['toolchain']['nix_file']).read_text()
+        self.assertIn('builtins.readFile ../../cfg/asic.json', nix)
+        for key in ('nixpkgs', 'nixpkgs_sha256', 'yosys_slang_url', 'yosys_slang_rev'):
+            with self.subTest(key=key):
+                self.assertTrue(CFG['toolchain'][key])
+                self.assertIn(f'pins.{key}', nix)
+                self.assertNotIn(CFG['toolchain'][key], nix)
+        self.assertNotRegex(nix, r'"[0-9a-f]{40}"|https?://')
 
 
 class Cli(unittest.TestCase):

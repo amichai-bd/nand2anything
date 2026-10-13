@@ -496,36 +496,52 @@ Pass `--dtc $HOME/tools/dtc-1.7.2/bin/dtc` (Ubuntu) or `--dtc /usr/bin/dtc`
 ## ASIC toolchain
 
 Install for [`tools/asic/asic.py`](../tools/asic/SPEC.md) on Ubuntu 24.04,
-native or WSL2, by any agent or person. It needs no Docker and no Nix daemon,
-and changes nothing on the board host. Pins live in
-[`cfg/asic.json`](../../cfg/asic.json). Everything lands in `/nix` and
+native or WSL2, or on Debian 13, by any agent or person. It needs no Docker
+and no Nix daemon, and changes nothing on the board host. Pins live in
+[`cfg/asic.json`](../../cfg/asic.json). Everything lands in `/nix` (or
+`~/.nix-portable` on the [no-root route](#no-root-route-nix-portable)) and in
 `$N2A_ASIC_HOME` (default `~/.cache/n2a-asic`), outside every checkout.
+`asic.py doctor` is the canonical check of the result.
 
 | Need | Amount |
 | --- | --- |
-| Disk | About 4 GB: the `/nix` closure is about 3 GB and ORFS is about 0.6 GB. Each run's `workdir/asic/` takes 30–60 MB; delete it after recording evidence. |
+| Root | Once only, to create `/nix` (step 1). Without root, use the [no-root route](#no-root-route-nix-portable). |
+| Disk | `/nix` peaks at 4–4.5 GB during the install, because the yosys-slang build inputs count too; a Debian 13 run measured 4.2 GB. The runtime closure left after `nix-collect-garbage` is about 2.9 GB. ORFS adds about 0.6 GB, and each run's `workdir/asic/` 30–60 MB; delete those after recording evidence. |
 | RAM | Peak under 1 GB for hack_cpu (detailed route); 4 GB is comfortable. |
-| Time | About 10 minutes on 4 cores: cache downloads, a 5 to 6 minute yosys-slang build, and the ORFS fetch. A hack_cpu `finish` takes 2–7 minutes per platform. |
+| Time | 3–10 minutes: cache downloads, a 5-minute yosys-slang build on 3–4 cores, and a 15-second ORFS fetch. A hack_cpu `finish` takes 2–7 minutes per platform. |
 
 **Network.** The install needs HTTPS to:
 - `nixos.org` and `releases.nixos.org` (installer, pinned nixpkgs);
 - `cache.nixos.org` (prebuilt binaries);
-- `github.com` git (ORFS, yosys-slang and its slang/fmt submodules).
+- `github.com` git (ORFS, yosys-slang and its slang/fmt submodules; the
+  no-root route also downloads its binary from a `github.com` release).
 
 It does not need `api.github.com` or Docker Hub. Behind a TLS-intercepting
-proxy, keep `HTTPS_PROXY` set and point `NIX_SSL_CERT_FILE` and
-`GIT_SSL_CAINFO` at the proxy CA bundle. `toolchain.nix` fetches git sources
-with `builtins.fetchGit` on the host, so the host's git proxy and CA settings
-apply. After the install, runs are offline.
+proxy, keep `HTTPS_PROXY` set and point `NIX_SSL_CERT_FILE`, `SSL_CERT_FILE`
+and `GIT_SSL_CAINFO` at a proxy CA bundle your user can read.
+`toolchain.nix` fetches git sources with `builtins.fetchGit` on the host, so
+the host's git proxy and CA settings apply. After the install, runs are
+offline.
 
-1. **Host packages and Nix, single-user.** Skip the Nix step if `nix-build
-   --version` already works.
+1. **Host packages, `/nix` and Nix, single-user.** Skip the Nix part if
+   `nix-build --version` already works. The installer needs `curl` and
+   `xz-utils`, or it stops with "you do not have 'xz' installed". It creates
+   `/nix` through `sudo`. On a host without `sudo` it fails with
+   `sudo: not found … please manually run 'mkdir -m 0755 /nix && chown <user>
+   /nix' as root`. In that case, have someone with root (the host owner or
+   admin) run exactly that command once, then rerun the installer. With no
+   root at all, use the [no-root route](#no-root-route-nix-portable).
 
    ```bash
    sudo apt install -y git make python3 python3-yaml curl xz-utils
+   sudo mkdir -m 0755 /nix && sudo chown "$USER" /nix
    sh <(curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install) --no-daemon
    . ~/.nix-profile/etc/profile.d/nix.sh
    ```
+
+   Do not relocate the Nix store (`--store`, a custom `NIX_STORE_DIR`). A store
+   outside `/nix/store` cannot use cache.nixos.org, so OpenROAD and KLayout
+   would build from source.
 
 2. **Pinned toolchain and ORFS.** Run from a checkout of this repository:
 
@@ -540,7 +556,8 @@ apply. After the install, runs are offline.
    and GNU time. It also checks out ORFS `26Q2` (`036d1062`) sparsely into
    `$N2A_ASIC_HOME/orfs`, with only the `common`, `sky130hd`, `ihp-sg13g2` and
    `asap7` platforms, plus sky130hd's RCX rules target in `sky130hs`. The
-   toolchain link is a Nix GC root, so `nix-collect-garbage` keeps it.
+   toolchain link is a Nix GC root, so `nix-collect-garbage` keeps it and
+   frees the build inputs.
 
 3. **Environment.** `asic.py` reads only `N2A_ASIC_HOME`; it passes the tool
    paths to ORFS itself. Add it to `~/.bashrc` when it is not the default:
@@ -549,13 +566,50 @@ apply. After the install, runs are offline.
    export N2A_ASIC_HOME=$HOME/.cache/n2a-asic
    ```
 
-4. **Verify.** Both commands must end in `PASS`. The smoke synthesizes
-   hack_cpu on ihp-sg13g2 in a few seconds.
+4. **Verify.** `doctor` must end in `doctor: PASS`, and `smoke` must end in
+   `smoke: PASS`. The smoke synthesizes hack_cpu on ihp-sg13g2 in about
+   5 seconds. `doctor` also proves the slang plugin loads; an ad-hoc
+   `yosys … | head -3` shows only the banner.
 
    ```bash
    python3 -B tools/asic/asic.py doctor
    python3 -B tools/asic/asic.py smoke
    ```
+
+### No-root route (nix-portable)
+
+[nix-portable](https://github.com/DavHau/nix-portable) is a static Nix that
+mounts its own store at `/nix/store` inside a user namespace (bwrap, with
+proot as fallback). Binary-cache substitution keeps working, and it builds
+the same toolchain store path. It needs unprivileged user namespaces
+(`/proc/sys/user/max_user_namespaces` greater than 0) for bwrap; otherwise it
+uses the slower proot. Install it, then do steps 2–4 like this:
+
+```bash
+mkdir -p ~/bin && curl -L -o ~/bin/nix-portable \
+  https://github.com/DavHau/nix-portable/releases/download/v012/nix-portable-x86_64
+chmod +x ~/bin/nix-portable   # sha256 b409c55904c909ac3aeda3fb1253319f86a89ddd1ba31a5dec33d4a06414c72a
+export N2A_ASIC_HOME=$HOME/.cache/n2a-asic
+~/bin/nix-portable nix-build tools/asic/toolchain.nix -o $N2A_ASIC_HOME/toolchain
+python3 -B tools/asic/asic.py install --orfs-only
+NP="$HOME/bin/nix-portable nix shell $(readlink $N2A_ASIC_HOME/toolchain) --command"
+$NP python3 -B tools/asic/asic.py doctor
+$NP python3 -B tools/asic/asic.py smoke
+```
+
+The tools exist only inside the nix-portable namespace, so every `asic.py`
+command after the install runs under `$NP`. `doctor` prints
+`WARN nix-build` there; that is expected and does not fail it. The store
+lives in `~/.nix-portable`, which reached 4.5 GB after the build.
+
+### Reproduced on
+
+| Host | Steps | Result |
+| --- | --- | --- |
+| Claude Code cloud container, Ubuntu 24.04, root, Nix preinstalled | 2–4 from a fresh `env -i` shell with a new `HOME` | `doctor: PASS`, `smoke: PASS`. Step 1's installer was not rerun here. |
+| Debian 13 container, 8 vCPU, `sudo` available | 1–2 (installer, then `nix-build` of `toolchain.nix`) | Nix 2.35.3, `nix-build` 186 s, `/nix` 4.2 GB, versions as pinned. Needed `xz-utils`. ORFS, `doctor` and `smoke` are not yet reported. |
+| Same cloud container, non-root user `np`, nix-portable v012 | No-root route, end to end | Build 6 min 5 s (yosys-slang built locally, same store path), ORFS 17 s, `doctor: PASS` (with `WARN nix-build`), `smoke: PASS` |
+| Debian 13 host without `sudo` or root | 1 | Blocked at `sudo: not found`. The no-root route has not yet been tried on that host. |
 
 ## Validation record
 

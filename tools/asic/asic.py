@@ -93,6 +93,7 @@ class Check:
     ok: bool
     detail: str
     fix: list[str] = field(default_factory=list)
+    warn: bool = False  # reported as WARN; never fails doctor
 
 
 class Host:
@@ -132,8 +133,8 @@ def doctor(config: dict, host: Host) -> list[Check]:
     checks.append(Check("python3 yaml", rc == 0, "importable" if rc == 0 else "missing",
                         [] if rc == 0 else ["sudo apt install python3-yaml (ORFS reads YAML)"]))
     nix = host.which("nix-build")
-    checks.append(Check("nix-build", bool(nix), nix or "not on PATH (needed only to install)",
-                        [] if nix else [guide]))
+    checks.append(Check("nix-build", True, nix or "not on PATH (only `install` needs it)",
+                        [] if nix else [guide], warn=not nix))
 
     probes = (
         ("yosys", [str(paths["yosys"]), "-V"], parse_yosys_version),
@@ -183,7 +184,8 @@ def doctor(config: dict, host: Host) -> list[Check]:
 
 def print_checks(checks: list[Check]) -> int:
     for check in checks:
-        print(f"{'PASS' if check.ok else 'FAIL'}  {check.name:<20} {check.detail}")
+        status = "FAIL" if not check.ok else "WARN" if check.warn else "PASS"
+        print(f"{status}  {check.name:<20} {check.detail}")
         for hint in check.fix:
             print(f"      fix: {hint}")
     failed = [c.name for c in checks if not c.ok]
@@ -193,10 +195,11 @@ def print_checks(checks: list[Check]) -> int:
 
 # ---------------------------------------------------------------- install
 
-def install_plan(config: dict, home: Path) -> list[tuple[list[str], Path | None]]:
+def install_plan(config: dict, home: Path, orfs_only: bool = False
+                 ) -> list[tuple[list[str], Path | None]]:
     orfs = home / "orfs"
     spec = config["orfs"]
-    plan: list[tuple[list[str], Path | None]] = [
+    plan: list[tuple[list[str], Path | None]] = [] if orfs_only else [
         (["nix-build", str(ROOT / config["toolchain"]["nix_file"]), "-o", str(home / "toolchain")], None),
     ]
     if not (orfs / ".git").exists():
@@ -212,9 +215,9 @@ def install_plan(config: dict, home: Path) -> list[tuple[list[str], Path | None]
     return plan
 
 
-def run_install(config: dict, env: dict, dry_run: bool) -> int:
+def run_install(config: dict, env: dict, dry_run: bool, orfs_only: bool = False) -> int:
     home = asic_home(config, env)
-    plan = install_plan(config, home)
+    plan = install_plan(config, home, orfs_only)
     for argv, cwd in plan:
         print(f"{'plan' if dry_run else 'run'}: {' '.join(argv)}" + (f"  (in {cwd})" if cwd else ""))
     if dry_run:
@@ -371,8 +374,8 @@ def read_drc(work: Path, platform: str, design: str) -> dict | None:
         return None
 
 
-def tool_versions(config: dict, home: Path) -> dict:
-    host = Host()
+def tool_versions(config: dict, env: dict) -> dict:
+    host = Host(env)
     versions = {}
     for check in doctor(config, host):
         if check.name in ("yosys", "openroad", "klayout", "orfs"):
@@ -421,7 +424,7 @@ def run_flow(config: dict, env: dict, *, design: str, platform: str, stage: str,
                         drc=read_drc(work, platform, design) if drc else None)
     summary["status"] = status
     summary["elapsed_s"] = round(time.monotonic() - started, 1)
-    summary["toolchain"] = tool_versions(config, home)
+    summary["toolchain"] = tool_versions(config, env)
     summary["work"] = str(work.relative_to(ROOT))
     (work / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
@@ -457,6 +460,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("doctor", help="check every tool, version and the ORFS checkout")
     install = sub.add_parser("install", help="build the pinned toolchain and fetch ORFS")
     install.add_argument("--dry-run", action="store_true")
+    install.add_argument("--orfs-only", action="store_true",
+                         help="skip nix-build (toolchain built another way, e.g. nix-portable)")
 
     def flow_args(p, stage_default):
         p.add_argument("--design", required=True, help="<project>/<design>, e.g. nand2tetris/hack_cpu")
@@ -482,7 +487,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "doctor":
             return print_checks(doctor(config, Host(env)))
         if args.command == "install":
-            return run_install(config, env, args.dry_run)
+            return run_install(config, env, args.dry_run, args.orfs_only)
         if args.command == "smoke":
             smoke = config["smoke"]
             summary = run_flow(config, env, design=smoke["design"], platform=smoke["platform"],

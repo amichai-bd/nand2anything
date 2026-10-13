@@ -1,15 +1,17 @@
 # Pinned open ASIC toolchain for tools/asic/asic.py (wiki/tools/asic/SPEC.md).
 # The host BKM "ASIC toolchain" section owns the install procedure:
 #   nix-build tools/asic/toolchain.nix -o <cache>/toolchain
-# Every pin here must match cfg/asic.json "toolchain".
+# Source pins (nixpkgs tarball, yosys-slang commit) are read from
+# cfg/asic.json "toolchain", the single copy; doctor checks the built versions.
 #
 # OpenROAD 26Q2, KLayout and Yosys come prebuilt from cache.nixos.org (the
 # nixos-26.05 channel). The yosys-slang plugin is not packaged there, so it is
 # built from source at the commit ORFS 26Q2 pins (a few minutes).
 let
+  pins = (builtins.fromJSON (builtins.readFile ../../cfg/asic.json)).toolchain;
   pkgs = import (fetchTarball {
-    url = "https://releases.nixos.org/nixos/26.05/nixos-26.05.11767.7993f34ee47e/nixexprs.tar.xz";
-    sha256 = "1zlk74yi9xzdbbhr7pbwilzx3ij0wa6xn148a5nzg8vwm8y0nw2f";
+    url = pins.nixpkgs;
+    sha256 = pins.nixpkgs_sha256;
   }) { };
 
   yosys-slang = pkgs.stdenv.mkDerivation {
@@ -18,8 +20,8 @@ let
     # builtins.fetchGit runs on the host, so it honours the host's git proxy
     # and CA settings; a sandboxed fetcher would not.
     src = builtins.fetchGit {
-      url = "https://github.com/povik/yosys-slang.git";
-      rev = "64b44616a3798f07453b14ea03e4ac8a16b77313";
+      url = pins.yosys_slang_url;
+      rev = pins.yosys_slang_rev;
       submodules = true;
     };
     nativeBuildInputs = [ pkgs.cmake pkgs.python3 ];

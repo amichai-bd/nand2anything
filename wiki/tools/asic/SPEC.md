@@ -43,7 +43,7 @@ period.
 
 ```text
 python3 -B tools/asic/asic.py doctor
-python3 -B tools/asic/asic.py install [--dry-run]
+python3 -B tools/asic/asic.py install [--dry-run] [--orfs-only]
 python3 -B tools/asic/asic.py smoke
 python3 -B tools/asic/asic.py run   --design P/D --platform X [--stage S] [--period-ns N] [--no-drc] [--jobs J] [--timeout-seconds T]
 python3 -B tools/asic/asic.py sweep --design P/D --platform X --periods-ns 40,20,10 [--stage S] [--jobs J] [--timeout-seconds T]
@@ -61,8 +61,8 @@ python3 -B tools/asic/asic.py sweep --design P/D --platform X --periods-ns 40,20
 
 | Command | Behavior | Exit |
 | --- | --- | --- |
-| `doctor` | `PASS`/`FAIL name detail` lines with `fix:` hints, then `doctor: PASS` or `doctor: FAIL (names)` | 1 on any FAIL |
-| `install` | Prints, then runs: `nix-build tools/asic/toolchain.nix -o $N2A_ASIC_HOME/toolchain`, then a sparse, blobless fetch of the pinned ORFS commit into `$N2A_ASIC_HOME/orfs`. `--dry-run` only prints. | nonzero on a failed step |
+| `doctor` | `PASS`/`WARN`/`FAIL name detail` lines with `fix:` hints, then `doctor: PASS` or `doctor: FAIL (names)`. Only a missing `nix-build` is a WARN, since only `install` needs it. | 1 on any FAIL |
+| `install` | Prints, then runs: `nix-build tools/asic/toolchain.nix -o $N2A_ASIC_HOME/toolchain`, then a sparse, blobless fetch of the pinned ORFS commit into `$N2A_ASIC_HOME/orfs`. `--dry-run` only prints; `--orfs-only` skips `nix-build` (for the [no-root route](../../bkm/bkm_host.md#no-root-route-nix-portable)). | nonzero on a failed step |
 | `smoke` | `cfg/asic.json` `smoke` (hack_cpu, ihp-sg13g2, synth); `smoke: PASS` needs a pass status and a nonzero cell count | 1 on FAIL |
 | `run` | One flow, then `summary.json` printed and written | 1 unless status `pass` |
 | `sweep` | One `run` per period, slowest first, then `sweep.json` | 1 if any point failed to run |
@@ -105,9 +105,13 @@ the platform directory. No tool change is needed.
 
 ## Toolchain pins
 
-[`cfg/asic.json`](../../../cfg/asic.json) and
-[`tools/asic/toolchain.nix`](../../../tools/asic/toolchain.nix) must agree.
-`doctor` enforces this.
+[`cfg/asic.json`](../../../cfg/asic.json) `toolchain` is the only copy of
+the pins:
+- [`tools/asic/toolchain.nix`](../../../tools/asic/toolchain.nix) reads the
+  nixpkgs tarball, its hash, and the yosys-slang URL and commit from it.
+  `test_asic.py` fails if a literal pin reappears there.
+- `doctor` checks that the installed Yosys, OpenROAD and KLayout versions, and
+  the ORFS commit, equal the pinned values.
 
 | Item | Pin |
 | --- | --- |
@@ -134,7 +138,7 @@ together.
 
 | Behavior | Test |
 | --- | --- |
-| Version parsing, doctor PASS/FAIL and hints, install plan, argv, units, synth/DRC report parsing, summary, sweep choice, CLI errors | [`test_asic.py`](../../../tools/asic/tests/test_asic.py) |
+| Pins read only from `cfg/asic.json`, version parsing, doctor PASS/FAIL and hints, install plan, argv, units, synth/DRC report parsing, summary, sweep choice, CLI errors | [`test_asic.py`](../../../tools/asic/tests/test_asic.py) |
 | hack_cpu configs on every platform: shared include, allowed keys, 25 MHz SDC per unit, override hook | [`test_hack_cpu_sky130_floorplan.py`](../../../src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py) |
 | `asic/` layout, including the shared include | [`test_layout.py`](../../../tools/build/tests/test_layout.py) |
 

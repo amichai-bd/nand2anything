@@ -78,7 +78,7 @@ and not silicon.
 | Core / die area | — | 28,181 / 41,957 um² | 10,509 / 11,431 um² | 179 / 242 um² |
 | Setup / hold slack at 25 MHz | 29.10 / 0.40 ns | 21.21 / 0.30 ns | 20.13 / 0.48 ns | 23.44 / 0.06 ns |
 | Power at 25 MHz | — | 0.15 mW | 0.17 mW | 0.005 mW |
-| Reg-to-reg fmax | 91.8 MHz | 244 MHz | 211 MHz | 1,389 MHz |
+| Reg-to-reg fmax, 25 MHz-synthesized netlist | 91.8 MHz | 244 MHz | 211 MHz | 1,389 MHz |
 | Fastest met clock, IO budgets included | — | 286 MHz (3.5 ns; fails 3.0) | 167 MHz (6 ns; fails 5) | 1,250 MHz (0.8 ns; fails 0.6) |
 | Finish at that clock | — | met: setup 0.10 ns, 1,316 cells, 1.88 mW | met: setup 0.19 ns, 814 cells, 1.17 mW | met: setup 0.019 ns, 852 cells, 0.27 mW |
 | DRC | — | route 0. KLayout 12, all global density and fill-coverage rules (`M1–M5.j/k`, `M2–M5Fil.h/k`, `TM1/TM2.c/d`, `AFil.g/g1`); these are chip-level fill obligations on a bare 205 um block, with no spacing or width rule | route 0, KLayout 0 | route 0. KLayout 52 deck findings (M4 tip/run-length, via-width, LIG and M1 spacing); not gated, since ASAP7 is timing and area only |
@@ -90,6 +90,9 @@ EP4CE115F29C7, 40 ns clock on `clk_i`, the other ports virtual pins,
 is the board-level evidence: 1,546 LEs for the whole computer, 47.97 MHz
 system Fmax.
 
-On the same RTL, IHP typ is about 1.2x sky130hd tt, and ASAP7 is about 5.7x
-IHP typ, register to register. IHP cells are about 2x sky130hd area per
-function.
+The reg-to-reg row is measured on the netlist synthesized for 25 MHz, where
+ABC targets 40 ns. Synthesizing for a study clock rebuilds the netlist for
+speed: for example, IHP at 3.5 ns has 329 MHz reg-to-reg, which is why its
+fastest met clock (286 MHz) exceeds the 244 MHz in the row. At that 25 MHz
+netlist, IHP typ is about 1.2x sky130hd tt and ASAP7 about 5.7x IHP typ,
+register to register. IHP cells take about 2x sky130hd area per function.
