@@ -311,6 +311,52 @@ class Pins(unittest.TestCase):
         self.assertEqual(1, sum('chmod' in line for line in block))
 
 
+class Render(unittest.TestCase):
+    def test_specs_name_views_and_take_platform_colours(self):
+        out = Path('/fake/out')
+        for platform in CFG['platforms']:
+            with self.subTest(platform=platform):
+                die, corner = asic.render_specs(CFG, 'nand2tetris/hack_chip', platform,
+                                                Path('/fake/6_final.gds'), out)
+                self.assertEqual(('die', 'fit', str(out / f'hack_chip-{platform}.png')),
+                                 (die['view'], die['box'], die['out']))
+                self.assertEqual(('corner', 'corner', str(out / f'hack_chip-{platform}-corner.png')),
+                                 (corner['view'], corner['box'], corner['out']))
+                self.assertEqual(CFG['render']['layers'][platform], die['layers'])
+                for layer in die['layers']:
+                    self.assertRegex(layer['layer'], r'^\d+/\d+$')
+                    self.assertRegex(layer['color'], r'^#[0-9a-f]{6}$')
+
+    def test_compact_png_is_deterministic_palette_without_metadata(self):
+        import tempfile
+        from PIL import Image
+        parent = ROOT / 'workdir/unit-tests'
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent) as temporary:
+            digests = []
+            for name in ('a.png', 'b.png'):
+                path = Path(temporary) / name
+                image = Image.new('RGB', (64, 32), '#ffffff')
+                for x in range(64):
+                    image.putpixel((x, x % 32), (x * 4, 255 - x * 4, 128))
+                image.info['Software'] = 'test'
+                image.save(path)
+                asic.compact_png(path, 8)
+                with Image.open(path) as result:
+                    self.assertEqual('P', result.mode)
+                    self.assertLessEqual(len(result.getcolors()), 8)
+                    self.assertNotIn('Software', result.info)
+                digests.append(asic.file_sha256(path))
+            self.assertEqual(digests[0], digests[1])
+
+    def test_render_needs_a_finished_run(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            rc = asic.main(['render', '--design', 'nand2tetris/hack_cpu', '--platform', 'sky130hd',
+                            '--tag', 'no-such-run'])
+        self.assertEqual(2, rc)
+        self.assertIn('no final GDS to render', err.getvalue())
+
+
 class Cli(unittest.TestCase):
     def test_bad_design_is_a_clean_error(self):
         with contextlib.redirect_stderr(io.StringIO()) as err:

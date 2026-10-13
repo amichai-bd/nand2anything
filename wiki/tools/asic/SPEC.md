@@ -47,6 +47,7 @@ python3 -B tools/asic/asic.py install [--dry-run] [--orfs-only]
 python3 -B tools/asic/asic.py smoke
 python3 -B tools/asic/asic.py run   --design P/D --platform X [--stage S] [--period-ns N] [--no-drc] [--jobs J] [--timeout-seconds T]
 python3 -B tools/asic/asic.py sweep --design P/D --platform X --periods-ns 40,20,10 [--stage S] [--jobs J] [--timeout-seconds T]
+python3 -B tools/asic/asic.py render --design P/D --platform X [--tag p40ns] [--out DIR]
 ```
 
 | Option | Default | Meaning |
@@ -66,6 +67,7 @@ python3 -B tools/asic/asic.py sweep --design P/D --platform X --periods-ns 40,20
 | `smoke` | `cfg/asic.json` `smoke` (hack_cpu, ihp-sg13g2, synth); `smoke: PASS` needs a pass status and a nonzero cell count | 1 on FAIL |
 | `run` | One flow, then `summary.json` printed and written | 1 unless status `pass` |
 | `sweep` | One `run` per period, slowest first, then `sweep.json` | 1 if any point failed to run |
+| `render` | KLayout batch ([`render_layout.py`](../../../tools/asic/render_layout.py)) renders the run's `6_final.gds` to `<design>-<platform>.png` (whole die) and, when the GDS holds an IHP SRAM macro, `<design>-<platform>-corner.png` (a 240 x 160 um window on the top-left corner of the lowest, leftmost macro); then `render.json` (evidence class "post-route layout, not fabricated", source revision, GDS sha256, KLayout version, per-image bytes, sha256 and view box). Colours: `cfg/asic.json` `render`, the same roles on every platform (top metals hollow; lower metals, gate and active solid; black outlines on macro and pad instances); fill and every other layer hidden; no text or grid; a 32-colour median-cut palette PNG without metadata, so a rerun is byte-identical | 2 without a finished run |
 
 Usage errors (bad design, platform, stage or periods) exit 2. Each run
 deletes and recreates its work directory, so a stale ORFS log never masks a
@@ -135,6 +137,7 @@ together.
 | Path | Role |
 | --- | --- |
 | [`tools/asic/asic.py`](../../../tools/asic/asic.py) | CLI |
+| [`tools/asic/render_layout.py`](../../../tools/asic/render_layout.py) | KLayout batch script behind `render` |
 | [`tools/asic/toolchain.nix`](../../../tools/asic/toolchain.nix) | Pinned toolchain |
 | [`cfg/asic.json`](../../../cfg/asic.json) | Pins, platforms, smoke design |
 | `src/<project>/asic/openroad/` | Design inputs (above) |
@@ -143,7 +146,7 @@ together.
 
 | Behavior | Test |
 | --- | --- |
-| Pins read only from `cfg/asic.json`, version parsing, doctor PASS/FAIL and hints (SRAM views missing or changed), install plan, SRAM fetch failing closed on a digest mismatch, argv, units, synth/DRC report parsing, summary, sweep choice, CLI errors | [`test_asic.py`](../../../tools/asic/tests/test_asic.py) |
+| Pins read only from `cfg/asic.json`, version parsing, doctor PASS/FAIL and hints (SRAM views missing or changed), install plan, SRAM fetch failing closed on a digest mismatch, render specs and the deterministic palette PNG, argv, units, synth/DRC report parsing, summary, sweep choice, CLI errors | [`test_asic.py`](../../../tools/asic/tests/test_asic.py) |
 | hack_cpu configs on every platform: shared include, allowed keys, 25 MHz SDC per unit, override hook | [`test_hack_cpu_sky130_floorplan.py`](../../../src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py) |
 | hack_computer_core on every platform; hack_chip IHP-only: IHP backends, every pad once (12 per side), every SRAM bank placed once inside the core, clock pad at 40 ns, pinned views | [`test_hack_chip_asic.py`](../../../src/nand2tetris/tools/tests/test_hack_chip_asic.py) |
 | `asic/` layout, including the shared include | [`test_layout.py`](../../../tools/build/tests/test_layout.py) |

@@ -58,6 +58,158 @@
       "doc/RM_IHPSG13_2P_1024x16_c2_bm_bist.txt": "6b62be149d1533431e5ffc4eb251feb9445ea8d01b6cda0f87461ff3abb73708"
     }
   },
+  "render": {
+    "width_px": 1200,
+    "colors": 32,
+    "outline_cells": "RM_IHPSG13_\\w+|sg13g2_IOPad\\w+|sg13g2_Corner",
+    "corner": {
+      "cells": "RM_IHPSG13_\\w+",
+      "anchor": "top-left",
+      "size_um": [
+        240,
+        160
+      ],
+      "width_px": 900
+    },
+    "layers": {
+      "ihp-sg13g2": [
+        {
+          "layer": "134/0",
+          "color": "#c9a227",
+          "hollow": true
+        },
+        {
+          "layer": "126/0",
+          "color": "#8b6914",
+          "hollow": true
+        },
+        {
+          "layer": "67/0",
+          "color": "#7b3fa0",
+          "hollow": false
+        },
+        {
+          "layer": "50/0",
+          "color": "#2e8b57",
+          "hollow": false
+        },
+        {
+          "layer": "30/0",
+          "color": "#20b2aa",
+          "hollow": false
+        },
+        {
+          "layer": "10/0",
+          "color": "#d2691e",
+          "hollow": false
+        },
+        {
+          "layer": "8/0",
+          "color": "#4169e1",
+          "hollow": false
+        },
+        {
+          "layer": "5/0",
+          "color": "#e06666",
+          "hollow": false
+        },
+        {
+          "layer": "1/0",
+          "color": "#b6d7a8",
+          "hollow": false
+        }
+      ],
+      "sky130hd": [
+        {
+          "layer": "72/20",
+          "color": "#c9a227",
+          "hollow": true
+        },
+        {
+          "layer": "71/20",
+          "color": "#7b3fa0",
+          "hollow": false
+        },
+        {
+          "layer": "70/20",
+          "color": "#2e8b57",
+          "hollow": false
+        },
+        {
+          "layer": "69/20",
+          "color": "#d2691e",
+          "hollow": false
+        },
+        {
+          "layer": "68/20",
+          "color": "#4169e1",
+          "hollow": false
+        },
+        {
+          "layer": "67/20",
+          "color": "#a0a0a0",
+          "hollow": false
+        },
+        {
+          "layer": "66/20",
+          "color": "#e06666",
+          "hollow": false
+        },
+        {
+          "layer": "65/20",
+          "color": "#b6d7a8",
+          "hollow": false
+        }
+      ],
+      "asap7": [
+        {
+          "layer": "70/0",
+          "color": "#c9a227",
+          "hollow": true
+        },
+        {
+          "layer": "60/0",
+          "color": "#8b6914",
+          "hollow": false
+        },
+        {
+          "layer": "50/0",
+          "color": "#7b3fa0",
+          "hollow": false
+        },
+        {
+          "layer": "40/0",
+          "color": "#2e8b57",
+          "hollow": false
+        },
+        {
+          "layer": "30/0",
+          "color": "#20b2aa",
+          "hollow": false
+        },
+        {
+          "layer": "20/0",
+          "color": "#d2691e",
+          "hollow": false
+        },
+        {
+          "layer": "19/0",
+          "color": "#4169e1",
+          "hollow": false
+        },
+        {
+          "layer": "7/0",
+          "color": "#e06666",
+          "hollow": false
+        },
+        {
+          "layer": "11/0",
+          "color": "#b6d7a8",
+          "hollow": false
+        }
+      ]
+    }
+  },
   "platforms": {
     "sky130hd": {"time_unit_ns": 1.0, "role": "comparison open PDK, fabricable"},
     "ihp-sg13g2": {"time_unit_ns": 1.0, "role": "primary open PDK, fabricable"},

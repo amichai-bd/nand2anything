@@ -502,6 +502,78 @@ def run_flow(config: dict, env: dict, *, design: str, platform: str, stage: str,
     return summary
 
 
+# ---------------------------------------------------------------- render
+
+RENDER_SCRIPT = ROOT / "tools/asic/render_layout.py"
+
+
+def render_specs(config: dict, design: str, platform: str, gds: Path, out_dir: Path) -> list[dict]:
+    """KLayout specs for the whole-die view and, on a design with SRAM macros,
+    the macro-corner view; layer colours come from cfg/asic.json `render`."""
+    spec = config["render"]
+    _, name = design_parts(design)
+    base = {"gds": str(gds), "layers": spec["layers"][platform],
+            "outline_cells": spec["outline_cells"], "corner": spec["corner"]}
+    return [
+        base | {"view": "die", "box": "fit", "width": spec["width_px"],
+                "out": str(out_dir / f"{name}-{platform}.png")},
+        base | {"view": "corner", "box": "corner", "width": spec["corner"]["width_px"],
+                "out": str(out_dir / f"{name}-{platform}-corner.png")},
+    ]
+
+
+def compact_png(path: Path, colors: int) -> None:
+    """Re-encode as an optimized palette PNG without metadata: deterministic
+    (median cut, no dither) and small enough to publish."""
+    from PIL import Image
+    with Image.open(path) as image:
+        palette = image.convert("RGB").quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
+                                                dither=Image.Dither.NONE)
+    palette.save(path, format="PNG", optimize=True)
+
+
+def run_render(config: dict, env: dict, *, design: str, platform: str, tag: str,
+               out_dir: Path | None) -> dict:
+    """Render a finished run's GDS (6_final.gds) to PNGs with KLayout batch
+    mode and write render.json beside them."""
+    if platform not in config["platforms"]:
+        raise AsicError(f"unknown platform {platform}; known: {', '.join(config['platforms'])}")
+    _, name = design_parts(design)
+    work = work_dir(design, platform, tag)
+    gds = work / "results" / platform / name / "base/6_final.gds"
+    if not gds.is_file():
+        raise AsicError(f"no final GDS to render: {gds.relative_to(ROOT)} (run --stage finish first)")
+    out_dir = out_dir or work / "render"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    klayout = tool_paths(asic_home(config, env))["klayout"]
+    images = []
+    for spec in render_specs(config, design, platform, gds, out_dir):
+        spec_path = Path(spec["out"]).with_suffix(".spec.json")
+        spec_path.write_text(json.dumps(spec, indent=2) + "\n")
+        done = subprocess.run([str(klayout), "-zz", "-rd", f"spec={spec_path}", "-r", str(RENDER_SCRIPT)],
+                              capture_output=True, text=True, env=env, timeout=DEFAULT_TIMEOUT)
+        spec_path.unlink()
+        info_path = Path(spec["out"] + ".info.json")
+        if spec["view"] == "corner" and "no instance matches" in done.stdout + done.stderr:
+            continue  # a design without SRAM macros has no corner view
+        if done.returncode != 0 or not info_path.is_file():
+            raise AsicError(f"klayout render failed rc={done.returncode}: {(done.stdout + done.stderr)[-400:]}")
+        info = json.loads(info_path.read_text())
+        info_path.unlink()
+        compact_png(Path(spec["out"]), config["render"]["colors"])
+        images.append({"view": spec["view"], "file": Path(spec["out"]).name,
+                       "bytes": Path(spec["out"]).stat().st_size,
+                       "sha256": file_sha256(Path(spec["out"])), "box_um": info["box_um"],
+                       "outlined_instances": info["outlined"]})
+    revision = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+                              capture_output=True, text=True).stdout.strip()
+    record = {"design": design, "platform": platform, "evidence": "post-route layout, not fabricated",
+              "source_revision": revision, "gds_sha256": file_sha256(gds),
+              "klayout": tool_versions(config, env).get("klayout"), "images": images}
+    (out_dir / "render.json").write_text(json.dumps(record, indent=2) + "\n")
+    return record
+
+
 def parse_periods(text: str) -> list[float]:
     try:
         periods = [float(item) for item in text.split(",") if item.strip()]
@@ -551,6 +623,11 @@ def main(argv: list[str] | None = None) -> int:
     flow_args(sweep, "cts")
     sweep.add_argument("--periods-ns", required=True, help="comma-separated, e.g. 40,20,10,5")
     sub.add_parser("smoke", help="synthesis-only hack_cpu check of an installed toolchain")
+    render = sub.add_parser("render", help="render a finished run's GDS to PNGs (KLayout batch)")
+    render.add_argument("--design", required=True)
+    render.add_argument("--platform", required=True)
+    render.add_argument("--tag", default="p40ns", help="run tag under workdir/asic (default p40ns)")
+    render.add_argument("--out", type=Path, help="output directory (default <run>/render)")
     args = parser.parse_args(argv)
 
     try:
@@ -577,6 +654,11 @@ def main(argv: list[str] | None = None) -> int:
                                timeout=args.timeout_seconds)
             print(json.dumps(summary, indent=2))
             return 0 if summary["status"] == "pass" else 1
+        if args.command == "render":
+            record = run_render(config, env, design=args.design, platform=args.platform,
+                                tag=args.tag, out_dir=args.out)
+            print(json.dumps(record, indent=2))
+            return 0
         if args.command == "sweep":
             points = []
             for period in parse_periods(args.periods_ns):
