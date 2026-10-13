@@ -60,11 +60,36 @@ declared boundary, not Hack memory compatibility. The program uses A literals,
 `D=A`, `D=D+A`, a taken `D;JGT` and `M=D`, and must write 5 to RAM[0], which the
 read-first RAM publishes on the next edge; the fail path loops without it.
 
-## ASIC floorplan
+## ASIC estimates
 
-sky130hd OpenROAD-flow-scripts inputs
-([`config.mk`](../../../../src/nand2tetris/asic/openroad/sky130hd/hack_cpu/config.mk),
-[`constraint.sdc`](../../../../src/nand2tetris/asic/openroad/sky130hd/hack_cpu/constraint.sdc),
-[layout](../../../../AGENTS.md#canonical-layout-and-reuse)): top `hack_cpu`
-(no on-chip memory) from `hack_alu.sv` and `hack_cpu.sv`, `clk_i` at 40 ns. No
-smoke RAM, vendored PDK, `n2a_sync_ram_asic.sv` or GDS run.
+`hack_cpu` alone (no on-chip memory), from the same RTL on each target.
+[`asic.py`](../../../tools/asic/SPEC.md) runs ORFS 26Q2 with
+[`hack_cpu.mk`](../../../../src/nand2tetris/asic/openroad/hack_cpu.mk) plus one
+`config.mk`/`constraint.sdc` pair per platform. The product clock is 25 MHz;
+faster clocks are **study clocks** from `sweep` (CTS-stage estimate), each
+confirmed by a full `finish` run. IO paths carry 20% input and 20% output
+budgets. Numbers are estimates at the stated corner. They are not sign-off
+and not silicon.
+
+| Item | FPGA (Quartus) | IHP SG13G2 | sky130hd | ASAP7 (predictive) |
+| --- | --- | --- | --- | --- |
+| Corner | Slow 1200 mV 85 C | typ 1.20 V 25 C | tt 1.80 V 25 C | TT 0.7 V (TC) |
+| Size at 25 MHz | 172 LEs, 47 registers (EP4CE115F29C7) | 1,106 cells, 12,284 um² | 787 cells, 5,573 um² | 815 cells, 80.6 um² |
+| Core / die area | — | 28,181 / 41,957 um² | 10,509 / 11,431 um² | 179 / 242 um² |
+| Setup / hold slack at 25 MHz | 29.10 / 0.40 ns | 21.21 / 0.30 ns | 20.13 / 0.48 ns | 23.44 / 0.06 ns |
+| Power at 25 MHz | — | 0.15 mW | 0.17 mW | 0.005 mW |
+| Reg-to-reg fmax | 91.8 MHz | 244 MHz | 211 MHz | 1,389 MHz |
+| Fastest met clock, IO budgets included | — | 286 MHz (3.5 ns; fails 3.0) | 167 MHz (6 ns; fails 5) | 1,250 MHz (0.8 ns; fails 0.6) |
+| Finish at that clock | — | met: setup 0.10 ns, 1,316 cells, 1.88 mW | met: setup 0.19 ns, 814 cells, 1.17 mW | met: setup 0.019 ns, 852 cells, 0.27 mW |
+| DRC | — | route 0. KLayout 12, all global density and fill-coverage rules (`M1–M5.j/k`, `M2–M5Fil.h/k`, `TM1/TM2.c/d`, `AFil.g/g1`); these are chip-level fill obligations on a bare 205 um block, with no spacing or width rule | route 0, KLayout 0 | route 0. KLayout 52 deck findings (M4 tip/run-length, via-width, LIG and M1 spacing); not gated, since ASAP7 is timing and area only |
+| GDS | Not applicable | Yes | Yes | Yes |
+
+**FPGA column.** A study fit of `hack_cpu` alone: Quartus 25.1std.0 on
+EP4CE115F29C7, 40 ns clock on `clk_i`, the other ports virtual pins,
+`derive_clock_uncertainty`. The [system build](../system/HAS.md#synthesis-results)
+is the board-level evidence: 1,546 LEs for the whole computer, 47.97 MHz
+system Fmax.
+
+On the same RTL, IHP typ is about 1.2x sky130hd tt, and ASAP7 is about 5.7x
+IHP typ, register to register. IHP cells are about 2x sky130hd area per
+function.
