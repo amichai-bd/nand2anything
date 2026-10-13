@@ -220,6 +220,7 @@ arrays; only a fresh fit proves the explicit backends.
 | nand2linux host window (`n2l_hostwin g_lane[*].u_plane`, 4) | 16,384 x 8 | A `host_win_idx`, B `core_win_idx` | A host, B core lane write | `n2a_tdp_ram` ([hostbridge](../../nand2linux/hostbridge/HAS.md#shared-window)) | Disjoint areas; core holds its Q104H word while `ready_Q103H` low. |
 | nand2linux boot ROM (`n2l_boot_rom u_rom`) | 256 x 128 | `pick_idx` | none | `n2a_rom` | `BOOT_ROM_HEX_NAME`; `PLUSARG_INIT` selects `+BOOT_ROM_HEX=<file>`; oracles `n2l_boot_rom_contract`, `n2l_boot_rom_plusarg`. |
 | nand2tetris ROM, RAM, screen | 32768 x 16, 16384 x 16, 8192 x 16 | | | `n2a_rom`, `n2a_sync_ram`, `n2a_tdp_ram` | [Hack computer](../../nand2tetris/system/HAS.md). |
+| nand2mario VRAM, WRAM, ASIC lists only (`n2m_dual_port_ram_asic` `g_shared_sram.u_store`) | 8192 x 8 | shared by the two ports | port A, or a posted port-A write | `n2a_sync_ram` | Never reads a write edge's word; [memory ASIC backend](../../nand2mario/memory/HAS.md#asic-backend). |
 
 Coinciding read and write addresses use `n2a_sync_ram` (keeping `Single
 Port`); Doom queues and FIFOs are register arrays. Fitter gates match RAM-report

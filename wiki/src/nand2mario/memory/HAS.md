@@ -151,10 +151,23 @@ the write enable; the array has no reset or initialization. Four
 `g_invalid_addr_width`, `g_invalid_byte_lanes`) reject bad configurations;
 macros require known controls and write data outside reset.
 
+## ASIC backend
+
+[`n2m_dual_port_ram_asic.sv`](../../../../src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv)
+defines the same module and ports; only an ASIC source list (the
+[chip](../chip/HAS.md) flow) or a DV target proving it selects it, never
+with the portable file (unit-tested). It keeps RAM-R1 to RAM-R5 at the
+ports, so `n2m_memory` is unchanged.
+
+- **Shared single-port store** for single-clock byte stores of 8 KiB or more (VRAM, WRAM): one common `n2a_sync_ram` (which the ASIC flow maps to SRAM macros) serves both ports. Port B owns the store on its read edges. A port-A write on such an edge is **posted** (`pend_*_q`) and written on the next edge without a port-B read; a later port-B read of that address before then is **forwarded** the posted byte; the port-B read on the write edge itself returns the old byte (RAM-R3). The valid registers, bypass and holds are the portable ones, so every output equals the portable backend's on every edge.
+- **Sharing rule** (asserted `shared_port_a_read_exclusive`, `shared_one_posted_write`): port A never reads on a port-B read edge or while a write is posted, and never writes while one is posted. `n2m_memory` meets it: the PPU reads VRAM only in mode 3, where every CPU access is blocked at acceptance, so the only overlap is a CPU write accepted on the last mode-2 edge and landing on a PPU read edge; the CPU's next access is a machine cycle later, after the posted write left. WRAM has no port-B reader. A reset of either port drops a posted write (the VRAM reset sweep rewrites every byte).
+- **Read data on a write edge is never used**: a same-edge port-A read and write returns the bypassed write byte, and a port-B read never shares an edge with a store write. The store may therefore be read-first or write-through, so the IHP 1P macros' write-through collision does not matter here.
+- **Two-port array** for every other store (OAM, HRAM, the loader buffer, any dual-clock instance): the portable array, flops in the ASIC flow. OAM must stay two-port: DMA writes OAM while the PPU reads it.
+
 ## Files
 
 | Path | Role |
 | --- | --- |
 | [`rtl/memory/n2m_memory_pkg.sv`](../../../../src/nand2mario/rtl/memory/n2m_memory_pkg.sv), [`n2m_memory_decode.sv`](../../../../src/nand2mario/rtl/memory/n2m_memory_decode.sv), [`n2m_memory.sv`](../../../../src/nand2mario/rtl/memory/n2m_memory.sv) | Memory map |
-| [`rtl/memory/n2m_dual_port_ram.sv`](../../../../src/nand2mario/rtl/memory/n2m_dual_port_ram.sv) | Substrate |
+| [`rtl/memory/n2m_dual_port_ram.sv`](../../../../src/nand2mario/rtl/memory/n2m_dual_port_ram.sv), [`n2m_dual_port_ram_asic.sv`](../../../../src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv) | Substrate: portable and ASIC backends |
 | [`dv/memory/`](../../../../src/nand2mario/dv/memory/) | Model and tests ([DV](DV.md)) |

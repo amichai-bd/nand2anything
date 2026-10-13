@@ -277,6 +277,39 @@
       }
     },
     {
+      "id": "check:diagram-build:mario:chip",
+      "area": "mario",
+      "purpose": "Elaborate and render the nand2mario/chip profile into fresh disposable output; not publication or functional simulation.",
+      "argv": [
+        "python3",
+        "-B",
+        "tools/rtl_diagram/rtl_diagram.py",
+        "build",
+        "nand2mario",
+        "--profile",
+        "chip",
+        "--workdir",
+        "{output}"
+      ],
+      "stages": [
+        "elaborate",
+        "render"
+      ],
+      "timeout_seconds": 120,
+      "source": "tools/rtl_diagram/rtl_diagram.py",
+      "physical": false,
+      "inputs": [
+        "cfg/rtl_diagram.json"
+      ],
+      "artifacts": [
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.json",
+        "rtl_diagram/nand2mario/nand2mario-rtl-diagram.html"
+      ],
+      "tools": {
+        "VERILATOR": "verilator"
+      }
+    },
+    {
       "id": "check:diagram-build:mario:timer",
       "area": "mario",
       "purpose": "Elaborate and render the nand2mario/timer profile into fresh disposable output; not publication or functional simulation.",

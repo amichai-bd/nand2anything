@@ -57,5 +57,21 @@ python3 tools/build/build.py test n2m_dual_port_ram_dual_collision_fail # expect
 python3 tools/build/build.py test n2m_partial_read_write_fail # expected failure
 ```
 
+## ASIC backend
+
+The [ASIC backend](HAS.md#asic-backend) runs over the portable
+`n2a_sync_ram` as the behavioral SRAM model.
+
+| Target | Checks |
+| --- | --- |
+| `n2m_dual_port_ram_shared` | 8192 x 8 shared path, seed 584, 20,000 edges: every edge's valids and data equal an independent model of the portable contract. Directed: a write posted under a port-B burst, read-first on its edge, forwarding to later burst reads of its address, retirement, write-first same-port read/write. Random: port-B bursts of 1-5 edges over eight hot addresses, port-A reads and writes under the sharing rule; final store contents. Disabling forwarding fails it. |
+| `n2m_system_asic_ram`, `n2m_system_background_asic_ram`, `n2m_system_objects_asic_ram` | The [smoke, background and objects](../system/DV.md) targets unchanged except the ASIC backend: the CPU oracle, frame renderer and signatures pass with VRAM and WRAM on the shared store and every sharing assertion live. |
+
+```sh
+python3 tools/build/build.py test n2m_dual_port_ram_shared
+python3 -m src.nand2mario.tools.system_regression --program system_background_asic_ram \
+  --output workdir/<fresh>/out --workdir workdir/<fresh>/sim
+```
+
 Blocking-level and DMA timing belong to the [video](../video/DV.md) and
 [DMA](../dma/DV.md) plans.

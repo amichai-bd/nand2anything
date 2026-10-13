@@ -33,11 +33,14 @@ on our 25 MHz FPGA with SDRAM, game switching, UART and VGA.
 | `pixel_valid_o`, `pixel_shade_o[1:0]`, `pixel_x_o[7:0]`, `pixel_y_o[7:0]`, `line_start_o`, `frame_start_o` | [PPU stream](../video/HAS.md#interface). |
 | `vga_red_o`, `vga_green_o`, `vga_blue_o` `[3:0]`, `vga_hsync_o`, `vga_vsync_o`, `pixel_start_o` | [VGA output](../display/HAS.md#interface). |
 | `frame_swapped_o`, `frame_dropped_o`, `frame_repeated_o`, `display_valid_o` | Bank-policy observation. |
-| `dram_addr_o[12:0]`, `dram_ba_o[1:0]`, `dram_cas_n_o`, `dram_cke_o`, `dram_clk_o`, `dram_cs_n_o`, `dram_dqml_o`, `dram_dqmh_o`, `dram_ras_n_o`, `dram_we_n_o`, `dram_dq_o[15:0]`, `dram_dq_oe_o`, `dram_dq_i[15:0]` | [SDRAM pins](../storage/HAS.md#controller-interface), data bus split; idle (deselected, clock low, released) with the on-chip backing. |
+| `dram_addr_o[12:0]`, `dram_ba_o[1:0]`, `dram_cas_n_o`, `dram_cke_o`, `dram_clk_o`, `dram_cs_n_o`, `dram_dqml_o`, `dram_dqmh_o`, `dram_ras_n_o`, `dram_we_n_o`, `dram_dq_o[15:0]`, `dram_dq_oe_o`, `dram_dq_i[15:0]` | [SDRAM pins](../storage/HAS.md#controller-interface), data bus split; idle (deselected, clock low, released) with the on-chip or external backing. |
+| `cart_bus_request_o`, `cart_bus_ready_i`, `cart_bus_response_i` | [External cartridge bus](#cartridge-backing) (backing records); request all-zero, inputs ignored unless `CART_EXTERNAL`. |
 
 | Parameter | Meaning |
 | --- | --- |
 | `CART_SDRAM` | 0: on-chip backing (default); 1: SDRAM backing. |
+| `CART_EXTERNAL` | 1: off-chip backing on the `cart_bus_*` pins (the [ASIC chip](../chip/HAS.md)); excludes `CART_SDRAM` (parameter assertion). |
+| `DISPLAY` | 1 (default): the display tier drives the VGA pins and serves snapshots. 0: VGA pins parked (syncs high), `display_valid_o` and the snapshot levels low, so synthesis removes the unused tier. |
 | `CART_ROM_BYTES`, `CART_RAM_BYTES` | On-chip sizes, default 2 MiB and 32 KiB. |
 | `UART_CLKS_PER_BIT` | Loader bit period: 217 (115200 at 25 MHz) on the board, 8 in simulation. |
 | `CART_LIBRARY` | 1 composes the [menu/library](../sw/HAS.md) (see below). |
@@ -68,6 +71,19 @@ after acceptance; the SDRAM `n2m_sdram_backing` (`g_sdram`,
 [storage](../storage/HAS.md)) answers a read nine clocks after acceptance
 plus up to five for refresh, inside the machine cycle, so the console runs
 unstretched from either.
+
+The external backing (`g_external`, the [ASIC chip](../chip/HAS.md)) puts
+both backing ports on one off-chip bus with the backing records: the
+request is held until an edge samples `cart_bus_ready_i`, exactly one
+response follows on a later edge, and one request is outstanding. The
+SDRAM backing's arbitration applies: the mapper's ready is the bus ready
+while nothing is outstanding, the load port's ready also excludes an edge
+on which the mapper presents. `ext_owner_load_q` routes each response to
+the owner recorded at acceptance; `reset_i` clears the outstanding flag, so
+a response then is dropped. `initialized` is constant. A device that is
+always ready and answers on the next edge gives the on-chip timing.
+Assertions: known ready and response valid, no unrequested response, no
+mapper ROM write.
 
 The load port is shared: `direct_request` (a ROM write) is valid only while
 `load_outstanding_q` is low; `load_request = rom_load_write_i ?
@@ -151,7 +167,7 @@ keeps the ordinary mapper and direct load. The menu scenarios and the
 
 | Path | Role |
 | --- | --- |
-| [`rtl/system/n2m_system.sv`](../../../../src/nand2mario/rtl/system/n2m_system.sv) | Top |
+| [`rtl/system/n2m_system.sv`](../../../../src/nand2mario/rtl/system/n2m_system.sv) | Top; [ASIC chip](../chip/HAS.md) wrappers beside it |
 | [`dv/system/`](../../../../src/nand2mario/dv/system/) | Tests, [`peripheral_model.py`](../../../../src/nand2mario/dv/system/peripheral_model.py), SDRAM fixture |
 | [`sw/system/`](../../../../src/nand2mario/sw/system/) | Owned programs and layouts |
 | [`tools/mbc1_image.py`](../../../../src/nand2mario/tools/mbc1_image.py), [`tools/system_regression.py`](../../../../src/nand2mario/tools/system_regression.py) | Image expander, regression preparation |
