@@ -48,15 +48,15 @@ module n2m_chip_fixture #(
   output logic [31:0]                        cart_reads_o,
   output logic [31:0]                        cart_writes_o
 );
-  // Chip pads.
-  tri          clk_pad, reset_pad, uart_rx_pad, uart_tx_pad;
-  tri  [7:0]   buttons_pad;
-  tri          pixel_valid_pad, line_start_pad, frame_start_pad;
-  tri  [1:0]   pixel_shade_pad;
-  tri          cart_valid_pad, cart_write_pad, cart_ram_pad;
-  tri  [20:0]  cart_address_pad;
-  tri  [7:0]   cart_write_data_pad, cart_read_data_pad;
-  tri          cart_ready_pad, cart_response_valid_pad;
+  // Chip pins.
+  logic        clk_pad, reset_pad, uart_rx_pad, uart_tx_pad;
+  logic [7:0]  buttons_pad;
+  logic        pixel_valid_pad, line_start_pad, frame_start_pad;
+  logic [1:0]  pixel_shade_pad;
+  logic        cart_valid_pad, cart_write_pad, cart_ram_pad;
+  logic [20:0] cart_address_pad;
+  logic [7:0]  cart_write_data_pad, cart_read_data_pad;
+  logic        cart_ready_pad, cart_response_valid_pad;
 
   assign clk_pad = clk_i;
   assign reset_pad = reset_i;

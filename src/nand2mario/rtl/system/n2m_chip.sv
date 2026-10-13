@@ -1,6 +1,6 @@
 `default_nettype none
 
-// nand2mario ASIC chip top (wiki/src/nand2mario/system/HAS.md, "ASIC chip"):
+// nand2mario ASIC chip top (wiki/src/nand2mario/chip/HAS.md):
 // the IHP SG13G2 sg13g2_io pad ring around n2m_chip_core and nothing else.
 // Every signal pin has one pad: sg13g2_IOPadIn for an input,
 // sg13g2_IOPadOut4mA for an output (no pin is bidirectional). Four core
@@ -9,31 +9,32 @@
 // corners, fillers and bond pads. The clock enters through its input pad
 // and the clock tree starts at that pad's p2c pin.
 //
-// Pad ports are resolved nets (inout tri) because each pad cell's pad pin
-// is inout. Simulation uses the behavioral pad models in
-// src/nand2mario/dv/system/n2m_chip_pads.sv; the ASIC flow uses the PDK
-// cells.
+// The pad cells' pad pins are inout in the PDK; every one here is used in
+// one direction only, so the chip ports are plain inputs and outputs.
+// Simulation uses directional behavioral pad models
+// (src/nand2mario/dv/system/n2m_chip_pads.sv); the ASIC flow uses the PDK
+// cells as black boxes.
 module n2m_chip #(
   // Loader UART bit period in clocks (217 is 115200 baud at 25 MHz).
   parameter int unsigned UART_CLKS_PER_BIT = 217
 ) (
-  inout  tri clk_pad,
-  inout  tri reset_pad,
-  inout  tri uart_rx_pad,
-  inout  tri uart_tx_pad,
-  inout  tri [7:0] buttons_pad,
-  inout  tri pixel_valid_pad,
-  inout  tri [1:0] pixel_shade_pad,
-  inout  tri line_start_pad,
-  inout  tri frame_start_pad,
-  inout  tri cart_valid_pad,
-  inout  tri cart_write_pad,
-  inout  tri cart_ram_pad,
-  inout  tri [20:0] cart_address_pad,
-  inout  tri [7:0] cart_write_data_pad,
-  inout  tri cart_ready_pad,
-  inout  tri cart_response_valid_pad,
-  inout  tri [7:0] cart_read_data_pad
+  input  logic clk_pad,
+  input  logic reset_pad,
+  input  logic uart_rx_pad,
+  output logic uart_tx_pad,
+  input  logic [7:0] buttons_pad,
+  output logic pixel_valid_pad,
+  output logic [1:0] pixel_shade_pad,
+  output logic line_start_pad,
+  output logic frame_start_pad,
+  output logic cart_valid_pad,
+  output logic cart_write_pad,
+  output logic cart_ram_pad,
+  output logic [20:0] cart_address_pad,
+  output logic [7:0] cart_write_data_pad,
+  input  logic cart_ready_pad,
+  input  logic cart_response_valid_pad,
+  input  logic [7:0] cart_read_data_pad
 );
   logic clk_p2c;
   logic reset_p2c;

@@ -3,7 +3,7 @@
 # ../../n2m_chip.mk. Clock: constraint.sdc, the 25 MHz n2m product clock
 # (40 ns) on the clock pad's p2c pin by default.
 #
-# Pads (wiki/src/nand2mario/system/HAS.md, "ASIC chip"): 59 signal pads and
+# Pads (wiki/src/nand2mario/chip/HAS.md): 59 signal pads and
 # 8 supply pads; ORFS pad.tcl places them by instance name per side, then
 # corners, fillers and bond pads. The die is core-limited (logic plus four
 # 4096x8 macros), not pad-limited.
@@ -13,23 +13,20 @@ include $(_N2A_HERE)/../../n2m_chip.mk
 export PLATFORM = ihp-sg13g2
 export SDC_FILE = $(_N2A_HERE)/constraint.sdc
 
-# IHP views: the pad cells, the SRAM macro and its single-port backend.
+# IHP views: the SRAM macro and its single-port backend. The pad cells and
+# the macro have no Verilog source here: synthesis reads every liberty file
+# as a black box before the RTL, and slang resolves the instances to them.
+# The pad liberty, LEF and GDS come from the platform when FOOTPRINT_TCL is
+# set.
 N2M_IHP_RAM_BACKEND ?= $(N2A_ROOT)/src/common/rtl/n2a_sync_ram_ihp.sv
 N2M_IHP_MACRO = RM_IHPSG13_1P_4096x8_c3_bm_bist
-export VERILOG_FILES := $(filter-out %/n2a_sync_ram_asic.sv,$(VERILOG_FILES)) \
-    $(N2M_IHP_RAM_BACKEND) \
-    $(FLOW_HOME)/platforms/ihp-sg13g2/verilog/sg13g2_io.v \
-    $(FLOW_HOME)/platforms/ihp-sg13g2/verilog/$(N2M_IHP_MACRO).v
 _N2M_IHP_VIEWS = $(FLOW_HOME)/platforms/ihp-sg13g2
+export VERILOG_FILES := $(filter-out %/n2a_sync_ram_asic.sv,$(VERILOG_FILES)) $(N2M_IHP_RAM_BACKEND)
 export ADDITIONAL_LEFS = $(_N2M_IHP_VIEWS)/lef/$(N2M_IHP_MACRO).lef
 export ADDITIONAL_GDS = $(_N2M_IHP_VIEWS)/gds/$(N2M_IHP_MACRO).gds
 export ADDITIONAL_TYP_LIBS = $(_N2M_IHP_VIEWS)/lib/$(N2M_IHP_MACRO)_typ_1p20V_25C.lib
 export ADDITIONAL_SLOW_LIBS = $(_N2M_IHP_VIEWS)/lib/$(N2M_IHP_MACRO)_slow_1p08V_125C.lib
 export ADDITIONAL_FAST_LIBS = $(_N2M_IHP_VIEWS)/lib/$(N2M_IHP_MACRO)_fast_1p32V_m55C.lib
-# Liberty cells listed here are black boxes to synthesis: the macro and the
-# pad cells keep their instances instead of their Verilog bodies.
-export ADDITIONAL_LIBS = $(ADDITIONAL_TYP_LIBS) \
-    $(_N2M_IHP_VIEWS)/lib/sg13g2_io_typ_1p2V_3p3V_25C.lib
 
 export FOOTPRINT_TCL = $(FLOW_HOME)/platforms/ihp-sg13g2/pad.tcl
 export PDN_TCL = $(_N2A_HERE)/pdn.tcl

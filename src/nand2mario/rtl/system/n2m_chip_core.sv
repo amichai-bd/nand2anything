@@ -1,8 +1,8 @@
 `default_nettype none
 `include "src/common/rtl/macros.vh"
 
-// Pad-less core of the nand2mario ASIC chip (wiki/src/nand2mario/system/HAS.md,
-// "ASIC chip"): n2m_system with the off-chip cartridge bus (CART_EXTERNAL)
+// Pad-less core of the nand2mario ASIC chip (wiki/src/nand2mario/chip/HAS.md):
+// n2m_system with the off-chip cartridge bus (CART_EXTERNAL)
 // and without the FPGA display tier (DISPLAY = 0), wrapped with the chip's
 // reset and button synchronizers. Its ports are exactly the chip's signal
 // pins; n2m_chip adds only the IHP pad ring around it, and the core-only

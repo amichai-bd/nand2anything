@@ -63,19 +63,6 @@ RESOLVED_NET_INVENTORY: dict[str, tuple[str, ...]] = {
     # nand2mario: the DE10-Lite board smoke resolves the board top's SDRAM
     # data pins against the owned SDRAM device model.
     'src/nand2mario/dv/fpga/n2m_de10_lite_fixture.sv': ('DRAM_DQ',),
-    # nand2mario ASIC chip: every chip pin is an IHP pad's inout pad net, in
-    # the chip top, its lockstep fixture and the behavioral pad models.
-    'src/nand2mario/rtl/system/n2m_chip.sv':
-        ('clk_pad', 'reset_pad', 'uart_rx_pad', 'uart_tx_pad', 'buttons_pad', 'pixel_valid_pad',
-             'pixel_shade_pad', 'line_start_pad', 'frame_start_pad', 'cart_valid_pad',
-             'cart_write_pad', 'cart_ram_pad', 'cart_address_pad', 'cart_write_data_pad',
-             'cart_ready_pad', 'cart_response_valid_pad', 'cart_read_data_pad'),
-    'src/nand2mario/dv/system/n2m_chip_fixture.sv':
-        ('clk_pad', 'reset_pad', 'uart_rx_pad', 'uart_tx_pad', 'buttons_pad', 'pixel_valid_pad',
-             'pixel_shade_pad', 'line_start_pad', 'frame_start_pad', 'cart_valid_pad',
-             'cart_write_pad', 'cart_ram_pad', 'cart_address_pad', 'cart_write_data_pad',
-             'cart_ready_pad', 'cart_response_valid_pad', 'cart_read_data_pad'),
-    'src/nand2mario/dv/system/n2m_chip_pads.sv': ('pad',),
     # DE2-115 lower x16 device, the same resolved controller/model boundary.
     'src/nand2mario/dv/fpga/n2m_de2_115_fixture.sv': ('DRAM_DQ',),
     'src/nand2doom/rtl/other/n2d_de2_115.sv': ('DRAM_DQ',),
