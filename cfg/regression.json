@@ -4131,16 +4131,16 @@
         "registry.json"
       ],
       "tools": {},
-      "level": null,
+      "level": "level1",
       "measurement": {
         "entry": "registry:hack_tetris:test",
-        "run_id": "762fda667b8f42789912194408d82549",
+        "run_id": "b8fd2796c6fd4dd2bb69f3834df50cd2",
         "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
         "cache": "clean",
-        "elapsed": 36.294255308001084,
+        "elapsed": 45.541374242999154,
         "result": "PASS",
-        "recipe_sha256": "38d3e222ebdb6244eefbe319423127cb24ab619f48b4f043f32be133e0f62f03",
-        "revision": "5b8ee2f5feb7b3c72a5c4397d59a9aac74265965"
+        "recipe_sha256": "5b5105264e629bc185fdc397ad5c148ecb36bfc8ee5183b86f7058fdb5105428",
+        "revision": "3df9ed251db37b870dc8f80a490126fd5c5d7898"
       }
     },
     "python:src/nand2tetris/tools/tests/test_tetris_sim.py": {
@@ -4222,16 +4222,16 @@
       }
     },
     "registry:hack_system_smoke:test": {
-      "level": null,
+      "level": "level1",
       "measurement": {
         "entry": "registry:hack_system_smoke:test",
-        "run_id": "dc638e10baf14008ab85f1f55b1071c7",
+        "run_id": "b5857f5310d34d4480c1b557061d2c9a",
         "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
         "cache": "clean",
-        "elapsed": 14.063007378001203,
+        "elapsed": 23.579026641000382,
         "result": "PASS",
-        "recipe_sha256": "2f2ee3e35782584c5ed60797901747feaf788bec0250b60e0e2c4491fd9e8999",
-        "revision": "5b8ee2f5feb7b3c72a5c4397d59a9aac74265965"
+        "recipe_sha256": "e37f292c4d92a17ed201604fb79c105bbc616ceea3609feee0777384841f3807",
+        "revision": "3df9ed251db37b870dc8f80a490126fd5c5d7898"
       }
     },
     "registry:hack_vga:test": {
@@ -4287,16 +4287,16 @@
       }
     },
     "registry:hack_uart_bridge:test": {
-      "level": null,
+      "level": "level1",
       "measurement": {
         "entry": "registry:hack_uart_bridge:test",
-        "run_id": "6ef27204eb874662a15c39f6f13cd61c",
+        "run_id": "57a22f1c9ecf4169b5d090fc2089c3bc",
         "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
         "cache": "clean",
-        "elapsed": 16.61346319400036,
+        "elapsed": 26.170821636000255,
         "result": "PASS",
-        "recipe_sha256": "77eb793859d3a6754ddf0e88f63b40bf0ee114d42b874f75f90ce1c4510f06fd",
-        "revision": "5b8ee2f5feb7b3c72a5c4397d59a9aac74265965"
+        "recipe_sha256": "4abe2d0a2a3bc358ad2628959c5ec75485453e1aa10eddede858a743c1973b86",
+        "revision": "3df9ed251db37b870dc8f80a490126fd5c5d7898"
       }
     },
     "python:src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py": {
@@ -5960,6 +5960,19 @@
         "revision": "53c29cde0eed6fcae2ea2536645b31fdd7d71ac8",
         "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
         "cache": "clean"
+      }
+    },
+    "registry:hack_chip_smoke:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:hack_chip_smoke:test",
+        "run_id": "23df1f4c944143a88258c6170b1e1576",
+        "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
+        "cache": "clean",
+        "elapsed": 26.840902421001374,
+        "result": "PASS",
+        "recipe_sha256": "9593eb21c5840adb5f2deab50fce04a6729ac4089e1dc780bab7ec2b0486d9e7",
+        "revision": "3df9ed251db37b870dc8f80a490126fd5c5d7898"
       }
     }
   }
