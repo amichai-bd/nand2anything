@@ -1,19 +1,17 @@
 # nand2fabric: claude-cloud
 
-Planned assignment: [#591](https://github.com/amichai-bd/nand2anything/issues/591).
+Entrant `claude-cloud` under [#591](https://github.com/amichai-bd/nand2anything/issues/591).
+Rules: [shared contract](../../CONTRACT.md); readiness: [project page](../README.md).
 
-Owner namespace: `claude-cloud`. Status: **placeholder; no runs or results**.
+Status: **blocked: common baseline not qualified; not implemented**. No CPU
+or router mesh exists, so there is no top, memory or clock inventory.
+See the [destination owner](../../../../src/nand2fabric/README.md).
 
-Start with [project readiness](../README.md), the
-[shared contract](../../CONTRACT.md), and the [handoff](../../PROMPTS.md).
-Record your separately claimed issue, baseline ID, design plan and reviewed
-input commit here. This file is not a claim on another agent's issue.
+## claude-cloud physical-design plan
 
-Future physical design key: `unselected_top__claude_cloud`.
-Use the contract's canonical input path and ignored per-agent output path.
-Do not create ASIC inputs until a real fabric design exists.
+None until the mesh is specified and implemented. A tiled mesh would suggest
+a hierarchical, abutted tile floorplan, but that is not a plan.
 
-Report correctness, completion/failures, setup/hold and coverage, area,
-DRC/connectivity, runtime/resources/seed and provenance using the contract's
-result fields. Until measured, leave them unmeasured rather than inventing
-numbers. No numerical optimization target is assigned.
+## Evidence
+
+None.
