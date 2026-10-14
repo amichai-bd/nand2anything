@@ -12,6 +12,7 @@
   "audio",
   "cartridge",
   "cartridge-library",
+  "chip",
   "cpu",
   "display",
   "dma",
@@ -32,6 +33,10 @@
    {
     "name": "n2a_cdc_bit_sync",
     "source": "src/common/rtl/n2a_cdc_bit_sync.sv"
+   },
+   {
+    "name": "n2a_reset_sync",
+    "source": "src/common/rtl/n2a_reset_sync.sv"
    },
    {
     "name": "n2a_sdp_ram",
@@ -64,6 +69,14 @@
    {
     "name": "n2m_cartridge_backing",
     "source": "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv"
+   },
+   {
+    "name": "n2m_chip",
+    "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+   },
+   {
+    "name": "n2m_chip_core",
+    "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
    },
    {
     "name": "n2m_cpu",
@@ -196,9 +209,41 @@
    {
     "name": "n2m_vga_scanout",
     "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
+   },
+   {
+    "name": "sg13g2_IOPadIOVdd",
+    "source": "src/common/dv/pads/sg13g2_IOPadIOVdd.sv"
+   },
+   {
+    "name": "sg13g2_IOPadIOVss",
+    "source": "src/common/dv/pads/sg13g2_IOPadIOVss.sv"
+   },
+   {
+    "name": "sg13g2_IOPadIn",
+    "source": "src/common/dv/pads/sg13g2_IOPadIn.sv"
+   },
+   {
+    "name": "sg13g2_IOPadOut4mA",
+    "source": "src/common/dv/pads/sg13g2_IOPadOut4mA.sv"
+   },
+   {
+    "name": "sg13g2_IOPadVdd",
+    "source": "src/common/dv/pads/sg13g2_IOPadVdd.sv"
+   },
+   {
+    "name": "sg13g2_IOPadVss",
+    "source": "src/common/dv/pads/sg13g2_IOPadVss.sv"
    }
   ],
-  "unreached_in_every_profile": []
+  "unreached_in_every_profile": [
+   {
+    "end_line": 194,
+    "line": 30,
+    "loc": 165,
+    "name": "n2m_dual_port_ram",
+    "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+   }
+  ]
  },
  "inventory": {
   "files": [
@@ -287,6 +332,10 @@
     "sha256": "0d065080a267da2a35f989d94cb7399e570f7cb9eaf4869d68a0ae83e547e20a"
    },
    {
+    "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv",
+    "sha256": "30bb372e3d276d8bcbb7da3cb5e50b623762ad8968fee3c558ad64698e0362bd"
+   },
+   {
     "path": "src/nand2mario/rtl/memory/n2m_memory.sv",
     "sha256": "e1be67ee53fe1d1bc5dd7b76163784a87fbdf22a4e5021ee253f0bae8b1ba4ba"
    },
@@ -315,8 +364,16 @@
     "sha256": "a2eaf5e57facccd1b1866679a285c4d3b5f122e0c5ecca1fb45dd77e316766a9"
    },
    {
+    "path": "src/nand2mario/rtl/system/n2m_chip.sv",
+    "sha256": "35a5324cece937d80979544dd0ad146ab54a45c31c5b09bb84001a8f543562e6"
+   },
+   {
+    "path": "src/nand2mario/rtl/system/n2m_chip_core.sv",
+    "sha256": "db2124cd38f0f63b477321844ddaca75fc6644acc550f65db09810fdea2ea6bf"
+   },
+   {
     "path": "src/nand2mario/rtl/system/n2m_system.sv",
-    "sha256": "9dda204429f37007aa07eb105553bb896f8a11b294438eed86709839ef0af161"
+    "sha256": "c925c09c9fbbb8665f0a30f43e98c324e499237313b28f8b63bce39c49ca91ff"
    },
    {
     "path": "src/nand2mario/rtl/timer/n2m_timer.sv",
@@ -493,6 +550,12 @@
     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
    },
    {
+    "end_line": 194,
+    "line": 30,
+    "name": "n2m_dual_port_ram",
+    "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+   },
+   {
     "end_line": 311,
     "line": 22,
     "name": "n2m_memory",
@@ -523,8 +586,20 @@
     "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
    },
    {
-    "end_line": 580,
-    "line": 35,
+    "end_line": 150,
+    "line": 18,
+    "name": "n2m_chip",
+    "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+   },
+   {
+    "end_line": 136,
+    "line": 19,
+    "name": "n2m_chip_core",
+    "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+   },
+   {
+    "end_line": 682,
+    "line": 38,
     "name": "n2m_system",
     "source": "src/nand2mario/rtl/system/n2m_system.sv"
    },
@@ -614,7 +689,7 @@
    }
   ]
  },
- "inventory_sha256": "10bb23ba25068aae7ae60f608fda9a470902af6da4152394764ff4daae339006",
+ "inventory_sha256": "635308e9bfe1e2c7bcd93b07716082795e52c242d6e3bfd5377ef0b75083b64c",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -1104,7 +1179,7 @@
     "modules": 7,
     "modules_without_curated_summary": [],
     "packages": 2,
-    "unreached_modules": 29
+    "unreached_modules": 32
    },
    "summary": "Complete LR35902 CPU composition from the n2m_cpu target.",
    "top": "n2m_cpu",
@@ -1173,6 +1248,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -1208,9 +1290,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -1455,7 +1551,7 @@
     "modules": 1,
     "modules_without_curated_summary": [],
     "packages": 0,
-    "unreached_modules": 35
+    "unreached_modules": 38
    },
    "summary": "Project dual-port RAM product module elaborated alone from the single-clock target sources.",
    "top": "n2m_dual_port_ram",
@@ -1566,6 +1662,13 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -1601,9 +1704,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -1834,7 +1951,7 @@
     "modules": 1,
     "modules_without_curated_summary": [],
     "packages": 0,
-    "unreached_modules": 35
+    "unreached_modules": 38
    },
    "summary": "Machine-cycle clock-enable timebase from the n2m_timebase target.",
    "top": "n2m_timebase",
@@ -1945,6 +2062,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -1980,9 +2104,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -2699,7 +2837,7 @@
      "n2m_ppu_window"
     ],
     "packages": 2,
-    "unreached_modules": 29
+    "unreached_modules": 32
    },
    "summary": "PPU product module elaborated alone from the n2m_ppu target sources: LCD registers, raster timing, window, objects, tile renderer and mixer.",
    "top": "n2m_ppu",
@@ -2817,6 +2955,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -2852,9 +2997,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -3364,7 +3523,7 @@
     "modules": 5,
     "modules_without_curated_summary": [],
     "packages": 2,
-    "unreached_modules": 33
+    "unreached_modules": 36
    },
    "summary": "Game Boy memory map responder from the n2m_memory target: decode, the five inferred stores, IE register and the peripheral port.",
    "top": "n2m_memory",
@@ -3475,6 +3634,13 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 122,
      "line": 21,
      "loc": 102,
@@ -3496,9 +3662,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -3848,7 +4028,7 @@
      "n2m_dma"
     ],
     "packages": 4,
-    "unreached_modules": 35
+    "unreached_modules": 38
    },
    "summary": "OAM DMA product module elaborated alone from the n2m_dma target sources: register, transfer engine and CPU bus gate.",
    "top": "n2m_dma",
@@ -3959,6 +4139,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -3994,9 +4181,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -4229,7 +4430,7 @@
      "depth": 0,
      "gen_scope": "",
      "id": 0,
-     "line": 35,
+     "line": 38,
      "module": "n2m_system",
      "name": "n2m_system",
      "nets": [],
@@ -4242,7 +4443,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 1,
-     "line": 174,
+     "line": 196,
      "module": "n2m_timebase",
      "name": "u_timebase",
      "nets": [
@@ -4266,7 +4467,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 2,
-     "line": 181,
+     "line": 203,
      "module": "n2m_cpu",
      "name": "u_cpu",
      "nets": [
@@ -4437,7 +4638,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 9,
-     "line": 204,
+     "line": 226,
      "module": "n2m_dma",
      "name": "u_dma",
      "nets": [
@@ -4472,7 +4673,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 10,
-     "line": 221,
+     "line": 243,
      "module": "n2m_memory",
      "name": "u_memory",
      "nets": [
@@ -4642,7 +4843,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 17,
-     "line": 253,
+     "line": 275,
      "module": "n2m_cartridge",
      "name": "u_cartridge",
      "nets": [
@@ -4669,7 +4870,7 @@
      "depth": 1,
      "gen_scope": "g_onchip",
      "id": 18,
-     "line": 367,
+     "line": 446,
      "module": "n2m_cartridge_backing__pi1",
      "name": "u_backing",
      "nets": [
@@ -4744,7 +4945,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 21,
-     "line": 401,
+     "line": 481,
      "module": "n2m_uart_loader",
      "name": "u_loader",
      "nets": [
@@ -4857,7 +5058,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 26,
-     "line": 421,
+     "line": 501,
      "module": "n2m_timer",
      "name": "u_timer",
      "nets": [
@@ -4881,7 +5082,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 27,
-     "line": 434,
+     "line": 514,
      "module": "n2m_joypad",
      "name": "u_joypad",
      "nets": [
@@ -4904,7 +5105,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 28,
-     "line": 446,
+     "line": 526,
      "module": "n2m_serial",
      "name": "u_serial",
      "nets": [
@@ -4927,7 +5128,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 29,
-     "line": 464,
+     "line": 544,
      "module": "n2m_apu",
      "name": "u_apu",
      "nets": [
@@ -4947,7 +5148,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 30,
-     "line": 473,
+     "line": 553,
      "module": "n2m_interrupts",
      "name": "u_interrupts",
      "nets": [
@@ -4976,7 +5177,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 31,
-     "line": 486,
+     "line": 566,
      "module": "n2m_ppu",
      "name": "u_ppu",
      "nets": [
@@ -5212,33 +5413,33 @@
      "depth": 1,
      "gen_scope": "",
      "id": 38,
-     "line": 520,
+     "line": 600,
      "module": "n2m_display",
      "name": "u_display",
      "nets": [
       "clk_i",
       "core_reset",
-      "display_valid_o",
-      "frame_dropped_o",
-      "frame_repeated_o",
-      "frame_swapped_o",
+      "display_blue",
+      "display_dropped",
+      "display_green",
+      "display_hsync",
+      "display_pinned",
+      "display_pixel_start",
+      "display_red",
+      "display_repeated",
+      "display_snapshot_ready",
+      "display_snapshot_response",
+      "display_swapped",
+      "display_valid",
+      "display_vsync",
       "lcd_enable",
       "pixel_shade_o",
-      "pixel_start_o",
       "pixel_valid_o",
       "pixel_x_o",
       "pixel_y_o",
       "snapshot_pin",
-      "snapshot_pinned",
-      "snapshot_ready",
       "snapshot_release",
-      "snapshot_request",
-      "snapshot_response",
-      "vga_blue_o",
-      "vga_green_o",
-      "vga_hsync_o",
-      "vga_red_o",
-      "vga_vsync_o"
+      "snapshot_request"
      ],
      "parent": 0,
      "path": "n2m_system.u_display",
@@ -5519,307 +5720,307 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 768.36,
+    "height": 772.91,
     "nodes": {
      "0": {
-      "h": 102.57,
-      "w": 205.14,
-      "x": 2618.6,
+      "h": 107.12,
+      "w": 214.25,
+      "x": 2614.05,
       "y": 40.0
      },
      "1": {
       "h": 48.49,
       "w": 96.98,
       "x": 357.37,
-      "y": 214.57
+      "y": 219.12
      },
      "10": {
       "h": 84.73,
       "w": 169.46,
       "x": 1749.58,
-      "y": 214.57
+      "y": 219.12
      },
      "11": {
       "h": 51.81,
       "w": 103.63,
       "x": 1412.28,
-      "y": 378.57
+      "y": 383.12
      },
      "12": {
       "h": 51.81,
       "w": 103.63,
       "x": 1543.91,
-      "y": 378.57
+      "y": 383.12
      },
      "13": {
       "h": 62.1,
       "w": 124.2,
       "x": 1675.54,
-      "y": 378.57
+      "y": 383.12
      },
      "14": {
       "h": 62.1,
       "w": 124.2,
       "x": 1827.74,
-      "y": 378.57
+      "y": 383.12
      },
      "15": {
       "h": 62.1,
       "w": 124.2,
       "x": 2132.14,
-      "y": 378.57
+      "y": 383.12
      },
      "16": {
       "h": 62.1,
       "w": 124.2,
       "x": 1979.94,
-      "y": 378.57
+      "y": 383.12
      },
      "17": {
       "h": 66.84,
       "w": 133.67,
       "x": 4821.49,
-      "y": 214.57
+      "y": 219.12
      },
      "18": {
       "h": 68.79,
       "w": 137.57,
       "x": 4586.51,
-      "y": 214.57
+      "y": 219.12
      },
      "19": {
       "h": 62.1,
       "w": 124.2,
       "x": 4517.09,
-      "y": 378.57
+      "y": 383.12
      },
      "2": {
       "h": 47.48,
       "w": 94.97,
       "x": 803.63,
-      "y": 214.57
+      "y": 219.12
      },
      "20": {
       "h": 62.1,
       "w": 124.2,
       "x": 4669.29,
-      "y": 378.57
+      "y": 383.12
      },
      "21": {
       "h": 92.0,
       "w": 184.0,
       "x": 4171.89,
-      "y": 214.57
+      "y": 219.12
      },
      "22": {
       "h": 69.51,
       "w": 139.02,
       "x": 4038.7,
-      "y": 378.57
+      "y": 383.12
      },
      "23": {
       "h": 43.43,
       "w": 86.87,
       "x": 4064.77,
-      "y": 545.85
+      "y": 550.4
      },
      "24": {
       "h": 65.59,
       "w": 131.17,
       "x": 4357.92,
-      "y": 378.57
+      "y": 383.12
      },
      "25": {
       "h": 62.1,
       "w": 124.2,
       "x": 4205.72,
-      "y": 378.57
+      "y": 383.12
      },
      "26": {
       "h": 70.36,
       "w": 140.72,
       "x": 188.65,
-      "y": 214.57
+      "y": 219.12
      },
      "27": {
       "h": 54.23,
       "w": 108.46,
       "x": 4983.16,
-      "y": 214.57
+      "y": 219.12
      },
      "28": {
       "h": 60.32,
       "w": 120.65,
       "x": 40.0,
-      "y": 214.57
+      "y": 219.12
      },
      "29": {
       "h": 78.87,
       "w": 157.74,
       "x": 5119.62,
-      "y": 214.57
+      "y": 219.12
      },
      "3": {
       "h": 80.93,
       "w": 161.87,
       "x": 590.61,
-      "y": 378.57
+      "y": 383.12
      },
      "30": {
       "h": 48.49,
       "w": 96.98,
       "x": 5305.36,
-      "y": 214.57
+      "y": 219.12
      },
      "31": {
       "h": 76.08,
       "w": 152.16,
       "x": 2657.81,
-      "y": 214.57
+      "y": 219.12
      },
      "32": {
       "h": 61.93,
       "w": 123.85,
       "x": 2284.34,
-      "y": 378.57
+      "y": 383.12
      },
      "33": {
       "h": 63.3,
       "w": 126.59,
       "x": 2436.19,
-      "y": 378.57
+      "y": 383.12
      },
      "34": {
       "h": 55.9,
       "w": 111.79,
       "x": 2765.18,
-      "y": 378.57
+      "y": 383.12
      },
      "35": {
       "h": 77.5,
       "w": 155.0,
       "x": 2904.97,
-      "y": 378.57
+      "y": 383.12
      },
      "36": {
       "h": 73.2,
       "w": 146.4,
       "x": 2590.78,
-      "y": 378.57
+      "y": 383.12
      },
      "37": {
       "h": 47.74,
       "w": 95.48,
       "x": 3087.97,
-      "y": 378.57
+      "y": 383.12
      },
      "38": {
       "h": 63.46,
       "w": 126.93,
       "x": 3547.61,
-      "y": 214.57
+      "y": 219.12
      },
      "39": {
       "h": 62.27,
       "w": 124.55,
       "x": 3512.71,
-      "y": 378.57
+      "y": 383.12
      },
      "4": {
       "h": 95.28,
       "w": 190.57,
       "x": 1029.32,
-      "y": 378.57
+      "y": 383.12
      },
      "40": {
       "h": 49.23,
       "w": 98.46,
       "x": 3788.75,
-      "y": 378.57
+      "y": 383.12
      },
      "41": {
       "h": 41.67,
       "w": 83.34,
       "x": 3671.83,
-      "y": 545.85
+      "y": 550.4
      },
      "42": {
       "h": 48.24,
       "w": 96.48,
       "x": 3665.26,
-      "y": 680.12
+      "y": 684.67
      },
      "43": {
       "h": 41.67,
       "w": 83.34,
       "x": 3796.31,
-      "y": 545.85
+      "y": 550.4
      },
      "44": {
       "h": 48.24,
       "w": 96.48,
       "x": 3789.74,
-      "y": 680.12
+      "y": 684.67
      },
      "45": {
       "h": 41.67,
       "w": 83.34,
       "x": 3920.79,
-      "y": 545.85
+      "y": 550.4
      },
      "46": {
       "h": 48.24,
       "w": 96.48,
       "x": 3914.22,
-      "y": 680.12
+      "y": 684.67
      },
      "47": {
       "h": 67.14,
       "w": 134.29,
       "x": 3211.45,
-      "y": 378.57
+      "y": 383.12
      },
      "48": {
       "h": 62.1,
       "w": 124.2,
       "x": 3216.49,
-      "y": 545.85
+      "y": 550.4
      },
      "49": {
       "h": 55.49,
       "w": 110.97,
       "x": 3373.74,
-      "y": 378.57
+      "y": 383.12
      },
      "5": {
       "h": 62.27,
       "w": 124.55,
       "x": 1062.33,
-      "y": 545.85
+      "y": 550.4
      },
      "6": {
       "h": 51.58,
       "w": 103.17,
       "x": 780.48,
-      "y": 378.57
+      "y": 383.12
      },
      "7": {
       "h": 44.84,
       "w": 89.67,
       "x": 911.65,
-      "y": 378.57
+      "y": 383.12
      },
      "8": {
       "h": 40.13,
       "w": 80.26,
       "x": 482.35,
-      "y": 378.57
+      "y": 383.12
      },
      "9": {
       "h": 68.2,
       "w": 136.39,
       "x": 1247.89,
-      "y": 214.57
+      "y": 219.12
      }
     },
     "order": {
@@ -5903,24 +6104,24 @@
     },
     "rows": {
      "0": {
-      "height": 102.57,
+      "height": 107.12,
       "top": 40.0
      },
      "1": {
       "height": 92.0,
-      "top": 214.57
+      "top": 219.12
      },
      "2": {
       "height": 95.28,
-      "top": 378.57
+      "top": 383.12
      },
      "3": {
       "height": 62.27,
-      "top": 545.85
+      "top": 550.4
      },
      "4": {
       "height": 48.24,
-      "top": 680.12
+      "top": 684.67
      }
     },
     "sibling_links": [
@@ -6057,7 +6258,7 @@
      [
       21,
       38,
-      7
+      3
      ],
      [
       22,
@@ -6694,10 +6895,10 @@
     },
     "n2m_system": {
      "category": "product",
-     "end_line": 580,
+     "end_line": 682,
      "instance_count": 1,
-     "line": 35,
-     "loc": 546,
+     "line": 38,
+     "loc": 645,
      "opaque": false,
      "orig_name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv",
@@ -7201,10 +7402,10 @@
      "sha256": "75c6dda6650493c136cab6d31490e96531173dead42491186d653ad108cae923"
     },
     {
-     "lines": 581,
+     "lines": 683,
      "path": "src/nand2mario/rtl/system/n2m_system.sv",
      "role": "design",
-     "sha256": "9dda204429f37007aa07eb105553bb896f8a11b294438eed86709839ef0af161"
+     "sha256": "c925c09c9fbbb8665f0a30f43e98c324e499237313b28f8b63bce39c49ca91ff"
     },
     {
      "lines": 276,
@@ -7237,7 +7438,7 @@
      "n2m_vga_scanout"
     ],
     "packages": 13,
-    "unreached_modules": 3
+    "unreached_modules": 6
    },
    "summary": "Full-system composition from the n2m_system target: timebase, CPU, DMA, memory map, cartridge mapper and on-chip backing (the SDRAM backing is the other generate branch), UART cartridge loader on the common byte PHY, timer, interrupt flags, PPU, joypad and serial port behind the I/O fan-out, and the display tier (frame bridge, three-bank frame store, VGA scanout on the common raster timing and RAM, and the frame snapshot reader the loader reads through).",
    "top": "n2m_system",
@@ -7248,6 +7449,13 @@
      "loc": 262,
      "name": "n2m_library",
      "source": "src/nand2mario/rtl/cartridge/n2m_library.sv"
+    },
+    {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
     {
      "end_line": 148,
@@ -7262,6 +7470,20 @@
      "loc": 203,
      "name": "n2m_sdram_ctrl",
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
+    },
+    {
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
     }
    ],
    "verilator": {
@@ -7333,6 +7555,5265 @@
      "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
      "src/nand2mario/rtl/cartridge/n2m_library.sv",
      "src/nand2mario/rtl/system/n2m_system.sv"
+    ],
+    "diagnostics": [],
+    "policy": "-Wno-fatal keeps the front end running for metadata extraction only. Every %Warning line is retained verbatim below and any other diagnostic is flagged; this record is not lint, timing or physical approval, which the shared builder owns.",
+    "version": "Verilator 5.052 2026-09-05 rev v5.052",
+    "warning_lines": [],
+    "warnings": 0
+   }
+  },
+  {
+   "closure": {
+    "complete": true,
+    "origin": "verilator-file-map",
+    "unresolved_includes": []
+   },
+   "defines": [],
+   "identity": {
+    "blocked": "",
+    "defines": [],
+    "kind": "simulation",
+    "name": "chip",
+    "opaque_modules": [],
+    "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_chip",
+    "sources": [
+     "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_bus.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_control.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_execute.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_retire.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv",
+     "src/nand2mario/rtl/core/n2m_cpu.sv",
+     "src/nand2mario/rtl/core/n2m_timebase.sv",
+     "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
+     "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
+     "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
+     "src/nand2mario/rtl/memory/n2m_memory.sv",
+     "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
+     "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
+     "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
+     "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
+     "src/nand2mario/rtl/timer/n2m_timer.sv",
+     "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
+     "src/nand2mario/rtl/dma/n2m_dma_pkg.sv",
+     "src/nand2mario/rtl/dma/n2m_dma.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_registers.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_window.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_objects.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_background.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_mix.sv",
+     "src/nand2mario/rtl/video/n2m_ppu.sv",
+     "src/common/rtl/n2a_vga_timing.sv",
+     "src/common/rtl/n2a_sdp_ram_portable.sv",
+     "src/nand2mario/rtl/video/n2m_snapshot_pkg.sv",
+     "src/nand2mario/rtl/video/n2m_display_pkg.sv",
+     "src/nand2mario/rtl/video/n2m_frame_ram.sv",
+     "src/nand2mario/rtl/video/n2m_frame_bridge.sv",
+     "src/nand2mario/rtl/video/n2m_vga_scanout.sv",
+     "src/nand2mario/rtl/video/n2m_frame_snapshot.sv",
+     "src/nand2mario/rtl/video/n2m_display.sv",
+     "src/nand2mario/rtl/joypad/n2m_joypad.sv",
+     "src/nand2mario/rtl/serial/n2m_serial.sv",
+     "src/nand2mario/rtl/audio/n2m_apu.sv",
+     "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
+     "src/common/rtl/n2a_uart_rx.sv",
+     "src/common/rtl/n2a_uart_tx.sv",
+     "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
+     "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv",
+     "src/nand2mario/rtl/storage/n2m_sdram_backing.sv",
+     "src/nand2mario/rtl/uart/n2m_loader_pkg.sv",
+     "src/nand2mario/rtl/uart/n2m_uart_loader.sv",
+     "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
+     "src/nand2mario/rtl/cartridge/n2m_library.sv",
+     "src/nand2mario/rtl/system/n2m_system.sv",
+     "src/common/rtl/n2a_reset_sync.sv",
+     "src/nand2mario/rtl/system/n2m_chip_core.sv",
+     "src/nand2mario/rtl/system/n2m_chip.sv",
+     "src/common/dv/pads/sg13g2_IOPadIn.sv",
+     "src/common/dv/pads/sg13g2_IOPadOut4mA.sv",
+     "src/common/dv/pads/sg13g2_IOPadVdd.sv",
+     "src/common/dv/pads/sg13g2_IOPadVss.sv",
+     "src/common/dv/pads/sg13g2_IOPadIOVdd.sv",
+     "src/common/dv/pads/sg13g2_IOPadIOVss.sv",
+     "src/nand2mario/dv/system/n2m_chip_fixture.sv"
+    ],
+    "summary": "ASIC chip top from the n2m_chip target: the IHP pad ring (behavioral pad models) around the chip core, whose reset and button synchronizers feed n2m_system with the off-chip cartridge bus backing and without the display tier.",
+    "top": "n2m_chip"
+   },
+   "identity_sha256": "e340cae3c6224cd7787aaefd90aa41196194dde2cd277ffbad7f06cd47ecffeb",
+   "instances": [
+    {
+     "children": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68
+     ],
+     "depth": 0,
+     "gen_scope": "",
+     "id": 0,
+     "line": 18,
+     "module": "n2m_chip",
+     "name": "n2m_chip",
+     "nets": [],
+     "parent": null,
+     "path": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 1,
+     "line": 59,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_clk",
+     "nets": [
+      "clk_p2c",
+      "clk_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_clk",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 2,
+     "line": 60,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_reset",
+     "nets": [
+      "reset_p2c",
+      "reset_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_reset",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 3,
+     "line": 61,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_uart_rx",
+     "nets": [
+      "uart_rx_p2c",
+      "uart_rx_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_uart_rx",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 4,
+     "line": 62,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_uart_tx",
+     "nets": [
+      "uart_tx_c2p",
+      "uart_tx_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_uart_tx",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 5,
+     "line": 63,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_buttons_0",
+     "nets": [
+      "buttons_p2c",
+      "buttons_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_buttons_0",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 6,
+     "line": 64,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_buttons_1",
+     "nets": [
+      "buttons_p2c",
+      "buttons_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_buttons_1",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 7,
+     "line": 65,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_buttons_2",
+     "nets": [
+      "buttons_p2c",
+      "buttons_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_buttons_2",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 8,
+     "line": 66,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_buttons_3",
+     "nets": [
+      "buttons_p2c",
+      "buttons_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_buttons_3",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 9,
+     "line": 67,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_buttons_4",
+     "nets": [
+      "buttons_p2c",
+      "buttons_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_buttons_4",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 10,
+     "line": 68,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_buttons_5",
+     "nets": [
+      "buttons_p2c",
+      "buttons_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_buttons_5",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 11,
+     "line": 69,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_buttons_6",
+     "nets": [
+      "buttons_p2c",
+      "buttons_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_buttons_6",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 12,
+     "line": 70,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_buttons_7",
+     "nets": [
+      "buttons_p2c",
+      "buttons_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_buttons_7",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 13,
+     "line": 71,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_pixel_valid",
+     "nets": [
+      "pixel_valid_c2p",
+      "pixel_valid_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_pixel_valid",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 14,
+     "line": 72,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_pixel_shade_0",
+     "nets": [
+      "pixel_shade_c2p",
+      "pixel_shade_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_pixel_shade_0",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 15,
+     "line": 73,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_pixel_shade_1",
+     "nets": [
+      "pixel_shade_c2p",
+      "pixel_shade_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_pixel_shade_1",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 16,
+     "line": 74,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_line_start",
+     "nets": [
+      "line_start_c2p",
+      "line_start_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_line_start",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 17,
+     "line": 75,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_frame_start",
+     "nets": [
+      "frame_start_c2p",
+      "frame_start_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_frame_start",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 18,
+     "line": 76,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_valid",
+     "nets": [
+      "cart_valid_c2p",
+      "cart_valid_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_valid",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 19,
+     "line": 77,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_write",
+     "nets": [
+      "cart_write_c2p",
+      "cart_write_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_write",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 20,
+     "line": 78,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_ram",
+     "nets": [
+      "cart_ram_c2p",
+      "cart_ram_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_ram",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 21,
+     "line": 79,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_0",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_0",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 22,
+     "line": 80,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_1",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_1",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 23,
+     "line": 81,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_2",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_2",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 24,
+     "line": 82,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_3",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_3",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 25,
+     "line": 83,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_4",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_4",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 26,
+     "line": 84,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_5",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_5",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 27,
+     "line": 85,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_6",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_6",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 28,
+     "line": 86,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_7",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_7",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 29,
+     "line": 87,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_8",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_8",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 30,
+     "line": 88,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_9",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_9",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 31,
+     "line": 89,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_10",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_10",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 32,
+     "line": 90,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_11",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_11",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 33,
+     "line": 91,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_12",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_12",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 34,
+     "line": 92,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_13",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_13",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 35,
+     "line": 93,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_14",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_14",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 36,
+     "line": 94,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_15",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_15",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 37,
+     "line": 95,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_16",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_16",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 38,
+     "line": 96,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_17",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_17",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 39,
+     "line": 97,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_18",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_18",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 40,
+     "line": 98,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_19",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_19",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 41,
+     "line": 99,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_address_20",
+     "nets": [
+      "cart_address_c2p",
+      "cart_address_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_address_20",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 42,
+     "line": 100,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_write_data_0",
+     "nets": [
+      "cart_write_data_c2p",
+      "cart_write_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_write_data_0",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 43,
+     "line": 101,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_write_data_1",
+     "nets": [
+      "cart_write_data_c2p",
+      "cart_write_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_write_data_1",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 44,
+     "line": 102,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_write_data_2",
+     "nets": [
+      "cart_write_data_c2p",
+      "cart_write_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_write_data_2",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 45,
+     "line": 103,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_write_data_3",
+     "nets": [
+      "cart_write_data_c2p",
+      "cart_write_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_write_data_3",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 46,
+     "line": 104,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_write_data_4",
+     "nets": [
+      "cart_write_data_c2p",
+      "cart_write_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_write_data_4",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 47,
+     "line": 105,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_write_data_5",
+     "nets": [
+      "cart_write_data_c2p",
+      "cart_write_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_write_data_5",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 48,
+     "line": 106,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_write_data_6",
+     "nets": [
+      "cart_write_data_c2p",
+      "cart_write_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_write_data_6",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 49,
+     "line": 107,
+     "module": "sg13g2_IOPadOut4mA",
+     "name": "sg13g2_IOPad_cart_write_data_7",
+     "nets": [
+      "cart_write_data_c2p",
+      "cart_write_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_write_data_7",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 50,
+     "line": 108,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_cart_ready",
+     "nets": [
+      "cart_ready_p2c",
+      "cart_ready_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_ready",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 51,
+     "line": 109,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_cart_response_valid",
+     "nets": [
+      "cart_response_valid_p2c",
+      "cart_response_valid_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_response_valid",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 52,
+     "line": 110,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_cart_read_data_0",
+     "nets": [
+      "cart_read_data_p2c",
+      "cart_read_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_read_data_0",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 53,
+     "line": 111,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_cart_read_data_1",
+     "nets": [
+      "cart_read_data_p2c",
+      "cart_read_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_read_data_1",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 54,
+     "line": 112,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_cart_read_data_2",
+     "nets": [
+      "cart_read_data_p2c",
+      "cart_read_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_read_data_2",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 55,
+     "line": 113,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_cart_read_data_3",
+     "nets": [
+      "cart_read_data_p2c",
+      "cart_read_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_read_data_3",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 56,
+     "line": 114,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_cart_read_data_4",
+     "nets": [
+      "cart_read_data_p2c",
+      "cart_read_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_read_data_4",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 57,
+     "line": 115,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_cart_read_data_5",
+     "nets": [
+      "cart_read_data_p2c",
+      "cart_read_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_read_data_5",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 58,
+     "line": 116,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_cart_read_data_6",
+     "nets": [
+      "cart_read_data_p2c",
+      "cart_read_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_read_data_6",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 59,
+     "line": 117,
+     "module": "sg13g2_IOPadIn",
+     "name": "sg13g2_IOPad_cart_read_data_7",
+     "nets": [
+      "cart_read_data_p2c",
+      "cart_read_data_pad"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_cart_read_data_7",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 60,
+     "line": 120,
+     "module": "sg13g2_IOPadVdd",
+     "name": "sg13g2_IOPad_vdd_0",
+     "nets": [],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_vdd_0",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 61,
+     "line": 121,
+     "module": "sg13g2_IOPadVdd",
+     "name": "sg13g2_IOPad_vdd_1",
+     "nets": [],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_vdd_1",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 62,
+     "line": 122,
+     "module": "sg13g2_IOPadVss",
+     "name": "sg13g2_IOPad_vss_0",
+     "nets": [],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_vss_0",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 63,
+     "line": 123,
+     "module": "sg13g2_IOPadVss",
+     "name": "sg13g2_IOPad_vss_1",
+     "nets": [],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_vss_1",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 64,
+     "line": 124,
+     "module": "sg13g2_IOPadIOVdd",
+     "name": "sg13g2_IOPad_iovdd_0",
+     "nets": [],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_iovdd_0",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 65,
+     "line": 125,
+     "module": "sg13g2_IOPadIOVdd",
+     "name": "sg13g2_IOPad_iovdd_1",
+     "nets": [],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_iovdd_1",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 66,
+     "line": 126,
+     "module": "sg13g2_IOPadIOVss",
+     "name": "sg13g2_IOPad_iovss_0",
+     "nets": [],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_iovss_0",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 67,
+     "line": 127,
+     "module": "sg13g2_IOPadIOVss",
+     "name": "sg13g2_IOPad_iovss_1",
+     "nets": [],
+     "parent": 0,
+     "path": "n2m_chip.sg13g2_IOPad_iovss_1",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78
+     ],
+     "depth": 1,
+     "gen_scope": "",
+     "id": 68,
+     "line": 131,
+     "module": "n2m_chip_core",
+     "name": "u_core",
+     "nets": [
+      "buttons_p2c",
+      "cart_address_c2p",
+      "cart_ram_c2p",
+      "cart_read_data_p2c",
+      "cart_ready_p2c",
+      "cart_response_valid_p2c",
+      "cart_valid_c2p",
+      "cart_write_c2p",
+      "cart_write_data_c2p",
+      "clk_p2c",
+      "frame_start_c2p",
+      "line_start_c2p",
+      "pixel_shade_c2p",
+      "pixel_valid_c2p",
+      "reset_p2c",
+      "uart_rx_p2c",
+      "uart_tx_c2p"
+     ],
+     "parent": 0,
+     "path": "n2m_chip.u_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "",
+     "id": 69,
+     "line": 52,
+     "module": "n2a_reset_sync",
+     "name": "u_reset",
+     "nets": [
+      "clk_i",
+      "reset",
+      "reset_i"
+     ],
+     "parent": 68,
+     "path": "n2m_chip.u_core.u_reset",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "g_buttons[0]",
+     "id": 70,
+     "line": 61,
+     "module": "n2a_cdc_bit_sync",
+     "name": "u_sync",
+     "nets": [
+      "buttons",
+      "buttons_i",
+      "clk_i",
+      "reset"
+     ],
+     "parent": 68,
+     "path": "n2m_chip.u_core.g_buttons[0].u_sync",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "g_buttons[1]",
+     "id": 71,
+     "line": 61,
+     "module": "n2a_cdc_bit_sync",
+     "name": "u_sync",
+     "nets": [
+      "buttons",
+      "buttons_i",
+      "clk_i",
+      "reset"
+     ],
+     "parent": 68,
+     "path": "n2m_chip.u_core.g_buttons[1].u_sync",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "g_buttons[2]",
+     "id": 72,
+     "line": 61,
+     "module": "n2a_cdc_bit_sync",
+     "name": "u_sync",
+     "nets": [
+      "buttons",
+      "buttons_i",
+      "clk_i",
+      "reset"
+     ],
+     "parent": 68,
+     "path": "n2m_chip.u_core.g_buttons[2].u_sync",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "g_buttons[3]",
+     "id": 73,
+     "line": 61,
+     "module": "n2a_cdc_bit_sync",
+     "name": "u_sync",
+     "nets": [
+      "buttons",
+      "buttons_i",
+      "clk_i",
+      "reset"
+     ],
+     "parent": 68,
+     "path": "n2m_chip.u_core.g_buttons[3].u_sync",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "g_buttons[4]",
+     "id": 74,
+     "line": 61,
+     "module": "n2a_cdc_bit_sync",
+     "name": "u_sync",
+     "nets": [
+      "buttons",
+      "buttons_i",
+      "clk_i",
+      "reset"
+     ],
+     "parent": 68,
+     "path": "n2m_chip.u_core.g_buttons[4].u_sync",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "g_buttons[5]",
+     "id": 75,
+     "line": 61,
+     "module": "n2a_cdc_bit_sync",
+     "name": "u_sync",
+     "nets": [
+      "buttons",
+      "buttons_i",
+      "clk_i",
+      "reset"
+     ],
+     "parent": 68,
+     "path": "n2m_chip.u_core.g_buttons[5].u_sync",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "g_buttons[6]",
+     "id": 76,
+     "line": 61,
+     "module": "n2a_cdc_bit_sync",
+     "name": "u_sync",
+     "nets": [
+      "buttons",
+      "buttons_i",
+      "clk_i",
+      "reset"
+     ],
+     "parent": 68,
+     "path": "n2m_chip.u_core.g_buttons[6].u_sync",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "g_buttons[7]",
+     "id": 77,
+     "line": 61,
+     "module": "n2a_cdc_bit_sync",
+     "name": "u_sync",
+     "nets": [
+      "buttons",
+      "buttons_i",
+      "clk_i",
+      "reset"
+     ],
+     "parent": 68,
+     "path": "n2m_chip.u_core.g_buttons[7].u_sync",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "children": [
+      79,
+      80,
+      87,
+      88,
+      95,
+      96,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      113
+     ],
+     "depth": 2,
+     "gen_scope": "",
+     "id": 78,
+     "line": 84,
+     "module": "n2m_system__CD1_D0",
+     "name": "u_system",
+     "nets": [
+      "buttons",
+      "cart_ready_i",
+      "cart_request",
+      "cart_response",
+      "clk_i",
+      "frame_start_o",
+      "line_start_o",
+      "pixel_shade_o",
+      "pixel_valid_o",
+      "reset",
+      "uart_rx_i",
+      "uart_tx_o"
+     ],
+     "parent": 68,
+     "path": "n2m_chip.u_core.u_system",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 79,
+     "line": 196,
+     "module": "n2m_timebase",
+     "name": "u_timebase",
+     "nets": [
+      "clk_i",
+      "core_reset",
+      "dot_enable",
+      "machine_cycle_enable"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_timebase",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [
+      81,
+      82,
+      84,
+      85,
+      86
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 80,
+     "line": 203,
+     "module": "n2m_cpu",
+     "name": "u_cpu",
+     "nets": [
+      "clk_i",
+      "core_reset",
+      "cpu_request",
+      "cpu_response",
+      "divider_reset",
+      "fault_o",
+      "halted_o",
+      "interrupt_ack",
+      "interrupt_enable",
+      "interrupt_flags",
+      "joyp_selected_active",
+      "locked_o",
+      "machine_cycle_enable",
+      "retirement_o",
+      "stopped_o",
+      "wake"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_cpu",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 81,
+     "line": 22,
+     "module": "n2m_cpu_control",
+     "name": "u_control",
+     "nets": [
+      "active",
+      "bus_fault",
+      "bus_plan",
+      "capture",
+      "clk_i",
+      "complete_enable",
+      "cycle_end",
+      "execute_request",
+      "execute_result",
+      "fault_o",
+      "halted_o",
+      "interrupt_ack_o",
+      "interrupt_enable_i",
+      "interrupt_flags_i",
+      "locked_o",
+      "machine_cycle_enable_i",
+      "pending_irq",
+      "read_data",
+      "reset_i",
+      "stop_action",
+      "stop_execute",
+      "stop_padding",
+      "stopped_o",
+      "wake_i"
+     ],
+     "parent": 80,
+     "path": "n2m_chip.u_core.u_system.u_cpu.u_control",
+     "source": "src/nand2mario/rtl/core/n2m_cpu.sv"
+    },
+    {
+     "children": [
+      83
+     ],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 82,
+     "line": 33,
+     "module": "n2m_cpu_execute",
+     "name": "u_execute",
+     "nets": [
+      "execute_request",
+      "execute_result"
+     ],
+     "parent": 80,
+     "path": "n2m_chip.u_core.u_system.u_cpu.u_execute",
+     "source": "src/nand2mario/rtl/core/n2m_cpu.sv"
+    },
+    {
+     "children": [],
+     "depth": 5,
+     "gen_scope": "",
+     "id": 83,
+     "line": 28,
+     "module": "n2m_cpu_alu",
+     "name": "u_alu",
+     "nets": [
+      "alu_lhs",
+      "alu_operation",
+      "alu_rhs",
+      "base_flags",
+      "base_valid",
+      "base_value",
+      "request"
+     ],
+     "parent": 82,
+     "path": "n2m_chip.u_core.u_system.u_cpu.u_execute.u_alu",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_execute.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 84,
+     "line": 34,
+     "module": "n2m_cpu_bus",
+     "name": "u_bus",
+     "nets": [
+      "active",
+      "bus_fault",
+      "bus_plan",
+      "clk_i",
+      "complete_enable",
+      "cycle_end",
+      "halted_o",
+      "machine_cycle_enable_i",
+      "read_data",
+      "request_o",
+      "reset_i",
+      "response_i"
+     ],
+     "parent": 80,
+     "path": "n2m_chip.u_core.u_system.u_cpu.u_bus",
+     "source": "src/nand2mario/rtl/core/n2m_cpu.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 85,
+     "line": 40,
+     "module": "n2m_cpu_retire",
+     "name": "u_retire",
+     "nets": [
+      "capture",
+      "clk_i",
+      "reset_i",
+      "retirement_o"
+     ],
+     "parent": 80,
+     "path": "n2m_chip.u_core.u_system.u_cpu.u_retire",
+     "source": "src/nand2mario/rtl/core/n2m_cpu.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 86,
+     "line": 42,
+     "module": "n2m_cpu_stop_policy",
+     "name": "u_stop_policy",
+     "nets": [
+      "divider_reset_o",
+      "joyp_selected_active_i",
+      "pending_irq",
+      "stop_action",
+      "stop_execute",
+      "stop_padding"
+     ],
+     "parent": 80,
+     "path": "n2m_chip.u_core.u_system.u_cpu.u_stop_policy",
+     "source": "src/nand2mario/rtl/core/n2m_cpu.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 87,
+     "line": 226,
+     "module": "n2m_dma",
+     "name": "u_dma",
+     "nets": [
+      "clk_i",
+      "core_reset",
+      "cpu_request",
+      "cpu_response",
+      "dma_active",
+      "dma_oam_address",
+      "dma_oam_data",
+      "dma_oam_write",
+      "dma_response",
+      "dma_selected",
+      "io_request",
+      "machine_cycle_enable",
+      "request",
+      "response"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_dma",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [
+      89,
+      90,
+      91,
+      92,
+      93,
+      94
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 88,
+     "line": 243,
+     "module": "n2m_memory",
+     "name": "u_memory",
+     "nets": [
+      "cart_ready",
+      "cart_request",
+      "cart_response",
+      "clk_i",
+      "core_reset",
+      "dma_oam_address",
+      "dma_oam_data",
+      "dma_oam_write",
+      "interrupt_enable",
+      "io_request",
+      "io_response",
+      "oam_blocked",
+      "ppu_oam_address",
+      "ppu_oam_data",
+      "ppu_oam_read",
+      "ppu_oam_valid",
+      "ppu_vram_address",
+      "ppu_vram_data",
+      "ppu_vram_read",
+      "ppu_vram_valid",
+      "request",
+      "response",
+      "vram_blocked",
+      "vram_clear_q"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_memory",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 89,
+     "line": 87,
+     "module": "n2m_memory_decode",
+     "name": "u_decode_live",
+     "nets": [
+      "destination",
+      "offset",
+      "request_i"
+     ],
+     "parent": 88,
+     "path": "n2m_chip.u_core.u_system.u_memory.u_decode_live",
+     "source": "src/nand2mario/rtl/memory/n2m_memory.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 90,
+     "line": 92,
+     "module": "n2m_memory_decode",
+     "name": "u_decode_held",
+     "nets": [
+      "held_destination",
+      "held_offset",
+      "held_q"
+     ],
+     "parent": 88,
+     "path": "n2m_chip.u_core.u_system.u_memory.u_decode_held",
+     "source": "src/nand2mario/rtl/memory/n2m_memory.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 91,
+     "line": 156,
+     "module": "n2m_dual_port_ram__D8_DB2000",
+     "name": "u_vram",
+     "nets": [
+      "clk_i",
+      "ppu_vram_address_i",
+      "ppu_vram_data_o",
+      "ppu_vram_read_i",
+      "ppu_vram_valid_o",
+      "reset_i",
+      "vram_clear_address_i",
+      "vram_clear_i",
+      "vram_data",
+      "vram_offset",
+      "vram_read",
+      "vram_valid",
+      "vram_write",
+      "write_data"
+     ],
+     "parent": 88,
+     "path": "n2m_chip.u_core.u_system.u_memory.u_vram",
+     "source": "src/nand2mario/rtl/memory/n2m_memory.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 92,
+     "line": 178,
+     "module": "n2m_dual_port_ram__D8_DB2000",
+     "name": "u_wram",
+     "nets": [
+      "clk_i",
+      "reset_i",
+      "wram_data",
+      "wram_offset",
+      "wram_read",
+      "wram_valid",
+      "wram_write",
+      "write_data"
+     ],
+     "parent": 88,
+     "path": "n2m_chip.u_core.u_system.u_memory.u_wram",
+     "source": "src/nand2mario/rtl/memory/n2m_memory.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 93,
+     "line": 200,
+     "module": "n2m_dual_port_ram__D8",
+     "name": "u_oam",
+     "nets": [
+      "clk_i",
+      "oam_data",
+      "oam_read",
+      "oam_store_address",
+      "oam_store_data",
+      "oam_store_write",
+      "oam_valid",
+      "ppu_oam_address_i",
+      "ppu_oam_data_o",
+      "ppu_oam_read_i",
+      "ppu_oam_valid_o",
+      "reset_i"
+     ],
+     "parent": 88,
+     "path": "n2m_chip.u_core.u_system.u_memory.u_oam",
+     "source": "src/nand2mario/rtl/memory/n2m_memory.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 94,
+     "line": 222,
+     "module": "n2m_dual_port_ram__D8_DB80",
+     "name": "u_hram",
+     "nets": [
+      "clk_i",
+      "hram_data",
+      "hram_offset",
+      "hram_read",
+      "hram_valid",
+      "hram_write",
+      "reset_i",
+      "write_data"
+     ],
+     "parent": 88,
+     "path": "n2m_chip.u_core.u_system.u_memory.u_hram",
+     "source": "src/nand2mario/rtl/memory/n2m_memory.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 95,
+     "line": 275,
+     "module": "n2m_cartridge",
+     "name": "u_cartridge",
+     "nets": [
+      "backing_ready",
+      "clk_i",
+      "core_reset",
+      "header_write",
+      "legacy_backing_request",
+      "legacy_backing_response",
+      "legacy_cart_ready",
+      "legacy_cart_request",
+      "legacy_cart_response",
+      "load_request"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_cartridge",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [
+      97,
+      99,
+      100
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 96,
+     "line": 481,
+     "module": "n2m_uart_loader",
+     "name": "u_loader",
+     "nets": [
+      "clk_i",
+      "loader_busy",
+      "loader_hold",
+      "loader_ready",
+      "loader_request",
+      "loader_response",
+      "reset_i",
+      "snapshot_pin",
+      "snapshot_release",
+      "snapshot_request",
+      "snapshot_response",
+      "uart_rx_i",
+      "uart_tx_o"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_loader",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [
+      98
+     ],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 97,
+     "line": 99,
+     "module": "n2a_uart_rx",
+     "name": "u_rx",
+     "nets": [
+      "clk_i",
+      "reset_i",
+      "rx_byte",
+      "rx_framing",
+      "rx_valid",
+      "uart_rx_i"
+     ],
+     "parent": 96,
+     "path": "n2m_chip.u_core.u_system.u_loader.u_rx",
+     "source": "src/nand2mario/rtl/uart/n2m_uart_loader.sv"
+    },
+    {
+     "children": [],
+     "depth": 5,
+     "gen_scope": "",
+     "id": 98,
+     "line": 68,
+     "module": "n2a_cdc_bit_sync__Rz1",
+     "name": "rx_synchronizer",
+     "nets": [
+      "clk_i",
+      "reset_i",
+      "rx_i",
+      "rx_sync"
+     ],
+     "parent": 97,
+     "path": "n2m_chip.u_core.u_system.u_loader.u_rx.rx_synchronizer",
+     "source": "src/common/rtl/n2a_uart_rx.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 99,
+     "line": 113,
+     "module": "n2a_uart_tx",
+     "name": "u_tx",
+     "nets": [
+      "clk_i",
+      "reset_i",
+      "tx_byte_q",
+      "tx_pending_q",
+      "tx_ready",
+      "uart_tx_o"
+     ],
+     "parent": 96,
+     "path": "n2m_chip.u_core.u_system.u_loader.u_tx",
+     "source": "src/nand2mario/rtl/uart/n2m_uart_loader.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 100,
+     "line": 130,
+     "module": "n2m_dual_port_ram__D8",
+     "name": "u_buffer",
+     "nets": [
+      "buffer_address",
+      "buffer_data",
+      "buffer_read",
+      "buffer_valid",
+      "buffer_write",
+      "clk_i",
+      "reset_i",
+      "rx_byte"
+     ],
+     "parent": 96,
+     "path": "n2m_chip.u_core.u_system.u_loader.u_buffer",
+     "source": "src/nand2mario/rtl/uart/n2m_uart_loader.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 101,
+     "line": 501,
+     "module": "n2m_timer",
+     "name": "u_timer",
+     "nets": [
+      "apu_sequencer_bit",
+      "clk_i",
+      "core_reset",
+      "divider_reset",
+      "io_request",
+      "machine_cycle_enable",
+      "serial_clock",
+      "timer_interrupt",
+      "timer_response",
+      "timer_selected"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_timer",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 102,
+     "line": 514,
+     "module": "n2m_joypad",
+     "name": "u_joypad",
+     "nets": [
+      "buttons_i",
+      "clk_i",
+      "core_reset",
+      "io_request",
+      "joyp_selected_active",
+      "joypad_interrupt",
+      "joypad_response",
+      "joypad_selected",
+      "wake"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_joypad",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 103,
+     "line": 526,
+     "module": "n2m_serial",
+     "name": "u_serial",
+     "nets": [
+      "clk_i",
+      "core_reset",
+      "io_request",
+      "serial_clock",
+      "serial_interrupt",
+      "serial_response",
+      "serial_selected",
+      "serial_tx_data_o",
+      "serial_tx_valid_o"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_serial",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 104,
+     "line": 544,
+     "module": "n2m_apu",
+     "name": "u_apu",
+     "nets": [
+      "apu_response",
+      "apu_selected",
+      "apu_sequencer_bit",
+      "clk_i",
+      "core_reset",
+      "io_request"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_apu",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 105,
+     "line": 553,
+     "module": "n2m_interrupts",
+     "name": "u_interrupts",
+     "nets": [
+      "clk_i",
+      "core_reset",
+      "interrupt_ack",
+      "interrupt_flags",
+      "interrupt_sources",
+      "interrupts_response",
+      "interrupts_selected",
+      "io_request"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_interrupts",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [
+      107,
+      108,
+      109,
+      110,
+      111,
+      112
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 106,
+     "line": 566,
+     "module": "n2m_ppu",
+     "name": "u_ppu",
+     "nets": [
+      "clk_i",
+      "core_reset",
+      "dot_enable",
+      "frame_start_o",
+      "io_request",
+      "lcd_enable",
+      "line_start_o",
+      "oam_blocked",
+      "pixel_shade_o",
+      "pixel_valid_o",
+      "pixel_x_o",
+      "pixel_y_o",
+      "ppu_oam_address",
+      "ppu_oam_data",
+      "ppu_oam_read",
+      "ppu_oam_valid",
+      "ppu_response",
+      "ppu_selected",
+      "ppu_vram_address",
+      "ppu_vram_data",
+      "ppu_vram_read",
+      "ppu_vram_valid",
+      "stat_interrupt",
+      "vblank_interrupt",
+      "vram_blocked"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_ppu",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 107,
+     "line": 76,
+     "module": "n2m_ppu_registers",
+     "name": "u_registers",
+     "nets": [
+      "bgp",
+      "clk_i",
+      "coincidence",
+      "io_request_i",
+      "io_response_o",
+      "io_selected_o",
+      "lcdc",
+      "ly_read",
+      "lyc",
+      "mode",
+      "obp0",
+      "obp1",
+      "reset_i",
+      "scx",
+      "scy",
+      "stat_enables",
+      "wx",
+      "wy"
+     ],
+     "parent": 106,
+     "path": "n2m_chip.u_core.u_system.u_ppu.u_registers",
+     "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 108,
+     "line": 97,
+     "module": "n2m_ppu_timing",
+     "name": "u_timing",
+     "nets": [
+      "clk_i",
+      "coincidence",
+      "dot",
+      "dot_enable_i",
+      "fine_scroll",
+      "lcd_enable",
+      "ly",
+      "ly_read",
+      "lyc",
+      "mode",
+      "oam_blocked_o",
+      "reset_i",
+      "scx_fine",
+      "stat_enables",
+      "stat_irq_o",
+      "vblank_irq_o",
+      "vram_blocked_o"
+     ],
+     "parent": 106,
+     "path": "n2m_chip.u_core.u_system.u_ppu.u_timing",
+     "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 109,
+     "line": 117,
+     "module": "n2m_ppu_window",
+     "name": "u_window",
+     "nets": [
+      "clk_i",
+      "dot",
+      "dot_enable_i",
+      "lcd_enable",
+      "lcdc",
+      "ly",
+      "reset_i",
+      "window_active",
+      "window_drawn",
+      "window_first_pixel",
+      "window_line",
+      "window_wx",
+      "wx",
+      "wy"
+     ],
+     "parent": 106,
+     "path": "n2m_chip.u_core.u_system.u_ppu.u_window",
+     "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 110,
+     "line": 134,
+     "module": "n2m_ppu_objects",
+     "name": "u_objects",
+     "nets": [
+      "clk_i",
+      "dot",
+      "dot_enable_i",
+      "lcd_enable",
+      "lcdc",
+      "ly",
+      "oam_address_o",
+      "oam_data_i",
+      "oam_read_o",
+      "oam_valid_i",
+      "object_attributes",
+      "object_color",
+      "object_valid",
+      "objects_address",
+      "objects_fetch_busy",
+      "objects_read",
+      "pixel_x",
+      "reset_i",
+      "vram_data_i",
+      "vram_valid_i"
+     ],
+     "parent": 106,
+     "path": "n2m_chip.u_core.u_system.u_ppu.u_objects",
+     "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 111,
+     "line": 157,
+     "module": "n2m_ppu_background",
+     "name": "u_background",
+     "nets": [
+      "clk_i",
+      "dot",
+      "dot_enable_i",
+      "emit",
+      "fine_scroll",
+      "lcd_enable",
+      "lcdc",
+      "ly",
+      "pixel_x",
+      "reset_i",
+      "scx_coarse",
+      "scy",
+      "tile_color",
+      "tiles_address",
+      "tiles_read",
+      "vram_data_i",
+      "vram_valid_i",
+      "window_active",
+      "window_drawn",
+      "window_first_pixel",
+      "window_line",
+      "window_wx"
+     ],
+     "parent": 106,
+     "path": "n2m_chip.u_core.u_system.u_ppu.u_background",
+     "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 112,
+     "line": 182,
+     "module": "n2m_ppu_mix",
+     "name": "u_mix",
+     "nets": [
+      "bgp",
+      "clk_i",
+      "emit",
+      "lcdc",
+      "ly",
+      "object_attributes",
+      "object_color",
+      "object_valid",
+      "obp0",
+      "obp1",
+      "pixel_shade_o",
+      "pixel_valid_o",
+      "pixel_x",
+      "pixel_x_o",
+      "pixel_y_o",
+      "reset_i",
+      "tile_color"
+     ],
+     "parent": 106,
+     "path": "n2m_chip.u_core.u_system.u_ppu.u_mix",
+     "source": "src/nand2mario/rtl/video/n2m_ppu.sv"
+    },
+    {
+     "children": [
+      114,
+      115,
+      122,
+      124
+     ],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 113,
+     "line": 600,
+     "module": "n2m_display",
+     "name": "u_display",
+     "nets": [
+      "clk_i",
+      "core_reset",
+      "display_blue",
+      "display_dropped",
+      "display_green",
+      "display_hsync",
+      "display_pinned",
+      "display_pixel_start",
+      "display_red",
+      "display_repeated",
+      "display_snapshot_ready",
+      "display_snapshot_response",
+      "display_swapped",
+      "display_valid",
+      "display_vsync",
+      "lcd_enable",
+      "pixel_shade_o",
+      "pixel_valid_o",
+      "pixel_x_o",
+      "pixel_y_o",
+      "snapshot_pin",
+      "snapshot_release",
+      "snapshot_request"
+     ],
+     "parent": 78,
+     "path": "n2m_chip.u_core.u_system.u_display",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 114,
+     "line": 54,
+     "module": "n2m_frame_bridge",
+     "name": "u_bridge",
+     "nets": [
+      "clk_i",
+      "display_bank",
+      "display_id",
+      "display_valid_o",
+      "frame_complete_o",
+      "frame_dropped_o",
+      "frame_repeated_o",
+      "frame_swapped_o",
+      "lcd_enable_i",
+      "pixel_shade_i",
+      "pixel_valid_i",
+      "pixel_x_i",
+      "pixel_y_i",
+      "reset_i",
+      "snapshot_pin_i",
+      "snapshot_pinned_o",
+      "snapshot_release_i",
+      "vga_frame_start",
+      "write_bank",
+      "write_enable",
+      "write_index",
+      "write_shade"
+     ],
+     "parent": 113,
+     "path": "n2m_chip.u_core.u_system.u_display.u_bridge",
+     "source": "src/nand2mario/rtl/video/n2m_display.sv"
+    },
+    {
+     "children": [
+      116,
+      118,
+      120
+     ],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 115,
+     "line": 79,
+     "module": "n2m_frame_ram",
+     "name": "u_frame_ram",
+     "nets": [
+      "clk_i",
+      "read_bank",
+      "read_index",
+      "read_shade",
+      "reset_i",
+      "write_bank",
+      "write_enable",
+      "write_index",
+      "write_shade"
+     ],
+     "parent": 113,
+     "path": "n2m_chip.u_core.u_system.u_display.u_frame_ram",
+     "source": "src/nand2mario/rtl/video/n2m_display.sv"
+    },
+    {
+     "children": [
+      117
+     ],
+     "depth": 5,
+     "gen_scope": "g_banks[0]",
+     "id": 116,
+     "line": 37,
+     "module": "n2a_sdp_ram__D2_DB8000",
+     "name": "u_ram",
+     "nets": [
+      "bank_shade",
+      "clk_i",
+      "read_index_i",
+      "write_enable",
+      "write_index_i",
+      "write_shade_i"
+     ],
+     "parent": 115,
+     "path": "n2m_chip.u_core.u_system.u_display.u_frame_ram.g_banks[0].u_ram",
+     "source": "src/nand2mario/rtl/video/n2m_frame_ram.sv"
+    },
+    {
+     "children": [],
+     "depth": 6,
+     "gen_scope": "",
+     "id": 117,
+     "line": 74,
+     "module": "n2a_sdp_ram_enabled__pi1",
+     "name": "u_enabled",
+     "nets": [
+      "clk_i",
+      "read_address_i",
+      "read_data_o",
+      "write_address_i",
+      "write_data_i",
+      "write_enable_i"
+     ],
+     "parent": 116,
+     "path": "n2m_chip.u_core.u_system.u_display.u_frame_ram.g_banks[0].u_ram.u_enabled",
+     "source": "src/common/rtl/n2a_sdp_ram_portable.sv"
+    },
+    {
+     "children": [
+      119
+     ],
+     "depth": 5,
+     "gen_scope": "g_banks[1]",
+     "id": 118,
+     "line": 37,
+     "module": "n2a_sdp_ram__D2_DB8000",
+     "name": "u_ram",
+     "nets": [
+      "bank_shade",
+      "clk_i",
+      "read_index_i",
+      "write_enable",
+      "write_index_i",
+      "write_shade_i"
+     ],
+     "parent": 115,
+     "path": "n2m_chip.u_core.u_system.u_display.u_frame_ram.g_banks[1].u_ram",
+     "source": "src/nand2mario/rtl/video/n2m_frame_ram.sv"
+    },
+    {
+     "children": [],
+     "depth": 6,
+     "gen_scope": "",
+     "id": 119,
+     "line": 74,
+     "module": "n2a_sdp_ram_enabled__pi1",
+     "name": "u_enabled",
+     "nets": [
+      "clk_i",
+      "read_address_i",
+      "read_data_o",
+      "write_address_i",
+      "write_data_i",
+      "write_enable_i"
+     ],
+     "parent": 118,
+     "path": "n2m_chip.u_core.u_system.u_display.u_frame_ram.g_banks[1].u_ram.u_enabled",
+     "source": "src/common/rtl/n2a_sdp_ram_portable.sv"
+    },
+    {
+     "children": [
+      121
+     ],
+     "depth": 5,
+     "gen_scope": "g_banks[2]",
+     "id": 120,
+     "line": 37,
+     "module": "n2a_sdp_ram__D2_DB8000",
+     "name": "u_ram",
+     "nets": [
+      "bank_shade",
+      "clk_i",
+      "read_index_i",
+      "write_enable",
+      "write_index_i",
+      "write_shade_i"
+     ],
+     "parent": 115,
+     "path": "n2m_chip.u_core.u_system.u_display.u_frame_ram.g_banks[2].u_ram",
+     "source": "src/nand2mario/rtl/video/n2m_frame_ram.sv"
+    },
+    {
+     "children": [],
+     "depth": 6,
+     "gen_scope": "",
+     "id": 121,
+     "line": 74,
+     "module": "n2a_sdp_ram_enabled__pi1",
+     "name": "u_enabled",
+     "nets": [
+      "clk_i",
+      "read_address_i",
+      "read_data_o",
+      "write_address_i",
+      "write_data_i",
+      "write_enable_i"
+     ],
+     "parent": 120,
+     "path": "n2m_chip.u_core.u_system.u_display.u_frame_ram.g_banks[2].u_ram.u_enabled",
+     "source": "src/common/rtl/n2a_sdp_ram_portable.sv"
+    },
+    {
+     "children": [
+      123
+     ],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 122,
+     "line": 91,
+     "module": "n2m_vga_scanout",
+     "name": "u_scanout",
+     "nets": [
+      "clk_i",
+      "display_bank",
+      "display_valid_o",
+      "pixel_start_o",
+      "read_bank",
+      "read_shade",
+      "reset_i",
+      "scan_read_busy",
+      "scan_read_index",
+      "vga_blue_o",
+      "vga_frame_start",
+      "vga_green_o",
+      "vga_hsync_o",
+      "vga_red_o",
+      "vga_vsync_o"
+     ],
+     "parent": 113,
+     "path": "n2m_chip.u_core.u_system.u_display.u_scanout",
+     "source": "src/nand2mario/rtl/video/n2m_display.sv"
+    },
+    {
+     "children": [],
+     "depth": 5,
+     "gen_scope": "",
+     "id": 123,
+     "line": 66,
+     "module": "n2a_vga_timing",
+     "name": "u_timing",
+     "nets": [
+      "clk_i",
+      "reset_i",
+      "timing_frame_end",
+      "timing_frame_start",
+      "timing_hsync",
+      "timing_line_end",
+      "timing_line_start",
+      "timing_visible",
+      "timing_vsync",
+      "timing_x",
+      "timing_y"
+     ],
+     "parent": 122,
+     "path": "n2m_chip.u_core.u_system.u_display.u_scanout.u_timing",
+     "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv"
+    },
+    {
+     "children": [],
+     "depth": 4,
+     "gen_scope": "",
+     "id": 124,
+     "line": 109,
+     "module": "n2m_frame_snapshot",
+     "name": "u_snapshot",
+     "nets": [
+      "clk_i",
+      "display_bank",
+      "display_id",
+      "display_valid_o",
+      "read_shade",
+      "reset_i",
+      "scan_read_busy",
+      "snapshot_pinned_o",
+      "snapshot_read_enable",
+      "snapshot_read_index",
+      "snapshot_ready_o",
+      "snapshot_request_i",
+      "snapshot_response_o"
+     ],
+     "parent": 113,
+     "path": "n2m_chip.u_core.u_system.u_display.u_snapshot",
+     "source": "src/nand2mario/rtl/video/n2m_display.sv"
+    }
+   ],
+   "kind": "simulation",
+   "layout": {
+    "height": 1045.63,
+    "nodes": {
+     "0": {
+      "h": 65.59,
+      "w": 131.17,
+      "x": 6412.84,
+      "y": 40.0
+     },
+     "1": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 40.0,
+      "y": 177.59
+     },
+     "10": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 7073.28,
+      "y": 177.59
+     },
+     "100": {
+      "h": 62.1,
+      "w": 124.2,
+      "x": 5340.02,
+      "y": 655.84
+     },
+     "101": {
+      "h": 70.36,
+      "w": 140.72,
+      "x": 1322.95,
+      "y": 491.84
+     },
+     "102": {
+      "h": 54.23,
+      "w": 108.46,
+      "x": 5813.06,
+      "y": 491.84
+     },
+     "103": {
+      "h": 60.32,
+      "w": 120.65,
+      "x": 1174.3,
+      "y": 491.84
+     },
+     "104": {
+      "h": 78.87,
+      "w": 157.74,
+      "x": 5949.52,
+      "y": 491.84
+     },
+     "105": {
+      "h": 48.49,
+      "w": 96.98,
+      "x": 6135.26,
+      "y": 491.84
+     },
+     "106": {
+      "h": 76.08,
+      "w": 152.16,
+      "x": 3792.12,
+      "y": 491.84
+     },
+     "107": {
+      "h": 61.93,
+      "w": 123.85,
+      "x": 3418.64,
+      "y": 655.84
+     },
+     "108": {
+      "h": 63.3,
+      "w": 126.59,
+      "x": 3570.49,
+      "y": 655.84
+     },
+     "109": {
+      "h": 55.9,
+      "w": 111.79,
+      "x": 3899.48,
+      "y": 655.84
+     },
+     "11": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 7174.91,
+      "y": 177.59
+     },
+     "110": {
+      "h": 77.5,
+      "w": 155.0,
+      "x": 4039.27,
+      "y": 655.84
+     },
+     "111": {
+      "h": 73.2,
+      "w": 146.4,
+      "x": 3725.08,
+      "y": 655.84
+     },
+     "112": {
+      "h": 47.74,
+      "w": 95.48,
+      "x": 4222.27,
+      "y": 655.84
+     },
+     "113": {
+      "h": 63.46,
+      "w": 126.93,
+      "x": 4681.91,
+      "y": 491.84
+     },
+     "114": {
+      "h": 62.27,
+      "w": 124.55,
+      "x": 4647.01,
+      "y": 655.84
+     },
+     "115": {
+      "h": 49.23,
+      "w": 98.46,
+      "x": 4923.05,
+      "y": 655.84
+     },
+     "116": {
+      "h": 41.67,
+      "w": 83.34,
+      "x": 4806.13,
+      "y": 823.12
+     },
+     "117": {
+      "h": 48.24,
+      "w": 96.48,
+      "x": 4799.56,
+      "y": 957.39
+     },
+     "118": {
+      "h": 41.67,
+      "w": 83.34,
+      "x": 4930.61,
+      "y": 823.12
+     },
+     "119": {
+      "h": 48.24,
+      "w": 96.48,
+      "x": 4924.04,
+      "y": 957.39
+     },
+     "12": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 7276.54,
+      "y": 177.59
+     },
+     "120": {
+      "h": 41.67,
+      "w": 83.34,
+      "x": 5055.09,
+      "y": 823.12
+     },
+     "121": {
+      "h": 48.24,
+      "w": 96.48,
+      "x": 5048.52,
+      "y": 957.39
+     },
+     "122": {
+      "h": 67.14,
+      "w": 134.29,
+      "x": 4345.75,
+      "y": 655.84
+     },
+     "123": {
+      "h": 62.1,
+      "w": 124.2,
+      "x": 4350.8,
+      "y": 823.12
+     },
+     "124": {
+      "h": 55.49,
+      "w": 110.97,
+      "x": 4508.04,
+      "y": 655.84
+     },
+     "13": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 7378.17,
+      "y": 177.59
+     },
+     "14": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 7479.8,
+      "y": 177.59
+     },
+     "15": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 7581.43,
+      "y": 177.59
+     },
+     "16": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 7683.06,
+      "y": 177.59
+     },
+     "17": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 7784.69,
+      "y": 177.59
+     },
+     "18": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 7886.32,
+      "y": 177.59
+     },
+     "19": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 7987.95,
+      "y": 177.59
+     },
+     "2": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6260.24,
+      "y": 177.59
+     },
+     "20": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 8089.58,
+      "y": 177.59
+     },
+     "21": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 8191.21,
+      "y": 177.59
+     },
+     "22": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 8292.84,
+      "y": 177.59
+     },
+     "23": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 8394.47,
+      "y": 177.59
+     },
+     "24": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 8496.1,
+      "y": 177.59
+     },
+     "25": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 8597.73,
+      "y": 177.59
+     },
+     "26": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 8699.36,
+      "y": 177.59
+     },
+     "27": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 8800.99,
+      "y": 177.59
+     },
+     "28": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 8902.62,
+      "y": 177.59
+     },
+     "29": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 9004.25,
+      "y": 177.59
+     },
+     "3": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6361.87,
+      "y": 177.59
+     },
+     "30": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 9105.88,
+      "y": 177.59
+     },
+     "31": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 9207.51,
+      "y": 177.59
+     },
+     "32": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 9309.14,
+      "y": 177.59
+     },
+     "33": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 9410.77,
+      "y": 177.59
+     },
+     "34": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 9512.4,
+      "y": 177.59
+     },
+     "35": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 9614.03,
+      "y": 177.59
+     },
+     "36": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 9715.66,
+      "y": 177.59
+     },
+     "37": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 9817.29,
+      "y": 177.59
+     },
+     "38": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 9918.92,
+      "y": 177.59
+     },
+     "39": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 10020.55,
+      "y": 177.59
+     },
+     "4": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6463.5,
+      "y": 177.59
+     },
+     "40": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 10122.18,
+      "y": 177.59
+     },
+     "41": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 10223.81,
+      "y": 177.59
+     },
+     "42": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 10325.44,
+      "y": 177.59
+     },
+     "43": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 10427.07,
+      "y": 177.59
+     },
+     "44": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 10528.7,
+      "y": 177.59
+     },
+     "45": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 10630.33,
+      "y": 177.59
+     },
+     "46": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 10731.96,
+      "y": 177.59
+     },
+     "47": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 10833.59,
+      "y": 177.59
+     },
+     "48": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 10935.22,
+      "y": 177.59
+     },
+     "49": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 11036.85,
+      "y": 177.59
+     },
+     "5": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6565.13,
+      "y": 177.59
+     },
+     "50": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 11138.48,
+      "y": 177.59
+     },
+     "51": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 11240.11,
+      "y": 177.59
+     },
+     "52": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 11341.74,
+      "y": 177.59
+     },
+     "53": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 11443.37,
+      "y": 177.59
+     },
+     "54": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 11545.0,
+      "y": 177.59
+     },
+     "55": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 11646.63,
+      "y": 177.59
+     },
+     "56": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 11748.26,
+      "y": 177.59
+     },
+     "57": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 11849.89,
+      "y": 177.59
+     },
+     "58": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 11951.52,
+      "y": 177.59
+     },
+     "59": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 12053.15,
+      "y": 177.59
+     },
+     "6": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6666.76,
+      "y": 177.59
+     },
+     "60": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 12154.78,
+      "y": 177.59
+     },
+     "61": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 12253.54,
+      "y": 177.59
+     },
+     "62": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 12352.3,
+      "y": 177.59
+     },
+     "63": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 12451.06,
+      "y": 177.59
+     },
+     "64": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 12549.82,
+      "y": 177.59
+     },
+     "65": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 12648.58,
+      "y": 177.59
+     },
+     "66": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 12747.34,
+      "y": 177.59
+     },
+     "67": {
+      "h": 35.38,
+      "w": 70.76,
+      "x": 12846.1,
+      "y": 177.59
+     },
+     "68": {
+      "h": 63.13,
+      "w": 126.26,
+      "x": 3123.8,
+      "y": 177.59
+     },
+     "69": {
+      "h": 42.86,
+      "w": 85.71,
+      "x": 141.63,
+      "y": 312.72
+     },
+     "7": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6768.39,
+      "y": 177.59
+     },
+     "70": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 255.34,
+      "y": 312.72
+     },
+     "71": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 370.21,
+      "y": 312.72
+     },
+     "72": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 485.08,
+      "y": 312.72
+     },
+     "73": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 599.95,
+      "y": 312.72
+     },
+     "74": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 714.82,
+      "y": 312.72
+     },
+     "75": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 829.69,
+      "y": 312.72
+     },
+     "76": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 944.56,
+      "y": 312.72
+     },
+     "77": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 1059.43,
+      "y": 312.72
+     },
+     "78": {
+      "h": 107.12,
+      "w": 214.25,
+      "x": 3596.14,
+      "y": 312.72
+     },
+     "79": {
+      "h": 48.49,
+      "w": 96.98,
+      "x": 1491.67,
+      "y": 491.84
+     },
+     "8": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6870.02,
+      "y": 177.59
+     },
+     "80": {
+      "h": 47.48,
+      "w": 94.97,
+      "x": 1937.94,
+      "y": 491.84
+     },
+     "81": {
+      "h": 80.93,
+      "w": 161.87,
+      "x": 1724.91,
+      "y": 655.84
+     },
+     "82": {
+      "h": 95.28,
+      "w": 190.57,
+      "x": 2163.62,
+      "y": 655.84
+     },
+     "83": {
+      "h": 62.27,
+      "w": 124.55,
+      "x": 2196.63,
+      "y": 823.12
+     },
+     "84": {
+      "h": 51.58,
+      "w": 103.17,
+      "x": 1914.78,
+      "y": 655.84
+     },
+     "85": {
+      "h": 44.84,
+      "w": 89.67,
+      "x": 2045.95,
+      "y": 655.84
+     },
+     "86": {
+      "h": 40.13,
+      "w": 80.26,
+      "x": 1616.65,
+      "y": 655.84
+     },
+     "87": {
+      "h": 68.2,
+      "w": 136.39,
+      "x": 2382.19,
+      "y": 491.84
+     },
+     "88": {
+      "h": 84.73,
+      "w": 169.46,
+      "x": 2883.88,
+      "y": 491.84
+     },
+     "89": {
+      "h": 51.81,
+      "w": 103.63,
+      "x": 2546.58,
+      "y": 655.84
+     },
+     "9": {
+      "h": 36.81,
+      "w": 73.63,
+      "x": 6971.65,
+      "y": 177.59
+     },
+     "90": {
+      "h": 51.81,
+      "w": 103.63,
+      "x": 2678.21,
+      "y": 655.84
+     },
+     "91": {
+      "h": 62.1,
+      "w": 124.2,
+      "x": 2809.84,
+      "y": 655.84
+     },
+     "92": {
+      "h": 62.1,
+      "w": 124.2,
+      "x": 2962.04,
+      "y": 655.84
+     },
+     "93": {
+      "h": 62.1,
+      "w": 124.2,
+      "x": 3266.44,
+      "y": 655.84
+     },
+     "94": {
+      "h": 62.1,
+      "w": 124.2,
+      "x": 3114.24,
+      "y": 655.84
+     },
+     "95": {
+      "h": 66.84,
+      "w": 133.67,
+      "x": 5651.39,
+      "y": 491.84
+     },
+     "96": {
+      "h": 92.0,
+      "w": 184.0,
+      "x": 5306.19,
+      "y": 491.84
+     },
+     "97": {
+      "h": 69.51,
+      "w": 139.02,
+      "x": 5173.0,
+      "y": 655.84
+     },
+     "98": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 5199.07,
+      "y": 823.12
+     },
+     "99": {
+      "h": 65.59,
+      "w": 131.17,
+      "x": 5492.22,
+      "y": 655.84
+     }
+    },
+    "order": {
+     "0": [
+      1,
+      68,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67
+     ],
+     "106": [
+      107,
+      108,
+      111,
+      109,
+      110,
+      112
+     ],
+     "113": [
+      122,
+      124,
+      114,
+      115
+     ],
+     "115": [
+      116,
+      118,
+      120
+     ],
+     "116": [
+      117
+     ],
+     "118": [
+      119
+     ],
+     "120": [
+      121
+     ],
+     "122": [
+      123
+     ],
+     "68": [
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78
+     ],
+     "78": [
+      103,
+      101,
+      79,
+      80,
+      87,
+      88,
+      106,
+      113,
+      96,
+      95,
+      102,
+      104,
+      105
+     ],
+     "80": [
+      86,
+      81,
+      84,
+      85,
+      82
+     ],
+     "82": [
+      83
+     ],
+     "88": [
+      89,
+      90,
+      91,
+      92,
+      94,
+      93
+     ],
+     "96": [
+      97,
+      100,
+      99
+     ],
+     "97": [
+      98
+     ]
+    },
+    "rows": {
+     "0": {
+      "height": 65.59,
+      "top": 40.0
+     },
+     "1": {
+      "height": 63.13,
+      "top": 177.59
+     },
+     "2": {
+      "height": 107.12,
+      "top": 312.72
+     },
+     "3": {
+      "height": 92.0,
+      "top": 491.84
+     },
+     "4": {
+      "height": 95.28,
+      "top": 655.84
+     },
+     "5": {
+      "height": 62.27,
+      "top": 823.12
+     },
+     "6": {
+      "height": 48.24,
+      "top": 957.39
+     }
+    },
+    "sibling_links": [
+     [
+      1,
+      68,
+      1
+     ],
+     [
+      2,
+      68,
+      1
+     ],
+     [
+      3,
+      68,
+      1
+     ],
+     [
+      4,
+      68,
+      1
+     ],
+     [
+      13,
+      68,
+      1
+     ],
+     [
+      14,
+      15,
+      2
+     ],
+     [
+      14,
+      68,
+      1
+     ],
+     [
+      15,
+      68,
+      1
+     ],
+     [
+      16,
+      68,
+      1
+     ],
+     [
+      17,
+      68,
+      1
+     ],
+     [
+      18,
+      68,
+      1
+     ],
+     [
+      19,
+      68,
+      1
+     ],
+     [
+      20,
+      68,
+      1
+     ],
+     [
+      50,
+      68,
+      1
+     ],
+     [
+      51,
+      68,
+      1
+     ],
+     [
+      79,
+      80,
+      1
+     ],
+     [
+      79,
+      87,
+      1
+     ],
+     [
+      79,
+      101,
+      1
+     ],
+     [
+      79,
+      106,
+      1
+     ],
+     [
+      80,
+      87,
+      3
+     ],
+     [
+      80,
+      88,
+      1
+     ],
+     [
+      80,
+      101,
+      2
+     ],
+     [
+      80,
+      102,
+      2
+     ],
+     [
+      80,
+      105,
+      2
+     ],
+     [
+      81,
+      82,
+      2
+     ],
+     [
+      81,
+      84,
+      10
+     ],
+     [
+      81,
+      85,
+      3
+     ],
+     [
+      81,
+      86,
+      4
+     ],
+     [
+      84,
+      85,
+      2
+     ],
+     [
+      87,
+      88,
+      5
+     ],
+     [
+      87,
+      101,
+      1
+     ],
+     [
+      88,
+      106,
+      10
+     ],
+     [
+      91,
+      92,
+      3
+     ],
+     [
+      91,
+      93,
+      2
+     ],
+     [
+      91,
+      94,
+      3
+     ],
+     [
+      92,
+      93,
+      2
+     ],
+     [
+      92,
+      94,
+      3
+     ],
+     [
+      93,
+      94,
+      2
+     ],
+     [
+      96,
+      113,
+      3
+     ],
+     [
+      97,
+      99,
+      2
+     ],
+     [
+      97,
+      100,
+      3
+     ],
+     [
+      99,
+      100,
+      2
+     ],
+     [
+      101,
+      103,
+      1
+     ],
+     [
+      101,
+      104,
+      1
+     ],
+     [
+      106,
+      113,
+      5
+     ],
+     [
+      107,
+      108,
+      5
+     ],
+     [
+      107,
+      109,
+      2
+     ],
+     [
+      107,
+      111,
+      1
+     ],
+     [
+      107,
+      112,
+      3
+     ],
+     [
+      108,
+      109,
+      3
+     ],
+     [
+      108,
+      110,
+      3
+     ],
+     [
+      108,
+      111,
+      4
+     ],
+     [
+      109,
+      110,
+      3
+     ],
+     [
+      109,
+      111,
+      8
+     ],
+     [
+      110,
+      111,
+      6
+     ],
+     [
+      110,
+      112,
+      4
+     ],
+     [
+      111,
+      112,
+      3
+     ],
+     [
+      114,
+      115,
+      6
+     ],
+     [
+      114,
+      122,
+      5
+     ],
+     [
+      114,
+      124,
+      6
+     ],
+     [
+      115,
+      122,
+      4
+     ],
+     [
+      115,
+      124,
+      3
+     ],
+     [
+      116,
+      118,
+      6
+     ],
+     [
+      116,
+      120,
+      6
+     ],
+     [
+      118,
+      120,
+      6
+     ],
+     [
+      122,
+      124,
+      6
+     ]
+    ],
+    "width": 12956.86
+   },
+   "modules": {
+    "n2a_cdc_bit_sync": {
+     "category": "common",
+     "end_line": 29,
+     "instance_count": 8,
+     "line": 3,
+     "loc": 27,
+     "opaque": false,
+     "orig_name": "n2a_cdc_bit_sync",
+     "source": "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "specialization": "",
+     "tldr": "Parameterized multi-stage flop chain that brings one stable asynchronous level into the local clock domain; STAGES below 2 is rejected at elaboration.",
+     "tldr_source": "curated"
+    },
+    "n2a_cdc_bit_sync__Rz1": {
+     "category": "common",
+     "end_line": 29,
+     "instance_count": 1,
+     "line": 3,
+     "loc": 27,
+     "opaque": false,
+     "orig_name": "n2a_cdc_bit_sync",
+     "source": "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "specialization": "Rz1",
+     "tldr": "Parameterized multi-stage flop chain that brings one stable asynchronous level into the local clock domain; STAGES below 2 is rejected at elaboration.",
+     "tldr_source": "curated"
+    },
+    "n2a_reset_sync": {
+     "category": "common",
+     "end_line": 27,
+     "instance_count": 1,
+     "line": 3,
+     "loc": 25,
+     "opaque": false,
+     "orig_name": "n2a_reset_sync",
+     "source": "src/common/rtl/n2a_reset_sync.sv",
+     "specialization": "",
+     "tldr": "Reset synchronizer: asserts asynchronously and releases synchronously after STAGES clocks so consumers see a clean deasserting edge.",
+     "tldr_source": "curated"
+    },
+    "n2a_sdp_ram__D2_DB8000": {
+     "category": "common",
+     "end_line": 80,
+     "instance_count": 3,
+     "line": 60,
+     "loc": 21,
+     "opaque": false,
+     "orig_name": "n2a_sdp_ram",
+     "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
+     "specialization": "D2_DB8000",
+     "tldr": "Common same-clock simple-dual-port RAM contract: one write port and one independent read port on one clock, one-edge registered read-first behavior (old data on a same-address write), no reset or initialization; sized by DATA_WIDTH and DEPTH. The source list selects the backend: the portable inferred array for Verilator targets, or the Intel MAX 10 M9K backend that wraps the opaque altsyncram primitive in DUAL_PORT mode with mixed-port OLD_DATA for Quartus.",
+     "tldr_source": "curated"
+    },
+    "n2a_sdp_ram_enabled__pi1": {
+     "category": "common",
+     "end_line": 57,
+     "instance_count": 3,
+     "line": 13,
+     "loc": 45,
+     "opaque": false,
+     "orig_name": "n2a_sdp_ram_enabled",
+     "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
+     "specialization": "pi1",
+     "tldr": "Common same-clock simple-dual-port RAM with an explicit read enable: one-edge registered read-first data, holding the previous read result while disabled, and independent writes. Source lists select portable storage or the Intel altsyncram backend; no reset or initialization.",
+     "tldr_source": "curated"
+    },
+    "n2a_uart_rx": {
+     "category": "common",
+     "end_line": 165,
+     "instance_count": 1,
+     "line": 7,
+     "loc": 159,
+     "opaque": false,
+     "orig_name": "n2a_uart_rx",
+     "source": "src/common/rtl/n2a_uart_rx.sv",
+     "specialization": "",
+     "tldr": "8-N-1 UART byte receiver clocked at CLKS_PER_BIT per bit with mid-bit sampling, busy indication and framing-error report.",
+     "tldr_source": "curated"
+    },
+    "n2a_uart_tx": {
+     "category": "common",
+     "end_line": 137,
+     "instance_count": 1,
+     "line": 5,
+     "loc": 133,
+     "opaque": false,
+     "orig_name": "n2a_uart_tx",
+     "source": "src/common/rtl/n2a_uart_tx.sv",
+     "specialization": "",
+     "tldr": "8-N-1 UART byte transmitter with valid/ready handshake and CLKS_PER_BIT bit timing.",
+     "tldr_source": "curated"
+    },
+    "n2a_vga_timing": {
+     "category": "common",
+     "end_line": 114,
+     "instance_count": 1,
+     "line": 3,
+     "loc": 112,
+     "opaque": false,
+     "orig_name": "n2a_vga_timing",
+     "source": "src/common/rtl/n2a_vga_timing.sv",
+     "specialization": "",
+     "tldr": "VGA raster timing generator: horizontal and vertical counters, sync pulses, visible-area flag and pixel coordinates for the configured resolution and porches.",
+     "tldr_source": "curated"
+    },
+    "n2m_apu": {
+     "category": "product",
+     "end_line": 245,
+     "instance_count": 1,
+     "line": 13,
+     "loc": 233,
+     "opaque": false,
+     "orig_name": "n2m_apu",
+     "source": "src/nand2mario/rtl/audio/n2m_apu.sv",
+     "specialization": "",
+     "tldr": "Silent DMG APU register block on the peripheral port (wiki/src/nand2mario/audio/HAS.md). Full register behaviour, no audio: NR52 power control, channel status bits, the 512 Hz frame sequencer with length counters and the channel-1 sweep overflow check, DAC-enable effects and wav…",
+     "tldr_source": "source-header"
+    },
+    "n2m_cartridge": {
+     "category": "product",
+     "end_line": 156,
+     "instance_count": 1,
+     "line": 16,
+     "loc": 141,
+     "opaque": false,
+     "orig_name": "n2m_cartridge",
+     "source": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
+     "specialization": "",
+     "tldr": "Game Boy cartridge mapper between the memory responder and the cartridge backing store. The memory map forwards every ROM ($0000-$7FFF) and cartridge RAM ($A000-$BFFF) request here on its acceptance cycle; this module answers MBC1 register writes, ignored ROM writes and disabled…",
+     "tldr_source": "source-header"
+    },
+    "n2m_chip": {
+     "category": "product",
+     "end_line": 150,
+     "instance_count": 1,
+     "line": 18,
+     "loc": 133,
+     "opaque": false,
+     "orig_name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv",
+     "specialization": "",
+     "tldr": "ASIC chip top: one IHP sg13g2_io pad per signal pin (input or 4 mA output), four core and four IO supply pads, around n2m_chip_core.",
+     "tldr_source": "curated"
+    },
+    "n2m_chip_core": {
+     "category": "product",
+     "end_line": 136,
+     "instance_count": 1,
+     "line": 19,
+     "loc": 118,
+     "opaque": false,
+     "orig_name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv",
+     "specialization": "",
+     "tldr": "Pad-less ASIC chip core: the pin reset synchronizer and button synchronizers in front of n2m_system with the off-chip cartridge bus backing and without the display tier; its ports are the chip signal pins.",
+     "tldr_source": "curated"
+    },
+    "n2m_cpu": {
+     "category": "product",
+     "end_line": 45,
+     "instance_count": 1,
+     "line": 4,
+     "loc": 42,
+     "opaque": false,
+     "orig_name": "n2m_cpu",
+     "source": "src/nand2mario/rtl/core/n2m_cpu.sv",
+     "specialization": "",
+     "tldr": "Canonical LR35902 CPU composition in the 25 MHz domain: control, execute, bus owner, retirement recorder and stop policy, exchanging the package-typed bus request/response and retirement records with the system.",
+     "tldr_source": "curated"
+    },
+    "n2m_cpu_alu": {
+     "category": "product",
+     "end_line": 113,
+     "instance_count": 1,
+     "line": 1,
+     "loc": 113,
+     "opaque": false,
+     "orig_name": "n2m_cpu_alu",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
+     "specialization": "",
+     "tldr": "Combinational LR35902 8-bit ALU: add/adc/sub/sbc/and/xor/or/cp and the rotate, shift and bit operations, producing the result byte, the Z/N/H/C flag byte and a validity flag for the encoded operation.",
+     "tldr_source": "curated"
+    },
+    "n2m_cpu_bus": {
+     "category": "product",
+     "end_line": 63,
+     "instance_count": 1,
+     "line": 5,
+     "loc": 59,
+     "opaque": false,
+     "orig_name": "n2m_cpu_bus",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_bus.sv",
+     "specialization": "",
+     "tldr": "Bus owner adapted from the donor: issues the planned memory access, acknowledges at the system edge, advances on the machine-cycle enable and reports read data, cycle end and bus faults.",
+     "tldr_source": "curated"
+    },
+    "n2m_cpu_control": {
+     "category": "product",
+     "end_line": 257,
+     "instance_count": 1,
+     "line": 6,
+     "loc": 252,
+     "opaque": false,
+     "orig_name": "n2m_cpu_control",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_control.sv",
+     "specialization": "",
+     "tldr": "Single owner of architectural steering: instruction fetch and decode sequencing, register state, interrupt dispatch, HALT/STOP entry and wake, and the per-M-cycle execute request; bus and recorder state live in sibling modules.",
+     "tldr_source": "curated"
+    },
+    "n2m_cpu_execute": {
+     "category": "product",
+     "end_line": 426,
+     "instance_count": 1,
+     "line": 5,
+     "loc": 422,
+     "opaque": false,
+     "orig_name": "n2m_cpu_execute",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_execute.sv",
+     "specialization": "",
+     "tldr": "Stateless execution of one M-cycle: takes the execute request, drives the ALU and 16-bit pair arithmetic, and returns the result record without changing any state itself.",
+     "tldr_source": "curated"
+    },
+    "n2m_cpu_retire": {
+     "category": "product",
+     "end_line": 36,
+     "instance_count": 1,
+     "line": 5,
+     "loc": 32,
+     "opaque": false,
+     "orig_name": "n2m_cpu_retire",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_retire.sv",
+     "specialization": "",
+     "tldr": "Retirement recorder: maps the donor's architectural capture onto the compact retirement observation record consumed by tests and the system.",
+     "tldr_source": "curated"
+    },
+    "n2m_cpu_stop_policy": {
+     "category": "product",
+     "end_line": 19,
+     "instance_count": 1,
+     "line": 4,
+     "loc": 16,
+     "opaque": false,
+     "orig_name": "n2m_cpu_stop_policy",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv",
+     "specialization": "",
+     "tldr": "DMG STOP-entry policy: decides continue, halt or oscillator-stop from selected-active input and pending enables, and requests the divider reset; oscillator restart timing is out of scope.",
+     "tldr_source": "curated"
+    },
+    "n2m_display": {
+     "category": "product",
+     "end_line": 131,
+     "instance_count": 1,
+     "line": 12,
+     "loc": 120,
+     "opaque": false,
+     "orig_name": "n2m_display",
+     "source": "src/nand2mario/rtl/video/n2m_display.sv",
+     "specialization": "",
+     "tldr": "nand2mario display tier: the frame bridge writes the PPU pixel stream into the three-bank frame store and owns the bank roles; the VGA scanout reads the displayed bank through the common raster timing and drives 4:4:4 RGB with active-low syncs. Everything is in the 25 MHz system…",
+     "tldr_source": "source-header"
+    },
+    "n2m_dma": {
+     "category": "product",
+     "end_line": 172,
+     "instance_count": 1,
+     "line": 23,
+     "loc": 150,
+     "opaque": false,
+     "orig_name": "n2m_dma",
+     "source": "src/nand2mario/rtl/dma/n2m_dma.sv",
+     "specialization": "",
+     "tldr": "OAM DMA: the $FF46 register, the transfer engine and the CPU bus gate. The block sits between the CPU and the memory map as the second bus master. A write to $FF46 stores the source page; at the first machine tick after the write the transfer is armed and at the next tick it sta…",
+     "tldr_source": "source-header"
+    },
+    "n2m_dual_port_ram__D8": {
+     "category": "product",
+     "end_line": 114,
+     "instance_count": 2,
+     "line": 3,
+     "loc": 112,
+     "opaque": false,
+     "orig_name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
+     "specialization": "D8",
+     "tldr": "Project dual-port byte-enabled RAM with independent read/write ports, optional dual clocks and collision diagnostics; sized by DATA_WIDTH, DEPTH and BYTE_LANES.",
+     "tldr_source": "curated"
+    },
+    "n2m_dual_port_ram__D8_DB2000": {
+     "category": "product",
+     "end_line": 114,
+     "instance_count": 2,
+     "line": 3,
+     "loc": 112,
+     "opaque": false,
+     "orig_name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
+     "specialization": "D8_DB2000",
+     "tldr": "Project dual-port byte-enabled RAM with independent read/write ports, optional dual clocks and collision diagnostics; sized by DATA_WIDTH, DEPTH and BYTE_LANES.",
+     "tldr_source": "curated"
+    },
+    "n2m_dual_port_ram__D8_DB80": {
+     "category": "product",
+     "end_line": 114,
+     "instance_count": 1,
+     "line": 3,
+     "loc": 112,
+     "opaque": false,
+     "orig_name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
+     "specialization": "D8_DB80",
+     "tldr": "Project dual-port byte-enabled RAM with independent read/write ports, optional dual clocks and collision diagnostics; sized by DATA_WIDTH, DEPTH and BYTE_LANES.",
+     "tldr_source": "curated"
+    },
+    "n2m_frame_bridge": {
+     "category": "product",
+     "end_line": 133,
+     "instance_count": 1,
+     "line": 21,
+     "loc": 113,
+     "opaque": false,
+     "orig_name": "n2m_frame_bridge",
+     "source": "src/nand2mario/rtl/video/n2m_frame_bridge.sv",
+     "specialization": "",
+     "tldr": "Frame bridge between the PPU pixel stream and the VGA scanout, all in the 25 MHz domain. Every pixel pulse is written into the writing bank at its row-major index. The three banks rotate through the roles writing, ready and displayed: the pixel that completes a frame (159, 143)…",
+     "tldr_source": "source-header"
+    },
+    "n2m_frame_ram": {
+     "category": "product",
+     "end_line": 60,
+     "instance_count": 1,
+     "line": 12,
+     "loc": 49,
+     "opaque": false,
+     "orig_name": "n2m_frame_ram",
+     "source": "src/nand2mario/rtl/video/n2m_frame_ram.sv",
+     "specialization": "",
+     "tldr": "Three-bank frame store: one common same-clock simple-dual-port RAM per bank, each holding one 160x144 frame of two-bit shades at the power-of-two depth the common contract requires. The write port lands one shade per edge into the addressed bank; the read port returns the addres…",
+     "tldr_source": "source-header"
+    },
+    "n2m_frame_snapshot": {
+     "category": "product",
+     "end_line": 90,
+     "instance_count": 1,
+     "line": 14,
+     "loc": 77,
+     "opaque": false,
+     "orig_name": "n2m_frame_snapshot",
+     "source": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv",
+     "specialization": "",
+     "tldr": "Frame snapshot byte port: answers the record header from the bridge's pinned identity and assembles four shades per byte from the pinned (displayed) bank through the frame store's read port in clocks the scanout leaves free.",
+     "tldr_source": "curated"
+    },
+    "n2m_interrupts": {
+     "category": "product",
+     "end_line": 56,
+     "instance_count": 1,
+     "line": 11,
+     "loc": 46,
+     "opaque": false,
+     "orig_name": "n2m_interrupts",
+     "source": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
+     "specialization": "",
+     "tldr": "Interrupt-flag register IF on the one-cycle peripheral port: five flags set by source requests, written by the CPU in bits [4:0] (upper bits read high), cleared per bit by the CPU acknowledge, driving the CPU's interrupt flags.",
+     "tldr_source": "curated"
+    },
+    "n2m_joypad": {
+     "category": "product",
+     "end_line": 86,
+     "instance_count": 1,
+     "line": 16,
+     "loc": 71,
+     "opaque": false,
+     "orig_name": "n2m_joypad",
+     "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv",
+     "specialization": "",
+     "tldr": "Game Boy joypad register P1 on the one-cycle peripheral port: eight sampled active-high buttons, two active-low row selects, the selected rows' lines read active-low, a selected-active level for the CPU STOP policy, and a one-cycle interrupt/wake pulse when a selected line falls.",
+     "tldr_source": "curated"
+    },
+    "n2m_memory": {
+     "category": "product",
+     "end_line": 311,
+     "instance_count": 1,
+     "line": 22,
+     "loc": 290,
+     "opaque": false,
+     "orig_name": "n2m_memory",
+     "source": "src/nand2mario/rtl/memory/n2m_memory.sv",
+     "specialization": "",
+     "tldr": "Game Boy memory responder for the compact CPU bus: accepts and holds each request, serves ROM, VRAM, WRAM/echo, OAM, HRAM and IE from inferred stores, returns open-bus $FF for absent cartridge RAM, the unusable window and PPU-blocked VRAM/OAM, forwards $FF00-$FF7F to the peripheral port and exposes the PPU's VRAM read port; ROM is filled through the load port.",
+     "tldr_source": "curated"
+    },
+    "n2m_memory_decode": {
+     "category": "product",
+     "end_line": 67,
+     "instance_count": 2,
+     "line": 8,
+     "loc": 60,
+     "opaque": false,
+     "orig_name": "n2m_memory_decode",
+     "source": "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
+     "specialization": "",
+     "tldr": "Combinational Game Boy address decode: maps every 16-bit address to one destination and store offset, with echo RAM selecting the WRAM store; elaboration checks prove the regions tile the space and match store geometry.",
+     "tldr_source": "curated"
+    },
+    "n2m_ppu": {
+     "category": "product",
+     "end_line": 221,
+     "instance_count": 1,
+     "line": 13,
+     "loc": 209,
+     "opaque": false,
+     "orig_name": "n2m_ppu",
+     "source": "src/nand2mario/rtl/video/n2m_ppu.sv",
+     "specialization": "",
+     "tldr": "DMG picture processor, background layer: LCD register file, mode/LY timing and the background renderer, consuming the dot enable, reading VRAM through one port, blocking CPU VRAM/OAM access by mode and emitting the 160x144 two-bit pixel stream with markers and the VBlank/STAT interrupt pulses.",
+     "tldr_source": "curated"
+    },
+    "n2m_ppu_background": {
+     "category": "product",
+     "end_line": 205,
+     "instance_count": 1,
+     "line": 20,
+     "loc": 186,
+     "opaque": false,
+     "orig_name": "n2m_ppu_background",
+     "source": "src/nand2mario/rtl/video/n2m_ppu_background.sv",
+     "specialization": "",
+     "tldr": "Background renderer: launches one three-byte VRAM tile fetch per eight pixels ahead of their emission and emits one shaded pixel per dot through the fine-scroll offset and the BGP palette; a disabled background is white.",
+     "tldr_source": "curated"
+    },
+    "n2m_ppu_mix": {
+     "category": "product",
+     "end_line": 54,
+     "instance_count": 1,
+     "line": 12,
+     "loc": 43,
+     "opaque": false,
+     "orig_name": "n2m_ppu_mix",
+     "source": "src/nand2mario/rtl/video/n2m_ppu_mix.sv",
+     "specialization": "",
+     "tldr": "Pixel mixer: at each emission edge the tile-layer color (background or window, already 0 when LCDC.0 is clear) meets the candidate object. The object is shown when LCDC.1 is set and either its priority attribute is clear or the tile color is 0; it takes OBP0 or OBP1 by attribute…",
+     "tldr_source": "source-header"
+    },
+    "n2m_ppu_objects": {
+     "category": "product",
+     "end_line": 236,
+     "instance_count": 1,
+     "line": 16,
+     "loc": 221,
+     "opaque": false,
+     "orig_name": "n2m_ppu_objects",
+     "source": "src/nand2mario/rtl/video/n2m_ppu_objects.sv",
+     "specialization": "",
+     "tldr": "Objects (sprites) of one visible line. OAM scan: at the dot-enable edge that ends dot 2n (n = 0..39) of a visible line the four bytes of OAM entry n are read through the OAM port in the following four cycles; at the fifth cycle the entry is kept when LY + 16 - Y is below the obj…",
+     "tldr_source": "source-header"
+    },
+    "n2m_ppu_registers": {
+     "category": "product",
+     "end_line": 121,
+     "instance_count": 1,
+     "line": 11,
+     "loc": 111,
+     "opaque": false,
+     "orig_name": "n2m_ppu_registers",
+     "source": "src/nand2mario/rtl/video/n2m_ppu_registers.sv",
+     "specialization": "",
+     "tldr": "LCD register file on the peripheral port: stores LCDC, STAT enables, SCY, SCX, LYC and BGP, composes STAT/LY reads from the timing block and decodes its own address selection for the system fan-out.",
+     "tldr_source": "curated"
+    },
+    "n2m_ppu_timing": {
+     "category": "product",
+     "end_line": 128,
+     "instance_count": 1,
+     "line": 10,
+     "loc": 119,
+     "opaque": false,
+     "orig_name": "n2m_ppu_timing",
+     "source": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
+     "specialization": "",
+     "tldr": "LCD raster timing: dot and line counters, mode schedule with the fine-scroll mode 3 penalty, LY=LYC coincidence with LCD-off retention, STAT line edge, VBlank entry pulse and the CPU access blocking levels.",
+     "tldr_source": "curated"
+    },
+    "n2m_ppu_window": {
+     "category": "product",
+     "end_line": 93,
+     "instance_count": 1,
+     "line": 15,
+     "loc": 79,
+     "opaque": false,
+     "orig_name": "n2m_ppu_window",
+     "source": "src/nand2mario/rtl/video/n2m_ppu_window.sv",
+     "specialization": "",
+     "tldr": "Window state of the DMG PPU: the per-frame WY latch, the per-line window decision and the window line counter. The window is enabled for a frame once LCDC.5 is set and LY equals WY at the start of a visible line's mode 2 (the edge ending dot 0); that latch clears at the frame wr…",
+     "tldr_source": "source-header"
+    },
+    "n2m_serial": {
+     "category": "product",
+     "end_line": 122,
+     "instance_count": 1,
+     "line": 21,
+     "loc": 102,
+     "opaque": false,
+     "orig_name": "n2m_serial",
+     "source": "src/nand2mario/rtl/serial/n2m_serial.sv",
+     "specialization": "",
+     "tldr": "Game Boy serial port SB/SC on the one-cycle peripheral port: internal-clock transfers shift SB one bit per 128 machine cycles with ones shifted in, complete after eight bits with the serial interrupt pulse and the transmitted byte on an observation port; external-clock transfers wait.",
+     "tldr_source": "curated"
+    },
+    "n2m_system__CD1_D0": {
+     "category": "product",
+     "end_line": 682,
+     "instance_count": 1,
+     "line": 38,
+     "loc": 645,
+     "opaque": false,
+     "orig_name": "n2m_system",
+     "source": "src/nand2mario/rtl/system/n2m_system.sv",
+     "specialization": "CD1_D0",
+     "tldr": "Full-system composition: timebase, CPU, memory map, timer, interrupt flags, background PPU, joypad and serial port in the 25 MHz domain behind the I/O fan-out, with the display tier scanning complete PPU frames out on VGA and serving frame snapshots to the UART loader, the ROM load port, the pixel stream and the CPU's retirement/status observation.",
+     "tldr_source": "curated"
+    },
+    "n2m_timebase": {
+     "category": "product",
+     "end_line": 53,
+     "instance_count": 1,
+     "line": 8,
+     "loc": 46,
+     "opaque": false,
+     "orig_name": "n2m_timebase",
+     "source": "src/nand2mario/rtl/core/n2m_timebase.sv",
+     "specialization": "",
+     "tldr": "Phase accumulator that derives the exact 4,194,304 Hz dot enable from the 25 MHz system clock and marks every fourth dot as the ~1.05 MHz LR35902 machine-cycle enable.",
+     "tldr_source": "curated"
+    },
+    "n2m_timer": {
+     "category": "product",
+     "end_line": 180,
+     "instance_count": 1,
+     "line": 16,
+     "loc": 165,
+     "opaque": false,
+     "orig_name": "n2m_timer",
+     "source": "src/nand2mario/rtl/timer/n2m_timer.sv",
+     "specialization": "",
+     "tldr": "Game Boy timer registers DIV, TIMA, TMA and TAC at machine-cycle granularity: a 14-bit divider, falling-edge TIMA increments including write-induced edges, the one-cycle overflow window with TMA reload, and the timer interrupt pulse on the one-cycle peripheral port.",
+     "tldr_source": "curated"
+    },
+    "n2m_uart_loader": {
+     "category": "product",
+     "end_line": 397,
+     "instance_count": 1,
+     "line": 22,
+     "loc": 376,
+     "opaque": false,
+     "orig_name": "n2m_uart_loader",
+     "source": "src/nand2mario/rtl/uart/n2m_uart_loader.sv",
+     "specialization": "",
+     "tldr": "UART cartridge loader over the common 8-N-1 byte PHYs: parses CRC-16 frames, holds and releases the console core, commits verified WRITE payloads into the cartridge backing through the load port, answers READs byte by byte, pins, reads and releases the displayed frame through the display's snapshot port, and reports status flags for framing errors, receive timeouts and overruns.",
+     "tldr_source": "curated"
+    },
+    "n2m_vga_scanout": {
+     "category": "product",
+     "end_line": 157,
+     "instance_count": 1,
+     "line": 15,
+     "loc": 143,
+     "opaque": false,
+     "orig_name": "n2m_vga_scanout",
+     "source": "src/nand2mario/rtl/video/n2m_vga_scanout.sv",
+     "specialization": "",
+     "tldr": "640x480 VGA scanout of one frame-store bank, scaled 3x and centered: the common n2a_vga_timing owns the raster coordinates, sync levels and the origin event; this wrapper owns the project policy. Each raster clock in the 480x432 image window reads the source pixel ((x - 80) / 3,…",
+     "tldr_source": "source-header"
+    },
+    "sg13g2_IOPadIOVdd": {
+     "category": "simulation-only",
+     "end_line": 5,
+     "instance_count": 2,
+     "line": 4,
+     "loc": 2,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadIOVdd",
+     "source": "src/common/dv/pads/sg13g2_IOPadIOVdd.sv",
+     "specialization": "",
+     "tldr": "DV-only Verilator model of the IHP SG13G2 supply pad cell sg13g2_IOPadIOVdd (sg13g2_io). It has no signal pins; supplies are not simulated. Never listed by a synthesis source list.",
+     "tldr_source": "source-header"
+    },
+    "sg13g2_IOPadIOVss": {
+     "category": "simulation-only",
+     "end_line": 5,
+     "instance_count": 2,
+     "line": 4,
+     "loc": 2,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadIOVss",
+     "source": "src/common/dv/pads/sg13g2_IOPadIOVss.sv",
+     "specialization": "",
+     "tldr": "DV-only Verilator model of the IHP SG13G2 supply pad cell sg13g2_IOPadIOVss (sg13g2_io). It has no signal pins; supplies are not simulated. Never listed by a synthesis source list.",
+     "tldr_source": "source-header"
+    },
+    "sg13g2_IOPadIn": {
+     "category": "simulation-only",
+     "end_line": 9,
+     "instance_count": 21,
+     "line": 4,
+     "loc": 6,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadIn",
+     "source": "src/common/dv/pads/sg13g2_IOPadIn.sv",
+     "specialization": "",
+     "tldr": "DV-only Verilator model of the IHP SG13G2 input pad cell (sg13g2_io): p2c follows pad. The PDK pin is inout; every use here is input-only, so the model declares it as an input. Never listed by a synthesis source list.",
+     "tldr_source": "source-header"
+    },
+    "sg13g2_IOPadOut4mA": {
+     "category": "simulation-only",
+     "end_line": 10,
+     "instance_count": 38,
+     "line": 5,
+     "loc": 6,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadOut4mA",
+     "source": "src/common/dv/pads/sg13g2_IOPadOut4mA.sv",
+     "specialization": "",
+     "tldr": "DV-only Verilator model of the IHP SG13G2 4 mA output pad cell (sg13g2_io): pad follows c2p. The PDK pin is inout; every use here is output-only, so the model declares it as an output. Only simulation targets list it.",
+     "tldr_source": "source-header"
+    },
+    "sg13g2_IOPadVdd": {
+     "category": "simulation-only",
+     "end_line": 5,
+     "instance_count": 2,
+     "line": 4,
+     "loc": 2,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadVdd",
+     "source": "src/common/dv/pads/sg13g2_IOPadVdd.sv",
+     "specialization": "",
+     "tldr": "DV-only Verilator model of the IHP SG13G2 supply pad cell sg13g2_IOPadVdd (sg13g2_io). It has no signal pins; supplies are not simulated. Never listed by a synthesis source list.",
+     "tldr_source": "source-header"
+    },
+    "sg13g2_IOPadVss": {
+     "category": "simulation-only",
+     "end_line": 5,
+     "instance_count": 2,
+     "line": 4,
+     "loc": 2,
+     "opaque": false,
+     "orig_name": "sg13g2_IOPadVss",
+     "source": "src/common/dv/pads/sg13g2_IOPadVss.sv",
+     "specialization": "",
+     "tldr": "DV-only Verilator model of the IHP SG13G2 supply pad cell sg13g2_IOPadVss (sg13g2_io). It has no signal pins; supplies are not simulated. Never listed by a synthesis source list.",
+     "tldr_source": "source-header"
+    }
+   },
+   "name": "chip",
+   "opaque_boundaries": {},
+   "opaque_modules": [],
+   "packages": [
+    {
+     "category": "common",
+     "end_line": 60,
+     "line": 6,
+     "loc": 55,
+     "name": "n2a_types_pkg",
+     "source": "src/common/rtl/n2a_types_pkg.sv",
+     "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
+    },
+    {
+     "category": "product",
+     "end_line": 108,
+     "line": 8,
+     "loc": 101,
+     "name": "n2m_cartridge_pkg",
+     "source": "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
+     "tldr": "Cartridge facts owned by the nand2mario cartridge block: the backing port records, the MBC1 address reach, the header bytes the mapper reads and the MBC1 register windows. The package holds facts and pure helpers only; n2m_cartridge owns the mapper behavior and n2m_cartridge_bac…"
+    },
+    {
+     "category": "product",
+     "end_line": 212,
+     "line": 3,
+     "loc": 210,
+     "name": "n2m_cpu_pkg",
+     "source": "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
+     "tldr": "CPU-internal record types: execute request/result, bus plan, retire capture and stop action encodings shared by the CPU submodules."
+    },
+    {
+     "category": "product",
+     "end_line": 105,
+     "line": 9,
+     "loc": 97,
+     "name": "n2m_display_pkg",
+     "source": "src/nand2mario/rtl/video/n2m_display_pkg.sv",
+     "tldr": "nand2mario display facts owned by the display tier: the DMG frame geometry the frame store holds, the three-bank frame store size, the 3x scaled and centered image window inside the 640x480 VGA raster, the DMG shade palette on 4:4:4 RGB, the border and blanking colours, the brid…"
+    },
+    {
+     "category": "product",
+     "end_line": 35,
+     "line": 6,
+     "loc": 30,
+     "name": "n2m_dma_pkg",
+     "source": "src/nand2mario/rtl/dma/n2m_dma_pkg.sv",
+     "tldr": "OAM DMA facts owned by the nand2mario DMA subsystem: the DMA register address, the transfer length, the source page aliasing and the CPU destinations that stay reachable during a transfer."
+    },
+    {
+     "category": "product",
+     "end_line": 55,
+     "line": 1,
+     "loc": 55,
+     "name": "n2m_interfaces_pkg",
+     "source": "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "tldr": "System-facing interface package: bus request/response and retirement record types and their encodings."
+    },
+    {
+     "category": "product",
+     "end_line": 59,
+     "line": 4,
+     "loc": 56,
+     "name": "n2m_library_pkg",
+     "source": "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
+     "tldr": "Owner-authored loader ABI adapted from nand2mario 510be34b. The source record and native byte-port timing are in wiki/src/nand2mario/sw/HAS.md."
+    },
+    {
+     "category": "product",
+     "end_line": 108,
+     "line": 8,
+     "loc": 101,
+     "name": "n2m_loader_pkg",
+     "source": "src/nand2mario/rtl/uart/n2m_loader_pkg.sv",
+     "tldr": "nand2mario UART cartridge loader protocol facts: frame layout, command and status encodings and the CRC-16 helper shared by the loader RTL, its verification model and the host tool (wiki/src/nand2mario/uart/HAS.md). The package holds facts and pure helpers only; n2m_uart_loader…"
+    },
+    {
+     "category": "product",
+     "end_line": 61,
+     "line": 7,
+     "loc": 55,
+     "name": "n2m_memory_pkg",
+     "source": "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
+     "tldr": "Memory-map facts: region bounds, store sizes, the open-bus byte and the decode destination encoding shared by the decode, responder and tests."
+    },
+    {
+     "category": "product",
+     "end_line": 176,
+     "line": 8,
+     "loc": 169,
+     "name": "n2m_ppu_pkg",
+     "source": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
+     "tldr": "Video facts: LCD register addresses, raster geometry in dots and lines, the STAT mode encoding, LCDC/STAT bit positions and the pure palette and tile/map addressing helpers."
+    },
+    {
+     "category": "product",
+     "end_line": 106,
+     "line": 13,
+     "loc": 94,
+     "name": "n2m_sdram_pkg",
+     "source": "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
+     "tldr": "ISSI IS42S16320D on the DE10-Lite at the 25 MHz system clock, CL2, BL1."
+    },
+    {
+     "category": "product",
+     "end_line": 64,
+     "line": 8,
+     "loc": 57,
+     "name": "n2m_snapshot_pkg",
+     "source": "src/nand2mario/rtl/video/n2m_snapshot_pkg.sv",
+     "tldr": "nand2mario frame-snapshot facts shared by the display tier and the UART loader (display HAS, frame snapshot): the record layout, the frame ID and offset types, the snapshot byte-port records and the header helper. Facts and pure helpers only; n2m_frame_bridge, n2m_frame_snapshot…"
+    },
+    {
+     "category": "product",
+     "end_line": 18,
+     "line": 5,
+     "loc": 14,
+     "name": "n2m_timer_pkg",
+     "source": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
+     "tldr": "nand2mario timer types owned by the timer block: the TIMA overflow reload sequence state of n2m_timer and its reset divider value."
+    }
+   ],
+   "source_origin": "src/nand2mario/cfg/targets.json#targets.n2m_chip",
+   "sources": [
+    {
+     "lines": 55,
+     "path": "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "role": "design",
+     "sha256": "2a1448ec9767f6749cf7688f9d5c1957842e907729b309285094342dd204d6cf"
+    },
+    {
+     "lines": 212,
+     "path": "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
+     "role": "design",
+     "sha256": "8bc1a0291e95806dab9d20ff2a0fa59c02f2bb104a63c3c2661ebaced7052f92"
+    },
+    {
+     "lines": 113,
+     "path": "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
+     "role": "design",
+     "sha256": "0eb314a29a94c5e84fd71e793a9efe2ba97026b83339fddf43ea94bde8b39942"
+    },
+    {
+     "lines": 63,
+     "path": "src/nand2mario/rtl/core/n2m_cpu_bus.sv",
+     "role": "design",
+     "sha256": "0559eaf7337acfc60ea473351d529ff56348b8c9618faeecd1a331ac0dc4ecfb"
+    },
+    {
+     "lines": 257,
+     "path": "src/nand2mario/rtl/core/n2m_cpu_control.sv",
+     "role": "design",
+     "sha256": "7f8dc35d83019431c113be431544600b9f9390bbc3940b7a1d8ec90dd5743642"
+    },
+    {
+     "lines": 426,
+     "path": "src/nand2mario/rtl/core/n2m_cpu_execute.sv",
+     "role": "design",
+     "sha256": "232e3a7af9f88a960c3c0020fc1427e9a168e780cd060a08c9b2e30b156f7f84"
+    },
+    {
+     "lines": 36,
+     "path": "src/nand2mario/rtl/core/n2m_cpu_retire.sv",
+     "role": "design",
+     "sha256": "af0c22c2f261e00ed01e758952e7f98e0d4311f11f6793bfc044158adcb8d061"
+    },
+    {
+     "lines": 19,
+     "path": "src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv",
+     "role": "design",
+     "sha256": "f28c7cd56e59d232cf26127d26c5d399e4129a2e147d42fe0c233bf213c44159"
+    },
+    {
+     "lines": 45,
+     "path": "src/nand2mario/rtl/core/n2m_cpu.sv",
+     "role": "design",
+     "sha256": "21cce3df95552d7b1b3e297eac509b846123b8453abb08ede7f6f5a116c96ce5"
+    },
+    {
+     "lines": 53,
+     "path": "src/nand2mario/rtl/core/n2m_timebase.sv",
+     "role": "design",
+     "sha256": "12830bbb7d39a567aa9675630c888009bfb74aa5408fa823124bdfc7107a1c85"
+    },
+    {
+     "lines": 61,
+     "path": "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
+     "role": "design",
+     "sha256": "a766d863aa7e8aad8ed5b0677eea334a9c960adc91fb67537030638c960c93d8"
+    },
+    {
+     "lines": 114,
+     "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
+     "role": "design",
+     "sha256": "0d065080a267da2a35f989d94cb7399e570f7cb9eaf4869d68a0ae83e547e20a"
+    },
+    {
+     "lines": 67,
+     "path": "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
+     "role": "design",
+     "sha256": "03b678d1807513fd53c948c92325c3dd214cec6f23497560cc83f021baa2ef09"
+    },
+    {
+     "lines": 311,
+     "path": "src/nand2mario/rtl/memory/n2m_memory.sv",
+     "role": "design",
+     "sha256": "e1be67ee53fe1d1bc5dd7b76163784a87fbdf22a4e5021ee253f0bae8b1ba4ba"
+    },
+    {
+     "lines": 108,
+     "path": "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
+     "role": "design",
+     "sha256": "c4edc90e6c904a345a64db579048ee29602b8ce54dc13ccdb40aa9625e188e22"
+    },
+    {
+     "lines": 156,
+     "path": "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
+     "role": "design",
+     "sha256": "bbe4101048ea6adb5a140ebcb2921c2b54748ed52caf54a00c9acaf99e9908bb"
+    },
+    {
+     "lines": 170,
+     "path": "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
+     "role": "design",
+     "sha256": "621288ba55b349184f9a2b241c0aaf99e4bec2b56b109bedf698bb81bbca285a"
+    },
+    {
+     "lines": 18,
+     "path": "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
+     "role": "design",
+     "sha256": "0f1c78864674f669846a4751d42ecf3b1c98f1b9aeb0226f586f29e42477b571"
+    },
+    {
+     "lines": 180,
+     "path": "src/nand2mario/rtl/timer/n2m_timer.sv",
+     "role": "design",
+     "sha256": "ac31251b3cc1f20d064541e26db6afaa3de5269dc28ded283646a51118b45c39"
+    },
+    {
+     "lines": 56,
+     "path": "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
+     "role": "design",
+     "sha256": "51bd1f87bed8ddf75219ec17003572395fca1b93a67c06e376993b3a645da0d1"
+    },
+    {
+     "lines": 35,
+     "path": "src/nand2mario/rtl/dma/n2m_dma_pkg.sv",
+     "role": "design",
+     "sha256": "0af9dee827f9ff4ae82b8b0ee6416ab5e0241f07f02db92408644e05eeaec40e"
+    },
+    {
+     "lines": 172,
+     "path": "src/nand2mario/rtl/dma/n2m_dma.sv",
+     "role": "design",
+     "sha256": "1017a48f1bc6805cd3ddea0dbe992380380c8e84b0de39ef23ce00f909e2156f"
+    },
+    {
+     "lines": 176,
+     "path": "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
+     "role": "design",
+     "sha256": "309684d73d418708826eb9029483f8f87d169f343cba2cbb4377474d084be758"
+    },
+    {
+     "lines": 121,
+     "path": "src/nand2mario/rtl/video/n2m_ppu_registers.sv",
+     "role": "design",
+     "sha256": "6e35240c9900050769d0c55192f742678a917ef307ccd3a2b06c12adf88c7e27"
+    },
+    {
+     "lines": 128,
+     "path": "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
+     "role": "design",
+     "sha256": "254cccb9f54d4e9de2b2d38cf3d4f51a002fee745895143f8a85e9f541260015"
+    },
+    {
+     "lines": 93,
+     "path": "src/nand2mario/rtl/video/n2m_ppu_window.sv",
+     "role": "design",
+     "sha256": "ee0991cc7ad37ce885fd784777ff64c68cc347c3e95f9885da1387844c5fce0e"
+    },
+    {
+     "lines": 236,
+     "path": "src/nand2mario/rtl/video/n2m_ppu_objects.sv",
+     "role": "design",
+     "sha256": "68085b1214b95257fac16a397ab3dc3fc9c03d1266ee4aa9530a617e5fbb7c0f"
+    },
+    {
+     "lines": 205,
+     "path": "src/nand2mario/rtl/video/n2m_ppu_background.sv",
+     "role": "design",
+     "sha256": "21c5b617f35917b9a94f1760c70828de76045df284bdac134735d0988742e7c1"
+    },
+    {
+     "lines": 54,
+     "path": "src/nand2mario/rtl/video/n2m_ppu_mix.sv",
+     "role": "design",
+     "sha256": "f261b596872f27e60cef519adc767b5eeb8eb9fe527a288d33741ba2fd3a3949"
+    },
+    {
+     "lines": 221,
+     "path": "src/nand2mario/rtl/video/n2m_ppu.sv",
+     "role": "design",
+     "sha256": "fc9a146e38777f81ba81db72361d43cb7332f342407a6c548413511835497381"
+    },
+    {
+     "lines": 114,
+     "path": "src/common/rtl/n2a_vga_timing.sv",
+     "role": "design",
+     "sha256": "6fe2b5dea259ae173fb3be641bd044b63f415cfe7d6e7bb2d6600d938c5cb635"
+    },
+    {
+     "lines": 80,
+     "path": "src/common/rtl/n2a_sdp_ram_portable.sv",
+     "role": "design",
+     "sha256": "554c34d454d09d0a9191e38908ec124222e489f4ace6a74a1e872f44d10db24e"
+    },
+    {
+     "lines": 64,
+     "path": "src/nand2mario/rtl/video/n2m_snapshot_pkg.sv",
+     "role": "design",
+     "sha256": "3e60ea50a940d799462d01411cdf99d6c471c0435cbdb206e3887d4f1c2fece8"
+    },
+    {
+     "lines": 105,
+     "path": "src/nand2mario/rtl/video/n2m_display_pkg.sv",
+     "role": "design",
+     "sha256": "0c221168753b4f50dbc0ae0e42bc355165fd0e995df0fcd2b95919cbf23b2e5d"
+    },
+    {
+     "lines": 60,
+     "path": "src/nand2mario/rtl/video/n2m_frame_ram.sv",
+     "role": "design",
+     "sha256": "e25ae515bd7e2f96786ec3a6007bc6c1f64db0dfe1157286bb3e5f2d42309bec"
+    },
+    {
+     "lines": 133,
+     "path": "src/nand2mario/rtl/video/n2m_frame_bridge.sv",
+     "role": "design",
+     "sha256": "1f9a50d4dec35cd94f05728cf61c077193c3875597006af5df3fb45219ed4d90"
+    },
+    {
+     "lines": 157,
+     "path": "src/nand2mario/rtl/video/n2m_vga_scanout.sv",
+     "role": "design",
+     "sha256": "bc7ad28aacbbb4873832c39f9d26d6bbe583d50efb2c25f0b06292608f97c8e7"
+    },
+    {
+     "lines": 90,
+     "path": "src/nand2mario/rtl/video/n2m_frame_snapshot.sv",
+     "role": "design",
+     "sha256": "ca40ce184bd52b1fcb38897dfdf1b0e0d0fe007a191e41095b7433f67f2c5e71"
+    },
+    {
+     "lines": 131,
+     "path": "src/nand2mario/rtl/video/n2m_display.sv",
+     "role": "design",
+     "sha256": "bc9eed874000e27be89761ba80de19b7b17472f1bd5b3f99550aac87cd353a48"
+    },
+    {
+     "lines": 86,
+     "path": "src/nand2mario/rtl/joypad/n2m_joypad.sv",
+     "role": "design",
+     "sha256": "8e5232267195d64dfa73a962e2c4c45b09042a401970b03d19781dca41c8aa0e"
+    },
+    {
+     "lines": 122,
+     "path": "src/nand2mario/rtl/serial/n2m_serial.sv",
+     "role": "design",
+     "sha256": "aefbb83017c2517b8ef3bc8479ac980f25e85ea82b2f13e564e2c23908c61fc9"
+    },
+    {
+     "lines": 245,
+     "path": "src/nand2mario/rtl/audio/n2m_apu.sv",
+     "role": "design",
+     "sha256": "b7cad003bad6b080467c637f09de1859b12292ae1c00a3b551118a80597bdbe2"
+    },
+    {
+     "lines": 29,
+     "path": "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "role": "design",
+     "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
+    },
+    {
+     "lines": 60,
+     "path": "src/common/rtl/n2a_types_pkg.sv",
+     "role": "design",
+     "sha256": "e497df9e5e7273e2527da5608d4928cd136c913b7f9e8b09c9b1bc04a8a4926a"
+    },
+    {
+     "lines": 165,
+     "path": "src/common/rtl/n2a_uart_rx.sv",
+     "role": "design",
+     "sha256": "79790592f860b8d3fe3b0c61d78408b3e32ec546d0ba4b8214e251edc494300e"
+    },
+    {
+     "lines": 137,
+     "path": "src/common/rtl/n2a_uart_tx.sv",
+     "role": "design",
+     "sha256": "818f758743c18415fd360b6597af66ff8b6c1c45cd54cf18a4484592bc028496"
+    },
+    {
+     "lines": 106,
+     "path": "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
+     "role": "design",
+     "sha256": "a2eaf5e57facccd1b1866679a285c4d3b5f122e0c5ecca1fb45dd77e316766a9"
+    },
+    {
+     "lines": 222,
+     "path": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv",
+     "role": "design",
+     "sha256": "dfa15cc54d018e4caffdd726e720c8b5a0498b8699cba1a32b68a277500620f2"
+    },
+    {
+     "lines": 148,
+     "path": "src/nand2mario/rtl/storage/n2m_sdram_backing.sv",
+     "role": "design",
+     "sha256": "1d4377126ce1bebccdf6c7a58e60508ce495dde05f33837c00d9b23082982adc"
+    },
+    {
+     "lines": 108,
+     "path": "src/nand2mario/rtl/uart/n2m_loader_pkg.sv",
+     "role": "design",
+     "sha256": "9edcc80f5133a6057197438054c477e55b1df4185d92fc42d245ea48f1cecae7"
+    },
+    {
+     "lines": 398,
+     "path": "src/nand2mario/rtl/uart/n2m_uart_loader.sv",
+     "role": "design",
+     "sha256": "c584af6884ca015535707cb9a403378853532ffa526227722eae9dc158cb369b"
+    },
+    {
+     "lines": 59,
+     "path": "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
+     "role": "design",
+     "sha256": "dcabfd5a1397c69847a02f3990d43ae677f79f5ff33e4a00b1494b8058237dff"
+    },
+    {
+     "lines": 272,
+     "path": "src/nand2mario/rtl/cartridge/n2m_library.sv",
+     "role": "design",
+     "sha256": "75c6dda6650493c136cab6d31490e96531173dead42491186d653ad108cae923"
+    },
+    {
+     "lines": 683,
+     "path": "src/nand2mario/rtl/system/n2m_system.sv",
+     "role": "design",
+     "sha256": "c925c09c9fbbb8665f0a30f43e98c324e499237313b28f8b63bce39c49ca91ff"
+    },
+    {
+     "lines": 27,
+     "path": "src/common/rtl/n2a_reset_sync.sv",
+     "role": "design",
+     "sha256": "205ede2e19864809f93f10432635971538ade842805cb5b3755dc9daf46f4160"
+    },
+    {
+     "lines": 137,
+     "path": "src/nand2mario/rtl/system/n2m_chip_core.sv",
+     "role": "design",
+     "sha256": "db2124cd38f0f63b477321844ddaca75fc6644acc550f65db09810fdea2ea6bf"
+    },
+    {
+     "lines": 150,
+     "path": "src/nand2mario/rtl/system/n2m_chip.sv",
+     "role": "design",
+     "sha256": "35a5324cece937d80979544dd0ad146ab54a45c31c5b09bb84001a8f543562e6"
+    },
+    {
+     "lines": 9,
+     "path": "src/common/dv/pads/sg13g2_IOPadIn.sv",
+     "role": "design",
+     "sha256": "540b7a02f6db30e9ad4122ca3fa340a95f3ee54c3a2f6cf7d7f0983b106bffac"
+    },
+    {
+     "lines": 10,
+     "path": "src/common/dv/pads/sg13g2_IOPadOut4mA.sv",
+     "role": "design",
+     "sha256": "87d99390f4bd7f6f10c522f8b1e9a0f72d20ddde91deeb916de5ff65565f9fe1"
+    },
+    {
+     "lines": 5,
+     "path": "src/common/dv/pads/sg13g2_IOPadVdd.sv",
+     "role": "design",
+     "sha256": "e24549b6ebb1df51e1fc83a8882ad2b8d59090a803d548eb2cd9022f62a6bc6c"
+    },
+    {
+     "lines": 5,
+     "path": "src/common/dv/pads/sg13g2_IOPadVss.sv",
+     "role": "design",
+     "sha256": "a77aa07e61cee4b741744155aa0e9153bbd7eaa745ed5e22827f82d212db4f5a"
+    },
+    {
+     "lines": 5,
+     "path": "src/common/dv/pads/sg13g2_IOPadIOVdd.sv",
+     "role": "design",
+     "sha256": "f11d40945a0617bebdeafaee1077a887871dd4514607517bbe9d94a73c3579b0"
+    },
+    {
+     "lines": 5,
+     "path": "src/common/dv/pads/sg13g2_IOPadIOVss.sv",
+     "role": "design",
+     "sha256": "50638f34886ab6dbe4f72e73e119ec9df1bcb7c6cc70088b36b41dc3e3b9de02"
+    },
+    {
+     "lines": 223,
+     "path": "src/nand2mario/dv/system/n2m_chip_fixture.sv",
+     "role": "design",
+     "sha256": "2ce3567e5d16ff614e1bed9894d5386826c696a417f468519a72507f5ccd6fef"
+    },
+    {
+     "lines": 276,
+     "path": "src/common/rtl/assertion_macros.vh",
+     "role": "include",
+     "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
+    },
+    {
+     "lines": 315,
+     "path": "src/common/rtl/macros.vh",
+     "role": "include",
+     "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
+    }
+   ],
+   "stats": {
+    "instances": 125,
+    "max_depth": 6,
+    "modules": 50,
+    "modules_without_curated_summary": [
+     "n2m_apu",
+     "n2m_cartridge",
+     "n2m_display",
+     "n2m_dma",
+     "n2m_frame_bridge",
+     "n2m_frame_ram",
+     "n2m_ppu_mix",
+     "n2m_ppu_objects",
+     "n2m_ppu_window",
+     "n2m_vga_scanout",
+     "sg13g2_IOPadIOVdd",
+     "sg13g2_IOPadIOVss",
+     "sg13g2_IOPadIn",
+     "sg13g2_IOPadOut4mA",
+     "sg13g2_IOPadVdd",
+     "sg13g2_IOPadVss"
+    ],
+    "packages": 13,
+    "unreached_modules": 5
+   },
+   "summary": "ASIC chip top from the n2m_chip target: the IHP pad ring (behavioral pad models) around the chip core, whose reset and button synchronizers feed n2m_system with the off-chip cartridge bus backing and without the display tier.",
+   "top": "n2m_chip",
+   "unreached_modules": [
+    {
+     "end_line": 170,
+     "line": 17,
+     "loc": 154,
+     "name": "n2m_cartridge_backing",
+     "source": "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv"
+    },
+    {
+     "end_line": 272,
+     "line": 11,
+     "loc": 262,
+     "name": "n2m_library",
+     "source": "src/nand2mario/rtl/cartridge/n2m_library.sv"
+    },
+    {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
+     "end_line": 148,
+     "line": 17,
+     "loc": 132,
+     "name": "n2m_sdram_backing",
+     "source": "src/nand2mario/rtl/storage/n2m_sdram_backing.sv"
+    },
+    {
+     "end_line": 222,
+     "line": 20,
+     "loc": 203,
+     "name": "n2m_sdram_ctrl",
+     "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
+    }
+   ],
+   "verilator": {
+    "command": [
+     "verilator",
+     "--json-only",
+     "--timing",
+     "--assert",
+     "-Wno-fatal",
+     "--top-module",
+     "n2m_chip",
+     "--Mdir",
+     "workdir/rtl_diagram/nand2mario/verilator/chip",
+     "--json-only-output",
+     "workdir/rtl_diagram/nand2mario/verilator/chip/n2m_chip.tree.json",
+     "--json-only-meta-output",
+     "workdir/rtl_diagram/nand2mario/verilator/chip/n2m_chip.meta.json",
+     "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_pkg.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_alu.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_bus.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_control.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_execute.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_retire.sv",
+     "src/nand2mario/rtl/core/n2m_cpu_stop_policy.sv",
+     "src/nand2mario/rtl/core/n2m_cpu.sv",
+     "src/nand2mario/rtl/core/n2m_timebase.sv",
+     "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
+     "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv",
+     "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
+     "src/nand2mario/rtl/memory/n2m_memory.sv",
+     "src/nand2mario/rtl/cartridge/n2m_cartridge_pkg.sv",
+     "src/nand2mario/rtl/cartridge/n2m_cartridge.sv",
+     "src/nand2mario/rtl/cartridge/n2m_cartridge_backing.sv",
+     "src/nand2mario/rtl/timer/n2m_timer_pkg.sv",
+     "src/nand2mario/rtl/timer/n2m_timer.sv",
+     "src/nand2mario/rtl/interrupts/n2m_interrupts.sv",
+     "src/nand2mario/rtl/dma/n2m_dma_pkg.sv",
+     "src/nand2mario/rtl/dma/n2m_dma.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_pkg.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_registers.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_timing.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_window.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_objects.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_background.sv",
+     "src/nand2mario/rtl/video/n2m_ppu_mix.sv",
+     "src/nand2mario/rtl/video/n2m_ppu.sv",
+     "src/common/rtl/n2a_vga_timing.sv",
+     "src/common/rtl/n2a_sdp_ram_portable.sv",
+     "src/nand2mario/rtl/video/n2m_snapshot_pkg.sv",
+     "src/nand2mario/rtl/video/n2m_display_pkg.sv",
+     "src/nand2mario/rtl/video/n2m_frame_ram.sv",
+     "src/nand2mario/rtl/video/n2m_frame_bridge.sv",
+     "src/nand2mario/rtl/video/n2m_vga_scanout.sv",
+     "src/nand2mario/rtl/video/n2m_frame_snapshot.sv",
+     "src/nand2mario/rtl/video/n2m_display.sv",
+     "src/nand2mario/rtl/joypad/n2m_joypad.sv",
+     "src/nand2mario/rtl/serial/n2m_serial.sv",
+     "src/nand2mario/rtl/audio/n2m_apu.sv",
+     "src/common/rtl/n2a_cdc_bit_sync.sv",
+     "src/common/rtl/n2a_types_pkg.sv",
+     "src/common/rtl/n2a_uart_rx.sv",
+     "src/common/rtl/n2a_uart_tx.sv",
+     "src/nand2mario/rtl/storage/n2m_sdram_pkg.sv",
+     "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv",
+     "src/nand2mario/rtl/storage/n2m_sdram_backing.sv",
+     "src/nand2mario/rtl/uart/n2m_loader_pkg.sv",
+     "src/nand2mario/rtl/uart/n2m_uart_loader.sv",
+     "src/nand2mario/rtl/cartridge/n2m_library_pkg.sv",
+     "src/nand2mario/rtl/cartridge/n2m_library.sv",
+     "src/nand2mario/rtl/system/n2m_system.sv",
+     "src/common/rtl/n2a_reset_sync.sv",
+     "src/nand2mario/rtl/system/n2m_chip_core.sv",
+     "src/nand2mario/rtl/system/n2m_chip.sv",
+     "src/common/dv/pads/sg13g2_IOPadIn.sv",
+     "src/common/dv/pads/sg13g2_IOPadOut4mA.sv",
+     "src/common/dv/pads/sg13g2_IOPadVdd.sv",
+     "src/common/dv/pads/sg13g2_IOPadVss.sv",
+     "src/common/dv/pads/sg13g2_IOPadIOVdd.sv",
+     "src/common/dv/pads/sg13g2_IOPadIOVss.sv",
+     "src/nand2mario/dv/system/n2m_chip_fixture.sv"
     ],
     "diagnostics": [],
     "policy": "-Wno-fatal keeps the front end running for metadata extraction only. Every %Warning line is retained verbatim below and any other diagnostic is flagged; this record is not lint, timing or physical approval, which the shared builder owns.",
@@ -7477,7 +12958,7 @@
     "modules": 1,
     "modules_without_curated_summary": [],
     "packages": 2,
-    "unreached_modules": 35
+    "unreached_modules": 38
    },
    "summary": "Game Boy timer registers DIV/TIMA/TMA/TAC from the n2m_timer target, elaborated alone.",
    "top": "n2m_timer",
@@ -7595,6 +13076,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -7630,9 +13118,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -7874,7 +13376,7 @@
     "modules": 1,
     "modules_without_curated_summary": [],
     "packages": 1,
-    "unreached_modules": 35
+    "unreached_modules": 38
    },
    "summary": "Interrupt-flag register IF from the n2m_interrupts target, elaborated alone.",
    "top": "n2m_interrupts",
@@ -7985,6 +13487,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -8020,9 +13529,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -8270,7 +13793,7 @@
     "modules": 1,
     "modules_without_curated_summary": [],
     "packages": 1,
-    "unreached_modules": 35
+    "unreached_modules": 38
    },
    "summary": "Game Boy joypad register P1 from the n2m_joypad target, elaborated alone.",
    "top": "n2m_joypad",
@@ -8381,6 +13904,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -8416,9 +13946,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -8666,7 +14210,7 @@
     "modules": 1,
     "modules_without_curated_summary": [],
     "packages": 1,
-    "unreached_modules": 35
+    "unreached_modules": 38
    },
    "summary": "Game Boy serial port SB/SC from the n2m_serial target, elaborated alone.",
    "top": "n2m_serial",
@@ -8784,6 +14328,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -8812,9 +14363,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -9064,7 +14629,7 @@
      "n2m_apu"
     ],
     "packages": 1,
-    "unreached_modules": 35
+    "unreached_modules": 38
    },
    "summary": "Silent DMG APU register block (audio read masks and wave RAM) from the n2m_apu target, elaborated alone.",
    "top": "n2m_apu",
@@ -9175,6 +14740,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -9210,9 +14782,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -9478,7 +15064,7 @@
      "n2m_cartridge"
     ],
     "packages": 2,
-    "unreached_modules": 35
+    "unreached_modules": 38
    },
    "summary": "Cartridge mapper product module elaborated alone from the n2m_cartridge target sources: header-selected ROM-only/MBC1 translation on the memory cartridge port and the backing port.",
    "top": "n2m_cartridge",
@@ -9589,6 +15175,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -9624,9 +15217,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -10454,7 +16061,7 @@
      "n2m_vga_scanout"
     ],
     "packages": 2,
-    "unreached_modules": 31
+    "unreached_modules": 34
    },
    "summary": "Display tier elaborated alone from the n2m_display target: the frame bridge with the snapshot pin and frame IDs, the three-bank frame store on the common simple-dual-port RAM, the VGA scanout on the common raster timing and the snapshot byte reader sharing the store's read port.",
    "top": "n2m_display",
@@ -10572,6 +16179,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -10607,9 +16221,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -10937,7 +16565,7 @@
      "n2m_sdram_ctrl"
     ],
     "packages": 2,
-    "unreached_modules": 34
+    "unreached_modules": 37
    },
    "summary": "SDRAM cartridge backing elaborated alone from the n2m_sdram_backing target sources (the fixture and device model in that target are not the top): the two-port adapter around the adapted MIT SDRAM controller and its package.",
    "top": "n2m_sdram_backing",
@@ -11055,6 +16683,13 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -11076,9 +16711,23 @@
      "source": "src/nand2mario/rtl/serial/n2m_serial.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -11608,7 +17257,7 @@
     "modules": 5,
     "modules_without_curated_summary": [],
     "packages": 4,
-    "unreached_modules": 34
+    "unreached_modules": 37
    },
    "summary": "UART cartridge loader elaborated alone from the n2m_uart_loader target sources (the fixture in that target is not the top): frame parser, commit and response sequencer over the common UART byte PHYs with the payload buffer on the project dual-port RAM, and the snapshot command path to the display.",
    "top": "n2m_uart_loader",
@@ -11719,6 +17368,13 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -11754,9 +17410,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -12271,7 +17941,7 @@
      "n2m_cartridge_backing"
     ],
     "packages": 3,
-    "unreached_modules": 32
+    "unreached_modules": 35
    },
    "summary": "Native menu-required catalogue, snapshot and CRC copy engine with its private active cartridge mapper/backing; the enabled system simulation consumer is n2m_system_menu.",
    "top": "n2m_library",
@@ -12361,6 +18031,13 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
+     "end_line": 194,
+     "line": 30,
+     "loc": 165,
+     "name": "n2m_dual_port_ram",
+     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
+    },
+    {
      "end_line": 311,
      "line": 22,
      "loc": 290,
@@ -12396,9 +18073,23 @@
      "source": "src/nand2mario/rtl/storage/n2m_sdram_ctrl.sv"
     },
     {
-     "end_line": 580,
-     "line": 35,
-     "loc": 546,
+     "end_line": 150,
+     "line": 18,
+     "loc": 133,
+     "name": "n2m_chip",
+     "source": "src/nand2mario/rtl/system/n2m_chip.sv"
+    },
+    {
+     "end_line": 136,
+     "line": 19,
+     "loc": 118,
+     "name": "n2m_chip_core",
+     "source": "src/nand2mario/rtl/system/n2m_chip_core.sv"
+    },
+    {
+     "end_line": 682,
+     "line": 38,
+     "loc": 645,
      "name": "n2m_system",
      "source": "src/nand2mario/rtl/system/n2m_system.sv"
     },
@@ -12550,7 +18241,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "9ad5f50776b5f6b0543f01f1fe7132037c20e13f",
+ "repository_head": "cffee992659edbacd20810ac1605ae57ffd4879f",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
@@ -12582,10 +18273,10 @@
    "sha256": "5dd01d71dd75f2383e376fa1385dd5ac7e9bce2edb3bcabf9e93e2946dcee9c1"
   },
   {
-   "lines": 29,
+   "lines": 31,
    "path": "wiki/src/nand2mario/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "c180436e0d678707160872ec4442c0e5870f787e1dea383a00c94457700af71f"
+   "sha256": "6f1fbba0bd6fcd1a73481e472887eab3064a1d71949b8cdb76c43cd5e51f3e0a"
   }
  ]
 }
