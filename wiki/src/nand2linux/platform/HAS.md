@@ -22,6 +22,43 @@ module contracts and the [DV plan](DV.md) owns verification.
 | Composition | Caches, SDRAM and boot ROM enabled; external DV host inputs tied off; no selectable flat-RAM or packet-host implementation ([composition](MAS.md#canonical-composition)). Font preload, N2L2 and cache performance comparisons are not dependencies. |
 | Evidence | Exact-source synthesis/timing and board qualification are separate from this contract and recorded in [performance history](../../../perf-history/README.md). |
 
+## ASIC top and clocking
+
+`n2l_asic_top` is the integrated SoC at a padless open-PDK boundary for
+physical design ([issue 595](https://github.com/amichai-bd/nand2anything/issues/595)).
+It is `n2l_de2_115` with the PLL replaced by clock pads, the LED/HEX/BLANK/SYNC
+pins dropped and the Virtual JTAG hub replaced by its nine scan ports. The SoC
+parameters (`BOOT_DMA_ENABLE=1`, I$ 9/3, D$ 8/2, `SDRAM_FAST=1`, `CLK_SCALE=2`),
+console PHY, boot-DMA path, boot UART handoff and JTAG keyboard endpoint are the
+board's. Frequencies and domain relationships are unchanged.
+
+| Clock | Source | Board equivalent |
+| --- | --- | --- |
+| `clk_mem` 100 MHz | Pad | c1 |
+| `clk_cpu` 25 MHz | `clk_mem` / 4: a free-running count, and a `clk_mem`-selected multiplexer between the current and the next level, so both edges are `clk_mem` rising edges with no register delay | c0, aligned with c1 |
+| `DRAM_CLK` | Forwarded `~clk_mem`: device edge 5 ns after each launch | c2, device edge +7 ns |
+| `clk_pix` 25 MHz | Separate pad, asynchronous to both | c3 |
+| `VGA_CLK` | `~clk_pix` | c4, 180 degrees |
+
+`rst_n` replaces `KEY[0]` (no PLL lock); VGA leaves as RGB444. `DRAM_DQ` stays
+the SoC's resolved bus because its tristate lives in `n2l_sdram_ctrl`, so an
+`o/oe/i` split for a pad cell needs a pinned-RTL port change (open, owned with
+the pad ring). With the device edge at +5 ns the read capture (setup multicycle
+2, unchanged) has a 15 ns setup window and a hold check 5 ns after the device
+edge (board: 13 ns and 3 ns); the FPGA IO budgets are carried and marked for
+re-derivation at IHP pads.
+
+The [ORFS inputs](../../../tools/asic/SPEC.md#design-inputs) are
+`src/nand2linux/asic/openroad/n2l_asic_top.mk` (the QSF closure in its order
+with ASIC/portable memory backends, `SYNTHESIS`, `N2A_DISABLE_ASSERTIONS` and
+the boot ROM image built by `n2l_boot_build.py`) and the ihp-sg13g2
+`constraint.sdc`, which carries the Quartus product exceptions 1:1 under
+`PRODUCT EXCEPTION` labels. Open dependencies: no IHP backend exists yet for
+these memory contracts ([#584](https://github.com/amichai-bd/nand2anything/issues/584)
+owns the common IHP memory contract), so ORFS synthesis stops at its memory
+limit, and yosys-slang ignores `$readmemh`, so the synthesized boot ROM is
+empty. The [DV plan](DV.md#asic-top-equivalence) owns the lockstep test.
+
 ## Address map and devices
 
 | Window | Contract owner |
