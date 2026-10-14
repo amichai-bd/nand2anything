@@ -1,11 +1,13 @@
 # Common memory contracts
 
 Shared memory contracts, their backend selection boundary and the SDRAM
-sharing boundary. Each contract has a portable and an explicit Intel MAX 10 M9K
-backend (`n2a_sync_ram` also an ASIC one). Address maps, cache policy,
+sharing boundary. Each read-first contract has a portable and an explicit Intel
+MAX 10 M9K backend (`n2a_sync_ram` also a behavioral ASIC one, `n2a_sdp_ram` an
+[IHP SRAM](#ihp-sg13g2-sram-backends) one); the write-through
+`n2a_sync_ram_wt` has portable and IHP backends. Address maps, cache policy,
 arbitration, images, reset sequencing and board clocks stay product-owned.
 
-<!-- wiki-budget: owns seven memory contracts, the exact altsyncram parameter table and the consumer map in one page -->
+<!-- wiki-budget: owns eight memory contracts, the exact altsyncram parameter table, the IHP macro rules and the consumer map in one page -->
 
 ## Same-clock cycle model
 
@@ -65,6 +67,29 @@ one 128-bit port may span several M9Ks.
 Same- and mixed-port collisions return the old word to the reader, the new
 word next edge. **Two writes to one address in one edge are forbidden**: no
 winner is defined; consumers exclude it by protocol.
+
+### Write-through single-port RAM
+
+`n2a_sync_ram_wt` has the ports, parameters, geometry rules, one-edge latency,
+every-edge read and no-reset rules of `n2a_sync_ram`, with diagnostics named
+`n2a_sync_ram_wt`. Its only difference is the collision: **a write edge
+returns the new word** (write-through), the word it stores.
+
+| Edge N inputs | Output after edge N | Storage after edge N |
+| --- | --- | --- |
+| `write_enable_i = 0`, address A | Word at A before edge N | Unchanged |
+| `write_enable_i = 1`, address A, data D | D | A holds D |
+
+It exists because the IHP SG13G2 single-port macro's only same-edge
+read-and-write mode is Write-Through, so no IHP macro realizes the read-first
+`n2a_sync_ram` at one edge; that contract keeps no IHP backend rather than
+silently changing behavior under its module name. Portable: the read-first
+array plus a registered copy of the written word and of `write_enable_i`
+selecting it. No Intel backend exists until a Quartus consumer needs one.
+
+A consumer may use either contract for the same array only if it never
+consumes the word returned for a write edge, and it asserts that. The Hack
+data port is the first such consumer ([system HAS](../../nand2tetris/chip/HAS.md)).
 
 ## Independent-clock read replica (collision-undefined)
 
@@ -132,8 +157,9 @@ selects. Mixing per contract is allowed.
 
 | Contract | Portable (Verilator, inference) | Intel (Quartus lists only) | ASIC (ASIC lists only) |
 | --- | --- | --- | --- |
-| `n2a_sync_ram` | `src/common/rtl/n2a_sync_ram.sv` | `n2a_sync_ram_intel.sv` | `n2a_sync_ram_asic.sv` |
-| `n2a_sdp_ram`, `n2a_sdp_ram_enabled` | `n2a_sdp_ram_portable.sv` | `n2a_sdp_ram_intel.sv` | — |
+| `n2a_sync_ram` | `src/common/rtl/n2a_sync_ram.sv` | `n2a_sync_ram_intel.sv` | `n2a_sync_ram_asic.sv` (behavioral; no IHP macro backend) |
+| `n2a_sync_ram_wt` | `n2a_sync_ram_wt.sv` | — | `n2a_sync_ram_wt_ihp.sv` (IHP 1P macros) |
+| `n2a_sdp_ram`, `n2a_sdp_ram_enabled` | `n2a_sdp_ram_portable.sv` | `n2a_sdp_ram_intel.sv` | `n2a_sdp_ram_ihp.sv` (IHP 2P macros) |
 | `n2a_sdp_ram_dc` | `n2a_sdp_ram_dc_portable.sv` | `n2a_sdp_ram_dc_intel.sv` | — |
 | `n2a_rom` | `n2a_rom_portable.sv` | `n2a_rom_intel.sv` | — |
 | `n2a_tdp_ram` | `n2a_tdp_ram_portable.sv` | `n2a_tdp_ram_intel.sv` | — |
@@ -143,8 +169,13 @@ The ASIC file is a behavioral array for Yosys/OpenROAD, not an OpenRAM macro. Ru
 [`test_memory_backends.py`](../../../../src/common/dv/memory/test_memory_backends.py):
 
 - No source list (targets, `src/*/cfg/*quartus*.json`,
-  `src/nand2linux/fpga/n2l_de2_115.qsf`) holds both files of a pair or two
-  `n2a_sync_ram` backends; Quartus never lists the ASIC file.
+  `src/nand2linux/fpga/n2l_de2_115.qsf`, ORFS design includes
+  `src/*/asic/openroad/*.mk`) holds two backends of one contract; Quartus
+  never lists an ASIC or IHP file.
+- An IHP backend is listed only by a design include whose configs are all
+  `ihp-sg13g2`, or by a Verilator target that also lists its DV macro model
+  (`src/common/dv/memory/RM_IHPSG13_*.sv`); DV macro and pad models never
+  enter an ORFS list.
 - Vendor simulation models never enter Verilator. The DV-only
   [`n2a_altsyncram_port_stub.sv`](../../../../src/common/dv/memory/n2a_altsyncram_port_stub.sv),
   listed only by `*_intel_stub` and `common_altsyncram_stub_reject_*` targets,
@@ -159,6 +190,29 @@ The ASIC file is a behavioral array for Yosys/OpenROAD, not an OpenRAM macro. Ru
 
 Simulation never proves vendor mapping: every consuming board build owes fresh
 fitter evidence (mode, clocking, RDW mode, depth, width, M9K count).
+
+## IHP SG13G2 SRAM backends
+
+The IHP-Open-PDK macros have one-cycle registered reads (one edge, like the
+contracts), a bit mask, a BIST port and `*_DLY` that must be tied 1. Their
+same-edge operations are Read, Write and Write-Through; there is no
+read-before-write.
+
+| Backend | Macro and banking | Ties | Collision realization |
+| --- | --- | --- | --- |
+| `n2a_sync_ram_wt_ihp.sv` | `RM_IHPSG13_1P_4096x16_c3_bm_bist`; `DATA_WIDTH` 16, power-of-two `DEPTH` >= 4096, high address bits select a bank, a registered bank index selects its output | `A_MEN` = bank select, `A_REN=1`, `A_WEN` = write, `A_BM` all ones, `A_DLY=1`, BIST 0 | Native Write-Through |
+| `n2a_sdp_ram_ihp.sv` | `RM_IHPSG13_2P_1024x16_c2_bm_bist`; `DATA_WIDTH` 16, power-of-two `DEPTH` >= 1024 | Port A: `A_CLK = clk_i`, write only (`A_REN=0`); port B: `B_CLK = !clk_i`, read only; masks all ones (B zero), `*_DLY=1`, BIST 0 | Port B reads on the falling edge, between the previous write and the next; the output register captures it on the rising edge |
+
+The 2P datasheet promises "no conflict handling" between ports; the SDP
+backend never needs it because the ports act half a period apart, which
+makes it exactly read-first. Its read address must settle and the macro
+clock-to-output (7.3 ns slow corner) plus the bank mux must fit within half a
+period; STA checks both. Other geometries fail at elaboration. The views of
+both macros come sha256-pinned from one IHP-Open-PDK commit through
+[`asic.py install`](../../../tools/asic/SPEC.md#toolchain-pins): ORFS 26Q2
+lacks the 2P macro, and its 1P liberty states `max_capacitance` in farads,
+which the resizer reads as 0 pF. DV models of both macros are
+[DV-only](DV.md#ihp-macro-models).
 
 ## Intel altsyncram parameters
 
@@ -220,6 +274,8 @@ arrays; only a fresh fit proves the explicit backends.
 | nand2linux host window (`n2l_hostwin g_lane[*].u_plane`, 4) | 16,384 x 8 | A `host_win_idx`, B `core_win_idx` | A host, B core lane write | `n2a_tdp_ram` ([hostbridge](../../nand2linux/hostbridge/HAS.md#shared-window)) | Disjoint areas; core holds its Q104H word while `ready_Q103H` low. |
 | nand2linux boot ROM (`n2l_boot_rom u_rom`) | 256 x 128 | `pick_idx` | none | `n2a_rom` | `BOOT_ROM_HEX_NAME`; `PLUSARG_INIT` selects `+BOOT_ROM_HEX=<file>`; oracles `n2l_boot_rom_contract`, `n2l_boot_rom_plusarg`. |
 | nand2tetris ROM, RAM, screen | 32768 x 16, 16384 x 16, 8192 x 16 | | | `n2a_rom`, `n2a_sync_ram`, `n2a_tdp_ram` | [Hack computer](../../nand2tetris/system/HAS.md). |
+| nand2tetris ASIC chip RAM, screen CPU copy | 16384 x 16, 8192 x 16 | data address (= write) | CPU or bridge | `n2a_sync_ram_wt` (IHP 4 and 2 banks) | No consumer reads a write edge's word (asserted); [chip](../../nand2tetris/chip/HAS.md). |
+| nand2tetris ASIC chip screen scan replica | 8192 x 16 | VGA scan address | every screen write | `n2a_sdp_ram` (IHP 8 banks) | Same writes as the CPU copy; read-first. |
 
 Coinciding read and write addresses use `n2a_sync_ram` (keeping `Single
 Port`); Doom queues and FIFOs are register arrays. Fitter gates match RAM-report

@@ -1,0 +1,124 @@
+{
+  "label": "post-route layout, not fabricated",
+  "tool": "python3 -B tools/asic/asic.py render --design <design> --platform <platform>",
+  "renders": [
+    {
+      "design": "nand2tetris/hack_chip",
+      "platform": "ihp-sg13g2",
+      "evidence": "post-route layout, not fabricated",
+      "run_source": {
+        "revision": "4999466",
+        "dirty": false,
+        "note": "run started at clean 4999466 before summaries recorded the commit"
+      },
+      "gds_sha256": "a01513feab0fbc5420a57178bf91cf13b10eab325af23ce0cb24e11ce3e32121",
+      "klayout": "0.30.8",
+      "images": [
+        {
+          "view": "die",
+          "file": "asic-hack_chip-ihp-sg13g2.png",
+          "bytes": 18319,
+          "sha256": "b84e3bb6af3c8533314e388528cf657d114b4360f06480034bd26f5a6d00e69c",
+          "box_um": [
+            0.0,
+            0.0,
+            3920.0,
+            2400.0
+          ],
+          "outlined_instances": 66
+        },
+        {
+          "view": "corner",
+          "file": "asic-hack_chip-ihp-sg13g2-corner.png",
+          "bytes": 6430,
+          "sha256": "f9567df5fc2822427767ce314e194bd751d1c3cb016191aa59252d75b0d1197f",
+          "box_um": [
+            279.93,
+            939.205,
+            519.9300000000001,
+            1099.205
+          ],
+          "outlined_instances": 66
+        }
+      ]
+    },
+    {
+      "design": "nand2tetris/hack_computer_core",
+      "platform": "sky130hd",
+      "evidence": "post-route layout, not fabricated",
+      "run_source": {
+        "revision": "5f25ac3d77eba35b29fcee6ece6fd1430fbd79d9",
+        "dirty": false
+      },
+      "gds_sha256": "b0938ec00dc508bd3b6ef9b66764eeae222911be96288c73e543e82061b63725",
+      "klayout": "0.30.8",
+      "images": [
+        {
+          "view": "die",
+          "file": "asic-hack_computer_core-sky130hd.png",
+          "bytes": 90047,
+          "sha256": "6a545aaef501f9bddaa64da096d668eb6e6ae1f63c6be5871e80b48f46cf538b",
+          "box_um": [
+            0.0,
+            0.0,
+            227.30999999999995,
+            227.30999999999995
+          ],
+          "outlined_instances": 0
+        }
+      ]
+    },
+    {
+      "design": "nand2tetris/hack_computer_core",
+      "platform": "ihp-sg13g2",
+      "evidence": "post-route layout, not fabricated",
+      "run_source": {
+        "revision": "5f25ac3d77eba35b29fcee6ece6fd1430fbd79d9",
+        "dirty": false
+      },
+      "gds_sha256": "7ffe20ae90af8d005cac2f5eb9b51130c2cf3de1ab11bb11df2c3a835b533015",
+      "klayout": "0.30.8",
+      "images": [
+        {
+          "view": "die",
+          "file": "asic-hack_computer_core-ihp-sg13g2.png",
+          "bytes": 61173,
+          "sha256": "14491a32bb6cc49b3e80392fb603adeb85d43b015b75628ace5cfc577c027b70",
+          "box_um": [
+            0.0,
+            0.0,
+            353.13,
+            353.13
+          ],
+          "outlined_instances": 0
+        }
+      ]
+    },
+    {
+      "design": "nand2tetris/hack_computer_core",
+      "platform": "asap7",
+      "evidence": "post-route layout, not fabricated",
+      "run_source": {
+        "revision": "11c371d42514da2e0285e5fbeac5775aa9e506c8",
+        "dirty": false
+      },
+      "gds_sha256": "aca7d24771f2e682f9037bfba3a430e0100dcbd1175fdc4b45bd89bdb06426a0",
+      "klayout": "0.30.8",
+      "images": [
+        {
+          "view": "die",
+          "file": "asic-hack_computer_core-asap7.png",
+          "bytes": 51943,
+          "sha256": "79322e66e4457be38d57d4c2fd42797b4afe555f76c7a0bdbb571aeb1f94b2f7",
+          "box_um": [
+            0.0,
+            0.0,
+            31.188000000000002,
+            31.188000000000002
+          ],
+          "outlined_instances": 0
+        }
+      ]
+    }
+  ]
+}

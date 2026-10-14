@@ -11,6 +11,7 @@ import asic  # noqa: E402
 
 CFG = asic.load_config()
 HOME = Path('/fake/asic')
+PINNED = {dest: digest for _, dest, digest in asic.sram_files(CFG, HOME)}
 
 
 class FakeHost:
@@ -24,9 +25,14 @@ class FakeHost:
         self.found = set(which)
         self.yaml_ok = yaml_ok
         self.head = head
+        self.digests = {}
 
     def which(self, name):
         return f'/usr/bin/{name}' if name in self.found else None
+
+    def sha256(self, path):
+        # A present file has its pinned digest unless a test overrides it.
+        return self.digests.get(Path(path), PINNED.get(Path(path))) if Path(path) in self.files else None
 
     def exists(self, path):
         return Path(path) in self.files
@@ -51,6 +57,7 @@ def healthy(**overrides):
     files.append(paths['orfs'] / 'flow/Makefile')
     files += [paths['orfs'] / 'flow/platforms' / p / 'config.mk' for p in CFG['platforms']]
     files.append(paths['orfs'] / 'flow/platforms/sky130hs/rcx_patterns.rules')
+    files += list(PINNED)
     options = {'executables': executables, 'files': files}
     options.update(overrides)
     return FakeHost(**options)
@@ -105,6 +112,17 @@ class Doctor(unittest.TestCase):
             self.assertIn(name, names)
         self.assertNotIn('git', names)
 
+    def test_ihp_sram_views_missing_or_changed_fail(self):
+        host = healthy()
+        changed = next(iter(PINNED))
+        host.digests[changed] = '0' * 64
+        host.files.discard(list(PINNED)[-1])
+        checks = asic.doctor(CFG, host)
+        self.assertEqual(['ihp sram views'], failed(checks))
+        detail = next(c.detail for c in checks if c.name == 'ihp sram views')
+        self.assertIn(f'{len(PINNED) - 2}/{len(PINNED)}', detail)
+        self.assertIn(changed.name, detail)
+
     def test_missing_nix_build_only_warns(self):
         host = healthy(which=('make', 'git', 'python3'))
         checks = asic.doctor(CFG, host)
@@ -127,6 +145,39 @@ class Planning(unittest.TestCase):
         sparse = next(a for a in plan if a[1] == 'sparse-checkout')
         for platform in CFG['platforms']:
             self.assertIn(f'/flow/platforms/{platform}/', sparse)
+
+    def test_sram_views_are_pinned_once_under_home(self):
+        spec = CFG['ihp_sram']
+        self.assertRegex(spec['commit'], r'^[0-9a-f]{40}$')
+        self.assertIn(spec['commit'], spec['url'])
+        files = asic.sram_files(CFG, HOME)
+        self.assertEqual(len(spec['files']), len(files))
+        for url, dest, digest in files:
+            self.assertTrue(url.startswith(spec['url']), url)
+            self.assertEqual(HOME / spec['dir'], dest.parents[1])
+            self.assertRegex(digest, r'^[0-9a-f]{64}$')
+        cells = {Path(name).name.split('_bm_bist')[0] for name in spec['files']}
+        self.assertEqual({'RM_IHPSG13_1P_4096x16_c3', 'RM_IHPSG13_2P_1024x16_c2'}, cells)
+
+    def test_fetch_keeps_only_matching_digests(self):
+        import tempfile
+        from unittest import mock
+        parent = ROOT / 'workdir/unit-tests'
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent) as temporary:
+            home = Path(temporary)
+            _, dest, _ = asic.sram_files(CFG, home)[0]
+
+            def fake_curl(argv, env=None):
+                Path(argv[argv.index('-o') + 1]).write_bytes(b'tampered')
+                return mock.Mock(returncode=0)
+            with mock.patch.object(asic.subprocess, 'run', fake_curl), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(asic.AsicError) as caught:
+                    asic.fetch_sram(CFG, home, {}, dry_run=False)
+            self.assertIn('sha256 mismatch', str(caught.exception))
+            self.assertFalse(dest.exists())
+            self.assertFalse(dest.with_name(dest.name + '.part').exists())
 
     def test_design_and_period(self):
         path = asic.design_config('nand2tetris/hack_cpu', 'ihp-sg13g2')
@@ -196,6 +247,16 @@ class Reports(unittest.TestCase):
         self.assertEqual(25.0, summary['clock_mhz'])
         self.assertEqual({'route_violations': 0, 'klayout_violations': 2,
                           'klayout_rules': {'M4.S.5': 2}}, summary['drc'])
+        self.assertIsNone(summary['macros'])
+        self.assertIsNone(summary['area_um2']['macros'])
+        chip = asic.summarize(CFG, {'finish__design__instance__area__macros': 2786880.0,
+                                    'finish__design__instance__count__macros': 14,
+                                    'finish__design__instance__area__padcells': 1944000.0},
+                              design='nand2tetris/hack_chip', platform='ihp-sg13g2',
+                              stage='finish', period_ns=40.0, drc=None)
+        self.assertEqual(14, chip['macros'])
+        self.assertEqual(2786880.0, chip['area_um2']['macros'])
+        self.assertEqual(1944000.0, chip['area_um2']['padcells'])
         failing = asic.summarize(CFG, {'cts__timing__setup__ws': -0.1}, design='nand2tetris/hack_cpu',
                                  platform='sky130hd', stage='cts', period_ns=5.0, drc=None)
         self.assertFalse(failing['timing_met'])
@@ -250,6 +311,84 @@ class Pins(unittest.TestCase):
         self.assertEqual(1, sum('chmod' in line for line in block))
 
 
+class Render(unittest.TestCase):
+    def test_specs_name_views_and_take_platform_colours(self):
+        out = Path('/fake/out')
+        for platform in CFG['platforms']:
+            with self.subTest(platform=platform):
+                die, corner = asic.render_specs(CFG, 'nand2tetris/hack_chip', platform,
+                                                Path('/fake/6_final.gds'), out)
+                self.assertEqual(('die', 'fit', str(out / f'hack_chip-{platform}.png')),
+                                 (die['view'], die['box'], die['out']))
+                self.assertEqual(('corner', 'corner', str(out / f'hack_chip-{platform}-corner.png')),
+                                 (corner['view'], corner['box'], corner['out']))
+                self.assertEqual(CFG['render']['layers'][platform], die['layers'])
+                for layer in die['layers']:
+                    self.assertRegex(layer['layer'], r'^\d+/\d+$')
+                    self.assertRegex(layer['color'], r'^#[0-9a-f]{6}$')
+
+    def test_compact_png_is_deterministic_palette_without_metadata(self):
+        import tempfile
+        from PIL import Image
+        parent = ROOT / 'workdir/unit-tests'
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent) as temporary:
+            digests = []
+            for name in ('a.png', 'b.png'):
+                path = Path(temporary) / name
+                image = Image.new('RGB', (64, 32), '#ffffff')
+                for x in range(64):
+                    image.putpixel((x, x % 32), (x * 4, 255 - x * 4, 128))
+                image.info['Software'] = 'test'
+                image.save(path)
+                asic.compact_png(path, 8)
+                with Image.open(path) as result:
+                    self.assertEqual('P', result.mode)
+                    self.assertLessEqual(len(result.getcolors()), 8)
+                    self.assertNotIn('Software', result.info)
+                digests.append(asic.file_sha256(path))
+            self.assertEqual(digests[0], digests[1])
+
+    def test_render_needs_a_finished_run(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            rc = asic.main(['render', '--design', 'nand2tetris/hack_cpu', '--platform', 'sky130hd',
+                            '--tag', 'no-such-run'])
+        self.assertEqual(2, rc)
+        self.assertIn('no final GDS to render', err.getvalue())
+
+
+class GateSim(unittest.TestCase):
+    def test_sources_replace_product_rtl_with_cells_and_netlist(self):
+        target = asic.registry_target('hack_chip_smoke')
+        sources = asic.gatesim_sources(target, Path('/w/6_final.v'), Path('/w/cells.v'), Path('/w/g.vlt'))
+        self.assertEqual(['/w/g.vlt', '/w/cells.v'], sources[:2])
+        self.assertEqual('/w/6_final.v', sources[-1])
+        middle = sources[2:-1]
+        self.assertTrue(middle)
+        self.assertTrue(all('/dv/' in s for s in middle), middle)
+        self.assertIn('src/nand2tetris/dv/chip/hack_chip_fixture.sv', middle)
+        self.assertIn('src/common/dv/memory/RM_IHPSG13_2P_1024x16_c2_bm_bist.sv', middle)
+        dropped = [s for s in target['sources'] if s not in middle]
+        self.assertTrue(dropped)
+        self.assertTrue(all('/rtl/' in s for s in dropped), dropped)
+
+    def test_only_cocotb_registry_targets_and_known_netlists(self):
+        with self.assertRaises(asic.AsicError):
+            asic.registry_target('no_such_target')
+        self.assertEqual({'synth': '1_2_yosys.v', 'final': '6_final.v'}, asic.NETLISTS)
+        self.assertIn('gatesim_liberty', CFG['platforms']['ihp-sg13g2'])
+
+    def test_gatesim_errors_are_clean(self):
+        for argv, message in (
+                (['gatesim', '--design', 'nand2tetris/hack_chip', '--platform', 'asap7',
+                  '--target', 'hack_chip_smoke'], 'no gatesim liberty'),
+                (['gatesim', '--design', 'nand2tetris/hack_chip', '--platform', 'ihp-sg13g2',
+                  '--target', 'hack_chip_smoke', '--tag', 'no-such-run'], 'no final netlist')):
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(2, asic.main(argv))
+            self.assertIn(message, err.getvalue())
+
+
 class Cli(unittest.TestCase):
     def test_bad_design_is_a_clean_error(self):
         with contextlib.redirect_stderr(io.StringIO()) as err:
@@ -262,6 +401,7 @@ class Cli(unittest.TestCase):
             self.assertEqual(0, asic.main(['install', '--dry-run']))
         self.assertIn('plan: nix-build', out.getvalue())
         self.assertIn(CFG['orfs']['commit'], out.getvalue())
+        self.assertIn(CFG['ihp_sram']['commit'], out.getvalue())
 
 
 if __name__ == '__main__':

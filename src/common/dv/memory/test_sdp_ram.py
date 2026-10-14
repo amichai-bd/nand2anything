@@ -11,7 +11,7 @@ import os
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
+from cocotb.triggers import ReadOnly, RisingEdge, Timer
 
 
 EXPECTED_CLOCK_HZ = 25_000_000
@@ -19,7 +19,10 @@ EXPECTED_CLOCK_HZ = 25_000_000
 
 async def _cycle(dut, *, read_address: int, write_enable: bool = False,
                  write_address: int = 0, write_data: int = 0) -> int:
-    await FallingEdge(dut.clk_i)
+    # Inputs change just after the previous rising edge, as from registers.
+    # The IHP backend samples the read address on the falling edge, so a
+    # falling-edge drive would race it; every backend sees the same cycle.
+    await Timer(1, unit="ns")
     dut.read_address_i.value = read_address
     dut.write_enable_i.value = int(write_enable)
     dut.write_address_i.value = write_address
