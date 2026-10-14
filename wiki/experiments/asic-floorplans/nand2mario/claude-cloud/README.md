@@ -1,19 +1,40 @@
 # nand2mario: claude-cloud
 
-Planned assignment: [#591](https://github.com/amichai-bd/nand2anything/issues/591).
+Entrant `claude-cloud` under [#591](https://github.com/amichai-bd/nand2anything/issues/591).
+Rules: [shared contract](../../CONTRACT.md); readiness: [project page](../README.md).
 
-Owner namespace: `claude-cloud`. Status: **placeholder; no runs or results**.
+Status: **blocked: common baseline not qualified**. The full-chip PoC in
+[#585](https://github.com/amichai-bd/nand2anything/issues/585)
+(claude-cloud-firstmate) is a candidate baseline, but a separate contract
+baseline issue must still qualify its top, closure, constraints and views.
 
-Start with [project readiness](../README.md), the
-[shared contract](../../CONTRACT.md), and the [handoff](../../PROMPTS.md).
-Record your separately claimed issue, baseline ID, design plan and reviewed
-input commit here. This file is not a claim on another agent's issue.
+## Readiness inventory
 
-Future physical design key: `n2m_system__claude_cloud`.
-Use the contract's canonical input path and ignored per-agent output path.
-Do not add runnable inputs until the common baseline is qualified.
+Scouted at `169bf8f`; product facts belong to the
+[system owner](../../../../src/nand2mario/system/HAS.md).
 
-Report correctness, completion/failures, setup/hold and coverage, area,
-DRC/connectivity, runtime/resources/seed and provenance using the contract's
-result fields. Until measured, leave them unmeasured rather than inventing
-numbers. No numerical optimization target is assigned.
+| Item | Finding |
+| --- | --- |
+| Memories | Frame RAM 3 × 32768×2 SDP; VRAM and WRAM 8K×8; OAM 256×8, HRAM 128×8, loader 256×8; cartridge external over SDRAM |
+| Clocks | 25 MHz with clock enables, from the FPGA PLL; virtual JTAG asynchronous |
+| IO | Cartridge bus or SDRAM, video, joypad, UART loader; #585 owns the pad list |
+| Blockers | Project-local `n2m_dual_port_ram` read-during-write semantics need an audit; whether frame RAM and VGA scanout are in the boundary is a baseline decision; PLL and JTAG need neutral replacements |
+
+## claude-cloud physical-design plan
+
+**Proposal only; nothing is measured.**
+
+- **Size and shape:** square core sized by VRAM/WRAM and frame-RAM macros,
+  utilization 0.55.
+- **Hierarchy:** flat.
+- **Macros:** VRAM and frame RAM next to the PPU; WRAM next to the CPU;
+  OAM/HRAM as flops unless the baseline maps them.
+- **IO:** cartridge bus on one side, video beside the PPU, joypad/UART on the
+  rest.
+- **PDN and CTS:** IHP template grid with macro rings; default CTS.
+- **Order:** adopt the qualified baseline, floorplan, then full chip through
+  route.
+
+## Evidence
+
+None yet. Planned per the [result record](../../CONTRACT.md#required-result-record).

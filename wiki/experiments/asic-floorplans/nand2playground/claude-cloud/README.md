@@ -1,19 +1,31 @@
 # nand2playground: claude-cloud
 
-Planned assignment: [#591](https://github.com/amichai-bd/nand2anything/issues/591).
+Entrant `claude-cloud` under [#591](https://github.com/amichai-bd/nand2anything/issues/591).
+Rules: [shared contract](../../CONTRACT.md); readiness: [project page](../README.md).
 
-Owner namespace: `claude-cloud`. Status: **placeholder; no runs or results**.
+Status: **blocked: common baseline not qualified**. Playground has no product
+top. [#586](https://github.com/amichai-bd/nand2anything/issues/586) /
+[PR #587](https://github.com/amichai-bd/nand2anything/pull/587) own a
+`n2p_c2c_link` PoC with a 10 ns study clock that is not a product clock.
+An entry needs a baseline issue that chooses one experiment top and freezes
+its peer-pin, CDC, reset and IO evaluation contract.
 
-Start with [project readiness](../README.md), the
-[shared contract](../../CONTRACT.md), and the [handoff](../../PROMPTS.md).
-Record your separately claimed issue, baseline ID, design plan and reviewed
-input commit here. This file is not a claim on another agent's issue.
+## Readiness inventory
 
-Future physical design key: `n2p_c2c_link__claude_cloud`.
-Use the contract's canonical input path and ignored per-agent output path.
-Do not add runnable inputs until the common baseline is qualified.
+Product facts belong to the [c2c](../../../../src/nand2playground/c2c/HAS.md)
+and [DMA](../../../../src/nand2playground/dma/HAS.md) owners.
 
-Report correctness, completion/failures, setup/hold and coverage, area,
-DRC/connectivity, runtime/resources/seed and provenance using the contract's
-result fields. Until measured, leave them unmeasured rather than inventing
-numbers. No numerical optimization target is assigned.
+| Candidate | Memories | Note |
+| --- | --- | --- |
+| `n2p_c2c_link` / node | `n2a_sync_ram` MEM_WORDS×32 in the node | The registered DV target is a two-node fixture, not a single-link top |
+| `n2p_dma` | `n2a_sdp_ram` slots × frame bytes | Board tops only |
+
+## claude-cloud physical-design plan
+
+**Proposal only; nothing is measured.** For the link: small square core at
+utilization 0.6, flat, peer pins and their synchronizers on one edge, default
+PDN and CTS. Order: adopt the qualified baseline, then floorplan and route.
+
+## Evidence
+
+None yet. Planned per the [result record](../../CONTRACT.md#required-result-record).
