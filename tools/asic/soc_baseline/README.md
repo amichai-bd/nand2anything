@@ -250,3 +250,98 @@ The proposal SDCs were command/clock/port tested in installed OpenSTA 3.1.0 on
 synthetic exact-interface SG13G2 FF fixtures. This is command compatibility
 and reference inventory evidence only; full mapped product binding and
 integrated timing must be established by the parent baseline qualification.
+
+## Fail-closed mapped report evaluation
+
+`evaluate.py` evaluates the **15 ordered sections** emitted by the checked-in
+`reference/coverage.tcl`. The supported stage is currently
+`synthesis_mapped_ideal_clocks_no_parasitics`. A successful evaluation does not
+qualify extracted RC, CTS, physical timing closure, pads, or tapeout. A failing
+prelayout timing result remains useful negative evidence and does not by itself
+invalidate constraint coverage.
+
+Capture complete merged stdout/stderr from the STA process and its actual exit
+status separately. The producer must print its completion marker only after
+sourcing `coverage.tcl` and writing the expanded SDC. The existing recovery
+producer prints `N2A_FULL_MAPPED_REFERENCE_STA_COMPLETE n2d` (or `n2l`). Supply
+that exact marker explicitly; it is never inferred from an absence of errors.
+
+```sh
+python3 -B tools/asic/soc_baseline/evaluate.py \
+  --project n2d \
+  --report workdir/run/n2d-sta.log \
+  --expanded-sdc workdir/run/n2d-sta-001/expanded_reference.sdc \
+  --stage synthesis_mapped_ideal_clocks_no_parasitics \
+  --expected-completion 'N2A_FULL_MAPPED_REFERENCE_STA_COMPLETE n2d' \
+  --exit-status-file workdir/run/n2d-sta-exit-status.txt \
+  --input workdir/run/run-sta.tcl \
+  --input workdir/run/n2d-sta-001/port_roles.tcl \
+  --output workdir/run/n2d-timing-evaluation-001.json
+```
+
+Use a fresh output path; existing receipts are never overwritten. Instead of
+an exit-status file, `--exit-status INTEGER` is accepted when the caller owns
+the process result. Never substitute the evaluator's exit status for STA's.
+Repeat `--input` for producer/netlist/binding/Liberty provenance inputs that
+must be retained in the receipt. The evaluator always SHA-256 hashes the exact
+parsed report and expanded SDC, its implementation, the packaged report and
+reference constraints, and the exit-status file when supplied. Explicit stage,
+completion and status arguments have their own canonical JSON hash. Hashes
+identify supplied bytes; they do not prove that a producer used those bytes.
+Keep the run's source/netlist/library/binding qualification alongside the
+receipt, including the exact producer that sourced this report protocol.
+
+The JSON has three distinct verdicts:
+
+- `execution`: complete, ordered, unique, non-nested report framing; explicit
+  completion and scope; zero process exit status; no unexpected diagnostics.
+- `coverage`: exact project IO/clock inventory, fixed reference periods/phases
+  normalized to ns (only numeric display-rounding tolerance), and generated output-clock
+  witnesses; only the two documented clock-role coverage exclusions above;
+  expanded SDC and intrinsic disabled-edge evidence. Diagnostics anywhere in
+  stdout, including inside timing reports, block qualification. Only the exact
+  two warning blocks in `coverage.rpt`, with their exact ports, are permitted.
+- `timing`: finite WNS/TNS in the explicitly reported time units; complete
+  full-path and endpoint-summary evidence; and every `VIOLATED` event. Timing
+  is `fail` for a valid negative result, or `blocked` if its evidence is
+  incomplete/unrecognized. Invalid execution/coverage also blocks this verdict.
+
+The process exits 0 only when all gates pass, 1 for a written failing/blocked
+receipt, and 2 for invalid CLI/input/IO or an existing receipt path. An empty
+violators or disabled-edge section is valid; absent section markers are not.
+Setup, hold, clock and endpoint reports must contain affirmative evidence.
+Missing, duplicate, reordered, nested or incomplete sections and a missing,
+repeated, early or nonterminal completion marker cannot pass.
+
+Every report occurrence is counted, with section/line evidence; repeated paths
+in full, endpoint and violator reports are **not unique physical violations**.
+Full path records retain startpoint, endpoint, max/min type, path group,
+launch/capture clock classes, and signed slack. Recovery/removal and clock
+gating setup/hold are classified from their actual path annotations, not
+from a generic setup/hold label. Endpoint summaries provide max/min delay
+envelopes; they cannot independently distinguish recovery/removal. Native
+verbose pulse-width and minimum-period checks and slew/capacitance/fanout
+checks are counted separately. Unknown violation formats are retained and
+block qualification. OpenSTA can print a max-fanout `Slack (VIOLATED)` row
+without its numeric slack; this still counts and fails, with `slack: null`.
+No numeric value is invented. The run's pinned OpenROAD/OpenSTA version belongs
+in its producer provenance; a moving upstream source branch is not a format
+qualification receipt.
+
+The expanded-SDC audit accepts only the bounded declarative `write_sdc`
+command subset used by these reference constraints. It rejects executable
+helper/source commands, `set_disable_timing` and `set_case_analysis`; it does
+not interpret Tcl or certify every exception's semantics. Disabled-edge
+reports preserve intrinsic constant-tied arcs and the explicit
+`timing_enable_preset_clear_arcs` reason. Unknown/user-disabled reasons block
+coverage. This distinction does not mask downstream recovery/removal checks.
+
+Focused tests include positive explicit fixtures for both projects, isolated
+pulse/period/gating failures with clean WNS, omitted numeric fanout slack,
+unknown checks, diagnostics in every section, framing/completion/status
+mutants, finite units/metrics, prohibited SDC commands, and negative WNS with
+valid coverage:
+
+```sh
+python3 -B -m unittest tools.asic.tests.test_soc_timing_evaluate -v
+```
