@@ -7,17 +7,17 @@
       "platform": "ihp-sg13g2",
       "evidence": "post-route layout, not fabricated",
       "run_source": {
-        "revision": "83660db37053a604e23ba1c26ba1fbe8ea3859b5",
+        "revision": "cf9dd625eb5d86f094c17bd378adfff3db7fe866",
         "dirty": false
       },
-      "gds_sha256": "c863bec9c1b1f3d21ca00314e522ed1b565b79ae171aeb2a9cc63244f4e7c332",
+      "gds_sha256": "8dbae64aed4be0f258fc6c1a0f31dea5b44a3fecc82b44052a7c01cdcb89f5a9",
       "klayout": "0.30.8",
       "images": [
         {
           "view": "die",
           "file": "asic-n2m_chip-ihp-sg13g2.png",
-          "bytes": 43838,
-          "sha256": "30508b92507c414701ccf27c1cc31edec5c6196313651766aae27cfa91db1f21",
+          "bytes": 40680,
+          "sha256": "fc529a5289522749ee86e8beb346c8da0d315b138eb7a99a3566b1c91e491082",
           "box_um": [
             0.0,
             0.0,
@@ -29,8 +29,8 @@
         {
           "view": "corner",
           "file": "asic-n2m_chip-ihp-sg13g2-corner.png",
-          "bytes": 6248,
-          "sha256": "8703020f2b6ebadfdcee915dd097e90cd36757426e6d1077b2914752753c5800",
+          "bytes": 6526,
+          "sha256": "0ea581e027b310cb3e8aaf871f4cfbf242923010bfc3a87bcdaa8914408c728b",
           "box_um": [
             290.43,
             950.3050000000001,

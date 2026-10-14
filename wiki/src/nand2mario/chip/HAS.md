@@ -107,28 +107,42 @@ passed), which also carry the display tier, frame RAM and SDRAM controller.
 | --- | --- | --- | --- | --- | --- | --- |
 | Scope | Board system incl. display tier and SDRAM controller | same | `n2m_chip`: pads, logic, 2 SRAM macros | `n2m_chip_core`, VRAM/WRAM mocked | same | same |
 | Die / core | — | — | 2400 x 2400 um = 5.76 mm² / 2.684 mm² | 2.569 mm² | 0.846 mm² | 15,133 um² |
-| Logic | 10,031 LEs, 4,652 registers | 9,951 LEs, 4,642 registers | 771,568 um², 44,494 cells | 771,091 um², 45,586 cells | 380,409 um², 41,220 cells | 5,914 um², 46,929 cells |
+| Logic | 10,031 LEs, 4,652 registers | 9,951 LEs, 4,642 registers | 890,489 um², 51,085 cells | 771,091 um², 45,586 cells | 380,409 um², 41,220 cells | 5,914 um², 46,929 cells |
 | SRAM | 51 M9K, 398,336 bits (includes the three-bank frame RAM the chip excludes) | 51 M9K, 398,336 bits | 0.515 mm²: two 1P 4096x16 (VRAM, WRAM), 131,072 bits | mocked (not modelled) | mocked | mocked |
 | Pad ring | — | — | 1.397 mm² (67 pads, spacers) | — | — | — |
-| Setup / hold slack at 25 MHz | 0.511 / 0.395 ns (slow 85 C) | 1.794 / 0.377 ns (slow 85 C) | 18.87 / 0.013 ns | 23.25 / 0.17 ns | 12.57 / 0.34 ns | 30.41 / 0.041 ns |
-| Fmax | 25.32 MHz (slow 85 C, restricted) | 26.17 MHz | 75.4 MHz reg-to-reg | 74.8 MHz | 36.5 MHz | 263 MHz |
-| Power at 25 MHz (default activity) | — | — | 1.49 mW | 13.6 mW | 14.8 mW | 0.44 mW |
-| DRC | — | — | route 0; KLayout 72 (below) | — (CTS stage) | route 0; KLayout 0 | route 0; KLayout not run (deck OOM at 13.9 GB on this 15 GB host; ASAP7 DRC is reported, not gated) |
+| Setup / hold slack at 25 MHz | 0.511 / 0.395 ns (slow 85 C) | 1.794 / 0.377 ns (slow 85 C) | 19.08 / 0.23 ns | 23.25 / 0.17 ns | 12.57 / 0.34 ns | 30.41 / 0.041 ns |
+| Fmax | 25.32 MHz (slow 85 C, restricted) | 26.17 MHz | 70.8 MHz reg-to-reg | 74.8 MHz | 36.5 MHz | 263 MHz |
+| Power at 25 MHz (default data activity, clock nets at clock activity) | — | — | 16.1 mW ([`power.tcl`](../../../../src/nand2mario/asic/openroad/ihp-sg13g2/n2m_chip/power.tcl)) | 13.6 mW | 14.8 mW | 0.44 mW |
+| DRC | — | — | route 0; KLayout 67 (below) | — (CTS stage) | route 0; KLayout 0 | route 0; KLayout not run (deck OOM at 13.9 GB on this 15 GB host; ASAP7 DRC is reported, not gated) |
 | GDS | — | — | Yes | No | Yes | Yes |
 
 The chip is core-limited: the pad ring takes 24% of the die, the two macros
-9% and the logic 13%; the rest is the baseline floorplan's margins and
-halos. Power is comparable only within a column (the chip's clock is
-defined at the clock pad's output, the core runs' at a port).
+9% and the logic 15% (including the hold-repair buffers for the macro
+inputs, `HOLD_SLACK_MARGIN` 0.6 ns); the rest is the baseline floorplan's margins and
+halos.
+
+**Power.** Every column uses OpenSTA's default data activity (0.1 per
+clock period at the inputs, propagated) with the clock nets at the clock's
+own activity. The chip's clock is defined on the clock pad's `p2c` pin,
+the clock tree root, but OpenSTA seeds activity only at ports, so the
+flow's own `report_power` (`6_finish.rpt`, 1.62 mW) gives the `clk_pad`
+input data activity, and that propagates through the pad into the whole
+clock tree: sequential and clock power come out about 20x low.
+[`power.tcl`](../../../../src/nand2mario/asic/openroad/ihp-sg13g2/n2m_chip/power.tcl)
+reloads `6_final.odb` with `6_final.spef` and seeds `clk_pad` as the clock
+(two transitions per period); the table reports that: sequential
+9.30, clock 4.09, pad 1.42, SRAM macros 1.09, combinational 0.20 mW.
+`write_sdc` drops `set_power_activity`, so the SDC cannot carry it. The core
+columns define the clock at a port, so their reports are seeded correctly.
+The n2t `hack_chip` defines its clock the same way; #606 corrected its power.
 
 **KLayout DRC on the full chip.** Route DRC is clean. The deck findings are
-three classes, none a routing defect:
+two classes, none a routing defect:
 
 | Rules | Count | Cause |
 | --- | ---: | --- |
-| `M2Fil.h/k`, `M3Fil.h/k`, `M4Fil.h/k`, `M5Fil.h/k`, `AFil.g/g1`, `GFil.g`, `M1.j/k` .. `M5.j/k` | 66 | Metal, active and poly density outside the deck window over the pad-ring bands and whole die. ORFS fills the core only; chip-level filling is a tapeout step. |
-| `M1.b` | 5 | Metal1 0.145-0.165 um apart (rule 0.18) where an `sg13g2_decap_4` filler abuts an `sg13g2_and2_1` or `sg13g2_xor2_1`: a library cell-pair abutment, not routing. |
-| `M2.b` | 1 | One Metal2 corner-to-corner gap of 0.205 um (rule 0.21) at an `sg13g2_o21ai_1` pin access that the detailed router accepts. |
+| `M2Fil.h/k`, `M3Fil.h/k`, `M4Fil.h/k`, `M5Fil.h/k`, `AFil.g/g1`, `GFil.g`, `M1.j/k` .. `M5.j/k` | 63 | Metal, active and poly density outside the deck window over the pad-ring bands and whole die. ORFS fills the core only; chip-level filling is a tapeout step. |
+| `M1.b` | 4 | Metal1 0.145 um apart (rule 0.18) where an `sg13g2_decap_4` filler abuts an `sg13g2_and2_1`: a library cell-pair abutment, not routing. |
 
 LVS does not run: the ORFS 26Q2 IHP platform leaves `KLAYOUT_LVS_FILE`
 unset.
@@ -152,19 +166,30 @@ run's `6_final.gds` (commits and hashes in
 ```sh
 python3 -B tools/asic/asic.py run    --design nand2mario/n2m_chip --platform ihp-sg13g2
 python3 -B tools/asic/asic.py render --design nand2mario/n2m_chip --platform ihp-sg13g2
+# corrected chip power on the finished run (clk_pad seeded as the clock)
+N2A_IHP_SRAM=$N2A_ASIC_HOME/ihp-sram N2A_CLOCK_PERIOD=40 make -C $N2A_ASIC_HOME/orfs/flow \
+  DESIGN_CONFIG=$PWD/src/nand2mario/asic/openroad/ihp-sg13g2/n2m_chip/config.mk \
+  WORK_HOME=$PWD/workdir/asic/nand2mario/n2m_chip/ihp-sg13g2/p40ns \
+  OPENROAD_EXE=$N2A_ASIC_HOME/toolchain/bin/openroad \
+  RUN_SCRIPT=$PWD/src/nand2mario/asic/openroad/ihp-sg13g2/n2m_chip/power.tcl run
 python3 -B tools/asic/asic.py run    --design nand2mario/n2m_chip_core --platform <sky130hd|asap7>
 python3 -B tools/asic/asic.py run    --design nand2mario/n2m_chip_core --platform ihp-sg13g2 --stage cts
 ```
 
-Source revisions: the IHP full chip and the sky130hd core are clean runs of
-`83660db` (119 and 92 min on four shared cores), the ASAP7 core of
+Source revisions: the IHP full chip is a clean run of `cf9dd62` (103 min
+on four cores; power by `power.tcl` on that run's `6_final.odb` and
+`6_final.spef`). The sky130hd core is a clean run of `83660db` (92 min),
+the ASAP7 core of
 `bc21f58` (180 min, one thread; its KLayout deck ran out of the host's
 memory, so only route DRC is reported); the IHP core post-CTS
 column is a clean run of `b01f23d` (the same core RTL; its VRAM/WRAM store
 file differs, which the mock replaces). FPGA fits: `8c80220`; no FPGA
-source changed after it. The chip and core RTL are unchanged from `83660db`
-through the publishing commit; GDS SHA-256 values are in the provenance
-file.
+source changed after it. The core-only runs predate one RTL change, the
+posted-write reset retirement in `n2m_dual_port_ram_asic.sv` at `ae66e4a`
+(a few gates of the VRAM/WRAM store control, which the core runs keep
+around the mocked store), and the chip-only SDC and hold-margin changes.
+The chip RTL is unchanged from `cf9dd62` through the publishing commit; GDS
+SHA-256 values are in the provenance file.
 
 ## SystemVerilog frontend
 

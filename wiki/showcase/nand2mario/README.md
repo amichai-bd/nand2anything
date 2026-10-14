@@ -65,8 +65,8 @@ and image SHA-256 are in [asic-provenance.json](asic-provenance.json).
 
 | Image | Platform, design | View |
 | --- | --- | --- |
-| ![IHP full chip](asic-n2m_chip-ihp-sg13g2.png) | IHP SG13G2, `n2m_chip`, commit `83660db` | Whole die: pad ring, VRAM and WRAM macros, logic, power grid |
-| ![IHP SRAM corner](asic-n2m_chip-ihp-sg13g2-corner.png) | IHP SG13G2, `n2m_chip`, commit `83660db` | 240 x 160 um at the top-left corner of the lowest SRAM macro |
+| ![IHP full chip](asic-n2m_chip-ihp-sg13g2.png) | IHP SG13G2, `n2m_chip`, commit `cf9dd62` | Whole die: pad ring, VRAM and WRAM macros, logic, power grid |
+| ![IHP SRAM corner](asic-n2m_chip-ihp-sg13g2-corner.png) | IHP SG13G2, `n2m_chip`, commit `cf9dd62` | 240 x 160 um at the top-left corner of the lowest SRAM macro |
 | ![sky130hd core](asic-n2m_chip_core-sky130hd.png) | sky130hd, `n2m_chip_core` (core only, memories mocked), commit `83660db` | Whole core |
 | ![ASAP7 core](asic-n2m_chip_core-asap7.png) | ASAP7 (predictive), `n2m_chip_core` (core only, memories mocked), commit `bc21f58` | Whole core |
 
