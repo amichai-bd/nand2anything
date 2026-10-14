@@ -23,7 +23,9 @@ Doom's portable elaboration has 29 memories totaling 2,628,176 bits, including
 its full 256 KiB physical framebuffer copies. Its initial macro-mapped coarse
 inventory has 327 actual IHP two-port instances; the small keyboard FIFO and
 constant lookup logic remain synthesized. These are readiness observations,
-not final timing or physical results. Linux's complete storage organizations
+not final timing or physical results. The initial complete mapped result has
+323 macros: four unused palette B-writer copies disappear because that port
+never writes; both live read copies and full palette capacity remain. Linux's complete storage organizations
 are listed in its boundary document, including both 16-entry TLBs and 4 KiB
 initialized boot ROM.
 
@@ -66,7 +68,10 @@ python3 -B tools/asic/soc_inputs.py --orfs "$N2A_ASIC_HOME/orfs" \
 ```
 
 The checker rejects modified/missing views, escaping paths, changed tool pins
-or a different ORFS commit. Its receipt proves view identity only. Slow/fast
+or a different ORFS commit. It also compares every tracked flow entrypoint,
+script, utility and common mapping file to its pinned Git blob, including
+executable mode, and rejects added execution files. An unchanged HEAD alone
+is insufficient. Its receipt proves input identity only. Slow/fast
 corners remain unqualified; in particular, the available fast SRAM is -55 C
 while bundled fast standard cells are -40 C. Sky130 full-memory qualification
 is pending; ASAP7 remains predictive only. No cross-platform result is implied.
@@ -77,3 +82,41 @@ reference timing coverage and the independent review/CI gate. Real synthesis,
 floorplan, placement or route failures are retained as failures. Setup/hold
 closure, route/DRC/LVS and pad/package/signoff remain separately reported
 stages, never inferred from an elaboration or a screenshot.
+
+## Reproducible ORFS integration
+
+`tools/asic/soc_baseline/prepare.py n2d|n2l --output workdir/<tag>/inputs
+--sram <pinned-cache> [--boot <validated-producer-output>]` prepares a fresh
+input bundle. It checks the technology lock, retains the complete source
+closure, emits the Linux ROM binding when needed, derives exact timing
+selectors from their source types, and preserves those wire aliases before
+optimization. `prepared.json` records generated/helper/source hashes and source
+identity; it does not itself qualify a baseline. Existing output directories
+are rejected so a later trial cannot overwrite evidence.
+
+An entrant's configuration includes the generated `inputs.mk` and supplies its
+own unique `DESIGN_NICKNAME` and physical choices. The neutral synthesis wrapper
+sources the pinned original ORFS synthesis script without editing it, then
+exports the final mapped graph with only source-location attributes removed.
+The strict binder consumes that graph, final Verilog and exact Liberty views;
+its receipt records their hashes. Binding failure stops synthesis before
+OpenROAD loads the reference SDC. The SDC sources the exact generated pin list
+and then the shared reference conditions, not entrant-created exceptions.
+
+Execution re-admits the actual bytes before and after canonicalization and
+mapped synthesis, and whenever the reference SDC is loaded. This checks the
+complete source/header/profile closure, generated hooks (including the ROM
+hook), conservative Python helper closure, current-source boot producer,
+technology views, and actual pinned ORFS script bytes. During synthesis it
+also rejects different flow/script roots, sources, defines, include paths,
+parameters, frontend/options, canonicalization hooks, Liberty input lists,
+top, platform, blackboxing or mocked-memory settings. Physical SDC loading
+rechecks bytes without requiring synthesis-only environment variables that
+ORFS legitimately removes after that stage. A changed input fails closed and
+requires a new prepared bundle;
+the old receipt is never silently updated. This guards ordinary input drift,
+not hostile modification of the verifier and its receipt together.
+
+Readiness-only runs using an incomplete SDC are never comparable physical
+results. Required port/clock/path coverage is evaluated again on the actual
+physical database, and placement/CTS/route evidence remains stage-specific.

@@ -2,6 +2,7 @@
 import hashlib
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 
 from tools.asic import soc_inputs
@@ -35,6 +36,36 @@ class LockedViews(unittest.TestCase):
         (self.root / 'escape').symlink_to(self.root.parent)
         with self.assertRaisesRegex(ValueError, 'escapes'):
             soc_inputs.check_files(self.root, {'escape': self.hash})
+
+
+class PinnedExecution(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        for name in ('flow/Makefile', 'flow/settings.mk', 'flow/scripts/synth.tcl'):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('# pinned source\n')
+        for args in (['init', '-q'], ['add', '.'],
+                     ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                      'commit', '-qm', 'fixture']):
+            subprocess.run(['git', '-C', str(self.root), *args], check=True, capture_output=True)
+        self.commit = subprocess.check_output(['git', '-C', str(self.root), 'rev-parse', 'HEAD'], text=True).strip()
+
+    def test_actual_script_bytes_match_pinned_git_objects(self):
+        result = soc_inputs.check_orfs_scripts(self.root, self.commit)
+        self.assertEqual(len(result), 3)
+
+    def test_modified_script_rejected_even_when_head_matches(self):
+        (self.root / 'flow/scripts/synth.tcl').write_text('# changed source\n')
+        with self.assertRaisesRegex(ValueError, 'differs from pinned commit'):
+            soc_inputs.check_orfs_scripts(self.root, self.commit)
+
+    def test_added_include_rejected(self):
+        (self.root / 'flow/scripts/extra.tcl').write_text('# unpinned include\n')
+        with self.assertRaisesRegex(ValueError, 'unpinned ORFS execution file'):
+            soc_inputs.check_orfs_scripts(self.root, self.commit)
 
 
 if __name__ == '__main__':
