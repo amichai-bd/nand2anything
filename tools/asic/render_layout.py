@@ -75,9 +75,16 @@ def add(layer, datatype, color, hollow):
     view.insert_layer(view.end_layers(), node)
 
 
+view_box = top.dbbox() if SPEC["box"] == "fit" else corner_box
+# On a view wider than detail_max_um the transistor-level layers (marked
+# "detail") would only paint every pixel; they are drawn in closer views.
+coarse = view_box.width() > SPEC.get("detail_max_um", float("inf"))
+
 # Listed first is drawn on top: outlines, then the given layers in order.
 add(10000, 0, "#000000", False)
 for entry in SPEC["layers"]:
+    if coarse and entry.get("detail"):
+        continue
     layer, datatype = (int(part) for part in entry["layer"].split("/"))
     add(layer, datatype, entry["color"], entry.get("hollow", False))
 

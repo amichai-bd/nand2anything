@@ -523,7 +523,7 @@ def render_specs(config: dict, design: str, platform: str, gds: Path, out_dir: P
     the macro-corner view; layer colours come from cfg/asic.json `render`."""
     spec = config["render"]
     _, name = design_parts(design)
-    base = {"gds": str(gds), "layers": spec["layers"][platform],
+    base = {"gds": str(gds), "layers": spec["layers"][platform], "detail_max_um": spec["detail_max_um"],
             "outline_cells": spec["outline_cells"], "corner": spec["corner"]}
     return [
         base | {"view": "die", "box": "fit", "width": spec["width_px"],

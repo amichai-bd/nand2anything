@@ -61,6 +61,7 @@
   "render": {
     "width_px": 1000,
     "colors": 32,
+    "detail_max_um": 1000,
     "outline_cells": "RM_IHPSG13_\\w+|sg13g2_IOPad\\w+|sg13g2_Corner",
     "corner": {
       "cells": "RM_IHPSG13_\\w+",
@@ -106,17 +107,20 @@
         {
           "layer": "8/0",
           "color": "#4169e1",
-          "hollow": false
+          "hollow": false,
+          "detail": true
         },
         {
           "layer": "5/0",
           "color": "#e06666",
-          "hollow": false
+          "hollow": false,
+          "detail": true
         },
         {
           "layer": "1/0",
           "color": "#b6d7a8",
-          "hollow": false
+          "hollow": false,
+          "detail": true
         }
       ],
       "sky130hd": [
@@ -143,22 +147,26 @@
         {
           "layer": "68/20",
           "color": "#4169e1",
-          "hollow": false
+          "hollow": false,
+          "detail": true
         },
         {
           "layer": "67/20",
           "color": "#a0a0a0",
-          "hollow": false
+          "hollow": false,
+          "detail": true
         },
         {
           "layer": "66/20",
           "color": "#e06666",
-          "hollow": false
+          "hollow": false,
+          "detail": true
         },
         {
           "layer": "65/20",
           "color": "#b6d7a8",
-          "hollow": false
+          "hollow": false,
+          "detail": true
         }
       ],
       "asap7": [
@@ -195,17 +203,20 @@
         {
           "layer": "19/0",
           "color": "#4169e1",
-          "hollow": false
+          "hollow": false,
+          "detail": true
         },
         {
           "layer": "7/0",
           "color": "#e06666",
-          "hollow": false
+          "hollow": false,
+          "detail": true
         },
         {
           "layer": "11/0",
           "color": "#b6d7a8",
-          "hollow": false
+          "hollow": false,
+          "detail": true
         }
       ]
     }
