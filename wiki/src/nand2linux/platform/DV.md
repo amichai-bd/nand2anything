@@ -42,6 +42,13 @@ The [ASIC boundary](ASIC.md#closure-and-verification) owns `n2l_asic_core_smoke`
 boot-image receipts and their exact warning scope. Existing resolved-pin
 counterparts remain compatibility coverage; the new smoke does not replace
 CPU execution, boot DMA integrity, JTAG injection or warm-reset campaigns.
+The [mapped ROM proof](ASIC.md#mapped-rom-contents) separately checks the
+exact final mapped cone, all 32,768 initialized bits, every ordered address
+pair and clock holds, with structural roundtrip and behavioral mutations.
+Its generated artifact inputs use the project helper's explicit CLI and the
+existing shared simulator driver rather than a static RTL registry target.
+`tools/tests/test_n2l_asic_rom_mapped.py` under the project covers fail-closed
+extraction, emission, CLI and owned-process timeout behavior without HDL tools.
 
 ## Verification sequence and evidence boundary
 

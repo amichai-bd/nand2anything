@@ -51,6 +51,10 @@ Linux boot bytes come from the existing validated producer, not a placeholder
 ROM. The pinned slang frontend drops `$readmemh` initialization; the neutral
 flow must bind and exhaustively check all 32,768 ROM INIT bits before any
 optimization. An all-X ROM blocks qualification even if simulation passes.
+The subsequent [mapped ROM cut-boundary proof](../../src/nand2linux/platform/ASIC.md#mapped-rom-contents)
+must check the exact final netlist, independent image, clock behavior and
+negative controls; the pre-optimization INIT check alone does not establish
+survival through technology mapping.
 
 ## Technology and evidence
 

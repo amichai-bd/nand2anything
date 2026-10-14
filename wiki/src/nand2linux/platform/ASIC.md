@@ -117,6 +117,37 @@ bit in every address, unknown contents, wrong identity/geometry, changed read
 connections, image drift and output outside `workdir/`. The full-core
 canonicalization proof additionally checks the actual elaborated design.
 
+### Mapped ROM contents
+
+The [ASIC initialized-memory gate](../../../tools/asic/SPEC.md#known-limitations)
+also requires proof after technology mapping. The project helper
+`src/nand2linux/tools/n2l_asic_rom_mapped.py` provides `extract`,
+`verify-emitted` and `simulate` commands; each exposes its required inputs with
+`--help`. This is a zero-delay cut-boundary proof, not full mapped-SoC boot.
+
+Read the exact final Verilog with admitted Liberty definitions using only
+`read_liberty -lib`, `read_verilog` and `write_json`. Derive simulation models
+from the same Liberty using `read_liberty -ignore_miss_func`,
+`write_verilog -noattr` and `write_json`. Record scripts, tool/input hashes,
+exit codes and immutable final-Verilog hashes; no optimization belongs in
+either artifact readback. The extractor proves the canonical ROM's exact
+address, output and positive-edge clock aliases, then retains every cell and
+pin in that final mapped cone. Missing drivers, hidden inputs, unsupported
+models and guessed aliases fail closed. A separate no-optimization readback
+of the emitted cone must preserve every selected cell, pin and original bit.
+
+Simulation reuses the unchanged shared Verilator/cocotb driver, at 25 MHz,
+seed 593 and 1 ns/1 ps. Only the two generated model/netlist files receive
+exact-file lint exclusions. The independent validated boot image supplies
+all 256 expected 128-bit words. The test covers all 65,536 ordered address
+pairs and high-, low- and falling-edge holds; the original ROM has no enable
+or reset port. Separate output-bit and clock-inversion mutants must fail
+behaviorally. Extraction or simulation alone is not the composite proof:
+retain artifact/model provenance, exact emission equivalence, full coverage
+and both negative controls. An expired wall bound stops the owned process
+group and preserves the failure receipt; rerun into a fresh output with a
+larger bound if the run was progressing.
+
 Tests: `python3 -B -m unittest src.nand2linux.tools.tests.test_n2l_asic_core`
 checks closure/drift, source-body adaptation and receipt rejection.
 `build.py test n2l_sdram_split_legacy` and `n2l_sdram_split_fast` reuse the
