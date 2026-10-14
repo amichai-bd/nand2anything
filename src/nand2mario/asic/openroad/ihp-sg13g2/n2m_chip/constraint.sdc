@@ -11,8 +11,12 @@ if { [info exists ::env(N2A_CLOCK_PERIOD)] } {
 }
 set clk_io_pct 0.2
 
+# No set_ideal_network: clocks are ideal until CTS, set_propagated_clock
+# follows it, and write_sdc would drop the command from 4_cts.sdc anyway.
+# Power: OpenSTA seeds activity only at ports, so the default report gives
+# this clock data activity; power.tcl reports with the clock-pad input
+# seeded as the clock.
 create_clock -name $clk_name -period $clk_period [get_pins sg13g2_IOPad_clk/p2c]
-set_ideal_network [get_pins sg13g2_IOPad_clk/p2c]
 set clk_io_name vclk_$clk_name
 create_clock -name $clk_io_name -period $clk_period
 

@@ -5,16 +5,19 @@
 //
 // A store of SRAM_MIN_BYTES or more on one clock (the 8 KiB VRAM and WRAM)
 // is one single-port n2a_sync_ram_wt, the common write-through contract
-// whose IHP backend maps it to SRAM macros, shared by both ports. Port B keeps priority and its
-// exact timing; a port-A write on a port-B read edge is posted for the next
-// free edge and forwarded to later port-B reads of its address, so the
-// outputs equal the portable backend's on every edge provided port A never
-// reads on a port-B read edge or while a write is posted, and never writes
-// while one is posted (asserted). The consumers satisfy this: the PPU reads
-// VRAM only in mode 3, where the CPU is blocked, so only a CPU write
-// accepted just before mode 3 can meet a PPU read, and WRAM has no port-B
-// reader. A posted write is dropped by a reset of either port. The
-// contract's port registers are kept (read-valid registers, the port-A
+// whose IHP backend maps it to SRAM macros, shared by both ports. Port B
+// keeps priority and its exact timing; a port-A write on a port-B read
+// edge is posted for the next free edge and forwarded to later port-B reads
+// of its address, so the outputs equal the portable backend's on every
+// edge, in and out of reset, provided that port A never reads on a port-B
+// read edge or while a write is posted, and never writes while one is
+// posted except under a port-B reset (asserted outside reset). The consumers satisfy this: the PPU reads VRAM
+// only in mode 3, where the CPU is blocked, so only a CPU write accepted
+// just before mode 3 can meet a PPU read, and WRAM has no port-B reader.
+// A reset never drops a posted write: a port-B reset frees the store (its
+// read is discarded), so the write retires on that edge, and under a
+// port-A reset alone it retires on the next edge without a port-B read.
+// The contract's port registers are kept (read-valid registers, the port-A
 // write-first bypass, the data holds). No output uses the store's word on
 // a write edge: a same-edge port-A read and write returns the bypassed
 // write data, so the write-through collision of the store is never seen
@@ -71,32 +74,43 @@ module n2m_dual_port_ram #(
   generate
     if (SHARED_SRAM) begin : g_shared_sram
       // One single-port store. Port B (the PPU) keeps its timing: on an
-      // edge where it reads, it owns the store. A port-A write on such an
-      // edge is posted: held in pend_*_q and written on the next edge
-      // without a port-B read. Port B still sees the portable contract: the
-      // read on the write edge returns the old word (read-first), and a
-      // later read of the posted address returns the posted data
-      // (forwarded) until the store holds it.
-      logic                  pend_q, pend_d, pend_capture, pend_retire, reset_any;
+      // edge where it reads outside its reset, it owns the store (b_owns).
+      // A port-A write on such an edge is posted: held in pend_*_q and
+      // written on the next edge port B does not own. Port B still sees the
+      // portable contract: the read on the write edge returns the old word
+      // (read-first), and a later read of the posted address returns the
+      // posted data (forwarded) until the store holds it.
+      //
+      // Reset never drops a posted write. A port-B read under reset_b_i is
+      // discarded (its valid register resets), so it does not own the
+      // store and a posted write retires on that edge. If port A writes on
+      // that same edge (the VRAM boot clear writes during reset_b_i), its
+      // write is posted behind the retiring one; outside reset the sharing
+      // rule (asserted) excludes a write while one is posted, so this
+      // happens only under reset_b_i, which frees the store every edge.
+      // pend_q needs no reset: every edge port B does not own retires and
+      // replaces it, and under reset_b_i it is known after one edge.
+      logic                  pend_q, pend_d, pend_capture, pend_retire, reset_any, b_owns;
       logic [ADDR_WIDTH-1:0] pend_address_q;
       logic [DATA_WIDTH-1:0] pend_data_q, forward_data_q, store_data, store_write_data;
       logic                  forward_q, forward_d, store_write;
       logic [ADDR_WIDTH-1:0] address;
       assign reset_any = reset_a_i || reset_b_i;
-      assign pend_capture = write_a && read_b_i;
-      assign pend_retire = pend_q && !read_b_i;
-      assign store_write = (write_a && !read_b_i) || pend_retire;
+      assign b_owns = read_b_i && !reset_b_i;
+      assign pend_capture = write_a && (b_owns || pend_q);
+      assign pend_retire = pend_q && !b_owns;
+      assign store_write = (write_a && !b_owns && !pend_q) || pend_retire;
       assign store_write_data = pend_retire ? pend_data_q : write_data_a_i;
       always_comb begin
         address = address_b_i;
         if (pend_retire) address = pend_address_q;
-        else if ((read_a_i || write_a_i) && !read_b_i) address = address_a_i;
+        else if ((read_a_i || write_a_i) && !b_owns) address = address_a_i;
       end
-      assign pend_d = pend_capture || (pend_q && read_b_i);
-      `N2A_DFF_RST(pend_q, pend_d, clk_a_i, reset_any)
+      assign pend_d = pend_capture || (pend_q && b_owns);
+      `N2A_DFF(pend_q, pend_d, clk_a_i)
       `N2A_DFF_EN(pend_address_q, address_a_i, clk_a_i, pend_capture)
       `N2A_DFF_EN(pend_data_q, write_data_a_i, clk_a_i, pend_capture)
-      assign forward_d = read_b_i && pend_q && (address_b_i == pend_address_q);
+      assign forward_d = b_owns && pend_q && (address_b_i == pend_address_q);
       `N2A_DFF(forward_q, forward_d, clk_a_i)
       `N2A_DFF(forward_data_q, pend_data_q, clk_a_i)
 

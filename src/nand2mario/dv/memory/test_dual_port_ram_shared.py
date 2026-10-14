@@ -7,7 +7,9 @@ while a write is posted, and never writes while one is posted; a port-A
 write on a port-B read edge is posted until the first edge without a port-B
 read. Directed: a write posted under a PPU-like read burst, read-first on
 the write edge, forwarding of the posted word to later burst reads of its
-address, retirement, then a seeded random phase."""
+address, retirement, a posted write kept through a port-B reset with
+boot-clear-like writes and through a port-A reset under a port-B burst,
+then a seeded random phase."""
 import os
 import random
 
@@ -55,9 +57,12 @@ class Model:
         self.data_a = self.data_b = 0
         self.pending = False          # the backend's posted-write state (stimulus rule)
 
-    def edge(self, read_a, write_a, address_a, data_a, read_b, address_b):
+    def edge(self, read_a, write_a, address_a, data_a, read_b, address_b, reset_a=0, reset_b=0):
         old_b = self.memory[address_b]
         old_a = self.memory[address_a]
+        write_a = write_a and not reset_a     # RAM-R5: reset suppresses the request
+        read_a = read_a and not reset_a
+        read_b = read_b and not reset_b
         if read_a:
             self.data_a = data_a if write_a else old_a
         if read_b:
@@ -65,11 +70,15 @@ class Model:
         self.valid_a, self.valid_b = int(read_a), int(read_b)
         if write_a:
             self.memory[address_a] = data_a
-        self.pending = (write_a and read_b) or (self.pending and read_b)
+        # Port B owns the store only on a read edge outside its reset.
+        self.pending = (write_a and (read_b or self.pending)) or (self.pending and read_b)
 
 
-async def drive(dut, model, read_a=0, write_a=0, address_a=0, data_a=0, read_b=0, address_b=0):
+async def drive(dut, model, read_a=0, write_a=0, address_a=0, data_a=0, read_b=0, address_b=0,
+                reset_a=0, reset_b=0):
     await FallingEdge(dut.clk_i)
+    dut.reset_a_i.value = reset_a
+    dut.reset_b_i.value = reset_b
     dut.read_a_i.value = read_a
     dut.write_a_i.value = write_a
     dut.address_a_i.value = address_a
@@ -77,7 +86,7 @@ async def drive(dut, model, read_a=0, write_a=0, address_a=0, data_a=0, read_b=0
     dut.read_b_i.value = read_b
     dut.address_b_i.value = address_b
     await RisingEdge(dut.clk_i)
-    model.edge(read_a, write_a, address_a, data_a, read_b, address_b)
+    model.edge(read_a, write_a, address_a, data_a, read_b, address_b, reset_a, reset_b)
     await ReadOnly()
     observed = (int(dut.read_valid_a_o.value), int(dut.read_data_a_o.value),
                 int(dut.read_valid_b_o.value), int(dut.read_data_b_o.value))
@@ -121,6 +130,27 @@ async def shared_sram_contract(dut):
     for _ in range(3):
         await drive(dut, model)
     edges += 12
+
+    # Reset keeps a posted write. Port-B reset with the PPU still reading and
+    # port A sweeping zeros (the VRAM boot clear): the posted byte retires on
+    # the first reset edge and each clear write lands, none dropped.
+    await drive(dut, model, write_a=1, address_a=0x0300, data_a=0x5A, read_b=1, address_b=0x0200)
+    assert model.pending
+    for address in range(4):
+        await drive(dut, model, write_a=1, address_a=address, data_a=0, read_b=1, address_b=0x0200,
+                    reset_b=1)
+    await drive(dut, model)
+    assert [store.read(a) for a in (0x0300, 0, 1, 2, 3)] == [0x5A, 0, 0, 0, 0], 'reset_b kept writes'
+    # Port-A reset alone under a port-B burst: the posted byte is forwarded to
+    # the burst's reads of its address and retires on the first free edge.
+    await drive(dut, model, write_a=1, address_a=0x0301, data_a=0xC3, read_b=1, address_b=0x0301)
+    for _ in range(3):
+        await drive(dut, model, read_b=1, address_b=0x0301, reset_a=1)
+    assert model.data_b == 0xC3
+    await drive(dut, model, reset_a=1)
+    await drive(dut, model)
+    assert store.read(0x0301) == 0xC3, 'reset_a kept the posted write'
+    edges += 13
 
     # Random phase under the sharing rule, with PPU-like bursts on port B.
     burst = 0
