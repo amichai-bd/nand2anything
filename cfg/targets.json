@@ -1081,6 +1081,22 @@
       "default_seed": 21,
       "max_cycles": 24
     },
+    "common_sdp_ram_enabled_ihp": {
+      "kind": "cocotb",
+      "description": "CPU-PIPE-06 enabled SDP contract on the IHP SG13G2 backend (two 2P 1024x16 banks, falling-edge read port) through the DV macro model",
+      "top": "n2a_sdp_ram_enabled_2048x16_fixture",
+      "sources": [
+        "src/common/dv/memory/RM_IHPSG13_2P_1024x16_c2_bm_bist.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp.sv",
+        "src/common/dv/memory/n2a_sdp_ram_enabled_2048x16_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 45,
+      "test_module": "src.common.dv.memory.test_sdp_ram_enabled",
+      "testcase": "enabled_sdp_contract",
+      "default_seed": 21,
+      "max_cycles": 24
+    },
     "common_sdp_ram_enabled_intel_stub": {
       "kind": "cocotb",
       "description": "CPU-PIPE-06 enabled SDP contract",
