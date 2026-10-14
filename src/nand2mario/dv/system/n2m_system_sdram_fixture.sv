@@ -117,7 +117,11 @@ module n2m_system_sdram_fixture #(
     .dram_we_n_o        (dram_we_n),
     .dram_dq_o          (dram_dq_o),
     .dram_dq_oe_o       (dram_dq_oe),
-    .dram_dq_i          (dram_dq_i)
+    .dram_dq_i          (dram_dq_i),
+    // The ASIC chip's off-chip cartridge bus is idle in this configuration.
+    .cart_bus_request_o  (),
+    .cart_bus_ready_i    (1'b0),
+    .cart_bus_response_i ('0)
   );
   /* verilator lint_on PINCONNECTEMPTY */
 

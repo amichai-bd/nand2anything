@@ -113,6 +113,15 @@
           },
           "top": "n2m_system"
         },
+        "chip": {
+          "kind": "simulation",
+          "summary": "ASIC chip top from the n2m_chip target: the IHP pad ring (behavioral pad models) around the chip core, whose reset and button synchronizers feed n2m_system with the off-chip cartridge bus backing and without the display tier.",
+          "sources": {
+            "registry": "src/nand2mario/cfg/targets.json",
+            "target": "n2m_chip"
+          },
+          "top": "n2m_chip"
+        },
         "timer": {
           "kind": "simulation",
           "summary": "Game Boy timer registers DIV/TIMA/TMA/TAC from the n2m_timer target, elaborated alone.",

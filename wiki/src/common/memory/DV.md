@@ -48,6 +48,8 @@ change reruns its stub targets and the source test before a fresh fit.
 | `common_sync_ram_wt` | portable, 256 x 32 |
 | `common_sync_ram_wt_8192x16` | portable, Hack screen CPU copy |
 | `common_sync_ram_wt_ihp` | `n2a_sync_ram_wt_ihp.sv`, 8192 x 16 (two 1P banks), DV macro model |
+| `common_sync_ram_wt_8192x8` | portable, nand2mario VRAM/WRAM byte geometry |
+| `common_sync_ram_wt_ihp_8192x8` | `n2a_sync_ram_wt_ihp.sv`, 8192 x 8 (two bytes per 1P row, byte-lane mask), DV macro model; addresses 0 and 1 share a row, so the lane mask is checked (an all-ones mask fails it) |
 
 ## Simple-dual-port contract
 

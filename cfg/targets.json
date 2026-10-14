@@ -258,6 +258,37 @@
       "default_seed": 22,
       "max_cycles": 24
     },
+    "common_sync_ram_wt_8192x8": {
+      "kind": "cocotb",
+      "description": "Common write-through RAM at the nand2mario VRAM/WRAM byte geometry, portable backend",
+      "top": "n2a_sync_ram_wt_8192x8_fixture",
+      "sources": [
+        "src/common/rtl/n2a_sync_ram_wt.sv",
+        "src/common/dv/memory/n2a_sync_ram_wt_8192x8_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sync_ram_wt",
+      "testcase": "sync_ram_wt_contract",
+      "default_seed": 22,
+      "max_cycles": 24
+    },
+    "common_sync_ram_wt_ihp_8192x8": {
+      "kind": "cocotb",
+      "description": "IHP SG13G2 write-through RAM backend in byte geometry (two bytes per 1P 4096x16 row through the bit mask) through the DV macro model",
+      "top": "n2a_sync_ram_wt_8192x8_fixture",
+      "sources": [
+        "src/common/dv/memory/RM_IHPSG13_1P_4096x16_c3_bm_bist.sv",
+        "src/common/rtl/n2a_sync_ram_wt_ihp.sv",
+        "src/common/dv/memory/n2a_sync_ram_wt_8192x8_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 30,
+      "test_module": "src.common.dv.memory.test_sync_ram_wt",
+      "testcase": "sync_ram_wt_contract",
+      "default_seed": 22,
+      "max_cycles": 24
+    },
     "common_sync_ram_invalid_addr_width": {
       "kind": "native",
       "description": "Common synchronous RAM address-width rejection",

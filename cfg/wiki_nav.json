@@ -181,6 +181,13 @@
               ]
             },
             {
+              "dir": "wiki/src/nand2mario/chip",
+              "items": [
+                "wiki/src/nand2mario/chip/HAS.md",
+                "wiki/src/nand2mario/chip/DV.md"
+              ]
+            },
+            {
               "dir": "wiki/src/nand2mario/conformance",
               "items": [
                 "wiki/src/nand2mario/conformance/DV.md"

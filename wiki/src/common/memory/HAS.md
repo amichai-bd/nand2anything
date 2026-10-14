@@ -259,7 +259,7 @@ read-before-write.
 
 | Backend | Macro and banking | Ties | Collision realization |
 | --- | --- | --- | --- |
-| `n2a_sync_ram_wt_ihp.sv` | `RM_IHPSG13_1P_4096x16_c3_bm_bist`; `DATA_WIDTH` 16, power-of-two `DEPTH` >= 4096, high address bits select a bank, a registered bank index selects its output | `A_MEN` = bank select, `A_REN=1`, `A_WEN` = write, `A_BM` all ones, `A_DLY=1`, BIST 0 | Native Write-Through |
+| `n2a_sync_ram_wt_ihp.sv` | `RM_IHPSG13_1P_4096x16_c3_bm_bist`; `DATA_WIDTH` 16 with power-of-two `DEPTH` >= 4096, or `DATA_WIDTH` 8 with power-of-two `DEPTH` >= 8192 (two bytes per row: address bit 0 is the byte lane, a registered lane selects it); high address bits select a bank, a registered bank index selects its output | `A_MEN` = bank select, `A_REN=1`, `A_WEN` = write, `A_BM` all ones (16-bit) or the addressed byte lane (8-bit, byte written on both lanes), `A_DLY=1`, BIST 0 | Native Write-Through; the written lane returns the new byte |
 | `n2a_sdp_ram_ihp.sv` | `RM_IHPSG13_2P_1024x16_c2_bm_bist`; `DATA_WIDTH` 16, power-of-two `DEPTH` >= 1024 | Port A: `A_CLK = clk_i`, write only (`A_REN=0`); port B: `B_CLK = !clk_i`, read only; masks all ones (B zero), `*_DLY=1`, BIST 0 | Port B reads on the falling edge, between the previous write and the next; the output register captures it on the rising edge |
 
 The 2P datasheet promises "no conflict handling" between ports; the SDP
@@ -337,6 +337,7 @@ arrays; only a fresh fit proves the explicit backends.
 | nand2tetris ROM, RAM, screen | 32768 x 16, 16384 x 16, 8192 x 16 | | | `n2a_rom`, `n2a_sync_ram`, `n2a_tdp_ram` | [Hack computer](../../nand2tetris/system/HAS.md). |
 | nand2tetris ASIC chip RAM, screen CPU copy | 16384 x 16, 8192 x 16 | data address (= write) | CPU or bridge | `n2a_sync_ram_wt` (IHP 4 and 2 banks) | No consumer reads a write edge's word (asserted); [chip](../../nand2tetris/chip/HAS.md). |
 | nand2tetris ASIC chip screen scan replica | 8192 x 16 | VGA scan address | every screen write | `n2a_sdp_ram` (IHP 8 banks) | Same writes as the CPU copy; read-first. |
+| nand2mario VRAM, WRAM, ASIC lists only (`n2m_dual_port_ram_asic` `g_shared_sram.u_store`) | 8192 x 8 | shared by the two ports | port A, or a posted port-A write | `n2a_sync_ram_wt` (IHP: one bank, two bytes per row) | Never consumes a write edge's word (asserted); [memory ASIC backend](../../nand2mario/memory/HAS.md#asic-backend). |
 
 Coinciding read and write addresses use `n2a_sync_ram` (keeping `Single
 Port`); Doom queues and FIFOs are register arrays. Fitter gates match RAM-report

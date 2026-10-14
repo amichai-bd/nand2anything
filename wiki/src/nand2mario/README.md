@@ -25,6 +25,7 @@ Each block has a design page (`HAS.md`) and a verification page (`DV.md`):
 | [Serial](serial/HAS.md) ([DV](serial/DV.md)) | SB/SC, internal-clock transfer | `rtl/serial/` |
 | [Audio](audio/HAS.md) ([DV](audio/DV.md)) | Silent DMG APU registers | `rtl/audio/` |
 | [System](system/HAS.md) ([DV](system/DV.md)) | `n2m_system` composition, reset domains, I/O fan-out | `rtl/system/` |
+| [ASIC chip](chip/HAS.md) ([DV](chip/DV.md)) | IHP pad-ring chip top, external cartridge bus, three-target estimates | `rtl/system/`, `asic/` |
 | [Board](fpga/HAS.md) ([DV](fpga/DV.md)) | DE10-Lite and DE2-115 tops, Quartus gate ([board tools](../../tools/n2m-board/SPEC.md)) | `fpga/` |
 | [Menu/library](sw/HAS.md) | Original menu, catalogue, native library engine | `rtl/cartridge/`, `sw/` |
 | [Conformance](conformance/DV.md) | Mooneye suite and licensed games | — |

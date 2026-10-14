@@ -109,7 +109,7 @@
      "why": "Python: suites that import it (directly or transitively), else its area"},
     {"globs": ["**/*.md", ".agents/**", ".claude/**"], "select": [],
      "why": "documentation and agent configuration"},
-    {"globs": ["cfg/asic.json", "cfg/asic_soc_baseline.json", "tools/asic/**", "src/*/asic/**"], "select": ["check:registry", "imports", "suite:python:tools/asic/tests/test_asic.py", "suite:python:src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py", "suite:python:src/nand2tetris/tools/tests/test_hack_chip_asic.py"], "why": "ASIC flow tool, its pinned facts and the ORFS design inputs it reads"},
+    {"globs": ["cfg/asic.json", "cfg/asic_soc_baseline.json", "tools/asic/**", "src/*/asic/**"], "select": ["check:registry", "imports", "suite:python:tools/asic/tests/test_asic.py", "suite:python:src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py", "suite:python:src/nand2tetris/tools/tests/test_hack_chip_asic.py", "suite:python:src/nand2mario/tools/tests/test_n2m_asic.py"], "why": "ASIC flow tool, its pinned facts and the ORFS design inputs it reads"},
     {"globs": ["src/common/**"], "select": ["all"],
      "why": "shared RTL, DV and adapters are consumed by every project"},
     {"globs": ["src/nand2tetris/**/*.sv", "src/nand2tetris/**/*.svh", "src/nand2tetris/**/*.vh", "src/nand2tetris/**/*.v"],

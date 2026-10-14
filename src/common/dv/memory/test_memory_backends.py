@@ -776,10 +776,17 @@ class IhpBackendTests(unittest.TestCase):
                 self.assertNotIn("altsyncram", text)
                 code = _code_text(text)
                 self.assertIn(f"{cell} u_sram (", code)
-                # Datasheet ties: DLY high, BIST off, full-word masks.
-                for pin, value in (("A_DLY", "1'b1"), ("A_BIST_EN", "1'b0"),
-                                   ("A_BM", "{MACRO_DATA_WIDTH{1'b1}}")):
+                # Datasheet ties: DLY high, BIST off; full-word masks, except
+                # the write-through backend's byte geometry, whose mask
+                # selects the addressed byte lane of a full-word row.
+                for pin, value in (("A_DLY", "1'b1"), ("A_BIST_EN", "1'b0")):
                     self.assertRegex(code, rf"\.{pin}\s*\({re.escape(value)}\)")
+                if backend == SYNC_WT_IHP:
+                    self.assertRegex(code, r"\.A_BM\s*\(macro_mask\)")
+                    self.assertIn("assign macro_mask = {MACRO_DATA_WIDTH{1'b1}};", code)
+                    self.assertIn("assign macro_mask = lane ? {{WORD_WIDTH{1'b1}}, {WORD_WIDTH{1'b0}}}", code)
+                else:
+                    self.assertRegex(code, r"\.A_BM\s*\(\{MACRO_DATA_WIDTH\{1'b1\}\}\)")
 
     def test_sdp_ihp_separates_ports_by_clock_edge(self):
         code = _code_text((ROOT / SDP_IHP).read_text())

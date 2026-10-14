@@ -171,8 +171,10 @@ together.
 | Pins read only from `cfg/asic.json`, version parsing, doctor PASS/FAIL and hints (SRAM views missing or changed), install plan, SRAM fetch failing closed on a digest mismatch, render specs and the deterministic palette PNG, argv, units, synth/DRC report parsing, summary, sweep choice, CLI errors | [`test_asic.py`](../../../tools/asic/tests/test_asic.py) |
 | hack_cpu configs on every platform: shared include, allowed keys, 25 MHz SDC per unit, override hook | [`test_hack_cpu_sky130_floorplan.py`](../../../src/nand2tetris/tools/tests/test_hack_cpu_sky130_floorplan.py) |
 | hack_computer_core on every platform; hack_chip IHP-only: IHP backends, every pad once (12 per side), every SRAM bank placed once inside the core, clock pad at 40 ns, pinned views | [`test_hack_chip_asic.py`](../../../src/nand2tetris/tools/tests/test_hack_chip_asic.py) |
+| n2m chip configs: core sources follow the `n2m_chip` target, allowed keys, 25 MHz SDC per unit, every pad placed once, one RAM backend per source list | [`test_n2m_asic.py`](../../../src/nand2mario/tools/tests/test_n2m_asic.py) |
 | `asic/` layout, including the shared include | [`test_layout.py`](../../../tools/build/tests/test_layout.py) |
 
 These run in `ci-gate` through the [`cfg/ci.json`](../../../cfg/ci.json) ASIC
 rule. Flow runs are local evidence recorded in the PR. Results live in the
-owning HAS, e.g. the [n2t core](../../src/nand2tetris/core/HAS.md#asic-estimates).
+owning HAS, e.g. the [n2t core](../../src/nand2tetris/core/HAS.md#asic-estimates)
+and the [n2m chip](../../src/nand2mario/chip/HAS.md#estimates).

@@ -198,7 +198,11 @@ module n2m_de10_lite #(
     .dram_we_n_o        (DRAM_WE_N),
     .dram_dq_o          (dram_dq_out),
     .dram_dq_oe_o       (dram_dq_oe),
-    .dram_dq_i          (dram_dq_in)
+    .dram_dq_i          (dram_dq_in),
+    // The ASIC chip's off-chip cartridge bus is idle in this configuration.
+    .cart_bus_request_o  (),
+    .cart_bus_ready_i    (1'b0),
+    .cart_bus_response_i ('0)
   );
   /* verilator lint_on PINCONNECTEMPTY */
 
