@@ -126,8 +126,16 @@ the old receipt is never silently updated. This guards ordinary input drift,
 not hostile modification of the verifier and its receipt together.
 
 Readiness-only runs using an incomplete SDC are never comparable physical
-results. Required port/clock/path coverage is evaluated again on the actual
-physical database, and placement/CTS/route evidence remains stage-specific.
+results. The [common placed-stage producer](../../../tools/asic/soc_baseline/README.md#physical-report-producer)
+provides independent reference admission, exact mapped readback/rebinding,
+actual ODB coverage and stage observations. Schema 2 requires unchanged signal
+graphs; schemas 3 and 4 recompute the separately bounded transform proof and
+check candidate-used pinned-LEF geometry. Schema 3 retains ideal clocks/no RC;
+schema 4 separately observes propagated clocks and complete native placement PI.
+Neither replaces this baseline's logical qualification. See the [physical-stage contract](CONTRACT.md#common-placed-stage-evaluation)
+for supported transformations and unqualified later stages. Historical corrected
+Doom placed evidence has valid negative timing. Exact current-source
+prepared/producer/evaluator composition remains required for each new candidate.
 
 
 ## Recorded qualification evidence

@@ -14,6 +14,11 @@ import math
 from pathlib import Path
 import re
 
+try:
+    from . import physical, physical_preservation
+except ImportError:  # Direct CLI invocation.
+    import physical, physical_preservation
+
 SECTIONS = (
     'units.rpt', 'clocks.rpt', 'clock_latency.rpt', 'clock_skew_setup.rpt',
     'clock_skew_hold.rpt', 'coverage.rpt', 'setup.rpt', 'hold.rpt',
@@ -137,9 +142,16 @@ def unit_scale(sections: dict, name: str, factors: dict) -> tuple[float, str]:
     return scale, raw + unit
 
 
-def audit_sdc(sdc: str, project: str) -> tuple[dict, list]:
+def audit_sdc(sdc: str, project: str, stage: str = STAGE) -> tuple[dict, list]:
     """Accept only write_sdc's declarative command subset, never evaluate Tcl."""
     errors, commands = [], Counter()
+    if stage == physical.RC_STAGE:
+        from tools.asic.soc_baseline import placement_rc
+        try:
+            sdc = placement_rc.without_propagation(sdc, PROFILES[project]['clocks'])
+            commands['set_propagated_clock'] = len(PROFILES[project]['clocks'])
+        except ValueError as exc:
+            errors.append(str(exc))
     allowed = {'current_design', 'create_clock', 'create_generated_clock',
                'set_clock_transition', 'set_clock_uncertainty', 'set_clock_latency',
                'set_input_delay', 'set_output_delay', 'set_input_transition',
@@ -330,7 +342,7 @@ def timing_reports(sections: dict, time_scale: float, cap_scale: float) -> dict:
 
 
 def evaluate(report: str, expanded_sdc: str, *, project: str, stage: str,
-             expected_completion: str, exit_status: int) -> dict:
+             expected_completion: str, exit_status: int, physical_receipt: Path | None = None) -> dict:
     sections, protocol_errors, outside = protocol(report, expected_completion)
     execution_errors = list(protocol_errors)
     if exit_status != 0:
@@ -339,8 +351,22 @@ def evaluate(report: str, expanded_sdc: str, *, project: str, stage: str,
         execution_errors.append('Invalid explicit completion marker')
     expected_scope = f'N2A_TIMING_SCOPE {stage}'
     scopes = [line for _, line in outside if line.startswith('N2A_TIMING_SCOPE')]
-    if stage != STAGE or scopes != [expected_scope]:
-        execution_errors.append('Missing/duplicate/unsupported timing scope; only ideal prelayout is supported')
+    admission = None
+    if stage not in (STAGE, *physical.STAGES) or scopes != [expected_scope]:
+        execution_errors.append('Missing/duplicate/unsupported timing scope')
+    if stage == STAGE and physical_receipt is not None:
+        execution_errors.append('Physical receipt cannot qualify the synthesis-only scope')
+    if stage in physical.STAGES:
+        try:
+            if physical_receipt is None:
+                raise ValueError('Physical scope requires an independently admitted producer receipt')
+            schema = json.loads(physical_receipt.read_text()).get('schema')
+            verifier = physical_preservation if schema in (physical_preservation.SCHEMA, physical_preservation.RC_SCHEMA) else physical
+            admission = verifier.verify_receipt(physical_receipt, project=project, stage=stage,
+                                                report=report, expanded_sdc=expanded_sdc)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            admission = {'status': 'blocked', 'errors': [str(exc)]}
+            execution_errors.append(f'Physical stage admission blocked: {exc}')
     coverage_errors = []
     expected_coverage = coverage_text(project).strip()
     if section_text(sections, 'coverage.rpt').strip() != expected_coverage:
@@ -405,7 +431,7 @@ def evaluate(report: str, expanded_sdc: str, *, project: str, stage: str,
     for name in ('clock_latency.rpt', 'clock_skew_setup.rpt', 'clock_skew_hold.rpt'):
         if not section_text(sections, name).strip():
             coverage_errors.append(f'Empty required {name}')
-    sdc, sdc_errors = audit_sdc(expanded_sdc, project)
+    sdc, sdc_errors = audit_sdc(expanded_sdc, project, stage)
     coverage_errors.extend(sdc_errors)
     for name, prefix in [('wns_setup', 'wns max'), ('wns_hold', 'wns min'),
                          ('tns_setup', 'tns max'), ('tns_hold', 'tns min')]:
@@ -450,7 +476,13 @@ def evaluate(report: str, expanded_sdc: str, *, project: str, stage: str,
     timing_status = 'blocked' if not coverage_ok or timing_errors else 'fail' if negative else 'pass'
     return {
         'schema': 'n2a-soc-timing-evaluation/1', 'project': project, 'stage': stage,
-        'scope': 'Mapped ideal prelayout report only; no extracted RC, CTS, physical closure, or tapeout qualification.',
+        'scope': ('Placed bounded-preserved graph; propagated clocks and native placement-estimated RC. No CTS-topology, routed/extracted closure or signoff qualification.'
+                  if stage == physical.RC_STAGE else 'Mapped ideal prelayout report only; no extracted RC, CTS, physical closure, or tapeout qualification.'
+                  if stage == STAGE else
+                  ('Placed bounded-preserved signal graph; ideal clocks and absent RC only. No CTS, route, extracted closure or signoff.'
+                   if admission and admission.get('graph_admission') == 'bounded_preservation' else
+                   'Placed unchanged signal graph; ideal clocks and absent RC only. No CTS, route, extracted closure or signoff.')),
+        **({'physical_admission': admission} if admission is not None else {}),
         'execution': {'status': 'pass' if valid_execution else 'fail', 'exit_status': exit_status,
                       'expected_completion': expected_completion, 'errors': execution_errors,
                       'unexpected_diagnostics': diagnostic_rows, 'sections': list(sections)},
@@ -475,7 +507,9 @@ def main(argv=None) -> int:
     parser.add_argument('--report', required=True, type=Path)
     parser.add_argument('--expanded-sdc', required=True, type=Path)
     parser.add_argument('--project', choices=PROFILES, required=True)
-    parser.add_argument('--stage', choices=[STAGE], required=True)
+    parser.add_argument('--stage', choices=[STAGE, *physical.STAGES], required=True)
+    parser.add_argument('--physical-receipt', type=Path,
+                        help='Required finite producer admission for the placed stage only.')
     parser.add_argument('--expected-completion', required=True)
     status = parser.add_mutually_exclusive_group(required=True)
     status.add_argument('--exit-status', type=int)
@@ -490,6 +524,8 @@ def main(argv=None) -> int:
         files = [args.report, args.expanded_sdc, Path(__file__),
                  REFERENCE/'coverage.tcl', REFERENCE/'common.tcl',
                  REFERENCE/f'{args.project}.sdc', *args.input]
+        if args.physical_receipt:
+            files.append(args.physical_receipt)
         if args.exit_status_file:
             files.append(args.exit_status_file)
             raw = args.exit_status_file.read_text().strip()
@@ -508,7 +544,8 @@ def main(argv=None) -> int:
             raise ValueError('Packaged coverage protocol does not request exactly all required check types')
         result = evaluate(report_bytes.decode('utf-8'), sdc_bytes.decode('utf-8'),
                           project=args.project, stage=args.stage,
-                          expected_completion=args.expected_completion, exit_status=args.exit_status)
+                          expected_completion=args.expected_completion, exit_status=args.exit_status,
+                          physical_receipt=args.physical_receipt)
         result['inputs'] = inputs
         result['invocation'] = {'project': args.project, 'stage': args.stage,
                                 'expected_completion': args.expected_completion,
