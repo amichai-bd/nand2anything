@@ -237,9 +237,9 @@
   ],
   "unreached_in_every_profile": [
    {
-    "end_line": 194,
-    "line": 30,
-    "loc": 165,
+    "end_line": 208,
+    "line": 33,
+    "loc": 176,
     "name": "n2m_dual_port_ram",
     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
    }
@@ -333,7 +333,7 @@
    },
    {
     "path": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv",
-    "sha256": "30bb372e3d276d8bcbb7da3cb5e50b623762ad8968fee3c558ad64698e0362bd"
+    "sha256": "ca56ff560db2f3b75e6d0dcb4518bf4bec5ac26e32a0fc0245ab5af381051c23"
    },
    {
     "path": "src/nand2mario/rtl/memory/n2m_memory.sv",
@@ -550,8 +550,8 @@
     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
    },
    {
-    "end_line": 194,
-    "line": 30,
+    "end_line": 208,
+    "line": 33,
     "name": "n2m_dual_port_ram",
     "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
    },
@@ -689,7 +689,7 @@
    }
   ]
  },
- "inventory_sha256": "635308e9bfe1e2c7bcd93b07716082795e52c242d6e3bfd5377ef0b75083b64c",
+ "inventory_sha256": "0466dc18262ee8c8ba30a55e452baa6964c1b77496c6238d217ebeaf78e6e0b4",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -1248,9 +1248,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -1662,9 +1662,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -2062,9 +2062,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -2955,9 +2955,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -3634,9 +3634,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -4139,9 +4139,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -7451,9 +7451,9 @@
      "source": "src/nand2mario/rtl/cartridge/n2m_library.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -12714,9 +12714,9 @@
      "source": "src/nand2mario/rtl/cartridge/n2m_library.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -13076,9 +13076,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -13487,9 +13487,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -13904,9 +13904,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -14328,9 +14328,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -14740,9 +14740,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -15175,9 +15175,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -16179,9 +16179,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -16683,9 +16683,9 @@
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -17368,9 +17368,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -18031,9 +18031,9 @@
      "source": "src/nand2mario/rtl/joypad/n2m_joypad.sv"
     },
     {
-     "end_line": 194,
-     "line": 30,
-     "loc": 165,
+     "end_line": 208,
+     "line": 33,
+     "loc": 176,
      "name": "n2m_dual_port_ram",
      "source": "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv"
     },
@@ -18241,7 +18241,7 @@
   "wiki_dir": "wiki/src/nand2mario/rtl-diagram"
  },
  "render_identity_sha256": "93a8dedd6d84ad8d3304498a6f6a8da9f33e292deedfbab0bd837d49d1a200d3",
- "repository_head": "cffee992659edbacd20810ac1605ae57ffd4879f",
+ "repository_head": "ae66e4a8a661e23cc34eebd445bb61e0bd44a4f9",
  "rtl_roots": [
   "src/nand2mario/rtl"
  ],
