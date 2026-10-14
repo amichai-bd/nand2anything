@@ -46,6 +46,9 @@ module n2l_boot_dma_soc_fixture #(
     output int           model_writes,
     output int           model_refreshes
 );
+    logic [31:0] unused_split_dq_output;
+    logic unused_split_dq_enable;
+
     timeunit 1ns;
     timeprecision 1ps;
     localparam int CLK_SCALE = FAST_MEMORY ? 2 : 1;
@@ -202,7 +205,7 @@ module n2l_boot_dma_soc_fixture #(
         .DRAM_CKE           (dram_cke),
         .DRAM_CLK           (dram_clk),
         .DRAM_CS_N          (dram_cs_n),
-        .DRAM_DQ            (dram_dq),
+        .DRAM_DQ            (dram_dq), .DRAM_DQ_i('0), .DRAM_DQ_o(unused_split_dq_output), .DRAM_DQ_oe(unused_split_dq_enable),
         .DRAM_DQM          (dram_dqm),
         .DRAM_RAS_N         (dram_ras_n),
         .DRAM_WE_N          (dram_we_n),

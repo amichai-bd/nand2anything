@@ -84,7 +84,10 @@ module n2d_halt_sdram #(
     logic reject;
     assign reject = reject_write_i && line_write_o;
     // Public system observation ports and explicit memory interfaces only.
-    n2d_system #(.DCACHE_WAYS(DCACHE_WAYS)) u_system (.*,
+    n2d_system #(.DCACHE_WAYS(DCACHE_WAYS)) u_system (
+        .scan_tck_i(1'b0), .scan_tdi_i(1'b0), .scan_capture_i(1'b0),
+        .scan_shift_i(1'b0), .scan_update_i(1'b0), .scan_update_ir_i(1'b0),
+        .scan_ir_i(2'b00), .scan_tdo_o(),.*,
         .reset_i(reset_i || !init_done_o));
     n2d_memory_arbiter u_arbiter (
         .clk_i, .reset_i,

@@ -56,6 +56,8 @@ module n2l_soc #(
     // the board top passes the staged vendor image name through it
     parameter      BOOT_ROM_HEX_NAME = "n2l_boot_rom.hex",
     parameter bit SDRAM_FAST = 1'b0,
+    // Backward-compatible padless SDRAM data boundary.
+    parameter bit SDRAM_DQ_SPLIT = 1'b0,
     // SDRAM refresh scheduling in controller clocks (the package's 25 MHz profile by
     // default; the board scales them to its clock)
     parameter int  SDRAM_REFRESH_INTERVAL_CYCLES = SDRAM_FAST ? n2l_sdram_pkg::SDRAM_FAST_REFRESH_INTERVAL : n2l_sdram_pkg::SDRAM_REFRESH_INTERVAL,
@@ -159,6 +161,9 @@ module n2l_soc #(
     output logic                     DRAM_CLK,
     output logic                     DRAM_CS_N,
     inout  tri   [31:0]              DRAM_DQ,
+    input  logic [31:0]              DRAM_DQ_i,
+    output logic [31:0]              DRAM_DQ_o,
+    output logic                     DRAM_DQ_oe,
     output logic [3:0]                 DRAM_DQM,
     output logic                     DRAM_RAS_N,
 
@@ -992,8 +997,22 @@ module n2l_soc #(
     end
     endgenerate
 
+    // Resolve FPGA pins at this boundary. The child always sees the same
+    // sampled input and output/OE, without an internal bidirectional net.
+    logic [31:0] sdram_dq_input;
+    generate
+        if (SDRAM_DQ_SPLIT) begin : g_split_dq
+            assign sdram_dq_input = DRAM_DQ_i;
+        end else begin : g_resolved_dq
+            assign sdram_dq_input = DRAM_DQ;
+            assign DRAM_DQ = DRAM_DQ_oe ? DRAM_DQ_o : 32'bz;
+            `N2A_UNUSED_BITS(unused_split_input, DRAM_DQ_i)
+        end
+    endgenerate
+
     n2l_sdram_ctrl #(
         .FAST_IO               (SDRAM_FAST),
+        .DQ_SPLIT              (1'b1),
         .REFRESH_INTERVAL      (SDRAM_REFRESH_INTERVAL_CYCLES),
         .REFRESH_DEADLINE      (SDRAM_REFRESH_DEADLINE_CYCLES),
         .READ_CAPTURE          (SDRAM_READ_CAPTURE_CYCLES)
@@ -1023,7 +1042,10 @@ module n2l_soc #(
         .DRAM_CKE              (DRAM_CKE),
         .DRAM_CLK              (controller_clk_unused),
         .DRAM_CS_N             (DRAM_CS_N),
-        .DRAM_DQ               (DRAM_DQ),
+        .DRAM_DQ               (),
+        .DRAM_DQ_i             (sdram_dq_input),
+        .DRAM_DQ_o             (DRAM_DQ_o),
+        .DRAM_DQ_oe            (DRAM_DQ_oe),
         .DRAM_DQM             (DRAM_DQM),
         .DRAM_RAS_N            (DRAM_RAS_N),
         .DRAM_WE_N             (DRAM_WE_N)

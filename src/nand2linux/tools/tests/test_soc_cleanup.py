@@ -38,7 +38,8 @@ CANONICAL = {'n2l_boot_dma_soc', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_rom', 'n
              # issue-221 performance-analysis compositions wrap the halt closure
              'n2l_perf_linux', 'n2l_perf_linux_4k', 'n2l_perf_linux_off', 'n2l_perf_directed',
              'n2l_warm_reset_soc_fast', 'n2l_warm_reset_soc_stalls_fast',
-             'n2l_linux_extensions_fast', 'n2l_linux_shell_fast', 'n2l_boot_dma_fast_soc'}
+             'n2l_linux_extensions_fast', 'n2l_linux_shell_fast', 'n2l_boot_dma_fast_soc',
+             'n2l_asic_core_smoke'}
 
 
 def tokens(source):
@@ -69,6 +70,7 @@ class SocCleanupTests(unittest.TestCase):
         callers = [path for path in sources if path != SOC and
                    re.search(r'\bn2l_soc\s*#\s*\(', (ROOT / path).read_text())]
         self.assertEqual(set(callers), {
+            'src/nand2linux/rtl/other/n2l_asic_core.sv',
             'src/nand2linux/rtl/other/n2l_de2_115.sv',
             'src/nand2linux/dv/fpga/n2l_loader_fixture.sv',
             'src/nand2linux/dv/platform/n2l_halt_fixture.sv',

@@ -99,6 +99,42 @@ into the back bank with uncached stores that never miss in or evict from the
 D-cache. The [maintained Halt bound](../memory/HAS.md#maintained-halt-bound)
 gives 65,536 clocks; short debug watchdogs stay 4,096.
 
+### Padless ASIC core
+
+`n2d_asic_soc` reconnects the full DE2-115 logical profile with
+`n2d_memory_controller`: RV32IM, both caches and predictor, full-width
+framebuffer and palette, serial debug/bulk/stream transports, PS/2, the JTAG
+keyboard endpoint, arbitration and the physical x16 SDRAM controller.
+[`asic_soc.json`](../../../../src/nand2doom/cfg/asic_soc.json) owns the
+source closure and fixed feature parameters;
+[`n2d_asic_core.py`](../../../../src/nand2doom/tools/n2d_asic_core.py)
+emits absolute source paths or a hashed manifest (`sources|manifest`,
+`--backend portable|ihp`). Every generated manifest stays below `workdir/`.
+The external 64 MiB SDRAM remains off die; the core exposes DQ input,
+output and output-enable separately rather than synthesizing a resolved bus.
+
+The clock source/PLL and pads are outside this digital-core boundary.
+`clk_i` is 25 MHz. `reset_ni` and `clock_ready_i` retain asynchronous
+assertion/synchronous release through `n2a_reset_sync`; the system remains
+reset until SDRAM initialization completes. The forwarded SDRAM and VGA
+DAC clocks invert the core clock, preserving the board phase contract.
+RGB remains four bits per channel before an external DAC/pad adapter.
+
+`n2d_system.EXTERNAL_JTAG=1` exposes the existing neutral scan interface;
+no idle TAP replaces the live keyboard function. Its default remains zero,
+selecting the existing portable or Intel TAP for every previous consumer.
+The Intel TAP now lives under `g_virtual_jtag`; existing physical warning
+inventories include this scope. No new physical FPGA fit is implied.
+
+All memories preserve depth, ports and cycle/collision semantics. An IHP
+backend is eligible only after its common contract and full-core tests pass;
+portable elaboration alone does not qualify a macro implementation.
+The common comparison qualification is tracked in
+[#593](https://github.com/amichai-bd/nand2anything/issues/593), separately
+from the independent physical layout in
+[#589](https://github.com/amichai-bd/nand2anything/issues/589). A padless
+floorplan is neither an IO/package implementation nor foundry signoff.
+
 ### Simulation wrappers
 
 | Wrapper | Memory | Loading |

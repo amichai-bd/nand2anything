@@ -7,7 +7,8 @@ place-and-route runtime under the same evaluation conditions.
 This is a documentation scaffold, not a runnable competition. No entry has
 been launched or qualified by these placeholders. Start with the
 [contract](CONTRACT.md), [inventory manifest](source-manifest.json), and
-[handoff prompts](PROMPTS.md).
+[handoff prompts](PROMPTS.md). The separately owned
+[full-SoC baseline candidate](BASELINE.md) records current n2d/n2l qualification.
 
 | Project | Status and agent directories |
 | --- | --- |

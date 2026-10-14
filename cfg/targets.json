@@ -1035,6 +1035,436 @@
       "testcase": "enabled_sdp_contract",
       "default_seed": 21,
       "max_cycles": 24
+    },
+    "common_ihp_edge_2x1": {
+      "kind": "cocotb",
+      "description": "IHP rising-edge read-first and hold contracts, 2x1, collision-rejecting model",
+      "top": "n2a_ihp_edge_contract",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/dv/memory/n2a_ihp_edge_contract.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 1,
+        "DEPTH": 2
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_ram",
+      "testcase": "edge_ram_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_512x13": {
+      "kind": "cocotb",
+      "description": "IHP rising-edge read-first and hold contracts, 512x13, collision-rejecting model",
+      "top": "n2a_ihp_edge_contract",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/dv/memory/n2a_ihp_edge_contract.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 13,
+        "DEPTH": 512
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_ram",
+      "testcase": "edge_ram_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_256x92": {
+      "kind": "cocotb",
+      "description": "IHP rising-edge read-first and hold contracts, 256x92, collision-rejecting model",
+      "top": "n2a_ihp_edge_contract",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/dv/memory/n2a_ihp_edge_contract.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 92,
+        "DEPTH": 256
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_ram",
+      "testcase": "edge_ram_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_512x141": {
+      "kind": "cocotb",
+      "description": "IHP rising-edge read-first and hold contracts, 512x141, collision-rejecting model",
+      "top": "n2a_ihp_edge_contract",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/dv/memory/n2a_ihp_edge_contract.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 141,
+        "DEPTH": 512
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_ram",
+      "testcase": "edge_ram_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_512x159": {
+      "kind": "cocotb",
+      "description": "IHP rising-edge read-first and hold contracts, 512x159, collision-rejecting model",
+      "top": "n2a_ihp_edge_contract",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/dv/memory/n2a_ihp_edge_contract.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 159,
+        "DEPTH": 512
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_ram",
+      "testcase": "edge_ram_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_1024x128": {
+      "kind": "cocotb",
+      "description": "IHP rising-edge read-first and hold contracts, 1024x128, collision-rejecting model",
+      "top": "n2a_ihp_edge_contract",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/dv/memory/n2a_ihp_edge_contract.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 128,
+        "DEPTH": 1024
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_ram",
+      "testcase": "edge_ram_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_4096x128": {
+      "kind": "cocotb",
+      "description": "IHP rising-edge read-first and hold contracts, 4096x128, collision-rejecting model",
+      "top": "n2a_ihp_edge_contract",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/dv/memory/n2a_ihp_edge_contract.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 128,
+        "DEPTH": 4096
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_ram",
+      "testcase": "edge_ram_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_16384x8": {
+      "kind": "cocotb",
+      "description": "IHP rising-edge read-first and hold contracts, 16384x8, collision-rejecting model",
+      "top": "n2a_ihp_edge_contract",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/dv/memory/n2a_ihp_edge_contract.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 8,
+        "DEPTH": 16384
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_ram",
+      "testcase": "edge_ram_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_2048x141": {
+      "kind": "cocotb",
+      "description": "IHP rising-edge read-first and hold contracts, 2048x141, collision-rejecting model",
+      "top": "n2a_ihp_edge_contract",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_sync_ram_held.sv",
+        "src/common/dv/memory/n2a_ihp_edge_contract.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 141,
+        "DEPTH": 2048
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_ram",
+      "testcase": "edge_ram_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_tdp_2x1": {
+      "kind": "cocotb",
+      "description": "IHP LVT-composed TDP read-first contract, 2x1",
+      "top": "n2a_tdp_ram",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_tdp_ram_ihp_edge.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 1,
+        "DEPTH": 2
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_tdp",
+      "testcase": "edge_tdp_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_tdp_512x12": {
+      "kind": "cocotb",
+      "description": "IHP LVT-composed TDP read-first contract, 512x12",
+      "top": "n2a_tdp_ram",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_tdp_ram_ihp_edge.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 12,
+        "DEPTH": 512
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_tdp",
+      "testcase": "edge_tdp_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_tdp_16384x8": {
+      "kind": "cocotb",
+      "description": "IHP LVT-composed TDP read-first contract, 16384x8",
+      "top": "n2a_tdp_ram",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_tdp_ram_ihp_edge.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 8,
+        "DEPTH": 16384
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_tdp",
+      "testcase": "edge_tdp_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_tdp_2048x141": {
+      "kind": "cocotb",
+      "description": "IHP LVT-composed TDP read-first contract, 2048x141",
+      "top": "n2a_tdp_ram",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_edge_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_ihp_edge.sv",
+        "src/common/rtl/n2a_tdp_ram_ihp_edge.sv"
+      ],
+      "parameters": {
+        "DATA_WIDTH": 141,
+        "DEPTH": 2048
+      },
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_ihp_edge_tdp",
+      "testcase": "edge_tdp_contract",
+      "default_seed": 593,
+      "max_cycles": 1200
+    },
+    "common_ihp_edge_dc_1024x8_aligned": {
+      "kind": "cocotb",
+      "description": "IHP direct dual-clock model 1024x8, aligned; overlaps unspecified",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_dc_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_ihp_edge.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_aligned",
+      "default_seed": 22,
+      "max_cycles": 64,
+      "parameters": {
+        "DATA_WIDTH": 8,
+        "DEPTH": 1024
+      }
+    },
+    "common_ihp_edge_dc_1024x8_half": {
+      "kind": "cocotb",
+      "description": "IHP direct dual-clock model 1024x8, half; overlaps unspecified",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_dc_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_ihp_edge.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_half",
+      "default_seed": 22,
+      "max_cycles": 64,
+      "parameters": {
+        "DATA_WIDTH": 8,
+        "DEPTH": 1024
+      }
+    },
+    "common_ihp_edge_dc_1024x8_fast": {
+      "kind": "cocotb",
+      "description": "IHP direct dual-clock model 1024x8, fast; overlaps unspecified",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_dc_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_ihp_edge.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_fast",
+      "default_seed": 22,
+      "max_cycles": 64,
+      "parameters": {
+        "DATA_WIDTH": 8,
+        "DEPTH": 1024
+      }
+    },
+    "common_ihp_edge_dc_1024x8_offset": {
+      "kind": "cocotb",
+      "description": "IHP direct dual-clock model 1024x8, offset; overlaps unspecified",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_dc_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_ihp_edge.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_offset",
+      "default_seed": 22,
+      "max_cycles": 64,
+      "parameters": {
+        "DATA_WIDTH": 8,
+        "DEPTH": 1024
+      }
+    },
+    "common_ihp_edge_dc_2048x8_aligned": {
+      "kind": "cocotb",
+      "description": "IHP direct dual-clock model 2048x8, aligned; overlaps unspecified",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_dc_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_ihp_edge.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_aligned",
+      "default_seed": 22,
+      "max_cycles": 64,
+      "parameters": {
+        "DATA_WIDTH": 8,
+        "DEPTH": 2048
+      }
+    },
+    "common_ihp_edge_dc_2048x8_half": {
+      "kind": "cocotb",
+      "description": "IHP direct dual-clock model 2048x8, half; overlaps unspecified",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_dc_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_ihp_edge.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_half",
+      "default_seed": 22,
+      "max_cycles": 64,
+      "parameters": {
+        "DATA_WIDTH": 8,
+        "DEPTH": 2048
+      }
+    },
+    "common_ihp_edge_dc_2048x8_fast": {
+      "kind": "cocotb",
+      "description": "IHP direct dual-clock model 2048x8, fast; overlaps unspecified",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_dc_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_ihp_edge.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_fast",
+      "default_seed": 22,
+      "max_cycles": 64,
+      "parameters": {
+        "DATA_WIDTH": 8,
+        "DEPTH": 2048
+      }
+    },
+    "common_ihp_edge_dc_2048x8_offset": {
+      "kind": "cocotb",
+      "description": "IHP direct dual-clock model 2048x8, offset; overlaps unspecified",
+      "top": "n2a_sdp_ram_dc",
+      "sources": [
+        "src/common/dv/memory/n2a_ihp_dc_2p_model.sv",
+        "src/common/rtl/n2a_sdp_ram_dc_ihp_edge.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 120,
+      "test_module": "src.common.dv.memory.test_sdp_ram_dc",
+      "testcase": "sdp_ram_dc_offset",
+      "default_seed": 22,
+      "max_cycles": 64,
+      "parameters": {
+        "DATA_WIDTH": 8,
+        "DEPTH": 2048
+      }
     }
   },
   "project_registries": [

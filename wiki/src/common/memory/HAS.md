@@ -2,7 +2,7 @@
 
 Shared memory contracts, their backend selection boundary and the SDRAM
 sharing boundary. Each contract has a portable and an explicit Intel MAX 10 M9K
-backend (`n2a_sync_ram` also an ASIC one). Address maps, cache policy,
+backend; IHP ASIC options are described below. Address maps, cache policy,
 arbitration, images, reset sequencing and board clocks stay product-owned.
 
 <!-- wiki-budget: owns seven memory contracts, the exact altsyncram parameter table and the consumer map in one page -->
@@ -132,20 +132,25 @@ selects. Mixing per contract is allowed.
 
 | Contract | Portable (Verilator, inference) | Intel (Quartus lists only) | ASIC (ASIC lists only) |
 | --- | --- | --- | --- |
-| `n2a_sync_ram` | `src/common/rtl/n2a_sync_ram.sv` | `n2a_sync_ram_intel.sv` | `n2a_sync_ram_asic.sv` |
-| `n2a_sdp_ram`, `n2a_sdp_ram_enabled` | `n2a_sdp_ram_portable.sv` | `n2a_sdp_ram_intel.sv` | — |
-| `n2a_sdp_ram_dc` | `n2a_sdp_ram_dc_portable.sv` | `n2a_sdp_ram_dc_intel.sv` | — |
+| `n2a_sync_ram` | `src/common/rtl/n2a_sync_ram.sv` | `n2a_sync_ram_intel.sv` | behavioral `n2a_sync_ram_asic.sv`; IHP `n2a_sync_ram_ihp_edge.sv` + SDP |
+| `n2a_sdp_ram`, `n2a_sdp_ram_enabled` | `n2a_sdp_ram_portable.sv` | `n2a_sdp_ram_intel.sv` | `n2a_sdp_ram_ihp_edge.sv` |
+| `n2a_sdp_ram_dc` | `n2a_sdp_ram_dc_portable.sv` | `n2a_sdp_ram_dc_intel.sv` | `n2a_sdp_ram_dc_ihp_edge.sv` (qualification caveat below) |
 | `n2a_rom` | `n2a_rom_portable.sv` | `n2a_rom_intel.sv` | — |
-| `n2a_tdp_ram` | `n2a_tdp_ram_portable.sv` | `n2a_tdp_ram_intel.sv` | — |
-| `n2a_sync_ram_held` | `n2a_sync_ram_held.sv` in every list; inner RAM per its row | same | — |
+| `n2a_tdp_ram` | `n2a_tdp_ram_portable.sv` | `n2a_tdp_ram_intel.sv` | `n2a_tdp_ram_ihp_edge.sv` + SDP |
+| `n2a_sync_ram_held` | `n2a_sync_ram_held.sv` in every list; inner RAM per its row | same | same |
 
-The ASIC file is a behavioral array for Yosys/OpenROAD, not an OpenRAM macro. Rules enforced by
+The original `n2a_sync_ram_asic.sv` is a behavioral array for Yosys/OpenROAD,
+not an SRAM macro. Rules enforced by
 [`test_memory_backends.py`](../../../../src/common/dv/memory/test_memory_backends.py):
 
 - No source list (targets, `src/*/cfg/*quartus*.json`,
   `src/nand2linux/fpga/n2l_de2_115.qsf`) holds both files of a pair or two
   `n2a_sync_ram` backends; Quartus never lists the ASIC file.
-- Vendor simulation models never enter Verilator. The DV-only
+- Intel/Quartus vendor simulation models never enter Verilator. Ordinary
+  product targets remain independent of every vendor simulation model. A
+  separately scoped IHP reference qualification may use externally supplied,
+  provenance-pinned official models without vendoring them; the
+  [DV plan](DV.md#ihp-rising-edge-options) states its limitations. The DV-only
   [`n2a_altsyncram_port_stub.sv`](../../../../src/common/dv/memory/n2a_altsyncram_port_stub.sv),
   listed only by `*_intel_stub` and `common_altsyncram_stub_reject_*` targets,
   rejects every parameter set outside the five shapes below and models only
@@ -159,6 +164,58 @@ The ASIC file is a behavioral array for Yosys/OpenROAD, not an OpenRAM macro. Ru
 
 Simulation never proves vendor mapping: every consuming board build owes fresh
 fitter evidence (mode, clocking, RDW mode, depth, width, M9K count).
+
+## IHP rising-edge backend options
+
+The separate source-list options `n2a_sdp_ram_ihp_edge.sv` (enabled/always
+SDP), `n2a_sync_ram_ihp_edge.sv` (also requiring that SDP file),
+`n2a_tdp_ram_ihp_edge.sv` (also requiring that SDP file), and
+`n2a_sdp_ram_dc_ihp_edge.sv` tile the externally installed
+`RM_IHPSG13_2P_1024x16_c2_bm_bist`. Select exactly one backend per public
+module. They preserve all valid contract geometries, padding unused physical
+rows/bits: `ceil(DATA_WIDTH/16) * max(1, DEPTH/1024)` macros per SDP, sync or
+DC instance. No PDK model or physical view is copied into the repository.
+
+Same-clock SDP buffers each write for one edge. At edge N, port A commits
+edge N-1's write; port B samples edge N's read address. If that address matches
+the pending write, the physical read is disabled and a registered copy of the
+pending data supplies the result. Thus the current write cannot affect the
+current read, and no physical same-address collision occurs. Read enable holds
+both macro outputs and registered bank/bypass selection; writes still commit.
+Sync ties the logical addresses; the existing held wrapper remains unchanged.
+All controls sample rising edges only, with no half-cycle address assumption,
+clock multiplication, reset or startup initialization. Accepted writes survive
+consumer reset; the pending write must never be flushed by reset.
+
+TDP uses four such SDP arrays: one bank per logical writer, replicated for
+each reader. A depth-by-one last-writer table in ordinary logic has two
+read-first reads and two writes. Its registered pre-edge ownership selects
+each read result. Storage cost is four times the SDP macro count plus DEPTH
+owner bits; same-address dual writes are asserted forbidden. This is a
+capacity-preserving equivalent, not a native two-port-macro claim.
+
+The direct-DC candidate connects A to the write clock and B to the read clock,
+registering the bank selection on the read edge. There is no pending-write delay. Its model
+preserves stored data during overlap, matching the official ideal IHP model;
+overlap read values remain unspecified. The datasheet's lack of conflict
+handling does not characterize silicon overlap behavior: physical storage-
+integrity qualification remains a prerequisite tracked in
+[#593](https://github.com/amichai-bd/nand2anything/issues/593).
+
+The n2l IHP source closure therefore excludes that candidate and retains
+`n2a_sdp_ram_dc_portable.sv` for all eight 1024x8 VGA pixel replicas. This
+consumer-specific fallback requires 65,536 standard-cell storage bits, plus
+read registers and selection logic; capacity, independent clocks and latency
+stay unchanged. Same-clock memories still select the IHP edge backends. Read
+overlap can affect only the read path, never storage written solely by its
+write clock. Source selection is not mapped-capacity or timing evidence;
+synthesis and STA must qualify the complete fallback separately.
+
+Macro ties: DLY=1, BIST disabled, A read disabled, B write disabled, full A
+bit-mask. Same-clock reads suppress collisions; DC does not. All required
+LEF/Liberty/GDS/CDL views and their provenance must be pinned in the consuming
+ASIC flow. Behavioral DV proves the wrapper/model contract only, not silicon,
+STA, or physical signoff; the [DV plan](DV.md#ihp-rising-edge-options) owns it.
 
 ## Intel altsyncram parameters
 

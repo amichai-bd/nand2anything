@@ -43,6 +43,9 @@ module n2d_de10_lite (
     // 16 KiB two-way (memory/HAS.md).
     n2d_system #(.FRAMEBUFFER_FULL_WIDTH(1'b0), .DCACHE_WAYS(2),
                  .DCACHE_PREFETCH_LINES(2)) u_system (
+        .scan_tck_i(1'b0), .scan_tdi_i(1'b0), .scan_capture_i(1'b0),
+        .scan_shift_i(1'b0), .scan_update_i(1'b0), .scan_update_ir_i(1'b0),
+        .scan_ir_i(2'b00), .scan_tdo_o(),
         .clk_i(clk_25),
         .reset_i(system_reset),
         .uart_rx_i(UART_RXD),

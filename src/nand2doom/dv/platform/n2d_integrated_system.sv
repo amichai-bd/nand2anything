@@ -53,7 +53,10 @@ module n2d_integrated_system #(
     logic [2:0] memory_response_valid, memory_response_error;
 
     n2d_system #(.FRAMEBUFFER_FULL_WIDTH(FRAMEBUFFER_FULL_WIDTH),
-                 .DCACHE_WAYS(DCACHE_WAYS)) u_system (.*,
+                 .DCACHE_WAYS(DCACHE_WAYS)) u_system (
+        .scan_tck_i(1'b0), .scan_tdi_i(1'b0), .scan_capture_i(1'b0),
+        .scan_shift_i(1'b0), .scan_update_i(1'b0), .scan_update_ir_i(1'b0),
+        .scan_ir_i(2'b00), .scan_tdo_o(),.*,
         .memory_request_valid_o(memory_request_valid),
         .memory_request_prefetch_o(memory_request_prefetch),
         .memory_request_ready_i(memory_request_ready),

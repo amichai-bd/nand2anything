@@ -25,6 +25,9 @@ module n2l_sdram_g3_fixture (
     output logic probe_drive,
     output int probe_reads, probe_truncations
 );
+    logic [31:0] unused_split_dq_output;
+    logic unused_split_dq_enable;
+
     tri [31:0] probe_unused_dq;
     int probe_unused_refreshes, probe_unused_writes, probe_unused_unwritten;
     int probe_unused_events, probe_unused_offset;
@@ -48,7 +51,7 @@ module n2l_sdram_g3_fixture (
         .refresh_count(refresh_count), .DRAM_ADDR(dram_addr), .DRAM_BA(dram_bank),
         .DRAM_RAS_N(dram_ras_n), .DRAM_CAS_N(dram_cas_n), .DRAM_WE_N(dram_we_n),
         .DRAM_CKE(dram_cke), .DRAM_CS_N(dram_cs_n), .DRAM_CLK(dram_clk),
-        .DRAM_DQM(dram_dqm), .DRAM_DQ(dram_dq)
+        .DRAM_DQM(dram_dqm), .DRAM_DQ(dram_dq), .DRAM_DQ_i('0), .DRAM_DQ_o(unused_split_dq_output), .DRAM_DQ_oe(unused_split_dq_enable)
     );
     n2l_sdram_model #(.ALLOW_UNWRITTEN(1'b0)) u_device (
         .rst(rst), .dram_clk(dram_clk), .addr(dram_addr), .bank(dram_bank),

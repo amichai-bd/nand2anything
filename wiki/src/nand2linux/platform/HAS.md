@@ -7,7 +7,8 @@ board top `n2l_de2_115`, with constraints in `src/nand2linux/fpga/` and software
 in `src/nand2linux/sw/` ([layout map](../README.md#rtl-layout)). Its source reference is
 owner-authored Linux baseline `45c50549943d6bebe51b252e7c2bd29fd5ade04c`;
 `9b6eb19b5a45eb863988929bb55b979b7e15dca8` is an audit comparison only, and
-reference physical success is not destination evidence. The [MAS](MAS.md) owns
+reference physical success is not destination evidence. The vendor-neutral full-product [ASIC boundary](ASIC.md) retains the board composition.
+The [MAS](MAS.md) owns
 module contracts and the [DV plan](DV.md) owns verification.
 
 <!-- wiki-budget: the platform's software- and host-visible contracts (UART, boot-DMA wire protocol, release) are one interface and are kept together -->
