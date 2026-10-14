@@ -88,7 +88,8 @@ The [layout rule](../../../AGENTS.md#canonical-layout-and-reuse) allows:
 A new platform is one config and SDC pair plus a `cfg/asic.json` entry. A full
 IHP chip (first: [`hack_chip`](../../src/nand2tetris/chip/HAS.md))
 adds `DIE_AREA`/`CORE_AREA`, ORFS `pad.tcl` as `FOOTPRINT_TCL` with
-`IO_*_PINS`, and its own `pdn.tcl` and `macros.tcl` beside the config. Its SRAM
+`IO_*_PINS`, and its own `pdn.tcl` and `macros.tcl` beside the config, plus a
+`power.tcl` when its clock is not a port (below). Its SRAM
 views come from `$N2A_IHP_SRAM`, which `run` exports as
 `$N2A_ASIC_HOME/ihp-sram`.
 
@@ -106,7 +107,7 @@ views come from `$N2A_IHP_SRAM`, which `run` exports as
 | `area_um2.core`, `area_um2.die`, `utilization` | ORFS floorplan and later metrics |
 | `setup_ws_ns`, `hold_ws_ns`, `timing_met` | Worst slack, converted to ns |
 | `fmax_reg2reg_mhz` | ORFS `timing__fmax__clock:core_clock`, register to register only; `sweep` covers IO paths |
-| `power_w` | ORFS total power at the stage corner (default activity) |
+| `power_w` | ORFS total power at the stage corner (default activity). OpenSTA seeds activity only at ports, so a clock defined on a pad's core-side pin gets data activity; that design's `power.tcl` re-reports with the clock pad seeded ([n2t chip](../../src/nand2tetris/chip/HAS.md#estimates)) |
 | `drc.route_violations` | Detailed-router DRC count |
 | `drc.klayout_violations`, `drc.klayout_rules` | KLayout deck result (`6_drc.lyrdb`) per rule |
 | `toolchain`, `status`, `elapsed_s`, `work` | Tool versions, `pass` or the failure reason, wall time, work dir |

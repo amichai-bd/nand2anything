@@ -70,7 +70,8 @@ through [`asic.py`](../../../tools/asic/SPEC.md), ORFS 26Q2, typ corner.
 ## Estimates
 
 Reference baseline, claude-cloud: the same RTL on every target, product clock
-25 MHz, typ/tt/TT corners, default switching activity, ORFS 26Q2 through
+25 MHz, typ/tt/TT corners, default switching activity (full-chip power
+also with its clock pad seeded, below), ORFS 26Q2 through
 [`asic.py`](../../../tools/asic/SPEC.md). Estimates, not sign-off and not
 silicon. The IHP column is the full chip (pads, SRAM macros, fill); the
 `hack_computer_core` columns are the logic alone (no memories, no pads, memory
@@ -86,7 +87,7 @@ have no 16-bit SRAM macro for sky130hd or ASAP7.
 | Pad ring | — | 1.94 mm² (48 pads, corners, fillers) | — | — | — |
 | Setup / hold slack at 25 MHz | System 14.97 / 0.12 ns; logic 25.55 / 0.40 ns (slow 85 C) | 14.05 / 0.10 ns | 20.83 / 0.19 ns | 19.72 / 0.35 ns | 23.42 / 0.04 ns |
 | Reg-to-reg fmax, 25 MHz netlist | System 47.97 MHz; logic 69.19 MHz | 94.9 MHz | 201 MHz | 162 MHz | 1,093 MHz |
-| Power at 25 MHz | — | 1.38 mW (all instances) | 0.75 mW | 0.89 mW | 0.028 mW |
+| Power at 25 MHz | — | 5.41 mW, clock pad seeded (below); 1.38 mW at default activity | 0.75 mW | 0.89 mW | 0.028 mW |
 | DRC | — | route 0; KLayout 21 (below) | route 0; KLayout 12 global density/fill on a bare block | route 0, KLayout 0 | route 0; KLayout 199 deck findings, not gated (timing and area only) |
 | GDS | — | Yes | Yes | Yes | Yes |
 | Gate-level check | — | Synthesis and final routed netlists pass `hack_chip_smoke` under `asic.py gatesim` | — | — | — |
@@ -96,6 +97,24 @@ logic under 1%; the rest is the reference floorplan's channel, halos and
 ring margins. The full chip's fmax is lower
 than the logic's because the 2P read port works on half a period (falling
 edge) and the macros' clock-to-output (up to 7.3 ns slow) sits on those paths.
+**Full-chip power.** The chip clock is defined on the clock pad's core-side
+pin, and OpenSTA seeds switching activity only at ports, so the flow's own
+report (`power_w`) gives the clock tree the default data activity, 0.1
+transitions per period. [`power.tcl`](../../../../src/nand2tetris/asic/openroad/ihp-sg13g2/hack_chip/power.tcl)
+re-reports the routed design (`6_final.odb` with its SPEF) with the `clk_pad`
+input set to the clock's two transitions per period; every other input keeps
+the default activity. The logic columns have their clock on a port and need no
+correction.
+
+| Group | Default activity | Clock pad seeded |
+| --- | ---: | ---: |
+| Sequential | 0.033 mW | 0.48 mW |
+| Clock tree | 0.17 mW | 0.47 mW |
+| SRAM macros | 0.75 mW | 3.23 mW |
+| Pads | 0.30 mW | 0.93 mW |
+| Combinational | 0.13 mW | 0.30 mW |
+| Total | 1.38 mW | 5.41 mW |
+
 The FPGA logic fit is a study fit (all non-clock ports virtual pins, 40 ns
 clock); the system numbers are the [board build](../system/HAS.md#synthesis-results),
 refitted unchanged on this RTL.
@@ -132,10 +151,15 @@ run's `6_final.gds` (commits and hashes in
 python3 -B tools/asic/asic.py run      --design nand2tetris/hack_chip --platform ihp-sg13g2
 python3 -B tools/asic/asic.py gatesim  --design nand2tetris/hack_chip --platform ihp-sg13g2 --target hack_chip_smoke --netlist final
 python3 -B tools/asic/asic.py render   --design nand2tetris/hack_chip --platform ihp-sg13g2
+# Clock-seeded power on the same work directory (H=$N2A_ASIC_HOME, W=its workdir/asic/.../p40ns):
+make -C $H/orfs/flow DESIGN_CONFIG=$PWD/src/nand2tetris/asic/openroad/ihp-sg13g2/hack_chip/config.mk \
+  WORK_HOME=$W N2A_IHP_SRAM=$H/ihp-sram OPENROAD_EXE=$H/toolchain/bin/openroad \
+  RUN_SCRIPT=$PWD/src/nand2tetris/asic/openroad/ihp-sg13g2/hack_chip/power.tcl RUN_LOG_NAME_STEM=power run
 python3 -B tools/asic/asic.py run      --design nand2tetris/hack_computer_core --platform <sky130hd|ihp-sg13g2|asap7>
 ```
 
 The full-chip numbers come from a clean run of commit `4999466` (66 min on
 four shared cores), the logic columns from clean runs of `5f25ac3`; the RTL
 and ORFS inputs these read are unchanged through the commit that publishes
-this page. Each run's `summary.json` records its commit.
+this page. The clock-seeded power is from a clean rerun at `4ae84a3`, which
+reproduced every full-chip number above and byte-identical layout renders. Each run's `summary.json` records its commit.
