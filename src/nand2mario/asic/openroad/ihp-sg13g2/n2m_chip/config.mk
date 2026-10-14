@@ -43,6 +43,9 @@ export MAX_ROUTING_LAYER = TopMetal2
 export PLACE_DENSITY = 0.60
 export MACRO_PLACE_HALO = 30 30
 export TNS_END_PERCENT = 100
+# The SRAM macros need 0.40 ns data hold at A_CLK; repair hold with margin
+# before routing so routed parasitics do not leave hold violations there.
+export HOLD_SLACK_MARGIN = 0.3
 
 # Pad order: south and north left to right, east and west bottom to top.
 export IO_SOUTH_PINS = \
