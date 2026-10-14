@@ -66,6 +66,32 @@
           "outlined_instances": 0
         }
       ]
+    },
+    {
+      "design": "nand2mario/n2m_chip_core",
+      "platform": "asap7",
+      "evidence": "post-route layout, not fabricated",
+      "run_source": {
+        "revision": "bc21f58f5d09865da86cef28754f4d2e22a5b322",
+        "dirty": false
+      },
+      "gds_sha256": "58a98cd32efcc8001cac9803479f9102a1e1567935dac58d804fa5132adb0367",
+      "klayout": "0.30.8",
+      "images": [
+        {
+          "view": "die",
+          "file": "asic-n2m_chip_core-asap7.png",
+          "bytes": 72934,
+          "sha256": "47bcb153cd26998b585d1ede0aeefbd44caa51f7da60ae3ac411471aaef2825d",
+          "box_um": [
+            0.0,
+            0.0,
+            123.016,
+            123.016
+          ],
+          "outlined_instances": 0
+        }
+      ]
     }
   ]
 }

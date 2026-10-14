@@ -103,18 +103,18 @@ sky130hd or ASAP7, so they are logic only. The FPGA columns are fresh
 Quartus 25.1std fits of the board builds on this branch's RTL (report gate
 passed), which also carry the display tier, frame RAM and SDRAM controller.
 
-| Item | FPGA DE10-Lite (MAX 10) | FPGA DE2-115 (Cyclone IV E) | IHP SG13G2 full chip | IHP SG13G2 core (post-CTS) | sky130hd core | ASAP7 core (predictive, post-CTS; route pending) |
+| Item | FPGA DE10-Lite (MAX 10) | FPGA DE2-115 (Cyclone IV E) | IHP SG13G2 full chip | IHP SG13G2 core (post-CTS) | sky130hd core | ASAP7 core (predictive) |
 | --- | --- | --- | --- | --- | --- | --- |
 | Scope | Board system incl. display tier and SDRAM controller | same | `n2m_chip`: pads, logic, 2 SRAM macros | `n2m_chip_core`, VRAM/WRAM mocked | same | same |
-| Die / core | — | — | 2400 x 2400 um = 5.76 mm² / 2.684 mm² | 2.569 mm² | 0.846 mm² | 15,242 um² |
-| Logic | 10,031 LEs, 4,652 registers | 9,951 LEs, 4,642 registers | 771,568 um², 44,494 cells | 771,091 um², 45,586 cells | 380,409 um², 41,220 cells | 5,957 um², 46,943 cells |
+| Die / core | — | — | 2400 x 2400 um = 5.76 mm² / 2.684 mm² | 2.569 mm² | 0.846 mm² | 15,133 um² |
+| Logic | 10,031 LEs, 4,652 registers | 9,951 LEs, 4,642 registers | 771,568 um², 44,494 cells | 771,091 um², 45,586 cells | 380,409 um², 41,220 cells | 5,914 um², 46,929 cells |
 | SRAM | 51 M9K, 398,336 bits (includes the three-bank frame RAM the chip excludes) | 51 M9K, 398,336 bits | 0.515 mm²: two 1P 4096x16 (VRAM, WRAM), 131,072 bits | mocked (not modelled) | mocked | mocked |
 | Pad ring | — | — | 1.397 mm² (67 pads, spacers) | — | — | — |
-| Setup / hold slack at 25 MHz | 0.511 / 0.395 ns (slow 85 C) | 1.794 / 0.377 ns (slow 85 C) | 18.87 / 0.013 ns | 23.25 / 0.17 ns | 12.57 / 0.34 ns | 30.48 / 0.046 ns |
-| Fmax | 25.32 MHz (slow 85 C, restricted) | 26.17 MHz | 75.4 MHz reg-to-reg | 74.8 MHz | 36.5 MHz | 249 MHz |
+| Setup / hold slack at 25 MHz | 0.511 / 0.395 ns (slow 85 C) | 1.794 / 0.377 ns (slow 85 C) | 18.87 / 0.013 ns | 23.25 / 0.17 ns | 12.57 / 0.34 ns | 30.41 / 0.041 ns |
+| Fmax | 25.32 MHz (slow 85 C, restricted) | 26.17 MHz | 75.4 MHz reg-to-reg | 74.8 MHz | 36.5 MHz | 263 MHz |
 | Power at 25 MHz (default activity) | — | — | 1.49 mW | 13.6 mW | 14.8 mW | 0.44 mW |
-| DRC | — | — | route 0; KLayout 72 (below) | — (CTS stage) | route 0; KLayout 0 | — |
-| GDS | — | — | Yes | No | Yes | pending |
+| DRC | — | — | route 0; KLayout 72 (below) | — (CTS stage) | route 0; KLayout 0 | route 0; KLayout not run (deck OOM at 13.9 GB on this 15 GB host; ASAP7 DRC is reported, not gated) |
+| GDS | — | — | Yes | No | Yes | Yes |
 
 The chip is core-limited: the pad ring takes 24% of the die, the two macros
 9% and the logic 13%; the rest is the baseline floorplan's margins and
@@ -143,9 +143,9 @@ run's `6_final.gds` (commits and hashes in
 
 ![IHP SG13G2 n2m full chip: top-left corner of the lowest SRAM macro](../../../showcase/nand2mario/asic-n2m_chip-ihp-sg13g2-corner.png)
 
-| sky130hd core |
-| --- |
-| ![sky130hd n2m_chip_core](../../../showcase/nand2mario/asic-n2m_chip_core-sky130hd.png) |
+| sky130hd core | ASAP7 core |
+| --- | --- |
+| ![sky130hd n2m_chip_core](../../../showcase/nand2mario/asic-n2m_chip_core-sky130hd.png) | ![ASAP7 n2m_chip_core](../../../showcase/nand2mario/asic-n2m_chip_core-asap7.png) |
 
 ### Reproduce and pin
 
@@ -157,7 +157,9 @@ python3 -B tools/asic/asic.py run    --design nand2mario/n2m_chip_core --platfor
 ```
 
 Source revisions: the IHP full chip and the sky130hd core are clean runs of
-`83660db` (119 and 92 min on four shared cores); the IHP core post-CTS
+`83660db` (119 and 92 min on four shared cores), the ASAP7 core of
+`bc21f58` (180 min, one thread; its KLayout deck ran out of the host's
+memory, so only route DRC is reported); the IHP core post-CTS
 column is a clean run of `b01f23d` (the same core RTL; its VRAM/WRAM store
 file differs, which the mock replaces). FPGA fits: `8c80220`; no FPGA
 source changed after it. The chip and core RTL are unchanged from `83660db`
