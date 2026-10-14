@@ -84,8 +84,14 @@ module n2d_halt_sdram #(
     logic reject;
     assign reject = reject_write_i && line_write_o;
     // Public system observation ports and explicit memory interfaces only.
+    /* verilator lint_off PINCONNECTEMPTY */
     n2d_system #(.DCACHE_WAYS(DCACHE_WAYS)) u_system (.*,
+        // The idle portable TAP drives the scan bus (JTAG_SCAN_PORTS = 0).
+        .jtag_tck_i(1'b0), .jtag_tdi_i(1'b0), .jtag_capture_i(1'b0),
+        .jtag_shift_i(1'b0), .jtag_update_i(1'b0), .jtag_update_ir_i(1'b0),
+        .jtag_ir_i(2'b00), .jtag_tdo_o(),
         .reset_i(reset_i || !init_done_o));
+    /* verilator lint_on PINCONNECTEMPTY */
     n2d_memory_arbiter u_arbiter (
         .clk_i, .reset_i,
         .master_request_valid_i(memory_request_valid_o),

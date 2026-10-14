@@ -26,6 +26,7 @@ proves serial loading.
 | PLAT-R3, R5 | `n2d_video_control` (37; 1,000,000 clocks) | 14-instruction program: front-view read retires; front-view store and a byte store to `0x2000_1009` are store access faults with no swap; word write 3 to `0x2000_1008` sets pending and swaps at the next blank. |
 | Serial load, PLAT-R6 | `n2d_c_runtime_system` (35) | Real UART Load of the manifest; maintenance-error timeout, debug exclusion, automatic retry, coherent signature, Poke/readback; the same input and framebuffer result. |
 | PLAT-R7 | `n2d_system_product`, `n2d_system_product_synthesis` | Warning-clean compile of the synthesizable closure, without and with `SYNTHESIS`; registry unit-checked free of fast-memory and preload sources. |
+| [ASIC top](HAS.md#asic-top) | `n2d_asic_top` via [`n2d_asic_top_fixture`](../../../../src/nand2doom/dv/fpga/n2d_asic_top_fixture.sv) (59, 600 s wall) | The DE2-115 [board contract](../fpga/DV.md#test-map) drives the `n2d_de2_115` fixture while `n2d_asic_top` runs beside it on the board's 25 MHz clock and reset, with idle scan ports like the portable TAP. On every falling `CLOCK_50` edge UART TX, RGB against `{c, c}`, HS/VS, both forwarded clocks, SDRAM command, address and `DQM[1:0]`, DQ enable and data, reset/init/halt status and TDO must match: zero mismatches over every sample. |
 
 The integrated and serial targets use Verilator 5.052, warning-fatal, 2,400,000
 clocks and 480 s wall.

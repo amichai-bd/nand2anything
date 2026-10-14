@@ -26,14 +26,15 @@ and [BKMs](../../bkm/) cover what is not specialized here.
 
 Product SystemVerilog keeps the `n2d_` prefix in three owner categories under
 `src/nand2doom/rtl/`; board settings and constraints stay in
-`src/nand2doom/fpga/`, simulation-only compositions and tests in
-`src/nand2doom/dv/<block>/`. Board tops bind DRAM and PS/2 pins directly.
+`src/nand2doom/fpga/`, ASIC flow inputs in `src/nand2doom/asic/`
+([ASIC top](platform/HAS.md#asic-top)), simulation-only compositions and
+tests in `src/nand2doom/dv/<block>/`. Board tops bind DRAM and PS/2 pins directly.
 
 | Category | Contents |
 | --- | --- |
 | `core/` | CPU core functionality: `n2d_rv32i_decode_alu`, `n2d_rv32i_core_step`, and the six-stage pipelined product core `n2d_rv32im_core` with its stage modules (`n2d_core_pkg`, `n2d_core_types_pkg`, `n2d_if`, `n2d_dec`, `n2d_exe`, `n2d_ma`, `n2d_wb`, `n2d_ctrl`, `n2d_csr`, `n2d_muldiv`) and `n2d_pmon`. Both cores instantiate the common `n2a_rv32_regfile` directly. |
 | `ls/` | Load-store path: `n2d_ls_types_pkg`, `n2d_icache`, `n2d_dcache`, `n2d_cached_rv32im`, `n2d_memory_arbiter`, `n2d_memory_controller`, `n2d_sdram_controller`, `n2d_debug_memory_adapter`. |
-| `other/` | UART debug, peripherals, board and compositions: `n2d_pkg`, `n2d_types_pkg`, `n2d_uart_stream`, `n2d_uart_bulk`, `n2d_uart_debug_engine`, `n2d_uart_debug`, `n2d_debug_device_line_bridge`, `n2d_ps2_keyboard`, `n2d_framebuffer_vga`, `n2d_pmon_platform_events`, `n2d_system`, `n2d_jtag_tap`, `n2d_de10_lite_clock`, `n2d_de10_lite`, `n2d_de2_115_clock`, `n2d_de2_115`. |
+| `other/` | UART debug, peripherals, board and compositions: `n2d_pkg`, `n2d_types_pkg`, `n2d_uart_stream`, `n2d_uart_bulk`, `n2d_uart_debug_engine`, `n2d_uart_debug`, `n2d_debug_device_line_bridge`, `n2d_ps2_keyboard`, `n2d_framebuffer_vga`, `n2d_pmon_platform_events`, `n2d_system`, `n2d_jtag_tap`, `n2d_de10_lite_clock`, `n2d_de10_lite`, `n2d_de2_115_clock`, `n2d_de2_115`, `n2d_asic_top`. |
 
 Grouping preserves module names, hierarchy, target and host command names,
 firmware inputs and every interface contract. The register and assertion

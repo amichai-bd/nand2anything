@@ -63,6 +63,11 @@ def odd_parity(value):
 
 @cocotb.test(timeout_time=25, timeout_unit="ms")
 async def board_serial_sdram_video_contract(dut):
+    await board_contract(dut)
+
+
+async def board_contract(dut):
+    """Drive and check the board pins; n2d_asic_top_fixture reuses it."""
     dut.KEY.value = 0
     dut.UART_RX.value = 1
     dut.PS2_CLK.value = 1

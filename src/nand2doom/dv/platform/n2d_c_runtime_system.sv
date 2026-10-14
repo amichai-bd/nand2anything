@@ -40,7 +40,12 @@ module n2d_c_runtime_system (
     logic [47:0] memory_request_byte_enable;
     logic [2:0] memory_response_valid, memory_response_error;
 
+    /* verilator lint_off PINCONNECTEMPTY */
     n2d_system u_system (.*,
+        // The idle portable TAP drives the scan bus (JTAG_SCAN_PORTS = 0).
+        .jtag_tck_i(1'b0), .jtag_tdi_i(1'b0), .jtag_capture_i(1'b0),
+        .jtag_shift_i(1'b0), .jtag_update_i(1'b0), .jtag_update_ir_i(1'b0),
+        .jtag_ir_i(2'b00), .jtag_tdo_o(),
         .memory_request_valid_o(memory_request_valid),
         .memory_request_prefetch_o(memory_request_prefetch),
         .memory_request_ready_i(memory_request_ready),
@@ -51,6 +56,7 @@ module n2d_c_runtime_system (
         .memory_response_valid_i(memory_response_valid),
         .memory_response_data_i(memory_response_data),
         .memory_response_error_i(memory_response_error));
+    /* verilator lint_on PINCONNECTEMPTY */
 
     n2d_memory_fast_subsystem u_memory (
         .clk_i, .reset_i,

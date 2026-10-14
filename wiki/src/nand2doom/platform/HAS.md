@@ -16,6 +16,7 @@ of this platform. The [DV plan](DV.md) owns verification.
 | [I/O](../io/HAS.md) | UART packet debug and unified PS/2/host Set-2 input | serial pins, host-memory master, Virtual JTAG keyboard, input MMIO |
 | [Software](../software/HAS.md) | `ilp32` runtime, linker/image format, Doom platform shim | SDRAM image, MMIO, framebuffer, external game-data manifest |
 | [FPGA](../fpga/HAS.md) | Board tops, clocks, pins, Quartus gate | board pins |
+| [ASIC top](#asic-top) | Chip-level wrapper, ASIC closure and reference SDC | chip ports |
 
 Shared blocks are reused only through project-neutral contracts; decode,
 cacheability, boot and error policy stay thin nand2doom integration.
@@ -110,6 +111,56 @@ gives 65,536 clocks; short debug watchdogs stay 4,096.
 Both fast wrappers run the same generated RV32IM/ILP32 image.
 `n2d_system_product` compiles only the synthesizable closure and structurally
 excludes every wrapper.
+
+## ASIC top
+
+[`n2d_asic_top`](../../../../src/nand2doom/rtl/other/n2d_asic_top.sv) is the
+frozen full-SoC top every ASIC floorplan entry synthesizes. It equals
+`n2d_de2_115`: the same `n2d_system` parameters, `n2d_memory_controller`,
+`n2a_reset_sync`, reset order and inverted `DRAM_CLK`/`VGA_CLK`. Only what a
+chip forces differs:
+
+| Board part | ASIC top |
+| --- | --- |
+| PLL from `CLOCK_50`, `KEY[0]` and lock | `clk_25_i` pad (25 MHz), `reset_n_i` |
+| `LEDR`, `LEDG`, `HEX*`, `VGA_BLANK_N`, `VGA_SYNC_N`, `DRAM_DQM[3:2]` constants | Dropped |
+| 8-bit `{c, c}` DAC channels | `vga_{r,g,b}_o[3:0]`, `vga_hs_o`, `vga_vs_o`, `vga_clk_o` |
+| `inout DRAM_DQ[15:0]` | `dram_dq_o`, `dram_dq_oe_o`, `dram_dq_i` for a bidirectional pad cell |
+| Virtual JTAG hub inside `n2d_system` | `jtag_{tck,tdi,capture,shift,update,update_ir}_i`, `jtag_ir_i[1:0]`, `jtag_tdo_o` through `JTAG_SCAN_PORTS = 1` ([I/O](../io/HAS.md#jtag-keyboard-composition)), so synthesis keeps the endpoint |
+
+Other ports keep the board names in lower case (`uart_*`, `ps2_*`,
+`dram_*_o`, `dram_addr_o`, `dram_ba_o`, `dram_dqm_o[1:0]`).
+
+ASIC inputs live in `src/nand2doom/asic/openroad/`
+([flow](../../../tools/asic/SPEC.md#design-inputs)):
+
+- [`n2d_asic_top.mk`](../../../../src/nand2doom/asic/openroad/n2d_asic_top.mk)
+  holds the ordered 43-file closure and one backend per memory contract:
+  `n2a_sync_ram_asic`, the portable SDP and TDP RAMs, and the portable TAP
+  (still instantiated, its outputs unused). Every array stays behavioral;
+  macro mapping and its proofs are entry work.
+- [`ihp-sg13g2/n2d_asic_top/constraint.sdc`](../../../../src/nand2doom/asic/openroad/ihp-sg13g2/n2d_asic_top/constraint.sdc)
+  is the shared reference constraint, in ns. It is a 1:1 translation of
+  `n2d_de2_115.sdc`: `core_clock` (the clk_25 domain, 40 ns), the
+  `sdram_clock` and `vga_dac_clock` inverted generated clocks, and TCK at
+  100 ns. It carries the product JTAG exceptions (80/100 ns mailbox
+  max-delays and first-stage synchronizer false paths), selected as
+  bit ranges of the endpoint's records because struct names do not survive
+  synthesis. Every IO budget is FPGA-derived and is to be re-derived for IHP
+  pads. The only unconstrained endpoints are the two forwarded clock outputs
+  and the three UART/PS/2 first synchronizer stages, which are false-pathed
+  inputs as on the board.
+
+Synthesis with the ORFS slang flags (`--compat=vcs --keep-hierarchy
+--ignore-assertions`, `SYNTHESIS`) and the cell naming ORFS uses gives
+0 errors and 0 warnings. The generic IHP map at typ 1.20 V is not timing
+driven and keeps the arrays as `$mem_v2`:
+
+| Measure | Result |
+| --- | --- |
+| Standard cells, area | 79,464 cells, 1.244 mm² |
+| Flops | 11,870, of which 432 are the JTAG keyboard endpoint (188 in the TCK domain); 0 with the idle portable TAP |
+| Left as `$mem_v2` | 29 RAM arrays (2.63 Mbit, including the 8x10 keyboard FIFO) and 5 small constant tables |
 
 ## RTL style
 

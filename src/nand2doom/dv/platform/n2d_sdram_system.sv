@@ -70,8 +70,13 @@ module n2d_sdram_system #(
     assign preload_response_valid_o = preload_mode_i && preload_valid_i;
     assign preload_response_error_o = 1'b0;
 
+    /* verilator lint_off PINCONNECTEMPTY */
     n2d_system #(.FRAMEBUFFER_FULL_WIDTH(FRAMEBUFFER_FULL_WIDTH),
                  .DCACHE_WAYS(DCACHE_WAYS)) u_system (.*,
+        // The idle portable TAP drives the scan bus (JTAG_SCAN_PORTS = 0).
+        .jtag_tck_i(1'b0), .jtag_tdi_i(1'b0), .jtag_capture_i(1'b0),
+        .jtag_shift_i(1'b0), .jtag_update_i(1'b0), .jtag_update_ir_i(1'b0),
+        .jtag_ir_i(2'b00), .jtag_tdo_o(),
         .reset_i(system_reset),
         .memory_request_valid_o(memory_request_valid),
         .memory_request_prefetch_o(memory_request_prefetch),
@@ -83,6 +88,7 @@ module n2d_sdram_system #(
         .memory_response_valid_i(memory_response_valid),
         .memory_response_data_i(memory_response_data),
         .memory_response_error_i(memory_response_error));
+    /* verilator lint_on PINCONNECTEMPTY */
 
     n2d_memory_controller u_memory (
         .clk_i, .reset_i,

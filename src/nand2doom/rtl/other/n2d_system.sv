@@ -18,7 +18,13 @@ module n2d_system
     parameter int unsigned DCACHE_WAYS = 4,
     // D-cache next-line prefetch buffer lines (memory/HAS.md); 0 disables
     // the prefetch. Board tops select it.
-    parameter int unsigned DCACHE_PREFETCH_LINES = 2
+    parameter int unsigned DCACHE_PREFETCH_LINES = 2,
+    // Virtual JTAG scan-bus source for the keyboard endpoint (io/HAS.md):
+    // 0 takes it from the source-list-selected n2d_jtag_tap backend (board
+    // and simulation tops; the jtag_*_i ports are ignored), 1 from the
+    // jtag_*_i ports (n2d_asic_top, which has no vendor TAP). The TAP
+    // instance stays in both cases, so the board hierarchy is unchanged.
+    parameter bit JTAG_SCAN_PORTS = 1'b0
 ) (
     input  logic        clk_i,
     input  logic        reset_i,
@@ -26,6 +32,17 @@ module n2d_system
     input  logic        ps2_clk_i,
     input  logic        ps2_data_i,
     output logic        uart_tx_o,
+    // External scan bus, used only when JTAG_SCAN_PORTS is 1.
+    /* verilator lint_off UNUSEDSIGNAL */
+    input  logic        jtag_tck_i,
+    input  logic        jtag_tdi_i,
+    input  logic        jtag_capture_i,
+    input  logic        jtag_shift_i,
+    input  logic        jtag_update_i,
+    input  logic        jtag_update_ir_i,
+    input  logic [1:0]  jtag_ir_i,
+    /* verilator lint_on UNUSEDSIGNAL */
+    output logic        jtag_tdo_o,
 
     output logic        halt_ack_o,
     output logic        observation_valid_o,
@@ -193,6 +210,11 @@ module n2d_system
     logic jtag_tck, jtag_tdi, jtag_tdo, jtag_capture, jtag_shift;
     logic jtag_update, jtag_update_ir;
     logic [1:0] jtag_ir;
+    // TAP backend outputs; unused when JTAG_SCAN_PORTS selects the ports.
+    /* verilator lint_off UNUSEDSIGNAL */
+    logic tap_tck, tap_tdi, tap_capture, tap_shift, tap_update, tap_update_ir;
+    logic [1:0] tap_ir;
+    /* verilator lint_on UNUSEDSIGNAL */
     logic scan_inject_valid, scan_inject_ready;
     logic [7:0] scan_inject_byte;
     logic system_request_valid;
@@ -550,12 +572,21 @@ module n2d_system
 
     // Host keyboard over Virtual JTAG (io/HAS.md): the common mailbox endpoint
     // offers raw Set-2 bytes as the input FIFO's lowest-priority producer. The
-    // scan backend is selected by source list (idle portable TAP in simulation).
+    // scan backend is selected by source list (idle portable TAP in simulation);
+    // JTAG_SCAN_PORTS bypasses it with the external scan ports instead.
     n2d_jtag_tap u_jtag_tap (
-        .tck_o(jtag_tck), .tdi_o(jtag_tdi), .capture_o(jtag_capture),
-        .shift_o(jtag_shift), .update_o(jtag_update),
-        .update_ir_o(jtag_update_ir), .ir_o(jtag_ir), .tdo_i(jtag_tdo)
+        .tck_o(tap_tck), .tdi_o(tap_tdi), .capture_o(tap_capture),
+        .shift_o(tap_shift), .update_o(tap_update),
+        .update_ir_o(tap_update_ir), .ir_o(tap_ir), .tdo_i(jtag_tdo)
     );
+    assign jtag_tck = JTAG_SCAN_PORTS ? jtag_tck_i : tap_tck;
+    assign jtag_tdi = JTAG_SCAN_PORTS ? jtag_tdi_i : tap_tdi;
+    assign jtag_capture = JTAG_SCAN_PORTS ? jtag_capture_i : tap_capture;
+    assign jtag_shift = JTAG_SCAN_PORTS ? jtag_shift_i : tap_shift;
+    assign jtag_update = JTAG_SCAN_PORTS ? jtag_update_i : tap_update;
+    assign jtag_update_ir = JTAG_SCAN_PORTS ? jtag_update_ir_i : tap_update_ir;
+    assign jtag_ir = JTAG_SCAN_PORTS ? jtag_ir_i : tap_ir;
+    assign jtag_tdo_o = jtag_tdo;
     n2a_jtag_keyboard u_jtag_keyboard (
         .clk_i, .reset_i, .tck_i(jtag_tck), .ir_i(jtag_ir),
         .capture_i(jtag_capture), .shift_i(jtag_shift), .update_i(jtag_update),

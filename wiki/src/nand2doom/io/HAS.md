@@ -351,8 +351,12 @@ backends selected by source list: `n2d_jtag_tap_intel.sv` wraps
 `n2a_jtag_virtual` (`sld_virtual_jtag`, manual instance 0, two-bit IR) in the
 Quartus list with `src/common/rtl/n2a_jtag_virtual.sv`;
 `n2d_jtag_tap_portable.sv` holds TCK and every strobe low for Verilator, so
-the scan domain stays in reset. Board tops are unchanged. The SDCs constrain
-the hub TCK and mailbox buses ([FPGA timing](../fpga/HAS.md#constraints)).
+the scan domain stays in reset. Board tops are unchanged. With
+`JTAG_SCAN_PORTS = 1` the endpoint's nine scan signals come from the
+`jtag_*_i`/`jtag_tdo_o` ports instead; only the
+[ASIC top](../platform/HAS.md#asic-top) sets it, and `u_jtag_tap` stays
+instantiated either way. The SDCs constrain the hub TCK and mailbox buses
+([FPGA timing](../fpga/HAS.md#constraints)).
 
 ## Files
 

@@ -82,6 +82,10 @@ module n2d_de2_115
         .ps2_clk_i(PS2_CLK),
         .ps2_data_i(PS2_DAT),
         .uart_tx_o(UART_TX),
+        // Board scan bus comes from the selected n2d_jtag_tap backend.
+        .jtag_tck_i(1'b0), .jtag_tdi_i(1'b0), .jtag_capture_i(1'b0),
+        .jtag_shift_i(1'b0), .jtag_update_i(1'b0), .jtag_update_ir_i(1'b0),
+        .jtag_ir_i(2'b00), .jtag_tdo_o(),
         .halt_ack_o(halt_ack),
         .observation_valid_o(),
         .observation_order_o(),
