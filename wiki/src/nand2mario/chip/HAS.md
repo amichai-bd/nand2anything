@@ -7,6 +7,14 @@ same `n2m_system` RTL as the FPGA build, run through the
 and ASAP7. It is an estimate, not a tapeout: no sealring, LVS, gate-level
 signoff, PLL or analog.
 
+**Shared baseline.** The chip top (`n2m_chip`, `n2m_chip_core`), its pin
+list, clock and reset, the excluded FPGA-only parts and the memory mapping
+are project-neutral RTL contracts that other physical implementations reuse
+unchanged. The ORFS configs, die, pad order, power grid and macro placement
+under [Flow](#flow-reference-baseline-claude-cloud) are one implementation, the **reference baseline
+(claude-cloud)**, not the only physical choice. [Estimates](#estimates)
+name the exact source revision of every number.
+
 ## Composition
 
 | Module | Role |
@@ -68,7 +76,7 @@ ready and answers on the next edge gives the on-chip backing's timing.
 The [memory ASIC backend](../memory/HAS.md#asic-backend) owns the mapping
 and its proof.
 
-## Flow
+## Flow: reference baseline (claude-cloud)
 
 | Design | Platforms | Top | Inputs |
 | --- | --- | --- | --- |

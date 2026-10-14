@@ -30,5 +30,5 @@ add_pdn_connect -grid {grid} -layers {Metal1 TopMetal1}
 add_pdn_connect -grid {grid} -layers {TopMetal1 TopMetal2}
 
 define_pdn_grid -name {sram} -voltage_domains {CORE} -macro \
-  -cells {RM_IHPSG13_1P_4096x8_c3_bm_bist} -grid_over_boundary
+  -cells {RM_IHPSG13_1P_4096x16_c3_bm_bist} -grid_over_boundary
 add_pdn_connect -grid {sram} -layers {Metal4 TopMetal1}

@@ -34,7 +34,7 @@ def mk_sources(text):
 
 def pad_instances():
     text = (ROOT / "src/nand2mario/rtl/system/n2m_chip.sv").read_text()
-    return re.findall(r"^\s*(?:\(\* keep \*\)\s*)?sg13g2_IOPad\w+\s+(u_pad_\w+)", text, re.M)
+    return re.findall(r"^\s*(?:\(\* keep \*\)\s*)?sg13g2_IOPad\w+\s+(sg13g2_IOPad_\w+)", text, re.M)
 
 
 class CoreDesign(unittest.TestCase):
@@ -89,15 +89,15 @@ class IhpChip(unittest.TestCase):
     def test_every_pad_is_placed_once(self):
         placed = []
         for side in ("SOUTH", "EAST", "NORTH", "WEST"):
-            block = re.search(rf"^export IO_{side}_PINS = \\\n((?:\s+u_pad_\w+(?: \\)?\n)+)",
+            block = re.search(rf"^export IO_{side}_PINS = \\\n((?:\s+sg13g2_IOPad_\w+(?: \\)?\n)+)",
                               self.config + "\n", re.M)
             self.assertIsNotNone(block, side)
-            names = re.findall(r"u_pad_\w+", block.group(1))
+            names = re.findall(r"sg13g2_IOPad_\w+", block.group(1))
             self.assertLessEqual(len(names), 17, side)
             placed += names
         instances = pad_instances()
         self.assertEqual(67, len(instances))
-        self.assertEqual(8, sum(1 for name in instances if re.match(r"u_pad_(io)?v(dd|ss)_\d$", name)))
+        self.assertEqual(8, sum(1 for name in instances if re.match(r"sg13g2_IOPad_(io)?v(dd|ss)_\d$", name)))
         self.assertEqual(sorted(instances), sorted(placed))
         self.assertEqual(len(placed), len(set(placed)))
 
@@ -112,7 +112,7 @@ class IhpChip(unittest.TestCase):
         self.assertIn("current_design n2m_chip", sdc)
         self.assertIn("set clk_period 40.0", sdc)
         self.assertIn("set clk_period $::env(N2A_CLOCK_PERIOD)", sdc)
-        self.assertIn("create_clock -name $clk_name -period $clk_period [get_pins u_pad_clk/p2c]", sdc)
+        self.assertIn("create_clock -name $clk_name -period $clk_period [get_pins sg13g2_IOPad_clk/p2c]", sdc)
         pdn = (self.here / "pdn.tcl").read_text()
         self.assertIn("-connect_to_pads", pdn)
         self.assertIn("RM_IHPSG13_1P_", pdn)

@@ -11,8 +11,8 @@ if { [info exists ::env(N2A_CLOCK_PERIOD)] } {
 }
 set clk_io_pct 0.2
 
-create_clock -name $clk_name -period $clk_period [get_pins u_pad_clk/p2c]
-set_ideal_network [get_pins u_pad_clk/p2c]
+create_clock -name $clk_name -period $clk_period [get_pins sg13g2_IOPad_clk/p2c]
+set_ideal_network [get_pins sg13g2_IOPad_clk/p2c]
 set clk_io_name vclk_$clk_name
 create_clock -name $clk_io_name -period $clk_period
 
