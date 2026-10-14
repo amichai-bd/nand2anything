@@ -105,7 +105,7 @@ classes, all explained and none a routing defect:
 
 | Rule | Count | Cause |
 | --- | ---: | --- |
-| `M2Fil.h/k` | 18 | Metal2 coverage outside 25..75% in the 800 x 800 um windows over the pad-ring bands (y below 800 or above 1600 um). ORFS fills the core only; chip-level filling of the pad ring is a tapeout step. |
+| `M2Fil.h/k` | 18 | Metal2 coverage outside 25..75% in the 800 x 800 um windows at y below 800 or above 1600 um. Each window spans the unfilled pad ring and the lower or upper SRAM macro row with its halos (core y 360..2040); the middle band, holding the logic channel and its core fill, passes. Chip-level fill over the pad ring and macro areas is a tapeout step. |
 | `M2.j/k` | 1 | Global Metal2 density below 35%, the same cause. |
 | `M1.b` | 2 | Metal1 0.145 um apart (rule 0.18) where an `sg13g2_decap_4` filler abuts an `sg13g2_and2_1` (two places, x 1343..1346 um). A library cell-pair abutment, not routing; a tapeout run would drop that filler next to that cell. |
 
