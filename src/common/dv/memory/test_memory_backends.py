@@ -973,12 +973,16 @@ class BackendSelectionTests(unittest.TestCase):
                      "common_tdp_ram_invalid_depth", "common_tdp_ram_invalid_data_width",
                      "common_tdp_ram_invalid_addr_width",
                      "common_sync_ram_wt", "common_sync_ram_wt_8192x16", "common_sync_ram_wt_ihp",
-                     "common_sdp_ram_ihp"):
+                     "common_sdp_ram_ihp", "common_sdp_ram_enabled_ihp"):
             self.assertIn(name, targets)
         for name in ("common_sync_ram_wt", "common_sync_ram_wt_8192x16", "common_sync_ram_wt_ihp"):
             self.assertEqual(targets[name]["test_module"], "src.common.dv.memory.test_sync_ram_wt")
             self.assertEqual(targets[name]["testcase"], "sync_ram_wt_contract")
         self.assertEqual(targets["common_sdp_ram_ihp"]["testcase"], "sdp_ram_contract")
+        for name in ("common_sdp_ram_enabled", "common_sdp_ram_enabled_intel_stub",
+                     "common_sdp_ram_enabled_ihp"):
+            self.assertEqual(targets[name]["test_module"], "src.common.dv.memory.test_sdp_ram_enabled")
+            self.assertEqual(targets[name]["testcase"], "enabled_sdp_contract")
         for name in ("common_sdp_ram", "common_sdp_ram_16384x8", "common_sdp_ram_512x141",
                      "common_sdp_ram_intel_stub"):
             self.assertEqual(targets[name]["test_module"], "src.common.dv.memory.test_sdp_ram")

@@ -62,7 +62,7 @@ change reruns its stub targets and the source test before a fresh fit.
 | Read-first collision | All-bits-different write returns the complete old word, then the new |
 | Disabled write | Storage unchanged |
 | No hold / stable address | Output changes every edge on alternating addresses; a constant address holds across other writes |
-| Enabled variant (`enabled_sdp_contract`, portable and stub) | 128-bit patterns; addresses toggled and last-read address written while disabled; enabled `OLD_DATA` and later visibility |
+| Enabled variant (`enabled_sdp_contract`: `common_sdp_ram_enabled` 256 x 128 portable, `common_sdp_ram_enabled_intel_stub`, `common_sdp_ram_enabled_ihp` 2048 x 16 over two IHP 2P banks and the DV macro model) | Patterns masked to the port width; addresses toggled and last-read address written while disabled; enabled `OLD_DATA` and later visibility; `DEPTH-1` sits in the second IHP bank |
 
 Targets: `common_sdp_ram` (256 x 32), `common_sdp_ram_16384x8`,
 `common_sdp_ram_512x141`, `common_sdp_ram_intel_stub`, `common_sdp_ram_ihp`

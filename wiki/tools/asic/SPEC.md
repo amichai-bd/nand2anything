@@ -146,6 +146,10 @@ together.
   ([chip HAS](../../src/nand2tetris/chip/HAS.md)), and a design with on-chip
   initialized memory must prove the contents survive with `gatesim` on its
   netlist.
+- **No LVS on IHP.** The ORFS 26Q2 `ihp-sg13g2` platform leaves
+  `KLAYOUT_LVS_FILE` unset (commented out in its `config.mk`), so `make lvs`
+  reports "LVS not supported on this platform". IHP designs record KLayout DRC
+  only; LVS is a tapeout-time step outside this flow.
 - `gatesim` cell models are zero-delay; the SRAM and pad models are the DV
   models, not vendor timing views.
 
