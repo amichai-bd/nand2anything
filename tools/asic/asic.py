@@ -472,6 +472,7 @@ def run_flow(config: dict, env: dict, *, design: str, platform: str, stage: str,
     run_env["PATH"] = f"{home / 'toolchain/bin'}{os.pathsep}{env.get('PATH', '')}"
     # Design configs that use the extra IHP SRAM views find them here.
     run_env[config["ihp_sram"]["env"]] = str(sram_dir(config, home))
+    source = source_revision()  # at start: the commit the flow actually read
     log = work / "flow.log"
     targets = [STAGE_TARGETS[stage]] + (["drc"] if drc and stage == "finish" else [])
     started = time.monotonic()
@@ -497,7 +498,7 @@ def run_flow(config: dict, env: dict, *, design: str, platform: str, stage: str,
     summary["status"] = status
     summary["elapsed_s"] = round(time.monotonic() - started, 1)
     summary["toolchain"] = tool_versions(config, env)
-    summary["source"] = source_revision()
+    summary["source"] = source
     summary["work"] = str(work.relative_to(ROOT))
     (work / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
