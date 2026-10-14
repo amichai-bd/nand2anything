@@ -5,16 +5,13 @@ import json
 from pathlib import Path
 import re
 import unittest
+from src.nand2linux.tools.tests.test_split_dq_compatibility import check_legacy_body, check_soc_controls
 from .g2_composed_program import BASE,DATA,STORES,SIGNATURE,STORE_VALUE,program
 from .g2_composed_oracle import FIELDS,check
 
 def check_registry_sources(sources):
-    # The idle product JTAG endpoint retains its shared, exact reset diagnostics.
-    own = 'src/nand2linux/dv/platform/n2l_g2_composed_lint.v'
-    jtag = 'src/nand2linux/dv/input/n2l_jtag_soc_lint.v'
-    assert [p for p in sources if p.endswith('_lint.v')] == [own, jtag]
-    assert sources[0] == own
-    assert sources[sources.index(jtag) - 1] == 'src/common/rtl/n2a_jtag_keyboard.sv'
+    # Preserve the exact split-DQ and idle-JTAG subjects at their source boundaries.
+    check_soc_controls(sources, 'src/nand2linux/dv/platform/n2l_g2_composed_lint.v')
     assert sources[-1] == 'src/nand2linux/dv/platform/n2l_g2_composed_fixture.sv'
 
 
@@ -134,8 +131,10 @@ class Composed(unittest.TestCase):
         self.assertLess(n['stop'],BASE+0x400)
     def test_source_binding_and_registry(self):
         root=Path(__file__).resolve().parents[4]
+        # Keep the historical body guard; only legacy split-DQ port sinks differ.
+        fixture_path='src/nand2linux/dv/platform/n2l_halt_fixture.sv'
+        check_legacy_body(fixture_path, (root/fixture_path).read_bytes())
         pins={
-            'src/nand2linux/dv/platform/n2l_halt_fixture.sv': 'c4f5d2e72b68e47734008abf1e075b31424476266fdea7a4b0d93515b3d4c059',
             'src/nand2linux/rtl/ls/n2l_ma.sv': 'f6280961f8f6ae4c4ae821aacbfa8e5048f7191287f609dbe772f3bc97d830db',
             'src/nand2linux/rtl/core/n2l_ctrl.sv': '36e628dd281b448ec67bbed833950434ca05501f70aa6933020155d08b7ff3b7',
             'src/nand2linux/rtl/ls/n2l_dcache.sv': '6228de22fec4ce5191dc6b77ead8d1ca44f499f6a98861b986e1589a247488c4',
@@ -164,8 +163,10 @@ class Composed(unittest.TestCase):
                         sources+['foreign_lint.v']):
                 with self.subTest(control=control),self.assertRaises(AssertionError):
                     check_registry_sources(bad)
-        moved=sources.copy(); moved.insert(1,moved.pop(moved.index(controls[1])))
-        with self.assertRaises(AssertionError):check_registry_sources(moved)
+        for control in controls[1:]:
+            moved=sources.copy(); moved.insert(1,moved.pop(moved.index(control)))
+            with self.subTest(moved=control),self.assertRaises(AssertionError):
+                check_registry_sources(moved)
         with self.assertRaises(AssertionError):check_registry_sources(sources[1:]+sources[:1])
 
     def test_passive_child_sinks_have_exact_port_types(self):

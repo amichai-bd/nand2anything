@@ -41,6 +41,8 @@ module n2l_sdram_ctrl #(
     // Legacy unit compositions retain their 25 MHz direct-pin profile.
     // The board and fast-domain acceptance compositions select FAST_IO.
     parameter bit FAST_IO = 1'b0,
+    // Padless consumers select separate DQ input/output/enable; legacy pins remain default.
+    parameter bit DQ_SPLIT = 1'b0,
     parameter int REFRESH_INTERVAL = FAST_IO ? n2l_sdram_pkg::SDRAM_FAST_REFRESH_INTERVAL : n2l_sdram_pkg::SDRAM_REFRESH_INTERVAL,
     parameter int REFRESH_DEADLINE = FAST_IO ? n2l_sdram_pkg::SDRAM_FAST_REFRESH_DEADLINE : n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE,
     parameter int READ_CAPTURE = FAST_IO ? n2l_sdram_pkg::SDRAM_FAST_READ_CAPTURE : n2l_sdram_pkg::SDRAM_READ_CAPTURE,
@@ -84,6 +86,9 @@ module n2l_sdram_ctrl #(
     output logic                                      DRAM_CLK,
     output logic                                      DRAM_CS_N,
     inout  tri   [n2l_sdram_pkg::SDRAM_DATA_W-1:0]    DRAM_DQ,
+    input  logic [31:0]                               DRAM_DQ_i,
+    output logic [31:0]                               DRAM_DQ_o,
+    output logic                                      DRAM_DQ_oe,
     output logic [3:0]                                DRAM_DQM,
     output logic                                      DRAM_RAS_N,
     output logic                                      DRAM_WE_N
@@ -92,6 +97,7 @@ module n2l_sdram_ctrl #(
     n2l_sdram_pkg::t_sdram_state   state_Q1H;
     n2l_sdram_pkg::t_sdram_state   next_state;
     n2l_sdram_pkg::t_sdram_command command;
+    logic [31:0]    dq_read;
     logic           drive_data;
     logic [n2l_sdram_pkg::SDRAM_DATA_W-1:0] write_beat;
     logic           refresh_issued;
@@ -186,7 +192,7 @@ module n2l_sdram_ctrl #(
             next_state.address[25:2], next_state.write_data, next_state.mask,
             commit_pending, reset_commit, REFRESH_INTERVAL, SAFE_HOLD_R);
         `N2A_DFF_ARST_VAL(pins_q, pins_next, clk, rst, RESET_PINS)
-        `N2A_DFF(dq_input_q, DRAM_DQ, clk)
+        `N2A_DFF(dq_input_q, dq_read, clk)
         `N2A_DFF_ARST_VAL(cke_q, 1'b1, clk, rst, 1'b0)
         `N2A_DFF_ARST_VAL(cs_q, 1'b0, clk, rst, 1'b1)
         assign read_beat = dq_input_q;
@@ -200,7 +206,7 @@ module n2l_sdram_ctrl #(
             state_Q1H.count, state_Q1H.refresh_age, state_Q1H.initialized,
             state_Q1H.address[25:2], state_Q1H.write_data, state_Q1H.mask,
             commit_pending, reset_commit, REFRESH_INTERVAL, SAFE_HOLD_R);
-        assign read_beat = DRAM_DQ;
+        assign read_beat = dq_read;
         assign command = rst ? n2l_sdram_pkg::SDRAM_NOP_CMD : pins_q.command;
         assign DRAM_CKE = !rst;
         assign DRAM_CS_N = rst;
@@ -213,7 +219,18 @@ module n2l_sdram_ctrl #(
     assign DRAM_ADDR = pins_q.address;
     assign DRAM_BA = pins_q.bank;
     assign write_beat = pins_q.data;
-    assign DRAM_DQ = drive_data ? write_beat : 32'bz;
+    assign DRAM_DQ_o = write_beat;
+    assign DRAM_DQ_oe = drive_data;
+    generate
+    if (DQ_SPLIT) begin : g_split_dq
+        // No tristate driver exists in this elaborated digital-core branch.
+        assign dq_read = DRAM_DQ_i;
+    end else begin : g_resolved_dq
+        assign dq_read = DRAM_DQ;
+        assign DRAM_DQ = drive_data ? write_beat : 32'bz;
+        `N2A_UNUSED_BITS(unused_split_input, DRAM_DQ_i)
+    end
+    endgenerate
     assign read_index = state_Q1H.count[1:0] - 2'(READ_CAPTURE);
 
     // Refreshes after initialisation (the eight of the power-up excluded)

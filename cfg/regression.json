@@ -5465,13 +5465,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2l_interrupt_take:test",
-        "run_id": "b6823dfd530d491c8a87933cddac142d",
-        "profile": "cloud-py312-cocotb210-verilator5052-gxx133-rv132-clean-jobs2-v1",
-        "cache": "clean",
-        "elapsed": 89.78809727800035,
+        "run_id": "6c1236e9a04843fba8ed9832c6ede987",
+        "elapsed": 215.00763814899983,
         "result": "PASS",
-        "recipe_sha256": "3e1116c552d98e51632ee9ea549c829ea7d23599892a123b1e9e1610d37d579f",
-        "revision": "5b8ee2f5feb7b3c72a5c4397d59a9aac74265965"
+        "recipe_sha256": "4a918c2ff12dccc50a095351bfc070693f69ebad5d6aaffe7352051fa7840bdf",
+        "revision": "567d7a5babd2324cc26d3c966162af0b4961ad46",
+        "profile": "cloud-nix-py3135-embed3138-cocotb210-vlt5052-gxx142-rv132-clean-jobs2-shared-v1",
+        "cache": "clean"
       }
     },
     "registry:n2l_irq_core:test": {

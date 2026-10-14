@@ -11,7 +11,7 @@ CONTROL = 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v'
 CONTROL_SHA = 'b36986694c98bddb2977148f33b4e29150ae81e74db0dd9ee1d7ef4fb815a739'
 # The n2l_pkg.sv pin covers the hostwin/mailbox constants and address predicates.
 # n2l_pkg is pinned with its memory-map provenance header; behavioral constants are part of the pin.
-PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '7370c4e346d7ad14eeaebf302cc177320435f5dc1d7ae202a67f826acae60d1d', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '5bb18fa343866421f4a2c1b12938e6c41b043a34f5e577db586d38cf2e5cfcd2', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'd7006eb1890875bb0ac95e9298b7b9274a0ad4bb85bdc105590ee913a306cde9', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': '0b537bf45020322bc52566f6b839724271d2a971000131d01e4c4be815252e13', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': 'd2a61ce5b0ec05349995ebc49092c881bf816cd10cc0a88990edaffecdc76a61', 'src/common/rtl/macros.vh': '6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
+PINS = {'src/nand2linux/rtl/core/n2l_pkg.sv': '7370c4e346d7ad14eeaebf302cc177320435f5dc1d7ae202a67f826acae60d1d', 'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '5bb18fa343866421f4a2c1b12938e6c41b043a34f5e577db586d38cf2e5cfcd2', 'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '4858a68c05c98d66c1b921c2f813d4a0f5532b759bc12b567c84e613819b2610', 'src/nand2linux/dv/memory/n2l_sdram_board_fixture.sv': '9d26b2276d0d05b125b69f94315c507b9aed5e82ad112908cf2003eb5d2eb9d9', 'src/nand2linux/dv/memory/n2l_sdram_board_wrong_fixture.sv': 'd2a61ce5b0ec05349995ebc49092c881bf816cd10cc0a88990edaffecdc76a61', 'src/common/rtl/macros.vh': '6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd', 'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210'}
 
 BOOT_PINS = {
     'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': 'b276c2e2ebf2e907b760728dc5efacdc4d6304ce1209362331a216e1d03c1cf1',
@@ -76,7 +76,8 @@ class BoardLintTests(unittest.TestCase):
                           'n2l_sdram_fast_capture_early', 'n2l_sdram_fast_capture_late',
                           'n2l_sdram_fast_hold_negative',
                           'n2l_sdram_crossing_response_error', 'n2l_sdram_crossing_hold_error',
-                          'n2l_sdram_crossing_stale_credit', 'n2l_sdram_crossing_held_view_error'])
+                          'n2l_sdram_crossing_stale_credit', 'n2l_sdram_crossing_held_view_error',
+                          'n2l_sdram_split_legacy', 'n2l_sdram_split_fast'])
         for name, count in zip(names[3:], (4, 5)):
             self.assertEqual(targets[name]['sources'], [CONTROL] + list(PINS)[:count])
         self.assertEqual(targets[names[0]]['sources'], [CONTROL, *list(PINS)[:2],

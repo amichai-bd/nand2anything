@@ -30,6 +30,21 @@ proves serial loading.
 The integrated and serial targets use Verilator 5.052, warning-fatal, 2,400,000
 clocks and 480 s wall.
 
+### Neutral ASIC core
+
+| Target | Evidence |
+| --- | --- |
+| `n2d_asic_soc` | Warning-clean full source closure without PLL, inert TAP, simulation memory or external SDRAM model. |
+| `n2d_asic_soc_integration` (59) | Reuses the unchanged DE2-115 external-pin/software oracle against the ASIC core through a DV-only board-shaped clock/pin adapter: UART load, CPU/cache execution, four-bank burst-eight SDRAM, masks and refresh, PS/2 delivery, framebuffer/palette swaps and VGA. Split DQ output-enable is checked against BFM drive. |
+| `n2d_asic_soc_scan` (59) | Neutral scan signals reach the live keyboard endpoint inside the full SoC; status, delivery count and replay-safe sequence are checked. |
+| `test_asic_core.py` | Required blocks and fixed full geometry, no vendor clock/TAP in the source closure, reproducible source hashes and fail-closed backend selection. |
+
+The full-core targets initially select portable RAMs. Memory-mapped ASIC
+runs require the same oracle with the qualified macro models, plus the
+common memory contract matrix; a synthesis black box without verified
+physical/timing views is not a qualified memory. No board behavior is
+inferred from these simulations.
+
 ### Structure and macro compatibility checks
 
 - Source moves: byte-compare moved files and validate source lists, header

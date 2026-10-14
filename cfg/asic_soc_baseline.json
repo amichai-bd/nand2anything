@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "comparison_id": "n2a-full-soc-ihp-typ-v1",
+  "qualification": "candidate: requires reviewed synthesis, behavior, mapping and timing coverage receipts",
+  "issue": 593,
+  "tool_owner": {
+    "path": "cfg/asic.json",
+    "sha256": "7aa50aea2731291abf856042062f1e4cc442a221ba35014d34679630aa40b5b9"
+  },
+  "platform": "ihp-sg13g2",
+  "boundary": "padless full integrated digital SoC; external clocks, pads, DAC and SDRAM device",
+  "analysis": {
+    "process": "typical",
+    "voltage_v": 1.2,
+    "temperature_c": 25,
+    "time_unit": "ns",
+    "capacitance_unit": "pF",
+    "wire_rc": "pinned ORFS setRC.tcl before extraction; pinned IHP_rcx_patterns.rules after extraction",
+    "corners_qualified": [
+      "typ_1p20V_25C"
+    ],
+    "other_corners": "not qualified; notably fast macro uses -55 C while bundled standard cells use -40 C"
+  },
+  "orfs_platform": {
+    "repository": "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts",
+    "commit": "036d106273e66855cd5214d49518fd0f0df7de61",
+    "license": "IHP platform views Apache-2.0; ORFS scripts BSD-3-Clause",
+    "files": {
+      "flow/platforms/ihp-sg13g2/config.mk": "5309d7dc1ccc243c0fa1bcd34614a428080d9f06aa650a8addb871894308a16e",
+      "flow/platforms/ihp-sg13g2/cells_latch.v": "4f975ef4a05fa67ae023700644629002fe3d61001f548bc844676ad5183e836e",
+      "flow/platforms/ihp-sg13g2/cells_clkgate.v": "08a86b2b9762b6b3f471a665c19ae69da074a23d514373725c0935112f8b641a",
+      "flow/platforms/ihp-sg13g2/lef/sg13g2_tech.lef": "aac2cecc5b5f9ba58fdf4ab9de9adcdb800084c08491208d1f9530889626e58e",
+      "flow/platforms/ihp-sg13g2/lef/sg13g2_stdcell.lef": "c7575039af0b124e1834c407bfb9ac7a2db576d1e3533d98474dad3fbc2af589",
+      "flow/platforms/ihp-sg13g2/lib/sg13g2_stdcell_typ_1p20V_25C.lib": "968b0cfdcefc49a88d9a5c48874769eaad9aba3509e1240b5e14a821bb07a3c4",
+      "flow/platforms/ihp-sg13g2/lib/sg13g2_stdcell_slow_1p08V_125C.lib": "ed1cff6e4d66d89d200e94c2213b8926a71c451218ca2df9b1157c98460e4b1d",
+      "flow/platforms/ihp-sg13g2/lib/sg13g2_stdcell_fast_1p32V_m40C.lib": "547c5fb3ef0eabe0362de7fb361ff736f6791987996b4b1af39b70deb569a72e",
+      "flow/platforms/ihp-sg13g2/gds/sg13g2_stdcell.gds": "6ee92931ad70eeb8f79ca89fe0d4f38892d9e7e14d1a1b21bfb7118e55bf232f",
+      "flow/platforms/ihp-sg13g2/cdl/sg13g2_stdcell.cdl": "3d83e2f99a5c638ebcf947cd1c27b8365024fbe921970a48bc7658e7bdeee1b7",
+      "flow/platforms/ihp-sg13g2/setRC.tcl": "65e6eb8bdedcfe31eb289d0d367ca5e46802aa627d8670b5a00fa6608a50b45e",
+      "flow/platforms/ihp-sg13g2/IHP_rcx_patterns.rules": "ffda02d57a6ecb39b02268be9511d89ef072911f17bd2dcd095f3f3cbeb5a905",
+      "flow/platforms/ihp-sg13g2/rcx_patterns.rules": "ffda02d57a6ecb39b02268be9511d89ef072911f17bd2dcd095f3f3cbeb5a905",
+      "flow/platforms/ihp-sg13g2/fastroute.tcl": "ee86bac7e56c51d2d82ce1864e17b7e23c167863bb9fea8cda0165b1a4e53c9b",
+      "flow/platforms/ihp-sg13g2/make_tracks.tcl": "4d0006e4036a5f77df9d7d21968f163f3b46aef80186c7bb141a355d9188cb11",
+      "flow/platforms/ihp-sg13g2/pdn.tcl": "b4a333acd7ad86b061ab03b61eeb7974dce2ca804a9eda33e74395c5b772212f",
+      "flow/platforms/ihp-sg13g2/tapcell.tcl": "085437f583f75b709da9373668979917894f32586c913827c674084498c05331",
+      "flow/platforms/ihp-sg13g2/fill.json": "caa72771f05022642b5c850ed128799df8f2f76741b248964453a1ad015467dd",
+      "flow/platforms/ihp-sg13g2/sg13g2.lyt": "bec60c325ab5f4b2c141f2c697b6c2b47d87c8404943ee38e375c4adbca27039",
+      "flow/platforms/ihp-sg13g2/sg13g2.map": "7a359ddacd8f4517b5986e6cc46c436ba2232aaf6951f7d0f2849c920f338207",
+      "flow/platforms/ihp-sg13g2/drc/sg13g2_minimal.lydrc": "90f8a95f2cfe68bab1e2b9ce2b9c2b0ea6aaee89aeba2580b292088e61ebcbcc",
+      "flow/platforms/ihp-sg13g2/drc/sg13g2_maximal.lydrc": "46f21123f6439da8e46f2eb32035d4870c2125ee1a1684308937597c4d4d608a",
+      "flow/platforms/ihp-sg13g2/lvs/sg13g2.lvs": "77e144ceb3ed8e3a48e6f36e4497be6cdd4354afda7df212df4e1b0cb89855c3"
+    }
+  },
+  "sram": {
+    "source": "IHP-Open-PDK ihp-sg13g2/libs.ref/sg13g2_sram (Apache-2.0)",
+    "url": "https://raw.githubusercontent.com/IHP-GmbH/IHP-Open-PDK/5e6d592e4002946a4616f798c357f0f3c06cf3b6/ihp-sg13g2/libs.ref/sg13g2_sram/",
+    "commit": "5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+    "env": "N2A_IHP_SRAM",
+    "files": {
+      "lef/RM_IHPSG13_2P_1024x16_c2_bm_bist.lef": "58b4b1fe3c62856aed6f0c5c67c7739f6687dbfe7db8b493299e186738e95dcc",
+      "lib/RM_IHPSG13_2P_1024x16_c2_bm_bist_typ_1p20V_25C.lib": "bd6702406ba76f4aa818958fc18edf4cc78cf9b23ecd73a8823757341e0eb41f",
+      "lib/RM_IHPSG13_2P_1024x16_c2_bm_bist_slow_1p08V_125C.lib": "406d5c0127dd98c158b51fcbb7acd69dae60a5d8592392d1878e559108d8f3c5",
+      "lib/RM_IHPSG13_2P_1024x16_c2_bm_bist_fast_1p32V_m55C.lib": "cc48c44aa2075dc43fc0c554dd2da1208216e10ad83d1460c6c0b60b3d04bca6",
+      "gds/RM_IHPSG13_2P_1024x16_c2_bm_bist.gds": "689f0338bb86a4be8e07556d57e66e20a0598cc4260243bd0e584618839f3f2f",
+      "cdl/RM_IHPSG13_2P_1024x16_c2_bm_bist.cdl": "4991cc3326985cf7d64f3525b16df8609fa028b32f1854745147175b4ffeaa4a",
+      "doc/RM_IHPSG13_2P_1024x16_c2_bm_bist.txt": "6b62be149d1533431e5ffc4eb251feb9445ea8d01b6cda0f87461ff3abb73708"
+    },
+    "license": "Apache-2.0"
+  },
+  "eligible_macro": "RM_IHPSG13_2P_1024x16_c2_bm_bist",
+  "macro_footprint_um": [
+    402.61,
+    385.37
+  ],
+  "memory_rules": {
+    "mock_large_memories": false,
+    "minimum_inferred_memory_limit_bits": 16384,
+    "owner_tables": "full-capacity live-value ownership tables map to standard-cell state, never SRAM capacity reduction",
+    "rom": "complete validated boot image with verified synthesis INIT binding",
+    "independent_clock": "Linux pixel replicas use unchanged portable DC RTL mapped to full-capacity standard cells (eight 1024x8 arrays); direct IHP DC macro backend is not eligible because silicon overlap storage integrity is unqualified"
+  },
+  "projects": {
+    "nand2doom": {
+      "profile": "src/nand2doom/cfg/asic_soc.json",
+      "top": "n2d_asic_soc"
+    },
+    "nand2linux": {
+      "profile": "src/nand2linux/cfg/asic_core.json",
+      "top": "n2l_asic_core"
+    }
+  },
+  "other_platforms": {
+    "sky130hd": "blocked: full-memory physical backend/views not qualified",
+    "asap7": "predictive estimate only; full-memory physical backend/views not qualified"
+  }
+}

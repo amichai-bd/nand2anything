@@ -14,9 +14,9 @@ CONTROL_SHA = 'f099d8c031a8264d90bd7f28fbc191546e903e27381f5da39de07dca7cb86064'
 PINS = {
     'src/nand2linux/rtl/core/n2l_pkg.sv': '7370c4e346d7ad14eeaebf302cc177320435f5dc1d7ae202a67f826acae60d1d',
     'src/nand2linux/rtl/ls/n2l_sdram_pkg.sv': '5bb18fa343866421f4a2c1b12938e6c41b043a34f5e577db586d38cf2e5cfcd2',
-    'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': 'd7006eb1890875bb0ac95e9298b7b9274a0ad4bb85bdc105590ee913a306cde9',
+    'src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv': '4858a68c05c98d66c1b921c2f813d4a0f5532b759bc12b567c84e613819b2610',
     'src/nand2linux/dv/memory/n2l_sdram_model.sv': '3a4078bb5841847c3d6b90f60e7f6f2bee0ccdef2a7f9d6aed47037e1156da4b',
-    'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': '36a293a64b6e7a96dec2ff77bfe742bfbb493d55a2db51ce6d37ad1ee5b5fe77',
+    'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv': 'acfdb0029300d4873f2a2fbf1ed66b6835e2e683f00c8534c06f8b97e28d767c',
     'src/common/rtl/macros.vh': '6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd',
     'src/common/rtl/assertion_macros.vh': 'cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210',
 }

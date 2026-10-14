@@ -118,6 +118,7 @@ class InventoryTests(unittest.TestCase):
             'registry:common_vga_timing_640x480:compile',
             'registry:n2d_system_product:compile',
             'registry:n2d_system_product_synthesis:compile',
+            'registry:n2d_asic_soc:compile',
             'registry:n2d_perf_fast:compile', 'registry:n2d_perf_sdram:compile',
             'registry:n2d_perf_fast_fst:compile', 'registry:n2d_perf_sdram_fst:compile',
             'registry:n2d_perf_fast_half:compile', 'registry:n2d_perf_sdram_half:compile'})

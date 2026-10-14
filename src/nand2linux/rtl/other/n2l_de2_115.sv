@@ -79,6 +79,8 @@ module n2l_de2_115 #(
     output logic        DRAM_RAS_N,
     output logic        DRAM_WE_N
 );
+    logic [31:0] unused_split_dq_output;
+    logic unused_split_dq_enable;
 
     // The one board clock value: the PLL divides 50 MHz by 2 for it
     // (n2l_de2_115_pll) and the SDRAM refresh scheduling and the PS/2 timeout
@@ -276,7 +278,7 @@ module n2l_de2_115 #(
         .DRAM_CKE           (DRAM_CKE),
         .DRAM_CLK           (dram_clk_unused),
         .DRAM_CS_N          (DRAM_CS_N),
-        .DRAM_DQ            (DRAM_DQ),
+        .DRAM_DQ            (DRAM_DQ), .DRAM_DQ_i('0), .DRAM_DQ_o(unused_split_dq_output), .DRAM_DQ_oe(unused_split_dq_enable),
         .DRAM_DQM           (DRAM_DQM),
         .DRAM_RAS_N         (DRAM_RAS_N),
         .DRAM_WE_N          (DRAM_WE_N),

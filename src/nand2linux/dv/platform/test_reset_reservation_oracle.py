@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from src.nand2linux.tools.tests.test_split_dq_compatibility import check_legacy_body, check_soc_controls
 from .reset_reservation_program import BASE,DATA,images
 from .reset_reservation_oracle import check_boundary,check_records
 from . import test_reset_reservation as observer
@@ -13,14 +14,11 @@ from . import test_reset_reservation as observer
 def check_registry_sources(sources, cache_sources):
     own = 'src/nand2linux/dv/platform/n2l_reset_reservation_lint.v'
     halt = 'src/nand2linux/dv/platform/n2l_halt_lint.v'
-    jtag = 'src/nand2linux/dv/input/n2l_jtag_soc_lint.v'
-    assert [p for p in sources if p.endswith('_lint.v')] == [own, jtag]
-    assert [p for p in cache_sources if p.endswith('_lint.v')] == [halt, jtag]
-    assert sources[0] == own and cache_sources[0] == halt
-    # Replace only the target-specific control, retaining the shared JTAG control
+    check_soc_controls(sources, own)
+    check_soc_controls(cache_sources, halt)
+    # Replace only the target-specific control, retaining both shared controls
     # and every source in order. Stripping all *_lint.v loses that contract.
     assert sources[1:] == cache_sources[1:]
-    assert sources[sources.index(jtag) - 1] == 'src/common/rtl/n2a_jtag_keyboard.sv'
 
 
 def positive():
@@ -76,9 +74,10 @@ class Oracle(unittest.TestCase):
         self.assertEqual([w&127 for w in pair[1][:3]],[0x37,0x13,0x13])
         self.assertEqual(pair[1][3],0x185425af)  # sc.w a1,t0,(s0)
         root=Path(__file__).resolve().parents[4]
+        fixture_path='src/nand2linux/dv/platform/n2l_halt_fixture.sv'
+        check_legacy_body(fixture_path, (root/fixture_path).read_bytes())
         for p,digest in {
             'src/nand2linux/dv/platform/linux_driver.py':'3852771a0cc635aa3e16860b5a1f0f7f998076cc2b85130ea80a9c21ac42af0b',
-            'src/nand2linux/dv/platform/n2l_halt_fixture.sv': 'c4f5d2e72b68e47734008abf1e075b31424476266fdea7a4b0d93515b3d4c059',
             'src/nand2linux/rtl/ls/n2l_atomic.sv': 'f8c94213d5765596a822474254419965bdd3cd98b1dda3a3722c3396e19041b4',
         }.items():self.assertEqual(hashlib.sha256((root/p).read_bytes()).hexdigest(),digest)
         targets=json.loads((root/'src/nand2linux/cfg/targets.json').read_text())['targets']

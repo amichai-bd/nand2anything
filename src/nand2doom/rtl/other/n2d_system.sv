@@ -18,7 +18,10 @@ module n2d_system
     parameter int unsigned DCACHE_WAYS = 4,
     // D-cache next-line prefetch buffer lines (memory/HAS.md); 0 disables
     // the prefetch. Board tops select it.
-    parameter int unsigned DCACHE_PREFETCH_LINES = 2
+    parameter int unsigned DCACHE_PREFETCH_LINES = 2,
+    // ASIC core supplies the neutral scan interface; FPGA and DV retain
+    // their source-list-selected Virtual JTAG backend by default.
+    parameter bit EXTERNAL_JTAG = 1'b0
 ) (
     input  logic        clk_i,
     input  logic        reset_i,
@@ -26,6 +29,10 @@ module n2d_system
     input  logic        ps2_clk_i,
     input  logic        ps2_data_i,
     output logic        uart_tx_o,
+    input  logic        scan_tck_i, scan_tdi_i, scan_capture_i, scan_shift_i,
+    input  logic        scan_update_i, scan_update_ir_i,
+    input  logic [1:0]  scan_ir_i,
+    output logic        scan_tdo_o,
 
     output logic        halt_ack_o,
     output logic        observation_valid_o,
@@ -551,11 +558,29 @@ module n2d_system
     // Host keyboard over Virtual JTAG (io/HAS.md): the common mailbox endpoint
     // offers raw Set-2 bytes as the input FIFO's lowest-priority producer. The
     // scan backend is selected by source list (idle portable TAP in simulation).
-    n2d_jtag_tap u_jtag_tap (
-        .tck_o(jtag_tck), .tdi_o(jtag_tdi), .capture_o(jtag_capture),
-        .shift_o(jtag_shift), .update_o(jtag_update),
-        .update_ir_o(jtag_update_ir), .ir_o(jtag_ir), .tdo_i(jtag_tdo)
-    );
+    generate
+        if (EXTERNAL_JTAG) begin : g_external_jtag
+            assign jtag_tck = scan_tck_i;
+            assign jtag_tdi = scan_tdi_i;
+            assign jtag_capture = scan_capture_i;
+            assign jtag_shift = scan_shift_i;
+            assign jtag_update = scan_update_i;
+            assign jtag_update_ir = scan_update_ir_i;
+            assign jtag_ir = scan_ir_i;
+        end else begin : g_virtual_jtag
+            // These boundary inputs are deliberately unused by the legacy
+            // source-selected TAP. Witness only this parameter-disabled arm.
+            logic unused_scan_inputs;
+            assign unused_scan_inputs = ^{scan_tck_i, scan_tdi_i, scan_capture_i,
+                scan_shift_i, scan_update_i, scan_update_ir_i, scan_ir_i};
+            n2d_jtag_tap u_jtag_tap (
+                .tck_o(jtag_tck), .tdi_o(jtag_tdi), .capture_o(jtag_capture),
+                .shift_o(jtag_shift), .update_o(jtag_update),
+                .update_ir_o(jtag_update_ir), .ir_o(jtag_ir), .tdo_i(jtag_tdo)
+            );
+        end
+    endgenerate
+    assign scan_tdo_o = jtag_tdo;
     n2a_jtag_keyboard u_jtag_keyboard (
         .clk_i, .reset_i, .tck_i(jtag_tck), .ir_i(jtag_ir),
         .capture_i(jtag_capture), .shift_i(jtag_shift), .update_i(jtag_update),
