@@ -89,7 +89,7 @@ selecting it. No Intel backend exists until a Quartus consumer needs one.
 
 A consumer may use either contract for the same array only if it never
 consumes the word returned for a write edge, and it asserts that. The Hack
-data port is the first such consumer ([system HAS](../../nand2tetris/chip/HAS.md)).
+data port is the first such consumer ([chip HAS](../../nand2tetris/chip/HAS.md)).
 
 ## Independent-clock read replica (collision-undefined)
 
