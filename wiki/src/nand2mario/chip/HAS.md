@@ -83,7 +83,7 @@ IHP-Open-PDK files `asic.py install` fetches.
 
 | Design | Platforms | Top | Inputs |
 | --- | --- | --- | --- |
-| `nand2mario/n2m_chip` | `ihp-sg13g2` | `n2m_chip` | [`n2m_chip.mk`](../../../../src/nand2mario/asic/openroad/n2m_chip.mk); [IHP config](../../../../src/nand2mario/asic/openroad/ihp-sg13g2/n2m_chip/config.mk): pad order per side, 2600 um die, core box, power grid, macro views |
+| `nand2mario/n2m_chip` | `ihp-sg13g2` | `n2m_chip` | [`n2m_chip.mk`](../../../../src/nand2mario/asic/openroad/n2m_chip.mk); [IHP config](../../../../src/nand2mario/asic/openroad/ihp-sg13g2/n2m_chip/config.mk): pad order per side, 2400 um die, core box, power grid with a ring on the supply pads, macro views, automatic macro placement, hold-repair margin for the macro data hold |
 | `nand2mario/n2m_chip_core` | `ihp-sg13g2`, `sky130hd`, `asap7` | `n2m_chip_core` | [`n2m_chip_core.mk`](../../../../src/nand2mario/asic/openroad/n2m_chip_core.mk); VRAM/WRAM mocked to one row (`SYNTH_MOCK_LARGE_MEMORIES`), so core-only rows are logic only |
 
 ```sh
