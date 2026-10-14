@@ -135,7 +135,7 @@ ASIC inputs live in `src/nand2doom/asic/openroad/`
 ([flow](../../../tools/asic/SPEC.md#design-inputs)):
 
 - [`n2d_asic_top.mk`](../../../../src/nand2doom/asic/openroad/n2d_asic_top.mk)
-  holds the ordered 43-file closure and one backend per memory contract:
+  holds the ordered 44-file closure and one backend per memory contract:
   `n2a_sync_ram_asic`, the portable SDP and TDP RAMs, and the portable TAP
   (still instantiated, its outputs unused). Every array stays behavioral;
   macro mapping and its proofs are entry work.
