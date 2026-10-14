@@ -32,6 +32,15 @@
             "target": "hack_system_smoke"
           },
           "top": "hack_computer"
+        },
+        "hack-chip": {
+          "kind": "simulation",
+          "summary": "IHP ASIC chip top (pad ring, reset synchronizer, Hack computer core with the IHP SRAM backends and external program port) under the hack_chip_smoke target with DV macro and pad models.",
+          "sources": {
+            "registry": "src/nand2tetris/cfg/targets.json",
+            "target": "hack_chip_smoke"
+          },
+          "top": "hack_chip"
         }
       }
     },

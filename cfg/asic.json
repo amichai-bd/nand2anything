@@ -35,9 +35,196 @@
       "!/docs/"
     ]
   },
+  "ihp_sram": {
+    "source": "IHP-Open-PDK ihp-sg13g2/libs.ref/sg13g2_sram (Apache-2.0)",
+    "url": "https://raw.githubusercontent.com/IHP-GmbH/IHP-Open-PDK/5e6d592e4002946a4616f798c357f0f3c06cf3b6/ihp-sg13g2/libs.ref/sg13g2_sram/",
+    "commit": "5e6d592e4002946a4616f798c357f0f3c06cf3b6",
+    "dir": "ihp-sram",
+    "env": "N2A_IHP_SRAM",
+    "files": {
+      "lef/RM_IHPSG13_1P_4096x16_c3_bm_bist.lef": "5c6de4b6ca251e3fc9c14b9f1db877af60f5c3f39d07dcfb82993a38c28d1410",
+      "lib/RM_IHPSG13_1P_4096x16_c3_bm_bist_typ_1p20V_25C.lib": "aac82a09330dafef0c33262590ff42cd220f2e8ce46021d5db21d4eea8dd1994",
+      "lib/RM_IHPSG13_1P_4096x16_c3_bm_bist_slow_1p08V_125C.lib": "a329a42256675e37ecaacc1647d68fa629924d3453653e24f8c8e00b74c31283",
+      "lib/RM_IHPSG13_1P_4096x16_c3_bm_bist_fast_1p32V_m55C.lib": "cdc119d318f94be765f2803df4555751f21affd6f97ea5da02ae8d3088450455",
+      "gds/RM_IHPSG13_1P_4096x16_c3_bm_bist.gds": "43a5cf0b30cad20c999191c5280400aa70ecb0c2c315a7ee8162d0a3e29ce035",
+      "cdl/RM_IHPSG13_1P_4096x16_c3_bm_bist.cdl": "8ff30b05db370cd08c01ae93e7064955f916dbdb951cca7e54e550a777b4bdba",
+      "doc/RM_IHPSG13_1P_4096x16_c3_bm_bist.txt": "3cadd43add17e30165c930bf303763d3ead2d387dad7a61366cb6561af4f1cd9",
+      "lef/RM_IHPSG13_2P_1024x16_c2_bm_bist.lef": "58b4b1fe3c62856aed6f0c5c67c7739f6687dbfe7db8b493299e186738e95dcc",
+      "lib/RM_IHPSG13_2P_1024x16_c2_bm_bist_typ_1p20V_25C.lib": "bd6702406ba76f4aa818958fc18edf4cc78cf9b23ecd73a8823757341e0eb41f",
+      "lib/RM_IHPSG13_2P_1024x16_c2_bm_bist_slow_1p08V_125C.lib": "406d5c0127dd98c158b51fcbb7acd69dae60a5d8592392d1878e559108d8f3c5",
+      "lib/RM_IHPSG13_2P_1024x16_c2_bm_bist_fast_1p32V_m55C.lib": "cc48c44aa2075dc43fc0c554dd2da1208216e10ad83d1460c6c0b60b3d04bca6",
+      "gds/RM_IHPSG13_2P_1024x16_c2_bm_bist.gds": "689f0338bb86a4be8e07556d57e66e20a0598cc4260243bd0e584618839f3f2f",
+      "cdl/RM_IHPSG13_2P_1024x16_c2_bm_bist.cdl": "4991cc3326985cf7d64f3525b16df8609fa028b32f1854745147175b4ffeaa4a",
+      "doc/RM_IHPSG13_2P_1024x16_c2_bm_bist.txt": "6b62be149d1533431e5ffc4eb251feb9445ea8d01b6cda0f87461ff3abb73708"
+    }
+  },
+  "render": {
+    "width_px": 1000,
+    "colors": 32,
+    "detail_max_um": 1000,
+    "outline_cells": "RM_IHPSG13_\\w+|sg13g2_IOPad\\w+|sg13g2_Corner",
+    "corner": {
+      "cells": "RM_IHPSG13_\\w+",
+      "anchor": "top-left",
+      "size_um": [
+        240,
+        160
+      ],
+      "width_px": 800
+    },
+    "layers": {
+      "ihp-sg13g2": [
+        {
+          "layer": "134/0",
+          "color": "#c9a227",
+          "hollow": true
+        },
+        {
+          "layer": "126/0",
+          "color": "#8b6914",
+          "hollow": true
+        },
+        {
+          "layer": "67/0",
+          "color": "#7b3fa0",
+          "hollow": false
+        },
+        {
+          "layer": "50/0",
+          "color": "#2e8b57",
+          "hollow": false
+        },
+        {
+          "layer": "30/0",
+          "color": "#20b2aa",
+          "hollow": false
+        },
+        {
+          "layer": "10/0",
+          "color": "#d2691e",
+          "hollow": false
+        },
+        {
+          "layer": "8/0",
+          "color": "#4169e1",
+          "hollow": false,
+          "detail": true
+        },
+        {
+          "layer": "5/0",
+          "color": "#e06666",
+          "hollow": false,
+          "detail": true
+        },
+        {
+          "layer": "1/0",
+          "color": "#b6d7a8",
+          "hollow": false,
+          "detail": true
+        }
+      ],
+      "sky130hd": [
+        {
+          "layer": "72/20",
+          "color": "#c9a227",
+          "hollow": true
+        },
+        {
+          "layer": "71/20",
+          "color": "#7b3fa0",
+          "hollow": false
+        },
+        {
+          "layer": "70/20",
+          "color": "#2e8b57",
+          "hollow": false
+        },
+        {
+          "layer": "69/20",
+          "color": "#d2691e",
+          "hollow": false
+        },
+        {
+          "layer": "68/20",
+          "color": "#4169e1",
+          "hollow": false,
+          "detail": true
+        },
+        {
+          "layer": "67/20",
+          "color": "#a0a0a0",
+          "hollow": false,
+          "detail": true
+        },
+        {
+          "layer": "66/20",
+          "color": "#e06666",
+          "hollow": false,
+          "detail": true
+        },
+        {
+          "layer": "65/20",
+          "color": "#b6d7a8",
+          "hollow": false,
+          "detail": true
+        }
+      ],
+      "asap7": [
+        {
+          "layer": "70/0",
+          "color": "#c9a227",
+          "hollow": true
+        },
+        {
+          "layer": "60/0",
+          "color": "#8b6914",
+          "hollow": false
+        },
+        {
+          "layer": "50/0",
+          "color": "#7b3fa0",
+          "hollow": false
+        },
+        {
+          "layer": "40/0",
+          "color": "#2e8b57",
+          "hollow": false
+        },
+        {
+          "layer": "30/0",
+          "color": "#20b2aa",
+          "hollow": false
+        },
+        {
+          "layer": "20/0",
+          "color": "#d2691e",
+          "hollow": false
+        },
+        {
+          "layer": "19/0",
+          "color": "#4169e1",
+          "hollow": false,
+          "detail": true
+        },
+        {
+          "layer": "7/0",
+          "color": "#e06666",
+          "hollow": false,
+          "detail": true
+        },
+        {
+          "layer": "11/0",
+          "color": "#b6d7a8",
+          "hollow": false,
+          "detail": true
+        }
+      ]
+    }
+  },
   "platforms": {
     "sky130hd": {"time_unit_ns": 1.0, "role": "comparison open PDK, fabricable"},
-    "ihp-sg13g2": {"time_unit_ns": 1.0, "role": "primary open PDK, fabricable"},
+    "ihp-sg13g2": {"time_unit_ns": 1.0, "role": "primary open PDK, fabricable",
+                   "gatesim_liberty": "lib/sg13g2_stdcell_typ_1p20V_25C.lib"},
     "asap7": {"time_unit_ns": 0.001, "role": "predictive 7 nm, timing and area only"}
   },
   "stages": ["synth", "floorplan", "place", "cts", "route", "finish"],

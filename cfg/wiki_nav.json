@@ -141,6 +141,13 @@
               ]
             },
             {
+              "dir": "wiki/src/nand2tetris/chip",
+              "items": [
+                "wiki/src/nand2tetris/chip/HAS.md",
+                "wiki/src/nand2tetris/chip/DV.md"
+              ]
+            },
+            {
               "dir": "wiki/src/nand2tetris/rtl-diagram",
               "items": [
                 "wiki/src/nand2tetris/rtl-diagram/nand2tetris-rtl-diagram.html"

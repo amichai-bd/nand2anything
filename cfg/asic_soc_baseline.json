@@ -5,7 +5,7 @@
   "issue": 593,
   "tool_owner": {
     "path": "cfg/asic.json",
-    "sha256": "7f99ba5f0b204f3d4607843416181f606d8642a6d8fe575726dc0f4e2df22524"
+    "sha256": "7aa50aea2731291abf856042062f1e4cc442a221ba35014d34679630aa40b5b9"
   },
   "platform": "ihp-sg13g2",
   "boundary": "padless full integrated digital SoC; external clocks, pads, DAC and SDRAM device",

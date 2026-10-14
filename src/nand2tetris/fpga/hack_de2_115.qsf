@@ -53,6 +53,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_ps2_keys.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_uart_mmio.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_uart_bridge.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_vga.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_computer_core.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/system/hack_computer.sv
 
 # 50 MHz oscillator and KEY[0] reset (active low, 2.5 V bank)

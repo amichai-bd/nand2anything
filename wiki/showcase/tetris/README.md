@@ -77,6 +77,28 @@ not keyboard input. [webcam-provenance.json](webcam-provenance.json) holds the
 programmed SOF SHA-256 and photo hash; the capture UTC time was not retained
 and is explicitly unknown.
 
+## ASIC layouts
+
+**Label: post-route layout, not fabricated.** KLayout batch renders of the
+ORFS 26Q2 `6_final.gds` of the [n2t ASIC chip](../../src/nand2tetris/chip/HAS.md#estimates)
+reference baseline (claude-cloud): no photograph, no silicon, no timing
+signoff. `asic.py render` draws fixed layer colours (top metals hollow, lower
+metals solid, black macro and pad outlines; fill hidden) into palette PNGs
+without metadata, so the same GDS gives byte-identical files.
+
+| Image | Platform, design | View |
+| --- | --- | --- |
+| ![IHP full chip](asic-hack_chip-ihp-sg13g2.png) | IHP SG13G2, `hack_chip` | Whole die: pad ring, 14 SRAM macros, logic channel, power grid |
+| ![IHP SRAM corner](asic-hack_chip-ihp-sg13g2-corner.png) | IHP SG13G2, `hack_chip` | 240 x 160 um at the top-left corner of the lowest SRAM macro: its pin edge, the core ring and filler rows |
+| ![sky130hd logic](asic-hack_computer_core-sky130hd.png) | sky130hd, `hack_computer_core` | Logic only, no pads or memories |
+| ![IHP logic](asic-hack_computer_core-ihp-sg13g2.png) | IHP SG13G2, `hack_computer_core` | Logic only |
+| ![ASAP7 logic](asic-hack_computer_core-asap7.png) | ASAP7 (predictive), `hack_computer_core` | Logic only; never fabricable |
+
+[asic-provenance.json](asic-provenance.json) holds each image's design,
+platform, run commit, GDS SHA-256, KLayout version, view box, bytes and
+SHA-256. Regenerate: `asic.py run` then `asic.py render` per row, at the
+recorded commit.
+
 ## Architecture and tests
 
 [Panels explained](../README.md#architecture-and-tests-panels): repository data, not board evidence.

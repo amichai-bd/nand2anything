@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from pathlib import Path
+from src.nand2linux.tools.tests.test_split_dq_compatibility import check_soc_controls
 from .host_write_rejection import BASE, WORD, INITIAL, FINAL, POISON, UNMAPPED, program, check
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -204,12 +205,12 @@ class OracleTests(unittest.TestCase):
         halt_sources = targets['n2l_halt_regression']['sources']
         self.assertEqual(halt_sources[0], 'src/nand2linux/dv/platform/n2l_halt_lint.v')
         # Replace only the named target-local control, preserving the ordered
-        # product/fixture closure and the shared JTAG composition diagnostics.
+        # product/fixture closure and shared split-DQ/JTAG composition diagnostics.
         self.assertEqual(t['sources'][1:], halt_sources[1:])
-        self.assertEqual([s for s in t['sources'] if s.endswith('.v')], [
-            'src/nand2linux/dv/platform/n2l_host_write_rejection_lint.v',
-            'src/nand2linux/dv/input/n2l_jtag_soc_lint.v',
-        ])
+        check_soc_controls(t['sources'], 'src/nand2linux/dv/platform/n2l_host_write_rejection_lint.v')
+        check_soc_controls(halt_sources, 'src/nand2linux/dv/platform/n2l_halt_lint.v')
+        self.assertEqual([s for s in t['sources'] if s.endswith('.v')],
+                         [s for s in t['sources'] if s.endswith('_lint.v')])
         self.assertEqual((t['top'],t['clock_hz'],t['default_seed'],t['max_cycles'],t['timeout_seconds']),
                          ('n2l_halt_fixture',25000000,85,26500,120))
         self.assertEqual(t['testcase'],'rejected_host_write_preserves_reservation')
@@ -239,7 +240,8 @@ class OracleTests(unittest.TestCase):
         registry = ROOT/'src/nand2linux/cfg/targets.json'
         original = registry.read_text()
         read_text = Path.read_text
-        for mutation in ('drop_jtag', 'extra_control', 'replace_control', 'reorder', 'both_drop_jtag'):
+        for mutation in ('drop_jtag', 'extra_control', 'replace_control', 'reorder', 'both_drop_jtag',
+                         'drop_split', 'both_drop_split', 'duplicate_split', 'both_move_split'):
             with self.subTest(mutation=mutation):
                 data = json.loads(original)
                 targets = data['targets']
@@ -249,6 +251,18 @@ class OracleTests(unittest.TestCase):
                     sources.remove(jtag)
                     if mutation == 'both_drop_jtag':
                         targets['n2l_halt_regression']['sources'].remove(jtag)
+                elif mutation in ('drop_split', 'both_drop_split', 'duplicate_split', 'both_move_split'):
+                    split = 'src/nand2linux/dv/platform/n2l_split_dq_lint.v'
+                    lists = [sources]
+                    if mutation.startswith('both_'):
+                        lists.append(targets['n2l_halt_regression']['sources'])
+                    for paths in lists:
+                        if mutation == 'duplicate_split':
+                            paths.append(split)
+                        else:
+                            paths.remove(split)
+                            if mutation == 'both_move_split':
+                                paths.insert(1, split)
                 elif mutation == 'extra_control':
                     sources.append('src/nand2linux/dv/platform/unqualified_lint.v')
                 elif mutation == 'replace_control':

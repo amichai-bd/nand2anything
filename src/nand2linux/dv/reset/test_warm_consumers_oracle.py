@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from src.nand2linux.tools.tests.test_split_dq_compatibility import check_soc_controls
 from .warm_consumers_oracle import (DEFAULTS,BOUNDS,FRAME_PIXELS,FRAME_WAIT,CASE_BUDGET,MAX_CYCLES,
     reset_defaults,seeded,pixel_step,acceptance,byte_deadline,StartupObservation,ROM_STARTUP_WORK,
     refresh_tx_delay)
@@ -293,9 +294,7 @@ class Consumers(unittest.TestCase):
                          (12500000,CASE_BUDGET,120,88))
         self.assertEqual((target['testcase'],other['testcase']),('warm_consumers_response','warm_consumers_refresh'))
         self.assertNotIn('n2l_warm_consumers',targets)
-        self.assertEqual([p for p in target['sources'] if p.endswith('_lint.v')],
-                         ['src/nand2linux/dv/reset/n2l_warm_consumers_lint.v',
-                          'src/nand2linux/dv/input/n2l_jtag_soc_lint.v'])
+        check_soc_controls(target['sources'], 'src/nand2linux/dv/reset/n2l_warm_consumers_lint.v')
         fixture=(root/'src/nand2linux/dv/fpga/n2l_loader_fixture.sv').read_text()
         wrapper=(root/'src/nand2linux/dv/reset/n2l_warm_consumers_fixture.sv').read_text()
         boundary_contract(fixture,wrapper)

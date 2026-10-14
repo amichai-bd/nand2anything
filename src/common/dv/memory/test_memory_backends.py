@@ -6,7 +6,10 @@ one contract mutually exclusive in every registry and Quartus configuration,
 keep the third n2a_sync_ram ASIC file exclusive of those two and out of every
 Quartus list, forbid `ifdef inside every backend file, keep the DV-only
 altsyncram port stub out of every synthesis source list, and check that the
-stub rejects the shapes each contract forbids.
+stub rejects the shapes each contract forbids. The IHP SRAM backends
+(n2a_sync_ram_wt, n2a_sdp_ram) match their portable twins, tie the macros as
+the HAS requires, and appear only in IHP ORFS design includes or in Verilator
+targets that also list their DV macro model.
 """
 import json
 from pathlib import Path
@@ -25,6 +28,24 @@ SYNC_BACKENDS = (
 )
 ROM_INTEL = "src/common/rtl/n2a_rom_intel.sv"
 TDP_INTEL = "src/common/rtl/n2a_tdp_ram_intel.sv"
+SYNC_WT = "src/common/rtl/n2a_sync_ram_wt.sv"
+SYNC_WT_IHP = "src/common/rtl/n2a_sync_ram_wt_ihp.sv"
+SDP_PORTABLE = "src/common/rtl/n2a_sdp_ram_portable.sv"
+SDP_IHP = "src/common/rtl/n2a_sdp_ram_ihp.sv"
+# IHP backend -> (portable twin, DV macro model it needs in Verilator, macro cell).
+IHP_BACKENDS = {
+    SYNC_WT_IHP: (SYNC_WT, "src/common/dv/memory/RM_IHPSG13_1P_4096x16_c3_bm_bist.sv",
+                  "RM_IHPSG13_1P_4096x16_c3_bm_bist"),
+    SDP_IHP: (SDP_PORTABLE, "src/common/dv/memory/RM_IHPSG13_2P_1024x16_c2_bm_bist.sv",
+              "RM_IHPSG13_2P_1024x16_c2_bm_bist"),
+}
+# Every backend file of a contract; a source list holds at most one per group.
+CONTRACT_BACKENDS = {
+    "n2a_sync_ram": SYNC_BACKENDS,
+    "n2a_sync_ram_wt": (SYNC_WT, SYNC_WT_IHP),
+    "n2a_sdp_ram": (SDP_PORTABLE, "src/common/rtl/n2a_sdp_ram_intel.sv", SDP_IHP),
+}
+ORFS_DESIGN_INCLUDES = "src/*/asic/openroad/*.mk"
 # The single Linux implementation's Quartus list is its checked-in QSF (QUARTUS_QSF_FILES).
 QUARTUS_CONFIG_GLOBS = ("src/*/cfg/*quartus*.json",)
 
@@ -271,6 +292,7 @@ def _check_quartus_selection(sources):
     listed = set(sources)
     assert STUB not in listed, "DV port stub in a Quartus list"
     assert SYNC_ASIC not in listed, "ASIC sync RAM backend in a Quartus list"
+    assert not (set(IHP_BACKENDS) & listed), "IHP SRAM backend in a Quartus list"
     _sync_backends_listed(sources)
     assert not any("/dv/" in s for s in listed), "DV source in a Quartus list"
     for portable, intel, module in PAIRS:
@@ -707,6 +729,107 @@ class NegativeFixtureTests(unittest.TestCase):
                 self.assertTrue(all(len(l) == digits and int(l, 16) < (1 << width) for l in lines), lines)
 
 
+def _orfs_design_sources():
+    """(include, platforms of its configs, listed repository sources) for every
+    ORFS shared design include; sources are the $(N2A_ROOT)/... entries."""
+    for include in sorted(ROOT.glob(ORFS_DESIGN_INCLUDES)):
+        design = include.stem
+        platforms = sorted(p.parent.parent.name for p in include.parent.glob(f"*/{design}/config.mk"))
+        sources = re.findall(r"\$\(N2A_ROOT\)/(\S+\.s?v)", include.read_text())
+        yield include.relative_to(ROOT).as_posix(), platforms, sources
+
+
+def _check_ihp_selection(sources, *, ihp_design=False, verilator=False):
+    """At most one backend per contract; an IHP backend only in an IHP-only
+    design include or beside its DV macro model in Verilator; DV models never
+    in an ORFS list."""
+    listed = set(sources)
+    for module, files in CONTRACT_BACKENDS.items():
+        chosen = [f for f in files if f in listed]
+        assert len(chosen) <= 1, f"{module}: more than one backend listed: {chosen}"
+    for backend, (_, model, _) in IHP_BACKENDS.items():
+        if backend not in listed:
+            continue
+        if verilator:
+            assert model in listed, f"{backend} without its DV macro model {model}"
+        else:
+            assert ihp_design, f"{backend} listed by a non-IHP design include"
+    if not verilator:
+        assert not any("/dv/" in s for s in listed), "DV source in an ORFS design include"
+
+
+class IhpBackendTests(unittest.TestCase):
+    def test_ihp_backends_match_portable_twins(self):
+        for backend, (portable, _, cell) in IHP_BACKENDS.items():
+            with self.subTest(backend=backend):
+                text = (ROOT / backend).read_text()
+                twin = (ROOT / portable).read_text()
+                self.assertEqual(re.findall(r"^module\s+(\w+)", text, re.M),
+                                 re.findall(r"^module\s+(\w+)", twin, re.M))
+                for module in re.findall(r"^module\s+(\w+)", twin, re.M):
+                    body = lambda t: t.split(f"module {module} ", 1)[1].split(");", 1)[0]
+                    self.assertEqual(_module_ports(body(twin)), _module_ports(body(text)), module)
+                self.assertEqual(text.count("lint_off DECLFILENAME"), 1)
+                self.assertEqual(len(re.findall(r"lint_off (?!DECLFILENAME)", text)), 0)
+                self.assertNotIn("`ifdef", text)
+                self.assertNotIn("`ifndef", text)
+                self.assertNotIn("altsyncram", text)
+                code = _code_text(text)
+                self.assertIn(f"{cell} u_sram (", code)
+                # Datasheet ties: DLY high, BIST off, full-word masks.
+                for pin, value in (("A_DLY", "1'b1"), ("A_BIST_EN", "1'b0"),
+                                   ("A_BM", "{MACRO_DATA_WIDTH{1'b1}}")):
+                    self.assertRegex(code, rf"\.{pin}\s*\({re.escape(value)}\)")
+
+    def test_sdp_ihp_separates_ports_by_clock_edge(self):
+        code = _code_text((ROOT / SDP_IHP).read_text())
+        self.assertIn("assign read_clock = !clk_i;", code)
+        for pin, value in (("A_CLK", "clk_i"), ("A_REN", "1'b0"), ("B_CLK", "read_clock"),
+                           ("B_WEN", "1'b0"), ("B_REN", "1'b1"), ("B_DLY", "1'b1"),
+                           ("B_BIST_EN", "1'b0")):
+            self.assertRegex(code, rf"\.{pin}\s*\({re.escape(value)}\)")
+        self.assertIn("`N2A_DFF_EN(read_data_o, DATA_WIDTH'(selected_read_data), clk_i, read_enable_i)", code)
+
+    def test_sync_wt_ihp_uses_native_write_through(self):
+        code = _code_text((ROOT / SYNC_WT_IHP).read_text())
+        for pin, value in (("A_CLK", "clk_i"), ("A_REN", "1'b1"), ("A_WEN", "write_enable_i")):
+            self.assertRegex(code, rf"\.{pin}\s*\({re.escape(value)}\)")
+
+    def test_orfs_design_includes_select_backends_by_platform(self):
+        designs = list(_orfs_design_sources())
+        self.assertTrue(any(name.endswith("/hack_chip.mk") for name, _, _ in designs))
+        for name, platforms, sources in designs:
+            with self.subTest(include=name):
+                self.assertTrue(platforms, f"{name} has no platform config")
+                for source in sources:
+                    _repo_source(source)
+                _check_ihp_selection(sources, ihp_design=platforms == ["ihp-sg13g2"])
+
+    def test_verilator_targets_list_ihp_backends_with_their_models(self):
+        seen = 0
+        for registry, targets in _registries():
+            for name, target in targets.items():
+                with self.subTest(registry=registry, target=name):
+                    _check_ihp_selection(target["sources"], verilator=True)
+                    seen += bool(set(IHP_BACKENDS) & set(target["sources"]))
+        self.assertGreaterEqual(seen, 3)
+
+    def test_ihp_selection_guard_rejects_bad_lists(self):
+        model = IHP_BACKENDS[SDP_IHP][1]
+        _check_ihp_selection([SDP_IHP, model], verilator=True)
+        _check_ihp_selection([SDP_IHP, SYNC_WT_IHP], ihp_design=True)
+        for sources, options in (
+                ([SDP_IHP], {"verilator": True}),
+                ([SDP_IHP], {"ihp_design": False}),
+                ([SDP_IHP, SDP_PORTABLE], {"ihp_design": True}),
+                ([SYNC_WT, SYNC_WT_IHP], {"ihp_design": True}),
+                ([SDP_IHP, model], {"ihp_design": True})):
+            with self.subTest(sources=sources, options=options), self.assertRaises(AssertionError):
+                _check_ihp_selection(sources, **options)
+        with self.assertRaises(AssertionError):
+            _check_quartus_selection([SDP_IHP])
+
+
 class BackendSelectionTests(unittest.TestCase):
     def test_verilator_targets_select_one_backend_and_stub_only_with_intel(self):
         intel_files = {intel for _, intel, _ in PAIRS}
@@ -841,8 +964,14 @@ class BackendSelectionTests(unittest.TestCase):
                      "common_rom_invalid_depth", "common_rom_invalid_data_width", "common_rom_missing_plusarg",
                      "common_tdp_ram", "common_tdp_ram_16384x8", "common_tdp_ram_intel_stub",
                      "common_tdp_ram_invalid_depth", "common_tdp_ram_invalid_data_width",
-                     "common_tdp_ram_invalid_addr_width"):
+                     "common_tdp_ram_invalid_addr_width",
+                     "common_sync_ram_wt", "common_sync_ram_wt_8192x16", "common_sync_ram_wt_ihp",
+                     "common_sdp_ram_ihp"):
             self.assertIn(name, targets)
+        for name in ("common_sync_ram_wt", "common_sync_ram_wt_8192x16", "common_sync_ram_wt_ihp"):
+            self.assertEqual(targets[name]["test_module"], "src.common.dv.memory.test_sync_ram_wt")
+            self.assertEqual(targets[name]["testcase"], "sync_ram_wt_contract")
+        self.assertEqual(targets["common_sdp_ram_ihp"]["testcase"], "sdp_ram_contract")
         for name in ("common_sdp_ram", "common_sdp_ram_16384x8", "common_sdp_ram_512x141",
                      "common_sdp_ram_intel_stub"):
             self.assertEqual(targets[name]["test_module"], "src.common.dv.memory.test_sdp_ram")
