@@ -5,8 +5,10 @@
 #
 # Inputs are the n2m_system sources of the n2m_chip target with the ASIC
 # memory backends: n2m_dual_port_ram_asic.sv maps the 8 KiB VRAM and WRAM to
-# the common single-port n2a_sync_ram (n2a_sync_ram_asic.sv) and keeps OAM,
-# HRAM and the loader buffer as flops. The display tier, the on-chip and
+# the common write-through single-port n2a_sync_ram_wt and keeps OAM, HRAM
+# and the loader buffer as flops. Here the store is its portable (behavioral)
+# backend, which core-only configs mock; the IHP chip (n2m_chip.mk) selects
+# the IHP macro backend instead. The display tier, the on-chip and
 # SDRAM backings are listed only so every instantiated or generate-selected
 # module elaborates; DISPLAY = 0 and CART_EXTERNAL = 1 leave nothing that
 # consumes them. SYNTHESIS drops the simulation-only assertion macros.
@@ -30,7 +32,7 @@ export VERILOG_FILES = \
     $(N2A_ROOT)/src/nand2mario/rtl/core/n2m_cpu.sv \
     $(N2A_ROOT)/src/nand2mario/rtl/core/n2m_timebase.sv \
     $(N2A_ROOT)/src/nand2mario/rtl/memory/n2m_memory_pkg.sv \
-    $(N2A_ROOT)/src/common/rtl/n2a_sync_ram_asic.sv \
+    $(N2A_ROOT)/src/common/rtl/n2a_sync_ram_wt.sv \
     $(N2A_ROOT)/src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv \
     $(N2A_ROOT)/src/nand2mario/rtl/memory/n2m_memory_decode.sv \
     $(N2A_ROOT)/src/nand2mario/rtl/memory/n2m_memory.sv \

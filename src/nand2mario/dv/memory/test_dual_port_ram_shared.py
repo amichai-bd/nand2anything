@@ -1,5 +1,5 @@
 """ASIC backend of n2m_dual_port_ram, shared single-port path (8 KiB byte
-store): every edge's outputs equal an independent model of the portable
+store, over either n2a_sync_ram_wt backend): every edge's outputs equal an independent model of the portable
 two-port contract (port A write-first on a same-port collision, port B
 read-first against port A, valid registers, data holds), under the sharing
 rule the backend documents: port A never reads on a port-B read edge or
@@ -17,6 +17,33 @@ from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
 
 CLOCK_PERIOD_NS = 40
 DEPTH = 8192
+
+
+class Store:
+    """Backdoor to the shared store's bytes in either n2a_sync_ram_wt backend:
+    the portable byte array, or the IHP backend's 4096 x 16 macro model rows
+    holding two bytes each (address bit 0 picks the lane)."""
+
+    def __init__(self, store):
+        try:
+            self.words = store.g_bank[0].u_sram.memory
+            self.packed = True
+        except AttributeError:
+            self.words = store.memory
+            self.packed = False
+
+    def write_all(self, data):
+        if self.packed:
+            for row in range(len(data) // 2):
+                self.words[row].value = data[2 * row] | data[2 * row + 1] << 8
+        else:
+            for index, value in enumerate(data):
+                self.words[index].value = value
+
+    def read(self, address):
+        if self.packed:
+            return (int(self.words[address >> 1].value) >> (8 * (address & 1))) & 0xFF
+        return int(self.words[address].value)
 
 
 class Model:
@@ -66,8 +93,8 @@ async def shared_sram_contract(dut):
     rng = random.Random(seed)
     cocotb.log.info('n2m_dual_port_ram shared SRAM seed=%d bound=%d', seed, bound)
     memory = [rng.randrange(256) for _ in range(DEPTH)]
-    for index, value in enumerate(memory):
-        dut.dut.g_shared_sram.u_store.memory[index].value = value
+    store = Store(dut.dut.g_shared_sram.u_store)
+    store.write_all(memory)
     model = Model(memory)
     for name in ('reset_a_i', 'reset_b_i', 'read_a_i', 'write_a_i', 'address_a_i', 'write_data_a_i',
                  'read_b_i', 'address_b_i'):
@@ -110,6 +137,6 @@ async def shared_sram_contract(dut):
         await drive(dut, model, read_a, write_a, address_a, rng.randrange(256), read_b, address_b)
         edges += 1
     await drive(dut, model)                                   # retire a last posted write
-    observed = [int(dut.dut.g_shared_sram.u_store.memory[a].value) for a in hot]
+    observed = [store.read(a) for a in hot]
     assert observed == [model.memory[a] for a in hot], 'final store contents'
     cocotb.log.info('shared SRAM contract passed: edges=%d', edges)

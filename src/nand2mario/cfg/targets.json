@@ -1969,7 +1969,7 @@
       "description": "nand2mario ASIC RAM backend: the shared single-port path (8 KiB VRAM/WRAM store over n2a_sync_ram) equals the portable two-port contract edge for edge under the documented sharing rule, including posted writes under port-B bursts and their forwarding",
       "top": "n2m_dual_port_ram_shared_fixture",
       "sources": [
-        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_wt.sv",
         "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv",
         "src/nand2mario/dv/memory/n2m_dual_port_ram_shared_fixture.sv"
       ],
@@ -1996,7 +1996,7 @@
         "src/nand2mario/rtl/core/n2m_cpu.sv",
         "src/nand2mario/rtl/core/n2m_timebase.sv",
         "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
-        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_wt.sv",
         "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv",
         "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
         "src/nand2mario/rtl/memory/n2m_memory.sv",
@@ -2068,7 +2068,7 @@
         "src/nand2mario/rtl/core/n2m_cpu.sv",
         "src/nand2mario/rtl/core/n2m_timebase.sv",
         "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
-        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_wt.sv",
         "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv",
         "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
         "src/nand2mario/rtl/memory/n2m_memory.sv",
@@ -2140,7 +2140,7 @@
         "src/nand2mario/rtl/core/n2m_cpu.sv",
         "src/nand2mario/rtl/core/n2m_timebase.sv",
         "src/nand2mario/rtl/memory/n2m_memory_pkg.sv",
-        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_sync_ram_wt.sv",
         "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv",
         "src/nand2mario/rtl/memory/n2m_memory_decode.sv",
         "src/nand2mario/rtl/memory/n2m_memory.sv",
@@ -2195,6 +2195,23 @@
         "CART_ROM_BYTES": 32768,
         "CART_RAM_BYTES": 8192
       }
+    },
+    "n2m_dual_port_ram_shared_ihp": {
+      "kind": "cocotb",
+      "description": "nand2mario ASIC RAM backend on the IHP write-through backend through the DV macro model (two bytes per 4096x16 row): the shared single-port path equals the portable two-port contract edge for edge",
+      "top": "n2m_dual_port_ram_shared_fixture",
+      "sources": [
+        "src/common/dv/memory/RM_IHPSG13_1P_4096x16_c3_bm_bist.sv",
+        "src/common/rtl/n2a_sync_ram_wt_ihp.sv",
+        "src/nand2mario/rtl/memory/n2m_dual_port_ram_asic.sv",
+        "src/nand2mario/dv/memory/n2m_dual_port_ram_shared_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2mario.dv.memory.test_dual_port_ram_shared",
+      "testcase": "shared_sram_contract",
+      "default_seed": 584,
+      "max_cycles": 20000
     }
   }
 }

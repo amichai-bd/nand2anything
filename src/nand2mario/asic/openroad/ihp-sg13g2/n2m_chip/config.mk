@@ -20,9 +20,7 @@ export SDC_FILE = $(_N2A_HERE)/constraint.sdc
 # ihp_sram); the pad views from the platform when FOOTPRINT_TCL is set.
 # ADDITIONAL_LIBS makes synthesis black-box the macro and pad cells; no
 # Verilog of either is read.
-N2M_IHP_RAM_BACKEND ?= $(N2A_ROOT)/src/common/rtl/n2a_sync_ram_wt_ihp.sv
 _N2M_1P = RM_IHPSG13_1P_4096x16_c3_bm_bist
-export VERILOG_FILES := $(filter-out %/n2a_sync_ram_asic.sv,$(VERILOG_FILES)) $(N2M_IHP_RAM_BACKEND)
 export ADDITIONAL_LEFS += $(N2A_IHP_SRAM)/lef/$(_N2M_1P).lef
 export ADDITIONAL_LIBS += $(N2A_IHP_SRAM)/lib/$(_N2M_1P)_typ_1p20V_25C.lib \
                           $(PLATFORM_DIR)/lib/sg13g2_io_typ_1p2V_3p3V_25C.lib

@@ -4,8 +4,8 @@
 // the DV targets that prove this mapping) selects it.
 //
 // A store of SRAM_MIN_BYTES or more on one clock (the 8 KiB VRAM and WRAM)
-// is one single-port n2a_sync_ram, the common contract that the ASIC flow
-// maps to SRAM macros, shared by both ports. Port B keeps priority and its
+// is one single-port n2a_sync_ram_wt, the common write-through contract
+// whose IHP backend maps it to SRAM macros, shared by both ports. Port B keeps priority and its
 // exact timing; a port-A write on a port-B read edge is posted for the next
 // free edge and forwarded to later port-B reads of its address, so the
 // outputs equal the portable backend's on every edge provided port A never
@@ -17,7 +17,8 @@
 // contract's port registers are kept (read-valid registers, the port-A
 // write-first bypass, the data holds). No output uses the store's word on
 // a write edge: a same-edge port-A read and write returns the bypassed
-// write data, so the store may be read-first or write-through. Smaller or
+// write data, so the write-through collision of the store is never seen
+// (asserted below, as the common contract requires). Smaller or
 // dual-clock stores (OAM, HRAM, the loader buffer) keep the portable
 // two-port array, which the ASIC flow maps to flops.
 //
@@ -99,7 +100,7 @@ module n2m_dual_port_ram #(
       `N2A_DFF(forward_q, forward_d, clk_a_i)
       `N2A_DFF(forward_data_q, pend_data_q, clk_a_i)
 
-      n2a_sync_ram #(
+      n2a_sync_ram_wt #(
         .DATA_WIDTH (DATA_WIDTH),
         .DEPTH      (DEPTH)
       ) u_store (

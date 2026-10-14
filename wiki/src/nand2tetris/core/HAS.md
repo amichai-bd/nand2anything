@@ -62,7 +62,9 @@ read-first RAM publishes on the next edge; the fail path loops without it.
 
 ## ASIC estimates
 
-`hack_cpu` alone (no on-chip memory), from the same RTL on each target.
+`hack_cpu` alone (no on-chip memory), from the same RTL on each target. The
+whole computer, logic-only and as the IHP full chip with SRAM and pads, is in
+the [chip estimates](../chip/HAS.md#estimates).
 [`asic.py`](../../../tools/asic/SPEC.md) runs ORFS 26Q2 with
 [`hack_cpu.mk`](../../../../src/nand2tetris/asic/openroad/hack_cpu.mk) plus one
 `config.mk`/`constraint.sdc` pair per platform. The product clock is 25 MHz;

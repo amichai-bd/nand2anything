@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, field
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -116,6 +117,32 @@ class Host:
     def exists(self, path: Path) -> bool:
         return path.exists()
 
+    def sha256(self, path: Path) -> str | None:
+        try:
+            return file_sha256(path)
+        except OSError:
+            return None
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def sram_dir(config: dict, home: Path) -> Path:
+    """Where `install` puts the pinned IHP SRAM views ORFS 26Q2 lacks."""
+    return home / config["ihp_sram"]["dir"]
+
+
+def sram_files(config: dict, home: Path) -> list[tuple[str, Path, str]]:
+    """(url, destination, sha256) of every pinned IHP SRAM view."""
+    spec = config["ihp_sram"]
+    return [(spec["url"] + name, sram_dir(config, home) / name, digest)
+            for name, digest in spec["files"].items()]
+
 
 def doctor(config: dict, host: Host) -> list[Check]:
     home = asic_home(config, host.env)
@@ -179,6 +206,15 @@ def doctor(config: dict, host: Host) -> list[Check]:
         rcx = orfs / "flow/platforms/sky130hs/rcx_patterns.rules"
         found = host.exists(rcx)
         checks.append(Check("sky130hd rcx rules", found, str(rcx), [] if found else [install]))
+
+    # IHP SRAM views ORFS 26Q2 does not ship (the 2P macro), pinned by sha256.
+    files = sram_files(config, home)
+    bad = [dest.name for _, dest, digest in files if host.sha256(dest) != digest]
+    checks.append(Check("ihp sram views",
+                        not bad,
+                        f"{len(files) - len(bad)}/{len(files)} pinned files in {sram_dir(config, home)}"
+                        + (f"; missing or changed: {', '.join(bad)}" if bad else ""),
+                        [] if not bad else [install]))
     return checks
 
 
@@ -215,12 +251,41 @@ def install_plan(config: dict, home: Path, orfs_only: bool = False
     return plan
 
 
+def fetch_argv(url: str, dest: Path) -> list[str]:
+    return ["curl", "-fsSL", "--retry", "3", "-o", str(dest), url]
+
+
+def fetch_sram(config: dict, home: Path, env: dict, dry_run: bool) -> None:
+    """Download each pinned IHP SRAM view and keep it only if its sha256
+    matches cfg/asic.json (fail closed: a mismatch is deleted and fatal)."""
+    for url, dest, digest in sram_files(config, home):
+        if not dry_run and dest.is_file() and file_sha256(dest) == digest:
+            print(f"ok: {dest} (sha256 {digest[:12]})")
+            continue
+        partial = dest.with_name(dest.name + ".part")
+        print(f"{'plan' if dry_run else 'run'}: {' '.join(fetch_argv(url, partial))}"
+              f"  then sha256 {digest[:12]} -> {dest}")
+        if dry_run:
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        done = subprocess.run(fetch_argv(url, partial), env=env)
+        if done.returncode != 0:
+            partial.unlink(missing_ok=True)
+            raise AsicError(f"install fetch failed rc={done.returncode}: {url}")
+        found = file_sha256(partial)
+        if found != digest:
+            partial.unlink()
+            raise AsicError(f"sha256 mismatch for {url}: got {found}, pinned {digest}")
+        partial.replace(dest)
+
+
 def run_install(config: dict, env: dict, dry_run: bool, orfs_only: bool = False) -> int:
     home = asic_home(config, env)
     plan = install_plan(config, home, orfs_only)
     for argv, cwd in plan:
         print(f"{'plan' if dry_run else 'run'}: {' '.join(argv)}" + (f"  (in {cwd})" if cwd else ""))
     if dry_run:
+        fetch_sram(config, home, env, dry_run=True)
         return 0
     home.mkdir(parents=True, exist_ok=True)
     for argv, cwd in plan:
@@ -229,6 +294,7 @@ def run_install(config: dict, env: dict, dry_run: bool, orfs_only: bool = False)
         done = subprocess.run(argv, cwd=cwd, env=env)
         if done.returncode != 0:
             raise AsicError(f"install step failed rc={done.returncode}: {' '.join(argv)}")
+    fetch_sram(config, home, env, dry_run=False)
     return 0
 
 
@@ -332,10 +398,14 @@ def summarize(config: dict, metrics: dict, *, design: str, platform: str, stage:
         "clock_mhz": round(1e3 / period_ns, 3),
         "area_um2": {
             "stdcell": latest(metrics, "design__instance__area__stdcell"),
+            # Hard macros (SRAM) and the pad ring, present only on full chips.
+            "macros": latest(metrics, "design__instance__area__macros"),
+            "padcells": latest(metrics, "design__instance__area__padcells"),
             "core": latest(metrics, "design__core__area"),
             "die": latest(metrics, "design__die__area"),
         },
         "cells": latest(metrics, "design__instance__count__stdcell"),
+        "macros": latest(metrics, "design__instance__count__macros"),
         "utilization": latest(metrics, "design__instance__utilization"),
         "setup_ws_ns": setup_ns,
         "hold_ws_ns": None if hold_ws is None else hold_ws * unit,
@@ -400,6 +470,9 @@ def run_flow(config: dict, env: dict, *, design: str, platform: str, stage: str,
     # rules; pass it explicitly so a sweep also retargets synthesis.
     run_env["ABC_CLOCK_PERIOD_IN_PS"] = f"{period_ns * 1000:g}"
     run_env["PATH"] = f"{home / 'toolchain/bin'}{os.pathsep}{env.get('PATH', '')}"
+    # Design configs that use the extra IHP SRAM views find them here.
+    run_env[config["ihp_sram"]["env"]] = str(sram_dir(config, home))
+    source = source_revision()  # at start: the commit the flow actually read
     log = work / "flow.log"
     targets = [STAGE_TARGETS[stage]] + (["drc"] if drc and stage == "finish" else [])
     started = time.monotonic()
@@ -425,9 +498,180 @@ def run_flow(config: dict, env: dict, *, design: str, platform: str, stage: str,
     summary["status"] = status
     summary["elapsed_s"] = round(time.monotonic() - started, 1)
     summary["toolchain"] = tool_versions(config, env)
+    summary["source"] = source
     summary["work"] = str(work.relative_to(ROOT))
     (work / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
+
+
+def source_revision() -> dict:
+    """The repository commit a run or render used, and whether the working
+    tree differed from it (so a published number can be pinned)."""
+    def git(*args):
+        done = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+        return done.stdout.strip() if done.returncode == 0 else None
+    status = git("status", "--porcelain", "--untracked-files=no")
+    return {"revision": git("rev-parse", "HEAD"), "dirty": None if status is None else bool(status)}
+
+
+# ---------------------------------------------------------------- render
+
+RENDER_SCRIPT = ROOT / "tools/asic/render_layout.py"
+
+
+def render_specs(config: dict, design: str, platform: str, gds: Path, out_dir: Path) -> list[dict]:
+    """KLayout specs for the whole-die view and, on a design with SRAM macros,
+    the macro-corner view; layer colours come from cfg/asic.json `render`."""
+    spec = config["render"]
+    _, name = design_parts(design)
+    base = {"gds": str(gds), "layers": spec["layers"][platform], "detail_max_um": spec["detail_max_um"],
+            "outline_cells": spec["outline_cells"], "corner": spec["corner"]}
+    return [
+        base | {"view": "die", "box": "fit", "width": spec["width_px"],
+                "out": str(out_dir / f"{name}-{platform}.png")},
+        base | {"view": "corner", "box": "corner", "width": spec["corner"]["width_px"],
+                "out": str(out_dir / f"{name}-{platform}-corner.png")},
+    ]
+
+
+def compact_png(path: Path, colors: int) -> None:
+    """Re-encode as an optimized palette PNG without metadata: deterministic
+    (median cut, no dither) and small enough to publish."""
+    from PIL import Image
+    with Image.open(path) as image:
+        palette = image.convert("RGB").quantize(colors=colors, method=Image.Quantize.MEDIANCUT,
+                                                dither=Image.Dither.NONE)
+    palette.save(path, format="PNG", optimize=True)
+
+
+def run_render(config: dict, env: dict, *, design: str, platform: str, tag: str,
+               out_dir: Path | None) -> dict:
+    """Render a finished run's GDS (6_final.gds) to PNGs with KLayout batch
+    mode and write render.json beside them."""
+    if platform not in config["platforms"]:
+        raise AsicError(f"unknown platform {platform}; known: {', '.join(config['platforms'])}")
+    _, name = design_parts(design)
+    work = work_dir(design, platform, tag)
+    gds = work / "results" / platform / name / "base/6_final.gds"
+    if not gds.is_file():
+        raise AsicError(f"no final GDS to render: {gds.relative_to(ROOT)} (run --stage finish first)")
+    out_dir = out_dir or work / "render"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    klayout = tool_paths(asic_home(config, env))["klayout"]
+    images = []
+    for spec in render_specs(config, design, platform, gds, out_dir):
+        spec_path = Path(spec["out"]).with_suffix(".spec.json")
+        spec_path.write_text(json.dumps(spec, indent=2) + "\n")
+        done = subprocess.run([str(klayout), "-zz", "-rd", f"spec={spec_path}", "-r", str(RENDER_SCRIPT)],
+                              capture_output=True, text=True, env=env, timeout=DEFAULT_TIMEOUT)
+        spec_path.unlink()
+        info_path = Path(spec["out"] + ".info.json")
+        if spec["view"] == "corner" and "no instance matches" in done.stdout + done.stderr:
+            continue  # a design without SRAM macros has no corner view
+        if done.returncode != 0 or not info_path.is_file():
+            raise AsicError(f"klayout render failed rc={done.returncode}: {(done.stdout + done.stderr)[-400:]}")
+        info = json.loads(info_path.read_text())
+        info_path.unlink()
+        compact_png(Path(spec["out"]), config["render"]["colors"])
+        images.append({"view": spec["view"], "file": Path(spec["out"]).name,
+                       "bytes": Path(spec["out"]).stat().st_size,
+                       "sha256": file_sha256(Path(spec["out"])), "box_um": info["box_um"],
+                       "outlined_instances": info["outlined"]})
+    summary_path = work / "summary.json"
+    run_source = json.loads(summary_path.read_text()).get("source") if summary_path.is_file() else None
+    record = {"design": design, "platform": platform, "evidence": "post-route layout, not fabricated",
+              "run_source": run_source, "render_source": source_revision(), "gds_sha256": file_sha256(gds),
+              "klayout": tool_versions(config, env).get("klayout"), "images": images}
+    (out_dir / "render.json").write_text(json.dumps(record, indent=2) + "\n")
+    return record
+
+
+# ---------------------------------------------------------------- gatesim
+
+NETLISTS = {"synth": "1_2_yosys.v", "final": "6_final.v"}
+# Product RTL that the netlist replaces in a registry target's source list.
+RTL_PREFIXES = ("src/common/rtl/",)
+
+
+def registry_target(name: str) -> dict:
+    """A cocotb target from the root registry or a project registry."""
+    root = json.loads((ROOT / "cfg/targets.json").read_text())
+    for registry in ["cfg/targets.json", *root["project_registries"]]:
+        targets = json.loads((ROOT / registry).read_text())["targets"]
+        if name in targets:
+            if targets[name].get("kind") != "cocotb":
+                raise AsicError(f"gatesim needs a cocotb target: {name}")
+            return targets[name]
+    raise AsicError(f"no registry target {name}")
+
+
+def gatesim_sources(target: dict, netlist: Path, cells: Path, waiver: Path) -> list[str]:
+    """The target's sources with product RTL replaced by the cell models and
+    the netlist; DV models, fixtures and the waiver stay, in order."""
+    kept = [s for s in target["sources"]
+            if not (s.startswith(RTL_PREFIXES) or re.match(r"src/[^/]+/rtl/", s))]
+    return [str(waiver), str(cells), *kept, str(netlist)]
+
+
+def run_gatesim(config: dict, env: dict, *, design: str, platform: str, tag: str, target_name: str,
+                netlist_kind: str, timeout: int) -> dict:
+    """Simulate a run's gate-level netlist (synthesis or final) under a
+    registry cocotb target: the std cells become functional models generated
+    from the platform liberty by Yosys, product RTL is dropped, the target's
+    DV macro/pad models, fixture and test stay."""
+    facts = config["platforms"].get(platform)
+    if not facts or "gatesim_liberty" not in facts:
+        raise AsicError(f"no gatesim liberty for platform {platform}")
+    _, name = design_parts(design)
+    work = work_dir(design, platform, tag)
+    netlist = work / "results" / platform / name / "base" / NETLISTS[netlist_kind]
+    if not netlist.is_file():
+        raise AsicError(f"no {netlist_kind} netlist: {netlist.relative_to(ROOT)}")
+    target = registry_target(target_name)
+    home = asic_home(config, env)
+    out = work / f"gatesim-{netlist_kind}"
+    if out.exists():
+        shutil.rmtree(out)
+    (out / "test").mkdir(parents=True)
+    liberty = tool_paths(home)["orfs"] / "flow/platforms" / platform / facts["gatesim_liberty"]
+    cells = out / "cells.v"
+    done = subprocess.run([str(tool_paths(home)["yosys"]), "-q", "-p",
+                           f"read_liberty -ignore_miss_func {liberty}; write_verilog -noattr {cells}"],
+                          capture_output=True, text=True, env=env, timeout=PROBE_TIMEOUT)
+    if done.returncode != 0:
+        raise AsicError(f"yosys cell models failed: {done.stderr[-300:]}")
+    # Generated cell models and the netlist are not repository RTL: lint off
+    # for those two files only; the DV models and fixture keep full lint.
+    waiver = out / "gatesim.vlt"
+    waiver.write_text("`verilator_config\n"
+                      f'lint_off -file "{cells}"\nlint_off -file "{netlist}"\n')
+    for name_ in target.get("runtime_inputs", []):
+        shutil.copy2(ROOT / name_, out / "test" / Path(name_).name)
+    sources = gatesim_sources(target, netlist, cells, waiver)
+    argv = [sys.executable, str(ROOT / "tools/build/cocotb_driver.py"), "--action", "test",
+            "--top", target["top"], "--test-module", target["test_module"],
+            "--testcase", target["testcase"], "--seed", str(target["default_seed"]),
+            "--clock-hz", str(target["clock_hz"]), "--max-cycles", str(target["max_cycles"]),
+            "--verilator", env.get("VERILATOR") or shutil.which("verilator", path=env.get("PATH")) or "verilator",
+            "--build-dir", str(out / "build"), "--test-dir", str(out / "test"),
+            "--results", str(out / "test/results.xml"), "--build-log", str(out / "build.log"),
+            "--test-log", str(out / "test.log")]
+    for source in sources:
+        argv += ["--source", source]
+    started = time.monotonic()
+    try:
+        ran = subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
+        (out / "driver.log").write_text(ran.stdout + ran.stderr)
+        status = "pass" if ran.returncode == 0 else f"fail rc={ran.returncode}; see {out / 'driver.log'}"
+    except subprocess.TimeoutExpired:
+        status = f"timeout after {timeout}s (a recommended bound; rerun with a larger --timeout-seconds)"
+    record = {"design": design, "platform": platform, "netlist": netlist_kind,
+              "netlist_sha256": file_sha256(netlist), "liberty": facts["gatesim_liberty"],
+              "target": target_name, "testcase": target["testcase"], "seed": target["default_seed"],
+              "status": status, "elapsed_s": round(time.monotonic() - started, 1),
+              "source": source_revision(), "work": str(out.relative_to(ROOT))}
+    (out / "gatesim.json").write_text(json.dumps(record, indent=2) + "\n")
+    return record
 
 
 def parse_periods(text: str) -> list[float]:
@@ -479,6 +723,18 @@ def main(argv: list[str] | None = None) -> int:
     flow_args(sweep, "cts")
     sweep.add_argument("--periods-ns", required=True, help="comma-separated, e.g. 40,20,10,5")
     sub.add_parser("smoke", help="synthesis-only hack_cpu check of an installed toolchain")
+    gatesim = sub.add_parser("gatesim", help="simulate a run's gate-level netlist under a cocotb target")
+    gatesim.add_argument("--design", required=True)
+    gatesim.add_argument("--platform", required=True)
+    gatesim.add_argument("--target", required=True, help="registry cocotb target, e.g. hack_chip_smoke")
+    gatesim.add_argument("--netlist", choices=list(NETLISTS), default="final")
+    gatesim.add_argument("--tag", default="p40ns")
+    gatesim.add_argument("--timeout-seconds", type=int, default=DEFAULT_TIMEOUT)
+    render = sub.add_parser("render", help="render a finished run's GDS to PNGs (KLayout batch)")
+    render.add_argument("--design", required=True)
+    render.add_argument("--platform", required=True)
+    render.add_argument("--tag", default="p40ns", help="run tag under workdir/asic (default p40ns)")
+    render.add_argument("--out", type=Path, help="output directory (default <run>/render)")
     args = parser.parse_args(argv)
 
     try:
@@ -505,6 +761,17 @@ def main(argv: list[str] | None = None) -> int:
                                timeout=args.timeout_seconds)
             print(json.dumps(summary, indent=2))
             return 0 if summary["status"] == "pass" else 1
+        if args.command == "gatesim":
+            record = run_gatesim(config, env, design=args.design, platform=args.platform,
+                                 tag=args.tag, target_name=args.target, netlist_kind=args.netlist,
+                                 timeout=args.timeout_seconds)
+            print(json.dumps(record, indent=2))
+            return 0 if record["status"] == "pass" else 1
+        if args.command == "render":
+            record = run_render(config, env, design=args.design, platform=args.platform,
+                                tag=args.tag, out_dir=args.out)
+            print(json.dumps(record, indent=2))
+            return 0
         if args.command == "sweep":
             points = []
             for period in parse_periods(args.periods_ns):

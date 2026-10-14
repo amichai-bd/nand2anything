@@ -514,7 +514,8 @@ and no Nix daemon, and changes nothing on the board host. Pins live in
 - `nixos.org` and `releases.nixos.org` (installer, pinned nixpkgs);
 - `cache.nixos.org` (prebuilt binaries);
 - `github.com` git (ORFS, yosys-slang and its slang/fmt submodules; the
-  no-root route also downloads its binary from a `github.com` release).
+  no-root route also downloads its binary from a `github.com` release);
+- `raw.githubusercontent.com` (the IHP SRAM macro views, about 4 MB).
 
 It does not need `api.github.com` or Docker Hub. Behind a TLS-intercepting
 proxy, keep `HTTPS_PROXY` set and point `NIX_SSL_CERT_FILE`, `SSL_CERT_FILE`
@@ -555,7 +556,10 @@ offline.
    gives OpenROAD 26Q2, Yosys 0.62 with yosys-slang `64b44616`, KLayout 0.30.8
    and GNU time. It also checks out ORFS `26Q2` (`036d1062`) sparsely into
    `$N2A_ASIC_HOME/orfs`, with only the `common`, `sky130hd`, `ihp-sg13g2` and
-   `asap7` platforms, plus sky130hd's RCX rules target in `sky130hs`. The
+   `asap7` platforms, plus sky130hd's RCX rules target in `sky130hs`. Last it
+   downloads the IHP SRAM macro views the full chips use into
+   `$N2A_ASIC_HOME/ihp-sram`, each checked against its sha256 in
+   `cfg/asic.json` (a mismatch is deleted and stops the install). The
    toolchain link is a Nix GC root, so `nix-collect-garbage` keeps it and
    frees the build inputs.
 

@@ -48,7 +48,7 @@ class CoreDesign(unittest.TestCase):
             if "/dv/" in source or source.endswith("/n2m_chip.sv"):
                 continue
             if source == PORTABLE_RAM:
-                expected += ["src/common/rtl/n2a_sync_ram_asic.sv", ASIC_RAM]
+                expected += ["src/common/rtl/n2a_sync_ram_wt.sv", ASIC_RAM]
             else:
                 expected.append(source)
         self.assertEqual(expected, mk_sources(text))
@@ -60,7 +60,10 @@ class CoreDesign(unittest.TestCase):
         text = (OPENROAD / "n2m_chip.mk").read_text()
         self.assertEqual("n2m_chip", exports(text)["DESIGN_NAME"])
         self.assertIn("include $(_N2A_CHIP_HERE)/n2m_chip_core.mk", text)
-        self.assertEqual(["src/nand2mario/rtl/system/n2m_chip.sv"], mk_sources(text))
+        self.assertIn("filter-out %/n2a_sync_ram_wt.sv", text)
+        self.assertEqual(["src/common/rtl/n2a_sync_ram_wt_ihp.sv", "src/nand2mario/rtl/system/n2m_chip.sv"],
+                         mk_sources(text))
+        self.assertEqual(["ihp-sg13g2"], sorted(p.parent.parent.name for p in OPENROAD.glob("*/n2m_chip/config.mk")))
 
     def test_core_only_configs_on_every_platform(self):
         self.assertEqual({"sky130hd", "ihp-sg13g2", "asap7"}, set(PLATFORMS))
@@ -107,7 +110,8 @@ class IhpChip(unittest.TestCase):
         self.assertEqual("$(FLOW_HOME)/platforms/ihp-sg13g2/pad.tcl", values["FOOTPRINT_TCL"])
         self.assertEqual("$(_N2A_HERE)/pdn.tcl", values["PDN_TCL"])
         self.assertIn("include $(_N2A_HERE)/../../n2m_chip.mk", self.config)
-        self.assertIn("filter-out %/n2a_sync_ram_asic.sv", self.config)
+        self.assertIn("$(N2A_IHP_SRAM)/lef/$(_N2M_1P).lef", self.config)
+        self.assertIn("sg13g2_IOPadIn", values.get("DONT_USE_CELLS", "") + self.config)
         sdc = (self.here / "constraint.sdc").read_text()
         self.assertIn("current_design n2m_chip", sdc)
         self.assertIn("set clk_period 40.0", sdc)
@@ -131,9 +135,9 @@ class RamBackendSelection(unittest.TestCase):
                 self.assertFalse({PORTABLE_RAM, ASIC_RAM} <= set(sources), "both backends")
                 if ASIC_RAM in sources:
                     seen_asic += 1
-                    self.assertTrue(name.endswith("_asic_ram") or name == "target n2m_dual_port_ram_shared",
+                    self.assertTrue(name.endswith("_asic_ram") or name.startswith("target n2m_dual_port_ram_shared"),
                                     name)
-        self.assertEqual(4, seen_asic)
+        self.assertEqual(5, seen_asic)
 
 
 if __name__ == "__main__":

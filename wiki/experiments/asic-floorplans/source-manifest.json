@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "status": "inventory_only_not_a_runnable_baseline",
+  "repository": "amichai-bd/nand2anything",
+  "source_revision": "169bf8fb085fdc81c64d5cca09b2eb64245bfb49",
+  "source_tree_sha1": "c34f6ddf5dd2198e34887b1c51a44bbfb3bb51a8",
+  "pin_owner": {
+    "path": "cfg/asic.json",
+    "git_blob_sha1": "e44ffd9059da4d2952e01cbacc6c8cc1ffb85839",
+    "sha256": "7f99ba5f0b204f3d4607843416181f606d8642a6d8fe575726dc0f4e2df22524"
+  },
+  "pin_consumers": [
+    {
+      "path": "tools/asic/toolchain.nix",
+      "git_blob_sha1": "a4b897c6023be93eede34e367f36ccb7c63985cd",
+      "sha256": "28512262e21e6ee54f585bfce056eb8ab86373f5afffad3d6893088d2e1be181"
+    },
+    {
+      "path": "tools/asic/asic.py",
+      "git_blob_sha1": "001e278bfc2f34281d9ae4b5055251d0bdeff969",
+      "sha256": "7d8bf0c0b7ec6baf0b812ba61fc95bf2ff3f9d6263d21c95a5430b286a1814a4"
+    }
+  ],
+  "common_rtl_tree_sha1": "83a6441c69e40f825a879cfc008462afe144821f",
+  "projects": {
+    "nand2tetris": {
+      "ready": false,
+      "candidate_top": "hack_cpu",
+      "candidate_top_file": {
+        "path": "src/nand2tetris/rtl/core/hack_cpu.sv",
+        "git_blob_sha1": "14afb7ad53ed763fba59511ac3528a856ac74ee3",
+        "sha256": "a3e22bf69e31afe1c06eae1799c2d23715166d1000025718e5d7bc361fc0e075"
+      },
+      "rtl_tree_sha1": "feaeff8fcf396e9b5c54db1c581143fba6a9f807",
+      "specification": {
+        "path": "wiki/src/nand2tetris/core/HAS.md",
+        "git_blob_sha1": "4f4de03e9d3f6bb2febc1c750f625ced362fa75f",
+        "sha256": "30c5357a4b198ba91f4d336e49d1258a7ab87a2087d80cfd2660265f4a261f81"
+      },
+      "blocking_inventory": "Existing block-only ORFS inputs cover hack_cpu and hack_alu, with no on-chip memory. A full Hack computer is a separate boundary; ROM, RAM, screen, peripherals and pads must be inventoried."
+    },
+    "nand2mario": {
+      "ready": false,
+      "candidate_top": "n2m_system",
+      "candidate_top_file": {
+        "path": "src/nand2mario/rtl/system/n2m_system.sv",
+        "git_blob_sha1": "be1fae0ac62eef9f480913b8ef352b05b2b02779",
+        "sha256": "9dda204429f37007aa07eb105553bb896f8a11b294438eed86709839ef0af161"
+      },
+      "rtl_tree_sha1": "ae34132c6021815d3a8b364b42f4f1ecbadfaa62",
+      "specification": {
+        "path": "wiki/src/nand2mario/system/HAS.md",
+        "git_blob_sha1": "f863fe81e3ff342683ebebf9616c5f8928aa2552",
+        "sha256": "90096c4eaa96ce9a292618e87a7de9514f47a588a411e4625b39ff8347627983"
+      },
+      "blocking_inventory": "Candidate system RTL exists. Freeze cartridge/memory geometry, clocks/enables, peripheral boundary, legal initialization data and ASIC-compatible memory/IO views. No shared ASIC system configuration is qualified here."
+    },
+    "nand2doom": {
+      "ready": false,
+      "candidate_top": "n2d_system",
+      "candidate_top_file": {
+        "path": "src/nand2doom/rtl/other/n2d_system.sv",
+        "git_blob_sha1": "a9d2813b2de32188222bd12ebc37302e2b0399a5",
+        "sha256": "5c98e28688c66b6c8c6579747a130b87a59d9665e2537dc6c3a9e90675e30480"
+      },
+      "rtl_tree_sha1": "3e61eef0e0182641e476b236f16fc009204d86d9",
+      "specification": {
+        "path": "wiki/src/nand2doom/platform/HAS.md",
+        "git_blob_sha1": "b09cb05185848b2da86f5dc542d47715383a52c2",
+        "sha256": "ab741c1befec3260a33ff95babf256e061c94b66537ffe8cc37ad6598f32a0ca"
+      },
+      "blocking_inventory": "Candidate system RTL exists. Freeze cache geometry/prefetch, framebuffer size, SDRAM boundary and phase, UART/PS2/VGA interfaces, and memory/IP implementations. Preserve the RV32IM platform contract. No shared ASIC system configuration is qualified here. The required outcome is one full integrated SoC core floorplan, including CPU, load/store, all caches and TLB/MMU where present, on-chip RAM/ROM/framebuffers, VGA/video, SDRAM controller, peripherals and clock/reset/CDC. Flat or hierarchical partitions are free choices, but all blocks must reconnect in one top with cross-boundary timing and connectivity checked. CPU-only and isolated-block layouts are milestones, not completion. External SDRAM remains external; on-chip memories need compatible macro views or a verified, explicitly justified synthesized equivalent. FPGA PLL/memory/IO adaptations must be inventoried. Padring, package and signoff are separate from core completeness.",
+      "required_scope": "full_integrated_soc_core_including_all_on_chip_memories"
+    },
+    "nand2linux": {
+      "ready": false,
+      "candidate_top": "n2l_soc",
+      "candidate_top_file": {
+        "path": "src/nand2linux/rtl/other/n2l_soc.sv",
+        "git_blob_sha1": "589b6fd1e9e493d961f4e1386038265b9b3c5586",
+        "sha256": "1df39ad969ad6f75abcfb9a1e15db2078bc2c8cfecf949847a0da7fd3778600e"
+      },
+      "rtl_tree_sha1": "108ce5b02bd548194ec8fca922e4568d7fd98eea",
+      "specification": {
+        "path": "wiki/src/nand2linux/platform/HAS.md",
+        "git_blob_sha1": "dbffa1481b79f6e7cec175789139aab509dcb030",
+        "sha256": "f1bbcfa307007d62dcc4e53e5a34d8d47339603b75cc8efae5a106f7c5564258"
+      },
+      "blocking_inventory": "Candidate SoC RTL exists. Freeze product parameters rather than simulation shortcuts: cache/MMU/TLB geometry, ROM image, UART/timebase, SDRAM and pixel clocks, reset/CDC and memory/IO views. Preserve the canonical cached Linux platform; a cacheless or reduced SoC is a different class. No shared ASIC system configuration is qualified here. The required outcome is one full integrated SoC core floorplan, including CPU, load/store, all caches and TLB/MMU where present, on-chip RAM/ROM/framebuffers, VGA/video, SDRAM controller, peripherals and clock/reset/CDC. Flat or hierarchical partitions are free choices, but all blocks must reconnect in one top with cross-boundary timing and connectivity checked. CPU-only and isolated-block layouts are milestones, not completion. External SDRAM remains external; on-chip memories need compatible macro views or a verified, explicitly justified synthesized equivalent. FPGA PLL/memory/IO adaptations must be inventoried. Padring, package and signoff are separate from core completeness.",
+      "required_scope": "full_integrated_soc_core_including_all_on_chip_memories"
+    },
+    "nand2playground": {
+      "ready": false,
+      "candidate_top": "n2p_c2c_link",
+      "candidate_top_file": {
+        "path": "src/nand2playground/rtl/c2c/n2p_c2c_link.sv",
+        "git_blob_sha1": "407438c53156b8f0d19c6887b348289998bb3236",
+        "sha256": "74b3b185c2e7a6cf0d6516768f7fe68f83e46a860b5ffff08d0309df232ac76f"
+      },
+      "rtl_tree_sha1": "83d445844005c9bf12190b0898c99ac87b55ca38",
+      "specification": {
+        "path": "wiki/src/nand2playground/c2c/HAS.md",
+        "git_blob_sha1": "a85ee72c5373408046454166be8175d247c0f2aa",
+        "sha256": "0d72b29f911af9e30d1d12615d894702398cf153d77fd9d53e5dfa768fcdde13"
+      },
+      "blocking_inventory": "The link RTL exists, with UP_DELAY=16 and common synchronizers. The registered test target uses a two-node DV fixture; that fixture is not the single-link ASIC top. Freeze the asynchronous peer-pin/CDC, reset and external IO evaluation contract before comparison."
+    },
+    "nand2fabric": {
+      "ready": false,
+      "candidate_top": null,
+      "candidate_top_file": null,
+      "rtl_tree_sha1": null,
+      "specification": {
+        "path": "wiki/src/nand2fabric/README.md",
+        "git_blob_sha1": "dc870af79da0849f040b891bf0cc27c54b3694d8",
+        "sha256": "bc7506408a5a4b9c72674de168f803bc78a6635554779cac0df9b3cc2f131763"
+      },
+      "blocking_inventory": "Reserved only. No src/nand2fabric implementation exists at the inventory revision. CPU/router mesh, size, memory/coherence, logical interfaces and clocks must first be specified and implemented. Do not fabricate a runnable target or substitute src/common."
+    }
+  },
+  "known_block_source_files": {
+    "hack_cpu": [
+      {
+        "path": "src/nand2tetris/rtl/core/hack_alu.sv",
+        "git_blob_sha1": "a5f9e7ea163414dbb07833e03a6933ce4baa2d22",
+        "sha256": "b8623a4ba97c5aa627196c3545efba3581f0f3d70bb1b23888d751b969a28f4d"
+      },
+      {
+        "path": "src/nand2tetris/rtl/core/hack_cpu.sv",
+        "git_blob_sha1": "14afb7ad53ed763fba59511ac3528a856ac74ee3",
+        "sha256": "a3e22bf69e31afe1c06eae1799c2d23715166d1000025718e5d7bc361fc0e075"
+      },
+      {
+        "path": "src/common/rtl/macros.vh",
+        "git_blob_sha1": "3c7f1d80550311b0e973d219b81a04d8884ed544",
+        "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
+      },
+      {
+        "path": "src/common/rtl/assertion_macros.vh",
+        "git_blob_sha1": "f7a73b2e749690eb5965347822e00048d61ca380",
+        "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
+      }
+    ],
+    "n2p_c2c_link": [
+      {
+        "path": "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "git_blob_sha1": "e0010d16f9f1e02800ee0aa03c536c50bafe4126",
+        "sha256": "52e37f54a3bd9a277720d4a7ac0b1950c5984ca29cfc948c02bb351906b4ced5"
+      },
+      {
+        "path": "src/nand2playground/rtl/c2c/n2p_c2c_types_pkg.sv",
+        "git_blob_sha1": "367b3d9871e964a8c6f05ed840fc2815ae16b408",
+        "sha256": "5866571f7acb4df037be0f383f3eb6e429860242cd6bdbf38c62d8b87fb214bf"
+      },
+      {
+        "path": "src/nand2playground/rtl/c2c/n2p_c2c_link.sv",
+        "git_blob_sha1": "407438c53156b8f0d19c6887b348289998bb3236",
+        "sha256": "74b3b185c2e7a6cf0d6516768f7fe68f83e46a860b5ffff08d0309df232ac76f"
+      },
+      {
+        "path": "src/common/rtl/macros.vh",
+        "git_blob_sha1": "3c7f1d80550311b0e973d219b81a04d8884ed544",
+        "sha256": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd"
+      },
+      {
+        "path": "src/common/rtl/assertion_macros.vh",
+        "git_blob_sha1": "f7a73b2e749690eb5965347822e00048d61ca380",
+        "sha256": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210"
+      }
+    ]
+  },
+  "external_reference": {
+    "kind": "unmerged_independent_playground_poc_not_competition_baseline",
+    "pull_request": "https://github.com/amichai-bd/nand2anything/pull/587",
+    "revision": "87a91c2a87fd9ba68f8d70a2aef11c63fb03dac4"
+  }
+}
