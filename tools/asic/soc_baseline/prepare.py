@@ -170,6 +170,7 @@ export ABC_CLOCK_PERIOD_IN_PS = {40000 if kind == 'n2d' else 10000}
         'SYNTH_HDL_FRONTEND': 'slang',
         'SYNTH_SLANG_ARGS': ['--allow-use-before-declare', '--extern-modules'],
         'SYNTH_CANONICALIZE_TCL': str(out / 'canonicalize.tcl'),
+        'SDC_FILE': str(out / 'reference.sdc'),
         'SYNTH_SCRIPT': str(ROOT / 'tools/asic/soc_baseline/synth.tcl'),
         'SYNTH_MEMORY_MAX_BITS': '32768', 'SYNTH_GUT': '0',
         'SYNTH_BLACKBOXES': '', 'SYNTH_NETLIST_FILES': '',

@@ -110,7 +110,11 @@ hook), conservative Python helper closure, current-source boot producer,
 technology views, and actual pinned ORFS script bytes. During synthesis it
 also rejects different flow/script roots, sources, defines, include paths,
 parameters, frontend/options, canonicalization hooks, Liberty input lists,
-top, platform, blackboxing or mocked-memory settings. Physical SDC loading
+top, platform, the admitted reference-SDC path, blackboxing or mocked-memory
+settings. Synthesis admission rejects an overridden `SDC_FILE`. This does not protect a
+separate physical invocation that reuses an existing netlist: that invocation
+must independently load and admit the common reference, verify the reused
+artifact hashes, and reject retained entrant-added exceptions. Physical SDC loading
 rechecks bytes without requiring synthesis-only environment variables that
 ORFS legitimately removes after that stage. A changed input fails closed and
 requires a new prepared bundle;
@@ -120,3 +124,49 @@ not hostile modification of the verifier and its receipt together.
 Readiness-only runs using an incomplete SDC are never comparable physical
 results. Required port/clock/path coverage is evaluated again on the actual
 physical database, and placement/CTS/route evidence remains stage-specific.
+
+
+## Recorded qualification evidence
+
+[PR #596](https://github.com/amichai-bd/nand2anything/pull/596) carries the
+exact-head review, CI, commands and artifact receipts. These are complementary
+pieces of evidence, not a claimed end-to-end run of a later prepared bundle:
+
+- Final local selected CI at `aed678fdd6991305e75ee5af161f937625ac3297`:
+  319/319 checks and suites passed, with zero skipped or timed-out items.
+  All 104 ASIC helper tests passed, including source/view/flow/elaboration
+  drift, reference-SDC override and full timing-report negative cases.
+- Both portable and IHP Doom full-top integration passed; the actual ASIC scan
+  endpoint and both retained board simulations passed. Linux full-top smoke
+  passed with portable and IHP memories, and the IHP boot-DMA SoC campaign
+  reached first retirement. Split-DQ, UART handoff, boot/reset and warning
+  inventories retain the existing consumer oracles. Quartus is unavailable;
+  no Quartus front-end, fit or board-hardware pass is claimed.
+- The [qualified Fast record](../../perf-history/n2l/records/2026-10-14-pr0596.json)
+  compares clean canonical measured source `6f5c475` with real base `020e1b3`:
+  all 11 windows pass, and every raw counter file is identical. Weighted IPC
+  is 0.5309062037515201 on both, a 0.0% difference. Later source reuse follows
+  the record's version-3 unchanged-measurement-closure rule.
+- Doom's final Verilog readback preserves all 27 timing-binding groups
+  (244 distinct selected pins), eight synchronizer chains and five checked
+  asynchronous-input fanouts. Full reference coverage accounts for 30 input
+  and 60 output bits and four clocks; only the two documented forwarded-clock
+  data-role exclusions remain.
+- The fail-closed evaluator accepts that Doom report's execution and coverage
+  but rejects timing: ideal pre-layout max/min WNS is -154.42/-0.37 ns,
+  including recovery/removal. It records 69,538 violation report occurrences,
+  not distinct physical failures, with none unclassified. Electrical counts
+  include 41,805 slew, 1,236 fanout and 145 capacitance occurrences. The worst
+  recovery path exposes excessive reset fanout; physical buffering and repair
+  remain required, without relaxed exceptions.
+
+The readiness mappings use the same ordered RTL, includes, defines,
+parameters, verified ROM INIT, preserve transformations, actual mapping
+settings and pinned views as the admitted prepared path. A separate
+composition receipt explains the remaining guard/output-location differences;
+actual Make and post-Yosys-preamble admission pass, and an overridden SDC path
+is rejected. This is not a claim that the readiness netlist was originally
+produced through the final admission wrapper. Linux's final mapped inventory
+and full reference evaluation remain pending until their receipts are
+recorded. Physical images and placed/CTS/routed qualification belong to the
+entrants after independent baseline qualification.

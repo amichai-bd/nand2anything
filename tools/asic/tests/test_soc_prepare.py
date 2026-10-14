@@ -54,7 +54,8 @@ class ExecutionAdmission(unittest.TestCase):
             'schema_version': 2, 'project': 'n2d', 'root': str(self.root),
             'top': 'n2d_asic_soc', 'orfs': str(self.root / 'orfs'), 'sram': str(self.root / 'sram'),
             'execution_environment': {'VERILOG_DEFINES': ['-DSYNTHESIS'],
-                                      'VERILOG_TOP_PARAMS': '', 'LIB_FILES': ['pinned.lib']},
+                                      'VERILOG_TOP_PARAMS': '', 'LIB_FILES': ['pinned.lib'],
+                                      'SDC_FILE': str(self.out / 'reference.sdc')},
             'generated_sha256': {p.name: prepare.soc_inputs.digest(p) for p in self.out.iterdir()},
             'source_sha256': {'source.sv': prepare.soc_inputs.digest(self.root / 'source.sv')},
             'helper_sha256': {'helper.py': prepare.soc_inputs.digest(self.root / 'helper.py')},
@@ -102,11 +103,11 @@ class ExecutionAdmission(unittest.TestCase):
             'SYNTH_MOCK_LARGE_MEMORIES': '0',
             'VERILOG_FILES': str(self.root / 'source.sv'),
             'VERILOG_DEFINES': '-DSYNTHESIS', 'VERILOG_TOP_PARAMS': '',
-            'LIB_FILES': 'pinned.lib',
+            'LIB_FILES': 'pinned.lib', 'SDC_FILE': str(self.out / 'reference.sdc'),
         }
         with patch.dict('os.environ', expected, clear=True):
             self.assertEqual(self.verify(execution=True)['result'], 'PASS')
-        for name in ('VERILOG_FILES', 'VERILOG_DEFINES', 'VERILOG_TOP_PARAMS', 'LIB_FILES'):
+        for name in ('VERILOG_FILES', 'VERILOG_DEFINES', 'VERILOG_TOP_PARAMS', 'LIB_FILES', 'SDC_FILE'):
             with self.subTest(name=name), patch.dict('os.environ', {**expected, name: 'changed'}, clear=True):
                 with self.assertRaisesRegex(ValueError, 'execution'):
                     self.verify(execution=True)
