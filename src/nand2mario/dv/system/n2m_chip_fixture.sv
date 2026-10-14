@@ -1,5 +1,5 @@
 // Simulation-only composition for the n2m_chip target: the ASIC chip top
-// (n2m_chip, behavioral pads from n2m_chip_pads.sv) with an external
+// (n2m_chip, behavioral pads from src/common/dv/pads/) with an external
 // cartridge device on its cartridge pins, run in lockstep with a reference
 // n2m_system in the existing on-chip-backing configuration. The device model
 // is n2m_cartridge_backing itself: its backing port is always ready and

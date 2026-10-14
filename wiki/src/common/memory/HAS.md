@@ -200,7 +200,7 @@ read-before-write.
 
 | Backend | Macro and banking | Ties | Collision realization |
 | --- | --- | --- | --- |
-| `n2a_sync_ram_wt_ihp.sv` | `RM_IHPSG13_1P_4096x16_c3_bm_bist`; `DATA_WIDTH` 16, power-of-two `DEPTH` >= 4096, high address bits select a bank, a registered bank index selects its output | `A_MEN` = bank select, `A_REN=1`, `A_WEN` = write, `A_BM` all ones, `A_DLY=1`, BIST 0 | Native Write-Through |
+| `n2a_sync_ram_wt_ihp.sv` | `RM_IHPSG13_1P_4096x16_c3_bm_bist`; `DATA_WIDTH` 16 with power-of-two `DEPTH` >= 4096, or `DATA_WIDTH` 8 with power-of-two `DEPTH` >= 8192 (two bytes per row: address bit 0 is the byte lane, a registered lane selects it); high address bits select a bank, a registered bank index selects its output | `A_MEN` = bank select, `A_REN=1`, `A_WEN` = write, `A_BM` all ones (16-bit) or the addressed byte lane (8-bit, byte written on both lanes), `A_DLY=1`, BIST 0 | Native Write-Through; the written lane returns the new byte |
 | `n2a_sdp_ram_ihp.sv` | `RM_IHPSG13_2P_1024x16_c2_bm_bist`; `DATA_WIDTH` 16, power-of-two `DEPTH` >= 1024 | Port A: `A_CLK = clk_i`, write only (`A_REN=0`); port B: `B_CLK = !clk_i`, read only; masks all ones (B zero), `*_DLY=1`, BIST 0 | Port B reads on the falling edge, between the previous write and the next; the output register captures it on the rising edge |
 
 The 2P datasheet promises "no conflict handling" between ports; the SDP

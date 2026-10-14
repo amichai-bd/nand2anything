@@ -17,7 +17,7 @@ seed 585, bound 3,000,000 edges, `UART_CLKS_PER_BIT` 8), image from
 
 | Part | Role |
 | --- | --- |
-| `u_chip` | `n2m_chip` with the behavioral [pad models](../../../../src/nand2mario/dv/system/n2m_chip_pads.sv) (zero delay) and the portable RAM backend. |
+| `u_chip` | `n2m_chip` with the behavioral [common pad models](../../../../src/common/dv/pads/) (zero delay) and the portable RAM backend. |
 | `u_device` | External cartridge device: `n2m_cartridge_backing` (32 KiB ROM, 8 KiB RAM) on the cartridge pins; always ready, answers on the next edge. Its load port is the bench preload only. |
 | `u_ref` | Reference `n2m_system` as in `n2m_system_background` (on-chip backing, display tier), behind the same reset and button synchronizer modules as the chip core. |
 

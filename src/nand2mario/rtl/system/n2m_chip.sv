@@ -13,7 +13,7 @@
 // The pad cells' pad pins are inout in the PDK; every one here is used in
 // one direction only, so the chip ports are plain inputs and outputs.
 // Simulation uses directional behavioral pad models
-// (src/nand2mario/dv/system/n2m_chip_pads.sv); the ASIC flow uses the PDK
+// (src/common/dv/pads/); the ASIC flow uses the PDK
 // cells as black boxes.
 module n2m_chip #(
   // Loader UART bit period in clocks (217 is 115200 baud at 25 MHz).

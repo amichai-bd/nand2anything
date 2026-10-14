@@ -67,14 +67,17 @@ ready and answers on the next edge gives the on-chip backing's timing.
 
 | Store | Size | ASIC mapping |
 | --- | --- | --- |
-| VRAM | 8 KiB | SRAM macros (port A CPU, port B PPU, time-shared) |
-| WRAM | 8 KiB | SRAM macros |
+| VRAM | 8 KiB | One `RM_IHPSG13_1P_4096x16` macro, two bytes per row (port A CPU, port B PPU, time-shared) |
+| WRAM | 8 KiB | One `RM_IHPSG13_1P_4096x16` macro, two bytes per row |
 | OAM | 160 B (256 deep) | Flops (DMA and PPU ports concurrent) |
 | HRAM | 127 B (128 deep) | Flops |
 | Loader buffer, wave RAM | 256 B, 16 B | Flops |
 
 The [memory ASIC backend](../memory/HAS.md#asic-backend) owns the mapping
-and its proof.
+and its proof, on the common write-through contract `n2a_sync_ram_wt`,
+whose [IHP backend](../../common/memory/HAS.md#ihp-sg13g2-sram-backends)
+gained the byte geometry for it. Macro views are the sha256-pinned
+IHP-Open-PDK files `asic.py install` fetches.
 
 ## Flow: reference baseline (claude-cloud)
 
@@ -107,4 +110,4 @@ was needed for slang.
 | --- | --- |
 | [`rtl/system/n2m_chip.sv`](../../../../src/nand2mario/rtl/system/n2m_chip.sv), [`n2m_chip_core.sv`](../../../../src/nand2mario/rtl/system/n2m_chip_core.sv) | Chip top and core |
 | [`asic/openroad/`](../../../../src/nand2mario/asic/openroad/) | Design facts and platform configs |
-| [`dv/system/n2m_chip_fixture.sv`](../../../../src/nand2mario/dv/system/n2m_chip_fixture.sv), [`n2m_chip_pads.sv`](../../../../src/nand2mario/dv/system/n2m_chip_pads.sv), [`test_chip.py`](../../../../src/nand2mario/dv/system/test_chip.py) | Lockstep test ([DV](DV.md)) |
+| [`dv/system/n2m_chip_fixture.sv`](../../../../src/nand2mario/dv/system/n2m_chip_fixture.sv), [`test_chip.py`](../../../../src/nand2mario/dv/system/test_chip.py) | Lockstep test ([DV](DV.md)) |

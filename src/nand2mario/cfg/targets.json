@@ -1949,7 +1949,12 @@
         "src/common/rtl/n2a_reset_sync.sv",
         "src/nand2mario/rtl/system/n2m_chip_core.sv",
         "src/nand2mario/rtl/system/n2m_chip.sv",
-        "src/nand2mario/dv/system/n2m_chip_pads.sv",
+        "src/common/dv/pads/sg13g2_IOPadIn.sv",
+        "src/common/dv/pads/sg13g2_IOPadOut4mA.sv",
+        "src/common/dv/pads/sg13g2_IOPadVdd.sv",
+        "src/common/dv/pads/sg13g2_IOPadVss.sv",
+        "src/common/dv/pads/sg13g2_IOPadIOVdd.sv",
+        "src/common/dv/pads/sg13g2_IOPadIOVss.sv",
         "src/nand2mario/dv/system/n2m_chip_fixture.sv"
       ],
       "clock_hz": 25000000,
