@@ -45,7 +45,9 @@ export MACRO_PLACE_HALO = 30 30
 export TNS_END_PERCENT = 100
 # The SRAM macros need 0.40 ns data hold at A_CLK; repair hold with margin
 # before routing so routed parasitics do not leave hold violations there.
-export HOLD_SLACK_MARGIN = 0.3
+# Routing has cost up to 0.36 ns of hold slack at the macro inputs (0.3
+# left -0.06 ns at A_ADDR after routing), so the margin is 0.6 ns.
+export HOLD_SLACK_MARGIN = 0.6
 
 # Pad order: south and north left to right, east and west bottom to top.
 export IO_SOUTH_PINS = \
