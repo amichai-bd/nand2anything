@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[4]
 # admitted at1095fa0; shared per-file pins keep later drift fail-closed.
 from .test_reset_reservation_lint import PINS as HALT_PINS
 from .test_jtag_soc_lint import CONTROL as JTAG_SOC_LINT, ENDPOINT as JTAG_ENDPOINT
+from .test_split_dq_compatibility import SPLIT_CONTROL, SOC, check_soc_controls, check_split_control
 
 
 def validate(target, baseline, reader):
@@ -22,8 +23,13 @@ def validate(target, baseline, reader):
     assert not target.get('runtime_inputs') and target.get('timescale') == '1ns/1ps'
     paths = target['sources'][1:] + ['src/common/rtl/macros.vh', 'src/common/rtl/assertion_macros.vh']
     # The idle-JTAG SoC lint companion (owned and pinned by test_jtag_soc_lint) follows the endpoint.
-    expected = list(HALT_PINS)
+    # The historical closure order is unchanged. The new split-DQ subject
+    # belongs immediately before n2l_soc, regardless of pin-map insertion order.
+    expected = [p for p in HALT_PINS if p != SPLIT_CONTROL]
+    expected.insert(expected.index(SOC), SPLIT_CONTROL)
     expected.insert(expected.index(JTAG_ENDPOINT) + 1, JTAG_SOC_LINT)
+    check_soc_controls(target['sources'], 'src/nand2linux/dv/platform/n2l_halt_lint.v')
+    check_split_control(reader(SPLIT_CONTROL))
     assert paths == expected
     for path, digest in HALT_PINS.items():
         assert hashlib.sha256(reader(path)).hexdigest() == digest, path
@@ -100,6 +106,21 @@ class G2Registry(unittest.TestCase):
             validate(self.target, self.baseline, lambda p: self.reader(p) + b' ')
         with self.assertRaises(AssertionError):
             validate(dict(self.target, sources=self.target['sources'][1:]), self.baseline, self.reader)
+
+    def test_shared_closure_corruption_cannot_hide_in_baseline(self):
+        sources = self.target['sources']
+        moved = sources.copy()
+        moved.remove(SPLIT_CONTROL)
+        moved.insert(1, SPLIT_CONTROL)
+        for bad in ([p for p in sources if p != SPLIT_CONTROL],
+                    sources + [SPLIT_CONTROL], moved, sources + ['foreign_lint.v']):
+            with self.subTest(sources=bad), self.assertRaises(AssertionError):
+                validate(dict(self.target, sources=bad), dict(self.baseline, sources=bad), self.reader)
+        # Source pins must still reject changes to every existing source/header.
+        for path in HALT_PINS:
+            with self.subTest(path=path), self.assertRaises(AssertionError):
+                validate(self.target, self.baseline,
+                         lambda p: self.reader(p) + (b' ' if p == path else b''))
 
 
 if __name__ == '__main__':

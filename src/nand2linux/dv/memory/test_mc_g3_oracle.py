@@ -1,11 +1,12 @@
 """Adversarial transaction oracle tests; no simulator imported or launched."""
-import hashlib
 import asyncio
 import json
 from pathlib import Path
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
+
+from src.nand2linux.tools.tests.test_split_dq_compatibility import check_legacy_body
 
 from .mc_g3_oracle import CHANNELS, MAX_WAIT, Contract, merge
 from .sdram_g3_oracle import Operation, pattern
@@ -174,9 +175,9 @@ class ContractTests(unittest.TestCase):
             'src/nand2linux/dv/memory/n2l_sdram_model.sv',
             'src/nand2linux/dv/memory/n2l_sdram_g3_fixture.sv',
             'src/nand2linux/dv/memory/n2l_mc_g3_fixture.sv'])
-        # Current x32 child: warm-engine inputs explicitly tied low.
-        self.assertEqual(hashlib.sha256((root/t['sources'][-2]).read_bytes()).hexdigest(),
-                         '36a293a64b6e7a96dec2ff77bfe742bfbb493d55a2db51ce6d37ad1ee5b5fe77')
+        # Retain the old x32 body (including warm-engine ties); admit only
+        # explicit unused split-DQ inputs/outputs at its legacy-pin boundary.
+        check_legacy_body(t['sources'][-2], (root/t['sources'][-2]).read_bytes())
         self.assertEqual(t['public_depth'], 1)
 
     def test_reset_requires_pending_unaccepted_read_and_buffer(self):

@@ -40,6 +40,11 @@ class JtagSocLintTests(unittest.TestCase):
         targets = json.loads((ROOT/'src/nand2linux/cfg/targets.json').read_text())['targets']
         for name, target in targets.items():
             sources = target['sources']
+            if name == 'n2l_asic_core_smoke':
+                record = json.loads((ROOT/'src/nand2linux/cfg/asic_core_lint.json').read_text())
+                self.assertEqual(target, record['target'])
+                self.assertNotIn(CONTROL, sources)
+                continue
             self.assertEqual(CONTROL in sources, 'src/nand2linux/rtl/other/n2l_soc.sv' in sources, name)
             if CONTROL in sources:
                 self.assertEqual(sources.count(CONTROL), 1)

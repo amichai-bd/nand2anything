@@ -2,6 +2,7 @@
 // Capture2 is a deliberate negative-control top, not the board configuration.
 module n2l_sdram_board_fixture #(
     parameter bit FAST_IO = 1'b0,
+    parameter bit DQ_SPLIT = 1'b0,
     parameter int CAPTURE = FAST_IO ? 3 : 1,
     // Refresh scheduling in fixture clocks: the 12.5 MHz board values by
     // default, 160/195 for a 25 MHz fixture
@@ -25,11 +26,13 @@ module n2l_sdram_board_fixture #(
     output logic [31:0] dram_data
 );
     tri [31:0] dram_dq;
+    logic [31:0] split_data;
+    logic split_enable;
     logic unused_memory_safe, unused_reinit_done, unused_engine_ready;
     assign dram_dq = device_drive ? device_data : 32'bz;
-    assign dram_data = dram_dq;
+    assign dram_data = DQ_SPLIT ? (split_enable ? split_data : device_data) : dram_dq;
     n2l_sdram_ctrl #(
-        .FAST_IO(FAST_IO), .REFRESH_INTERVAL(REFRESH_INTERVAL), .REFRESH_DEADLINE(REFRESH_DEADLINE), .READ_CAPTURE(CAPTURE)
+        .FAST_IO(FAST_IO), .DQ_SPLIT(DQ_SPLIT), .REFRESH_INTERVAL(REFRESH_INTERVAL), .REFRESH_DEADLINE(REFRESH_DEADLINE), .READ_CAPTURE(CAPTURE)
     ) u_controller (
         .clk(clk), .rst(rst), .request_valid(request_valid),
         .mem_quiesce(1'b0), .commit_pending(1'b0), .reset_commit(1'b0),
@@ -42,6 +45,6 @@ module n2l_sdram_board_fixture #(
         .refresh_count(refresh_count), .DRAM_ADDR(dram_addr), .DRAM_BA(dram_bank),
         .DRAM_RAS_N(dram_ras_n), .DRAM_CAS_N(dram_cas_n), .DRAM_WE_N(dram_we_n),
         .DRAM_CKE(dram_cke), .DRAM_CS_N(dram_cs_n), .DRAM_CLK(dram_clk),
-        .DRAM_DQM(dram_dqm), .DRAM_DQ(dram_dq)
+        .DRAM_DQM(dram_dqm), .DRAM_DQ(dram_dq), .DRAM_DQ_i(device_data), .DRAM_DQ_o(split_data), .DRAM_DQ_oe(split_enable)
     );
 endmodule

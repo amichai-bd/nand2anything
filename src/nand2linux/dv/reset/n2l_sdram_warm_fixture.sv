@@ -36,6 +36,9 @@ module n2l_sdram_warm_fixture (
     output logic [31:0] powerup_o,
     output logic [31:0] mode_value_o
 );
+    logic [31:0] unused_split_dq_output;
+    logic unused_split_dq_enable;
+
     localparam int REFRESH_INTERVAL = n2l_sdram_pkg::SDRAM_REFRESH_INTERVAL;
     localparam int REFRESH_DEADLINE = n2l_sdram_pkg::SDRAM_REFRESH_DEADLINE;
     localparam int READ_CAPTURE     = n2l_sdram_pkg::SDRAM_READ_CAPTURE;
@@ -81,7 +84,7 @@ module n2l_sdram_warm_fixture (
         .DRAM_CKE        (dram_cke),
         .DRAM_CLK        (dram_clk_unused),
         .DRAM_CS_N       (dram_cs_n),
-        .DRAM_DQ         (dram_dq),
+        .DRAM_DQ         (dram_dq), .DRAM_DQ_i('0), .DRAM_DQ_o(unused_split_dq_output), .DRAM_DQ_oe(unused_split_dq_enable),
         .DRAM_DQM       (dram_dqm_unused),
         .DRAM_RAS_N      (dram_ras_n),
         .DRAM_WE_N       (dram_we_n)

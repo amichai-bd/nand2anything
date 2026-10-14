@@ -19,6 +19,7 @@
           "dir": "wiki/experiments/asic-floorplans",
           "items": [
             "wiki/experiments/asic-floorplans/CONTRACT.md",
+            "wiki/experiments/asic-floorplans/BASELINE.md",
             "wiki/experiments/asic-floorplans/PROMPTS.md",
             {
               "dir": "wiki/experiments/asic-floorplans/nand2tetris",
@@ -423,6 +424,7 @@
               "dir": "wiki/src/nand2linux/platform",
               "items": [
                 "wiki/src/nand2linux/platform/HAS.md",
+                "wiki/src/nand2linux/platform/ASIC.md",
                 "wiki/src/nand2linux/platform/MAS.md",
                 "wiki/src/nand2linux/platform/DV.md"
               ]

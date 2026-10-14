@@ -134,6 +134,9 @@ module n2l_halt_fixture #(
     output logic [2:0] sdram_pin_command,
     output logic sdram_pin_clock, sdram_pin_cke, sdram_pin_cs_n
 );
+    logic [31:0] unused_split_dq_output;
+    logic unused_split_dq_enable;
+
     // This fixture carries the only procedural delays of its closure (the clock
     // and the oracle's sampling offset); its time unit and precision are
     // declared here, not inherited from source order
@@ -349,7 +352,7 @@ module n2l_halt_fixture #(
         .DRAM_CKE           (dram_cke),
         .DRAM_CLK           (dram_clk),
         .DRAM_CS_N          (dram_cs_n),
-        .DRAM_DQ            (dram_dq),
+        .DRAM_DQ            (dram_dq), .DRAM_DQ_i('0), .DRAM_DQ_o(unused_split_dq_output), .DRAM_DQ_oe(unused_split_dq_enable),
         .DRAM_DQM          (dram_dqm),
         .DRAM_RAS_N         (dram_ras_n),
         .DRAM_WE_N          (dram_we_n),

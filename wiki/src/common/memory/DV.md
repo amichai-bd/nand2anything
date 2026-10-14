@@ -71,6 +71,60 @@ the read-first collision proves the falling-edge read port). Inputs change
 1 ns after a rising edge, as from registers, because the IHP read port samples
 on the falling edge.
 
+## IHP rising-edge options
+
+`common_ihp_edge_<depth>x<width>` uses `test_ihp_edge_ram.py`, seed 593,
+to compare enabled SDP, always SDP, sync and held outputs to the same pre-edge
+Python dictionary. Narrow, partial-16-bit, deep-banked and packed cache
+geometries are parameterized in `cfg/targets.json`. Inputs deliberately change
+after the falling edge and settle before the rising edge. Checks cover output
+stability between edges, bank changes, current and pending-write collisions,
+uninterrupted writes, enable hold/re-enable, write draining and unknown startup
+without a reset assumption. The model fatals on every physical same-address
+simultaneous access, so NBA ordering cannot hide a missing read suppression.
+
+`common_ihp_edge_tdp_<depth>x<width>` uses `test_ihp_edge_tdp.py`, seed 593:
+alternating writers to one word while both ports read it, simultaneous distinct
+writes, bank crossings and seeded traffic. Only the contract's forbidden
+same-address dual writes are excluded. The full 16,384x8 host-window lane is
+covered; neither depth nor owner-table capacity is reduced.
+
+`common_ihp_edge_dc_<depth>x8_{aligned,half,fast,offset}` reuses the existing
+independent-clock oracle and its overlap mask at 1,024 and 2,048 rows. The
+separate DC model permits overlap but never corrupts storage. Its deterministic
+overlap result is not checked and is not a physical guarantee.
+
+A simulation combining same-clock and direct-DC IHP candidates selects only
+`n2a_ihp_dc_2p_model.sv`;
+the two model files define the same macro module and must never coexist.
+Collision rejection is qualified separately by the same-clock unit targets.
+
+The n2l IHP closure instead retains portable DC pixel storage and uses the
+strict same-clock macro model. The [Linux closure guard](../../nand2linux/platform/DV.md),
+`AsicCoreTests.test_ihp_keeps_all_portable_pixel_memories` in
+`tools/tests/test_n2l_asic_core.py`, requires the
+portable DC source, excludes direct IHP DC and DV models from synthesis, and
+checks all eight 1024x8 pixel replicas in the profile. The existing independent-clock
+oracle still owns overlap masking and later-read storage checks. Neither the
+guard nor ideal-model simulation qualifies mapped capacity or timing.
+
+Both DV-only models are independently written from the IHP operation tables,
+with all unused pins checked. Official reference: IHP-Open-PDK `5e6d592e`,
+`RM_IHPSG13_2P_core_behavioral_bm_bist_ideal.v` (Git blob
+`5728ced59a18cfce50015affe0250f91c4cb8a2c`). No vendor simulation source enters
+these ordinary Verilator targets. A separate reference-only qualification may
+stage the official external cell wrapper and its ideal core, unchanged with
+licenses and hashes, under `workdir/`. It selects `FUNCTIONAL`, keeps the
+upstream DLY checks, and runs the same public-port oracle. Scoped diagnostic
+waivers apply only while including vendor files: filename/module mismatch;
+unused error-injection parameters and their zero-value truncation; blocking
+assignment of unused access timestamps; and the true-2P array's two drivers
+(the tested B write enable is tied off). Product RTL remains warning-clean.
+The upstream ideal model has no clock-to-Q delay or collision characterization:
+this comparison proves functional agreement, not Liberty timing, SDF, silicon
+or signoff. Physical views are separately pinned by the consuming flow; DC
+overlap characterization remains an explicit qualification gap.
+
 ## True-dual-port contract
 
 `common_tdp_ram` (`test_tdp_ram.py`, testcase `tdp_ram_contract`), seed 22,

@@ -25,6 +25,9 @@ module n2l_sdram_fast_fixture #(
     output logic [3:0] dram_dqm,
     output logic [31:0] dram_data
 );
+    logic [31:0] unused_split_dq_output;
+    logic unused_split_dq_enable;
+
     tri [31:0] dram_dq;
     logic valid, write, ready, response, ctrl_idle, ctrl_initialized;
     logic [25:0] address;
@@ -59,6 +62,6 @@ module n2l_sdram_fast_fixture #(
         .memory_safe(ctrl_safe), .reinit_done(ctrl_done), .engine_ready(ctrl_engine_ready),
         .DRAM_ADDR(dram_addr), .DRAM_BA(dram_bank), .DRAM_RAS_N(dram_ras_n),
         .DRAM_CAS_N(dram_cas_n), .DRAM_WE_N(dram_we_n), .DRAM_CKE(dram_cke),
-        .DRAM_CS_N(dram_cs_n), .DRAM_CLK(dram_clk), .DRAM_DQM(dram_dqm), .DRAM_DQ(dram_dq)
+        .DRAM_CS_N(dram_cs_n), .DRAM_CLK(dram_clk), .DRAM_DQM(dram_dqm), .DRAM_DQ(dram_dq), .DRAM_DQ_i('0), .DRAM_DQ_o(unused_split_dq_output), .DRAM_DQ_oe(unused_split_dq_enable)
     );
 endmodule

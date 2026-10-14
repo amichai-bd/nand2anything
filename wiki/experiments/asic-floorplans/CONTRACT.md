@@ -42,11 +42,11 @@ Before comparable runs, the baseline issue must publish and qualify:
    and an evaluator dry run. Missing views or equivalence evidence means
    blocked, not an invented success. Freeze this record before comparing.
 
-This scaffold contains no evaluator implementation or verified per-agent
-runner integration. Read the existing [flow interface](../../tools/asic/SPEC.md)
-before adding configurations; its summary alone does not cover all evidence
-required below. Baseline qualification and entry execution are separate
-future issues, not acceptance claims of [the scaffold issue](https://github.com/amichai-bd/nand2anything/issues/588).
+The [neutral baseline](BASELINE.md) and [common evaluator](../../../tools/asic/soc_baseline/README.md)
+provide bounded admission and timing checks. Their existence does not qualify
+the baseline or an entry. Read the existing [flow interface](../../tools/asic/SPEC.md)
+before adding configurations; its summary alone does not cover the evidence
+required below.
 
 ## Full n2d and n2l SoC boundary
 
@@ -140,6 +140,56 @@ Both are ignored. Archive evidence before rerunning a tag because the current
 runner recreates its work directory. Never share writable run directories,
 edit another entrant, commit PDKs/netlists/GDS/databases/logs, or change shared
 flow code as part of an entry without a separately owned issue.
+
+## Common placed-stage evaluation
+
+[Issue #601](https://github.com/amichai-bd/nand2anything/issues/601) supports
+`placed_ideal_clocks_no_parasitics` and the separately selected
+`placed_propagated_clocks_placement_rc` in the common 15-section evaluator. The
+producer independently admits the prepared source/helper/view closure, exact
+mapped artifact, binding contract, ODB, tools and finite scripts. Fresh no-opt
+mapped readback must preserve exact JSON bit identity and reproduce the complete
+strict binding result and Tcl. Both fresh reference and ODB processes start
+without retained exceptions and load the sole common SDC. Their expanded SDC
+and actual port/pin roles must agree.
+
+Schema 2 requires byte-identical signal exports and used-master signatures.
+Schema 3 instead recomputes a bounded preservation proof from that verified
+original graph and a fresh no-opt readback of the actual ODB export. It allows
+identity buffers/ties, same-instance function-equivalent combinational resizing
+or pin swaps, and dead combinational removal. Exact ports, state/macro instances
+and masters, clock/reset connectivity, protected witnesses and bindings remain
+mandatory. Unsupported transformations fail closed. Candidate-used master pin
+and geometry signatures must match a fresh process using pinned LEFs. No caller
+endpoint map, claimed PASS, or schema relabelling substitutes for these proofs.
+
+Actual ODB/STA observations must show placed standard cells, fixed macros,
+placed signal IO and no ordinary or special signal routing. The default ideal
+stage requires ideal clocks and absent parasitics. PG special wires are allowed;
+they do not prove full-grid connectivity. Missing/contradictory evidence blocks. Valid negative timing fails;
+report occurrences are not unique physical violations. Synthesis reports keep
+their separate synthesis-only label.
+
+Schema 4 uses the same bounded graph proof and independently pinned LEFs. Its
+fresh physical process loads the unchanged common SDC, records complete native
+PI-driver inventories before and after propagation/full placement estimation,
+and requires all admitted clocks propagated. Every connected signal net has
+one exact STA-to-ODB driver and all four finite nonnegative rise/fall/min/max PI
+triples. The before inventory has no retained PI; identities match after and
+the driver count agrees with the unchanged physical-facts observer. ODB
+extracted-RC storage remains empty. The native extracted-annotation counter is
+not evidence of placement PI coverage. Common SDC snapshots are byte-identical;
+only exactly one native propagation command per admitted clock may differ in
+the final physical SDC. Schema/stage/lock cross-labels fail closed.
+
+Schema 4 observes propagated clocks and placement RC; it does not establish
+CTS topology. Global-route estimates, extracted RC and routing remain
+unsupported. Do not relabel an estimated-RC repair result as absent-RC.
+Baseline qualification, full-grid PG connectivity, deck DRC, LVS, IR/EM,
+pads/package and signoff remain
+separate gates. Every product candidate requires its exact prepared/producer/
+evaluator closure; tiny protocol fixtures alone cannot establish it. Invocation
+and test ownership are in the linked helper README.
 
 ## Required result record
 

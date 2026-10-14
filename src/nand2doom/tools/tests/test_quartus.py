@@ -28,7 +28,7 @@ CLOCKS = """; Clock Name ; Type ; Period ; Frequency ; Rise ; Fall ; Duty Cycle 
 
 
 # Sanitized observed Quartus connectivity schema and complete unused-port set.
-JTAG_HIERARCHY = "n2d_system:u_system|n2d_jtag_tap:u_jtag_tap|n2a_jtag_virtual:u_virtual|sld_virtual_jtag:u_vjtag"
+JTAG_HIERARCHY = "n2d_system:u_system|n2d_jtag_tap:g_virtual_jtag.u_jtag_tap|n2a_jtag_virtual:u_virtual|sld_virtual_jtag:u_vjtag"
 UNUSED_JTAG_PORTS = """virtual_state_e1dr virtual_state_pdr virtual_state_e2dr virtual_state_cir tms
 jtag_state_tlr jtag_state_rti jtag_state_sdrs jtag_state_cdr jtag_state_sdr
 jtag_state_e1dr jtag_state_pdr jtag_state_e2dr jtag_state_udr jtag_state_sirs

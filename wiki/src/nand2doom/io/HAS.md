@@ -342,7 +342,7 @@ errors do not, and a refusal never sets overflow.
 
 ### JTAG keyboard composition
 
-`n2d_system` instantiates `n2d_jtag_tap` (`u_jtag_tap`) and `n2a_jtag_keyboard`
+`n2d_system` normally instantiates `n2d_jtag_tap` (`g_virtual_jtag.u_jtag_tap`) and `n2a_jtag_keyboard`
 (`u_jtag_keyboard`) on `clk_i`/`reset_i` and joins `inject_*` to the
 scan-inject port. The endpoint owns the IR1/IR2 protocol, TCK/system
 crossings and the hub's late-TDI rule (the command is the last 64 bits)
