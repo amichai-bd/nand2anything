@@ -1,7 +1,8 @@
-# Full-SoC timing binding
+# Full-SoC admission and timing
 
 This neutral helper supports the [same-RTL baseline contract](../../../wiki/experiments/asic-floorplans/CONTRACT.md)
-under [issue #593](https://github.com/amichai-bd/nand2anything/issues/593).
+under [issue #593](https://github.com/amichai-bd/nand2anything/issues/593), with
+bounded physical admission in [issue #601](https://github.com/amichai-bd/nand2anything/issues/601).
 It does not modify the existing ASIC runner or its #582 foundation.
 
 `bindings.py` proves a bounded structural fact: selected retained logical
@@ -254,8 +255,9 @@ integrated timing must be established by the parent baseline qualification.
 ## Fail-closed mapped report evaluation
 
 `evaluate.py` evaluates the **15 ordered sections** emitted by the checked-in
-`reference/coverage.tcl`. The supported stage is currently
-`synthesis_mapped_ideal_clocks_no_parasitics`. A successful evaluation does not
+`reference/coverage.tcl`. The mapped stage is
+`synthesis_mapped_ideal_clocks_no_parasitics`; physical reports additionally
+require the [producer admission](#physical-report-producer) below. A successful evaluation does not
 qualify extracted RC, CTS, physical timing closure, pads, or tapeout. A failing
 prelayout timing result remains useful negative evidence and does not by itself
 invalidate constraint coverage.
@@ -345,3 +347,129 @@ valid coverage:
 ```sh
 python3 -B -m unittest tools.asic.tests.test_soc_timing_evaluate -v
 ```
+
+## Physical report producer
+
+`placed_ideal_clocks_no_parasitics` remains the default. The separately selected
+`placed_propagated_clocks_placement_rc` requires schema 4. The
+[owning contract](../../../wiki/experiments/asic-floorplans/CONTRACT.md#common-placed-stage-evaluation)
+fixes common conditions, proof boundaries and separate qualification gates.
+`physical.py` emits `n2a-soc-physical-stage/2` for an unchanged signal graph:
+
+```sh
+python3 -B tools/asic/soc_baseline/physical.py \
+  --prepared workdir/baseline/inputs --database workdir/entry/placed.odb \
+  --mapped-verilog workdir/baseline/1_2_yosys.v \
+  --binding-receipt workdir/baseline/binding/binding-receipt.json \
+  --tool-identity workdir/baseline/tool-identity.json \
+  --baseline-evidence workdir/baseline/qualification.json \
+  --output workdir/entry/physical-evaluation --timeout-seconds 1800
+
+python3 -B tools/asic/soc_baseline/evaluate.py \
+  --project n2d --stage placed_ideal_clocks_no_parasitics \
+  --report workdir/entry/physical-evaluation/physical.log \
+  --expanded-sdc workdir/entry/physical-evaluation/expanded_reference.sdc \
+  --physical-receipt workdir/entry/physical-evaluation/physical-stage.json \
+  --exit-status-file workdir/entry/physical-evaluation/physical-exit-status.txt \
+  --expected-completion 'N2A_PHYSICAL_REFERENCE_STA_COMPLETE n2d' \
+  --output workdir/entry/physical-evaluation/timing.json
+```
+
+Use `n2l` with its own prepared inputs. `--baseline-evidence` may repeat; those
+files retain qualification/composition context and do not themselves prove
+logical qualification. Tool identity contains path/SHA-256 `components` for
+`yosys_launcher`, `yosys_binary`, `openroad_launcher`, `openroad_binary`.
+Launchers must resolve to the actual PATH tools. Retain the complete output
+and input files for verification; receipts contain exact paths, lengths and
+hashes. Existing output directories are rejected. A changed source/helper/view
+requires a fresh prepared bundle, not an update of an old successful receipt.
+
+The finite original Yosys readback performs no optimization and must reproduce
+the supplied binding JSON exactly, including bit identity. Binding contract
+semantics must equal the admitted prepared contract; the existing strict
+binder recomputes its entire result and Tcl. Two fresh OpenROAD processes
+independently load the mapped reference and actual ODB, admit the sole common
+SDC and reject retained constraints. Schema 2 compares signal exports and
+used-master signatures exactly. Physical observations check placement, signal
+IO coverage, clocks, parasitics and ordinary/special signal wires. API ambiguity
+or unsupported geometry fails closed; PG special wires are permitted.
+
+For bounded graph changes, invoke `physical_preservation.py` with the same
+arguments and a fresh output directory. It emits `physical-preservation-stage.json`
+with `n2a-soc-physical-stage/3`; give that receipt to the same evaluator. Two
+additional fresh serial processes read the actual `physical.v`: no-opt Yosys
+candidate JSON and candidate-linked pinned LEFs. Candidate used-master geometry
+must match the ODB. The producer derives the proof lock from verified original
+JSON, candidate JSON, prepared contract, ordered Liberty inputs and admitted
+macro models. `preserve_graph.py` recomputes the complete proof; supplied PASS
+or self-consistent substituted inputs cannot bypass it. Schema 2 stays strict
+and cannot accept a relabelled schema 3 or 4 receipt. Common-lock and receipt
+stages must agree exactly.
+
+The proof contracts identity buffers and constants, checks same-instance
+combinational functions with at most eight scalar inputs, and admits removal
+only of dead combinational logic. Ports, sequential/macro instances and masters,
+initial state, connectivity, protected witness identity/polarity and binding Tcl
+must survive. Retiming, cloning, arbitrary remapping, new nontransparent logic,
+tri-state/inout, unsupported functions, floating/multiple drivers, X/Z and loops
+fail closed. Physically represented constant drivers must survive ODB export;
+the readback never reconstructs lost constants or guesses renamed witnesses.
+The helper proof alone marks `qualified_physical_stage=false`: only complete
+producer composition can admit a physical stage, and timing remains separate.
+
+For the propagated-clock/placement-RC stage, use `physical_preservation.py`
+with `--stage placed_propagated_clocks_placement_rc`; pass the same stage to
+`evaluate.py`. This emits `n2a-soc-physical-stage/4`, with the unchanged full
+preservation proof. `physical.py` remains the ideal-only schema 2 entry point.
+The fresh physical process additionally writes `physical-common.sdc`,
+`physical-rc-before.tsv` and `physical-rc-after.tsv`. The pinned native observer
+maps every signal net/driver to its exact ODB object. Before propagation and
+estimation, no PI may exist; afterward every connected net has one driver and
+four finite nonnegative rise/fall/min/max PI triples. Inventories must match,
+and their driver count must equal the unchanged physical-facts observer.
+Single-pin nets remain inventoried. All admitted clocks must be propagated;
+ordinary/special signal routes and ODB extracted RC remain forbidden. The
+native extracted-annotation count alone does not establish placement PI.
+
+The pre-propagation common SDC must equal the independently loaded reference
+byte-for-byte. Removing exactly one native propagation command for each
+admitted clock must reproduce that same SDC; no other normalization or clock,
+IO, reset/CDC exception or budget change is admitted. Missing/partial PI,
+retained PI, cross-labelled stages, wrong RC views and altered constraints fail
+closed. This stage observes clock/RC state, not CTS topology or timing closure.
+
+Preserve full producer failures and null/unmeasured metrics. Negative WNS or
+any classified violation yields timing failure after valid admission/coverage.
+Do not infer route, full-grid PG, extracted timing, DRC/LVS or signoff from
+placement or either report stage. Run with an external whole-process-group
+RAM/reserve/time/cancellation guard sized to measured product use. Corrected
+historical Doom evaluation peaked near 0.87 GiB; a small unit-test bound is
+insufficient for full-product strict rebinding.
+
+### Physical verification ownership
+
+Pure-Python suites require no EDA installation:
+
+```sh
+python3 -B -m unittest tools.asic.tests.test_soc_timing_evaluate \
+  tools.asic.tests.test_soc_physical_evaluate \
+  tools.asic.tests.test_soc_physical_preservation \
+  tools.asic.tests.test_soc_physical_placement_rc \
+  tools.asic.tests.test_soc_physical_preservation_graph -v
+```
+
+These cover synthesis compatibility, stale and self-consistent wrong binding
+receipts, prepared-contract drift, finite invocation/completion, actual stage
+facts, retained exceptions, all report sections, schema relabelling, forged or
+swapped proof inputs/results, changed master geometry and unsupported graph
+transformations. Placement-RC controls cover complete finite PI, retained/partial
+PI, clock propagation, common SDC equality, RC-view drift and schema/lock
+cross-labels. Synthetic witness mutations are not native partial-annotation
+experiments. Tiny actual Yosys/ODB controls additionally establish escaped
+witness export, special signal-wire rejection, allowed PG geometry and changed
+master-width detection. Corrected historical full-Doom schema 2 evidence accepts
+execution/coverage but fails timing. Its original receipts are immutable;
+each current prepared/helper/evaluator closure needs its own admitted product
+evidence. Native protocol fixtures exercise CTS/hold identity preservation and
+complete schema 4 reporting but do not qualify a product source. None replaces
+common baseline qualification.
