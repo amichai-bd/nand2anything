@@ -54,6 +54,21 @@ qualification.
 
 PostBot (MBC1, 64 KiB) is outside this ROM-only runner and was not run.
 
+## ASIC layouts
+
+**Label: post-route layout, not fabricated.** KLayout batch renders of the
+ORFS 26Q2 `6_final.gds` of the [n2m ASIC chip](../../src/nand2mario/chip/HAS.md#estimates)
+reference baseline (claude-cloud): no photograph, no silicon, no timing
+signoff. `asic.py render` draws fixed layer colours into palette PNGs
+without metadata, so the same GDS gives byte-identical files; commits, GDS
+and image SHA-256 are in [asic-provenance.json](asic-provenance.json).
+
+| Image | Platform, design | View |
+| --- | --- | --- |
+| ![IHP full chip](asic-n2m_chip-ihp-sg13g2.png) | IHP SG13G2, `n2m_chip`, commit `83660db` | Whole die: pad ring, VRAM and WRAM macros, logic, power grid |
+| ![IHP SRAM corner](asic-n2m_chip-ihp-sg13g2-corner.png) | IHP SG13G2, `n2m_chip`, commit `83660db` | 240 x 160 um at the top-left corner of the lowest SRAM macro |
+| ![sky130hd core](asic-n2m_chip_core-sky130hd.png) | sky130hd, `n2m_chip_core` (core only, memories mocked), commit `83660db` | Whole core |
+
 ## Credits and licences
 
 Third-party homebrew under their own licences; ROMs are not redistributed
