@@ -159,7 +159,7 @@ driven and keeps the arrays as `$mem_v2`:
 | Measure | Result |
 | --- | --- |
 | Standard cells, area | 79,464 cells, 1.244 mm² |
-| Flops | 11,870, of which 432 are the JTAG keyboard endpoint (188 in the TCK domain); 0 with the idle portable TAP |
+| Flops | 11,870, of which 432 are the JTAG keyboard endpoint (188 in the TCK domain). The idle portable TAP instead leaves 11,447, of which 11 are endpoint flops and none are TCK-domain. |
 | Left as `$mem_v2` | 29 RAM arrays (2.63 Mbit, including the 8x10 keyboard FIFO) and 5 small constant tables |
 
 ## RTL style
