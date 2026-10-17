@@ -25,7 +25,6 @@
   },
   "always": ["check:whitespace"],
   "excluded": {
-    "python:tools/bench/tests/test_bench_server.py": "needs aiohttp (tools/bench/requirements.txt), which lives in workdir/bench/venv and is not provisioned on the CI runners",
     "python:src/common/dv/memory/test_memory_backends.py": "fails on main cfe3f2b outside CI too (#519): AssertionError: Lists differ: ['n2a_sdp_ram_enabled', 'n2a_sdp_ram'] != ['n2a_sdp_ram']",
     "python:src/nand2doom/tools/tests/test_capture_helper.py": "needs a host C compiler",
     "python:src/nand2doom/tools/tests/test_n2d_clock.py": "needs a host C compiler",
