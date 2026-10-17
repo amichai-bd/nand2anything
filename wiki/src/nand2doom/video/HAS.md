@@ -42,7 +42,7 @@ on the DE10-Lite.
 | --- | --- | --- |
 | CPU/host framebuffer port | input/output | Word-aligned 16-bit byte offset, 32-bit data, four strobes, front-view select; one response next clock. Writes and ordinary reads use the back bank, read-first; a front-view request reads the scanned bank and never writes. |
 | Bank control | input/output | One-clock swap request pulse; status front bank and swap pending. |
-| Palette port | input/output | Eight-bit index, one response next clock; strobes 0 and 1 update the twelve stored bits, 2 and 3 none; readback names the inactive bank; `{20'b0, high, low}` defined only while `palette_response_valid_o`. |
+| Palette port | input/output | Eight-bit index, one response next clock; strobes 0 and 1 update the twelve stored bits, 2 and 3 none; readback names the inactive bank, or the active bank with read-only `palette_request_active_i` (the [UART memory endpoint](../io/HAS.md#uart-memory-endpoint) view); `{20'b0, high, low}` defined only while `palette_response_valid_o`. |
 | Palette control | input/output | `palette_commit_i` one-clock pulse; status active bank, commit pending, 32-bit frame sequence. |
 | VGA | output | RGB444, active-low HSYNC and VSYNC. |
 | Frame observation | output | Frame-start/end pulses and displayed-frame sequence for DV. |

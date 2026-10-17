@@ -101,3 +101,14 @@ async def board_serial_sdram_contract(dut):
     assert max(b - a for a, b in zip(model.refresh, model.refresh[1:])) <= 195
     task.cancel()
     cocotb.log.info("PASS external falling-phase SDRAM, burst-eight, four banks, row crossing, DQM, UART")
+
+
+@cocotb.test(timeout_time=80, timeout_unit="ms")
+async def board_uart_mem_endpoint(dut):
+    """Common UART memory endpoint at 1 Mbaud through the DE10-Lite top."""
+    from src.nand2doom.dv.fpga.uart_mem_board import BoardLink, endpoint_load_and_readback
+    link = BoardLink(dut, clock="MAX10_CLK1_50", reset="RESET_N", rx="UART_RXD", tx="UART_TXD",
+                     baud=1_000_000,
+                     dqm=lambda d: int(d.DRAM_UDQM.value) << 1 | int(d.DRAM_LDQM.value))
+    await link.start()
+    await endpoint_load_and_readback(link)

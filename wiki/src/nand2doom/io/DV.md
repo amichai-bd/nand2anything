@@ -27,6 +27,7 @@ two UART targets for codec compatibility.
 | IO-R7 rollback | `n2d_uart_bulk_memory` | Late second-chunk failure under variable delays and stalls: first 32 bytes committed, current chunk restored, sentinels kept, grant held through rollback; a later Resume is ignored in quarantine. |
 | Bulk readout | `n2d_bulk_frame` | Compiled C/input/cache/VGA oracles, then the full 64,000-byte framebuffer and a 1,024-byte SDRAM palette fixture in exactly 17 bulk reads under held Halt. Not the firmware capture handshake. |
 | IO-R8 | `n2d_uart_stream` (125; 3,000,000 clocks, 900 s) | See [streaming load](#streaming-load). |
+| IO-R11 | `n2d_de2_115_uart_mem`, `n2d_de10_lite_uart_mem` (59) | See [UART memory endpoint](#uart-memory-endpoint). |
 | IO-R9 (PS/2) | `n2d_ps2_keyboard` (34; 50,000 clocks, 60 s) | Non-harmonic pin timing; make/break and extended sequences; FIFO order and every count; overflow drop-new; response backpressure; disable; clear priority; bad start/parity/stop; partial-frame timeout; clear coincident with stop; mid-frame clear with no ghost event or stale prefix; invalid MMIO; UART-only injection while disabled; physical > UART > MMIO priority; pop plus UART at full; CONTROL over UART; legal and malformed INJECT. Scan-inject idle. |
 | IO-R9 (JTAG) | `n2d_jtag_input` (128; 1,500,000 clocks, 300 s) | See [JTAG keyboard input](#jtag-keyboard-input). |
 
@@ -71,6 +72,29 @@ The `n2d_de2_115` board target also streams two Writes over JP5 at exactly
 ```text
 python3 tools/build/build.py test n2d_uart_stream --verilator VERILATOR_PATH --seed 125
 ```
+
+## UART memory endpoint
+
+`board_uart_mem_endpoint` (`src/nand2doom/dv/fpga/uart_mem_board.py`) runs
+through the real board tops: the DE2-115 at 3 Mbaud and the DE10-Lite at
+1 Mbaud. Both use the external-SDRAM pin model, and the host side uses the
+bench codec ([`tools/bench/uart_mem.py`](../../../../tools/bench/uart_mem.py)).
+The scenario:
+
+1. Identify: project, the three windows, and held from reset.
+2. Hold, write a 72-byte RV32 program to SDRAM, read it back, entry 0,
+   release. Identify then reports running.
+3. The program sets palette entry 0, writes two back-bank words and arms a
+   swap with a palette commit. It then loops, counting in SDRAM and writing
+   the back bank.
+4. Live reads of the front view are polled until they show the two words
+   after the vertical-blank swap. The scanned palette view returns the
+   committed colour, and a live SDRAM read answers not held.
+5. A second hold: the loop counter read from SDRAM proves the program ran
+   through the live reads.
+
+The common block's own scoreboard and stall-bound tests are in the
+[common DV](../../common/uart_mem/DV.md).
 
 ## JTAG keyboard input
 

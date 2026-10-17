@@ -55,6 +55,7 @@ module n2d_uart_debug_memory
     assign txn_status = '{arb_grant: arb_grant_i, txn_done: transaction_done_o,
                           txn_error: transaction_error_o};
 
+    n2d_pkg::n2d_screen_req_t unused_screen_req;
     n2d_uart_debug u_uart (
         .clk_i, .reset_i, .uart_rx_i, .uart_tx_o,
         .debug_control_o(debug_control),
@@ -64,7 +65,9 @@ module n2d_uart_debug_memory
         .txn_req_o(txn_req),
         .txn_status_i(txn_status),
         .mem_req_o(word_request),
-        .mem_rsp_i(word_response));
+        .mem_rsp_i(word_response),
+        // No screen in this fixture: endpoint screen reads time out.
+        .screen_req_o(unused_screen_req), .screen_rsp_i('0));
     assign halt_req_o = debug_control.halt_req;
     assign cache_invalidate_o = debug_control.cache_invalidate;
     assign reset_pc_valid_o = debug_control.reset_pc_valid;
