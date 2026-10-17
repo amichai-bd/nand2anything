@@ -47,8 +47,9 @@ class De2Tests(unittest.TestCase):
     def test_simulation_and_synthesis_closures(self):
         targets = json.loads((ROOT / 'src/nand2mario/cfg/targets.json').read_text())['targets']
         simulation = [s for s in targets['n2m_de2_115']['sources'] if '/dv/' not in s]
-        synthesis = [s.replace('_intel.sv', '_portable.sv') for s in self.config['sources']
-                     if not s.endswith('n2a_jtag_virtual.sv')]
+        # Both lists bind the common n2a_jtag_virtual; only simulation adds
+        # the dv/ stand-in of its vendor primitive.
+        synthesis = [s.replace('_intel.sv', '_portable.sv') for s in self.config['sources']]
         self.assertEqual(simulation, synthesis)
         self.assertEqual('EP4CE115F29C7', self.config['device'])
         self.assertEqual('Cyclone IV E', self.config['family'])

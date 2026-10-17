@@ -259,8 +259,9 @@ shortcuts.
   keyboard mode sends a break code for every held key.
 - **Errors.** A delivery error turns keyboard mode off, reports the library's
   error, and is never replayed.
-- **RTL convergence.** Every project top takes input through the common
-  endpoint and keeps no private JTAG keyboard tap. That RTL work is #616.
+- **RTL convergence.** Every project board top binds the common
+  `n2a_jtag_virtual` to the common endpoint and keeps no private JTAG
+  keyboard tap ([consumers](../../src/common/jtag/HAS.md)).
 
 ## Video
 

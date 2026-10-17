@@ -50,7 +50,7 @@
   "reviewed_unused_objects": [],
   "reviewed_generated_ip_limits": {"altpll": 1, "altsyncram": 10, "decode": 2, "mux": 1},
   "reviewed_connectivity": {
-    "hierarchy": "n2d_system:u_system|n2d_jtag_tap:g_virtual_jtag.u_jtag_tap|n2a_jtag_virtual:u_virtual|sld_virtual_jtag:u_vjtag",
+    "hierarchy": "n2a_jtag_virtual:u_jtag_virtual|sld_virtual_jtag:u_vjtag",
     "unused_outputs": [
       "virtual_state_e1dr",
       "virtual_state_pdr",
@@ -116,7 +116,6 @@
     "src/nand2doom/rtl/other/n2d_system.sv",
     "src/common/rtl/n2a_jtag_keyboard.sv",
     "src/common/rtl/n2a_jtag_virtual.sv",
-    "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv",
     "src/common/rtl/n2a_reset_sync.sv",
     "src/nand2doom/rtl/ls/n2d_memory_arbiter.sv",
     "src/nand2doom/rtl/ls/n2d_sdram_controller.sv",

@@ -1,8 +1,9 @@
-"""Real board wrapper, external-clock SDRAM BFM, and serial host transactions."""
+"""Real board wrapper, external-clock SDRAM BFM, serial host transactions and JTAG keys."""
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge, Timer, with_timeout
 
+from src.nand2doom.dv.fpga.board_jtag import check_jtag_keys
 from src.nand2doom.dv.memory.sdram_pin_model import NOP, WRITE, SdramPinModel, join
 from src.nand2doom.tools.n2d_uart_debug_host import (
     CMD_PING, CMD_POKE, CMD_PEEK, request, decode_response,
@@ -99,5 +100,7 @@ async def board_serial_sdram_contract(dut):
         assert model.words[address + 2] == (((value >> 16) & 0xff00) | 0xad)
     assert model.writes and model.bursts and len(model.refresh) > 5
     assert max(b - a for a, b in zip(model.refresh, model.refresh[1:])) <= 195
+    # Host keys over the board's Virtual JTAG wrapper into the input FIFO.
+    await check_jtag_keys(dut.u_board)
     task.cancel()
-    cocotb.log.info("PASS external falling-phase SDRAM, burst-eight, four banks, row crossing, DQM, UART")
+    cocotb.log.info("PASS external falling-phase SDRAM, burst-eight, four banks, row crossing, DQM, UART, JTAG keys")

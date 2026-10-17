@@ -23,7 +23,7 @@ class AsicCoreTests(unittest.TestCase):
         m = asic.manifest()
         self.assertEqual(m['feature_parameters'], {'FRAMEBUFFER_FULL_WIDTH': 1,
                          'DCACHE_WAYS': 4, 'DCACHE_PREFETCH_LINES': 2,
-                         'UART_BAUD': 3000000, 'EXTERNAL_JTAG': 1})
+                         'UART_BAUD': 3000000})
         self.assertEqual(m['clock_hz'], 25000000)
         self.assertEqual(m['external_sdram_bytes'], 64 * 1024 * 1024)
         self.assertEqual(len(m['input_sha256']), 64)
@@ -31,12 +31,12 @@ class AsicCoreTests(unittest.TestCase):
 
     def test_split_dq_and_no_pll_or_inert_tap(self):
         rtl = (ROOT / 'src/nand2doom/rtl/other/n2d_asic_soc.sv').read_text()
-        self.assertIn('.EXTERNAL_JTAG(1\'b1)', rtl)
+        self.assertIn('.scan_tck_i, .scan_tdi_i', rtl)
         self.assertIn('sdram_dq_oe_o', rtl)
         self.assertIn('assign dq_in = sdram_dq_i;', rtl)
         self.assertNotIn('altpll', rtl)
         self.assertNotIn('inout', rtl)
-        self.assertNotIn('jtag_tap_portable', rtl)
+        self.assertNotIn('n2a_jtag_virtual', rtl)
 
     def test_unknown_backend_fails(self):
         with self.assertRaisesRegex(ValueError, 'unsupported memory backend'):

@@ -5,7 +5,7 @@
 Target `n2m_de10_lite` (seed 97, directed; 8,000,000 edges; 900 s wall, a
 recommendation):
 [`n2m_de10_lite_fixture`](../../../../src/nand2mario/dv/fpga/n2m_de10_lite_fixture.sv)
-holds the real top with portable clock and JTAG, the
+holds the real top with the portable clock and the common Virtual JTAG stub, the
 [SDRAM model](../storage/DV.md) on the resolved `DRAM_DQ` (driven only in
 its CL2 window; contention asserted) clocked by inverted `DRAM_CLK`, so a
 wrong pin phase returns poison. `UART_CLKS_PER_BIT` 8, `HEARTBEAT_BIT` 20.
@@ -21,7 +21,7 @@ the pins:
 | Program | Runs from SDRAM to HALT; no fault, lock or STOP LED; halted LED; HEX3..0 the last `pc_after`, HEX5..4 `00`, serial LED dark. Retirement oracle and SDRAM cadence belong to the [VGA frame](../system/DV.md#n2m_system-vga-frame) and [SDRAM boot](../system/DV.md#n2m_system-sdram-boot) tests. |
 | VGA | A four-shade PPU frame; the next 640x480 frame on `VGA_R/G/B/HS/VS` equals the display model's scaled image, display-valid LED lit; a one-pixel corruption must fail (`board_vga.png`). |
 | Heartbeat | LEDR7 equals bit 20 of the edge count, after two toggles. |
-| JTAG joypad | Portable TAP driven like the Intel hub (TCK a quarter of the clock, seven late-TDI padding bits), every status word checked: reset; Start (`5A`); Up (`E0 75`) with Start held; both released across commands (`F0 5A E0 F0`, `75`); an unmapped key changes nothing; joypad byte and LED after each. |
+| JTAG joypad | Common `sld_virtual_jtag` stub under the board's `n2a_jtag_virtual`, driven by the common [stub host](../../../../src/common/dv/jtag/vjtag_stub_host.py) like the Intel hub (TCK a quarter of the clock, seven late-TDI padding bits), every status word checked: reset; Start (`5A`); Up (`E0 75`) with Start held; both released across commands (`F0 5A E0 F0`, `75`); an unmapped key changes nothing; joypad byte and LED after each. |
 | Fallback | `SW` Right and B, then KEY1 (Start), reach the joypad within three sample periods; a one-third-period pulse never does. |
 
 Presses are checked on `n2m_system.buttons_i`; Quartus-only files are never

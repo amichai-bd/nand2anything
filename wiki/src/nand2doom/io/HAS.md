@@ -342,17 +342,15 @@ errors do not, and a refusal never sets overflow.
 
 ### JTAG keyboard composition
 
-`n2d_system` normally instantiates `n2d_jtag_tap` (`g_virtual_jtag.u_jtag_tap`) and `n2a_jtag_keyboard`
-(`u_jtag_keyboard`) on `clk_i`/`reset_i` and joins `inject_*` to the
-scan-inject port. The endpoint owns the IR1/IR2 protocol, TCK/system
-crossings and the hub's late-TDI rule (the command is the last 64 bits)
-([common HAS](../../common/jtag/HAS.md)). `n2d_jtag_tap` has two same-named
-backends selected by source list: `n2d_jtag_tap_intel.sv` wraps
-`n2a_jtag_virtual` (`sld_virtual_jtag`, manual instance 0, two-bit IR) in the
-Quartus list with `src/common/rtl/n2a_jtag_virtual.sv`;
-`n2d_jtag_tap_portable.sv` holds TCK and every strobe low for Verilator, so
-the scan domain stays in reset. Board tops are unchanged. The SDCs constrain
-the hub TCK and mailbox buses ([FPGA timing](../fpga/HAS.md#constraints)).
+`n2d_system` instantiates `n2a_jtag_keyboard` (`u_jtag_keyboard`) on
+`clk_i`/`reset_i`, takes its neutral scan ports from the `scan_*` boundary and
+joins `inject_*` to the scan-inject port. The endpoint owns the IR1/IR2
+protocol, TCK/system crossings and the hub's late-TDI rule (the command is the
+last 64 bits) ([common HAS](../../common/jtag/HAS.md)). Each board top
+(`n2d_de10_lite`, `n2d_de2_115`) binds the common `n2a_jtag_virtual`
+(`u_jtag_virtual`) to those ports; the ASIC top passes its own pins and DV
+compositions tie them idle, so the scan domain stays in reset. The SDCs
+constrain the hub TCK and mailbox buses ([FPGA timing](../fpga/HAS.md#constraints)).
 
 ## Files
 
@@ -363,6 +361,5 @@ the hub TCK and mailbox buses ([FPGA timing](../fpga/HAS.md#constraints)).
 | `src/nand2doom/rtl/other/n2d_uart_bulk.sv` | Bulk framer |
 | `src/nand2doom/rtl/other/n2d_uart_stream.sv` | Stream session |
 | `src/nand2doom/rtl/other/n2d_ps2_keyboard.sv` | PS/2 receiver, FIFO, MMIO |
-| `src/nand2doom/rtl/other/n2d_jtag_tap_{intel,portable}.sv` | JTAG TAP backends |
 | `src/nand2doom/rtl/other/n2d_pkg.sv`, `n2d_types_pkg.sv` | Codes, helpers, state records |
 | `src/nand2doom/tools/n2d_uart_debug_host.py` | Host codec |

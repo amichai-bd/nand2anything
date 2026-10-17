@@ -28,7 +28,7 @@ CLOCKS = """; Clock Name ; Type ; Period ; Frequency ; Rise ; Fall ; Duty Cycle 
 
 
 # Sanitized observed Quartus connectivity schema and complete unused-port set.
-JTAG_HIERARCHY = "n2d_system:u_system|n2d_jtag_tap:g_virtual_jtag.u_jtag_tap|n2a_jtag_virtual:u_virtual|sld_virtual_jtag:u_vjtag"
+JTAG_HIERARCHY = "n2a_jtag_virtual:u_jtag_virtual|sld_virtual_jtag:u_vjtag"
 UNUSED_JTAG_PORTS = """virtual_state_e1dr virtual_state_pdr virtual_state_e2dr virtual_state_cir tms
 jtag_state_tlr jtag_state_rti jtag_state_sdrs jtag_state_cdr jtag_state_sdr
 jtag_state_e1dr jtag_state_pdr jtag_state_e2dr jtag_state_udr jtag_state_sirs
@@ -453,19 +453,18 @@ class QuartusTests(unittest.TestCase):
         simulation = json.loads((ROOT / "src/nand2doom/cfg/targets.json").read_text())["targets"]["n2d_de10_lite"]["sources"]
         # The hardware list equals the board simulation list minus its fixture,
         # with each common memory contract's Intel backend in place of the
-        # portable backend (never both files of a pair). The Intel JTAG TAP
-        # additionally needs the common sld_virtual_jtag board wrapper.
+        # portable backend (never both files of a pair). The common Virtual
+        # JTAG wrapper is in both lists; only its dv/ primitive stub is not.
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
                      "src/common/rtl/n2a_tdp_ram_portable.sv": "src/common/rtl/n2a_tdp_ram_intel.sv",
                      "src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv":
-                         "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv",
-                     "src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv":
-                         "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv"}
-        # Verilator lint-waiver companions under dv/ are simulation-only.
-        hardware_only = {"src/common/rtl/n2a_jtag_virtual.sv"}
+                         "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv"}
+        # Verilator lint-waiver companions and the primitive stub under dv/
+        # are simulation-only.
         expected_sources = {intel_for.get(source, source) for source in simulation[:-1]
-                            if "/dv/" not in source} | hardware_only
+                            if "/dv/" not in source}
+        self.assertIn("src/common/rtl/n2a_jtag_virtual.sv", self.config["sources"])
         self.assertEqual(set(self.config["sources"]), expected_sources)
         for portable, intel in intel_for.items():
             self.assertIn(intel, self.config["sources"])
@@ -531,11 +530,9 @@ class QuartusTests(unittest.TestCase):
         intel_for = {"src/common/rtl/n2a_sync_ram.sv": "src/common/rtl/n2a_sync_ram_intel.sv",
                      "src/common/rtl/n2a_sdp_ram_portable.sv": "src/common/rtl/n2a_sdp_ram_intel.sv",
                      "src/common/rtl/n2a_tdp_ram_portable.sv": "src/common/rtl/n2a_tdp_ram_intel.sv",
-                     f"{other}/n2d_de2_115_clock_portable.sv": f"{other}/n2d_de2_115_clock_intel.sv",
-                     f"{other}/n2d_jtag_tap_portable.sv": f"{other}/n2d_jtag_tap_intel.sv"}
-        hardware_only = {"src/common/rtl/n2a_jtag_virtual.sv"}
+                     f"{other}/n2d_de2_115_clock_portable.sv": f"{other}/n2d_de2_115_clock_intel.sv"}
         self.assertEqual(set(config["sources"]), {intel_for.get(name, name) for name in simulation[:-1]
-                                                  if "/dv/" not in name} | hardware_only)
+                                                  if "/dv/" not in name})
 
     def test_de2_115_plan_and_generated_project(self):
         with patch.object(quartus, "stage") as stage, patch.object(quartus.shutil, "which") as which:
@@ -1089,8 +1086,6 @@ class QuartusTests(unittest.TestCase):
                  ("src/common/rtl/n2a_sdp_ram_portable.sv", "src/common/rtl/n2a_sdp_ram_intel.sv"),
                  ("src/nand2doom/rtl/other/n2d_de10_lite_clock_portable.sv",
                   "src/nand2doom/rtl/other/n2d_de10_lite_clock_intel.sv"),
-                 ("src/nand2doom/rtl/other/n2d_jtag_tap_portable.sv",
-                  "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv"),
                  ("src/common/rtl/n2a_tdp_ram_portable.sv", "src/common/rtl/n2a_tdp_ram_intel.sv"))
         sources = self.config["sources"]
         for portable, intel in pairs:
@@ -1104,19 +1099,18 @@ class QuartusTests(unittest.TestCase):
                 self.assertNotEqual(1, sum(source in bad for source in pairs[2]))
 
     @unittest.skipUnless(shutil.which("verilator"), "verilator not installed")
-    def test_intel_jtag_tap_lints_against_vendor_port_stub(self):
-        # The Intel TAP backend is only in the Quartus list; lint it with the
-        # common sld_virtual_jtag port stub so its wiring is checked here.
-        sources = ["src/common/dv/jtag/sld_virtual_jtag_lint_stub.sv",
-                   "src/common/rtl/n2a_jtag_virtual.sv",
-                   "src/nand2doom/rtl/other/n2d_jtag_tap_intel.sv"]
+    def test_virtual_jtag_wrapper_lints_against_vendor_port_stub(self):
+        # The board tops bind the common wrapper; lint it with the common
+        # sld_virtual_jtag stub so its vendor wiring is checked here.
+        sources = ["src/common/dv/jtag/sld_virtual_jtag_stub.sv",
+                   "src/common/rtl/n2a_jtag_virtual.sv"]
         with tempfile.TemporaryDirectory() as directory:
             # Only the stub's file name differs from its vendor module name.
             waiver = Path(directory) / "stub.vlt"
             waiver.write_text('`verilator_config\n'
-                              'lint_off -rule DECLFILENAME -file "*/sld_virtual_jtag_lint_stub.sv"\n')
+                              'lint_off -rule DECLFILENAME -file "*/sld_virtual_jtag_stub.sv"\n')
             result = subprocess.run(
-                ["verilator", "--lint-only", "-Wall", "--top-module", "n2d_jtag_tap",
+                ["verilator", "--lint-only", "-Wall", "--top-module", "n2a_jtag_virtual",
                  str(waiver), *sources],
                 cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)

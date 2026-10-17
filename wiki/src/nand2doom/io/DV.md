@@ -91,12 +91,17 @@ free-running 25 MHz clock:
   each arrives complete, once, in order, with no overflow.
 
 A white-box monitor checks every offer against the arbitration rule and
-requires each refusal reason to occur. System targets select the idle
-portable TAP and list `src/nand2doom/dv/io/n2d_jtag_system_lint.v`, whose only
-waivers are `SYNCASYNCNET` on the endpoint's `u_sys_reset` and `u_scan_reset`
-stages. `test_quartus` lints the Intel TAP against the common
-`sld_virtual_jtag` stub; the host tool is covered by
-`src/nand2doom/tools/tests/test_n2d_jtag_keyboard.py`.
+requires each refusal reason to occur. System targets tie the scan ports idle
+and list `src/nand2doom/dv/io/n2d_jtag_system_lint.v`, whose waivers are
+`SYNCASYNCNET` on the endpoint's `u_sys_reset` and `u_scan_reset` stages and
+`DECLFILENAME` on the common `sld_virtual_jtag` stub. Both board targets
+(`n2d_de10_lite`, `n2d_de2_115`) elaborate the board top's
+`n2a_jtag_virtual` on that stub and play the hub through it
+([`board_jtag.py`](../../../../src/nand2doom/dv/fpga/board_jtag.py)): with
+the CPU halted and PS/2 idle, W make/break and extended Up make/break (two
+4-byte commands) must be exactly the four FIFO writes `01D 11D 275 375`.
+`test_quartus` lints `n2a_jtag_virtual` against the stub; the host tool is
+covered by `src/nand2doom/tools/tests/test_n2d_jtag_keyboard.py`.
 
 ## Gaps
 

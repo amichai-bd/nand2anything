@@ -160,7 +160,7 @@ pin lines verbatim against nand2linux, LEDs driven off, Cyclone IV E on every
 Intel memory, sources present, and `verilator --lint-only -Wall` clean with
 portable memory twins, a port-only `altpll`
 [stub](../../../../src/nand2tetris/dv/fpga/altpll_lint_stub.sv) and the common
-`sld_virtual_jtag` [stub](../../../../src/common/dv/jtag/sld_virtual_jtag_lint_stub.sv).
+`sld_virtual_jtag` [stub](../../../../src/common/dv/jtag/sld_virtual_jtag_stub.sv).
 [`hack_de2_115_lint.vlt`](../../../../src/nand2tetris/dv/fpga/hack_de2_115_lint.vlt)
 waives exactly the two stub file names, the system reset consumed
 asynchronously by common PS/2 and UART but synchronously by `hack_computer`,
