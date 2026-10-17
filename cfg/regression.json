@@ -5974,6 +5974,71 @@
         "recipe_sha256": "9593eb21c5840adb5f2deab50fce04a6729ac4089e1dc780bab7ec2b0486d9e7",
         "revision": "3df9ed251db37b870dc8f80a490126fd5c5d7898"
       }
+    },
+    "registry:n2a_uart_mem_contract:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2a_uart_mem_contract:test",
+        "run_id": "70a7fb40b21d4feb9fb27cd392fa864b",
+        "profile": "cocotb210-verilator5052-gcc162-python3147-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 75.61106963698694,
+        "result": "PASS",
+        "recipe_sha256": "eef685c9f0606aa09ae096d0cbf10bf27727243275c2385d8719e372289d483f",
+        "revision": "13bdd4239211baba3c2fc8dfcec389b77f3be3fb"
+      }
+    },
+    "registry:n2a_uart_mem_load_readback:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2a_uart_mem_load_readback:test",
+        "run_id": "498ba2c0cd83429196630bb00f5dcff4",
+        "profile": "cocotb210-verilator5052-gcc162-python3147-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 129.7438653749996,
+        "result": "PASS",
+        "recipe_sha256": "d08f05029c5a9bf9337e3463be61aeac3824b55530a1a69a8c82f22308eb1d8b",
+        "revision": "13bdd4239211baba3c2fc8dfcec389b77f3be3fb"
+      }
+    },
+    "registry:n2d_de10_lite_uart_mem:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_de10_lite_uart_mem:test",
+        "run_id": "84a5d820706c42bfab0c58441dcf086c",
+        "profile": "cocotb210-verilator5052-gcc162-python3147-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 117.80160372400132,
+        "result": "PASS",
+        "recipe_sha256": "33032d7b2277db3f1593c844b71345fa0b25fe4b1dd807976820fbd21decf398",
+        "revision": "13bdd4239211baba3c2fc8dfcec389b77f3be3fb"
+      }
+    },
+    "registry:n2d_de2_115_uart_mem:test": {
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2d_de2_115_uart_mem:test",
+        "run_id": "d861b0a6b207469e8dcc45a6343939eb",
+        "profile": "cocotb210-verilator5052-gcc162-python3147-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 111.33582965699316,
+        "result": "PASS",
+        "recipe_sha256": "3616e30bb17ec9e4b976893e7a4ebac4afb6db03edc6c52d1848c5b2bccc78ca",
+        "revision": "13bdd4239211baba3c2fc8dfcec389b77f3be3fb"
+      }
+    },
+    "python:tools/bench/tests/test_uart_mem.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_uart_mem.py",
+        "run_id": "9cf1e0a6b361433383cdcee3b0bf7900",
+        "profile": "host-units-python3147-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 0.5665996970055858,
+        "result": "PASS",
+        "recipe_sha256": "b0f5126e94e5142a6aeef3ce54295302aad892c7dc5b3e6103c953821779ee55",
+        "revision": "13bdd4239211baba3c2fc8dfcec389b77f3be3fb"
+      }
     }
   }
 }
