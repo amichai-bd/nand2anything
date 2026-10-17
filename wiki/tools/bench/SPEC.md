@@ -226,13 +226,16 @@ bus as a bus master. The block offers these commands:
 The common block owns the framing, integrity check and arbitration contract.
 It shares the UART with the project's other traffic as defined there.
 
-**Loading** is the same for every project. For each segment in the project's
-load map, the bench:
+**Loading** is the same for every project and is one transaction:
 
-1. holds the CPU;
-2. writes and verifies the segment;
-3. sets the entry state;
-4. releases the CPU.
+1. Hold the CPU once.
+2. Write each segment in the project's load map, then read it back to
+   verify it.
+3. Only after every segment has verified, set the entry state.
+4. Release the CPU once.
+
+The CPU is never released between segments. If any segment fails, the load
+stops with the CPU still held.
 
 Large images, such as Linux in SDRAM or the Doom WAD, stream at the
 project's UART rate.
@@ -325,7 +328,9 @@ These tests use no hardware:
 - action-log redaction negatives;
 - receipt admission;
 - key-to-Set-2 mapping and release-all, with a fake JTAG transport;
-- the loader and readback against a fake endpoint;
+- the loader and readback against a fake endpoint, including a
+  multi-segment load that sees no release before every segment verifies, and
+  a later-segment failure that leaves the CPU held;
 - decoders against recorded screen dumps;
 - camera open and release against a fake capture device;
 - queue ordering, gate waiting and cancellation, with fake processes.
