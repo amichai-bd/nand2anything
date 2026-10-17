@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "boards": {
+    "de2-115": {
+      "name": "DE2-115",
+      "device": "EP4CE115F29C7",
+      "idcode": "020F70DD",
+      "camera": true
+    },
+    "de10-lite": {
+      "name": "DE10-Lite",
+      "device": "10M50DAF484C7G",
+      "idcode": "031050DD",
+      "camera": false
+    }
+  },
+  "projects": {
+    "n2t": {"name": "nand2tetris", "boards": {"de2-115": {"adopted": false}}},
+    "n2m": {"name": "nand2mario", "boards": {"de2-115": {"adopted": false}, "de10-lite": {"adopted": false}}},
+    "n2d": {"name": "nand2doom", "boards": {"de2-115": {"adopted": false}, "de10-lite": {"adopted": false}}},
+    "n2l": {"name": "nand2linux", "boards": {"de2-115": {"adopted": false}}}
+  },
+  "synthesis_gate": {
+    "mem_available_gib": 2,
+    "swap_free_gib": 4,
+    "disk_free_gib": 15
+  }
+}

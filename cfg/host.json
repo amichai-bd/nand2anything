@@ -24,6 +24,11 @@
       "pip": "pygments",
       "apt": "python3-pygments",
       "pacman": "python-pygments"
+    },
+    "aiohttp": {
+      "pip": "aiohttp",
+      "apt": "python3-aiohttp",
+      "pacman": "python-aiohttp"
     }
   },
   "verilator": {

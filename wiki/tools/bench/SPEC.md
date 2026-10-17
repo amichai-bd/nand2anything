@@ -117,21 +117,51 @@ held keys.
 
 ## Daemon
 
-`bin/bench` starts `tools/bench/`, a Python asyncio daemon. It serves the
+`bin/bench` starts `tools/bench/`, a Python asyncio daemon (aiohttp, from
+`tools/bench/requirements.txt`, in `workdir/bench/venv`). It serves the
 plain HTML/JS GUI with one WebSocket per tab, and the TUI through the same
 API. There is no build step.
+
+| Command | Effect |
+| --- | --- |
+| `bin/bench` | Serve the GUI on the LAN and the local socket. |
+| `bin/bench --set-password` | Store a new scrypt password hash. |
+| `bin/bench --make-cert` | Create a self-signed P-256 certificate for the bind address and configured origins. |
+| `bin/bench --status` | Print one read-only presence probe as JSON, and exit. |
+
+`--config-dir` (or `N2A_BENCH_CONFIG`) selects the local directory.
 
 ### Registry
 
 | Source | Holds |
 | --- | --- |
-| `cfg/bench.json` (committed) | The board kinds and their JTAG IDCODEs (DE2-115 `020F70DD`, DE10-Lite `031050DD`); the project data per board; the synthesis start gate. |
-| `~/.config/nand2anything/bench/` (local, never committed) | Per-machine device identities for each board: the USB-Blaster bound by USB port path, the UART as a `/dev/serial/by-id` path, and the camera as a `/dev/v4l/by-id` path. Also the TLS key and certificate, the password hash, and the bind address and port. |
+| [`cfg/bench.json`](../../../cfg/bench.json) (committed) | The board kinds and their JTAG IDCODEs (DE2-115 `020F70DD`, DE10-Lite `031050DD`); the project data per board; the synthesis start gate. |
+| `~/.config/nand2anything/bench/` (local, never committed) | `bench.json`: per-machine device identities for each board, plus the bind address, port and extra origins. `password.scrypt`, `cert.pem` and `key.pem`. The local socket `bench.sock`. |
 
-A device is never chosen by enumeration order or by discovery. Before every
-physical action the daemon re-checks that the cable's `jtagconfig` chain
-shows the registered IDCODE. A missing, busy or mismatched device leaves its
-tab visible, shows the observed reason, and disables the dependent actions.
+The local `bench.json` names each device by identity:
+
+- the USB-Blaster by its `jtagconfig` name, which carries the USB port path
+  (`USB-Blaster [1-3.2]`);
+- the UART by a `/dev/serial/by-id` path;
+- the camera by a `/dev/v4l/by-id` path.
+
+`bind` must be a loopback, private or link-local address literal, never
+`0.0.0.0` or a public address. The directory must be `0700`, and its files
+`0600`, owned by the user and not symlinks.
+
+A device is never chosen by enumeration order or by discovery. Presence never
+opens a device:
+
+| Resource | Present | Busy |
+| --- | --- | --- |
+| Cable | `jtagconfig` lists its name. | Another process of a Quartus JTAG client (`quartus_pgm`, `quartus_stp`, `system-console` and similar) names this cable, or names no cable. |
+| IDCODE | The registered IDCODE is on that cable's chain. | — (a different chain is a mismatch) |
+| UART, camera | The by-id link exists. | Another of this user's processes holds the device open (from `/proc`). |
+
+Before every physical action the daemon re-checks that the cable's
+`jtagconfig` chain shows the registered IDCODE. A missing, unregistered,
+busy or mismatched device leaves its tab visible, shows the observed reason,
+and disables the dependent actions.
 
 ### Ownership
 
@@ -139,9 +169,12 @@ tab visible, shows the observed reason, and disables the dependent actions.
   that board's cable, UART and camera, and fails without side effects if any
   other process holds one of them. That includes the project tools and the
   n2l console. The project tools refuse a device the bench holds through
-  their own busy checks.
-- **Detach.** Detaching closes every session on that board and releases its
-  devices.
+  their own busy checks. The sessions that use a device own its handle
+  (programming and keyboard the cable, loading and readback the UART, the
+  webcam the camera); each registers its holder and close function with the
+  board's attachment.
+- **Detach.** Detaching closes every session on that board, waits for a
+  physical step in progress to finish, and releases its devices.
 - **One cable, one user at a time.** Programming and the JTAG keyboard share
   a cable, so the daemon serializes them per cable. Keyboard mode closes its
   session before programming and reopens it afterwards. Loading and readback
@@ -152,32 +185,44 @@ tab visible, shows the observed reason, and disables the dependent actions.
 
 ### Login
 
-The bench is reachable on the LAN only, and only over HTTPS.
+The bench is reachable on the LAN only, and only over HTTPS (TLS 1.2 or
+later).
 
 - **Startup.** The daemon refuses to start until a password hash
-  (`bin/bench --set-password`, scrypt) and a certificate exist in the local
-  directory.
-- **Sessions.** One user. Session cookies are `HttpOnly`, `Secure` and
-  `SameSite=Strict`, and expire after 12 hours.
+  (`bin/bench --set-password`, scrypt N=2^15, r=8, p=1, at least 12
+  characters) and a certificate exist in the local directory. It exits
+  nonzero and names the setup commands.
+- **Sessions.** One user. The session cookie `__Host-bench` is `HttpOnly`,
+  `Secure` and `SameSite=Strict`, and expires after 12 hours. The server
+  keeps only a digest of each token.
 - **Logout and expiry.** Logout ends the session on the server. Logout or
-  expiry also closes that session's open WebSockets.
-- **Failed logins.** Failed logins are rate limited.
-- **WebSockets.** WebSocket upgrades require a valid session and a matching
-  `Origin`.
+  expiry also closes that session's open WebSockets with code 4401, and the
+  page returns to login.
+- **Failed logins.** Failed logins are rate limited: 5 per client and 20 in
+  total within 5 minutes. One password check runs at a time.
+- **Host and Origin.** Every request's `Host` must match the bind address or
+  a configured origin. Every request other than `GET`, and every WebSocket
+  upgrade, requires a matching `Origin`. WebSocket upgrades also require a
+  valid session.
 - **Physical actions.** Programming, loading, synthesis and attaching need a
   second confirmation in the page that names the board, the device and the
-  image hash.
+  image hash. The confirmation is a single-use token that lasts 60 s and is
+  bound to the session, the board, the action and that exact text.
+- **Local socket.** The TUI on the host uses `bench.sock` in the local
+  directory. The socket is `0600`, and the daemon also checks that the peer
+  is the same user. It needs no login.
 
 ### Action log
 
-`workdir/bench/actions.jsonl` records allowlisted metadata only:
+`workdir/bench/actions.jsonl` (`0600`) records allowlisted metadata only:
 
 - time;
-- action name;
+- action name, from a closed list;
 - board, project and image SHA-256;
-- the result or rejection category.
+- the result or rejection category, from a closed list.
 
-It never records any of these, including inside a rejection or error text:
+A value outside its list or format is refused, not written. The log never
+records any of these, including inside a rejection or error text:
 
 - passwords, password hashes, session cookies or confirmation tokens;
 - key events or typed text;
@@ -335,7 +380,9 @@ These tests use no hardware:
 - camera open and release against a fake capture device;
 - queue ordering, gate waiting and cancellation, with fake processes.
 
-The endpoint itself has Verilator tests owned by its HAS and DV. Each
+The daemon's tests live in `tools/bench/tests/`: the standard-library core
+(registry, presence, ownership, login primitives, action log) and the aiohttp
+service. The endpoint itself has Verilator tests owned by its HAS and DV. Each
 sub-issue of #611 adds its tests to `cfg/regression.json`. Physical
 acceptance is one session with both boards live: program, load, keyboard and
 screen on each, plus webcam evidence on the DE2-115.
