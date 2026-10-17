@@ -1,22 +1,37 @@
 # Board bench
 
-One web application on the lab host. From a browser on the LAN, the owner can
-run any nand2x project on either connected board:
+The bench is one clean, unified program on the lab host for working with the
+FPGA boards. One daemon serves two views of the same state: a browser GUI on
+the LAN and a terminal TUI. From either view, the owner can:
 
 - choose a project and an image;
-- program the board and load the program;
+- program the board;
+- load the program;
 - play or type with the host keyboard;
 - watch the screen.
 
-There is one browser tab per board, the DE2-115 and the DE10-Lite, and both
-can be live at the same time. The bench is a front end over the projects'
-existing tools and keeps their contracts intact. It owns only these:
+Each view has one tab per board, the DE2-115 and the DE10-Lite, and both
+boards can be live at the same time. The views differ only in what a
+terminal can draw (see [Views](#views)).
 
-- the board registry;
-- device ownership;
-- login;
-- the browser protocol;
-- the host-wide synthesis queue.
+Every project is handled the same way, through two common hardware endpoints
+that each project's board top instantiates:
+
+| Endpoint | Cable | Jobs |
+| --- | --- | --- |
+| [JTAG keyboard](#keyboard) | USB-Blaster | Input |
+| [UART memory endpoint](#uart-memory-endpoint) | UART | Loading and screen readback |
+
+Projects contribute data, not code paths. That data is:
+
+- which boards they run on;
+- the memory map;
+- the load map;
+- the screen format.
+
+The bench does not call the projects' own host tools. Those tools, including
+the [n2l console](../n2l-console/SPEC.md), remain independent and are left
+unchanged.
 
 Delivery is tracked by issue #611. Physical acceptance is a board run
 scheduled by the firstmate. No unit test, plan or simulation in this page
@@ -24,27 +39,26 @@ counts as physical evidence.
 
 ## Outcomes
 
-1. The owner opens the bench from another LAN machine and logs in. They see
+1. The owner opens the bench from another LAN machine in a browser, or in
+   a terminal on the host, and logs in. They see
    one tab per registered board, each with the real presence of its cable,
    device, UART and camera.
 2. In a board tab the owner:
    - picks a project supported on that board;
-   - picks a SOF built for that device;
+   - picks an admitted image for that device;
    - confirms programming;
-   - loads the project's program.
+   - loads the program through the UART memory endpoint.
 
-   Each step reports the real exit result.
+   Each step reports the real result.
 3. In keyboard mode, held host keys reach the running design over JTAG
    exactly as a PS/2 keyboard's make and break codes would, for every
    project.
-4. The tab shows the project's exact screen, read back over UART without
-   pausing the CPU. The DE2-115 tab also shows a live webcam view of the
-   board and its VGA monitor.
+4. The tab shows the project's exact screen, read through the UART memory
+   endpoint without pausing the CPU. The DE2-115 tab also shows a live
+   webcam view of the board and its VGA monitor.
 5. The owner queues a Quartus build. It runs as one host-wide job under the
-   host memory gates, streams progress, and adds its SOF to the catalog only
-   when the project's own gates pass.
-6. The n2l tab offers the n2l console's actions. The console's Textual TUI
-   and its attached agent CLI keep working against the same single owner.
+   host memory gates. Only an image that passes its project's build gates
+   becomes programmable.
 
 Not in scope:
 
@@ -54,32 +68,64 @@ Not in scope:
 - a DE10-Lite camera;
 - a Node or SPA toolchain;
 - parallel fits;
-- project behavior beyond what the projects' own tools already expose.
+- the n2l console's file transfer, Doctor and SDK builds;
+- retiring any existing project tool.
 
 ## Boards and projects
 
-| Project | DE2-115 | DE10-Lite | Program load | Input to the design | Screen |
-| --- | --- | --- | --- | --- | --- |
-| n2t | yes | no | none: the program is the ROM inside the SOF ([n2t console](../n2t-tui/SPEC.md)) | PS/2 via the common endpoint | 512x256 1 bpp |
-| n2m | yes | yes | [n2m board](../n2m-board/SPEC.md) `load` | joypad, mapped from PS/2 keys by the existing translation | 160x144, 2 bpp |
-| n2d | yes | yes | [n2d play](../n2d-play/SPEC.md) stream load | PS/2 ([n2d JTAG keyboard](../n2d-jtag-keyboard/SPEC.md)) | 320x200 indexed |
-| n2l | yes | no ([platform](../../src/nand2linux/platform/HAS.md)) | the [n2l console](../n2l-console/SPEC.md) bring-up pipeline | PS/2 via the common endpoint | 80x30 text |
+| Project | DE2-115 | DE10-Lite | Input to the design | Screen |
+| --- | --- | --- | --- | --- |
+| n2t | yes | no | PS/2 | 512x256, 1 bpp |
+| n2m | yes | yes | joypad, mapped from PS/2 keys in RTL | 160x144, 2 bpp |
+| n2d | yes | yes | PS/2 | 320x200 indexed |
+| n2l | yes | no ([platform](../../src/nand2linux/platform/HAS.md)) | PS/2 | 80x30 text |
 
-The owning tool pages define each project's baud rate, wire protocols and
-board images. The bench calls those tools and does not copy their numbers.
+The table states which boards each project's RTL supports. It does not mean
+the bench flow is available there. A project and board pair becomes usable
+in the bench only once that board top instantiates both endpoints and its
+`cfg/bench.json` entry is present. Until then the tab lists the pair as not
+adopted.
+
+Project data (memory and load maps, screen format, endpoint presence) lives
+in `cfg/bench.json` and is checked against the project's RTL by tests. It is
+not copied into this page.
+
+## Views
+
+Both views are clients of the daemon's one action API. Neither owns a
+device, and an action taken in one view shows in the other.
+
+| Capability | GUI (`https://host:port`) | TUI (`bin/bench tui`) |
+| --- | --- | --- |
+| Board tabs, attach and detach, status | yes | yes |
+| Image catalog, programming, loading | yes | yes |
+| Keyboard mode | browser key events | terminal key events, sent as make followed by break, because terminals report no key-up |
+| Text screen (n2l 80x30 VGA text) | yes | yes, as characters |
+| Pixel screen (n2t, n2m, n2d) | canvas | no: shows the measured frame rate and points to the GUI |
+| Webcam | yes | no |
+| Synthesis queue and logs | yes | yes |
+
+The TUI is a Textual app.
+
+- On the host it connects through a local socket that only the owner's user
+  can open.
+- From another machine it connects over HTTPS with the same login as the
+  GUI.
+
+Held-key games need the GUI, because only browser key-up events give true
+held keys.
 
 ## Daemon
 
-`bin/bench` starts `tools/bench/`, a Python asyncio daemon that serves a
-plain HTML/JS page and one WebSocket per browser tab. There is no build step.
-It is the only process that opens a registered board's devices while that
-board is attached.
+`bin/bench` starts `tools/bench/`, a Python asyncio daemon. It serves the
+plain HTML/JS GUI with one WebSocket per tab, and the TUI through the same
+API. There is no build step.
 
 ### Registry
 
 | Source | Holds |
 | --- | --- |
-| `cfg/bench.json` (committed) | The board kinds and their JTAG IDCODEs (DE2-115 `020F70DD`, DE10-Lite `031050DD`); which projects each board supports; the project adapter modules; the synthesis start gate. |
+| `cfg/bench.json` (committed) | The board kinds and their JTAG IDCODEs (DE2-115 `020F70DD`, DE10-Lite `031050DD`); the project data per board; the synthesis start gate. |
 | `~/.config/nand2anything/bench/` (local, never committed) | Per-machine device identities for each board: the USB-Blaster bound by USB port path, the UART as a `/dev/serial/by-id` path, and the camera as a `/dev/v4l/by-id` path. Also the TLS key and certificate, the password hash, and the bind address and port. |
 
 A device is never chosen by enumeration order or by discovery. Before every
@@ -91,13 +137,16 @@ tab visible, shows the observed reason, and disables the dependent actions.
 
 - **Attach.** A board is attached explicitly from its tab. Attaching takes
   that board's cable, UART and camera, and fails without side effects if any
-  other process holds one of them.
-- **Detach.** Detaching closes every session on that board. The project CLIs
-  and agents can then use the board again.
+  other process holds one of them. That includes the project tools and the
+  n2l console. The project tools refuse a device the bench holds through
+  their own busy checks.
+- **Detach.** Detaching closes every session on that board and releases its
+  devices.
 - **One cable, one user at a time.** Programming and the JTAG keyboard share
   a cable, so the daemon serializes them per cable. Keyboard mode closes its
-  session before programming and reopens it afterwards. The two boards never
-  share a lock.
+  session before programming and reopens it afterwards. Loading and readback
+  share the UART endpoint and are serialized in the same way. The two boards
+  never share a lock.
 - **Never kill other work.** The daemon never kills a process it did not
   start.
 
@@ -110,40 +159,83 @@ The bench is reachable on the LAN only, and only over HTTPS.
   directory.
 - **Sessions.** One user. Session cookies are `HttpOnly`, `Secure` and
   `SameSite=Strict`, and expire after 12 hours.
-- **Logout.** Logout ends the session on the server.
+- **Logout and expiry.** Logout ends the session on the server. Logout or
+  expiry also closes that session's open WebSockets.
 - **Failed logins.** Failed logins are rate limited.
 - **WebSockets.** WebSocket upgrades require a valid session and a matching
   `Origin`.
 - **Physical actions.** Programming, loading, synthesis and attaching need a
   second confirmation in the page that names the board, the device and the
-  file hash.
-- **Action log.** Every action is logged to
-  `workdir/bench/actions.jsonl`: the requester, arguments, result and
-  rejection reason.
+  image hash.
+
+### Action log
+
+`workdir/bench/actions.jsonl` records allowlisted metadata only:
+
+- time;
+- action name;
+- board, project and image SHA-256;
+- the result or rejection category.
+
+It never records any of these, including inside a rejection or error text:
+
+- passwords, password hashes, session cookies or confirmation tokens;
+- key events or typed text;
+- screen or memory contents;
+- file contents or loaded data;
+- free-form arguments.
+
+Negative tests prove that each excluded class is absent.
 
 ## Programming
 
-The SOF catalog for a project on a board lists the images produced by that
-project's own Quartus tool, with each image's device, commit and timing
-status taken from the tool's receipt. Images are found in the main checkout's
-and the worktrees' `workdir/`, and among saved builds.
+The catalog for a project on a board lists Quartus images together with
+their bench receipt. The [synthesis queue](#synthesis) writes the receipt
+only after the project's own build flow passes its gates. The receipt
+records:
 
-- An image with no receipt is listed as unverified.
-- An image for a different device is refused before `quartus_pgm` runs.
-- Programming runs `quartus_pgm -c <registered cable> -m jtag` and streams
-  its output. Its exit status is the result.
+- project, board and device;
+- source commit;
+- the image's SHA-256;
+- the gate verdict.
 
-Program load runs the project adapter's documented load path (see the table
-above) on the attached UART. Adapters live in `src/<project>/tools/` and
-declare:
+Admission rules:
 
-- the boards they support;
-- catalog roots;
-- the load command;
-- the input mapping;
-- the screen decoder and readback endpoint.
+- An image is programmable only when its receipt validates: it exists, its
+  hash matches the file, its device and board match the tab, and its verdict
+  is pass.
+- An image without a valid receipt is listed as unverified and cannot be
+  programmed from the bench.
 
-The bench never adds a load or wire protocol of its own.
+Programming runs `quartus_pgm -c <registered cable> -m jtag` on the admitted
+file and streams its output. Its exit status is the result.
+
+## UART memory endpoint
+
+A new common RTL block, `src/common/rtl/`, owns its own HAS and DV (#617).
+Each project's board top instantiates it and connects it to the project's
+bus as a bus master. The block offers these commands:
+
+| Command | Effect |
+| --- | --- |
+| hold / release | Holds the CPU in reset, or releases it. Memory and VGA scanout keep running. |
+| write | Writes a block of memory. Loading uses this while the CPU is held. |
+| read | Reads a block of memory while the CPU runs, by arbitrating for bus cycles without stalling it beyond the project's stated limits. Screen readback uses this. |
+| identify | Returns the project, endpoint version and window map, so the bench can refuse a mismatched image. |
+
+The common block owns the framing, integrity check and arbitration contract.
+It shares the UART with the project's other traffic as defined there.
+
+**Loading** is the same for every project. For each segment in the project's
+load map, the bench:
+
+1. holds the CPU;
+2. writes and verifies the segment;
+3. sets the entry state;
+4. releases the CPU.
+
+Large images, such as Linux in SDRAM or the Doom WAD, stream at the
+project's UART rate.
 
 ## Keyboard
 
@@ -152,13 +244,14 @@ shortcuts.
 
 - **Events.** While it is on, each `keydown`/`keyup` `KeyboardEvent.code`
   becomes a Set-2 make or break code. These go out through the common
-  [JTAG library](../jtag/SPEC.md), with one persistent session per board,
-  into the [common Virtual JTAG endpoint](../../src/common/jtag/HAS.md).
+  [JTAG library](../jtag/SPEC.md), with one persistent bench session per
+  board, into the [common Virtual JTAG endpoint](../../src/common/jtag/HAS.md).
 - **Auto-repeat.** Browser auto-repeat is forwarded as repeated make codes,
   as a typematic keyboard does.
-- **n2m.** n2m receives its existing joypad translation.
-- **n2l.** n2l moves its host keyboard path from the UART relay to this
-  endpoint, so the shell sees ordinary PS/2 input.
+- **n2m.** n2m maps those codes to its joypad in RTL.
+- **n2l.** The n2l console already drives this endpoint with its own
+  persistent worker ([bridge mode](../n2l-console/SPEC.md#bridge-mode)). The
+  bench uses its own session and never shares the cable with it.
 - **Release.** Losing focus, hiding the tab, disconnecting or leaving
   keyboard mode sends a break code for every held key.
 - **Errors.** A delivery error turns keyboard mode off, reports the library's
@@ -168,18 +261,13 @@ shortcuts.
 
 ## Video
 
-**Exact screen.** A common RTL reader (#617) returns the project's screen
-memory over UART without involving or pausing the CPU.
+**Exact screen.** The bench reads the project's screen window through the
+UART memory endpoint without involving or pausing the CPU.
 
-- The adapter's decoder turns each read into an RGB canvas frame, sent over
-  the tab's WebSocket.
+- A decoder for the project's screen format turns each read into an RGB
+  canvas frame, sent over the tab's WebSocket.
 - The rate is whatever the link allows, and the measured rate is displayed.
   About 3 fps for n2d is accepted.
-- Until a project adopts the reader, its tab offers that project's existing
-  snapshot path, marked as pausing where it pauses, or the camera only.
-  Existing snapshot paths: [n2t screen](../n2t-tui/SPEC.md#screen),
-  [n2m frame snapshot](../n2m-board/SPEC.md#frame-snapshot),
-  [n2d capture](../n2d-capture/SPEC.md), and the n2l console's VGA text.
 
 **Webcam.** The DE2-115 tab streams the registered camera (the `DV20 USB`
 webcam) as MJPEG at no more than 640x480 and 15 fps.
@@ -197,25 +285,16 @@ webcam) as MJPEG at no more than 640x480 and 15 fps.
 One queue serves the whole host, and at most one job runs.
 
 - **Jobs.** A job names a project, a board and a commit. It runs that
-  project's own Quartus tool in an exported tree below `workdir/bench/`.
+  project's own Quartus build flow, unchanged, in a tree exported below
+  `workdir/bench/`.
 - **Start gate.** A job starts only when the host start gate in
   `cfg/bench.json` passes. Defaults: 2 GiB `MemAvailable`, 4 GiB free swap,
   15 GiB free disk. Until then the job waits and shows why.
-- **Limits.** The tool's own timeouts and timing gates apply unchanged.
-- **Results.** Progress and logs stream to the tab. A failing timing gate
-  produces a log but no catalog entry.
+- **Limits.** The flow's own timeouts and timing gates apply unchanged.
+- **Results.** Progress and logs stream to the tab. The bench writes a
+  receipt with a pass verdict only when the flow exits successfully with its
+  gates passed. A failing gate leaves logs but no programmable image.
 - **Cancel.** Cancel stops only the bench's own job's process group.
-
-## n2l console
-
-The daemon becomes the single owner of the
-[n2l console](../n2l-console/SPEC.md) backend: its session, actions, jobs
-and Doctor. The console's control contract stays the API.
-
-- The Textual TUI and the attached agent CLI connect to the daemon-hosted
-  backend and keep their behavior.
-- The n2l tab shows the console's actions with their existing confirmations.
-- The console specification is updated in the same PR (#619).
 
 ## Failures
 
@@ -223,12 +302,14 @@ and Doctor. The console's control contract stays the API.
 | --- | --- |
 | No password or certificate | The daemon exits nonzero with the setup command. |
 | Device absent, busy or IDCODE mismatch | The tab shows the observed reason and its physical actions stay disabled. |
-| SOF for the wrong device | Refused before programming. |
-| Programmer, loader or tool failure | The real exit status and log tail are shown, with no retry. |
+| Project and board pair not adopted | The pair is listed as not adopted, and its load and screen actions are disabled. |
+| Image unverified, or for the wrong device | Listed but refused before programming. |
+| Endpoint identify mismatch | Load and readback are refused, and the expected and observed identity are shown. |
+| Endpoint integrity or verify failure | The load stops with the CPU held and the failing segment named. There is no silent retry. |
 | JTAG delivery error | Keyboard mode turns off and the error is shown. Held keys are not replayed. |
 | Camera unavailable | The camera pane shows the reason. The rest of the tab works. |
 | Start gate blocked | The job waits and shows the gate values. Nothing is killed. |
-| Session expired | The WebSocket closes and the page returns to login. |
+| Session expired | The WebSockets close and the page returns to login. |
 
 ## Tests
 
@@ -236,14 +317,20 @@ These tests use no hardware:
 
 - registry validation and the IDCODE re-check against recorded `jtagconfig`
   output;
-- ownership and per-cable serialization;
-- login, session, `Origin` and rate-limit behavior;
-- catalog filtering by device and receipt;
+- ownership and per-cable and per-UART serialization;
+- login, logout and expiry closing sockets, `Origin` and rate-limit
+  behavior, and local-socket permissions;
+- both views against one fake daemon state, including the TUI's text-screen
+  rendering and its pixel-screen fallback;
+- action-log redaction negatives;
+- receipt admission;
 - key-to-Set-2 mapping and release-all, with a fake JTAG transport;
+- the loader and readback against a fake endpoint;
 - decoders against recorded screen dumps;
 - camera open and release against a fake capture device;
 - queue ordering, gate waiting and cancellation, with fake processes.
 
-Each sub-issue of #611 adds its tests to `cfg/regression.json`. Physical
+The endpoint itself has Verilator tests owned by its HAS and DV. Each
+sub-issue of #611 adds its tests to `cfg/regression.json`. Physical
 acceptance is one session with both boards live: program, load, keyboard and
 screen on each, plus webcam evidence on the DE2-115.
