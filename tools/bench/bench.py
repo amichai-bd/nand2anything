@@ -8,9 +8,10 @@ then register the boards' device identities in the local `bench.json`.
 import argparse
 import asyncio
 import getpass
-import importlib.util
+import importlib.metadata
 import json
 import os
+import re
 import ssl
 import subprocess
 import sys
@@ -25,11 +26,23 @@ from auth import hash_password, write_private  # noqa: E402
 from presence import Presence  # noqa: E402
 
 VENV = 'workdir/bench/venv/bin/python'
+AIOHTTP_MINIMUM = (3, 14)   # web.RequestKey; tools/bench/requirements.txt pins the tested release
+
+
+def aiohttp_release():
+    """The installed aiohttp release as a tuple, () when absent or unreadable; never imports it."""
+    try:
+        version = importlib.metadata.version('aiohttp')
+    except importlib.metadata.PackageNotFoundError:
+        return ()
+    match = re.match(r'\d+(?:\.\d+)*', version)
+    return tuple(int(part) for part in match.group(0).split('.')) if match else ()
 
 
 def dependency_fallback():
-    """One exec into an existing bench venv when aiohttp is missing; never install anything."""
-    if importlib.util.find_spec('aiohttp') is not None:
+    """Exec once into the bench venv unless this Python has aiohttp >= AIOHTTP_MINIMUM; never install."""
+    have = aiohttp_release()
+    if have >= AIOHTTP_MINIMUM:
         return
     if not os.environ.get('N2A_BENCH_REEXEC'):
         roots = [registry.ROOT]
@@ -44,7 +57,10 @@ def dependency_fallback():
             if python.is_file() and os.access(python, os.X_OK):
                 env = dict(os.environ, N2A_BENCH_REEXEC='1')
                 os.execve(str(python), [str(python), '-B', str(Path(__file__).resolve()), *sys.argv[1:]], env)
-    raise SystemExit(f'bench needs aiohttp: create {VENV} and install tools/bench/requirements.txt in it')
+    found = 'aiohttp is not installed' if not have else f'aiohttp {".".join(map(str, have))} is too old'
+    wanted = '.'.join(map(str, AIOHTTP_MINIMUM))
+    raise SystemExit(f'bench needs aiohttp >= {wanted}, and {found} for {sys.executable}: create {VENV} '
+                     'and install tools/bench/requirements.txt in it')
 
 
 def ensure_dir(directory):

@@ -117,10 +117,11 @@ held keys.
 
 ## Daemon
 
-`bin/bench` starts `tools/bench/`, a Python asyncio daemon (aiohttp, from
-`tools/bench/requirements.txt`, in `workdir/bench/venv`). It serves the
-plain HTML/JS GUI with one WebSocket per tab, and the TUI through the same
-API. There is no build step.
+`bin/bench` starts `tools/bench/`, a Python asyncio daemon on aiohttp 3.14
+or later (pinned in `tools/bench/requirements.txt`). An older or missing
+aiohttp re-executes once in `workdir/bench/venv`, else exits naming the
+fix. It serves the plain HTML/JS GUI with one WebSocket per tab, and the TUI
+through the same API. There is no build step.
 
 | Command | Effect |
 | --- | --- |
@@ -197,7 +198,9 @@ later).
   keeps only a digest of each token.
 - **Logout and expiry.** Logout ends the session on the server. Logout or
   expiry also closes that session's open WebSockets with code 4401, and the
-  page returns to login.
+  page returns to login. An upgrade that completes after its session ended
+  is closed with 4401 before any data, and a socket whose session has
+  expired is closed instead of receiving the next status.
 - **Failed logins.** Failed logins are rate limited: 5 per client and 20 in
   total within 5 minutes. One password check runs at a time.
 - **Host and Origin.** Every request's `Host` must match the bind address or

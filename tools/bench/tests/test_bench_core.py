@@ -180,6 +180,64 @@ class RegistryTests(Temp):
         self.assertTrue(auth.verify_password('correct horse battery', stored.read_text()))
 
 
+class DependencyTests(Temp):
+    """bin/bench picks a compatible aiohttp: this Python's when >= 3.14, else the bench venv, else refuses."""
+
+    class Exec(Exception):
+        """Stands in for os.execve, which never returns."""
+
+    def checkout(self, venv):
+        root = Path(tempfile.mkdtemp(dir=self.root)) / 'checkout'
+        if venv:
+            python = root / bench.VENV
+            python.parent.mkdir(parents=True)
+            python.write_text('#!/bin/sh\n')
+            python.chmod(0o700)
+        return root
+
+    def fallback(self, version, venv, environ=None):
+        def installed(name):
+            if version is None:
+                raise bench.importlib.metadata.PackageNotFoundError(name)
+            return version
+        root = self.checkout(venv)
+        with mock.patch.object(bench.importlib.metadata, 'version', installed), \
+                mock.patch.object(bench.registry, 'ROOT', root), \
+                mock.patch.object(bench.subprocess, 'run', side_effect=OSError), \
+                mock.patch.dict(os.environ, environ or {}, clear=False), \
+                mock.patch.object(bench.os, 'execve', side_effect=self.Exec) as execve:
+            if environ is None:
+                os.environ.pop('N2A_BENCH_REEXEC', None)
+            try:
+                bench.dependency_fallback()
+            except self.Exec:
+                pass
+        return root, execve
+
+    def test_compatible_aiohttp_runs_in_place(self):
+        for version in ('3.14.0', '3.14.5', '4.0.0'):
+            _root, execve = self.fallback(version, venv=True)
+            execve.assert_not_called()
+
+    def test_incompatible_or_missing_aiohttp_selects_the_bench_venv(self):
+        for version in ('3.9.1', '3.13.3', None):
+            with self.subTest(version=version):
+                root, execve = self.fallback(version, venv=True)
+                self.assertEqual(execve.call_args.args[0], str(root / bench.VENV))
+                self.assertEqual(execve.call_args.args[2]['N2A_BENCH_REEXEC'], '1')
+
+    def test_incompatible_or_missing_aiohttp_without_venv_refuses_with_the_fix(self):
+        for version, found in (('3.9.1', 'aiohttp 3.9.1 is too old'), (None, 'aiohttp is not installed')):
+            with self.subTest(version=version):
+                with self.assertRaises(SystemExit) as refused:
+                    self.fallback(version, venv=False)
+                self.assertIn('needs aiohttp >= 3.14', str(refused.exception))
+                self.assertIn(found, str(refused.exception))
+                self.assertIn('tools/bench/requirements.txt', str(refused.exception))
+        with self.assertRaises(SystemExit):   # a re-exec never loops into the same venv again
+            self.fallback('3.9.1', venv=True, environ={'N2A_BENCH_REEXEC': '1'})
+
+
 class PresenceTests(Temp):
     def test_recorded_jtagconfig_shows_both_boards_by_port_path(self):
         chains = presence.parse_jtagconfig(RECORDED)

@@ -158,6 +158,45 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((message.type, message.data), (WSMsgType.CLOSE, auth.CLOSE_SESSION_ENDED))
         self.assertEqual((await self.client.get('/api/state', headers=headers)).status, 401)
 
+    async def test_session_ended_during_upgrade_closes_without_leaking_status(self):
+        """Logout or expiry while prepare() is suspended: the socket closes with 4401 and sends nothing."""
+        await self.bench.refresh()   # a snapshot exists, so no background probe pushes status
+        original = server.web.WebSocketResponse.prepare
+        for end in ('logout', 'expiry'):
+            with self.subTest(end=end):
+                headers = await self.cookie()
+                entered, release = asyncio.Event(), asyncio.Event()
+
+                async def suspended(ws, request):
+                    result = await original(ws, request)   # handshake sent: the client is connected
+                    entered.set()
+                    await release.wait()
+                    return result
+                with mock.patch.object(server.web.WebSocketResponse, 'prepare', suspended):
+                    connect = asyncio.create_task(self.client.ws_connect('/ws/boards/de2-115', headers=headers))
+                    await asyncio.wait_for(entered.wait(), 5)
+                    ws = await connect
+                    if end == 'logout':
+                        self.assertEqual((await self.client.post('/api/logout', headers=headers)).status, 200)
+                    else:
+                        self.now[0] += auth.SESSION_SECONDS
+                        await self.bench.sessions.sweep()
+                    release.set()
+                    message = await ws.receive(timeout=5)   # the very first frame
+                self.assertEqual((message.type, message.data), (WSMsgType.CLOSE, auth.CLOSE_SESSION_ENDED))
+                self.assertEqual(self.bench.sockets['de2-115'], {})
+                await self.bench.refresh()   # later broadcasts find no socket for the ended session
+                self.assertEqual((await self.client.get('/api/state', headers=headers)).status, 401)
+
+    async def test_expired_unswept_session_gets_close_not_status(self):
+        await self.bench.refresh()
+        headers = await self.cookie()
+        ws = await self.socket(headers)
+        self.now[0] += auth.SESSION_SECONDS   # expired; no sweep has run yet
+        await self.bench.refresh()
+        message = await ws.receive(timeout=5)
+        self.assertEqual((message.type, message.data), (WSMsgType.CLOSE, auth.CLOSE_SESSION_ENDED))
+
     async def test_attach_needs_a_bound_single_use_confirmation(self):
         headers = await self.cookie()
         attach = '/api/boards/de2-115/attach'

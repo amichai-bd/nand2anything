@@ -24,6 +24,9 @@ from urllib.parse import urlsplit
 
 from aiohttp import WSMsgType, web
 
+if not hasattr(web, 'RequestKey'):   # added in aiohttp 3.14; bench.py selects a compatible venv first
+    raise ImportError('the bench server needs aiohttp >= 3.14 (tools/bench/requirements.txt)')
+
 from actionlog import ActionLog
 from auth import CLOSE_SESSION_ENDED, Confirmations, RateLimiter, Session, Sessions, verify_password
 from ownership import Ownership, Refused
@@ -77,7 +80,7 @@ class Bench:
         self.ownership = Ownership(registry, self.presence, clock)
         self.log = log or ActionLog(registry.boards, registry.projects)
         self.snapshot = {}
-        self.sockets = {bid: set() for bid in registry.boards}
+        self.sockets = {bid: {} for bid in registry.boards}   # open tab socket -> its session
         self.physical = {'attach': self.ownership.subject}
         self.handlers = {}
         self._verify = asyncio.Semaphore(1)   # one scrypt at a time bounds memory and guessing rate
@@ -98,8 +101,14 @@ class Bench:
         async with self._refresh:
             self.snapshot = await self.presence.probe()
         for board_id, sockets in self.sockets.items():
-            for ws in list(sockets):
-                await self.send(ws, self.view(board_id))
+            for ws, session in list(sockets.items()):
+                if self.ended(session):   # expired but not yet swept: close, never push
+                    await ws.close(code=CLOSE_SESSION_ENDED, message=b'session ended')
+                else:
+                    await self.send(ws, self.view(board_id))
+
+    def ended(self, session):
+        return session is not LOCAL_SESSION and not self.sessions.alive(session)
 
     async def send(self, ws, message):
         try:
@@ -280,15 +289,19 @@ async def board_socket(request):
     session = request[SESSION]
     ws = web.WebSocketResponse(heartbeat=30, max_msg_size=MAX_BODY)
     await ws.prepare(request)
-    if session is not LOCAL_SESSION:
-        session.sockets.add(ws)
-    bench.sockets[board_id].add(ws)
+    # Logout or expiry may have ended the session while the upgrade was suspended. Check, then
+    # register with no await in between, so Sessions.end() either sees this socket or ran first.
+    if bench.ended(session):
+        await ws.close(code=CLOSE_SESSION_ENDED, message=b'session ended')
+        return ws
+    session.sockets.add(ws)
+    bench.sockets[board_id][ws] = session
     try:
         await bench.send(ws, bench.view(board_id))
         if not bench.snapshot:
             asyncio.ensure_future(bench.refresh())
         async for message in ws:
-            if session is not LOCAL_SESSION and not bench.sessions.alive(session):
+            if bench.ended(session):
                 await ws.close(code=CLOSE_SESSION_ENDED, message=b'session ended')
                 break
             if message.type != WSMsgType.TEXT:
@@ -306,7 +319,7 @@ async def board_socket(request):
             else:
                 await bench.send(ws, dict(type='error', error='unknown message type'))
     finally:
-        bench.sockets[board_id].discard(ws)
+        bench.sockets[board_id].pop(ws, None)
         session.sockets.discard(ws)
     return ws
 
