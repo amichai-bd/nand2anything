@@ -547,6 +547,12 @@
           ]
         },
         {
+          "dir": "wiki/tools/bench",
+          "items": [
+            "wiki/tools/bench/SPEC.md"
+          ]
+        },
+        {
           "dir": "wiki/tools/build",
           "items": [
             "wiki/tools/build/SPEC.md"
