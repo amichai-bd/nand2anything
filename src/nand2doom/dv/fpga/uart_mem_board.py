@@ -154,7 +154,7 @@ async def exchange(link, command, address=0, length=0, payload=b"", expect=um.OK
     return response.payload
 
 
-async def endpoint_load_and_readback(link):
+async def endpoint_load_and_readback(link, half_width=False):
     identity = um.parse_identity(await exchange(link, um.IDENTIFY))
     assert identity.project == "n2d " and identity.max_length == 4096
     assert [(w.base, w.size, w.attributes) for w in identity.windows] == [
@@ -172,8 +172,13 @@ async def endpoint_load_and_readback(link):
 
     # The bank swap and palette commit land at the next vertical blank; poll
     # the live front view until the program's words are displayed.
+    # A half-width bank stores only even-x bytes and reads each one for both
+    # source pixels it represents (video/HAS.md).
     expected = b"".join(w.to_bytes(4, "little") for w in PATTERN)
-    for _ in range(1000):
+    if half_width:
+        expected = bytes(expected[i & ~1] for i in range(len(expected)))
+    cocotb.log.info("endpoint: program loaded and released; polling the front view")
+    for _ in range(200):
         front = await exchange(link, um.READ, SCREEN, 8)
         if front == expected:
             break

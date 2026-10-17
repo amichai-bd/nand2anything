@@ -295,7 +295,8 @@ CRC-32.
 [`n2a_uart_mem`](../../common/uart_mem/HAS.md) as its outermost router, on
 every board top and the ASIC SoC. Its `0xa8` claims the link only while the
 stream session, bulk framer and engine are all between frames, and while
-`n2d_uart_mem_port` is idle.
+`n2d_uart_mem_port` is idle. A bulk quarantine therefore keeps it closed until
+hardware reset, as it does the stream.
 
 | Parameter | Value |
 | --- | --- |

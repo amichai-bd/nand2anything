@@ -11,7 +11,7 @@ import zlib
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, ReadOnly
+from cocotb.triggers import FallingEdge, ReadOnly, Timer
 
 CLOCK_PERIOD_NS = 40
 CLKS_PER_BIT = 4
@@ -140,6 +140,9 @@ class Bench:
             self.releases.append(self.cycle)
         if int(d.entry_valid_o.value):
             self.entries.append((self.cycle, int(d.entry_addr_o.value)))
+        # Leave the read-only phase so the test may drive inputs before the
+        # next rising edge.
+        await Timer(1, unit="ps")
 
     async def ticks(self, count):
         for _ in range(count):
@@ -272,9 +275,9 @@ async def uart_mem_load_readback(dut):
     assert [a for _, a in bench.entries] == [ENTRY]
     assert not bench.releases, "released before every segment verified"
     assert not [c for c in bench.cpu_accepts if c > held_from], "CPU ran while held"
+    assert all(bench.shadow_bytes(a, len(d)) == d for a, d in segments)
     await bench.call(RELEASE)
     assert len(bench.releases) == 1 and int(dut.hold_o.value) == 0
-    assert all(bench.shadow_bytes(a, len(d)) == d for a, d in segments)
 
     # Live readback while the CPU keeps drawing into the screen window.
     begin = bench.cycle

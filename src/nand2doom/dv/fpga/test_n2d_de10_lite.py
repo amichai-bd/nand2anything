@@ -111,4 +111,4 @@ async def board_uart_mem_endpoint(dut):
                      baud=1_000_000,
                      dqm=lambda d: int(d.DRAM_UDQM.value) << 1 | int(d.DRAM_LDQM.value))
     await link.start()
-    await endpoint_load_and_readback(link)
+    await endpoint_load_and_readback(link, half_width=True)
