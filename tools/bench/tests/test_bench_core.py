@@ -25,7 +25,8 @@ import presence  # noqa: E402
 import registry  # noqa: E402
 from ownership import Ownership, Refused  # noqa: E402
 
-RECORDED = (HERE / 'fixtures/jtagconfig_two_boards.txt').read_text()   # Omarchy, both boards connected
+# Omarchy, both boards connected; the trailing blank line jtagconfig prints is trimmed.
+RECORDED = (HERE / 'fixtures/jtagconfig_two_boards.txt').read_text()
 DE2 = dict(cable='USB-Blaster [1-3.2]', uart='/dev/serial/by-id/usb-FTDI_TTL232R-3V3_FTATQ14W-if00-port0',
            camera='/dev/v4l/by-id/usb-Jieli_Technology_USB_Composite_Device-video-index0')
 DE10 = dict(cable='USB-Blaster [1-3.1]', uart='/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A10PIYJT-if00-port0')
