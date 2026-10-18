@@ -341,7 +341,7 @@ itself, avoiding nested-lock deadlock with existing command-line builds.
 | --- | --- |
 | No password or certificate | The daemon exits nonzero with the setup command. |
 | Device absent, busy or IDCODE mismatch | The tab shows the observed reason and its physical actions stay disabled. |
-| Project and board pair not adopted | The pair is listed as not adopted, and its load and screen actions are disabled. |
+| UART endpoint missing | Load/screen disabled. Overall adoption also requires keyboard. |
 | Image unverified, or for the wrong device | Listed but refused before programming. |
 | Endpoint identify mismatch | Load and readback are refused, and the expected and observed identity are shown. |
 | Endpoint integrity or verify failure | The load stops with the CPU held and the failing segment named. There is no silent retry. |
