@@ -260,18 +260,24 @@ class ScreenView(Static, can_focus=True):
         self.pane = pane
 
     async def on_key(self, event):
-        if not self.pane.keyboard:
+        if not self.pane.keyboard and self.pane.keyboard_waiting != 'start':
             return
         event.stop()
         event.prevent_default()
         if event.key == KEYBOARD_EXIT:
-            self.pane.set_keyboard(False, 'keyboard mode off')
+            await self.pane.request_keyboard(False)
             return
+        if not self.pane.keyboard:
+            return  # Start is pending: neither board input nor app shortcuts run.
         chord = key_codes(event.key, event.character)
         if chord is None:
             self.pane.say(f'unmapped key {event.key!r}; not sent')
             return
         await self.pane.send_keys(chord)
+
+    async def on_blur(self):
+        if self.pane.keyboard and self.pane.is_attached:
+            await self.pane.send(dict(type='keyboard', action='release'))
 
 
 def _state(part):
@@ -456,10 +462,12 @@ class BoardPane(VerticalScroll):
         self.board_id = view['board']['id']
         self.gui_url = gui_url
         self.keyboard = False
+        self.keyboard_requested = False
+        self.keyboard_waiting = None
         self.screen_enabled = True
         self.ws = None
         self.renderers = {'board': self.render_board, 'screen': self.render_screen, 'error': self.render_error,
-                          'screen-invalidated': self.invalidate_screen}
+                          'screen-invalidated': self.invalidate_screen, 'keyboard': self.render_keyboard}
 
     def compose(self) -> ComposeResult:
         yield Static(id='title')
@@ -536,8 +544,8 @@ class BoardPane(VerticalScroll):
         error = str(message.get('error', 'error'))
         if message.get('action') == 'screen':
             self.query_one('#screen', ScreenView).update(Text(f'Screen {message.get("category", "error")}: {error}'))
-        elif self.keyboard:
-            self.set_keyboard(False, f'keyboard mode off: {error}')
+        elif self.keyboard or self.keyboard_waiting:
+            self.clear_keyboard(f'keyboard mode off: {error}')
         else:
             self.say(error)
 
@@ -589,8 +597,35 @@ class BoardPane(VerticalScroll):
             self.invalidate_screen(dict(reason='connection closed'))
 
     @on(Button.Pressed, '#keyboard')
-    def toggle_keyboard(self):
-        self.set_keyboard(not self.keyboard)
+    async def toggle_keyboard(self):
+        if self.keyboard_waiting != 'stop':
+            await self.request_keyboard(not (self.keyboard or self.keyboard_requested))
+
+    async def request_keyboard(self, on):
+        self.keyboard_requested = on
+        self.keyboard_waiting = 'start' if on else 'stop'
+        self.set_keyboard(False, 'Starting keyboard…' if on else 'Stopping keyboard…')
+        if on:
+            self.query_one('#screen', ScreenView).focus()
+        if not await self.send(dict(type='keyboard', action=self.keyboard_waiting)):
+            self.clear_keyboard('keyboard mode off: the board socket is not connected')
+
+    def render_keyboard(self, message):
+        error = message.get('error')
+        if error:
+            self.clear_keyboard(f'keyboard mode off: {error}')
+        elif message.get('active') is True:
+            # An in-flight start acknowledgement must not undo a local stop.
+            if self.keyboard_requested and self.keyboard_waiting == 'start':
+                self.keyboard_waiting = None
+                self.set_keyboard(True)
+        elif message.get('active') is False:
+            self.clear_keyboard('keyboard mode off')
+
+    def clear_keyboard(self, note):
+        self.keyboard_requested = False
+        self.keyboard_waiting = None
+        self.set_keyboard(False, note)
 
     def set_keyboard(self, on, note=None):
         self.keyboard = on
@@ -603,8 +638,10 @@ class BoardPane(VerticalScroll):
 
     async def send_keys(self, chord):
         for message in make_break(chord):
+            if not self.keyboard:
+                return
             if not await self.send(message):
-                self.set_keyboard(False, 'keyboard mode off: the board socket is not connected')
+                self.clear_keyboard('keyboard mode off: the board socket is not connected')
                 return
 
     async def send(self, message):
@@ -646,8 +683,8 @@ class BoardPane(VerticalScroll):
             finally:
                 self.ws = None
             self.invalidate_screen(dict(reason='connection closed'))
-            if self.keyboard:
-                self.set_keyboard(False, 'keyboard mode off: the board socket closed')
+            if self.keyboard or self.keyboard_waiting:
+                self.clear_keyboard('keyboard mode off: the board socket closed')
             await asyncio.sleep(RECONNECT_SECONDS)
 
 
@@ -788,7 +825,8 @@ class QueuePane(VerticalScroll):
 
 class BenchApp(App):
     TITLE = 'bench'
-    BINDINGS = [Binding('ctrl+q', 'quit', 'Quit')]
+    # Override Textual's inherited priority Ctrl+C so keyboard mode can forward it.
+    BINDINGS = [Binding('ctrl+q', 'quit', 'Quit'), Binding('ctrl+c', 'quit', 'Quit', show=False)]
 
     def __init__(self, link, state, gui_url):
         super().__init__()

@@ -78,7 +78,11 @@ actions show the daemon's exact confirmation subject.
 
 TUI keyboard mode sends US-layout `KeyboardEvent.code` chords as
 `{type:"key",code,down}`: makes in order, breaks in reverse. F12 exits;
-other keys, including Ctrl+Q, reach the board. Delivery errors disable mode.
+other keys, including Ctrl+C and Ctrl+Q, reach the board. Enable sends
+`{type:"keyboard",action:"start"}` and waits for a socket-local
+`{type:"keyboard",active:true}` before sending keys. Disable/F12 sends `stop`;
+focus loss sends `release` without leaving mode. Inactive/error acknowledgements
+and disconnect disable mode; reconnect never restarts it or replays keys.
 `{type:"screen",kind:"text",columns,rows,lines,fps}` renders exactly that
 geometry with controls replaced by spaces. Pixel messages (`kind:"pixel"`,
 `width,height,fps`) show size, measured rate and GUI URL.

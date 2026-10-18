@@ -270,6 +270,9 @@ class ViewTests(Daemon):
         async def key(bench, board_id, ws, data):
             received.append((board_id, data['code'], data['down']))
         self.bench.handlers['key'] = key
+        async def keyboard(bench, board_id, ws, data):
+            await bench.send(ws, dict(type='keyboard', active=data['action'] != 'stop'))
+        self.bench.handlers['keyboard'] = keyboard
         app = await self.tui_app()
         async with app.run_test(size=(120, 60)) as pilot:
             pane = app.pane(BOARD)
@@ -291,7 +294,7 @@ class ViewTests(Daemon):
             self.assertEqual(len(received), 16)
 
     async def test_keyboard_mode_turns_off_on_a_delivery_error(self):
-        app = await self.tui_app()   # this daemon serves no keyboard yet: it answers 'unknown message type'
+        app = await self.tui_app()   # Missing start handler refuses activation without sending any key.
         async with app.run_test(size=(120, 60)) as pilot:
             pane = app.pane(BOARD)
             await until(pilot, lambda: pane.ws is not None)
@@ -300,6 +303,78 @@ class ViewTests(Daemon):
             await pilot.press('a')
             await until(pilot, lambda: not pane.keyboard)
             self.assertIn('unknown message type', str(pane.query_one('#message').renderable))
+
+
+class KeyboardLifecycleTests(Daemon):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.controls, self.keys = [], []
+        self.acknowledge = False
+        async def keyboard(bench, board, ws, data):
+            self.controls.append((board, data['action']))
+            if self.acknowledge:
+                await bench.send(ws, dict(type='keyboard', active=data['action'] != 'stop'))
+        async def key(bench, board, ws, data):
+            self.keys.append((data['code'], data['down']))
+        self.bench.handlers.update(keyboard=keyboard, key=key)
+
+    async def test_start_waits_for_ack_and_pending_stop_ignores_late_start(self):
+        app = await self.tui_app()
+        async with app.run_test(size=(140, 70)) as pilot:
+            pane = app.pane(BOARD)
+            await until(pilot, lambda: pane.ws is not None)
+            pane.query_one('#keyboard').press()
+            await until(pilot, lambda: self.controls == [(BOARD, 'start')])
+            self.assertFalse(pane.keyboard)
+            await pilot.press('a', 'ctrl+q')
+            self.assertEqual(self.keys, [])
+            await self.push(dict(type='error', action='screen', category='busy', error='screen busy'))
+            await pilot.pause()
+            self.assertEqual(pane.keyboard_waiting, 'start')
+            await pilot.press('f12')
+            await until(pilot, lambda: (BOARD, 'stop') in self.controls)
+            await self.push(dict(type='keyboard', active=True))
+            await pilot.pause()
+            self.assertFalse(pane.keyboard)
+            self.assertEqual(pane.keyboard_waiting, 'stop')
+            await self.push(dict(type='keyboard', active=False))
+            await until(pilot, lambda: pane.keyboard_waiting is None)
+            self.assertEqual(self.keys, [])
+
+    async def test_error_and_reconnect_require_explicit_start_and_focus_releases(self):
+        self.acknowledge = True
+        app = await self.tui_app()
+        with patch.object(tui, 'RECONNECT_SECONDS', 0.01):
+            async with app.run_test(size=(140, 70)) as pilot:
+                pane = app.pane(BOARD)
+                await until(pilot, lambda: pane.ws is not None)
+                pane.query_one('#keyboard').press()
+                await until(pilot, lambda: pane.keyboard)
+                await pilot.press('ctrl+c')
+                await until(pilot, lambda: len(self.keys) == 4)
+                self.assertEqual(self.keys, [('ControlLeft', True), ('KeyC', True),
+                                             ('KeyC', False), ('ControlLeft', False)])
+                pane.query_one('#refresh').focus()
+                await until(pilot, lambda: (BOARD, 'release') in self.controls)
+                self.assertTrue(pane.keyboard)
+                self.assertTrue(pane.query_one('#refresh').has_focus)
+                await self.push(dict(type='keyboard', active=False, error='delivery failed'))
+                await until(pilot, lambda: not pane.keyboard)
+                self.assertIn('delivery failed', str(pane.query_one('#message').renderable))
+                await pilot.press('a')
+                self.assertEqual(len(self.keys), 4)
+                old = pane.ws
+                await old.close()
+                await until(pilot, lambda: pane.ws is not None and pane.ws is not old)
+                self.assertFalse(pane.keyboard)
+                self.assertEqual(self.controls.count((BOARD, 'start')), 1)
+                pane.query_one('#keyboard').press()
+                await until(pilot, lambda: pane.keyboard)
+                self.assertEqual(self.controls.count((BOARD, 'start')), 2)
+                await pilot.press('f12')
+                await until(pilot, lambda: pane.keyboard_waiting is None)
+                self.assertFalse(pane.keyboard)
+                self.assertEqual(self.controls[-1], (BOARD, 'stop'))
 
 
 class CatalogTests(Daemon):
