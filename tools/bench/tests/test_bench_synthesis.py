@@ -346,6 +346,14 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
 
 
 class GateTests(unittest.TestCase):
+    def test_job_ids_do_not_repeat_across_daemon_processes_at_the_same_time(self):
+        code = "import synthesis; print(synthesis.Job('p','b','d','c',{},lambda:0).id)"
+        ids = [subprocess.run([sys.executable, '-B', '-c', code], cwd=HERE.parent,
+                              capture_output=True, text=True, check=True, timeout=10).stdout.strip()
+               for _ in range(2)]
+        self.assertNotEqual(*ids)
+        self.assertTrue(all(synthesis.JOB_ID.fullmatch(value) for value in ids))
+
     def test_read_gate_parses_meminfo_and_disk(self):
         root = Path(tempfile.mkdtemp(prefix='bench-gate-', dir=os.environ.get('TMPDIR')))
         self.addCleanup(shutil.rmtree, root)

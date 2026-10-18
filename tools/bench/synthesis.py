@@ -42,7 +42,7 @@ ACTIVE = frozenset(STATES[:5])
 TAG = 'N2A_BENCH_JOB'
 REF = re.compile(r'[A-Za-z0-9][A-Za-z0-9._/@{}~^-]{0,99}')
 SHA = re.compile(r'[0-9a-f]{40}')
-JOB_ID = re.compile(r'[0-9]{8}-[0-9]{6}-[0-9]{1,6}')
+JOB_ID = re.compile(r'[0-9]{8}-[0-9]{6}-[0-9]{1,6}-[0-9a-f]{32}')
 TAIL_LINES = 400
 GATE_POLL_SECONDS = 15
 PROGRESS_SECONDS = 5
@@ -138,7 +138,7 @@ class Job:
     _numbers = itertools.count(1)
 
     def __init__(self, project, board, device, commit, flow, clock):
-        self.id = time.strftime('%Y%m%d-%H%M%S', time.localtime(clock())) + f'-{next(self._numbers)}'
+        self.id = time.strftime('%Y%m%d-%H%M%S', time.localtime(clock())) + f'-{next(self._numbers)}-{secrets.token_hex(16)}'
         self.project = project
         self.board = board
         self.device = device

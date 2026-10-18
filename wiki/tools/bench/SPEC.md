@@ -276,7 +276,8 @@ instances through receipt publication and process cleanup. Waiting shows its
 reason. The bench also holds `/tmp/n2l-quartus.lock` unless the flow owns it
 itself, avoiding nested-lock deadlock with existing command-line builds.
 
-- **Jobs.** Project, board and commit/ref resolve to a full SHA; confirmation
+- **Jobs.** Random job IDs prevent cross-daemon path collisions.
+  Project, board and commit/ref resolve to a full SHA; confirmation
   binds project, board, device and SHA. The unchanged project flow runs in a
   shared clone at `workdir/bench/jobs/<id>/tree`, preserving git identity
   and clean-tree checks. Output goes to the adjacent `job.log`.
