@@ -3,6 +3,8 @@
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
 class Element {
   constructor(tag) { this.tag=tag; this.children=[]; this.events={}; this.value=''; this.textContent=''; }
+  get textContent() { return this.children.map(x=>typeof x==='string'?x:x.textContent||'').join(''); }
+  set textContent(value) { this.children=value===''?[]:[String(value)]; }
   setAttribute(k,v) { if(k==='value')this.value=v; }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children=[...children]; }
@@ -58,6 +60,7 @@ async function fixture() {
   f.catalogs.a={images:[row('new-image')],programs:[row('new-program')]};
   f.refresh('a');await settle();
   assert.deepEqual(f.sockets[0].sent,[{type:'refresh'}]);
+  assert.equal(f.entry('a').catalog.controls.program.rows.length,1,'Refresh must fetch new offline catalog');
   assert.equal(f.entry('a').catalog.controls.program.rows[0].id,'new-image');
   assert.equal(f.entry('a').catalog.controls.load.rows[0].id,'new-program');
   f.sockets[0].readyState=3;f.catalogs.a.images.push(row('offline-image'));
