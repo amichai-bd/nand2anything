@@ -6021,7 +6021,18 @@
       "inputs": [
         "tools/bench/tests/fixtures/keyboard_gui.cjs",
         "tools/bench/static/keyboard.js"
-      ]
+      ],
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_bench_keyboard.py",
+        "run_id": "2d9986a069054c529a1d98c9369851a7",
+        "elapsed": 1.3409108250052668,
+        "result": "PASS",
+        "recipe_sha256": "18b54f880122a14ac2b06c27993de8d8cdaea9761ff502aeb0a89e3b4d1271f4",
+        "revision": "ec15922c9ed3b18222f6d6a058dc800bafa58850",
+        "profile": "bench-keyboard-node-python3123-wsl2-single-entry-v2",
+        "cache": "clean"
+      }
     }
   }
 }
