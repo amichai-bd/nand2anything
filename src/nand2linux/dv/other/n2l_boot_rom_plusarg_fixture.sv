@@ -34,6 +34,7 @@ module n2l_boot_rom_plusarg_fixture;
         .PLUSARG_INIT (1'b1)
     ) dut (
         .clk(clk), .rst(rst),
+        .bench_record_valid(1'b0),
         .boot_record_valid(1'b0), .boot_record_generation('0),
         .boot_record_entry('0), .boot_record_dtb('0),
         .fetch_line_req(fetch_line_req), .data_line_req(idle_req), .fill_line_req(idle_req),

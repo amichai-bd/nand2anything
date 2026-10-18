@@ -46,6 +46,7 @@ module n2l_uart_mux #(
 
     // 16550 byte side
     input  logic        con_tx_valid,
+    output logic        con_tx_ready,
     input  logic [7:0]  con_tx_byte,
     output logic        con_rx_valid,
     output logic [7:0]  con_rx_byte,
@@ -248,6 +249,9 @@ module n2l_uart_mux #(
     logic             needs_escape, bridge_turn, console_turn;
 
     assign full  = count_Q1H == CNT_W'(TX_FIFO_DEPTH);
+    // The 16550 dequeue is registered. Reserve room for that in-flight byte
+    // and the byte already presented while capacity is being withdrawn.
+    assign con_tx_ready = count_Q1H < CNT_W'(TX_FIFO_DEPTH - 2);
     assign empty = count_Q1H == '0;
     assign push  = con_tx_valid && !full;
     assign head  = fifo_Q1H[rd_ptr_Q1H];

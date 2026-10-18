@@ -29,6 +29,7 @@ module n2l_uart_2m_mux_fixture #(
 );
     n2l_uart_mux #(.EXACT_2M_DIVISOR6 (1'b1), .EXACT_2M_QUARTERS (EXACT_2M_QUARTERS)) u_mux (
         .clk (clk), .rst (rst), .bit_clks (bit_clks), .escape_i (1'b0),
+        .con_tx_ready(),
         .con_tx_valid (con_tx_valid), .con_tx_byte (con_tx_byte),
         .con_rx_valid (con_rx_valid), .con_rx_byte (con_rx_byte),
         .phy_tx_valid (phy_tx_valid), .phy_tx_byte (phy_tx_byte),

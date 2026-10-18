@@ -1,8 +1,14 @@
 // Full SoC boundary: synthetic boot DMA writes SDRAM before first CPU retire.
 module n2l_boot_dma_soc_fixture #(
+    parameter bit UART_MEM_ENABLE = 1'b0,
     parameter bit ROM_BOOT = 1'b0,
     parameter bit FAST_MEMORY = 1'b0
 ) (
+    input logic bench_rx_valid,
+    input logic [7:0] bench_rx_byte,
+    input logic bench_tx_ready, bench_tx_drained,
+    output logic bench_tx_valid,
+    output logic [7:0] bench_tx_byte,
     input  logic         clk,
     input  logic         rst,
     input  logic         dma_req_valid,
@@ -139,7 +145,11 @@ module n2l_boot_dma_soc_fixture #(
     always @(negedge stall_producers_stopped) release u_soc.warm_producers_stopped;
 
     logic unused_jtag_tdo;
+    assign bench_tx_valid = unused_console_tx_valid;
+    assign bench_tx_byte = unused_console_tx_byte;
     n2l_soc #(
+        .UART_MEM_ENABLE(UART_MEM_ENABLE),
+        .UART16550_SIM_FAST_TX(!UART_MEM_ENABLE),
         .SDRAM_FAST(FAST_MEMORY),
         .UART16550_DIVISOR_PRESCALE(CLK_SCALE), .CLINT_MTIME_DIVIDE(CLK_SCALE),
         .BOOT_DMA_ENABLE              (1'b1),
@@ -160,14 +170,17 @@ module n2l_boot_dma_soc_fixture #(
         .uart_rx            (1'b1),
         .uart_tx            (unused_uart_tx),
         .ext_irq_sources    ('0),
+         .console_tx_ready(!UART_MEM_ENABLE || bench_tx_ready), .console_tx_drained(!UART_MEM_ENABLE || bench_tx_drained), .console_rx_idle(1'b1),
+        .loader_tx_valid(1'b0), .loader_tx_byte(8'b0), .loader_tx_ready(),
+        .loader_rx_valid(), .loader_rx_byte(), .loader_rx_errors(), .loader_isolated(), .uart_link_reset(),
         .console_tx_valid   (unused_console_tx_valid),
         .console_tx_byte    (unused_console_tx_byte),
-        .console_rx_valid   (1'b0),
-        .console_rx_byte    ('0),
+        .console_rx_valid   (UART_MEM_ENABLE && bench_rx_valid),
+        .console_rx_byte    (bench_rx_byte),
         .console_rx_frame_errors(16'd0),
         .uart_irq           (unused_uart_irq),
         .console_bit_clks   (unused_bit_clks),
-        .vga_pix_clk        (1'b0),
+        .vga_pix_clk        (UART_MEM_ENABLE ? clk : 1'b0),
         .vga_hsync          (unused_hsync),
         .vga_vsync          (unused_vsync),
         .vga_r              (unused_r),

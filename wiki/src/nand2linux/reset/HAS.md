@@ -12,6 +12,39 @@ qualifies arbitrary loaded images or later sources.
 
 ## Requirements
 
+### Separate bench execution epoch
+
+The common UART loader's [Entry contract](../platform/HAS.md#common-endpoint-loader-hold)
+uses an SDRAM-preserving bench epoch, not this whole-SoC warm-reset command.
+The N2B1 ROM selector survives only its own bench functional reset; cold and
+warm reset clear it. The ROM record contains magic `0x3142324e`, format word
+1, entry `0x80200000` and DTB `0x83ff0000`. The dedicated
+`boot_bench_start.S` stub validates its distinct magic and sets `a0=mhartid`
+and `a1=DTB`. It never reads a fabricated DMA verification status or generation.
+
+The bench functional pulse resets CPU pipeline, CSR/MMU/TLB and reservation,
+cache state, bus response tags, MC bookkeeping, interrupts/timers, UART,
+host bridge and VGA control state using their existing functional reset.
+Inferred text/font RAM contents retain their existing reset semantics.
+The UART endpoint, selected PHY, bench sequencer and record selector remain
+outside that pulse. The SDRAM engine and controller-side crossing remain in
+the cold-reset domain and continue refresh; neither is reset to discard an
+unconsumed response.
+
+Before parking, the composed drain predicate requires cache and MC drain,
+no host transaction, no ROM request slot or MC fetch/fill count, no offered
+controller request, and no crossing completion or response. The crossing's
+`drained` output requires an empty slow request mailbox, an aligned fast
+observation without active/request/completion/response state, and empty slow
+done/response views. Engine idle alone cannot authorize reset. The existing
+SAFE_HOLD offer then proves the command-safe boundary; bench never asserts
+the SDRAM reset-commit signal. Pixel reset is acknowledged from the actual
+VGA pixel-domain reset through a return synchronizer. The sequencer waits
+for assertion, deassertion and cache initialization. It drops quiesce while
+still blocking admission, waits for engine readiness and empty crossings,
+and only then grants the new bench execution epoch. All waits are bounded
+and failure retains halt until cold/warm reset.
+
 | Area | Requirement |
 | --- | --- |
 | Supervisor | Survives the reset it requests; external cold reset keeps priority. No preservation of SDRAM or dirty cache contents. |

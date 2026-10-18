@@ -79,6 +79,7 @@ module n2l_uart16550 #(
     // transmitter, a byte arriving at the receiver (dropped with LSR.OE when
     // the RX FIFO is full)
     output logic                         tx_valid,
+    input  logic                         tx_ready,
     output logic [7:0]                   tx_byte,
     input  logic                         rx_valid,
     input  logic [7:0]                   rx_byte,
@@ -395,7 +396,7 @@ module n2l_uart16550 #(
             end
         end else begin
             // Pop when a byte is waiting and the wire is free (or frees now)
-            if ((tx_count_q != '0) && (!tx_active_q || (tx_busy_q == '0))) begin
+            if (tx_ready && (tx_count_q != '0) && (!tx_active_q || (tx_busy_q == '0))) begin
                 tx_pop         = 1'b1;
                 next_tx_valid     = 1'b1;
                 next_tx_byte      = tx_mem_q[tx_rd_ptr_q];

@@ -16,6 +16,7 @@
 `include "src/common/rtl/macros.vh"
 
 module n2l_soc #(
+    parameter bit UART_MEM_ENABLE = 1'b0,
     // Reset vector: canonical RAM/boot-ROM overlay base.
     parameter logic [n2l_pkg::RV_ADDR_W-1:0] RESET_PC = n2l_pkg::N2L_RESET_PC,
     // CLINT mtime source; the DV harness selects the retire-indexed source for
@@ -97,6 +98,13 @@ module n2l_soc #(
     // arriving at the receiver, and the level interrupt (also PLIC source 1)
     output logic                     console_tx_valid,
     output logic [7:0]               console_tx_byte,
+    input  logic                     console_tx_ready, console_tx_drained, console_rx_idle,
+    input  logic                     loader_tx_valid,
+    input  logic [7:0]               loader_tx_byte,
+    output logic                     loader_tx_ready, loader_rx_valid,
+    output logic [7:0]               loader_rx_byte,
+    output logic [15:0]              loader_rx_errors,
+    output logic                     loader_isolated, uart_link_reset,
     input  logic                     console_rx_valid,
     input  logic [7:0]               console_rx_byte,
     input  logic [15:0]              console_rx_frame_errors,
@@ -183,6 +191,51 @@ module n2l_soc #(
     //----------------------------------------------------------
     // Internal signals
     //----------------------------------------------------------
+
+    `N2A_ASSERT_PARAM(n2l_uart_mem_baud_mode, !UART_MEM_ENABLE || !UART16550_SIM_FAST_TX,
+        "common endpoint sharing requires the backpressured 16550 baud-mode FIFO")
+
+    logic bench_hold, bench_halt, bench_clean, bench_cache_reset, bench_held;
+    logic bench_quiesce, bench_reset, bench_block, bench_record, bench_run;
+    logic bench_port_busy, bench_hold_failed, bench_epoch_failed, bench_tx_block;
+    logic bench_mem_drained, crossing_drained, bench_preboot, cpu_reset, cache_reset;
+    logic boot_dma_cpu_run, legacy_cpu_ready, legacy_cpu_response;
+    logic [127:0] legacy_cpu_data;
+    logic owner_valid, owner_write, owner_ready, owner_response;
+    logic [25:0] owner_address;
+    logic [127:0] owner_data, owner_line;
+    logic [15:0] owner_mask;
+    logic bench_ram_valid, bench_ram_write, bench_ram_ready, bench_ram_response;
+    logic [25:0] bench_ram_address;
+    logic [127:0] bench_ram_data;
+    logic [15:0] bench_ram_mask;
+    logic mux_tx_valid, mux_rx_valid, mux_tx_ready, mux_idle, mux_con_ready;
+    logic [7:0] mux_tx_byte, mux_rx_byte;
+    logic uart_runtime_q, uart_runtime_d, pixel_reset;
+    (* ASYNC_REG = "TRUE" *) logic pixel_ack_meta, pixel_ack;
+    n2l_pkg::t_host_mem_req bench_screen_req;
+    logic bench_screen_ready;
+    n2l_pkg::t_host_mem_resp bench_screen_rsp;
+    logic host_ready_internal;
+    n2l_pkg::t_host_mem_resp host_rsp_internal;
+    logic screen_owner_q, screen_owner_d;
+    logic memory_quiesce, memory_pending;
+    assign memory_quiesce = warm_mem_quiesce || bench_quiesce;
+    assign memory_pending = warm_commit_pending || bench_quiesce;
+    assign uart_link_reset = rst || warm_rst;
+    assign uart_runtime_d = uart_runtime_q || (retire_valid_Q105H &&
+        retire_Q105H.pc >= 32'h8000_1000 && retire_Q105H.pc < 32'h8400_0000);
+    `N2A_DFF_RST(uart_runtime_q, uart_runtime_d, clk, uart_link_reset)
+    `N2A_DFF_RST(pixel_ack_meta, pixel_reset, clk, rst)
+    `N2A_DFF_RST(pixel_ack, pixel_ack_meta, clk, rst)
+    assign bench_preboot = UART_MEM_ENABLE && BOOT_DMA_ENABLE && !boot_dma_cpu_run && bench_hold;
+    assign boot_cpu_run = boot_dma_cpu_run || bench_run;
+    assign loader_isolated = bench_preboot || bench_record;
+    assign cpu_reset = rst_func_i || (BOOT_DMA_ENABLE && !boot_cpu_run);
+    assign cache_reset = rst_func_i || bench_cache_reset;
+    assign bench_mem_drained = mc_drained && crossing_drained && !bus_host_inflight &&
+        !rom_fetch_pending && !rom_fill_pending && mc_fetch_pending == '0 &&
+        mc_fill_pending == '0 && !engine_req_valid && !sdram_resp_valid;
 
     logic [n2l_pkg::RV_INSN_W-1:0] imem_instruction_Q101H;
     logic [n2l_pkg::RV_ADDR_W-1:0] imem_word_addr_Q100H;
@@ -467,9 +520,10 @@ module n2l_soc #(
     // Warm reset: the functional reset is the cold reset or the
     // supervisor's level; the supervisor itself and the SDRAM command engine
     // take the cold reset only
-    assign rst_func_i     = rst || warm_rst || (BOOT_DMA_ENABLE && !boot_cpu_run);
+    assign rst_func_i = rst || warm_rst || bench_reset ||
+        (BOOT_DMA_ENABLE && !boot_cpu_run && !bench_preboot && !bench_record);
     assign rst_func       = rst_func_i;
-    assign sdram_rst_func = sdram_rst || warm_rst || (BOOT_DMA_ENABLE && !boot_cpu_run);
+    assign sdram_rst_func = rst_func_i;
 
     // Keep the logical-OR reset coercion: Z || 0 is X,
     // unlike a bare wire. Defined 0/1 debug behavior is unchanged.
@@ -480,8 +534,8 @@ module n2l_soc #(
     n2l_cpu #(.RESET_PC (RESET_PC)) u_rv_cpu (
         .platform_pmon_events (platform_pmon_events),
         .clk                        (clk),
-        .rst                        (rst_func_i),
-        .debug_halt_req             (debug_halt_req || 1'b0 || warm_quiesce_req),
+        .rst                        (cpu_reset),
+        .debug_halt_req             (debug_halt_req || bench_halt || warm_quiesce_req || bench_block),
         .debug_pc_rst               (debug_pc_rst || 1'b0),
         .debug_halt_ack             (debug_halt_ack),
         .irq_lines                  (irq_lines),
@@ -527,7 +581,19 @@ module n2l_soc #(
     // Bus, RAM, CLINT, PLIC, and console UART
     //----------------------------------------------------------
 
-    assign selected_host_mem_req = (hb_host_req.cmd != n2l_pkg::MEM_CMD_NONE) ? hb_host_req : host_mem_req;
+    logic bench_screen_select;
+    assign bench_screen_select = bench_screen_req.cmd != n2l_pkg::MEM_CMD_NONE &&
+        hb_host_req.cmd == n2l_pkg::MEM_CMD_NONE && host_mem_req.cmd == n2l_pkg::MEM_CMD_NONE &&
+        !bus_host_inflight;
+    assign selected_host_mem_req = bench_screen_select ? bench_screen_req :
+        (hb_host_req.cmd != n2l_pkg::MEM_CMD_NONE) ? hb_host_req : host_mem_req;
+    assign screen_owner_d = bench_screen_select && host_ready_internal ? 1'b1 :
+        host_rsp_internal.status != n2l_pkg::HOST_MEM_STATUS_IDLE ? 1'b0 : screen_owner_q;
+    `N2A_DFF_RST(screen_owner_q, screen_owner_d, clk, rst_func_i)
+    assign bench_screen_ready = bench_screen_select && host_ready_internal;
+    assign bench_screen_rsp = screen_owner_q ? host_rsp_internal : '0;
+    assign host_mem_req_ready = host_ready_internal && !bench_screen_select && !screen_owner_q;
+    assign host_mem_resp = screen_owner_q ? '0 : host_rsp_internal;
 
     // rv_if presents the word address; the bus decodes the byte address (a
     // wire: a package-scoped part-select in a port list is an implicit net
@@ -573,7 +639,7 @@ module n2l_soc #(
         .vga_req_Q103H       (vga_req_Q103H),
         .warm_reset_req_Q103H    (warm_reset_req_Q103H),
         .mem_resp_Q105H      (mem_resp_Q105H),
-        .quiesce             (warm_quiesce_req),
+        .quiesce             (warm_quiesce_req || bench_block || (bench_hold && !bench_screen_select)),
         .host_inflight       (bus_host_inflight),
         .host_mem_req        (selected_host_mem_req),
         .host_ram_rd_word    (host_ram_rd_word),
@@ -593,8 +659,8 @@ module n2l_soc #(
         .host_uart_req       (host_uart_req),
         .host_vga_req        (host_vga_req),
         .host_warm_reset_req     (host_warm_reset_req),
-        .host_mem_req_ready  (host_mem_req_ready),
-        .host_mem_resp       (host_mem_resp)
+        .host_mem_req_ready  (host_ready_internal),
+        .host_mem_resp       (host_rsp_internal)
     );
 
     //----------------------------------------------------------
@@ -635,12 +701,12 @@ module n2l_soc #(
     n2l_icache #(.SET_ADRS_WIDTH (ICACHE_SET_ADRS_WIDTH), .WAY_WIDTH (ICACHE_WAY_WIDTH)) u_rv_icache (
         .pmon_events (icache_pmon_events),
         .clk                   (clk),
-        .rst                   (rst_func_i),
+        .rst                   (cache_reset),
         .enable                (caches_enable),
         .fetch_word_addr_Q100H (imem_word_addr_Q100H),
         .fetch_lookup_Q100H    (imem_lookup_Q100H),
         .fetch_rd_en_Q100H     (imem_rd_en_Q100H),
-        .invalidate            (fence_i_Q102H),
+        .invalidate            (fence_i_Q102H || bench_clean),
         .dclean_busy           (dclean_busy),
         .fetch_quiet           (icache_fetch_quiet),
         .ram_resp_same_cycle   (ram_resp_same_cycle),
@@ -691,7 +757,7 @@ module n2l_soc #(
     n2l_dcache #(.SET_ADRS_WIDTH (DCACHE_SET_ADRS_WIDTH), .WAY_WIDTH (DCACHE_WAY_WIDTH)) u_rv_dcache (
         .pmon_events (dcache_pmon_events),
         .clk                   (clk),
-        .rst                   (rst_func_i),
+        .rst                   (cache_reset),
         .enable                (caches_enable),
         .lookup_addr_Q102H     (dmem_addr_Q102H),
         .lookup_valid_Q102H    (dmem_lookup_Q102H),
@@ -729,7 +795,7 @@ module n2l_soc #(
         .init_done             (dcache_init_done),
         .drained               (dcache_drained),
         .older_unresolved_Q104H (dcache_older_unresolved_Q104H),
-        .clean_start           (fence_i_Q102H),
+        .clean_start           (fence_i_Q102H || bench_clean),
         .clean_fetch_quiet     (icache_fetch_quiet),
         .clean_busy            (dclean_busy)
     );
@@ -748,11 +814,13 @@ module n2l_soc #(
             n2l_boot_rom #(
                 .PLUSARG_INIT      (1'b0),
                 .BOOT_RECORD_ENABLE(BOOT_DMA_ENABLE),
+                .BENCH_RECORD_ENABLE(UART_MEM_ENABLE),
                 .BOOT_ROM_HEX_NAME (BOOT_ROM_HEX_NAME)
             ) u_n2l_boot_rom (
                 .clk             (clk),
                 .rst             (rst_func_i),
-                .boot_record_valid(boot_record_valid),
+                .bench_record_valid(bench_record),
+        .boot_record_valid(boot_record_valid),
                 .boot_record_generation(boot_record_generation),
                 .boot_record_entry(boot_record_entry),
                 .boot_record_dtb(boot_record_dtb),
@@ -858,7 +926,7 @@ module n2l_soc #(
         .wr_free               (ram_wr_free),
         .resp_same_cycle       (sdram_resp_same_cycle),
         .writes_pending        (sdram_writes_pending),
-        .quiesce               (warm_mem_quiesce),
+        .quiesce               (memory_quiesce),
         .drained               (mc_drained),
         .sdram_req_valid       (sdram_req_valid),
         .sdram_req_write       (sdram_req_write),
@@ -889,7 +957,7 @@ module n2l_soc #(
                 // received after the SDRAM engine recovers, but only a cold
                 // reset can clear the fault and permit CPU release.
                 .verified_release  (boot_dma_verified_release && !warm_busy && !warm_failed),
-                .cpu_run           (boot_cpu_run),
+                .cpu_run           (boot_dma_cpu_run),
                 .dma_drained       (boot_dma_drained),
                 .protocol_fault    (boot_dma_fault),
                 .dma_req_valid     (boot_dma_req_valid),
@@ -905,17 +973,17 @@ module n2l_soc #(
                 .cpu_req_address   (sdram_req_address),
                 .cpu_req_data      (sdram_req_data),
                 .cpu_req_mask      (sdram_req_mask),
-                .cpu_req_ready     (sdram_req_ready),
-                .cpu_resp_valid    (cpu_sdram_resp_valid),
-                .cpu_resp_data     (cpu_sdram_resp_data),
-                .ctrl_req_valid    (engine_req_valid),
-                .ctrl_req_write    (engine_req_write),
-                .ctrl_req_address  (engine_req_address),
-                .ctrl_req_data     (engine_req_data),
-                .ctrl_req_mask     (engine_req_mask),
-                .ctrl_req_ready    (engine_req_ready),
-                .ctrl_resp_valid   (sdram_resp_valid),
-                .ctrl_resp_data    (sdram_resp_data),
+                .cpu_req_ready     (legacy_cpu_ready),
+                .cpu_resp_valid    (legacy_cpu_response),
+                .cpu_resp_data     (legacy_cpu_data),
+                .ctrl_req_valid    (owner_valid),
+                .ctrl_req_write    (owner_write),
+                .ctrl_req_address  (owner_address),
+                .ctrl_req_data     (owner_data),
+                .ctrl_req_mask     (owner_mask),
+                .ctrl_req_ready    (owner_ready),
+                .ctrl_resp_valid   (owner_response),
+                .ctrl_resp_data    (owner_line),
                 .ctrl_idle         (sdram_idle),
                 .ctrl_initialized  (sdram_initialized)
             );
@@ -924,22 +992,39 @@ module n2l_soc #(
             assign unused_boot_dma_inputs = ^{boot_dma_req_valid, boot_dma_req_write,
                 boot_dma_req_address, boot_dma_req_data, boot_dma_req_mask,
                 boot_dma_verified_release};
-            assign boot_cpu_run       = 1'b1;
+            assign boot_dma_cpu_run       = 1'b1;
             assign boot_dma_req_ready = 1'b0;
             assign boot_dma_resp_valid = 1'b0;
             assign boot_dma_resp_data = '0;
             assign boot_dma_drained   = 1'b0;
             assign boot_dma_fault     = 1'b0;
-            assign engine_req_valid   = sdram_req_valid_gated;
-            assign engine_req_write   = sdram_req_write;
-            assign engine_req_address = sdram_req_address;
-            assign engine_req_data    = sdram_req_data;
-            assign engine_req_mask    = sdram_req_mask;
-            assign sdram_req_ready    = engine_req_ready;
-            assign cpu_sdram_resp_valid = sdram_resp_valid;
-            assign cpu_sdram_resp_data  = sdram_resp_data;
+            assign owner_valid   = sdram_req_valid_gated;
+            assign owner_write   = sdram_req_write;
+            assign owner_address = sdram_req_address;
+            assign owner_data    = sdram_req_data;
+            assign owner_mask    = sdram_req_mask;
+            assign legacy_cpu_ready    = owner_ready;
+            assign legacy_cpu_response = owner_response;
+            assign legacy_cpu_data  = owner_line;
         end
     endgenerate
+
+    // Dedicated coherent held owner and distinct bench CPU epoch. The DMA
+    // engine never observes bench writes as its own verified image.
+    assign engine_req_valid = bench_held ? bench_ram_valid : bench_record ?
+        (sdram_req_valid_gated && !bench_block) : owner_valid;
+    assign engine_req_write = bench_held ? bench_ram_write : bench_record ? sdram_req_write : owner_write;
+    assign engine_req_address = bench_held ? bench_ram_address : bench_record ? sdram_req_address : owner_address;
+    assign engine_req_data = bench_held ? bench_ram_data : bench_record ? sdram_req_data : owner_data;
+    assign engine_req_mask = bench_held ? bench_ram_mask : bench_record ? sdram_req_mask : owner_mask;
+    assign owner_ready = engine_req_ready && !bench_held && !bench_record;
+    assign owner_response = sdram_resp_valid && !bench_held && !bench_record;
+    assign owner_line = sdram_resp_data;
+    assign bench_ram_ready = engine_req_ready && bench_held && !bench_block;
+    assign bench_ram_response = sdram_resp_valid && bench_held;
+    assign sdram_req_ready = bench_record ? (engine_req_ready && !bench_held && !bench_block) : legacy_cpu_ready;
+    assign cpu_sdram_resp_valid = bench_record ? (sdram_resp_valid && !bench_held && !bench_block) : legacy_cpu_response;
+    assign cpu_sdram_resp_data = bench_record ? sdram_resp_data : legacy_cpu_data;
 
     // SDR SDRAM controller on the DRAM_* pin set; the device behind the
     // pins is the harness's n2l_sdram_model or the board's IS42S16320D. On
@@ -958,14 +1043,14 @@ module n2l_soc #(
         assign controller_clk = clk_mem;
         assign DRAM_CLK = clk_sdram;
         n2l_sdram_crossing u_crossing (
-            .drained(),
+            .drained(crossing_drained),
             .clk_cpu(clk), .clk_mem(clk_mem), .rst(sdram_rst),
             .request_valid(engine_req_valid), .request_write(engine_req_write),
             .request_address(engine_req_address), .request_data(engine_req_data),
             .request_mask(engine_req_mask), .request_ready(engine_req_ready),
             .response_valid(sdram_resp_valid), .response_data(sdram_resp_data),
             .idle(sdram_idle), .initialized(sdram_initialized), .refresh_count(sdram_refresh_count),
-            .quiesce(warm_mem_quiesce), .commit_pending(warm_commit_pending), .reset_commit(warm_reset_commit),
+            .quiesce(memory_quiesce), .commit_pending(memory_pending), .reset_commit(warm_reset_commit),
             .memory_safe(warm_memory_safe), .reinit_done(warm_reinit_done), .engine_ready(sdram_engine_ready),
             .ctrl_valid(ctrl_valid), .ctrl_write(ctrl_write), .ctrl_address(ctrl_address),
             .ctrl_data(ctrl_data), .ctrl_mask(ctrl_mask), .ctrl_ready(ctrl_ready),
@@ -994,7 +1079,8 @@ module n2l_soc #(
         assign warm_reinit_done = ctrl_done;
         assign sdram_engine_ready = ctrl_engine_ready;
         assign ctrl_commit = warm_reset_commit;
-        assign ctrl_pending = warm_commit_pending;
+        assign ctrl_pending = memory_pending;
+        assign crossing_drained = !engine_req_valid && !ctrl_response;
     end
     endgenerate
 
@@ -1031,7 +1117,7 @@ module n2l_soc #(
         .idle                  (ctrl_idle),
         .initialized           (ctrl_initialized),
         .refresh_count         (ctrl_refresh_count),
-        .mem_quiesce           (warm_mem_quiesce),
+        .mem_quiesce           (memory_quiesce),
         .commit_pending        (ctrl_pending),
         .reset_commit          (ctrl_commit),
         .memory_safe           (ctrl_safe),
@@ -1097,6 +1183,7 @@ module n2l_soc #(
         .host_req      (host_uart_req),
         .rd_word_Q104H (uart_rd_word_Q104H),
         .host_rd_word  (host_uart_rd_word),
+        .tx_ready(!UART_MEM_ENABLE || mux_con_ready),
         .tx_valid      (uart_tx_valid),
         .tx_byte       (uart_tx_byte),
         .rx_valid      (uart_rx_valid),
@@ -1109,6 +1196,119 @@ module n2l_soc #(
     // The bit period the board PHY shifts at (20 bits: 65535 * 16 fits)
     assign console_bit_clks = 20'(console_divisor) * 20'(UART16550_DIVISOR_PRESCALE);
 
+    generate
+    if (UART_MEM_ENABLE) begin : g_uart_mem
+        logic ep_hold, frame_start, frame_abort, header_valid, response_done;
+        logic [7:0] command, response_status;
+        logic req_valid, req_ready, req_write, rsp_valid, rsp_error;
+        logic [31:0] req_address, req_data, rsp_data;
+        logic [15:0] errors_q, errors_d, project_errors_q, project_errors_d;
+        logic rx_error, project_rx_valid, project_rx_error, project_tx_ready;
+        logic [7:0] project_rx_byte, project_tx_byte;
+        logic project_tx_valid, runtime, legacy_owned;
+        logic hold_reset;
+        assign errors_d = console_rx_frame_errors;
+        assign rx_error = console_rx_frame_errors != errors_q;
+        `N2A_DFF_RST(errors_q, errors_d, clk, uart_link_reset)
+        assign project_errors_d = project_errors_q + 16'(project_rx_error);
+        `N2A_DFF_RST(project_errors_q, project_errors_d, clk, uart_link_reset)
+        assign loader_rx_errors = project_errors_q;
+        assign runtime = bench_record || (BOOT_DMA_ENABLE ? boot_dma_cpu_run : uart_runtime_q);
+        assign project_tx_byte = runtime ? mux_tx_byte : BOOT_DMA_ENABLE ? loader_tx_byte : mux_tx_byte;
+        assign project_tx_valid = runtime ? mux_tx_valid : BOOT_DMA_ENABLE ? loader_tx_valid : mux_tx_valid;
+        assign mux_tx_ready = project_tx_ready && (runtime || !BOOT_DMA_ENABLE);
+        assign loader_tx_ready = project_tx_ready && !runtime && BOOT_DMA_ENABLE && !loader_isolated;
+        assign loader_rx_valid = project_rx_valid && !runtime && BOOT_DMA_ENABLE && !loader_isolated;
+        assign loader_rx_byte = project_rx_byte;
+        assign mux_rx_valid = project_rx_valid && (runtime || !BOOT_DMA_ENABLE);
+        assign mux_rx_byte = project_rx_byte;
+        n2l_uart_mem_link u_link (
+            .clk(clk), .rst(uart_link_reset), .runtime(runtime),
+            .runtime_idle(mux_idle && !bus_host_inflight && hb_host_req.cmd == n2l_pkg::MEM_CMD_NONE),
+            .bench_session(bench_hold), .admission_blocked(bench_block), .tx_block(bench_tx_block),
+            .rx_byte(console_rx_byte), .rx_valid(console_rx_valid), .rx_error(rx_error),
+            .tx_byte(console_tx_byte), .tx_valid(console_tx_valid), .tx_ready(console_tx_ready),
+            .project_tx_byte(project_tx_byte), .project_tx_valid(project_tx_valid),
+            .project_tx_ready(project_tx_ready), .project_rx_byte(project_rx_byte),
+            .project_rx_valid(project_rx_valid), .project_rx_error(project_rx_error),
+            .legacy_owned(legacy_owned), .hold_req(ep_hold), .held(bench_held),
+            .frame_start(frame_start), .frame_abort(frame_abort), .header_valid(header_valid),
+            .response_done(response_done), .command(command), .response_status(response_status),
+            .req_valid(req_valid), .req_ready(req_ready), .req_write(req_write),
+            .req_address(req_address), .req_data(req_data),
+            .rsp_valid(rsp_valid), .rsp_error(rsp_error), .rsp_data(rsp_data)
+        );
+        n2l_uart_mem_epoch u_epoch (
+            .clk(clk), .rst(uart_link_reset), .ep_hold(ep_hold),
+            .frame_start(frame_start), .frame_abort(frame_abort), .header_valid(header_valid),
+            .response_done(response_done), .command(command), .response_status(response_status),
+            .rx_valid(console_rx_valid), .rx_error(rx_error), .tx_drained(console_tx_drained),
+            .rx_idle(console_rx_idle), .coherent_held(bench_held),
+            .transactions_drained(bench_mem_drained && !bench_port_busy), .memory_safe(warm_memory_safe),
+            .pixel_reset_ack(pixel_ack), .caches_initialized(icache_init_done && dcache_init_done),
+            .engine_ready(sdram_engine_ready), .hold_req(bench_hold), .quiesce(bench_quiesce),
+            .functional_reset(bench_reset), .admission_blocked(bench_block),
+            .bench_record(bench_record), .bench_run(bench_run), .failed(bench_epoch_failed),
+            .tx_block(bench_tx_block)
+        );
+        assign hold_reset = uart_link_reset || bench_reset;
+        n2l_uart_mem_hold u_hold (
+            .clk(clk), .rst(hold_reset), .hold_req(bench_hold),
+            .cpu_held(debug_halt_ack || cpu_reset),
+            .caches_drained(icache_drained && dcache_drained),
+            .memory_drained(bench_mem_drained && (sdram_idle || bench_quiesce)),
+            .caches_initialized(icache_init_done && dcache_init_done), .port_busy(bench_port_busy),
+            .halt_req(bench_halt), .clean_start(bench_clean), .cache_reset(bench_cache_reset),
+            .held(bench_held), .failed(bench_hold_failed)
+        );
+        n2l_uart_mem_port u_port (
+            .clk(clk), .rst(uart_link_reset), .held(bench_held),
+            .req_valid(req_valid), .req_ready(req_ready), .req_write(req_write),
+            .req_address(req_address), .req_data(req_data),
+            .rsp_valid(rsp_valid), .rsp_error(rsp_error), .rsp_data(rsp_data), .busy(bench_port_busy),
+            .ram_valid(bench_ram_valid), .ram_write(bench_ram_write), .ram_address(bench_ram_address),
+            .ram_data(bench_ram_data), .ram_mask(bench_ram_mask), .ram_ready(bench_ram_ready),
+            .ram_response(bench_ram_response), .ram_idle(sdram_idle), .ram_line(sdram_resp_data),
+            .screen_req(bench_screen_req), .screen_ready(bench_screen_ready), .screen_rsp(bench_screen_rsp)
+        );
+        `N2A_ASSERT_ERROR_NEVER(n2l_uart_legacy_bench_exclusive, clk, uart_link_reset,
+            legacy_owned && bench_preboot)
+    end else begin : g_no_uart_mem
+        logic unused_bench_inputs;
+        assign unused_bench_inputs = ^{console_tx_ready, console_tx_drained, console_rx_idle,
+            loader_tx_valid, loader_tx_byte, pixel_ack, crossing_drained, bench_mem_drained};
+        assign console_tx_valid = mux_tx_valid;
+        assign console_tx_byte = mux_tx_byte;
+        assign mux_tx_ready = 1'b1;
+        assign mux_rx_valid = console_rx_valid;
+        assign mux_rx_byte = console_rx_byte;
+        assign loader_tx_ready = 1'b0;
+        assign loader_rx_valid = 1'b0;
+        assign loader_rx_byte = '0;
+        assign loader_rx_errors = '0;
+        assign bench_hold = 1'b0;
+        assign bench_halt = 1'b0;
+        assign bench_clean = 1'b0;
+        assign bench_cache_reset = 1'b0;
+        assign bench_held = 1'b0;
+        assign bench_quiesce = 1'b0;
+        assign bench_reset = 1'b0;
+        assign bench_block = 1'b0;
+        assign bench_record = 1'b0;
+        assign bench_run = 1'b0;
+        assign bench_tx_block = 1'b0;
+        assign bench_port_busy = 1'b0;
+        assign bench_hold_failed = 1'b0;
+        assign bench_epoch_failed = 1'b0;
+        assign bench_ram_valid = 1'b0;
+        assign bench_ram_write = 1'b0;
+        assign bench_ram_address = '0;
+        assign bench_ram_data = '0;
+        assign bench_ram_mask = '0;
+        assign bench_screen_req = '0;
+    end
+    endgenerate
+
     // UART host bridge (hostbridge/HAS.md): the console wire carries the
     // 16550 bytes and 0xA5-framed host packets; the bridge reads vga_text and
     // accesses run-mode memory through the SoC's own host port
@@ -1119,15 +1319,16 @@ module n2l_soc #(
         .rst            (rst_func_i),
         .bit_clks       (console_bit_clks),
         .escape_i       (hb_owned),
+        .con_tx_ready(mux_con_ready),
         .con_tx_valid   (uart_tx_valid),
         .con_tx_byte    (uart_tx_byte),
         .con_rx_valid   (uart_rx_valid),
         .con_rx_byte    (uart_rx_byte),
-        .phy_tx_valid   (console_tx_valid),
-        .phy_tx_byte    (console_tx_byte),
-        .phy_tx_ready(1'b1), .project_idle(),
-        .phy_rx_valid   (console_rx_valid),
-        .phy_rx_byte    (console_rx_byte),
+        .phy_tx_valid   (mux_tx_valid),
+        .phy_tx_byte    (mux_tx_byte),
+        .phy_tx_ready(mux_tx_ready), .project_idle(mux_idle),
+        .phy_rx_valid   (mux_rx_valid),
+        .phy_rx_byte    (mux_rx_byte),
         .pkt_rx_valid   (hb_pkt_rx_valid), .bulk_rx_valid(bulk_rx_valid), .bulk_rx_byte(bulk_rx_byte), .bulk_rx_abort(bulk_rx_abort), .bulk_rx_fault(bulk_rx_fault), .bulk_rx_admit(bulk_rx_admit), .bulk_rx_cancel(bulk_rx_cancel),
         .pkt_rx_bytes   (hb_pkt_rx_bytes),
         .pkt_rx_flush   (hb_pkt_rx_flush_unused),
@@ -1179,6 +1380,7 @@ module n2l_soc #(
     // registers, character RAM, and font RAM on the bus side; the scan-out
     // runs on vga_pix_clk with its own synchronized reset
     n2l_vga #(.SCANOUT_ENABLE (VGA_ENABLE)) u_n2l_vga (
+        .pixel_reset_ack(pixel_reset),
         .clk           (clk),
         .rst           (rst_func_i),
         .ready_Q103H   (core2dmem_ready_Q103H),

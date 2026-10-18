@@ -86,6 +86,7 @@ module n2l_vga_bus_fixture #(
         .host_mem_req_ready(host_ready), .host_mem_resp(host_response)
     );
     n2l_vga #(.SCANOUT_ENABLE(1'b0)) u_vga (
+        .pixel_reset_ack(),
         .clk(clk), .rst(rst), .ready_Q103H(advance), .req_Q103H(vga_req),
         .host_req(host_vga), .rd_word_Q104H(vga_response), .host_rd_word(host_vga_response),
         .pix_clk(clk), .vga_hsync(hsync), .vga_vsync(vsync),

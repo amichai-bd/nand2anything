@@ -68,6 +68,8 @@ module n2l_boot_dma_pin_rom_fixture (
     );
     assign mux_fault = dma_fault;
     n2l_boot_dma_soc_fixture #(.ROM_BOOT(1'b1)) u_fixture (
+        .bench_rx_valid(1'b0), .bench_rx_byte(8'b0), .bench_tx_ready(1'b1),
+        .bench_tx_drained(1'b1), .bench_tx_valid(), .bench_tx_byte(),
         .clk(clk), .rst(rst), .dma_req_valid(dma_req_valid),
         .dma_req_write(dma_req_write), .dma_req_address(dma_req_address),
         .dma_req_data(dma_req_data), .dma_req_mask(dma_req_mask),

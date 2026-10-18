@@ -34,6 +34,7 @@ module n2l_boot_rom #(
     // 0: the fixed image BOOT_ROM_HEX_NAME is read
     parameter bit    PLUSARG_INIT = 1'b1,
     parameter bit    BOOT_RECORD_ENABLE = 1'b0,
+    parameter bit    BENCH_RECORD_ENABLE = 1'b0,
     // Untyped image name (packed constant for Quartus Standard), forwarded
     // from the SoC and the board top; the default is the builder-generated hex
     parameter        BOOT_ROM_HEX_NAME = "n2l_boot_rom.hex"
@@ -42,6 +43,7 @@ module n2l_boot_rom #(
     input  logic                            clk,
     input  logic                            rst,
     input  logic                            boot_record_valid,
+    input  logic                            bench_record_valid,
     input  logic [31:0]                     boot_record_generation,
     input  logic [31:0]                     boot_record_entry,
     input  logic [31:0]                     boot_record_dtb,
@@ -108,7 +110,7 @@ module n2l_boot_rom #(
                         pick_fill ? fill_slot_idx_Q1H :
                                     fetch_slot_idx_Q1H;
     generate
-        if (BOOT_RECORD_ENABLE) begin : gen_record_line
+        if (BOOT_RECORD_ENABLE || BENCH_RECORD_ENABLE) begin : gen_record_line
             logic record_pick_Q2H;
             logic [n2l_pkg::CACHE_LINE_W-1:0] record_line_Q2H;
             logic stub_pick_Q2H;
@@ -128,22 +130,27 @@ module n2l_boot_rom #(
             // ROM rows retain the base ROM image but are unreachable from it.
             always_comb begin
                 case (stub_row_Q2H)
-                    2'd0: stub_line = 128'h324433b70002a303ff028293800012b7;
+                    2'd0: stub_line = (BENCH_RECORD_ENABLE && bench_record_valid) ?
+                        128'h314233b70002a303ff028293800012b7 :
+                        128'h324433b70002a303ff028293800012b7;
                     2'd1: stub_line = 128'h00030e630042a3030273126324e38393;
                     2'd2: stub_line = 128'h0000100f0ff0000f00c2a5830082a303;
                     default: stub_line = 128'h000000000000006f00030067f1402573;
                 endcase
             end
             logic [n2l_pkg::CACHE_LINE_W-1:0] record_line_Q2H_next;
-            assign record_line_Q2H_next = {boot_record_dtb, boot_record_entry,
+            assign record_line_Q2H_next = (BENCH_RECORD_ENABLE && bench_record_valid) ?
+                {32'h83ff_0000, 32'h8020_0000, 32'd1, 32'h3142_324e} :
+                {boot_record_dtb, boot_record_entry,
                 boot_record_generation,
                 boot_record_valid ? BOOT_RECORD_MAGIC : BOOT_RECORD_PENDING};
             `N2A_DFF_RST(record_line_Q2H, record_line_Q2H_next, clk, rst)
-            assign line_Q2H = record_pick_Q2H ? record_line_Q2H :
+            assign line_Q2H = !(BOOT_RECORD_ENABLE || bench_record_valid) ? rom_line_Q2H :
+                             record_pick_Q2H ? record_line_Q2H :
                              stub_pick_Q2H ? stub_line : rom_line_Q2H;
         end else begin : gen_no_record_line
             logic unused_boot_record;
-            assign unused_boot_record = ^{boot_record_valid, boot_record_generation,
+            assign unused_boot_record = ^{bench_record_valid, boot_record_valid, boot_record_generation,
                 boot_record_entry, boot_record_dtb};
             assign line_Q2H = rom_line_Q2H;
         end

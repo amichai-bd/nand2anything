@@ -56,6 +56,7 @@ module n2l_hostbridge_rx_fault_fixture (
         .clk(clk_i), .rst(reset_i), .ready_Q103H(1'b1),
         .req_Q103H(core_req), .host_req(host_req),
         .rd_word_Q104H(core_word), .host_rd_word(host_word_unused),
+        .tx_ready(1'b1),
         .tx_valid(con_tx_valid), .tx_byte(con_tx_byte),
         .rx_valid(con_rx_valid), .rx_byte(con_rx_byte),
         .phy_rx_frame_errors(phy_rx_frame_errors), .mux_rx_dropped(mux_rx_dropped_o),

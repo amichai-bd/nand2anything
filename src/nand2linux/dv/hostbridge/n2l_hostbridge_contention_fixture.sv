@@ -50,6 +50,7 @@ module n2l_hostbridge_contention_fixture #(
 
     n2l_uart_mux #(.FAST (!PACED), .BULK_TIMEOUT_CYCLES(8192)) u_mux (
         .clk (clk_i), .rst (reset_i), .bit_clks (PACED ? 20'd2 : 20'd0), .escape_i (owned_o),
+        .con_tx_ready(),
         .con_tx_valid (con_tx_valid_i), .con_tx_byte (con_tx_byte_i),
         .con_rx_valid (con_rx_valid_o), .con_rx_byte (con_rx_byte_o),
         .phy_tx_valid (wire_tx_valid_o), .phy_tx_byte (wire_tx_byte_o),

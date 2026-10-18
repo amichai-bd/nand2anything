@@ -38,6 +38,8 @@ module n2l_boot_dma_rom_fixture (
     logic [3:0] unused_warm_phase;
     logic unused_engine_ready_actual, unused_cpu_request_active;
     n2l_boot_dma_soc_fixture #(.ROM_BOOT(1'b1)) u_fixture (
+        .bench_rx_valid(1'b0), .bench_rx_byte(8'b0), .bench_tx_ready(1'b1),
+        .bench_tx_drained(1'b1), .bench_tx_valid(), .bench_tx_byte(),
         .stall_engine_ready(1'b0), .stall_producers_stopped(1'b0),
         .boot_serial_rx(1'b1), .boot_serial_tx(unused_boot_serial_tx),
         .boot_link_high_rate(unused_boot_link_high_rate),

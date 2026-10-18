@@ -112,6 +112,18 @@ admission remains blocked; only then may new execution start. Every wait
 has a finite fail-closed bound. Cold and existing warm reset clear this
 bench state and retain priority.
 
+Cold UART ownership starts unclaimed. Common Identify/Hold/load is available
+before a legacy boot. The first byte forwarded to a legacy loader claims that
+boot exchange until actual CPU handoff or cold/warm reset; interrupted and
+failed exchanges retain ownership indefinitely, and an embedded `0xa8` stays
+payload. DMA handoff is its existing `boot_cpu_run`; N2L1 handoff requires a
+retired instruction outside the ROM overlay in SDRAM. Runtime endpoint
+frames require the existing hostbridge parser to be idle with no owed
+response or host transaction. Console output waits during each endpoint
+response: the mux backpressures baud-mode 16550 dequeue before its queue
+fills, reserving capacity for registered bytes. Endpoint-enabled consumers
+therefore use the real baud-mode FIFO, not `SIM_FAST_TX`.
+
 ### UART receive diagnostics
 
 The 16550 at `0x1000_0000` keeps its byte registers at `+0..+7`. Two read-only

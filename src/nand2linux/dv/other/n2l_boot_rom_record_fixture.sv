@@ -25,6 +25,7 @@ module n2l_boot_rom_record_fixture (
         .BOOT_ROM_HEX_NAME("n2l_boot_rom_fixture.hex")
     ) dut (
         .clk(clk), .rst(rst),
+        .bench_record_valid(1'b0),
         .boot_record_valid(record_valid),
         .boot_record_generation(record_generation),
         .boot_record_entry(record_entry),

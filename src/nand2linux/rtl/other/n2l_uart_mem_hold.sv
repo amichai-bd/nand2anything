@@ -41,7 +41,7 @@ module n2l_uart_mem_hold #(
         state_d = state_q;
         case (state_q)
             IDLE: if (hold_req) state_d = HALT;
-            HALT: if (cpu_held) state_d = CLEAN;
+            HALT: if (cpu_held && caches_initialized) state_d = CLEAN;
             CLEAN: state_d = DRAIN;
             DRAIN: if (caches_drained && memory_drained) state_d = INVALIDATE;
             INVALIDATE: state_d = INITIALIZE;

@@ -19,6 +19,7 @@ module n2l_vga_scanout_fixture #(
     assign request.lane_wr_en = byte_enable_i;
     assign request.wr_word = write_data_i;
     n2l_vga #(.SCANOUT_ENABLE(SCANOUT_ENABLE)) u_vga (
+        .pixel_reset_ack(),
         .clk(clk_i), .rst(reset_i), .ready_Q103H(advance_i),
         .req_Q103H(request), .host_req('0),
         .rd_word_Q104H(read_data_o), .host_rd_word(unused_host_read),

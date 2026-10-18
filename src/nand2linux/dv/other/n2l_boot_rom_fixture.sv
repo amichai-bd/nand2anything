@@ -40,6 +40,7 @@ module n2l_boot_rom_fixture (
     ) dut (
         .clk             (clk),
         .rst             (rst),
+        .bench_record_valid(1'b0),
         .boot_record_valid(1'b0),
         .boot_record_generation('0),
         .boot_record_entry('0),

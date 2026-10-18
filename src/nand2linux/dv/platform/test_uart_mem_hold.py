@@ -30,7 +30,7 @@ async def coherent_hold(dut):
         for _ in range(3):
             await tick()
             assert dut.halt_req.value and not dut.clean_start.value and not dut.held.value
-        await tick(cpu_held=1)
+        await tick(cpu_held=1, caches_initialized=1)
         assert dut.clean_start.value
         await tick()
         assert not dut.clean_start.value
@@ -42,7 +42,7 @@ async def coherent_hold(dut):
         assert not dut.cache_reset.value and not dut.held.value
         await tick(caches_drained=1)
         assert dut.cache_reset.value and not dut.held.value
-        await tick()
+        await tick(caches_initialized=0)
         assert not dut.cache_reset.value
         for _ in range(3):
             await tick()

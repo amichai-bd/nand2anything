@@ -44,6 +44,7 @@ module n2l_uart_2m_16550_fixture #(
         .clk (clk), .rst (rst), .ready_Q103H (1'b1),
         .req_Q103H (core_req), .host_req (host_req),
         .rd_word_Q104H (core_word), .host_rd_word (host_word),
+        .tx_ready(1'b1),
         .tx_valid (tx_valid), .tx_byte (tx_byte),
         .rx_valid (rx_valid), .rx_byte (rx_byte), .phy_rx_frame_errors(16'd0), .mux_rx_dropped(16'd0),
         .uart_irq (uart_irq), .divisor (divisor)

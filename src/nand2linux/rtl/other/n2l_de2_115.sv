@@ -117,6 +117,9 @@ module n2l_de2_115 #(
     logic        warm_failed_unused;
     logic        platform_ready_unused;
     logic        dram_clk_unused;
+    logic loader_rx_valid, loader_tx_ready, loader_isolated, uart_link_reset;
+    logic [7:0] loader_rx_byte;
+    logic [15:0] loader_rx_errors, boot_phy_rx_errors;
     logic        console_tx_valid;
     logic [7:0]  console_tx_byte;
     logic        console_rx_valid;
@@ -203,6 +206,7 @@ module n2l_de2_115 #(
         .update_ir_o(jtag_update_ir));
 
     n2l_soc #(
+        .UART_MEM_ENABLE(1'b1),
         .SDRAM_FAST                 (1'b1),
         .UART16550_SIM_FAST_TX      (1'b0),
         .UART16550_DIVISOR_PRESCALE (CLK_SCALE),
@@ -234,9 +238,16 @@ module n2l_de2_115 #(
         .ext_irq_sources    ('0),
         .console_tx_valid   (console_tx_valid),
         .console_tx_byte    (console_tx_byte),
-        .console_rx_valid   (console_rx_valid),
-        .console_rx_byte    (console_rx_byte),
-        .console_rx_frame_errors(phy_rx_frame_errors),
+        .console_rx_valid   (BOOT_DMA_ENABLE && !boot_cpu_run ? boot_phy_rx_valid : console_rx_valid),
+        .console_rx_byte    (BOOT_DMA_ENABLE && !boot_cpu_run ? boot_phy_rx_byte : console_rx_byte),
+        .console_rx_frame_errors(BOOT_DMA_ENABLE && !boot_cpu_run ? boot_phy_rx_errors : phy_rx_frame_errors),
+        .console_tx_ready(BOOT_DMA_ENABLE && !boot_cpu_run ? boot_phy_tx_ready : unused_phy_tx_ready),
+        .console_tx_drained(BOOT_DMA_ENABLE && !boot_cpu_run ? boot_tx_drained : unused_phy_tx_drained),
+        .console_rx_idle(BOOT_DMA_ENABLE && !boot_cpu_run ? !boot_rx_busy : !phy_rx_busy),
+        .loader_tx_valid(boot_phy_tx_valid), .loader_tx_byte(boot_phy_tx_byte),
+        .loader_tx_ready(loader_tx_ready), .loader_rx_valid(loader_rx_valid),
+        .loader_rx_byte(loader_rx_byte), .loader_rx_errors(loader_rx_errors),
+        .loader_isolated(loader_isolated), .uart_link_reset(uart_link_reset),
         .uart_irq           (uart_irq),
         .console_bit_clks   (console_bit_clks),
         .host_mem_req       ('0),
@@ -297,9 +308,9 @@ module n2l_de2_115 #(
     n2l_uart_phy #(.EXACT_2M_DIVISOR6 (UART_EXACT_2M_DIVISOR6),
                    .EXACT_2M_QUARTERS (UART_EXACT_2M_QUARTERS)) u_n2l_uart_phy (
         .clk             (clk),
-        .rst             (rst_func),
+        .rst             (uart_link_reset || (BOOT_DMA_ENABLE && !boot_cpu_run)),
         .bit_clks        (console_bit_clks),
-        .tx_valid        (console_tx_valid),
+        .tx_valid        (console_tx_valid && (!BOOT_DMA_ENABLE || boot_cpu_run)),
         .tx_byte         (console_tx_byte),
         .tx_ready        (unused_phy_tx_ready),
         .tx_drained      (unused_phy_tx_drained),
@@ -317,7 +328,7 @@ module n2l_de2_115 #(
             logic [31:0] unused_boot_writes, unused_boot_reads, unused_boot_waits;
             logic unused_boot_phy_tx_busy;
             n2l_boot_dma_board #(.CLK_SCALE(CLK_SCALE)) u_n2l_boot_dma_board (
-                .clk(clk), .rst(rst || (!boot_link_ready && !boot_cpu_run)),
+                .clk(clk), .rst(uart_link_reset || loader_isolated || (!boot_link_ready && !boot_cpu_run)),
                 .rx_valid(boot_rx_valid), .rx_byte(boot_rx_byte),
                 .rx_errors(boot_rx_errors), .rx_idle(!boot_rx_busy),
                 .tx_valid(boot_tx_valid), .tx_byte(boot_tx_byte),
@@ -344,10 +355,10 @@ module n2l_de2_115 #(
                 .wait_cycles(unused_boot_waits)
             );
             n2l_boot_uart_handoff #(.EXACT_2M_QUARTERS(UART_EXACT_2M_QUARTERS)) u_boot_uart_handoff (
-                .clk(clk), .rst(rst || boot_cpu_run),
-                .rx_valid(boot_phy_rx_valid), .rx_byte(boot_phy_rx_byte),
+                .clk(clk), .rst(uart_link_reset || boot_cpu_run || loader_isolated),
+                .rx_valid(loader_rx_valid), .rx_byte(loader_rx_byte),
                 .rx_errors(boot_rx_errors), .rx_idle(!boot_rx_busy),
-                .tx_ready(boot_phy_tx_ready), .tx_drained(boot_tx_drained),
+                .tx_ready(loader_tx_ready), .tx_drained(boot_tx_drained),
                 .engine_tx_valid(boot_tx_valid), .engine_tx_byte(boot_tx_byte),
                 .engine_tx_ready(boot_tx_ready),
                 .engine_rx_valid(boot_rx_valid),
@@ -356,18 +367,19 @@ module n2l_de2_115 #(
                 .phy_tx_byte(boot_phy_tx_byte),
                 .high_rate(boot_link_ready), .fault(boot_handoff_fault)
             );
-            assign boot_rx_byte = boot_phy_rx_byte;
+            assign boot_rx_byte = loader_rx_byte;
+            assign boot_rx_errors = loader_rx_errors;
             n2l_uart_phy #(.EXACT_2M_DIVISOR6(1'b1),
                            .EXACT_2M_QUARTERS(UART_EXACT_2M_QUARTERS)) u_boot_uart_phy (
-                .clk(clk), .rst(rst || boot_cpu_run),
+                .clk(clk), .rst(uart_link_reset || boot_cpu_run),
                 .bit_clks(boot_phy_bit_clks),
-                .tx_valid(boot_phy_tx_valid), .tx_byte(boot_phy_tx_byte),
+                .tx_valid(console_tx_valid && !boot_cpu_run), .tx_byte(console_tx_byte),
                 .tx_ready(boot_phy_tx_ready), .tx_drained(boot_tx_drained),
                 .rx_valid(boot_phy_rx_valid), .rx_byte(boot_phy_rx_byte),
                 .rx(UART_RX), .tx(boot_uart_tx),
                 .tx_busy(unused_boot_phy_tx_busy),
                 .rx_busy(boot_rx_busy),
-                .rx_frame_errors(boot_rx_errors)
+                .rx_frame_errors(boot_phy_rx_errors)
             );
             assign UART_TX = boot_cpu_run ? cpu_uart_tx : boot_uart_tx;
         end else begin : gen_legacy_uart
@@ -388,6 +400,7 @@ module n2l_de2_115 #(
             assign boot_rx_byte = '0;
             assign boot_rx_busy = 1'b0;
             assign boot_rx_errors = '0;
+            assign boot_phy_rx_errors = '0;
             assign boot_tx_ready = 1'b0;
             assign boot_tx_drained = 1'b1;
             assign boot_phy_rx_valid = 1'b0;

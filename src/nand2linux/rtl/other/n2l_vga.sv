@@ -38,6 +38,7 @@ module n2l_vga #(
     // Pixel domain: the 25.175 MHz (25 MHz in simulation) pixel clock and the
     // 4-bit-per-channel DAC lanes with active-low syncs
     input  logic                         pix_clk,
+    output logic                         pixel_reset_ack,
     output logic                         vga_hsync,
     output logic                         vga_vsync,
     output logic [3:0]                   vga_r,
@@ -213,6 +214,7 @@ module n2l_vga #(
     `N2A_DFF(pix_rst_meta_Q1H, rst, pix_clk)
     `N2A_DFF(pix_rst_sync_Q2H, pix_rst_meta_Q1H, pix_clk)
     assign pix_rst = pix_rst_sync_Q2H;
+    assign pixel_reset_ack = pix_rst;
 
     generate
         if (SCANOUT_ENABLE) begin : gen_scanout

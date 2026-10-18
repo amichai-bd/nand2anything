@@ -17,6 +17,17 @@ Identify, extra bytes and failed Release, and sticky timeout despite late
 readiness. Public control inputs model delayed domain acknowledgments; this
 unit does not replace the actual crossing, reset-domain or SoC boot tests.
 
+`n2l_uart_mem_link` checks cold Identify and the exact identity/window words,
+held write/readback, ROM-straddling, end-straddling and overflow rejection
+without writes, live VGA admission, running-write rejection and an interrupted
+legacy exchange retaining embedded `0xa8` bytes after quiet. `n2l_uart_mem_soc`
+uses the cached SoC, 25:100 MHz crossing and pin-level SDRAM model: load and
+verify a guest, refuse a ROM-straddling write, wait for physical Release drain,
+execute the distinct ROM stub, verify hart/DTB entry registers in guest code,
+fill all 2400 visible text bytes and compare their live readback while
+retirement continues. These targets require recorded execution evidence;
+their presence is not FPGA fit or board qualification.
+
 Verification owner for the [HAS](HAS.md) and [MAS](MAS.md). The SoC smoke is the
 [bring-up monitor](../monitor/DV.md) (`n2l_monitor_smoke`); warm reset is owned
 by the [reset DV plan](../reset/DV.md) (every SoC closure lists

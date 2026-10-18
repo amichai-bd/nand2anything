@@ -27,6 +27,7 @@ module n2l_uart_oe_fixture (
         host_req.lane_wr_en = lanes;
     end
     n2l_uart16550 uart (
+        .tx_ready(1'b1),
         .clk(clk), .rst(rst), .ready_Q103H(ready),
         .req_Q103H(core_req), .host_req(host_req),
         .rd_word_Q104H(core_word), .host_rd_word(host_word),
