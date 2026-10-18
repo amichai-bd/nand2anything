@@ -119,6 +119,7 @@ logic unused_dmem_check_write_Q102H;
    end
  end
  n2l_cpu #(.RESET_PC(0)) u_cpu(
+  .external_reservation_clear(1'b0),
  .platform_pmon_events('0),
  .clk(clk),.rst(rst),.debug_halt_req(1'b0),.debug_pc_rst(1'b0),.debug_halt_ack(unused_debug_halt_ack),
  .irq_lines('0),.mtime(64'b0),.imem_instruction_Q101H(instruction),

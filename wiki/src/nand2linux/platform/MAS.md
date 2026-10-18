@@ -180,7 +180,9 @@ the result until stage advance and never reissues. LR/AMO return the old word;
 SC returns zero on success, nonzero without a store on failure, and consumes the
 reservation either way. The reservation is one physical word: LR replaces it;
 SC/AMO, an issued same-hart ordinary store (to any address) or a trap/mret
-redirect invalidates it; LR creation wins over a coincident older store's clear.
+redirect invalidates it; an accepted coherent held-loader SDRAM write also
+invalidates it. LR creation wins over a coincident older store's clear; held
+loader writes cannot coincide with an executing LR.
 Synchronous reset cancels ownership and reservation but cannot roll back an
 accepted write. The held Q102H atomic owner stays distinct from the Q103H store
 owner; two identical stores from different instructions are two effects. No
@@ -879,15 +881,20 @@ and its ROM `B` command ACKs, drains and writes the divisor (`B6` = exact
 The atomic unit stores a valid bit and physical address bits 31:2. An accepted
 LR at MODIFY replaces the word and sets valid (winning over an older store's
 concurrent clear); otherwise a clear or any atomic MODIFY clears valid; reset
-has highest priority. MA supplies clear for ordinary hart store issue or
-trap/mret redirect; functional reset includes cold and warm. Debug halt and host
+has highest priority. MA supplies clear for ordinary hart store issue,
+trap/mret redirect or the CPU's external-reservation-clear input. The SoC
+asserts that input only on an accepted held-loader SDRAM write; other CPU
+consumers tie it low. Functional reset includes cold, warm and the separate
+bench epoch. Debug halt and host
 reads do not clear.
 
 The bus excludes host RAM WRITE from its mapping: the registered error path
 answers ERROR one cycle after admission; RAM write enable, lanes and data are
 tied to zero; host RAM READ keeps the cache-adapter path; quiesce and other host
 MMIO decodes are unchanged. The SoC asserts host RAM write enable is never
-raised. No invalidation, external write channel or reservation snoop exists.
+raised. This public host path has no write or reservation-snoop channel. The
+common endpoint uses the separate [held-loader contract](HAS.md#uart), with
+cache cleanup/invalidation and reservation clearing before hart resumption.
 
 VGA uses one shared held bus-read latch. Host admission is blocked for a current
 core VGA request (including stalled) and for a held core VGA response

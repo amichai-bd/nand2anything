@@ -77,7 +77,11 @@ async def bench_load_live(dut):
         0x0062a023, 0x00428293, 0xfff38393, 0xfe039ae3,
         0x80010eb7, 0x006ea023,             # dirty cached word at 0x80010000
         0x000ea303, 0x300012b7, 0x0062a023, # load it and mirror first text cell
-        0x001e0e13, 0xff1ff06f,             # observable loop, back to load
+        0x42424f37, 0x242f0f13, 0xffe316e3, # until mirrored word equals BBBB
+        0x100eafaf,                         # lr.w t6,(t4)
+        0x004ea283, 0xfe028ee3,             # wait for flag at reserved word+4
+        0x19fea3af,                         # sc.w t2,t6,(t4), must fail after host write
+        0x300012b7, 0x0072a223, 0x0000006f, # display SC result in second cell; park
     ]
     image = b"".join(word.to_bytes(4, "little") for word in words)
     # Deliberately exceed the one-outstanding-word contract. A rejected
@@ -112,7 +116,7 @@ async def bench_load_live(dut):
     # stale cache copy, and become visible through its next load/VGA store.
     await exchange(2)
     assert await exchange(0x11, 0x80010000, length=4) == b"AAAA"
-    await exchange(0x10, 0x80010000, b"BBBB")
+    await exchange(0x10, 0x80010000, b"BBBB\0\0\0\0")
     assert await exchange(0x11, 0x80010000, length=4) == b"BBBB"
     before = len(retired)
     await exchange(3)
@@ -121,5 +125,18 @@ async def bench_load_live(dut):
     assert len(retired) > before
     assert all(pc >= 0x80200000 for pc, _ in retired[before:]), "plain Release rebooted"
     assert await exchange(0x11, 0x30001000, length=4) == b"BBBB"
+    assert any(pc == 0x80200000 + 22 * 4 for pc, _ in retired[before:]), "guest did not reach post-LR wait"
+    await exchange(2)
+    # Reads alone preserve the hart. The accepted overlapping host write
+    # invalidates its reservation; releasing a flag lets the pending SC run.
+    assert await exchange(0x11, 0x80010000, length=4) == b"BBBB"
+    await exchange(0x10, 0x80010000, b"CCCC\x01\0\0\0")
+    await exchange(3)
+    for _ in range(1000):
+        await tick()
+    assert await exchange(0x11, 0x30001004, length=4) == b"\x01\0\0\0"
+    await exchange(2)
+    assert await exchange(0x11, 0x80010000, length=4) == b"CCCC", "stale SC overwrote host data"
+    await exchange(3)
     assert not dut.dma_fault.value, "bench path must not masquerade as DMA admission"
     assert int(dut.model_refreshes.value) > 0

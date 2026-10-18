@@ -53,7 +53,8 @@ consumer scenarios; physical reset acceptance is owned by [reset DV](../reset/DV
 The single hart reserves one translated physical word on `lr.w`; a new LR
 replaces it. `sc.w` consumes it on either outcome. A completed AMO, an issued
 ordinary hart store, a trap/mret redirect, cold reset or functional warm reset
-clears it; debug halt/resume and host reads do not. The
+clears it; an accepted held-loader SDRAM write also clears it. Debug
+halt/resume and host reads do not. The
 [MAS](MAS.md#reservation-and-host-boundary) owns simultaneous-update priority.
 
 Host keyboard bytes enter the PS/2 FIFO through the
@@ -68,9 +69,10 @@ VGA host requests wait for `host_mem_req_ready` (core VGA accesses and held core
 responses have priority); only an admitted request completes, and its producer
 holds address/control until acceptance. The external host RAM interface is
 read-only: every host RAM WRITE (any byte mask, including zero) returns ERROR
-with no memory write or reservation change. There is no external coherent
-writer and no multi-hart coherence promise; DV image loading is a separate
-reset-epoch model operation.
+with no memory write or reservation change. The common endpoint's dedicated
+held-loader adapter below is a separate coherence contract; there is no
+multi-hart coherence promise. DV image loading is a separate reset-epoch
+model operation.
 
 ## UART
 
@@ -83,8 +85,12 @@ the existing cache clean/invalidate service, waits for both caches and memory
 to drain, resets the now-clean cache state and waits for tag initialization.
 Only then may the adapter acknowledge Hold. Integration must include every
 admitted memory and host transaction in the drain input; debug halt alone is
-insufficient. Release without Entry preserves hart state and waits for any
+insufficient. Accepted held SDRAM writes clear the LR reservation so a stale
+SC cannot overwrite host data. Release without Entry preserves PC, registers
+and MMU/TLB state and waits for any
 outstanding endpoint transaction, even one whose UART request timed out.
+Page-table edits therefore require a fresh Entry epoch or a guest SFENCE;
+plain Hold/Release does not implicitly reset translation state.
 Each wait is bounded; failure keeps halt asserted until reset, never grants
 held access, and cannot recover merely because the delayed input arrives.
 

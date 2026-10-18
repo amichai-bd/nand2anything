@@ -29,6 +29,7 @@ module n2l_ma
 (
     input  logic                 clk,
     input  logic                 rst,
+    input  logic                 external_reservation_clear,
     input  n2l_pkg::t_ma_ctrl             ctrl,
     input  n2l_pkg::t_ma_ctrl_q102h       ctrl_Q102H,
     input  logic [n2l_pkg::RV_ADDR_W-1:0] pc_Q103H,
@@ -185,7 +186,7 @@ module n2l_ma
         .rs2_data_Q102H             (dmem_wr_data_Q102H),
         .mem_rd_data_Q105H          (dmem_rd_data_Q105H),
         .reservation_clear          ((ctrl.dmem_wr_en_Q103H && slot_req_valid_Q103H) ||
-                                     ctrl_Q102H.trap_redirect_Q102H),
+                                     ctrl_Q102H.trap_redirect_Q102H || external_reservation_clear),
         .atomic_busy_Q102H          (atomic_busy_Q102H),
         .atomic_result_valid_Q102H  (atomic_result_valid_Q102H),
         .atomic_result_Q102H        (atomic_result_Q102H),

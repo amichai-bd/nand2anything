@@ -156,6 +156,7 @@ module n2l_irq_core_fixture (
     end
 
     n2l_cpu #(.RESET_PC(0)) u_cpu (
+        .external_reservation_clear(1'b0),
         .clk(clk), .rst(rst), .platform_pmon_events('0),
         .debug_halt_req(debug_halt), .debug_pc_rst(1'b0), .debug_halt_ack(debug_halted),
         .irq_lines('{timer_irq:timer_irq, sw_irq:msip_line, ext_irq:(ext_irq || source_line),

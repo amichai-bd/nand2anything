@@ -23,6 +23,8 @@ module n2l_cpu #(
 
     input  logic                 debug_halt_req,
     input  logic                 debug_pc_rst,
+    // A coherent external writer may invalidate LR while the hart is held.
+    input  logic                 external_reservation_clear,
     output logic                 debug_halt_ack,
 
     // Level-sensitive machine interrupt lines: mip.MEIP/MTIP/MSIP. The CLINT
@@ -465,6 +467,7 @@ module n2l_cpu #(
     // The lr/sc/amo sequencer inside rv_ma reads the Q102H addresses and rs2
     // and consumes the Q105H bus response while rv_ctrl holds the slot
     n2l_ma u_rv_ma (
+        .external_reservation_clear (external_reservation_clear),
         .clk                        (clk),
         .rst                        (rst),
         .ctrl                       (ma_ctrl_Q103H),

@@ -532,6 +532,7 @@ module n2l_soc #(
     assign platform_pmon_events = icache_pmon_events | dcache_pmon_events | memory_pmon_events;
 
     n2l_cpu #(.RESET_PC (RESET_PC)) u_rv_cpu (
+        .external_reservation_clear (bench_ram_valid && bench_ram_ready && bench_ram_write),
         .platform_pmon_events (platform_pmon_events),
         .clk                        (clk),
         .rst                        (cpu_reset),

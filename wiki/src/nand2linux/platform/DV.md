@@ -32,7 +32,9 @@ retirement continues. An overspeed burst must report overrun, followed by a
 successful load at 125 clocks per byte (2 Mbaud 8N1). A second ordinary Hold
 must flush a dirty guest word; host replacement and Release without Entry
 must resume the existing hart and expose the replacement through its next
-cached load and VGA store. These targets require recorded execution evidence;
+cached load and VGA store. The guest then establishes LR, waits without stores,
+and resumes after another held host replacement; SC must fail and leave the
+replacement intact. These targets require recorded execution evidence;
 their presence is not FPGA fit or board qualification.
 
 `n2l_uart_backpressure` connects the real baud-paced 16550 to a small mux

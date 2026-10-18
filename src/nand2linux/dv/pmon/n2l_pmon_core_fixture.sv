@@ -34,6 +34,7 @@ module n2l_pmon_core_fixture (
         end
     end
     n2l_cpu #(.RESET_PC(0)) u_cpu (
+        .external_reservation_clear(1'b0),
         .clk(clk), .rst(rst), .platform_pmon_events('0),
         .debug_halt_req(1'b0), .debug_pc_rst(1'b0), .debug_halt_ack(unused_halt),
         .irq_lines('{timer_irq:timer_irq, default:'0}), .mtime(64'b0), .imem_instruction_Q101H(memory[iaddr[9:0]]),
