@@ -403,3 +403,33 @@ class LocalSocketTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class VideoEndpoints(ServerBase):
+    async def test_screen_actions_keep_presence_and_invalidation_separate(self):
+        headers = await self.cookie()
+        ws = await self.socket(headers)
+        await ws.send_json(dict(type='screen-refresh'))
+        message = await self.until(ws, 'error')
+        self.assertEqual(message['action'], 'screen')
+        self.assertEqual(message['category'], 'unavailable')
+        await self.bench.video.invalidate('de2-115', 'reprogram')
+        self.assertEqual(await self.until(ws,'screen-invalidated'),
+                         dict(type='screen-invalidated',reason='reprogram'))
+        await ws.send_json(dict(type='refresh'))
+        self.assertEqual((await self.until(ws,'board'))['board']['id'],'de2-115')
+        await ws.close()
+
+    async def test_camera_snapshot_requires_login_and_active_frame(self):
+        path='/api/boards/de2-115/camera/snapshot'
+        response=await self.client.get(path,headers=HEADERS)
+        self.assertEqual(response.status,401)
+        headers=await self.cookie()
+        response=await self.client.get(path,headers=headers)
+        self.assertEqual(response.status,409)
+        self.bench.camera.latest=b'\xff\xd8fake\xff\xd9'
+        response=await self.client.get(path,headers=headers)
+        self.assertEqual(response.content_type,'image/jpeg')
+        self.assertEqual(await response.read(),self.bench.camera.latest)
+        response=await self.client.get('/api/boards/de10-lite/camera/snapshot',headers=headers)
+        self.assertEqual(response.status,409)

@@ -249,24 +249,66 @@ shortcuts.
 
 ## Video
 
-**Exact screen.** The bench reads the project's screen window through the
-UART memory endpoint without involving or pausing the CPU.
+**Exact screen.** `tools/bench/decoders.py` decodes the configured project
+`screen` format in `cfg/bench.json`. `video.py` uses #614's shared
+`loader.session(board)` context, never a second UART owner. It reads only
+live-readable windows, in aligned chunks no larger than 1024 bytes (and the
+endpoint maximum), without hold/release. The loader checks identity and owns
+transport poisoning/closure. Decoder support does not imply endpoint adoption.
 
-- A decoder for the project's screen format turns each read into an RGB
-  canvas frame, sent over the tab's WebSocket.
-- The rate is whatever the link allows, and the measured rate is displayed.
-  About 3 fps for n2d is accepted.
+- Formats: Hack LSB-first monochrome; Mario four LSB-first two-bit shades per
+  byte; Doom byte indices plus the scanned RGB444 palette; Linux byte-per-cell
+  text plus its downloaded 8x16 font and enable/IRGB controls. Format geometry
+  and windows are validated before acquisition. Unsupported pairs stay disabled.
+- These are live memory samples, not an atomic video-frame snapshot: a running
+  design can change banks, palette, text or font during acquisition. No CPU hold
+  is introduced to conceal tearing. Measured acquisition fps starts at zero
+  until two samples exist; about 3 fps for n2d is accepted.
+- One worker per board serves all subscribers. No frame queues accumulate;
+  each socket has a one-second send bound, and a slow transport is disconnected.
+  Last unsubscribe/disconnect cancels readback, draining outstanding synchronous
+  UART I/O before returning the shared session. The boards remain independent.
 
-**Webcam.** The DE2-115 tab streams the registered camera (the `DV20 USB`
-webcam) as MJPEG at no more than 640x480 and 15 fps.
+The authenticated board WebSocket `/ws/boards/{board}` accepts:
 
-- The device is opened only while at least one viewer watches, and is
-  released within 2 s of the last viewer leaving.
-- While the bench holds the camera, still frames for the
-  [board-webcam skill](../../../.agents/skills/board-webcam/SKILL.md) come
-  from the bench's snapshot endpoint instead of the device.
-- Camera frames are visual evidence of the monitor. They are not the exact
-  screen.
+| Request | Effect |
+| --- | --- |
+| `{"type":"screen-subscribe","enabled":true}` | Subscribe to text/metadata; send a current-generation cached sample if available, then live samples. `false` unsubscribes. |
+| `{"type":"screen-refresh"}` | One acquisition; read-only, no confirmation. Existing `refresh` probes presence only. |
+| Either request with `"frames":true` | GUI opts into RGB pixels; the TUI omits this flag. |
+
+Text events are `{type:"screen",kind:"text",columns,rows,lines:[strings],fps}`;
+pixel events are `{type:"screen",kind:"pixel",width,height,fps}`. Text contains
+printable ASCII or spaces, with fixed rows/columns. For GUI requests, either
+adds `frame:{width,height,encoding:"rgb24-base64",data}`. The canvas uses
+RGB24 data, including actual font pixels; the TUI shows characters or pixel
+fps and its GUI link, never images or webcam.
+
+`{type:"screen-invalidated",reason}` clears display/cache; reasons are
+`reprogram` (also project/image change), `detach`, `endpoint`, or `load`.
+The loader awaits invalidation before reprogramming/loading. Generation checks
+reject old in-flight reads. Subscriptions survive load/reprogram; detach cancels
+them, so clients resubscribe on attach and socket reconnect. No cached screen
+is replayed across invalidation. Callbacks never acquire or await the UART.
+Errors are `{type:"error",action:"screen",category,error}`, with `unavailable`,
+`busy`, or `read-failed`; they never disable keyboard mode. Failed endpoint
+commands are not retried; only a new session transition permits acquisition.
+
+**Webcam.** `camera.py` opens only the registered DE2-115 by-id device after
+checking its sysfs name is `DV20 USB` and index is zero. There is no room-camera
+fallback. `GET /api/boards/{board}/camera/stream` is authenticated MJPEG,
+640x480 at at most 15 fps. One reader serves all viewers through single-frame
+replacement queues; frames over 1 MiB or capture silence over two seconds fail.
+Last viewer departure, detach, error and cancellation close and reap the owned
+capture process; last-viewer release is within two seconds. Other holders are
+refused, never stopped. Presence excludes only the live owned capture PID.
+
+The daemon and [board-webcam](../../../.agents/skills/board-webcam/SKILL.md)
+share a nonblocking per-user/device advisory lock, held through process reap.
+While streaming, `GET /api/boards/de2-115/camera/snapshot` returns the latest JPEG
+through the same authenticated API/local socket. Without an active frame it
+returns HTTP 409; it never opens a second capture. Camera evidence is distinct
+from exact memory readback. Physical acceptance remains firstmate-scheduled.
 
 ## Synthesis
 

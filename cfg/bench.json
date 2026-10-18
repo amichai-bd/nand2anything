@@ -15,7 +15,7 @@
     }
   },
   "projects": {
-    "n2t": {"name": "nand2tetris", "boards": {
+    "n2t": {"name": "nand2tetris", "screen": {"format": "mono-lsb", "width": 512, "height": 256}, "boards": {
       "de2-115": {"adopted": false, "synthesis": {
         "quartus_lock": "flow",
         "argv": ["src/nand2tetris/tools/n2t_quartus.py", "build", "-o", "workdir/bench-build"],
@@ -23,21 +23,21 @@
         "checks": [
           {"file": "workdir/bench-build/src/nand2tetris/fpga/compile.json", "key": "timing_met", "equals": true},
           {"file": "workdir/bench-build/src/nand2tetris/fpga/compile.json", "key": "family_override_applied", "equals": true}]}}}},
-    "n2m": {"name": "nand2mario", "boards": {
+    "n2m": {"name": "nand2mario", "screen": {"format": "shade2-lsb", "width": 160, "height": 144}, "boards": {
       "de2-115": {"adopted": false, "synthesis": {
         "argv": ["src/nand2mario/tools/n2m_quartus.py", "--board", "de2_115"],
         "sof": "workdir/quartus/n2m_de2_115/output_files/n2m_de2_115.sof"}},
       "de10-lite": {"adopted": false, "synthesis": {
         "argv": ["src/nand2mario/tools/n2m_quartus.py", "--board", "de10_lite"],
         "sof": "workdir/quartus/n2m_de10_lite/output_files/n2m_de10_lite.sof"}}}},
-    "n2d": {"name": "nand2doom", "boards": {
+    "n2d": {"name": "nand2doom", "screen": {"format": "indexed-rgb444", "width": 320, "height": 200, "windows": {"pixels": {"address": 268566528, "length": 64000}, "palette": {"address": 268632064, "length": 1024}}}, "boards": {
       "de2-115": {"adopted": false, "synthesis": {
         "argv": ["src/nand2doom/tools/quartus.py", "--board", "de2_115"],
         "sof": "workdir/quartus/n2d_de2_115/output_files/n2d_de2_115.sof"}},
       "de10-lite": {"adopted": false, "synthesis": {
         "argv": ["src/nand2doom/tools/quartus.py", "--board", "de10_lite"],
         "sof": "workdir/quartus/n2d_de10_lite/output_files/n2d_de10_lite.sof"}}}},
-    "n2l": {"name": "nand2linux", "boards": {"de2-115": {"adopted": false}}}
+    "n2l": {"name": "nand2linux", "screen": {"format": "text8x16", "width": 640, "height": 480, "windows": {"characters": {"address": 805310464, "length": 2400}, "font": {"address": 805314560, "length": 4096}, "control": {"address": 805306368, "length": 8}}}, "boards": {"de2-115": {"adopted": false}}}
   },
   "synthesis_gate": {
     "mem_available_gib": 2,

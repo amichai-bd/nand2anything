@@ -44,6 +44,13 @@ action still require the authorization and checks in
 - **Bound every capture and release the camera.** Run each capture under
   `timeout`. Afterwards, confirm no process still holds the device. If a capture
   you started is still running, stop that process (your own PID only).
+- **Bench streaming.** The helper and bench share the per-device advisory lock.
+  While bench owns the camera, retrieve its current frame with the owner-only
+  local socket: `curl --unix-socket ~/.config/nand2anything/bench/bench.sock
+  http://localhost/api/boards/de2-115/camera/snapshot --fail --output
+  workdir/board-webcam/bench.jpg`. Create the output directory first. HTTP 409
+  means no active frame; do not bypass ownership. Inspect and hash the returned
+  JPEG as below. This does not start a stream or open the device.
 - **Never take the camera from someone else.** If another process holds the
   device before you capture, report the PID and stop. Do not kill it, because
   it may be another crewmate's capture or the owner's viewer.

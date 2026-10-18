@@ -34,6 +34,8 @@ from auth import CLOSE_SESSION_ENDED, Confirmations, RateLimiter, Session, Sessi
 from ownership import Ownership, Refused
 from presence import Presence
 from synthesis import Queue, SynthesisError
+from video import Video
+from camera import Camera
 
 STATIC = Path(__file__).resolve().parent / 'static'
 COOKIE = '__Host-bench'
@@ -91,6 +93,8 @@ class Bench:
         self.physical = {'attach': lambda board_id, _data: self.ownership.subject(board_id),
                          'synthesize': self.synthesis_subject}
         self.handlers = {}
+        self.video = Video(self)
+        self.camera = Camera(self)
         self._verify = asyncio.Semaphore(1)   # one scrypt at a time bounds memory and guessing rate
         self._refresh = asyncio.Lock()
         self.allowed_origins = frozenset(registry.allowed_origins())
@@ -415,9 +419,45 @@ async def board_socket(request):
             else:
                 await bench.send(ws, dict(type='error', error='unknown message type'))
     finally:
+        await bench.video.disconnect(board_id, ws)
         bench.sockets[board_id].pop(ws, None)
         session.sockets.discard(ws)
     return ws
+
+
+async def camera_stream(request):
+    bench = request.app[BENCH]
+    board_id = bench.board_id(request)
+    try:
+        queue = await bench.camera.join(board_id)
+    except (Refused, ValueError, OSError, RuntimeError) as exc:
+        return _error(409, str(exc))
+    response = web.StreamResponse(headers={'Content-Type': 'multipart/x-mixed-replace; boundary=bench-frame'})
+    try:
+        # Fail before HTTP headers when acquisition itself failed.
+        frame = await asyncio.wait_for(queue.get(), 3)
+        if isinstance(frame, Exception):
+            return _error(409, str(frame))
+        await response.prepare(request)
+        while not bench.ended(request[SESSION]):
+            if isinstance(frame, Exception):
+                break
+            packet = (b'--bench-frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' +
+                      str(len(frame)).encode() + b'\r\n\r\n' + frame + b'\r\n')
+            await asyncio.wait_for(response.write(packet), 1)
+            frame = await asyncio.wait_for(queue.get(), 3)
+    except (ConnectionError, RuntimeError, TimeoutError):
+        pass
+    finally:
+        await bench.camera.leave(queue)
+    return response
+
+
+async def camera_snapshot(request):
+    bench = request.app[BENCH]
+    if bench.board_id(request) != 'de2-115' or bench.camera.latest is None:
+        return _error(409, 'no active board camera frame; start the camera stream first')
+    return web.Response(body=bench.camera.latest, content_type='image/jpeg')
 
 
 def make_app(bench, local=False):
@@ -439,6 +479,8 @@ def make_app(bench, local=False):
         web.post('/api/synthesis/{job}/cancel', synthesis_cancel),
         web.get('/api/synthesis/{job}/log', synthesis_log),
         web.get('/ws/boards/{board}', board_socket),
+        web.get('/api/boards/{board}/camera/stream', camera_stream),
+        web.get('/api/boards/{board}/camera/snapshot', camera_snapshot),
         web.static('/static', STATIC, follow_symlinks=False),
     ])
     return app
@@ -489,6 +531,8 @@ async def serve(bench, ssl_context, socket_path):
             task.cancel()
         # The worker's cancellation stops its running job's tagged processes before the daemon exits.
         await asyncio.gather(*tasks, return_exceptions=True)
+        await bench.video.close()
+        await bench.camera.close()
         for board_id in list(bench.ownership.attached):
             await bench.ownership.detach(board_id)
         await lan.cleanup()

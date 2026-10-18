@@ -115,7 +115,13 @@ def load_committed(path=CFG):
     if not isinstance(projects, dict):
         raise RegistryError('projects: object required')
     for pid, entry in projects.items():
-        _keys(entry, ('name', 'boards'), where=f'project {pid}')
+        _keys(entry, ('name', 'boards'), ('screen',), where=f'project {pid}')
+        if 'screen' in entry:
+            from decoders import validate
+            try:
+                validate(entry['screen'])
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise RegistryError(f'project {pid}: {exc}') from exc
         if not PROJECT_ID.fullmatch(pid) or not isinstance(entry['boards'], dict) or not entry['boards']:
             raise RegistryError(f'project {pid}: invalid id or empty boards')
         for bid, pair in entry['boards'].items():

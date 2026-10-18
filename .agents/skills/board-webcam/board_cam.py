@@ -22,6 +22,7 @@ than one camera matches, 4 device busy before capture.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import os
 import shutil
@@ -133,6 +134,24 @@ def is_jpeg(path: Path) -> bool:
 
 
 def capture(device: str, out: Path, warmup: int, frames: int, size: str, timeout: float,
+            run=subprocess.run, proc: Path = DEFAULT_PROC) -> list[Path]:
+    """Share the bench's per-device lock; fake runners never access real devices."""
+    if run is not subprocess.run:
+        return _capture_locked(device, out, warmup, frames, size, timeout, run, proc)
+    number = os.stat(device).st_rdev
+    path = f'/tmp/n2a-board-camera-{os.getuid()}-{number}.lock'
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise CameraError('board camera owned by bench or another capture; use bench snapshot', EXIT_BUSY) from exc
+        return _capture_locked(device, out, warmup, frames, size, timeout, run, proc)
+    finally:
+        os.close(fd)
+
+
+def _capture_locked(device: str, out: Path, warmup: int, frames: int, size: str, timeout: float,
             run=subprocess.run, proc: Path = DEFAULT_PROC) -> list[Path]:
     """Capture into a fresh staging directory and publish only complete new frames.
 
