@@ -195,11 +195,9 @@ preserve original evidence without impersonating queue builds.
 
 ## UART memory endpoint
 
-The common block [`n2a_uart_mem`](../../src/common/uart_mem/HAS.md) owns
-its framing, integrity check, arbitration and UART sharing. Each project's
-board top instantiates it as a bus master on the project's bus. The host
-side is [`tools/bench/uart_mem.py`](../../../tools/bench/uart_mem.py). The
-block offers these commands:
+[`n2a_uart_mem`](../../src/common/uart_mem/HAS.md) owns the board-side
+framing, integrity and arbitration; [`uart_mem.py`](../../../tools/bench/uart_mem.py)
+owns the host protocol.
 
 | Command | Effect |
 | --- | --- |
