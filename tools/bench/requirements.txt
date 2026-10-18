@@ -1,1 +1,3 @@
 aiohttp==3.14.5
+# bin/bench tui: the Textual release the dashboard and n2l console pin
+-r ../dashboard/requirements.txt

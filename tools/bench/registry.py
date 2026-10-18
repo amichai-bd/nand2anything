@@ -139,7 +139,7 @@ def check_private(path, kind):
     info = os.lstat(path)
     if stat.S_ISLNK(info.st_mode):
         raise RegistryError(f'{path}: symlinks are not allowed')
-    if kind == 'dir' and not stat.S_ISDIR(info.st_mode) or kind == 'file' and not stat.S_ISREG(info.st_mode):
+    if not {'dir': stat.S_ISDIR, 'file': stat.S_ISREG, 'socket': stat.S_ISSOCK}[kind](info.st_mode):
         raise RegistryError(f'{path}: {kind} required')
     if info.st_uid != os.getuid():
         raise RegistryError(f'{path}: must be owned by this user')

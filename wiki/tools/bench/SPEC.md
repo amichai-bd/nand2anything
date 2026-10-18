@@ -105,12 +105,32 @@ device, and an action taken in one view shows in the other.
 | Webcam | yes | no |
 | Synthesis queue and logs | yes | yes |
 
-The TUI is a Textual app.
+The TUI is a Textual app (`tools/bench/tui.py`, Textual pinned by the
+dashboard's requirements, which `tools/bench/requirements.txt` includes).
 
 - On the host it connects through a local socket that only the owner's user
-  can open.
-- From another machine it connects over HTTPS with the same login as the
+  can open. Before connecting it refuses a socket or directory that is a
+  symlink, not the user's, or open to group or others.
+- From another machine, `bin/bench tui --url https://host:port` connects
+  over HTTPS with the same login as the GUI. It trusts `--cafile`, or the
+  local `cert.pem` when present, and keeps the session cookie only in
+  memory. When the session ends, the TUI exits and asks for a new login.
+- Like the GUI, it opens one WebSocket per board tab and takes physical
+  actions with the same two-step confirmation, showing the daemon's exact
+  subject text.
+- Keyboard mode is a per-tab toggle. While it is on, every key goes to the
+  board and F12 leaves. Each terminal key becomes its US-layout
+  `KeyboardEvent.code` chord, sent as `{type: "key", code, down}` messages:
+  every make in order, then every break in reverse. A daemon error turns
+  keyboard mode off.
+- The screen panel draws the daemon's `screen` messages. A text screen
+  (`{type: "screen", kind: "text", columns, rows, lines, fps}`) shows
+  exactly `columns` x `rows` characters, with every control character
+  replaced by a space. A pixel screen (`kind: "pixel"`, with `width`,
+  `height` and `fps`) shows its size and measured rate and points to the
   GUI.
+- The catalog and synthesis-queue panes say they are not served until the
+  daemon provides them.
 
 Held-key games need the GUI, because only browser key-up events give true
 held keys.
@@ -119,8 +139,8 @@ held keys.
 
 `bin/bench` starts `tools/bench/`, a Python asyncio daemon on aiohttp 3.14
 or later (pinned in `tools/bench/requirements.txt`). An older or missing
-aiohttp re-executes once in `workdir/bench/venv`, else exits naming the
-fix. It serves the plain HTML/JS GUI with one WebSocket per tab, and the TUI
+aiohttp, or for `tui` a missing Textual, re-executes once in
+`workdir/bench/venv`, else exits naming the fix. It serves the plain HTML/JS GUI with one WebSocket per tab, and the TUI
 through the same API. There is no build step.
 
 | Command | Effect |
@@ -129,6 +149,7 @@ through the same API. There is no build step.
 | `bin/bench --set-password` | Store a new scrypt password hash. |
 | `bin/bench --make-cert` | Create a self-signed P-256 certificate for the bind address and configured origins. |
 | `bin/bench --status` | Print one read-only presence probe as JSON, and exit. |
+| `bin/bench tui [--url URL] [--cafile PEM]` | Open the [TUI](#views) of a running daemon. |
 
 `--config-dir` (or `N2A_BENCH_CONFIG`) selects the local directory.
 
