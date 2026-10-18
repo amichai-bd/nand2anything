@@ -417,7 +417,7 @@
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_pkg.sv",
-    "sha256": "1bdf234cb3b206c290c7b0b597cba74143a333e8a2d052a42bdb1f940bf5b0b7"
+    "sha256": "805b44a414bac2c238e7429372c5b510c87ed402673a5043ad48114f47575125"
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_pmon_platform_events.sv",
@@ -687,7 +687,7 @@
    }
   ]
  },
- "inventory_sha256": "a1e2b31eab6dfa787c768157e2e1756bb0ad53e2da05ad835f3a8869597e58f9",
+ "inventory_sha256": "ee0d54ebecc5b34b2a44698675a4def199764d423b430e9b65d225c8796f87d4",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -4096,8 +4096,8 @@
      "orig_name": "n2a_uart_mem",
      "source": "src/common/rtl/n2a_uart_mem.sv",
      "specialization": "pi2",
-     "tldr": "Common UART memory endpoint (wiki/src/common/uart_mem/HAS.md). A byte-stream router between the common UART PHYs and the project's own UART traffic. At a project frame boundary (down_idle_i) a request SOF is claimed; the endpoint then owns the link until its response has left, a…",
-     "tldr_source": "source-header"
+     "tldr": "Common UART memory endpoint: byte-stream router between the common PHYs and project UART traffic, with CRC-protected hold, release, entry, held write and read, and paced live read commands over the n2d window map.",
+     "tldr_source": "curated"
     },
     "n2a_uart_rx__C19": {
      "category": "common",
@@ -4484,7 +4484,7 @@
      "loc": 105,
      "name": "n2a_uart_mem_pkg",
      "source": "src/common/rtl/n2a_uart_mem_pkg.sv",
-     "tldr": "Common UART memory endpoint package: wire constants, pure CRC helpers and the endpoint's state record (wiki/src/common/uart_mem/HAS.md). No state, no timing."
+     "tldr": "Common UART memory endpoint package: wire constants, CRC-8/CRC-32 steps and the endpoint state record."
     },
     {
      "category": "product",
@@ -4515,9 +4515,9 @@
     },
     {
      "category": "product",
-     "end_line": 250,
+     "end_line": 254,
      "line": 4,
-     "loc": 247,
+     "loc": 251,
      "name": "n2d_pkg",
      "source": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "tldr": "nand2doom project package: debug-interface port-group structs, host debug protocol constants and pure combinational helpers shared by the UART debug engine, bulk framing and the platform; no state, no timing."
@@ -4577,10 +4577,10 @@
      "sha256": "6fe2b5dea259ae173fb3be641bd044b63f415cfe7d6e7bb2d6600d938c5cb635"
     },
     {
-     "lines": 250,
+     "lines": 254,
      "path": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "role": "design",
-     "sha256": "1bdf234cb3b206c290c7b0b597cba74143a333e8a2d052a42bdb1f940bf5b0b7"
+     "sha256": "805b44a414bac2c238e7429372c5b510c87ed402673a5043ad48114f47575125"
     },
     {
      "lines": 239,
@@ -4815,9 +4815,7 @@
     "instances": 82,
     "max_depth": 4,
     "modules": 49,
-    "modules_without_curated_summary": [
-     "n2a_uart_mem"
-    ],
+    "modules_without_curated_summary": [],
     "packages": 7,
     "unreached_modules": 13
    },
@@ -8390,8 +8388,8 @@
      "orig_name": "n2a_uart_mem",
      "source": "src/common/rtl/n2a_uart_mem.sv",
      "specialization": "pi2",
-     "tldr": "Common UART memory endpoint (wiki/src/common/uart_mem/HAS.md). A byte-stream router between the common UART PHYs and the project's own UART traffic. At a project frame boundary (down_idle_i) a request SOF is claimed; the endpoint then owns the link until its response has left, a…",
-     "tldr_source": "source-header"
+     "tldr": "Common UART memory endpoint: byte-stream router between the common PHYs and project UART traffic, with CRC-protected hold, release, entry, held write and read, and paced live read commands over the n2d window map.",
+     "tldr_source": "curated"
     },
     "n2a_uart_rx__C19": {
      "category": "common",
@@ -8778,7 +8776,7 @@
      "loc": 105,
      "name": "n2a_uart_mem_pkg",
      "source": "src/common/rtl/n2a_uart_mem_pkg.sv",
-     "tldr": "Common UART memory endpoint package: wire constants, pure CRC helpers and the endpoint's state record (wiki/src/common/uart_mem/HAS.md). No state, no timing."
+     "tldr": "Common UART memory endpoint package: wire constants, CRC-8/CRC-32 steps and the endpoint state record."
     },
     {
      "category": "product",
@@ -8809,9 +8807,9 @@
     },
     {
      "category": "product",
-     "end_line": 250,
+     "end_line": 254,
      "line": 4,
-     "loc": 247,
+     "loc": 251,
      "name": "n2d_pkg",
      "source": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "tldr": "nand2doom project package: debug-interface port-group structs, host debug protocol constants and pure combinational helpers shared by the UART debug engine, bulk framing and the platform; no state, no timing."
@@ -8871,10 +8869,10 @@
      "sha256": "6fe2b5dea259ae173fb3be641bd044b63f415cfe7d6e7bb2d6600d938c5cb635"
     },
     {
-     "lines": 250,
+     "lines": 254,
      "path": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "role": "design",
-     "sha256": "1bdf234cb3b206c290c7b0b597cba74143a333e8a2d052a42bdb1f940bf5b0b7"
+     "sha256": "805b44a414bac2c238e7429372c5b510c87ed402673a5043ad48114f47575125"
     },
     {
      "lines": 239,
@@ -9109,9 +9107,7 @@
     "instances": 82,
     "max_depth": 4,
     "modules": 49,
-    "modules_without_curated_summary": [
-     "n2a_uart_mem"
-    ],
+    "modules_without_curated_summary": [],
     "packages": 7,
     "unreached_modules": 13
    },
@@ -13375,8 +13371,8 @@
      "orig_name": "n2a_uart_mem",
      "source": "src/common/rtl/n2a_uart_mem.sv",
      "specialization": "pi2",
-     "tldr": "Common UART memory endpoint (wiki/src/common/uart_mem/HAS.md). A byte-stream router between the common UART PHYs and the project's own UART traffic. At a project frame boundary (down_idle_i) a request SOF is claimed; the endpoint then owns the link until its response has left, a…",
-     "tldr_source": "source-header"
+     "tldr": "Common UART memory endpoint: byte-stream router between the common PHYs and project UART traffic, with CRC-protected hold, release, entry, held write and read, and paced live read commands over the n2d window map.",
+     "tldr_source": "curated"
     },
     "n2a_uart_rx__C19": {
      "category": "common",
@@ -13849,7 +13845,7 @@
      "loc": 105,
      "name": "n2a_uart_mem_pkg",
      "source": "src/common/rtl/n2a_uart_mem_pkg.sv",
-     "tldr": "Common UART memory endpoint package: wire constants, pure CRC helpers and the endpoint's state record (wiki/src/common/uart_mem/HAS.md). No state, no timing."
+     "tldr": "Common UART memory endpoint package: wire constants, CRC-8/CRC-32 steps and the endpoint state record."
     },
     {
      "category": "product",
@@ -13880,9 +13876,9 @@
     },
     {
      "category": "product",
-     "end_line": 250,
+     "end_line": 254,
      "line": 4,
-     "loc": 247,
+     "loc": 251,
      "name": "n2d_pkg",
      "source": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "tldr": "nand2doom project package: debug-interface port-group structs, host debug protocol constants and pure combinational helpers shared by the UART debug engine, bulk framing and the platform; no state, no timing."
@@ -13936,10 +13932,10 @@
      "sha256": "6fe2b5dea259ae173fb3be641bd044b63f415cfe7d6e7bb2d6600d938c5cb635"
     },
     {
-     "lines": 250,
+     "lines": 254,
      "path": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "role": "design",
-     "sha256": "1bdf234cb3b206c290c7b0b597cba74143a333e8a2d052a42bdb1f940bf5b0b7"
+     "sha256": "805b44a414bac2c238e7429372c5b510c87ed402673a5043ad48114f47575125"
     },
     {
      "lines": 239,
@@ -14228,9 +14224,7 @@
     "instances": 93,
     "max_depth": 6,
     "modules": 67,
-    "modules_without_curated_summary": [
-     "n2a_uart_mem"
-    ],
+    "modules_without_curated_summary": [],
     "packages": 7,
     "unreached_modules": 8
    },
@@ -18006,8 +18000,8 @@
      "orig_name": "n2a_uart_mem",
      "source": "src/common/rtl/n2a_uart_mem.sv",
      "specialization": "pi2",
-     "tldr": "Common UART memory endpoint (wiki/src/common/uart_mem/HAS.md). A byte-stream router between the common UART PHYs and the project's own UART traffic. At a project frame boundary (down_idle_i) a request SOF is claimed; the endpoint then owns the link until its response has left, a…",
-     "tldr_source": "source-header"
+     "tldr": "Common UART memory endpoint: byte-stream router between the common PHYs and project UART traffic, with CRC-protected hold, release, entry, held write and read, and paced live read commands over the n2d window map.",
+     "tldr_source": "curated"
     },
     "n2a_uart_rx__C19": {
      "category": "common",
@@ -18446,7 +18440,7 @@
      "loc": 105,
      "name": "n2a_uart_mem_pkg",
      "source": "src/common/rtl/n2a_uart_mem_pkg.sv",
-     "tldr": "Common UART memory endpoint package: wire constants, pure CRC helpers and the endpoint's state record (wiki/src/common/uart_mem/HAS.md). No state, no timing."
+     "tldr": "Common UART memory endpoint package: wire constants, CRC-8/CRC-32 steps and the endpoint state record."
     },
     {
      "category": "product",
@@ -18477,9 +18471,9 @@
     },
     {
      "category": "product",
-     "end_line": 250,
+     "end_line": 254,
      "line": 4,
-     "loc": 247,
+     "loc": 251,
      "name": "n2d_pkg",
      "source": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "tldr": "nand2doom project package: debug-interface port-group structs, host debug protocol constants and pure combinational helpers shared by the UART debug engine, bulk framing and the platform; no state, no timing."
@@ -18539,10 +18533,10 @@
      "sha256": "6fe2b5dea259ae173fb3be641bd044b63f415cfe7d6e7bb2d6600d938c5cb635"
     },
     {
-     "lines": 250,
+     "lines": 254,
      "path": "src/nand2doom/rtl/other/n2d_pkg.sv",
      "role": "design",
-     "sha256": "1bdf234cb3b206c290c7b0b597cba74143a333e8a2d052a42bdb1f940bf5b0b7"
+     "sha256": "805b44a414bac2c238e7429372c5b510c87ed402673a5043ad48114f47575125"
     },
     {
      "lines": 239,
@@ -18801,9 +18795,7 @@
     "instances": 86,
     "max_depth": 5,
     "modules": 53,
-    "modules_without_curated_summary": [
-     "n2a_uart_mem"
-    ],
+    "modules_without_curated_summary": [],
     "packages": 7,
     "unreached_modules": 12
    },
@@ -21396,7 +21388,7 @@
   "wiki_dir": "wiki/src/nand2doom/rtl-diagram"
  },
  "render_identity_sha256": "b4721a40be5f7c75d36112f9593f413f13e268ea7c7f7786ed0bcd817314ec9e",
- "repository_head": "8a0ad5ab0b021a08071e6db1a435194ec137ba06",
+ "repository_head": "ff811150493ab898be058eb48d1e5a54342d06a6",
  "rtl_roots": [
   "src/nand2doom/rtl"
  ],
@@ -21428,10 +21420,10 @@
    "sha256": "5dd01d71dd75f2383e376fa1385dd5ac7e9bce2edb3bcabf9e93e2946dcee9c1"
   },
   {
-   "lines": 45,
+   "lines": 47,
    "path": "wiki/src/nand2doom/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "11defd24bb3fe9b3905d5dd665bb1194a0be089373d7013feeda42fdeb0c8cfa"
+   "sha256": "cedbc7bfb74a24fc1611064e065bba94645744332fe8ad05575e23d51fcf727a"
   }
  ]
 }

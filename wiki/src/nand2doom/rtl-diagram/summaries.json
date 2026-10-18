@@ -41,5 +41,7 @@
   "n2d_core_types_pkg": "Type-only package of the CSR, multiply/divide, performance-monitor and step-core state records, for core blocks compiled without n2d_core_pkg.",
   "n2d_ls_types_pkg": "Type-only package of the I-cache, D-cache, SDRAM controller and debug memory adapter state records and phases. Fields sized by cache ways, prefetch slots or debug burst words stay registers in each block.",
   "n2d_types_pkg": "Type-only package of the platform, video, PS/2, PMON-event and UART debug-link state records and phases. Fields sized by timeouts, burst words or framebuffer width stay registers in each block.",
-  "n2d_uart_mem_port": "Bus adapter of the common UART memory endpoint: screen addresses become one-cycle front-framebuffer or scanned-palette reads, SDRAM words become single-word debug memory transactions."
+  "n2d_uart_mem_port": "Bus adapter of the common UART memory endpoint: screen addresses become one-cycle front-framebuffer or scanned-palette reads, SDRAM words become single-word debug memory transactions.",
+  "n2a_uart_mem": "Common UART memory endpoint: byte-stream router between the common PHYs and project UART traffic, with CRC-protected hold, release, entry, held write and read, and paced live read commands over the n2d window map.",
+  "n2a_uart_mem_pkg": "Common UART memory endpoint package: wire constants, CRC-8/CRC-32 steps and the endpoint state record."
 }

@@ -81,7 +81,10 @@ package n2d_pkg;
     // loaded and read while held; the front framebuffer view and the scanned
     // palette view are read while the CPU runs. Windows are {attributes,
     // size, base}, window 0 lowest. Attributes: 1 write, 2 held read, 4 live
-    // read (n2a_uart_mem_pkg).
+    // read (n2a_uart_mem_pkg). The bulk-router fixture elaborates this
+    // package without n2d_uart_debug, so these are exempt from the
+    // unused-parameter rule, like the engine-only constants below.
+    /* verilator lint_off UNUSEDPARAM */
     localparam logic [31:0] N2D_MEM_PROJECT_ID     = 32'h2064_326e;  // "n2d "
     localparam logic [31:0] N2D_MEM_SCREEN_BASE    = 32'h1002_0000;
     localparam logic [31:0] N2D_MEM_PALETTE_BASE   = 32'h1003_0000;
@@ -90,6 +93,7 @@ package n2d_pkg;
         32'h6, 32'h0000_fa00, N2D_MEM_SCREEN_BASE,
         32'h3, 32'h0400_0000, 32'h0000_0000};
     localparam int unsigned N2D_MEM_LIVE_GAP_CYCLES = 64;
+    /* verilator lint_on UNUSEDPARAM */
 
     // ---------------------------------------------------------------------
     // Host debug protocol constants (io/HAS.md). Compositions that elaborate
