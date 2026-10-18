@@ -98,7 +98,7 @@ class Video:
         entry = self.bench.registry.projects.get(project, {})
         pair = entry.get('boards', {}).get(board_id, {})
         format = entry.get('screen', {})
-        if not pair.get('adopted') or not format.get('windows'):
+        if not pair.get('endpoint') or not format.get('windows'):
             raise Refused('unavailable', 'screen not adopted or no admitted image programmed')
         validate(format)
         return format

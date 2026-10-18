@@ -249,66 +249,46 @@ shortcuts.
 
 ## Video
 
-**Exact screen.** `tools/bench/decoders.py` decodes the configured project
-`screen` format in `cfg/bench.json`. `video.py` uses #614's shared
-`loader.session(board)` context, never a second UART owner. It reads only
-live-readable windows, in aligned chunks no larger than 1024 bytes (and the
-endpoint maximum), without hold/release. The loader checks identity and owns
-transport poisoning/closure. Decoder support does not imply endpoint adoption.
+`decoders.py` consumes `cfg/bench.json` screen formats: Hack LSB-first 1bpp,
+Mario LSB-first 2bpp, Doom byte indices/scanned RGB444 palette, Linux byte
+cells/downloaded 8x16 font/enable/IRGB. `video.py` requires a programmed project,
+endpoint configuration and screen windows; overall keyboard adoption is separate.
+It uses the loader's shared session, identity and poison policy, reads aligned
+chunks ≤1024 bytes and endpoint maximum, and never holds the CPU. Live memory
+samples can tear; they are not atomic snapshots. Measured acquisition fps is
+zero until two samples exist; about 3 fps for n2d is accepted.
 
-- Formats: Hack LSB-first monochrome; Mario four LSB-first two-bit shades per
-  byte; Doom byte indices plus the scanned RGB444 palette; Linux byte-per-cell
-  text plus its downloaded 8x16 font and enable/IRGB controls. Format geometry
-  and windows are validated before acquisition. Unsupported pairs stay disabled.
-- These are live memory samples, not an atomic video-frame snapshot: a running
-  design can change banks, palette, text or font during acquisition. No CPU hold
-  is introduced to conceal tearing. Measured acquisition fps starts at zero
-  until two samples exist; about 3 fps for n2d is accepted.
-- One worker per board serves all subscribers. No frame queues accumulate;
-  each socket has a one-second send bound, and a slow transport is disconnected.
-  Last unsubscribe/disconnect cancels readback, draining outstanding synchronous
-  UART I/O before returning the shared session. The boards remain independent.
-
-The authenticated board WebSocket `/ws/boards/{board}` accepts:
+Authenticated `/ws/boards/{board}` requests:
 
 | Request | Effect |
 | --- | --- |
-| `{"type":"screen-subscribe","enabled":true}` | Subscribe to text/metadata; send a current-generation cached sample if available, then live samples. `false` unsubscribes. |
-| `{"type":"screen-refresh"}` | One acquisition; read-only, no confirmation. Existing `refresh` probes presence only. |
-| Either request with `"frames":true` | GUI opts into RGB pixels; the TUI omits this flag. |
+| `{type:"screen-subscribe",enabled:bool}` | Subscribe/unsubscribe; initial current-generation cache then fresh samples. |
+| `{type:"screen-refresh"}` | One read, no confirmation; existing `refresh` remains presence-only. |
+| Either with `frames:true` | GUI RGB opt-in; TUI omits. |
 
-Text events are `{type:"screen",kind:"text",columns,rows,lines:[strings],fps}`;
-pixel events are `{type:"screen",kind:"pixel",width,height,fps}`. Text contains
-printable ASCII or spaces, with fixed rows/columns. For GUI requests, either
-adds `frame:{width,height,encoding:"rgb24-base64",data}`. The canvas uses
-RGB24 data, including actual font pixels; the TUI shows characters or pixel
-fps and its GUI link, never images or webcam.
+Events: `{type:"screen",kind:"text",columns,rows,lines:[strings],fps}` or
+`{type:"screen",kind:"pixel",width,height,fps}`. Text is printable ASCII/spaces.
+GUI adds `frame:{width,height,encoding:"rgb24-base64",data}` for its canvas;
+TUI shows characters or pixel fps/GUI link only.
 
-`{type:"screen-invalidated",reason}` clears display/cache; reasons are
-`reprogram` (also project/image change), `detach`, `endpoint`, or `load`.
-The loader awaits invalidation before reprogramming/loading. Generation checks
-reject old in-flight reads. Subscriptions survive load/reprogram; detach cancels
-them, so clients resubscribe on attach and socket reconnect. No cached screen
-is replayed across invalidation. Callbacks never acquire or await the UART.
-Errors are `{type:"error",action:"screen",category,error}`, with `unavailable`,
-`busy`, or `read-failed`; they never disable keyboard mode. Failed endpoint
-commands are not retried; only a new session transition permits acquisition.
+`{type:"screen-invalidated",reason}` clears cache/display before load/reprogram;
+reasons: `reprogram` (including project change), `detach`, `endpoint`, `load`.
+Generation checks reject old reads. Subscriptions survive load/reprogram;
+reattach/reconnect resubscribes. Errors: `{type:"error",action:"screen",category,error}`,
+category `unavailable|busy|read-failed`; keyboard is unaffected. Endpoint failures
+are never retried. One worker per board, no queued frames, one-second socket
+send bound; last unsubscribe drains synchronous IO before releasing the lease.
+Invalidation callbacks never await UART.
 
-**Webcam.** `camera.py` opens only the registered DE2-115 by-id device after
-checking its sysfs name is `DV20 USB` and index is zero. There is no room-camera
-fallback. `GET /api/boards/{board}/camera/stream` is authenticated MJPEG,
-640x480 at at most 15 fps. One reader serves all viewers through single-frame
-replacement queues; frames over 1 MiB or capture silence over two seconds fail.
-Last viewer departure, detach, error and cancellation close and reap the owned
-capture process; last-viewer release is within two seconds. Other holders are
-refused, never stopped. Presence excludes only the live owned capture PID.
-
-The daemon and [board-webcam](../../../.agents/skills/board-webcam/SKILL.md)
-share a nonblocking per-user/device advisory lock, held through process reap.
-While streaming, `GET /api/boards/de2-115/camera/snapshot` returns the latest JPEG
-through the same authenticated API/local socket. Without an active frame it
-returns HTTP 409; it never opens a second capture. Camera evidence is distinct
-from exact memory readback. Physical acceptance remains firstmate-scheduled.
+**Camera:** authenticated `GET /api/boards/de2-115/camera/stream` serves MJPEG
+≤640x480/15fps from registered by-id `DV20 USB` capture node only; no fallback.
+One reader shares single-frame replacement queues. Frames >1MiB or silence >2s
+fail. Last viewer, detach/error/cancellation reap the owned process within 2s.
+Foreign holders are refused. Presence excludes the owned capture PID.
+[board-webcam](../../../.agents/skills/board-webcam/SKILL.md) shares the per-device
+advisory lock through reap. `/api/boards/de2-115/camera/snapshot` returns the
+active JPEG, or HTTP409; it never opens another capture. Camera observations
+and exact readback are distinct physical evidence, scheduled by the firstmate.
 
 ## Synthesis
 

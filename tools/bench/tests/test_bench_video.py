@@ -91,7 +91,7 @@ def bench():
     async def ready(_): pass
     async def send(ws, msg): messages.setdefault(ws,[]).append(msg)
     b = SimpleNamespace(registry=SimpleNamespace(boards={'b':object()},projects={
-        'n2d':dict(screen=FORMATS['n2d'],boards={'b':dict(adopted=True)})}),
+        'n2d':dict(screen=FORMATS['n2d'],boards={'b':dict(adopted=False,endpoint={'present':True})})}),
         loader=Loader(),handlers={},sockets={'b':sessions},ended=lambda s:False,send=send,
         ownership=SimpleNamespace(add_session=register,_ready=ready))
     b.messages=messages; b.callbacks=callbacks
@@ -137,6 +137,14 @@ class Streams(unittest.IsolatedAsyncioTestCase):
         await self.v.refresh(self.b,'b','a',{})
         self.assertEqual(self.b.loader.calls,0)
         self.assertEqual(self.b.messages['a'][-1]['action'],'screen')
+
+    async def test_missing_endpoint_refused_even_with_overall_adopted_flag(self):
+        pair = self.b.registry.projects['n2d']['boards']['b']
+        pair.update(adopted=True)
+        pair.pop('endpoint')
+        await self.v.refresh(self.b,'b','a',{})
+        self.assertEqual(self.b.loader.calls,0)
+        self.assertEqual(self.b.messages['a'][-1]['category'],'unavailable')
 
     async def test_detach_clears_subscribers_and_cache(self):
         await self.v.subscribe(self.b,'b','a',dict(enabled=True))
