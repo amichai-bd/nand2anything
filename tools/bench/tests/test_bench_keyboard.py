@@ -1,14 +1,18 @@
 """Fake-only keyboard lifetime and cable arbitration tests; never opens hardware."""
 import asyncio
+import io
+import os
+import subprocess
 from pathlib import Path
 import sys
 import threading
 import time
 from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from keyboard import Keyboard, jtag
+from keyboard import Keyboard, Worker, jtag
 from ownership import Ownership, Refused
 
 
@@ -235,6 +239,77 @@ class KeyboardTests(unittest.IsolatedAsyncioTestCase):
         worker.close = lambda: None
         await asyncio.wait_for(self.bench.ownership.detach('a'), 1)
         self.assertNotIn('a', self.bench.ownership.attached)
+
+    async def test_real_worker_startup_abort_retains_process_and_cable(self):
+        self.keyboard.factory = Worker
+        self.boards['a'].jtag_device = 'fake exact device'
+        self.boards['a'].cable = 'fake cable'
+        process = Mock(pid=424242, stdin=io.StringIO(), stdout=io.StringIO('N2A ERROR handshake\n'))
+        process.wait.side_effect = subprocess.TimeoutExpired('fake', 1)
+        with patch.object(jtag.subprocess, 'Popen', return_value=process) as spawn, \
+             patch.object(jtag.os, 'killpg') as kill:
+            with self.assertRaisesRegex(Refused, 'cleanup'):
+                await self.mode('start')
+            state = self.keyboard.states['a']
+            self.assertIs(state['worker'].transport.process, process)
+            self.assertIn(process.pid, self.bench.presence.own_pids)
+            self.assertTrue(self.bench.ownership._cable['a'].locked())
+            self.assertEqual(len(self.bench.ownership._sessions['a']), 1)
+            self.assertFalse(any(m['active'] for _, m in self.messages))
+            for operation in (self.mode('start'), self.keyboard.invalidate('a', 'reprogram'),
+                              self.bench.ownership.detach('a')):
+                with self.assertRaisesRegex(Refused, 'cleanup'):
+                    await operation
+            with self.assertRaises(asyncio.TimeoutError):
+                async with asyncio.timeout(.02):
+                    async with self.bench.ownership.cable('a'):
+                        self.fail('programmer bypassed retained cable')
+            self.assertEqual(spawn.call_count, 1)
+            kill.assert_called_once()
+            self.assertIn('a', self.bench.ownership.attached)
+            # Dispose only fake fixture resources; no successful cleanup is asserted.
+            self.keyboard.states.pop('a')
+            state['unregister']()
+            await state['cable'].__aexit__(None, None, None)
+
+    async def test_real_worker_prespawn_failure_releases_cable(self):
+        self.keyboard.factory = Worker
+        self.boards['a'].jtag_device = 'fake exact device'
+        self.boards['a'].cable = 'fake cable'
+        with patch.object(jtag.subprocess, 'Popen', side_effect=FileNotFoundError('fake executable')):
+            await self.mode('start')
+        self.assertFalse(self.keyboard.states)
+        self.assertFalse(self.bench.presence.own_pids)
+        self.assertFalse(self.bench.ownership._sessions['a'])
+        self.assertFalse(self.bench.ownership._cable['a'].locked())
+        self.assertFalse(any(m['active'] for _, m in self.messages))
+
+    async def test_session_tokens_isolate_stale_keys_stops_and_errors(self):
+        async def send(session, **data):
+            await self.keyboard.handle(self.bench, 'a', self.ws, dict(session=session, **data))
+        await send('old', type='keyboard', action='start')
+        await send('old', type='keyboard', action='stop')
+        await send('new', type='keyboard', action='start')
+        for data in (dict(type='key', code='KeyA', down=True),
+                     dict(type='keyboard', action='stop'), dict(type='keyboard', action='start')):
+            await send('old', **data)
+            self.assertEqual(self.messages[-1][1]['session'], 'old')
+            self.assertFalse(self.messages[-1][1]['active'])
+            self.assertIn('a', self.keyboard.states)
+            self.assertFalse(self.workers[-1].closed)
+        await send('new', type='key', code='KeyA', down=True)
+        self.assertEqual(self.workers[-1].transport.codes, b'\x1c')
+        await self.keyboard.invalidate('a', 'reprogram')
+        self.assertEqual(self.messages[-1][1]['session'], 'new')
+        self.assertFalse(self.messages[-1][1]['active'])
+
+    def test_browser_lifecycle(self):
+        root = Path(__file__).resolve().parents[3]
+        result = subprocess.run([os.environ.get('BENCH_NODE', 'node'),
+                                 'tools/bench/tests/fixtures/keyboard_gui.cjs'], cwd=root,
+                                text=True, capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('keyboard lifecycle: 8 scenarios PASS', result.stdout)
 
 
 

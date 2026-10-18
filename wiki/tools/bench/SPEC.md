@@ -338,7 +338,9 @@ Hardware-free tests cover:
 - both views against fake state, TUI text rendering and pixel fallback;
 - receipt admission; `test_bench_keyboard.py` covers persistent Set-2
   down/up/repeat, reverse release, no replay, exclusive sockets, programming
-  and detach races, cancellation/join, and unconfirmed cleanup;
+  and detach races, cancellation/join, real-worker startup-abort ownership,
+  stale-session isolation and browser delayed/duplicate/error ACK ordering
+  (actual `keyboard.js` with fake DOM/WebSocket via Node);
   `test_bench_server.py` covers real WebSocket cleanup against a fake adapter;
 - fake-endpoint loading/readback: one hold/release transaction, verification
   of every segment, and CPU held after failure;

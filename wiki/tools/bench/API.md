@@ -30,6 +30,19 @@ shortcuts.
   go only to the initiating socket, with boolean `active` and optional plain
   string `error`. Only one socket controls a board. The TUI sends modifier
   makes, key make, then reverse breaks through the same API.
+- **Correlation.** Upgraded browser/TUI clients add `session` to every
+  `keyboard` and `key` message: a fresh 1–64 character printable ASCII string
+  for each explicit start. Replies echo the request token; asynchronous
+  closure echoes the owned session. Clients ignore mismatched or missing
+  tokens. Stale keys/stops/starts are refused without closing the current
+  session. Legacy tokenless clients retain the original API, but must not mix
+  tokenless messages into a correlated session. Clients ignore restart
+  attempts until matching stop completion; no restart is queued. Late active
+  ACKs cannot undo a requested stop. Matching inactive or error replies clear
+  input intent, including errors accompanied by `active:true`; only a new
+  explicit start can enable input. Duplicate inactive/error replies from an
+  old session cannot cancel that new intent. Pending-start focus loss sends
+  stop; active TUI focus loss may release without ending the session.
 - **Lifetime.** A session holds the board's cable until its worker is joined.
   Programming invalidation closes it before taking the cable; starts are
   refused while programming. Detach closes registered keyboard sessions
@@ -37,7 +50,9 @@ shortcuts.
   No automatic restart occurs after reconnect or failure. An uncertain
   delivery cannot guarantee target release: no further codes are sent, the
   error is shown, and explicit recovery is required. Unconfirmed process
-  cleanup keeps the cable unavailable.
+  cleanup keeps the cable unavailable, including failure after spawning but
+  before the startup handshake returns. The cleanup handle and detach closer
+  remain owned; another start, programming or detach cannot bypass them.
 - **RTL convergence.** Every project board top binds the common
   `n2a_jtag_virtual` to the common endpoint and keeps no private JTAG
   keyboard tap ([consumers](../../src/common/jtag/HAS.md)).
