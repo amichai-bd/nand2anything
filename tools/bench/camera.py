@@ -12,6 +12,68 @@ from presence import ProcScan
 
 MAX_JPEG = 1024 * 1024
 STDERR_LIMIT = 4096
+STARTUP_LIMIT = 64 * 1024
+
+
+def jpeg_end(data):
+    """Locate a structurally complete JPEG, skipping length-delimited metadata.
+
+    Validate markers and geometry; entropy decoding belongs to the image viewer.
+    None means more bytes are needed, not permission to discard a broken frame.
+    """
+    if len(data) < 2:
+        return None
+    if data[:2] != b'\xff\xd8':
+        raise ValueError('camera returned malformed JPEG start')
+    pos, scan, frame, scanned = 2, False, False, False
+    while True:
+        if scan:
+            pos = data.find(b'\xff', pos)
+            if pos < 0:
+                return None
+        if pos >= len(data):
+            return None
+        if data[pos] != 255:
+            raise ValueError('camera returned malformed JPEG marker')
+        while pos < len(data) and data[pos] == 255:
+            pos += 1
+        if pos == len(data):
+            return None
+        marker = data[pos]
+        pos += 1
+        if scan and (marker == 0 or 0xd0 <= marker <= 0xd7):
+            continue  # entropy byte stuffing or restart marker
+        scan = False
+        if marker == 0xd9:
+            if not frame or not scanned:
+                raise ValueError('camera returned JPEG without frame/scan')
+            return pos
+        if marker in (0, 0xd8) or 0xd0 <= marker <= 0xd7:
+            raise ValueError('camera returned unexpected JPEG marker')
+        if marker == 1:
+            continue  # standalone TEM marker
+        if pos + 2 > len(data):
+            return None
+        length = int.from_bytes(data[pos:pos + 2], 'big')
+        if length < 2:
+            raise ValueError('camera returned invalid JPEG segment length')
+        if pos + length > len(data):
+            return None
+        if marker in (0xc0, 0xc1, 0xc2):
+            if frame or length < 8:
+                raise ValueError('camera returned invalid JPEG frame header')
+            height = int.from_bytes(data[pos + 3:pos + 5], 'big')
+            width = int.from_bytes(data[pos + 5:pos + 7], 'big')
+            components = data[pos + 7]
+            if (data[pos + 2] != 8 or not 1 <= width <= 640 or not 1 <= height <= 480
+                    or not 1 <= components <= 4 or length != 8 + 3 * components):
+                raise ValueError('camera returned invalid JPEG geometry')
+            frame = True
+        if marker == 0xda:
+            if not frame or length < 6 or not 1 <= data[pos + 2] <= 4 or length != 6 + 2 * data[pos + 2]:
+                raise ValueError('camera returned invalid JPEG scan header')
+            scan = scanned = True
+        pos += length
 
 
 async def joined(task):
@@ -60,6 +122,8 @@ class Capture:
         self.stderr_tail = bytearray()
         self._stderr_task = None
         self._closing = None
+        self.started = False
+        self.startup_discarded = 0
 
     async def open(self, board):
         device = registered_camera(board)
@@ -84,17 +148,32 @@ class Capture:
     async def read(self):
         async with asyncio.timeout(2):
             while True:
-                end = self.buffer.find(b'\xff\xd9')
-                if end >= 0:
-                    frame = bytes(self.buffer[:end + 2])
-                    del self.buffer[:end + 2]
-                    if not frame.startswith(b'\xff\xd8'):
-                        raise ValueError('camera returned malformed JPEG')
-                    return frame
+                if not self.started:
+                    start = self.buffer.find(b'\xff\xd8')
+                    # Retain a final FF so SOI may straddle two reads. Discard
+                    # only at startup, never conceal corruption between frames.
+                    discard = start if start >= 0 else len(self.buffer) - int(self.buffer.endswith(b'\xff'))
+                    self.startup_discarded += discard
+                    if self.startup_discarded > STARTUP_LIMIT:
+                        raise ValueError('camera JPEG startup exceeds discard bound')
+                    del self.buffer[:discard]
+                    self.started = start >= 0
+                if self.started:
+                    end = jpeg_end(self.buffer)
+                    if end is not None:
+                        if end > MAX_JPEG:
+                            raise ValueError('camera frame exceeds bound')
+                        frame = bytes(self.buffer[:end])
+                        del self.buffer[:end]
+                        return frame
                 if len(self.buffer) > MAX_JPEG:
                     raise ValueError('camera frame exceeds bound')
                 chunk = await self.process.stdout.read(16384)
                 if not chunk:
+                    if self.started and self.buffer:
+                        raise ValueError('camera returned truncated JPEG')
+                    if not self.started:
+                        raise ValueError('camera ended before JPEG start')
                     raise RuntimeError('camera capture ended')
                 self.buffer.extend(chunk)
 

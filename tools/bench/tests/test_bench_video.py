@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from decoders import decode, validate
 from video import Video, acquire
-from camera import Camera, Capture, STDERR_LIMIT
+from camera import Camera, Capture, STDERR_LIMIT, STARTUP_LIMIT, MAX_JPEG
 from ownership import Refused
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -242,7 +242,7 @@ class CameraCleanup(unittest.IsolatedAsyncioTestCase):
         self.assertIn(self.process.pid, self.b.presence.own_pids)
         self.process.exited.set()
         error = await asyncio.wait_for(queue.get(), 1)
-        self.assertIn('camera capture ended', str(error))
+        self.assertIn('ended before JPEG start', str(error))
         self.assertIn('unsupported frame rate', str(error))
         self.assertEqual(len(self.capture.stderr_tail), STDERR_LIMIT)
         await self.camera.leave(queue)  # the HTTP refusal path
@@ -315,6 +315,77 @@ class CameraCleanup(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(args[args.index('-framerate') + 1], '30')
         self.assertEqual(kwargs['stderr'], asyncio.subprocess.PIPE)
         self.assert_released()
+
+
+class CameraFraming(unittest.IsolatedAsyncioTestCase):
+    @staticmethod
+    def jpeg():
+        """Synthetic baseline 1x1 gray JPEG: zero DC coefficient and AC EOB."""
+        def segment(marker, payload):
+            return bytes([255, marker]) + (len(payload) + 2).to_bytes(2, 'big') + payload
+        counts = b'\x01' + bytes(15)
+        return (b'\xff\xd8' + segment(0xe1, b'metadata\xff\xd9\xff\xd8') +
+                segment(0xdb, b'\0' + bytes([1]) * 64) +
+                segment(0xc0, bytes([8, 0, 1, 0, 1, 1, 1, 0x11, 0])) +
+                segment(0xc4, b'\0' + counts + b'\0' + b'\x10' + counts + b'\0') +
+                segment(0xda, bytes([1, 1, 0, 0, 63, 0])) + b'\x3f\xff\xd9')
+
+    def capture(self, chunks):
+        class Stream:
+            async def read(self, _): return chunks.pop(0) if chunks else b''
+        capture = Capture()
+        capture.process = SimpleNamespace(stdout=Stream())
+        return capture
+
+    async def test_startup_partial_frame_and_split_soi_then_two_complete_frames(self):
+        frame = self.jpeg()
+        prefix = b'partial\xff\x00scan\xff\xd9'
+        capture = self.capture([prefix + b'\xff', frame[1:-1], frame[-1:] + frame])
+        self.assertEqual(await capture.read(), frame)
+        self.assertEqual(capture.startup_discarded, len(prefix))
+        self.assertEqual(await capture.read(), frame)
+        self.assertEqual(capture.buffer, b'')
+
+    async def test_discard_bound_and_no_start_marker(self):
+        frame = self.jpeg()
+        capture = self.capture([b'x' * STARTUP_LIMIT, frame])
+        self.assertEqual(await capture.read(), frame)
+        for chunks in ([b'x' * STARTUP_LIMIT, b'x', frame],
+                       [b'x' * 16384] * (STARTUP_LIMIT // 16384 + 1)):
+            with self.subTest(chunks=len(chunks)):
+                with self.assertRaisesRegex(ValueError, 'discard bound'):
+                    await self.capture(chunks).read()
+        with self.assertRaisesRegex(ValueError, 'before JPEG start'):
+            await self.capture([b'partial frame without SOI']).read()
+
+    async def test_startup_wait_is_time_bounded(self):
+        class Silent:
+            async def read(self, _): await asyncio.Event().wait()
+        capture = Capture(); capture.process = SimpleNamespace(stdout=Silent())
+        with self.assertRaises(TimeoutError): await capture.read()
+
+    async def test_truncated_and_malformed_frames_fail_without_resync(self):
+        frame = self.jpeg()
+        for data in (frame[:-2], frame[:7]):
+            with self.subTest(length=len(data)):
+                with self.assertRaisesRegex(ValueError, 'truncated'):
+                    await self.capture([data]).read()
+        for data in (b'\xff\xd8garbage\xff\xd9', b'\xff\xd8\xff\xe1\x00\x01',
+                     b'\xff\xd8\xff\xd9'):
+            with self.subTest(data=data):
+                with self.assertRaises(ValueError): await self.capture([data]).read()
+        capture = self.capture([frame + b'junk' + frame])
+        self.assertEqual(await capture.read(), frame)
+        with self.assertRaisesRegex(ValueError, 'malformed JPEG start'): await capture.read()
+
+    async def test_complete_oversize_and_unterminated_oversize_both_fail(self):
+        frame = self.jpeg()
+        for suffix in (b'\xff\xd9', b''):
+            with self.subTest(complete=bool(suffix)):
+                data = frame[:-2] + b'a' * (MAX_JPEG - len(frame) + 3) + suffix
+                chunks = [data[i:i + 16384] for i in range(0, len(data), 16384)]
+                with self.assertRaisesRegex(ValueError, 'frame exceeds bound'):
+                    await self.capture(chunks).read()
 
 
 
