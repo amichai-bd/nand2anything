@@ -268,7 +268,9 @@ class ServerTests(ServerBase):
         await self.client.post('/api/boards/de2-115/attach', json=dict(token=confirm['token']), headers=headers)
         ws = await self.socket(headers)
         await ws.send_json(dict(type='key', code='KeyA', text='typed secret'))
-        await self.until(ws, 'error')
+        reply = await self.until(ws, 'keyboard')
+        self.assertFalse(reply['active'])
+        self.assertIn('start keyboard mode', reply['error'])
         await self.client.post('/api/logout', headers=headers)
         text = self.log_path.read_text()
         for secret in (PASSWORD, 'wrong password here', self.token, auth.digest(self.token), confirm['token'],
