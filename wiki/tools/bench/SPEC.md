@@ -249,29 +249,27 @@ shortcuts.
 
 ## Video
 
-`video.py` requires programmed
-project, endpoint and screen windows, independently of keyboard adoption. Shared loader sessions validate identity; reads use aligned
-chunks ≤1024 bytes/endpoint maximum, never CPU hold. Live samples can tear.
-Initial fps=0; n2d accepts ~3 fps.
+`video.py`: programmed project/endpoint/screen windows required; keyboard adoption independent. Loader sessions validate identity; aligned
+reads ≤1024 bytes/endpoint maximum never hold CPU. Samples can tear.
+Initial fps=0; n2d ~3fps.
 
-Board WebSocket requests: `screen-subscribe` with boolean `enabled`, and
-one-shot `screen-refresh`; both read-only. `refresh`: presence.
-Subscription sends current-generation cache, then fresh samples.
+Read-only WebSocket requests: `screen-subscribe` (boolean `enabled`),
+`screen-refresh` (one-shot). `refresh`: presence.
+Subscriptions: current-generation cache, then fresh samples.
 
 Events: `{type:"screen",kind:"text",columns,rows,lines:[strings],fps}` or
-`{type:"screen",kind:"pixel",width,height,fps}`. Text is printable ASCII/spaces.
-GUI requests add `frames:true`; events then add
-`frame:{width,height,encoding:"rgb24-base64",data}` for canvas.
+`{type:"screen",kind:"pixel",width,height,fps}`. Text: printable ASCII/spaces.
+GUI `frames:true` adds `frame:{width,height,encoding:"rgb24-base64",data}`.
 
 `{type:"screen-invalidated",reason}` clears cache/display before load/reprogram;
-reasons: `reprogram` (also project changes), `detach`, `endpoint`, `load`.
-Generation checks reject stale reads. Subscriptions survive load/reprogram;
-reattach/reconnect resubscribes. `{type:"error",action:"screen",category,error}`
-uses `unavailable|busy|read-failed`, leaving keyboard unaffected. Never
-retry. One worker/board, no frame queues, one-second socket send bound;
-Repeated cancellation drains IO, including errors, before lease release. Serialized
-subscribe/stop retains worker and detach registration until drained; shutdown
-rejects subscribers. Invalidation never awaits UART.
+reasons: `reprogram` (including project changes), `detach`, `endpoint`, `load`.
+Generations reject stale reads. Subscriptions survive load/reprogram;
+reattach/reconnect resubscribes. `{type:"error",action:"screen",category,error}`:
+`unavailable|busy|read-failed`; keyboard unaffected. No retry.
+One worker/board; unqueued frames; sends ≤1s.
+Cancellation repeatedly joins IO/errors before lease release.
+Serialized subscribe/stop retains worker/detach registration through drain;
+shutdown rejects subscribers. Invalidation never awaits UART.
 
 **Camera:** authenticated `GET /api/boards/de2-115/camera/stream` serves MJPEG
 ≤640x480/15fps from registered by-id `DV20 USB` (30fps capture). Single-frame
