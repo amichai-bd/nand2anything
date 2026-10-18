@@ -11,6 +11,7 @@ import shutil
 from pathlib import Path
 import tempfile
 
+from ownership import Refused
 from catalog import COMMIT, HEX, Item, canonical, digest, read_file, queue_receipt
 
 SCHEMA = 'bench.sof-library.v1'
@@ -168,6 +169,22 @@ class Library:
         return record, image, proofs
 
     def images(self, board, registry):
+        if not self.root.exists():
+            return []
+        for parent in (self.root, *self.root.parents):
+            if parent.is_symlink():
+                raise Refused('admission', 'library symlinks are refused')
+        lock = os.open(self.root / '.publish.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise Refused('busy', 'SOF library publication in progress; refresh') from exc
+            return self._images(board, registry)
+        finally:
+            os.close(lock)
+
+    def _images(self, board, registry):
         result = []
         for path in sorted(self.root.rglob('*.sof')):
             parts = path.relative_to(self.root).parts

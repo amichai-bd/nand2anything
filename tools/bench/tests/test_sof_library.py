@@ -78,6 +78,9 @@ class LibraryTests(unittest.TestCase):
         original = os.fsync
         def fail_parent(fd):
             if Path(os.readlink(f'/proc/self/fd/{fd}')) == self.lib.root/'n2d/de2-115':
+                from ownership import Refused
+                with self.assertRaises(Refused):
+                    self.rows()  # no observer sees a record before its final durable commit
                 raise OSError('parent flush failed')
             return original(fd)
         with patch('sof_library.os.fsync', side_effect=fail_parent):
