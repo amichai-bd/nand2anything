@@ -1,75 +1,35 @@
 # Board bench
 
-The bench is one clean, unified program on the lab host for working with the
-FPGA boards. One daemon serves two views of the same state: a browser GUI on
-the LAN and a terminal TUI. From either view, the owner can:
+One Python daemon serves a LAN browser GUI and Textual TUI, each with a
+DE2-115 tab and a DE10-Lite tab that can be live simultaneously. The owner
+selects a project and admitted image, confirms programming, loads a program,
+uses the host keyboard, and watches the screen. Every step reports its result.
 
-- choose a project and an image;
-- program the board;
-- load the program;
-- play or type with the host keyboard;
-- watch the screen.
-
-Each view has one tab per board, the DE2-115 and the DE10-Lite, and both
-boards can be live at the same time. The views differ only in what a
-terminal can draw (see [Views](#views)).
-
-Every project is handled the same way, through two common hardware endpoints
-that each project's board top instantiates:
+All projects use two common hardware endpoints:
 
 | Endpoint | Cable | Jobs |
 | --- | --- | --- |
-| [JTAG keyboard](#keyboard) | USB-Blaster | Input |
+| [JTAG keyboard](#keyboard) | USB-Blaster | PS/2-compatible input |
 | [UART memory endpoint](#uart-memory-endpoint) | UART | Loading and screen readback |
 
-Projects contribute data, not code paths. That data is:
+Projects contribute board support, memory/load maps and screen formats as
+data. The bench never calls project host tools; those tools and the
+[n2l console](../n2l-console/SPEC.md) remain independent and unchanged.
 
-- which boards they run on;
-- the memory map;
-- the load map;
-- the screen format.
-
-The bench does not call the projects' own host tools. Those tools, including
-the [n2l console](../n2l-console/SPEC.md), remain independent and are left
-unchanged.
-
-Delivery is tracked by issue #611. Physical acceptance is a board run
-scheduled by the firstmate. No unit test, plan or simulation in this page
-counts as physical evidence.
+Delivery is #611. Only firstmate-scheduled board runs provide physical
+acceptance; plans, unit tests and simulations do not.
 
 ## Outcomes
 
-1. The owner opens the bench from another LAN machine in a browser, or in
-   a terminal on the host, and logs in. They see
-   one tab per registered board, each with the real presence of its cable,
-   device, UART and camera.
-2. In a board tab the owner:
-   - picks a project supported on that board;
-   - picks an admitted image for that device;
-   - confirms programming;
-   - loads the program through the UART memory endpoint.
+- LAN login and board tabs show actual cable, device, UART and camera presence.
+- Programming accepts only build-gated images; loading uses the common endpoint.
+- Host input reaches every design as PS/2 through the common JTAG endpoint.
+- Screen readback never pauses the CPU; DE2-115 also offers its webcam.
+- One host-wide Quartus queue obeys memory and project build gates.
 
-   Each step reports the real result.
-3. In keyboard mode, held host keys reach the running design over JTAG
-   exactly as a PS/2 keyboard's make and break codes would, for every
-   project.
-4. The tab shows the project's exact screen, read through the UART memory
-   endpoint without pausing the CPU. The DE2-115 tab also shows a live
-   webcam view of the board and its VGA monitor.
-5. The owner queues a Quartus build. It runs as one host-wide job under the
-   host memory gates. Only an image that passes its project's build gates
-   becomes programmable.
-
-Not in scope:
-
-- internet exposure;
-- multiple users or roles;
-- VGA capture cards;
-- a DE10-Lite camera;
-- a Node or SPA toolchain;
-- parallel fits;
-- the n2l console's file transfer, Doctor and SDK builds;
-- retiring any existing project tool.
+Out of scope: internet exposure, multiple users/roles, VGA capture cards,
+DE10-Lite camera, Node/SPA toolchains, parallel fits, retiring project tools,
+and the n2l console's file transfer, Doctor or SDK builds.
 
 ## Boards and projects
 
@@ -80,11 +40,8 @@ Not in scope:
 | n2d | yes | yes | PS/2 | 320x200 indexed |
 | n2l | yes | no ([platform](../../src/nand2linux/platform/HAS.md)) | PS/2 | 80x30 text |
 
-The table states which boards each project's RTL supports. It does not mean
-the bench flow is available there. A project and board pair becomes usable
-in the bench only once that board top instantiates both endpoints and its
-`cfg/bench.json` entry is present. Until then the tab lists the pair as not
-adopted.
+RTL support alone does not enable a bench pair. Both endpoints and a
+`cfg/bench.json` entry are required; otherwise the tab lists it as not adopted.
 
 Project data (memory and load maps, screen format, endpoint presence) lives
 in `cfg/bench.json` and is checked against the project's RTL by tests. It is
@@ -105,40 +62,33 @@ device, and an action taken in one view shows in the other.
 | Webcam | yes | no |
 | Synthesis queue and logs | yes | yes |
 
-The TUI is a Textual app (`tools/bench/tui.py`, Textual pinned by the
-dashboard's requirements, which `tools/bench/requirements.txt` includes).
+The TUI is a Textual app.
 
 - On the host it connects through a local socket that only the owner's user
-  can open. Before connecting it refuses a socket or directory that is a
-  symlink, not the user's, or open to group or others.
-- From another machine, `bin/bench tui --url https://host:port` connects
-  over HTTPS with the same login as the GUI. It trusts `--cafile`, or the
-  local `cert.pem` when present, and keeps the session cookie only in
-  memory. When the session ends, the TUI exits and asks for a new login.
-- Like the GUI, it opens one WebSocket per board tab and takes physical
-  actions with the same two-step confirmation, showing the daemon's exact
-  subject text.
-- Keyboard mode is a per-tab toggle. While it is on, every key goes to the
-  board and F12 leaves. Each terminal key becomes its US-layout
-  `KeyboardEvent.code` chord, sent as `{type: "key", code, down}` messages:
-  every make in order, then every break in reverse. A daemon error turns
-  keyboard mode off.
-- The screen panel draws the daemon's `screen` messages. A text screen
-  (`{type: "screen", kind: "text", columns, rows, lines, fps}`) shows
-  exactly `columns` x `rows` characters, with every control character
-  replaced by a space. A pixel screen (`kind: "pixel"`, with `width`,
-  `height` and `fps`) shows its size and measured rate and points to the
+  can open.
+- From another machine it connects over HTTPS with the same login as the
   GUI.
-- The synthesis tab queues builds through the daemon's two-step confirmation,
-  showing the full resolved commit in its subject. Submission repeats the
-  original ref; a ref that moves during confirmation is refused by the daemon.
-  Host-wide queue and log messages are consumed from only the first board
-  socket to avoid duplicate lines. Job selection supports cancellation and
-  fetching the full log, displaying its latest 1,000 lines. Reconnection
-  replaces cached tails when the daemon sends `replace: true`.
-- The catalog pane states that programming and loading are pending the daemon
-  catalog API (#614). This is unfinished all-actions acceptance, not a
-  replacement for those controls.
+
+The Textual client (`tools/bench/tui.py`; pin in
+`tools/bench/requirements.txt`) checks local socket/directory ownership,
+permissions and symlinks before connecting. Remote `--url https://host:port`
+uses GUI login, trusts `--cafile` or local `cert.pem`, keeps cookies only in
+memory and exits on session expiry. Each board has one WebSocket; physical
+actions show the daemon's exact confirmation subject.
+
+TUI keyboard mode sends US-layout `KeyboardEvent.code` chords as
+`{type:"key",code,down}`: makes in order, breaks in reverse. F12 exits;
+other keys, including Ctrl+Q, reach the board. Delivery errors disable mode.
+`{type:"screen",kind:"text",columns,rows,lines,fps}` renders exactly that
+geometry with controls replaced by spaces. Pixel messages (`kind:"pixel"`,
+`width,height,fps`) show size, measured rate and GUI URL.
+
+The synthesis tab confirms project/board/commit, repeating the original ref
+on submission; moved refs are refused. Only the first board socket supplies
+host-wide queue/log updates, avoiding duplicates. Job selection supports
+cancel and full-log fetch, displaying the latest 1,000 lines. Reconnection
+`replace:true` replaces cached tails. Catalog/program/load controls await
+#614; this remains unfinished all-actions acceptance.
 
 Held-key games need the GUI, because only browser key-up events give true
 held keys.
@@ -147,8 +97,8 @@ held keys.
 
 `bin/bench` starts `tools/bench/`, a Python asyncio daemon on aiohttp 3.14
 or later (pinned in `tools/bench/requirements.txt`). An older or missing
-aiohttp, or for `tui` a missing Textual, re-executes once in
-`workdir/bench/venv`, else exits naming the fix. It serves the plain HTML/JS GUI with one WebSocket per tab, and the TUI
+aiohttp, or missing Textual for `tui`, re-executes once in `workdir/bench/venv`, else exits naming the
+fix. It serves the plain HTML/JS GUI with one WebSocket per tab, and the TUI
 through the same API. There is no build step.
 
 | Command | Effect |
@@ -156,8 +106,8 @@ through the same API. There is no build step.
 | `bin/bench` | Serve the GUI on the LAN and the local socket. |
 | `bin/bench --set-password` | Store a new scrypt password hash. |
 | `bin/bench --make-cert` | Create a self-signed P-256 certificate for the bind address and configured origins. |
+| `bin/bench tui [--url URL] [--cafile PEM]` | Open the [TUI](#views). |
 | `bin/bench --status` | Print one read-only presence probe as JSON, and exit. |
-| `bin/bench tui [--url URL] [--cafile PEM]` | Open the [TUI](#views) of a running daemon. |
 
 `--config-dir` (or `N2A_BENCH_CONFIG`) selects the local directory.
 
@@ -165,7 +115,7 @@ through the same API. There is no build step.
 
 | Source | Holds |
 | --- | --- |
-| [`cfg/bench.json`](../../../cfg/bench.json) (committed) | The board kinds and their JTAG IDCODEs (DE2-115 `020F70DD`, DE10-Lite `031050DD`); the project data per board; the synthesis start gate. |
+| [`cfg/bench.json`](../../../cfg/bench.json) (committed) | The board kinds and their JTAG IDCODEs (DE2-115 `020F70DD`, DE10-Lite `031050DD`); the project data per board, including its [synthesis flow](#synthesis); the synthesis start gate. |
 | `~/.config/nand2anything/bench/` (local, never committed) | `bench.json`: per-machine device identities for each board, plus the bind address, port and extra origins. `password.scrypt`, `cert.pem` and `key.pem`. The local socket `bench.sock`. |
 
 The local `bench.json` names each device by identity:
@@ -195,97 +145,62 @@ and disables the dependent actions.
 
 ### Ownership
 
-- **Attach.** A board is attached explicitly from its tab. Attaching takes
-  that board's cable, UART and camera, and fails without side effects if any
-  other process holds one of them. That includes the project tools and the
-  n2l console. The project tools refuse a device the bench holds through
-  their own busy checks. The sessions that use a device own its handle
-  (programming and keyboard the cable, loading and readback the UART, the
-  webcam the camera); each registers its holder and close function with the
-  board's attachment.
-- **Detach.** Detaching closes every session on that board, waits for a
-  physical step in progress to finish, and releases its devices.
-- **One cable, one user at a time.** Programming and the JTAG keyboard share
-  a cable, so the daemon serializes them per cable. Keyboard mode closes its
-  session before programming and reopens it afterwards. Loading and readback
-  share the UART endpoint and are serialized in the same way. The two boards
-  never share a lock.
-- **Never kill other work.** The daemon never kills a process it did not
-  start.
+Explicit attach takes a board's cable/UART/camera, failing without side
+effects if another process holds any, including project tools and the n2l
+console. Project tools reciprocally refuse bench-held devices. Device
+sessions own handles and register holders/close functions with the attachment:
+programming/keyboard own cable, loading/readback own UART, webcam owns camera.
+Detach waits for an active physical step, closes every session and releases
+devices. Programming/keyboard serialize per cable; keyboard closes before
+programming and reopens afterwards. Loading/readback serialize per UART.
+Boards never share these locks. Never kill processes the bench did not start.
 
 ### Login
 
-The bench is reachable on the LAN only, and only over HTTPS (TLS 1.2 or
-later).
+LAN access requires HTTPS, TLS >=1.2.
 
-- **Startup.** The daemon refuses to start until a password hash
-  (`bin/bench --set-password`, scrypt N=2^15, r=8, p=1, at least 12
-  characters) and a certificate exist in the local directory. It exits
-  nonzero and names the setup commands.
-- **Sessions.** One user. The session cookie `__Host-bench` is `HttpOnly`,
-  `Secure` and `SameSite=Strict`, and expires after 12 hours. The server
-  keeps only a digest of each token.
-- **Logout and expiry.** Logout ends the session on the server. Logout or
-  expiry also closes that session's open WebSockets with code 4401, and the
-  page returns to login. An upgrade that completes after its session ended
-  is closed with 4401 before any data, and a socket whose session has
-  expired is closed instead of receiving the next status.
-- **Failed logins.** Failed logins are rate limited: 5 per client and 20 in
-  total within 5 minutes. One password check runs at a time.
-- **Host and Origin.** Every request's `Host` must match the bind address or
-  a configured origin. Every request other than `GET`, and every WebSocket
-  upgrade, requires a matching `Origin`. WebSocket upgrades also require a
-  valid session.
-- **Physical actions.** Programming, loading, synthesis and attaching need a
-  second confirmation in the page that names the board, the device and the
-  image hash. The confirmation is a single-use token that lasts 60 s and is
-  bound to the session, the board, the action and that exact text.
-- **Local socket.** The TUI on the host uses `bench.sock` in the local
-  directory. The socket is `0600`, and the daemon also checks that the peer
-  is the same user. It needs no login.
+- **Startup:** require local certificate and password hash (`--set-password`,
+  scrypt N=2^15, r=8, p=1; minimum 12 characters); otherwise exit nonzero,
+  naming setup commands.
+- **Sessions:** one user; `__Host-bench` cookie is HttpOnly, Secure,
+  SameSite=Strict, expires after 12 hours; retain only token digests.
+- **Logout/expiry:** invalidate session, close its WebSockets with 4401 and
+  return to login. Reject late upgrades before sending data; check expiry
+  before each status push.
+- **Rate limit:** five failed logins/client and twenty globally per five
+  minutes; serialize password checks.
+- **Host/Origin:** every Host matches bind/configured origins; non-GET
+  requests and WebSocket upgrades require matching Origin. Upgrades also
+  require a valid session.
+- **Confirmation:** programming/loading/synthesis/attach require a second
+  confirmation naming board/device/image hash as applicable. Single-use
+  tokens expire after 60 seconds and bind session, board, action and exact
+  subject text.
+- **Local:** `bench.sock` is 0600 in the local directory; verify same-user
+  peers, without login.
 
 ### Action log
 
-`workdir/bench/actions.jsonl` (`0600`) records allowlisted metadata only:
-
-- time;
-- action name, from a closed list;
-- board, project and image SHA-256;
-- the result or rejection category, from a closed list.
-
-A value outside its list or format is refused, not written. The log never
-records any of these, including inside a rejection or error text:
-
-- passwords, password hashes, session cookies or confirmation tokens;
-- key events or typed text;
-- screen or memory contents;
-- file contents or loaded data;
-- free-form arguments.
-
-Negative tests prove that each excluded class is absent.
+`workdir/bench/actions.jsonl` (`0600`) accepts only time, allowlisted action
+and result/rejection categories, board, project and image SHA-256. Invalid
+values are refused. Negative tests prove that passwords, hashes, cookies,
+confirmation tokens, key events/typed text, screen/memory contents,
+file/loaded data and free-form arguments never enter logs, including errors.
 
 ## Programming
 
-The catalog for a project on a board lists Quartus images together with
-their bench receipt. The [synthesis queue](#synthesis) writes the receipt
-only after the project's own build flow passes its gates. The receipt
-records:
+Catalog images live at
+`workdir/bench/images/<project>/<board>/<sha256>/<name>.sof`, beside
+`receipt.json`. The [queue](#synthesis) writes schema-version-1 receipts
+only after the flow passes. Receipts record project, board, device, full
+source SHA, image filename/hash, gate verdict, exit status, applied checks,
+flow arguments and job ID.
 
-- project, board and device;
-- source commit;
-- the image's SHA-256;
-- the gate verdict.
-
-Admission rules:
-
-- An image is programmable only when its receipt validates: it exists, its
-  hash matches the file, its device and board match the tab, and its verdict
-  is pass.
-- An image without a valid receipt is listed as unverified and cannot be
-  programmed from the bench.
-
-Programming runs `quartus_pgm -c <registered cable> -m jtag` on the admitted
-file and streams its output. Its exit status is the result.
+Programming requires a receipt with matching image hash, device and board,
+and a pass verdict. Invalid/missing receipts leave images listed as
+unverified and unprogrammable. Run
+`quartus_pgm -c <registered cable> -m jtag` on admitted files, stream output
+and report its exit status.
 
 ## UART memory endpoint
 
@@ -319,25 +234,17 @@ project's UART rate.
 
 ## Keyboard
 
-Keyboard mode is a per-tab toggle. While it is off, the browser keeps its
-shortcuts.
-
-- **Events.** While it is on, each `keydown`/`keyup` `KeyboardEvent.code`
-  becomes a Set-2 make or break code. These go out through the common
-  [JTAG library](../jtag/SPEC.md), with one persistent bench session per
-  board, into the [common Virtual JTAG endpoint](../../src/common/jtag/HAS.md).
-- **Auto-repeat.** Browser auto-repeat is forwarded as repeated make codes,
-  as a typematic keyboard does.
-- **n2m.** n2m maps those codes to its joypad in RTL.
-- **n2l.** The n2l console already drives this endpoint with its own
-  persistent worker ([bridge mode](../n2l-console/SPEC.md#bridge-mode)). The
-  bench uses its own session and never shares the cable with it.
-- **Release.** Losing focus, hiding the tab, disconnecting or leaving
-  keyboard mode sends a break code for every held key.
-- **Errors.** A delivery error turns keyboard mode off, reports the library's
-  error, and is never replayed.
-- **RTL convergence.** Every project top takes input through the common
-  endpoint and keeps no private JTAG keyboard tap. That RTL work is #616.
+Per-tab keyboard mode leaves browser shortcuts intact when off. When on,
+`keydown`/`keyup` `KeyboardEvent.code` become Set-2 make/break codes through
+the [JTAG library](../jtag/SPEC.md), one persistent bench session per board,
+and the [common Virtual JTAG endpoint](../../src/common/jtag/HAS.md).
+Browser auto-repeat forwards repeated makes. n2m maps codes to joypad in RTL.
+The n2l console's independent
+[bridge worker](../n2l-console/SPEC.md#bridge-mode) never shares the cable
+with the bench. Focus loss, hidden tab, disconnect or leaving mode releases
+every held key. Delivery errors disable mode and report the library error;
+never replay keys. Every project top uses the common endpoint with no
+private JTAG tap (#616).
 
 ## Video
 
@@ -362,19 +269,49 @@ webcam) as MJPEG at no more than 640x480 and 15 fps.
 
 ## Synthesis
 
-One queue serves the whole host, and at most one job runs.
+`tools/bench/synthesis.py` runs one host-wide queue. A per-user lock,
+`/tmp/n2a-bench-synthesis-<uid>.lock`, serializes independent daemon/config
+instances through receipt publication and process cleanup. Waiting shows its
+reason. The bench also holds `/tmp/n2l-quartus.lock` unless the flow owns it
+itself, avoiding nested-lock deadlock with existing command-line builds.
 
-- **Jobs.** A job names a project, a board and a commit. It runs that
-  project's own Quartus build flow, unchanged, in a tree exported below
-  `workdir/bench/`.
-- **Start gate.** A job starts only when the host start gate in
-  `cfg/bench.json` passes. Defaults: 2 GiB `MemAvailable`, 4 GiB free swap,
-  15 GiB free disk. Until then the job waits and shows why.
-- **Limits.** The flow's own timeouts and timing gates apply unchanged.
-- **Results.** Progress and logs stream to the tab. The bench writes a
-  receipt with a pass verdict only when the flow exits successfully with its
-  gates passed. A failing gate leaves logs but no programmable image.
-- **Cancel.** Cancel stops only the bench's own job's process group.
+- **Jobs.** Project, board and commit/ref resolve to a full SHA; confirmation
+  binds project, board, device and SHA. The unchanged project flow runs in a
+  shared clone at `workdir/bench/jobs/<id>/tree`, preserving git identity
+  and clean-tree checks. Output goes to the adjacent `job.log`.
+- **Flows.** Each pair's `cfg/bench.json` `synthesis` object declares `argv`
+  (a `src/` Python script plus arguments, run from the tree root), `sof`
+  (a `workdir/` image), optional `checks` (JSON evidence file, key and required
+  value), and optional `quartus_lock` (`bench`, default, or `flow`).
+
+  | Pair | Flow |
+  | --- | --- |
+  | n2t, DE2-115 | `n2t_quartus.py build`; owns its lock. Requires `compile.json` `timing_met` and `family_override_applied` true because exit 0 alone does not prove timing. |
+  | n2m, both boards | `n2m_quartus.py --board <board>`. |
+  | n2d, both boards | `quartus.py --board <board>`. |
+  | n2l, DE2-115 | No gated CLI flow (#634); queueing is refused. |
+
+- **Start gate.** Before export, after acquiring bench-owned locks, compare
+  unrounded availability against `cfg/bench.json`: defaults 2 GiB
+  `MemAvailable`, 4 GiB free swap and 15 GiB free disk below `workdir/bench/`.
+  A blocked job shows observed values and polls every 15 s. Nothing is killed
+  to pass the gate.
+- **Limits/tools.** Existing flow timeouts, locks and timing gates remain;
+  the bench adds no timeout. Flows inherit `PATH`, `QUARTUS_SH` and
+  `QUARTUS_BIN`; missing tools fail the job.
+- **Progress.** Every tab receives state (`queued`, `waiting`, `exporting`,
+  `running`, `checking`, `passed`, `failed`, `cancelled`), reason, elapsed
+  time, live output and stages from `output_files/*.{map,fit,asm,sta}.rpt`.
+  New tabs receive recent log tails; `GET /api/synthesis/<id>/log` returns
+  the whole log.
+- **Results.** Exit 0, an existing SOF and every declared check must pass.
+  Then copy the SOF to the [catalog](#programming), write the receipt last
+  and remove the exported tree. Failure keeps tree/log and writes no receipt.
+- **Cancel.** Each process inherits a random `N2A_BENCH_JOB` environment tag,
+  including tools starting separate sessions. Signal only this user's tagged
+  processes: repeat SIGSTOP until `/proc` reveals no new descendants, then
+  SIGKILL. Never signal foreign work. Shutdown uses the same cleanup;
+  cancelling queued/waiting jobs removes them without launching a process.
 
 ## Failures
 
@@ -389,6 +326,8 @@ One queue serves the whole host, and at most one job runs.
 | JTAG delivery error | Keyboard mode turns off and the error is shown. Held keys are not replayed. |
 | Camera unavailable | The camera pane shows the reason. The rest of the tab works. |
 | Start gate blocked | The job waits and shows the gate values. Nothing is killed. |
+| Flow fails, or a flow gate fails | The job fails with the first failed gate named. Its log and tree are kept, and it gets no receipt. |
+| Pair without a synthesis flow | The tab shows "no bench synthesis flow", and queueing it is refused. |
 | Session expired | The WebSockets close and the page returns to login. |
 
 ## Tests
@@ -410,7 +349,10 @@ These tests use no hardware:
   a later-segment failure that leaves the CPU held;
 - decoders against recorded screen dumps;
 - camera open and release against a fake capture device;
-- queue ordering, gate waiting and cancellation, with fake processes.
+- queue ordering, gate waiting and cancellation, with fake processes: fake
+  Quartus flows in a temporary repository, a gate failure that leaves no
+  receipt, and a cancel that kills a tool in its own session while an
+  untagged process survives.
 
 The daemon's tests live in `tools/bench/tests/`: the standard-library core
 (registry, presence, ownership, login primitives, action log) and the aiohttp
