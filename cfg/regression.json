@@ -5462,7 +5462,7 @@
       }
     },
     "registry:n2l_interrupt_take:test": {
-      "level": "level1",
+      "level": null,
       "measurement": {
         "entry": "registry:n2l_interrupt_take:test",
         "run_id": "6c1236e9a04843fba8ed9832c6ede987",
