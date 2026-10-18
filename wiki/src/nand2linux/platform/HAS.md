@@ -74,6 +74,20 @@ reset-epoch model operation.
 
 ## UART
 
+### Common endpoint loader hold
+
+The common endpoint adoption is tracked by [#628](https://github.com/amichai-bd/nand2anything/issues/628).
+Its SDRAM loader admission is separate from the external host port, which
+continues to reject RAM writes. `n2l_uart_mem_hold` requests hart halt, pulses
+the existing cache clean/invalidate service, waits for both caches and memory
+to drain, resets the now-clean cache state and waits for tag initialization.
+Only then may the adapter acknowledge Hold. Integration must include every
+admitted memory and host transaction in the drain input; debug halt alone is
+insufficient. Release without Entry preserves hart state and waits for any
+outstanding endpoint transaction, even one whose UART request timed out.
+Each wait is bounded; failure keeps halt asserted until reset, never grants
+held access, and cannot recover merely because the delayed input arrives.
+
 ### UART receive diagnostics
 
 The 16550 at `0x1000_0000` keeps its byte registers at `+0..+7`. Two read-only

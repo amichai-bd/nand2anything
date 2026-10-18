@@ -1,5 +1,16 @@
 # nand2linux platform verification
 
+## Common endpoint hold admission
+
+`n2l_uart_mem_hold` exercises the loader's stronger-than-debug hold contract:
+independently delayed hart halt, cache clean and memory drain; no cache reset
+before both drain; no held acknowledgement before cache initialization;
+release delayed by an orphaned endpoint transaction; timeout staying failed
+after late recovery. It uses public ports at 25 MHz, seed 628, at most 160
+cycles and a 60 s wall bound. This unit test does not establish the SoC drain
+predicate, UART sharing, boot release or physical endpoint support; those are
+integration acceptance under [#628](https://github.com/amichai-bd/nand2anything/issues/628).
+
 Verification owner for the [HAS](HAS.md) and [MAS](MAS.md). The SoC smoke is the
 [bring-up monitor](../monitor/DV.md) (`n2l_monitor_smoke`); warm reset is owned
 by the [reset DV plan](../reset/DV.md) (every SoC closure lists
