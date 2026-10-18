@@ -22,6 +22,7 @@ The bench never signals a process without its job's tag.
 """
 import asyncio
 import collections
+import fcntl
 import hashlib
 import itertools
 import json
@@ -71,8 +72,8 @@ def read_gate(disk_path, meminfo='/proc/meminfo'):
     path = Path(disk_path)
     while not path.exists():
         path = path.parent
-    return dict(mem_available_gib=round(values['MemAvailable'], 2), swap_free_gib=round(values['SwapFree'], 2),
-                disk_free_gib=round(shutil.disk_usage(path).free / GIB, 2))
+    return dict(mem_available_gib=values['MemAvailable'], swap_free_gib=values['SwapFree'],
+                disk_free_gib=shutil.disk_usage(path).free / GIB)
 
 
 def gate_reasons(limits, values):
@@ -166,7 +167,7 @@ class Queue:
     """The host-wide queue. `run()` is the single worker; `listeners` receive job changes and log lines."""
 
     def __init__(self, registry, log=None, root=ROOT, workdir=None, clock=time.time, python=sys.executable,
-                 read_gate=read_gate, gate_poll=GATE_POLL_SECONDS, proc='/proc'):
+                 read_gate=read_gate, gate_poll=GATE_POLL_SECONDS, proc='/proc', lock_path=None, quartus_lock='/tmp/n2l-quartus.lock'):
         self.registry = registry
         self.log = log
         self.root = Path(root)
@@ -176,6 +177,8 @@ class Queue:
         self.read_gate = read_gate
         self.gate_poll = gate_poll
         self.proc = proc
+        self.quartus_lock = Path(quartus_lock)
+        self.lock_path = Path(lock_path) if lock_path else Path(f'/tmp/n2a-bench-synthesis-{os.getuid()}.lock')
         self.jobs = []                     # every job of this daemon run, oldest first
         self.gate = None                   # the last observed gate values and verdict
         self.on_change = []                # async fn(job)
@@ -291,9 +294,25 @@ class Queue:
         directory = self.workdir / 'jobs' / job.id
         directory.mkdir(parents=True, exist_ok=True)
         log = self.log_path(job)
+        locks = []
         try:
             with open(log, 'a', encoding='utf-8', errors='replace') as stream:
-                if not await self._wait_gate(job, stream):
+                paths = [(self.lock_path, 'another bench daemon owns the synthesis slot')]
+                if job.flow.get('quartus_lock', 'bench') == 'bench':
+                    paths.append((self.quartus_lock, 'another build owns the Quartus lock'))
+                for path, reason in paths:
+                    lock = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+                    locks.append(lock)
+                    while not job.cancelled:
+                        try:
+                            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            break
+                        except BlockingIOError:
+                            await self._set(job, 'waiting', reason)
+                            await asyncio.sleep(self.gate_poll)
+                    if job.cancelled:
+                        return
+                if job.cancelled or not await self._wait_gate(job, stream):
                     return
                 job.started = self.clock()
                 tree = directory / 'tree'
@@ -328,6 +347,8 @@ class Queue:
         finally:
             job.process = None
             leftover = await asyncio.to_thread(stop_tagged, job.tag, self.proc)
+            for lock in reversed(locks):
+                os.close(lock)
             if leftover:
                 print(f'bench: job {job.id} left {len(leftover)} tagged processes; stopped them',
                       file=sys.stderr, flush=True)

@@ -144,7 +144,9 @@ def _relative(value, prefix, suffix, where):
 
 def _synthesis(flow, where):
     """A pair's synthesis flow: the project's own build script and arguments, its SOF and evidence checks."""
-    _keys(flow, ('argv', 'sof'), ('checks',), where=where)
+    _keys(flow, ('argv', 'sof'), ('checks', 'quartus_lock'), where=where)
+    if flow.get('quartus_lock', 'bench') not in ('bench', 'flow'):
+        raise RegistryError(f'{where}: quartus_lock must be bench or flow')
     argv = flow['argv']
     if not isinstance(argv, list) or not argv or any(not isinstance(a, str) or not ARG.fullmatch(a) for a in argv):
         raise RegistryError(f'{where}: argv must be a nonempty list of plain arguments')

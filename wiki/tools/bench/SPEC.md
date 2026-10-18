@@ -336,7 +336,13 @@ webcam) as MJPEG at no more than 640x480 and 15 fps.
 
 ## Synthesis
 
-One queue serves the whole host, and at most one job runs.
+One queue serves the whole host, and at most one job runs. A per-user host
+lock (`/tmp/n2a-bench-synthesis-<uid>.lock`) also serializes independent
+daemon instances; a waiting instance shows why and rechecks the start gate
+after acquiring the slot. The lock is held through process cleanup. The
+bench also holds `/tmp/n2l-quartus.lock` unless the flow declares
+`quartus_lock: "flow"` and owns that lock itself (n2t); this avoids nested
+lock deadlock while coordinating existing command-line builds.
 `tools/bench/synthesis.py` implements it.
 
 - **Jobs.** A job names a project, a board and a commit. The commit is a SHA

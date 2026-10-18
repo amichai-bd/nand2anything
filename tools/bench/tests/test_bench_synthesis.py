@@ -8,6 +8,7 @@ runs in its own session (as Quartus tools do), next to an unrelated process
 that must survive.
 """
 import asyncio
+import fcntl
 import json
 import os
 import re
@@ -33,9 +34,12 @@ ROOMY = dict(mem_available_gib=6.0, swap_free_gib=8.0, disk_free_gib=100.0)
 # The fake flow: `mode` selects its outcome. It writes Quartus-style stage
 # reports, a SOF and n2t-style evidence below the exported tree's workdir/.
 FLOW = r'''
-import json, os, subprocess, sys, time
+import fcntl, json, os, subprocess, sys, time
 from pathlib import Path
 mode, out = sys.argv[1], Path('workdir/out')
+if mode == 'lock':
+    lock_handle = open(sys.argv[2], 'a')
+    fcntl.flock(lock_handle, fcntl.LOCK_EX)
 (out / 'output_files').mkdir(parents=True, exist_ok=True)
 print('Info: Running Quartus Prime Analysis & Synthesis', flush=True)
 (out / 'output_files/fake.map.rpt').write_text('map')
@@ -114,7 +118,7 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         self.log_path = self.root / 'actions.jsonl'
         q = synthesis.Queue(reg, ActionLog(reg.boards, reg.projects, self.log_path), root=self.repo,
                             workdir=self.root / 'workdir/bench', read_gate=self.read_gate, gate_poll=0.05,
-                            **kwargs)
+                            lock_path=self.root / 'slot.lock', quartus_lock=self.root / 'quartus.lock', **kwargs)
         self.changes, self.lines = [], []
 
         async def changed(job):
@@ -199,6 +203,59 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((first.state, second.state), ('passed', 'passed'))
         self.assertGreaterEqual(second.started, first.finished)
         self.assertEqual(len(self.images()), 4)   # one SOF and one receipt per board
+
+    async def test_separate_queues_share_the_host_slot(self):
+        q = self.queue({'de2-115': flow('hold', str(self.release))})
+        first = q.submit('n2t', 'de2-115', self.sha)
+        await until(lambda: first.state == 'running')
+        other_registry = fake_registry(self.root / 'other-config', {'de2-115':
+            dict(flow('lock', str(q.quartus_lock)), quartus_lock='flow')})
+        other = synthesis.Queue(other_registry, root=self.repo, workdir=self.root / 'other',
+                                read_gate=self.read_gate, gate_poll=0.05, lock_path=q.lock_path,
+                                quartus_lock=q.quartus_lock)
+        worker = asyncio.create_task(other.run())
+        async def stop_other():
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+        self.addAsyncCleanup(stop_other)
+        second = other.submit('n2t', 'de2-115', self.sha)
+        await until(lambda: second.state == 'waiting')
+        self.assertIn('another bench daemon', second.reason)
+        self.assertIsNone(second.started)
+        self.assertFalse((other.workdir / 'jobs' / second.id / 'tree').exists())
+        self.release.write_text('go')
+        await until(lambda: second.state not in synthesis.ACTIVE)
+        self.assertEqual((first.state, second.state), ('passed', 'passed'))
+        self.assertGreaterEqual(second.started, first.finished)
+
+    async def test_cancel_flow_waiting_on_its_own_lock_preserves_external_holder(self):
+        lock_path = self.root / 'quartus.lock'
+        q = self.queue({'de2-115': dict(flow('lock', str(lock_path)), quartus_lock='flow')})
+        with open(lock_path, 'a') as external:
+            fcntl.flock(external, fcntl.LOCK_EX)
+            job = q.submit('n2t', 'de2-115', self.sha)
+            await until(lambda: job.state == 'running' and job.process is not None)
+            await asyncio.sleep(0.2)
+            await q.cancel(job.id)
+            await until(lambda: job.state == 'cancelled')
+            self.assertEqual(self.images(), [])
+            with open(lock_path, 'a') as contender:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    async def test_external_quartus_lock_blocks_and_gate_is_rechecked(self):
+        q = self.queue({'de2-115': flow('pass')})
+        with open(q.quartus_lock, 'a') as external:
+            fcntl.flock(external, fcntl.LOCK_EX)
+            job = q.submit('n2t', 'de2-115', self.sha)
+            await until(lambda: job.state == 'waiting')
+            self.assertIn('Quartus lock', job.reason)
+            self.assertIsNone(job.started)
+            self.gate_values = [dict(ROOMY, mem_available_gib=0.5)]
+        await until(lambda: 'MemAvailable' in job.reason)
+        self.assertIsNone(job.started)
+        await q.cancel(job.id)
+        await until(lambda: job.state == 'cancelled')
 
     async def test_gate_block_waits_shows_why_and_is_never_bypassed(self):
         low = dict(ROOMY, mem_available_gib=1.25, disk_free_gib=3.0)
@@ -300,6 +357,10 @@ class GateTests(unittest.TestCase):
         self.assertEqual(synthesis.gate_reasons(GATE, dict(values, disk_free_gib=20.0)),
                          ['free swap 1.00 GiB < 4 GiB'])
         self.assertEqual(synthesis.gate_reasons(GATE, ROOMY), [])
+        meminfo.write_text('MemAvailable: 2097151 kB\nSwapFree: 4194304 kB\n')
+        almost = synthesis.read_gate(root, meminfo)
+        self.assertLess(almost['mem_available_gib'], 2)
+        self.assertTrue(synthesis.gate_reasons(GATE, dict(almost, disk_free_gib=20.0)))
 
 
 class RegistryTests(unittest.TestCase):
@@ -332,7 +393,7 @@ class RegistryTests(unittest.TestCase):
 
     def test_invalid_flows_are_refused(self):
         good = flow('pass')
-        bad = [dict(good, argv=[]), dict(good, argv=['/usr/bin/quartus_sh']), dict(good, argv=['src/../x.py']),
+        bad = [dict(good, quartus_lock='none'), dict(good, argv=[]), dict(good, argv=['/usr/bin/quartus_sh']), dict(good, argv=['src/../x.py']),
                dict(good, argv=['src/x.py', 'a b']), dict(good, argv=['src/x.py', '$(x)']),
                dict(good, sof='/tmp/x.sof'), dict(good, sof='workdir/x.pof'), dict(good, sof='workdir/../x.sof'),
                dict(good, checks=[dict(file='workdir/x.json', key='k')]),

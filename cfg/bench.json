@@ -17,6 +17,7 @@
   "projects": {
     "n2t": {"name": "nand2tetris", "boards": {
       "de2-115": {"adopted": false, "synthesis": {
+        "quartus_lock": "flow",
         "argv": ["src/nand2tetris/tools/n2t_quartus.py", "build", "-o", "workdir/bench-build"],
         "sof": "workdir/bench-build/src/nand2tetris/fpga/output_files/hack_de2_115.sof",
         "checks": [
