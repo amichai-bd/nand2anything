@@ -6018,12 +6018,12 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_tui.py",
-        "run_id": "22ed9710c9914fec871f578ffbdb315a",
-        "elapsed": 12.91156461002538,
+        "run_id": "60ce8c4b46f4404b84ed6bcdd9d0899e",
+        "elapsed": 25.333061737008393,
         "result": "PASS",
         "recipe_sha256": "ddf8173041d322c9e1bcd56d6548608c8b77fa1e045d2b1197627a9cbef7f49c",
-        "revision": "86570eff694acfb99fc329d5e08a76c9f58e4efc",
-        "profile": "bench-textual0891-aiohttp3145-python3123-wsl2-jobs1-v2",
+        "revision": "50c8ca89c9c5a54333d5274024caf4b9ce536cc5",
+        "profile": "bench-textual0891-aiohttp3145-python3123-wsl2-jobs1-v3",
         "cache": "clean"
       }
     }
