@@ -6013,6 +6013,19 @@
         "profile": "bench-python3123-wsl-linux-jobs1-v1",
         "cache": "clean"
       }
+    },
+    "python:tools/bench/tests/test_bench_keyboard.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_bench_keyboard.py",
+        "run_id": "d3b3aa98e47e417fb33f7bee92763590",
+        "elapsed": 0.4160967320203781,
+        "result": "PASS",
+        "recipe_sha256": "8281f6b4c7cbb3f187e703b4e9e0db5882dcc509e90fea40c799523756199ed1",
+        "revision": "ddad27dbae898045d32c4ff5c1d89acf2acf563d",
+        "profile": "bench-keyboard-python3123-aiohttp3145-wsl2-single-entry-v1",
+        "cache": "clean"
+      }
     }
   }
 }
