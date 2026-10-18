@@ -66,6 +66,22 @@ async function fixture() {
   f.sockets[0].readyState=3;f.catalogs.a.images.push(row('offline-image'));
   f.refresh('a');await settle();assert.equal(f.entry('a').catalog.controls.program.rows.length,2);
 
+  // Project/date controls use measured UTC only, unknown last, and never replace an ID.
+  f=await fixture();
+  f.catalogs.a.images=[{...row('unknown'),project:'n2m'},
+    {...row('older'),built_at:'2020-01-01T00:00:00Z'},
+    {...row('newer'),built_at:'2025-01-01T00:00:00Z'}];
+  f.refresh('a');await settle();
+  let library=f.entry('a').catalog;
+  assert.equal(library.controls.program.rows.map(r=>r.id).join(','),'newer,older,unknown');
+  choose(library.controls.program,'newer');
+  library.order.value='oldest';library.order.dispatchEvent({type:'change'});
+  assert.equal(library.controls.program.rows.map(r=>r.id).join(','),'older,newer,unknown');
+  assert.equal(library.controls.program.select.value,'newer');
+  library.project.value='n2m';library.project.dispatchEvent({type:'change'});
+  assert.equal(library.controls.program.rows.map(r=>r.id).join(','),'unknown');
+  assert.equal(library.controls.program.select.value,'');
+
   // Only primary-socket successful transitions trigger admission refresh; coalesce per board.
   f=await fixture();let count=f.requests.length;
   f.sockets[1].receive({type:'synthesis',jobs:[job('j','passed')],gate:null});await settle();assert.equal(f.requests.length,count);
@@ -107,5 +123,5 @@ async function fixture() {
     assert.equal(posts.length,1);assert.deepEqual(posts[0].body,{[key]:'captured',token:'single-use'});
     assert.equal(f.entry('a').catalog.message.textContent,'connection lost');
   }
-  console.log('catalog lifecycle: 6 scenarios PASS');
+  console.log('catalog lifecycle: 7 scenarios PASS');
 })().catch(error=>{console.error(error);process.exitCode=1;});

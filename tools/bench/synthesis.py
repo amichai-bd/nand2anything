@@ -235,8 +235,9 @@ class Queue:
 
     def __init__(self, registry, log=None, root=ROOT, workdir=None, clock=time.time, python=sys.executable,
                  read_gate=read_gate, gate_poll=GATE_POLL_SECONDS, proc='/proc', lock_path=None, quartus_lock='/tmp/n2l-quartus.lock',
-                 cleanup_timeout=5.0):
+                 cleanup_timeout=5.0, library=None):
         self.registry = registry
+        self.library = library
         self.log = log
         self.root = Path(root)
         self.workdir = Path(workdir) if workdir else self.root / 'workdir/bench'
@@ -462,7 +463,12 @@ class Queue:
                     self._line(job, stream, f'[bench] gate failed: {failure}')
                     result = ('failed', failure)
                     return
-                self._admit(job, tree)
+                if self.library:
+                    from sof_library import capture_queue
+                    job.library_record = capture_queue(job, tree, self.registry, self.clock)
+                    job.image_sha256 = job.library_record[0]['image_sha256']
+                else:
+                    self._admit(job, tree)
                 self._line(job, stream, f'[bench] gate passed; image {job.image_sha256}')
                 await asyncio.to_thread(shutil.rmtree, tree)
                 result = ('passed', f'image {job.image_sha256[:12]} admitted')
@@ -488,6 +494,18 @@ class Queue:
                 result = ('failed', 'cleanup unconfirmed; host slot quarantined')
                 # Keep pidfds, locks and the pre-spawn marker. A restart also
                 # refuses this slot until explicit verified operator recovery.
+            if result[0] == 'passed' and self.library:
+                if job.cancelled:
+                    result = ('cancelled', 'cancelled before library publication')
+                else:
+                    try:
+                        # No await between publication and terminal state assignment.
+                        self.library.publish(*job.library_record, self.registry)
+                        job.state, job.reason = result
+                    except Exception as exc:
+                        result = ('failed', f'library publication failed: {exc}')
+            if self.library:
+                job.library_record = None
             await self._finish(job, *result)
 
     async def _wait_gate(self, job, stream):

@@ -108,7 +108,7 @@ def status(reg):
     return 0
 
 
-def serve(reg, diagnostics_dir=None):
+def serve(reg, diagnostics_dir=None, sof_library=None):
     missing = registry.missing_setup(reg.local_dir)
     if missing:
         print('bench is not set up; run: ' + ' && '.join(missing), file=sys.stderr)
@@ -121,7 +121,7 @@ def serve(reg, diagnostics_dir=None):
     password_hash = (reg.local_dir / registry.PASSWORD_FILE).read_text().strip()
 
     async def main():
-        await run(Bench(reg, password_hash, loader_diagnostics_dir=diagnostics_dir), context, reg.local_dir / registry.SOCKET_FILE)
+        await run(Bench(reg, password_hash, loader_diagnostics_dir=diagnostics_dir, sof_library=sof_library), context, reg.local_dir / registry.SOCKET_FILE)
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
@@ -135,6 +135,7 @@ def parser():
     result.add_argument('--config-dir', help='local bench directory (default $N2A_BENCH_CONFIG or '
                                              '~/.config/nand2anything/bench)')
     result.add_argument('--loader-diagnostics-dir', help='existing private directory below workdir for bounded held-load failure records')
+    result.add_argument('--sof-library', help='persistent SOF library (default ~/sof/nand2anything)')
     mode = result.add_mutually_exclusive_group()
     mode.add_argument('--set-password', action='store_true', help='store a new scrypt password hash')
     mode.add_argument('--make-cert', action='store_true', help='create a self-signed TLS certificate')
@@ -154,7 +155,7 @@ def main(argv=None):
             return 0
         if options.status:
             return status(reg)
-        return serve(reg, options.loader_diagnostics_dir)
+        return serve(reg, options.loader_diagnostics_dir, options.sof_library)
     except (registry.RegistryError, ValueError, OSError, json.JSONDecodeError, subprocess.SubprocessError) as exc:
         print(f'bench: {exc}', file=sys.stderr)
         return 2

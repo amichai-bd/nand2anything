@@ -13,7 +13,7 @@ class CatalogGUI(unittest.TestCase):
                                  'tools/bench/tests/fixtures/catalog_gui.cjs'],
                                 cwd=ROOT, text=True, capture_output=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('catalog lifecycle: 6 scenarios PASS', result.stdout)
+        self.assertIn('catalog lifecycle: 7 scenarios PASS', result.stdout)
 
 
 if __name__ == '__main__':

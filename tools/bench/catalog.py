@@ -1,5 +1,6 @@
 """Read-only, content-addressed catalog. Admission returns captured bytes, never paths to trust later."""
 from dataclasses import dataclass, field
+import datetime as dt
 import hashlib
 import json
 import os
@@ -48,6 +49,27 @@ def integer(value, name):
     return value
 
 
+
+def queue_receipt(receipt, image, project, board, registry):
+    """The existing schema1 admission contract, also used for durable copies."""
+    flow = registry.projects[project]['boards'][board].get('synthesis')
+    if not flow:
+        raise ValueError('no registered synthesis flow')
+    expected = dict(schema_version=1, project=project, board=board,
+                    device=registry.board(board).device, image_sha256=digest(image), flow=flow['argv'])
+    if any(type(receipt.get(k)) is not type(v) or receipt[k] != v for k, v in expected.items()):
+        raise ValueError('receipt identity, image hash or registered flow mismatch')
+    if not isinstance(receipt.get('image'), str) or Path(receipt['image']).name != receipt['image']:
+        raise ValueError('receipt requires image filename')
+    if not COMMIT.fullmatch(receipt.get('commit', '')) or not receipt.get('job') or not isinstance(receipt['job'], str):
+        raise ValueError('receipt requires source commit and job identity')
+    gate = receipt.get('gate', {})
+    if gate.get('verdict') != 'pass' or type(gate.get('exit_status')) is not int or gate['exit_status'] != 0:
+        raise ValueError('receipt build gate did not pass')
+    if canonical(gate.get('checks')) != canonical(flow.get('checks', [])):
+        raise ValueError('receipt applied checks differ from registered gates')
+
+
 @dataclass
 class Item:
     id: str
@@ -55,30 +77,34 @@ class Item:
     project: str
     reasons: list = field(default_factory=list)
     content: object = None
+    metadata: dict = field(default_factory=dict)
 
     def view(self):
         return dict(id=self.id, label=self.label, project=self.project,
                     eligible=not self.reasons, reasons=list(self.reasons),
-                    provenance=self.content.get('provenance') if isinstance(self.content, dict) else None)
+                    provenance=self.content.get('provenance') if isinstance(self.content, dict) else None, **self.metadata)
 
 
 class Catalog:
-    def __init__(self, registry, root=None):
+    def __init__(self, registry, root=None, library=None):
         self.registry = registry
+        self.library = library
         self.root = Path(root or ROOT / 'workdir/bench')
 
     def images(self, board):
-        result = []
+        result = self.library.images(board, self.registry) if self.library else []
         for project, config in self.registry.projects.items():
             pair = config['boards'].get(board)
             if pair is None:
                 continue
             for path in sorted((self.root / 'images' / project / board).glob('*/*.sof')):
                 pieces = [str(path.relative_to(self.root)).encode()]
-                item = Item('', path.name, project)
+                item = Item('', path.name, project, metadata=dict(origin='legacy', board=board,
+                    device=self.registry.board(board).device, source=None, built_at=None, image_sha256=None))
                 try:
                     image = read_file(path)
                     pieces.append(image)
+                    item.metadata['image_sha256'] = digest(image)
                     if (path.parent / 'external-import.json').exists():
                         from external_import import verify
                         content, proofs = verify(path.parent, board, self.registry)
@@ -87,6 +113,7 @@ class Catalog:
                         pieces.extend(proofs)
                         pieces.append(canonical(pair))
                         item.content = content
+                        item.metadata['source'] = content['provenance']['source']
                         item.id = 'image-' + digest(b''.join(hashlib.sha256(p).digest() for p in pieces))
                         item.label += ' (external-import)'
                         result.append(item)
@@ -94,28 +121,18 @@ class Catalog:
                     raw = read_file(path.parent / 'receipt.json')
                     pieces.append(raw)
                     receipt = json.loads(raw)
-                    flow = pair.get('synthesis')
-                    if not flow:
-                        raise ValueError('no registered synthesis flow')
-                    expected = dict(schema_version=1, project=project, board=board,
-                                    device=self.registry.board(board).device, image=path.name,
-                                    image_sha256=digest(image), flow=flow['argv'])
-                    if any(type(receipt.get(k)) is not type(v) or receipt.get(k) != v
-                           for k, v in expected.items()):
-                        raise ValueError('receipt identity, image hash or registered flow mismatch')
-                    if not image or path.parent.name != digest(image):
-                        raise ValueError('image directory must match nonempty image digest')
-                    if not isinstance(receipt.get('commit'), str) or not COMMIT.fullmatch(receipt['commit']):
-                        raise ValueError('receipt requires full source commit SHA')
-                    if not isinstance(receipt.get('job'), str) or not receipt['job']:
-                        raise ValueError('receipt requires synthesis job identity')
-                    gate = receipt.get('gate', {})
-                    if gate.get('verdict') != 'pass' or type(gate.get('exit_status')) is not int or gate['exit_status'] != 0:
-                        raise ValueError('receipt build gate did not pass')
-                    if canonical(gate.get('checks')) != canonical(flow.get('checks', [])):
-                        raise ValueError('receipt applied checks differ from registered gates')
+                    queue_receipt(receipt, image, project, board, self.registry)
+                    if receipt['image'] != path.name or not image or path.parent.name != digest(image):
+                        raise ValueError('receipt filename/image directory mismatch')
                     pieces.append(canonical(pair))
                     item.content = dict(image=image, receipt=receipt)
+                    item.metadata['source'] = receipt['commit']
+                    if type(receipt.get('built')) in (int, float):
+                        try:
+                            item.metadata['built_at'] = dt.datetime.fromtimestamp(
+                                receipt['built'], dt.timezone.utc).isoformat().replace('+00:00', 'Z')
+                        except (ValueError, OverflowError, OSError):
+                            pass  # legacy admission never required a timestamp
                 except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
                     item.reasons.append(dict(category='admission', reason=str(exc)))
                 item.id = 'image-' + digest(b''.join(hashlib.sha256(p).digest() for p in pieces))

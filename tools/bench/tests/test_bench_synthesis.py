@@ -147,6 +147,39 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
     def log(self):
         return [json.loads(line) for line in self.log_path.read_text().splitlines()] if self.log_path.exists() else []
 
+    async def test_library_publication_after_cleanup_and_failed_jobs_absent(self):
+        from sof_library import Library
+        library = Library(self.root / 'persistent')
+        q = self.queue({'de2-115': flow('pass')}, library=library)
+        job = q.submit('n2t', 'de2-115', self.sha)
+        await until(lambda: job.state not in synthesis.ACTIVE)
+        self.assertEqual(job.state, 'passed', job.reason)
+        rows = library.images('de2-115', q.registry)
+        self.assertEqual(len(rows), 1)
+        self.assertFalse(rows[0].reasons)
+        self.assertFalse((q.workdir / 'jobs' / job.id / 'tree').exists())
+        q.registry.projects['n2t']['boards']['de2-115']['synthesis'] = flow('timing')
+        failed = q.submit('n2t', 'de2-115', self.sha)
+        await until(lambda: failed.state not in synthesis.ACTIVE)
+        self.assertEqual(failed.state, 'failed')
+        self.assertEqual(len(list(library.root.rglob('image.sof'))), 1)
+
+    async def test_cancel_before_library_commit_never_publishes(self):
+        from sof_library import Library
+        library = Library(self.root / 'persistent')
+        q = self.queue({'de2-115': flow('pass')}, library=library)
+        cleanup = q._cleanup
+        async def cancel_after_capture(job):
+            result = await cleanup(job)
+            if getattr(job, 'library_record', None):
+                job.cancelled = True
+            return result
+        q._cleanup = cancel_after_capture
+        job = q.submit('n2t', 'de2-115', self.sha)
+        await until(lambda: job.state not in synthesis.ACTIVE)
+        self.assertEqual(job.state, 'cancelled', job.reason)
+        self.assertEqual(library.images('de2-115', q.registry), [])
+
     async def test_pass_writes_receipt_with_image_hash_and_removes_the_tree(self):
         q = self.queue({'de2-115': flow('pass')})
         job = q.submit('n2t', 'de2-115', self.sha)

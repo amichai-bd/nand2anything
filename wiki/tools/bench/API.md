@@ -9,11 +9,11 @@ artifact receipts themselves.
 `GET /api/boards/{board}/catalog` returns
 `{board,images:[item],programs:[item]}`. Each item has
 `{id,label,project,eligible,reasons:[{category,reason}],provenance}`.
-`provenance` is null for queue images/programs, or the external import
+`provenance` is null for legacy queue images/programs, or the external import
 `{kind,source,retention_sha256,proof_sha256,tool}` original evidence identity. IDs are opaque,
 immutable content identities; labels are display text. An ID binds captured
 image/receipt or manifest/segment bytes and the configured board contract.
-External imports additionally bind the retained provenance proofs.
+Library records and external imports additionally bind their provenance proofs.
 Eligibility is advisory and rechecked at confirmation and execution. Invalid
 images remain visible with their reason. A missing selection stays unselected;
 clients never substitute another ID based on label or position.
@@ -126,3 +126,64 @@ poison/drop and no-retry behavior are unchanged. Fake failure tests cover
 truncated, mismatched and CRC-invalid RX, bounded storage and public-output
 isolation. The retained `held` CPU state reflects the acknowledged transaction,
 not a fresh physical observation.
+
+
+## Persistent SOF library
+
+`bin/bench --sof-library DIR` overrides `~/sof/nand2anything/`. This explicit
+owner-approved retention path survives disposable worktree cleanup; build
+scratch and logs remain in `workdir`. Library reads never program hardware.
+
+Layout: `PROJECT/BOARD/BUILDSTAMP-SOURCE12-SOFHASH12-RECORDSHA256/`, with
+`image.sof`, `manifest.json` and byte-preserved proof files below `provenance/`.
+Board names are bench IDs (`de2-115`, `de10-lite`). BUILDSTAMP is
+`YYYYMMDDTHHMMSSZ` or `unknown`. The full canonical manifest SHA-256 prevents
+truncated-name collisions. Publication validates a hidden staging directory,
+flushes files and atomically renames under a short library-only lock. Existing
+identical records are reused; different records never overwrite old content.
+The lock never covers synthesis, UART or programming.
+
+Manifest schema `bench.sof-library.v1` contains project, board, device, original
+full source SHA, image SHA-256/size, `built_at` (UTC or null), original
+`build_date_text`, separate `imported_at`, provenance kind and a relative-path
+SHA-256 proof map. Catalog and execution revalidate captured bytes and gates.
+Queue records retain unchanged schema1 receipts and available original project
+manifests/reports before tree deletion; no stronger historical queue admission
+requirement is imposed. Publication follows confirmed process cleanup and the
+last cancellation check. Failed/cancelled jobs cannot publish programmable
+success. Manually placed SOFs appear with missing-provenance reasons; filenames
+never establish board, source or gate success.
+
+Library image items add `origin:"library"`, `board`, `device`, `source`,
+`image_sha256`, `built_at`, `build_date_text`, and `imported_at` to existing
+catalog fields. Unknown facts are null. Provenance also includes limitations;
+confirmation names the original source, proof identity, tool and limitations.
+Clients may ignore extra fields. The browser filters by project, sorts known
+UTC dates newest/oldest with unknown dates last and ID tie-breaking, displays
+board/source/date, and clears selection if its ID leaves the filtered list.
+Legacy rows remain visible alongside library records. Refresh behavior and
+captured-ID/no-retry rules remain unchanged.
+
+Offline retained imports use:
+
+```sh
+python3 tools/bench/retained_library.py --retained DIR --manifest-sha256 SHA \
+  --format retained-616 --project n2m --board de2-115 --sof-library LIBRARY
+```
+
+Supported formats are original retained616 n2d/n2m and retained617 n2d.
+The importer pins the supplied manifest; rehashes original SOF, input, tool
+source/config and gate proofs; checks measured git source/input closure; and
+retains the required bytes for later verification without the author tree.
+It never invokes project tools or fabricates queue job/executable identities.
+Historical Quartus executable hashes are not established by those bundles;
+original version, command and report provenance and this limitation are
+explicit. Timezone-unknown report dates remain raw text, never import time or
+an invented UTC timestamp. Original measured revisions are not relabeled as
+current main or newer endpoint builds. FPGA publication includes no separately
+loaded ROM/software payload and establishes no new physical acceptance.
+
+Fake Python and actual-JS/fake-DOM tests cover atomic failure, duplicate
+records, tampered/missing proofs, board mismatch, legacy receipts, queue
+cancellation, source closure, historical limitations and filtered/sorted
+selection. Physical acceptance and full regression require their own evidence.

@@ -185,9 +185,11 @@ class Loader:
             subject += f'; image SHA-256 {digest(item.content["image"])}; cable {device.cable}'
             provenance = item.content.get('provenance')
             if provenance:
-                subject += (f'; external-import original source {provenance["source"]}'
+                subject += (f'; {provenance["kind"]} original source {provenance["source"]}'
                             f'; retained proof SHA-256 {provenance["proof_sha256"]}'
                             f'; tool {provenance["tool"]}')
+                if provenance.get('limitations'):
+                    subject += '; ' + '; '.join(provenance['limitations'])
         else:
             subject += f'; programmed image {self._state[board]["image"]}; entry 0x{item.content["entry"]:08x}'
         return subject, item

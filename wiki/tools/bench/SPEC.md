@@ -182,9 +182,12 @@ file/loaded data and free-form arguments never enter logs, including errors.
 
 ## Programming
 
-Images live at `workdir/bench/images/<project>/<board>/<sha256>/<name>.sof`.
-The [queue](#synthesis) writes schema-1 `receipt.json` only after its gates
-pass: project, board/device, source SHA, image/hash, verdict/exit status,
+The persistent SOF library defaults to `~/sof/nand2anything/`, overridden by
+`--sof-library DIR`: an owner-approved exception to disposable `workdir` output.
+Build scratch/logs remain in `workdir`. The GUI lists library images, filters by
+project and sorts by measured build date (newest first, unknown last).
+Legacy `workdir/bench/images/<project>/<board>/<sha256>/<name>.sof` remains readable.
+The [queue](#synthesis) preserves schema-1 `receipt.json` after its gates pass: project, board/device, source SHA, image/hash, verdict/exit status,
 applied checks, flow arguments and job ID. Admission rechecks these fields;
 invalid/missing receipts leave images visible but unprogrammable.
 
@@ -310,8 +313,10 @@ itself, avoiding nested-lock deadlock with existing command-line builds.
   New tabs receive recent log tails; `GET /api/synthesis/<id>/log` returns
   the whole log.
 - **Results.** Exit 0, an existing SOF and every declared check must pass.
-  Then copy the SOF to the [catalog](#programming), write the receipt last
-  and remove the exported tree. Failure keeps tree/log and writes no receipt.
+  Capture SOF, original receipt and project proofs before removing the tree.
+  After confirmed cleanup and a final cancellation check, atomically publish
+  the immutable [library record](API.md#persistent-sof-library). Failed or
+  cancelled jobs publish nothing; logs survive, and trees survive failed builds.
 - **Cancel/cleanup.** Processes inherit `N2A_BENCH_JOB`, including detached
   tools. Before signalling, pin a pidfd and recheck start identity and tag;
   never signal bare PIDs. Stop discovered parents, rescan children, then kill.

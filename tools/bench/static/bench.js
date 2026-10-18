@@ -291,7 +291,13 @@ start().catch((error) => {
 // Catalog selections are immutable IDs. A changed/missing ID clears selection;
 // no row order or label can silently select replacement content.
 function catalogForm(id) {
-  const section = el('section');
+  const section = el('section', {}, el('h3', {}, 'SOF library'));
+  const project = el('select', {'aria-label': 'Library project'});
+  project.append(el('option', {value: ''}, 'All projects'));
+  const order = el('select', {'aria-label': 'Build date order'});
+  order.append(el('option', {value: 'newest'}, 'Newest build first'),
+    el('option', {value: 'oldest'}, 'Oldest build first'));
+  section.append(project, order);
   const message = el('p', {class: 'error', role: 'status'});
   const progress = el('p', {role: 'status'});
   const controls = {};
@@ -313,7 +319,10 @@ function catalogForm(id) {
     section.append(el('label', {}, label, select), button, reason);
   }
   section.append(progress, message);
-  return {section, controls, message, progress, generation: 0};
+  const form = {section, controls, message, progress, project, order, images: [], generation: 0};
+  project.addEventListener('change', () => renderImages(form));
+  order.addEventListener('change', () => renderImages(form));
+  return form;
 }
 
 async function refreshCatalog(id) {
@@ -323,18 +332,43 @@ async function refreshCatalog(id) {
   try {
     const data = await api(`/api/boards/${id}/catalog`);
     if (generation !== form.generation) return;
-    for (const [action, list] of [['program', data.images], ['load', data.programs]]) {
-      const control = form.controls[action];
-      const old = control.select.value;
-      control.rows = list;
-      control.select.replaceChildren(el('option', {value: ''}, 'Choose…'));
-      for (const row of list) control.select.append(el('option', {value: row.id}, `${row.project}: ${row.label}`));
-      control.select.value = list.some((row) => row.id === old) ? old : '';
-      control.select.dispatchEvent(new Event('change'));
-    }
+    form.images = data.images;
+    const oldProject = form.project.value;
+    const projects = [...new Set(data.images.map((row) => row.project))].sort();
+    form.project.replaceChildren(el('option', {value: ''}, 'All projects'));
+    for (const project of projects) form.project.append(el('option', {value: project}, project));
+    form.project.value = projects.includes(oldProject) ? oldProject : '';
+    renderImages(form);
+    fillCatalog(form.controls.load, data.programs);
   } catch (error) {
     if (generation !== form.generation) return;
     form.message.textContent = error.message;
     for (const control of Object.values(form.controls)) control.button.disabled = true;
   }
+}
+
+
+function fillCatalog(control, list, image = false) {
+  const old = control.select.value;
+  control.rows = list;
+  control.select.replaceChildren(el('option', {value: ''}, 'Choose…'));
+  for (const row of list) {
+    const detail = image ? ` · ${row.board || 'board unknown'} · ${row.source ? row.source.slice(0, 12) : 'source unknown'} · ${row.built_at || (row.build_date_text ? row.build_date_text + ' (timezone unknown)' : 'build date unknown')}` : '';
+    control.select.append(el('option', {value: row.id}, `${row.project}: ${row.label}${detail}`));
+  }
+  control.select.value = list.some((row) => row.id === old) ? old : '';
+  control.select.dispatchEvent(new Event('change'));
+}
+
+function renderImages(form) {
+  const rows = form.images.filter((row) => !form.project.value || row.project === form.project.value);
+  rows.sort((a, b) => {
+    // Unknown dates remain last in either direction; IDs break ties deterministically.
+    const left = a.built_at ? Date.parse(a.built_at) : NaN;
+    const right = b.built_at ? Date.parse(b.built_at) : NaN;
+    if (Number.isFinite(left) !== Number.isFinite(right)) return Number.isFinite(left) ? -1 : 1;
+    const delta = Number.isFinite(left) ? left - right : 0;
+    return (form.order.value === 'oldest' ? delta : -delta) || a.id.localeCompare(b.id);
+  });
+  fillCatalog(form.controls.program, rows, true);
 }
