@@ -313,6 +313,12 @@ def release(text: str | None) -> tuple[int, ...]:
     return tuple(int(part) for part in match.group(0).split(".")) if match else ()
 
 
+def pinned(entry: dict) -> str:
+    """The pip requirement for a module with a minimum: at least that release, below the next major."""
+    major = release(entry["minimum"])[0]
+    return f"'{entry['pip']}>={entry['minimum']},<{major + 1}'"
+
+
 def check_level0_modules(host, cfg) -> Item:
     # Imported unconditionally by level0 regression tests (the merge gate).
     modules = cfg["level0_python_modules"]
@@ -325,18 +331,23 @@ def check_level0_modules(host, cfg) -> Item:
         return Item("level0-python", "PASS", f"modules present: {', '.join(modules)}")
     problems = []
     fixes = []
+    # Distribution packages serve unversioned modules; one with a minimum is pinned through pip,
+    # because the distributions can lag it (Ubuntu 24.04 and Arch ship older aiohttp).
+    packaged = [name for name in missing if "minimum" not in modules[name]]
     if missing:
-        apt = " ".join(modules[name]["apt"] for name in missing)
-        pacman = " ".join(modules[name]["pacman"] for name in missing)
-        pip = " ".join(modules[name]["pip"] for name in missing)
         problems.append(f"missing Python modules {', '.join(missing)}")
+    if packaged:
+        apt = " ".join(modules[name]["apt"] for name in packaged)
+        pacman = " ".join(modules[name]["pacman"] for name in packaged)
+        pip = " ".join(modules[name]["pip"] for name in packaged)
         fixes += [system_install(host, apt, pacman), f"# or: python3 -m pip install --user {pip}"]
     if old:
         problems.append("too old: " + ", ".join(
             f"{name} {version or 'unknown version'} < {modules[name]['minimum']}" for name, version in old.items()))
-        pins = " ".join(f"'{modules[name]['pip']}>={modules[name]['minimum']}'" for name in old)
+    pins = [pinned(modules[name]) for name in modules if name in old or name in missing and name not in packaged]
+    if pins:
         flag = " --break-system-packages" if host.externally_managed() else ""
-        fixes.append(f"python3 -m pip install --user{flag} {pins}   # the distribution package may be older")
+        fixes.append(f"python3 -m pip install --user{flag} {' '.join(pins)}")
     return Item("level0-python", "FAIL", "; ".join(problems) + " (imported by level0 tests)", fixes)
 
 

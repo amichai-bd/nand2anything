@@ -27,9 +27,7 @@
     },
     "aiohttp": {
       "minimum": "3.14.0",
-      "pip": "aiohttp",
-      "apt": "python3-aiohttp",
-      "pacman": "python-aiohttp"
+      "pip": "aiohttp"
     }
   },
   "verilator": {
