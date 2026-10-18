@@ -208,6 +208,20 @@ class ClientTests(unittest.TestCase):
             self.assertTrue(fake.hold)
             self.assertEqual(b"".join(seen), fake.prints, f"chunk {chunk}")
 
+    def test_incomplete_plausible_candidate_before_identify(self):
+        # Project bytes form a plausible Identify header (version 1, 0x81,
+        # sequence 1, length 116) that never completes; the real reply follows.
+        for chunk in (4096, 1):
+            fake = FakeEndpoint()
+            fake.chunk = chunk
+            fake.prints = bytes([0x8A, 0x01, 0x81, 0x01, 0x74, 0x00])
+            seen = []
+            c = client(fake, on_project_bytes=seen.append)
+            c.timeout = 100.0
+            identity = c.identify()
+            self.assertEqual(identity.project, "n2d ")
+            self.assertEqual(b"".join(seen), fake.prints, f"chunk {chunk}")
+
     def test_corrupt_response_and_timeout(self):
         fake = FakeEndpoint()
         fake.drop_response = True

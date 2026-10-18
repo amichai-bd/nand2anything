@@ -181,9 +181,37 @@ class Client:
         """Find the response to (command, seq). Project bytes may precede it
         and may contain 0x8a. A candidate is the SOF, version, the matching
         command and sequence, and a length no larger than the request allows.
-        Anything else, or a candidate whose CRC fails, is one project byte,
-        and the search resumes after its SOF."""
+        Anything else, or a candidate whose CRC fails, is one project byte.
+        While an earlier candidate is still incomplete, a later complete,
+        CRC-valid candidate is accepted and everything before it is project
+        data."""
         crc_failures = 0
+
+        def candidate(offset: int):
+            """None: not a candidate. False: incomplete. Response: valid.
+            "bad": complete with a failing CRC."""
+            header = self._buffer[offset:offset + 6]
+            if not all((
+                    len(header) < 2 or header[1] == VERSION,
+                    len(header) < 3 or header[2] == (command | 0x80),
+                    len(header) < 4 or header[3] == seq,
+                    len(header) < 6 or int.from_bytes(header[4:6], "little") <= max_length)):
+                return None
+            if len(header) < 6:
+                return False
+            total = 6 + int.from_bytes(header[4:6], "little") + 5
+            if len(self._buffer) - offset < total:
+                return False
+            try:
+                return decode_response(bytes(self._buffer[offset:offset + total]))
+            except EndpointError:
+                return "bad"
+
+        def accept(offset: int, response: Response) -> Response:
+            self._project(bytes(self._buffer[:offset]))
+            del self._buffer[:offset + 6 + len(response.payload) + 5]
+            return response
+
         while True:
             start = self._buffer.find(bytes([RESPONSE_SOF]))
             if start < 0:
@@ -193,30 +221,21 @@ class Client:
                 self._project(bytes(self._buffer[:start]))
                 del self._buffer[:start]
             if self._buffer:
-                header = self._buffer[:6]
-                plausible = all((
-                    len(header) < 2 or header[1] == VERSION,
-                    len(header) < 3 or header[2] == (command | 0x80),
-                    len(header) < 4 or header[3] == seq,
-                    len(header) < 6 or int.from_bytes(header[4:6], "little") <= max_length,
-                ))
-                if not plausible:
+                found = candidate(0)
+                if isinstance(found, Response):
+                    return accept(0, found)
+                if found is None or found == "bad":
+                    crc_failures += found == "bad"
                     self._project(bytes(self._buffer[:1]))
                     del self._buffer[:1]
                     continue
-                if len(header) == 6:
-                    total = 6 + int.from_bytes(header[4:6], "little") + 5
-                    if len(self._buffer) >= total:
-                        frame = bytes(self._buffer[:total])
-                        try:
-                            response = decode_response(frame)
-                        except EndpointError:
-                            crc_failures += 1
-                            self._project(bytes(self._buffer[:1]))
-                            del self._buffer[:1]
-                            continue
-                        del self._buffer[:total]
-                        return response
+                # Incomplete: a later valid candidate means this one is false.
+                later = self._buffer.find(bytes([RESPONSE_SOF]), 1)
+                while later > 0:
+                    found = candidate(later)
+                    if isinstance(found, Response):
+                        return accept(later, found)
+                    later = self._buffer.find(bytes([RESPONSE_SOF]), later + 1)
             if self.clock() >= deadline:
                 reason = (f"response timeout after {crc_failures} candidate(s) with a bad CRC"
                           if crc_failures else "response timeout")
