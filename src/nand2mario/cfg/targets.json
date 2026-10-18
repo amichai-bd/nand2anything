@@ -1202,7 +1202,7 @@
     },
     "n2m_de10_lite": {
       "kind": "cocotb",
-      "description": "nand2mario DE10-Lite board top with the portable clock and JTAG backends on the SDRAM device model: PLL lock and reset release, SDRAM initialization hold, the background image loaded over the loader UART pins and read back, the program run from SDRAM, status LEDs and 7-segment digits, one VGA frame captured on the board pins, JTAG keyboard joypad scans and the debounced SW/KEY fallback",
+      "description": "nand2mario DE10-Lite board top with the portable clock backend and the common Virtual JTAG stub on the SDRAM device model: PLL lock and reset release, SDRAM initialization hold, the background image loaded over the loader UART pins and read back, the program run from SDRAM, status LEDs and 7-segment digits, one VGA frame captured on the board pins, JTAG keyboard joypad scans and the debounced SW/KEY fallback",
       "top": "n2m_de10_lite_fixture",
       "sources": [
         "src/nand2mario/rtl/core/n2m_interfaces_pkg.sv",
@@ -1263,7 +1263,8 @@
         "src/common/rtl/n2a_reset_sync.sv",
         "src/common/rtl/n2a_jtag_keyboard.sv",
         "src/nand2mario/fpga/n2m_de10_lite_clock_portable.sv",
-        "src/nand2mario/fpga/n2m_de10_lite_jtag_portable.sv",
+        "src/common/rtl/n2a_jtag_virtual.sv",
+        "src/common/dv/jtag/sld_virtual_jtag_stub.sv",
         "src/nand2mario/fpga/n2m_scancode_buttons.sv",
         "src/nand2mario/fpga/n2m_board_inputs.sv",
         "src/nand2mario/fpga/n2m_seven_segment.sv",
@@ -1345,7 +1346,8 @@
         "src/common/rtl/n2a_reset_sync.sv",
         "src/common/rtl/n2a_jtag_keyboard.sv",
         "src/nand2mario/fpga/n2m_de2_115_clock_portable.sv",
-        "src/nand2mario/fpga/n2m_de10_lite_jtag_portable.sv",
+        "src/common/rtl/n2a_jtag_virtual.sv",
+        "src/common/dv/jtag/sld_virtual_jtag_stub.sv",
         "src/nand2mario/fpga/n2m_scancode_buttons.sv",
         "src/nand2mario/fpga/n2m_board_inputs.sv",
         "src/nand2mario/fpga/n2m_seven_segment.sv",

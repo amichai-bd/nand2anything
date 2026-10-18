@@ -63,8 +63,7 @@
     "FRAMEBUFFER_FULL_WIDTH": 1,
     "DCACHE_WAYS": 4,
     "DCACHE_PREFETCH_LINES": 2,
-    "UART_BAUD": 3000000,
-    "EXTERNAL_JTAG": 1
+    "UART_BAUD": 3000000
   },
   "external_sdram_bytes": 67108864,
   "slang_args": [

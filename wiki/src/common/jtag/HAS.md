@@ -6,19 +6,23 @@ host reset, trace or configuration. `n2a_jtag_virtual` is the board-only
 wrapper of `sld_virtual_jtag`. The host side is the
 [JTAG keyboard tool](../../../tools/jtag/SPEC.md).
 
-| Consumer | Sink |
-| --- | --- |
-| nand2linux [`n2l_soc`](../../nand2linux/input/HAS.md#jtag-keyboard-wire-contract) (`n2l_de2_115` binds the primitive) | `n2l_ps2` FIFO |
-| nand2tetris `hack_de2_115` ([board port](../../nand2tetris/system/HAS.md#de2-115-board-port)) | `hack_ps2_keys`, beside the physical receiver |
-| nand2doom [`n2d_system`](../../nand2doom/io/HAS.md#jtag-keyboard) | lowest-priority producer of the Set-2 input FIFO |
+Every project board top binds `n2a_jtag_virtual` itself and keeps its own
+key mapping; no project has a private JTAG keyboard TAP or wrapper.
+
+| Consumer | Board tops binding `n2a_jtag_virtual` | Sink and mapping |
+| --- | --- | --- |
+| nand2linux [`n2l_soc`](../../nand2linux/input/HAS.md#jtag-keyboard-wire-contract) | `n2l_de2_115` | `n2l_ps2` FIFO |
+| nand2tetris `hack_de2_115` ([board port](../../nand2tetris/system/HAS.md#de2-115-board-port)) | `hack_de2_115` | `hack_ps2_keys`, beside the physical receiver |
+| nand2doom [`n2d_system`](../../nand2doom/io/HAS.md#jtag-keyboard-composition) | `n2d_de10_lite`, `n2d_de2_115` | lowest-priority producer of the Set-2 input FIFO |
+| nand2mario [board tops](../../nand2mario/fpga/HAS.md) | `n2m_de10_lite`, `n2m_de2_115` | `n2m_scancode_buttons` Set-2-to-joypad decoder, always ready |
 
 ## Interface
 
 The consumer takes each offered byte (`inject_valid_o`, `inject_byte_o`, one
 cycle, with `inject_ready_i` sampled in that cycle) or refuses it. Fixtures
 drive the neutral scan ports `tck_i`, `ir_i`, `capture_i`, `shift_i`,
-`update_i`, `update_ir_i`, `tdi_i`, `tdo_o` directly; `n2a_jtag_virtual` is
-never a simulation input. The endpoint is clock-frequency independent
+`update_i`, `update_ir_i`, `tdi_i`, `tdo_o` directly; board-top simulations
+elaborate `n2a_jtag_virtual` on the `sld_virtual_jtag` stub below. The endpoint is clock-frequency independent
 (consumers run it at 25 or 12.5 MHz).
 
 ## Wire contract
@@ -80,9 +84,13 @@ each consumer's board page owns its SDC.
 
 `n2a_jtag_virtual` instantiates `sld_virtual_jtag` with
 `sld_auto_instance_index="NO"`, instance 0, `sld_ir_width=2`; its 21 unused
-optional outputs are unconnected. Board-top lint uses
-`src/common/dv/jtag/sld_virtual_jtag_lint_stub.sv`, which declares exactly the
-ports and parameters used.
+optional outputs are unconnected. Board-top lint and simulation use
+`src/common/dv/jtag/sld_virtual_jtag_stub.sv`, which declares exactly the
+ports and parameters used. Its scan outputs are bench-owned variables
+(`tck_q`, `tdi_q`, `capture_q`, `shift_q`, `update_q`, `update_ir_q`,
+`ir_q`) with no RTL driver: idle at zero, so the scan domain stays in reset,
+until a board test deposits hub scans into them. It is never a synthesis
+input; each Quartus list carries the real `n2a_jtag_virtual.sv` alone.
 
 Provenance: owner-authored nand2linux `n2l_jtag_keyboard.sv` and
 `n2l_jtag_virtual.sv`, promoted with only module names and comments changed.

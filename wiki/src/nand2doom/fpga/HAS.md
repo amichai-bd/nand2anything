@@ -37,7 +37,8 @@ differ. The [DV plan](DV.md) owns verification.
 
 Keyboard input on both boards is PS/2 and the host
 [JTAG keyboard](../io/HAS.md#jtag-keyboard) through the unified Set-2 FIFO;
-the Virtual JTAG primitive is inside `n2d_system`, selected by source list.
+each board top binds the common `n2a_jtag_virtual` to the endpoint inside
+`n2d_system`.
 
 ### Composition
 
@@ -321,8 +322,9 @@ is not fit or timing evidence.
   Verilator never selects it.
 - Four discarded-field reductions use lint-only `N2A_UNUSED_BITS`.
 - The Quartus list selects `n2a_sync_ram_intel.sv`, `n2a_sdp_ram_intel.sv`,
-  `n2a_tdp_ram_intel.sv`, the board `*_clock_intel.sv` and
-  `n2d_jtag_tap_intel.sv` with `n2a_jtag_virtual.sv`, never both of a pair.
+  `n2a_tdp_ram_intel.sv` and the board `*_clock_intel.sv`, never both of a
+  pair. Both lists carry `n2a_jtag_virtual.sv`; simulation adds the
+  `sld_virtual_jtag` [stub](../../common/jtag/HAS.md#architecture).
 - Synchronizers use `SYNCHRONIZER_IDENTIFICATION FORCED`; `ASYNC_REG` is
   omitted.
 
@@ -333,18 +335,10 @@ in order, in `evidence.json`; `warning_summary` records stage, totals, counts
 per code and category, and each semantic identity's min/max/observed count.
 Unknown, critical, duplicate, missing or changed diagnostics fail; source
 lines and staging prefix may move, but ownership, object, pin/value, PLL
-hierarchy and routing endpoint may not. `reviewed_unused_objects` names
-exactly one 10036, allowed once: `unused_scan_inputs` in `n2d_system.sv`.
-Every other 10036 fails. That object is the lint witness of the neutral
-scan inputs `scan_*_i` in the `g_virtual_jtag` arm (`EXTERNAL_JTAG = 0`). In
-that arm the source-selected `n2d_jtag_tap` (the Virtual JTAG hub) drives the
-keyboard endpoint, so nothing reads the scan inputs. Both board tops tie them
-to constant 0. Only the ASIC SoC sets `EXTERNAL_JTAG = 1` and drives them;
-it is not a Quartus build. The warning is therefore safe on both boards, and
-Quartus removes the witness. A full compile requires exactly one each of
-13024, 12241, 292013, 15064 and 169177, plus one 13410 per configured
-constant pin (two DE10-Lite, 85 DE2-115): totals 7 and 90 before optional
-discovery and the reviewed 10036.
+hierarchy and routing endpoint may not. `reviewed_unused_objects` is empty
+(every 10036 fails). A full compile requires exactly one each of 13024,
+12241, 292013, 15064 and 169177, plus one 13410 per configured constant pin
+(two DE10-Lite, 85 DE2-115): totals 7 and 90 before optional discovery.
 
 | Diagnostic | DE10-Lite interpretation | DE2-115 delta |
 | --- | --- | --- |
@@ -362,7 +356,7 @@ whitespace-insensitively) and board-top source. This validates report
 identity, not voltage or physical safety.
 
 `reviewed_connectivity`: the sole hierarchy
-`n2d_system:u_system|n2d_jtag_tap:u_jtag_tap|n2a_jtag_virtual:u_virtual|sld_virtual_jtag:u_vjtag`
+`n2a_jtag_virtual:u_jtag_virtual|sld_virtual_jtag:u_vjtag`
 with exactly 21 unconnected outputs: `virtual_state_e1dr`, `virtual_state_pdr`,
 `virtual_state_e2dr`, `virtual_state_cir`, `tms`, `jtag_state_tlr`,
 `jtag_state_rti`, `jtag_state_sdrs`, `jtag_state_cdr`, `jtag_state_sdr`,

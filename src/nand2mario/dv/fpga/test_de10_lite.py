@@ -1,9 +1,10 @@
 """nand2mario DE10-Lite board smoke: the real board top with the portable
-clock and JTAG backends, the owned SDRAM device model on its SDRAM pins
-(n2m_de10_lite_fixture). The bench plays the board and the host: the 50 MHz
-oscillator, KEY0 reset, the switches and KEY1, an 8-N-1 host on the loader
-UART pins (Arduino D0/D1) and the host side of the Virtual JTAG hub through
-the portable TAP's bench-owned scan variables. It checks PLL lock and reset
+clock backend and the common Virtual JTAG wrapper on its simulation stub,
+the owned SDRAM device model on its SDRAM pins (n2m_de10_lite_fixture). The
+bench plays the board and the host: the 50 MHz oscillator, KEY0 reset, the
+switches and KEY1, an 8-N-1 host on the loader UART pins (Arduino D0/D1) and
+the host side of the Virtual JTAG hub through the common stub's bench-owned
+scan variables (src/common/dv/jtag). It checks PLL lock and reset
 release, the core held until the SDRAM is initialized, loads the owned
 background program over the UART into the SDRAM (HOLD, WRITE every chunk,
 READ back, RELEASE), runs it from SDRAM until its final HALT, reads the halt
@@ -21,6 +22,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, First, ReadOnly, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
+from src.common.dv.jtag.vjtag_stub_host import StubHost
 from ...tools.cart_loader import (CMD_HOLD, CMD_PING, CMD_READ, CMD_RELEASE, CMD_WRITE, address_field,
                                   chunks, decode_response, encode_request, response_total_length)
 from ..core.test_cpu import unpack
@@ -71,16 +73,6 @@ def read_vga(dut):
     return int(dut.VGA_HS.value), int(dut.VGA_VS.value), rgb
 
 
-def packet(seq, data):
-    return (0xA3 << 56) | (len(data) << 48) | (seq << 40) | int.from_bytes(data, 'little')
-
-
-def status_fields(word):
-    assert word >> 56 == 0x5A and (word >> 40) & 255 == 0, hex(word)
-    return dict(busy=(word >> 55) & 1, error=(word >> 54) & 1, code=(word >> 51) & 7,
-                accepted=(word >> 48) & 7, seq=(word >> 32) & 255, total=word & 0xFFFFFFFF)
-
-
 class UartHost:
     """The host on the board's loader UART pins: 8-N-1 at the target's bit
     period, bit-banged on UART_RXD and sampled at mid-bit on UART_TXD."""
@@ -125,71 +117,6 @@ class UartHost:
         return response
 
 
-class JtagHost:
-    """The host side of the Virtual JTAG hub on the portable TAP's bench
-    variables: TCK at one quarter of the system clock, the IR1 command and
-    IR2 status scans of the common endpoint (wiki/src/common/jtag/HAS.md)."""
-    HALF_TCK_NS = 2 * CLOCK_PERIOD_NS
-
-    def __init__(self, tap):
-        self.tap = tap
-        self.seq = 0
-        self.total = 0
-        for name in ('tck_q', 'tdi_q', 'capture_q', 'shift_q', 'update_q', 'update_ir_q', 'ir_q'):
-            getattr(tap, name).value = 0
-
-    async def tck(self, **signals):
-        self.tap.tck_q.value = 0
-        for name, value in signals.items():
-            getattr(self.tap, name + '_q').value = value
-        await Timer(self.HALF_TCK_NS, unit='ns')
-        bit = int(self.tap.tdo_i.value)
-        self.tap.tck_q.value = 1
-        await Timer(self.HALF_TCK_NS, unit='ns')
-        self.tap.tck_q.value = 0
-        return bit
-
-    async def idle(self, count):
-        await writable()
-        for _ in range(count):
-            await self.tck()
-
-    async def select(self, ir):
-        await self.tck(ir=ir, update_ir=1, capture=0, shift=0, update=0)
-        await self.tck(update_ir=0)
-
-    async def scan(self, ir, word=0, bits=64, pad=7):
-        """One DR scan as the Intel hub presents it: `pad` late-TDI junk bits
-        before the host word while the host reads the first `bits` TDO bits."""
-        await writable()
-        await self.select(ir)
-        await self.tck(capture=1)
-        result = 0
-        for index in range(bits + pad):
-            tdi = 1 if index < pad else (word >> (index - pad)) & 1
-            out = await self.tck(capture=0, shift=1, tdi=tdi)
-            if index < bits:
-                result |= out << index
-        await self.tck(capture=0, shift=0, update=1)
-        await self.tck(update=0)
-        return result
-
-    async def status(self):
-        return status_fields(await self.scan(2))
-
-    async def send(self, data):
-        """Submit one 1..4 byte command and require full acceptance."""
-        await self.scan(1, packet(self.seq, data))
-        for _ in range(8):
-            status = await self.status()
-            if not status['busy']:
-                break
-        self.total += len(data)
-        assert (status['busy'], status['error'], status['code'], status['accepted'],
-                status['seq'], status['total']) == (0, 0, 1, len(data), self.seq, self.total), status
-        self.seq = (self.seq + 1) & 255
-
-
 def check_heartbeat(dut, release_ns):
     heartbeat_bit = HEARTBEAT_BIT
     elapsed = int(get_sim_time(unit='ns') - release_ns) // CLOCK_PERIOD_NS
@@ -226,7 +153,8 @@ async def board_smoke(dut):
     dut.KEY.value = 0b10
     dut.SW.value = 0
     uart = UartHost(dut)
-    host = JtagHost(dut.u_board.u_jtag)
+    # TCK at one quarter of the system clock.
+    host = StubHost(dut.u_board.u_jtag_virtual.u_vjtag, half_tck_ns=2 * CLOCK_PERIOD_NS)
     power_up(system, rng, onchip=False)
     for bank in range(3):
         memory = system.u_display.u_frame_ram.g_banks[bank].u_ram.u_enabled.memory
@@ -378,7 +306,7 @@ async def board_smoke(dut):
     # pressed and released, with the status words of the endpoint checked.
     await host.idle(5)
     status = await host.status()
-    assert (status['busy'], status['error'], status['code'], status['total']) == (0, 0, 0, 0), status
+    assert status == (0, 0, 0, 0, 0, 0), status
     await host.send(bytes([0x5A]))
     await settle(system.clk_i, 4)
     await ReadOnly()

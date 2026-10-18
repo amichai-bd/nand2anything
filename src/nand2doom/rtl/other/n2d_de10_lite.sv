@@ -27,6 +27,9 @@ module n2d_de10_lite (
     logic [1:0] bank, dqm;
     logic cke, cs_n, ras_n, cas_n, we_n, dq_oe;
     logic [15:0] dq_out, dq_in;
+    logic jtag_tck, jtag_tdi, jtag_tdo, jtag_capture, jtag_shift;
+    logic jtag_update, jtag_update_ir;
+    logic [1:0] jtag_ir;
 
     n2d_de10_lite_clock u_clock (.reference_clk_i(MAX10_CLK1_50),
         .reset_i(!RESET_N), .clk_25_o(clk_25), .locked_o(locked));
@@ -36,6 +39,14 @@ module n2d_de10_lite (
     assign system_reset = reset || !init_done;
     assign LEDR = {system_reset, halt_ack, init_done, locked};
 
+    // Host keyboard: the common Virtual JTAG wrapper presents the USB-Blaster
+    // hub's scan ports to the keyboard endpoint inside n2d_system
+    // (io/HAS.md#jtag-keyboard-composition).
+    n2a_jtag_virtual u_jtag_virtual (
+        .tck_o(jtag_tck), .tdi_o(jtag_tdi), .tdo_i(jtag_tdo), .ir_o(jtag_ir),
+        .capture_o(jtag_capture), .shift_o(jtag_shift), .update_o(jtag_update),
+        .update_ir_o(jtag_update_ir));
+
     // Architectural observation ports are simulation/debug monitors, not pins.
     /* verilator lint_off PINCONNECTEMPTY */
     // Half-width framebuffer banks keep both banks within the MAX 10 M9K
@@ -43,9 +54,10 @@ module n2d_de10_lite (
     // 16 KiB two-way (memory/HAS.md).
     n2d_system #(.FRAMEBUFFER_FULL_WIDTH(1'b0), .DCACHE_WAYS(2),
                  .DCACHE_PREFETCH_LINES(2)) u_system (
-        .scan_tck_i(1'b0), .scan_tdi_i(1'b0), .scan_capture_i(1'b0),
-        .scan_shift_i(1'b0), .scan_update_i(1'b0), .scan_update_ir_i(1'b0),
-        .scan_ir_i(2'b00), .scan_tdo_o(),
+        .scan_tck_i(jtag_tck), .scan_tdi_i(jtag_tdi),
+        .scan_capture_i(jtag_capture), .scan_shift_i(jtag_shift),
+        .scan_update_i(jtag_update), .scan_update_ir_i(jtag_update_ir),
+        .scan_ir_i(jtag_ir), .scan_tdo_o(jtag_tdo),
         .clk_i(clk_25),
         .reset_i(system_reset),
         .uart_rx_i(UART_RXD),

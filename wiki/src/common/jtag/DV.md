@@ -30,7 +30,20 @@ The `Bench` is the base for consumer tests:
 | `hack_jtag_keys` | `hack_ps2_keys`, KBD values | [nand2tetris system DV](../../nand2tetris/system/DV.md) |
 | `n2d_jtag_input` | `n2d_ps2_keyboard`, physical, UART and CPU INJECT producers | [nand2doom io DV](../../nand2doom/io/DV.md#jtag-keyboard-input) |
 
+Board-top targets elaborate the top's `n2a_jtag_virtual` on the
+`sld_virtual_jtag` stub and play the hub with
+[`vjtag_stub_host.py`](../../../../src/common/dv/jtag/vjtag_stub_host.py)
+(`StubHost`: the same IR1/IR2 scans with seven hub pad bits, every status
+word checked):
+
+| Board target | Sink checked | Owner |
+| --- | --- | --- |
+| `n2d_de10_lite`, `n2d_de2_115` | Input-FIFO writes `{extended, break, code}` | [nand2doom io DV](../../nand2doom/io/DV.md#jtag-keyboard-input) |
+| `n2m_de10_lite`, `n2m_de2_115` | `n2m_scancode_buttons` joypad byte and LED | [nand2mario FPGA DV](../../nand2mario/fpga/DV.md) |
+
+The nand2tetris and nand2linux board tops are linted, not simulated: their
+fixture targets above compose the same endpoint-to-sink wiring.
+
 The host protocol, persistent Tcl process and translation are covered
-hardware-free by `tools/jtag/tests/test_n2a_jtag_keyboard.py`.
-`n2a_jtag_virtual` is board-only and only linted against the stub; native fit,
+hardware-free by `tools/jtag/tests/test_n2a_jtag_keyboard.py`. Native fit,
 timing and physical typing are each consumer's evidence.

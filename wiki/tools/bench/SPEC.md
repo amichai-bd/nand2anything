@@ -254,7 +254,7 @@ project's UART rate.
 
 ## Keyboard
 
-Per-tab keyboard mode leaves browser shortcuts intact when off. When on,
+Per-tab keyboard mode preserves browser shortcuts when off. When on,
 `keydown`/`keyup` `KeyboardEvent.code` become Set-2 make/break codes through
 the [JTAG library](../jtag/SPEC.md), one persistent bench session per board,
 and the [common Virtual JTAG endpoint](../../src/common/jtag/HAS.md).
@@ -262,9 +262,9 @@ Browser auto-repeat forwards repeated makes. n2m maps codes to joypad in RTL.
 The n2l console's independent
 [bridge worker](../n2l-console/SPEC.md#bridge-mode) never shares the cable
 with the bench. Focus loss, hidden tab, disconnect or leaving mode releases
-every held key. Delivery errors disable mode and report the library error;
-never replay keys. Every project top uses the common endpoint with no
-private JTAG tap (#616).
+held keys. Delivery errors disable mode and report the library error;
+never replay keys. Every board top binds common `n2a_jtag_virtual` to the
+common endpoint without private taps ([consumers](../../src/common/jtag/HAS.md)).
 
 ## Video
 
