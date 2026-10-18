@@ -5979,38 +5979,38 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_core.py",
-        "run_id": "96d14ee61a3d48eb9d9f88b07dc9a874",
-        "profile": "bench-aiohttp3145-python3147-omarchy-linux-v1",
-        "cache": "clean",
-        "elapsed": 1.6841037319973111,
+        "run_id": "f2b39595a4d64923897c54a719f2e277",
+        "elapsed": 0.58803657599492,
         "result": "PASS",
         "recipe_sha256": "70d5918ce469611780ee5fea65dba8a464abf62ec49d92ea70b5ccbdd83d7d1a",
-        "revision": "a658f27101632ab199fcbd34213ed605ac2d83e8"
+        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
+        "cache": "clean"
       }
     },
     "python:tools/bench/tests/test_bench_server.py": {
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_server.py",
-        "run_id": "ea05b0d3f9c841fb869be43fc7993d19",
-        "profile": "bench-aiohttp3145-python3147-omarchy-linux-v1",
-        "cache": "clean",
-        "elapsed": 3.3269846320035867,
+        "run_id": "1ba423775ede46cab71b808f8e66c218",
+        "elapsed": 0.8027568709803745,
         "result": "PASS",
         "recipe_sha256": "a02a8aa5e1d1a0d4c533f1f8f4ce7112dd54173e3c0da5825269291fd4ee2037",
-        "revision": "a658f27101632ab199fcbd34213ed605ac2d83e8"
+        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
+        "cache": "clean"
       }
     },
     "python:tools/bench/tests/test_bench_synthesis.py": {
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_synthesis.py",
-        "run_id": "4888cb7324db43b3880d7ccc8883fc2e",
-        "elapsed": 5.195400315045845,
+        "run_id": "e55af30bd68647f6b2ea9bacada38450",
+        "elapsed": 3.9435450669843704,
         "result": "PASS",
         "recipe_sha256": "2b530c107269d610d98cadffbf44620f99acef0b9b935a426da55eab999671da",
-        "revision": "2002e4a720ba07d2ee5a47cd0c3869de06c3542c",
-        "profile": "bench-python3123-wsl-linux-jobs1-v1",
+        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
     },
@@ -6018,12 +6018,12 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_loader.py",
-        "run_id": "e57eecda825e410bacc54d83602c82e7",
-        "elapsed": 1.0970248300000094,
+        "run_id": "bd90d2431ed24d309f99a0f19a65bfee",
+        "elapsed": 0.33058084500953555,
         "result": "PASS",
         "recipe_sha256": "d026312dc2414684546cf19c318b3e9a86808a1c1f743675c82f4312291ec903",
-        "revision": "057e5ddc0abb12bf6c1d0b009b6435b4ad14c3fa",
-        "profile": "bench-loader-aiohttp3145-pyserial35-python3123-wsl2-jobs1-v1",
+        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
     },
@@ -6031,12 +6031,12 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_loader_http.py",
-        "run_id": "65c841c5c657493685b326d6c6b844b2",
-        "elapsed": 1.9317533830180764,
+        "run_id": "03f40f65a22c4064a705c2b94d97e018",
+        "elapsed": 0.49701916601043195,
         "result": "PASS",
         "recipe_sha256": "5c4bf7e56f60e98e800289367312d5a4e1e149c547621467030f40f602cf8ed9",
-        "revision": "f1d40e8746c261b4f092618152de347317fbe329",
-        "profile": "bench-loader-aiohttp3145-pyserial35-python3123-wsl2-jobs1-v1",
+        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
     },
@@ -6057,12 +6057,12 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_import.py",
-        "run_id": "5b27d05784a042729a5e316cda4a220c",
-        "elapsed": 0.7851620569708757,
+        "run_id": "30516f5c656f45f68e142489c88e46c1",
+        "elapsed": 0.25202342798002064,
         "result": "PASS",
         "recipe_sha256": "a9bd4bb0e318ca586758fedcbaa2dcaac72fb94cd3455a9dfcf22746d8e51033",
-        "revision": "f1d40e8746c261b4f092618152de347317fbe329",
-        "profile": "bench-loader-aiohttp3145-pyserial35-python3123-wsl2-jobs1-v1",
+        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
     },
@@ -6077,12 +6077,25 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_catalog_gui.py",
-        "run_id": "511e96a6ac5748349a414a8dfd28a085",
-        "elapsed": 0.7918322139885277,
+        "run_id": "db84fc5723df4dd1a82a8aff18cd8510",
+        "elapsed": 0.41364425304345787,
         "result": "PASS",
         "recipe_sha256": "9f43a8f187fe780b0a188359b51591e51c86fdf0f775b44f743c289b13da858e",
-        "revision": "8d7bb6bd550285e9854a44407673c5a3e22e4278",
-        "profile": "bench-catalog-node22220-python3123-wsl2-jobs1-v1",
+        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
+        "cache": "clean"
+      }
+    },
+    "python:tools/bench/tests/test_sof_library.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_sof_library.py",
+        "run_id": "9f1a150772b1470f822af081b9eeacd9",
+        "elapsed": 0.40649690298596397,
+        "result": "PASS",
+        "recipe_sha256": "6b6ecf3e7d769666555c24bb0c41c237be07a0f774b86531ecf60613dbe0c908",
+        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
     }
