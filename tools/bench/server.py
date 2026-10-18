@@ -6,12 +6,14 @@ this user can open (peer credentials checked), for the TUI.
 
 Extension points for later sub-issues:
 - `Bench.physical` lists the actions that need a second confirmation, with the
-  function that builds the text the owner confirms;
+  function (plain or async) that builds the text the owner confirms from the
+  board and the request body;
 - `Bench.handlers` maps a WebSocket message type to an async handler;
 - `Ownership.hooks`, `Ownership.cable()` and `Ownership.uart()` hold and
   serialize the board's devices.
 """
 import asyncio
+import inspect
 import json
 import os
 import signal
@@ -31,12 +33,14 @@ from actionlog import ActionLog
 from auth import CLOSE_SESSION_ENDED, Confirmations, RateLimiter, Session, Sessions, verify_password
 from ownership import Ownership, Refused
 from presence import Presence
+from synthesis import Queue, SynthesisError
 
 STATIC = Path(__file__).resolve().parent / 'static'
 COOKIE = '__Host-bench'
 POLL_SECONDS = 5
 SWEEP_SECONDS = 5
 MAX_BODY = 16 * 1024
+SYNTHESIS_TAIL_JOBS = 5   # a newly opened tab receives the log tails of this many latest jobs
 PUBLIC = ('/login', '/api/login', '/static/')
 HEADERS = {
     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
@@ -70,7 +74,7 @@ def peer_uid(request):
 
 class Bench:
     def __init__(self, registry, password_hash, presence=None, log=None, clock=time.time,
-                 monotonic=time.monotonic):
+                 monotonic=time.monotonic, synthesis=None):
         self.registry = registry
         self.password_hash = password_hash
         self.sessions = Sessions(clock)
@@ -81,7 +85,11 @@ class Bench:
         self.log = log or ActionLog(registry.boards, registry.projects)
         self.snapshot = {}
         self.sockets = {bid: {} for bid in registry.boards}   # open tab socket -> its session
-        self.physical = {'attach': self.ownership.subject}
+        self.synthesis = synthesis or Queue(registry, self.log, clock=clock)
+        self.synthesis.on_change.append(self.synthesis_changed)
+        self.synthesis.on_lines.append(self.synthesis_lines)
+        self.physical = {'attach': lambda board_id, _data: self.ownership.subject(board_id),
+                         'synthesize': self.synthesis_subject}
         self.handlers = {}
         self._verify = asyncio.Semaphore(1)   # one scrypt at a time bounds memory and guessing rate
         self._refresh = asyncio.Lock()
@@ -109,6 +117,26 @@ class Bench:
 
     def ended(self, session):
         return session is not LOCAL_SESSION and not self.sessions.alive(session)
+
+    async def synthesis_subject(self, board_id, data):
+        """The text the owner confirms to queue a build: project, board, device and the resolved commit."""
+        project = data.get('project') if data else None
+        self.synthesis.flow(project, board_id)
+        sha = await self.synthesis.resolve(data.get('commit'))
+        return self.synthesis.subject(project, board_id, sha), sha
+
+    async def broadcast(self, message):
+        """The queue is host-wide: every open tab of every board sees it."""
+        for sockets in self.sockets.values():
+            for ws, session in list(sockets.items()):
+                if not self.ended(session):
+                    await self.send(ws, message)
+
+    async def synthesis_changed(self, _job):
+        await self.broadcast(self.synthesis.view())
+
+    async def synthesis_lines(self, job, lines):
+        await self.broadcast(dict(type='synthesis-log', job=job.id, lines=lines))
 
     async def send(self, ws, message):
         try:
@@ -235,6 +263,13 @@ async def state(request):
                                   warnings=list(bench.registry.warnings)))
 
 
+async def _subject(bench, action, board_id, data):
+    subject = bench.physical[action](board_id, data)
+    if inspect.isawaitable(subject):
+        subject = await subject
+    return subject[0] if isinstance(subject, tuple) else subject
+
+
 async def confirm(request):
     """First step of a physical action: return the exact text to confirm and a single-use token."""
     bench = request.app[BENCH]
@@ -243,7 +278,11 @@ async def confirm(request):
     action = data.get('action') if data else None
     if action not in bench.physical:
         return _error(400, 'unknown physical action')
-    subject = bench.physical[action](board_id)
+    try:
+        subject = await _subject(bench, action, board_id, data)
+    except SynthesisError as refused:
+        bench.log.record('confirm', f'refused-{refused.category}', board=board_id)
+        return _error(400 if refused.category == 'input' else 409, refused.reason, refused.category)
     token = bench.confirmations.issue(request[SESSION], board_id, action, subject)
     bench.log.record('confirm', 'ok', board=board_id)
     return web.json_response(dict(action=action, subject=subject, token=token,
@@ -256,7 +295,7 @@ async def attach(request):
     data = await _body(request)
     token = data.get('token') if data else None
     if not bench.confirmations.take(token, request[SESSION], board_id, 'attach',
-                                    bench.physical['attach'](board_id)):
+                                    await _subject(bench, 'attach', board_id, data)):
         bench.log.record('attach', 'refused-confirmation', board=board_id)
         return _error(403, 'confirmation missing, expired or for another action', 'confirmation')
     try:
@@ -283,6 +322,59 @@ async def detach(request):
     return web.json_response(bench.view(board_id))
 
 
+async def synthesize(request):
+    """Queue a confirmed build. The subject is rebuilt from the request, so the token binds the exact
+    project and the commit SHA the ref named at confirmation time."""
+    bench = request.app[BENCH]
+    board_id = bench.board_id(request)
+    data = await _body(request) or {}
+    try:
+        subject, sha = await bench.synthesis_subject(board_id, data)
+    except SynthesisError as refused:
+        bench.log.record('synthesize', f'refused-{refused.category}', board=board_id)
+        return _error(400 if refused.category == 'input' else 409, refused.reason, refused.category)
+    if not bench.confirmations.take(data.get('token'), request[SESSION], board_id, 'synthesize', subject):
+        bench.log.record('synthesize', 'refused-confirmation', board=board_id)
+        return _error(403, 'confirmation missing, expired or for another action', 'confirmation')
+    job = bench.synthesis.submit(data['project'], board_id, sha)
+    bench.log.record('synthesize', 'ok', board=board_id, project=job.project)
+    await bench.synthesis_changed(job)
+    return web.json_response(job.view())
+
+
+def _job(bench, request):
+    try:
+        return bench.synthesis.job(request.match_info['job'])
+    except SynthesisError:
+        raise web.HTTPNotFound(text='unknown job') from None
+
+
+async def synthesis_state(request):
+    return web.json_response(request.app[BENCH].synthesis.view())
+
+
+async def synthesis_cancel(request):
+    bench = request.app[BENCH]
+    job = _job(bench, request)
+    try:
+        await bench.synthesis.cancel(job.id)
+    except SynthesisError as refused:
+        bench.log.record('cancel', f'refused-{refused.category}', board=job.board, project=job.project)
+        return _error(409, refused.reason, refused.category)
+    bench.log.record('cancel', 'ok', board=job.board, project=job.project)
+    await bench.synthesis_changed(job)
+    return web.json_response(job.view())
+
+
+async def synthesis_log(request):
+    """The job's whole log as plain text (the WebSocket carries only its live lines and recent tail)."""
+    bench = request.app[BENCH]
+    path = bench.synthesis.log_path(_job(bench, request))
+    if not path.is_file():
+        return web.Response(text='', content_type='text/plain')
+    return web.FileResponse(path, headers={'Content-Type': 'text/plain; charset=utf-8'})
+
+
 async def board_socket(request):
     bench = request.app[BENCH]
     board_id = bench.board_id(request)
@@ -298,6 +390,10 @@ async def board_socket(request):
     bench.sockets[board_id][ws] = session
     try:
         await bench.send(ws, bench.view(board_id))
+        await bench.send(ws, bench.synthesis.view())
+        for job in bench.synthesis.jobs[-SYNTHESIS_TAIL_JOBS:]:
+            if job.tail:
+                await bench.send(ws, dict(type='synthesis-log', job=job.id, lines=list(job.tail), replace=True))
         if not bench.snapshot:
             asyncio.ensure_future(bench.refresh())
         async for message in ws:
@@ -338,6 +434,10 @@ def make_app(bench, local=False):
         web.post('/api/boards/{board}/confirm', confirm),
         web.post('/api/boards/{board}/attach', attach),
         web.post('/api/boards/{board}/detach', detach),
+        web.post('/api/boards/{board}/synthesize', synthesize),
+        web.get('/api/synthesis', synthesis_state),
+        web.post('/api/synthesis/{job}/cancel', synthesis_cancel),
+        web.get('/api/synthesis/{job}/log', synthesis_log),
         web.get('/ws/boards/{board}', board_socket),
         web.static('/static', STATIC, follow_symlinks=False),
     ])
@@ -373,7 +473,8 @@ async def serve(bench, ssl_context, socket_path):
     await web.UnixSite(local, str(socket_path)).start()
     os.chmod(socket_path, 0o600)   # the directory is already 0700; the socket is owner-only too
     bench.log.record('start', 'ok')
-    tasks = [asyncio.create_task(bench.poll()), asyncio.create_task(bench.sweep())]
+    tasks = [asyncio.create_task(bench.poll()), asyncio.create_task(bench.sweep()),
+             asyncio.create_task(bench.synthesis.run())]
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for number in (signal.SIGINT, signal.SIGTERM):
@@ -386,6 +487,8 @@ async def serve(bench, ssl_context, socket_path):
             loop.remove_signal_handler(number)
         for task in tasks:
             task.cancel()
+        # The worker's cancellation stops its running job's tagged processes before the daemon exits.
+        await asyncio.gather(*tasks, return_exceptions=True)
         for board_id in list(bench.ownership.attached):
             await bench.ownership.detach(board_id)
         await lan.cleanup()

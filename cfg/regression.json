@@ -6000,6 +6000,19 @@
         "recipe_sha256": "a02a8aa5e1d1a0d4c533f1f8f4ce7112dd54173e3c0da5825269291fd4ee2037",
         "revision": "a658f27101632ab199fcbd34213ed605ac2d83e8"
       }
+    },
+    "python:tools/bench/tests/test_bench_synthesis.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_bench_synthesis.py",
+        "run_id": "4888cb7324db43b3880d7ccc8883fc2e",
+        "elapsed": 5.195400315045845,
+        "result": "PASS",
+        "recipe_sha256": "2b530c107269d610d98cadffbf44620f99acef0b9b935a426da55eab999671da",
+        "revision": "2002e4a720ba07d2ee5a47cd0c3869de06c3542c",
+        "profile": "bench-python3123-wsl-linux-jobs1-v1",
+        "cache": "clean"
+      }
     }
   }
 }
