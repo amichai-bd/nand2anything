@@ -131,6 +131,7 @@ class RetainedTests(unittest.TestCase):
             self.files[self.prefix+'/'+name] = self.source_data
         for name in ('src/nand2mario/tools/n2m_quartus.py','src/nand2mario/cfg/n2m_quartus.json'):
             self.files['provenance/measured-tools/original-mario/'+name] = self.source_data
+        self.source_map = {'src/nand2mario/cfg/n2m_de2_115_quartus.json': canonical(self.inputs['config'])}
         self.write()
 
     def write(self):
@@ -144,7 +145,7 @@ class RetainedTests(unittest.TestCase):
 
     def capture(self, **kwargs):
         return capture(self.root,self.pin,'retained-616','n2m','de2-115',self.reg,
-                       source_reader=kwargs.get('source_reader',lambda source,name:self.source_data),clock=lambda:2000)
+                       source_reader=kwargs.get('source_reader',lambda source,name:self.source_map.get(name,self.source_data)),clock=lambda:2000)
 
     def test_original_identity_date_and_tool_limit_survive_without_git(self):
         record,image,proofs=self.capture()
@@ -157,6 +158,12 @@ class RetainedTests(unittest.TestCase):
         lib.publish(record,image,proofs,self.reg)
         with patch('retained_library.source_bytes', side_effect=AssertionError('must not need author git')):
             self.assertFalse(lib.images('de2-115',self.reg)[0].reasons)
+
+    def test_wrong_effective_board_configuration_is_not_admitted(self):
+        self.source_map['src/nand2mario/cfg/n2m_de2_115_quartus.json']=canonical(
+            dict(self.inputs['config'], clock_hz=50000000))
+        with self.assertRaisesRegex(ValueError,'configuration differs'):
+            self.capture()
 
     def test_original_617_format_remains_distinct(self):
         prefix = 'transfer-de2_115'
@@ -173,8 +180,11 @@ class RetainedTests(unittest.TestCase):
         raw=canonical(dict(source=self.source, files={name:{'sha256':digest(data),'bytes':len(data)}
                                                       for name,data in files.items()}))
         (self.root/'retention-manifest.json').write_bytes(raw)
+        config=dict(inputs['config']);config.pop('board');config['boards']={'de2_115':{}}
+        sources={'src/nand2doom/cfg/n2d_quartus.json':canonical(config),
+                 'src/nand2doom/tools/quartus.py':b'BOARD_DEFAULTS = {}'}
         record,image,proofs=capture(self.root,digest(raw),'retained-617','n2d','de2-115',self.reg,
-                                   source_reader=lambda source,name:self.source_data,clock=lambda:2000)
+                                   source_reader=lambda source,name:sources.get(name,self.source_data),clock=lambda:2000)
         self.assertEqual(record['provenance']['kind'],'retained-617')
         self.assertIsNone(record['built_at'])
         lib=Library(self.root/'published')

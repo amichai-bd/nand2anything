@@ -5,6 +5,7 @@ import to compare measured source bytes. Published records carry the originals
 and can be checked after the author worktree has been removed.
 """
 import argparse
+import ast
 import json
 from pathlib import Path
 import time
@@ -37,6 +38,36 @@ def proof_hash(manifest, name):
     return value['sha256'] if isinstance(value, dict) else value
 
 
+
+def measured_config_paths(project, board):
+    if project == 'n2d':
+        return 'src/nand2doom/tools/quartus.py', 'src/nand2doom/cfg/n2d_quartus.json'
+    config = 'n2m_de2_115_quartus.json' if board == 'de2-115' else 'n2m_quartus.json'
+    return 'src/nand2mario/tools/n2m_quartus.py', 'src/nand2mario/cfg/' + config
+
+
+def verify_config(project, board, inputs, proofs):
+    launcher, name = measured_config_paths(project, board)
+    config = json.loads(proofs['source/' + name])
+    if project == 'n2d':
+        # Read literal declarative defaults from the measured launcher without
+        # importing/executing project code or substituting current-main policy.
+        declarations = ast.parse(proofs['source/' + launcher])
+        defaults = next(ast.literal_eval(node.value) for node in declarations.body
+                        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'BOARD_DEFAULTS'
+                                                               for t in node.targets))
+        boards = config.pop('boards', {})
+        original_board = board.replace('-', '_')
+        if original_board != 'de10_lite':
+            overrides = dict(boards[original_board])
+            replacements = overrides.pop('source_replacements', {})
+            config = dict(config, **overrides, sources=[replacements.get(n,n) for n in config['sources']])
+        config['board'] = original_board
+        for key,value in defaults.items():
+            config.setdefault(key,value)
+    if canonical(config) != canonical(inputs['config']):
+        raise ValueError('retained effective board configuration differs from measured source')
+
 def verify(record, image, proofs, registry):
     provenance = record['provenance']
     kind, project, board = provenance['kind'], record['project'], record['board']
@@ -54,6 +85,10 @@ def verify(record, image, proofs, registry):
     evidence = json.loads(original(proofs, prefix + '/evidence.json'))
     summary = json.loads(original(proofs, summary_name))
     source = record['source']
+    try:
+        verify_config(project, board, inputs, proofs)
+    except (SyntaxError, StopIteration) as exc:
+        raise ValueError('measured configuration/default proof missing') from exc
     config = inputs['config']
     if (config.get('project') != project + '_' + board.replace('-', '_')
             or config.get('device') != registry.board(board).device or config.get('clock_hz') != 25000000
@@ -169,6 +204,8 @@ def capture(retained, manifest_sha256, kind, project, board, registry, source_re
             if data != source_reader(source, name):
                 raise ValueError('measured tool/config snapshot differs from original source')
             proofs['source/' + name] = data
+    for name in measured_config_paths(project, board):
+        proofs['source/' + name] = source_reader(source, name)
     date = None
     for name in manifest['files']:
         if name.startswith(prefix + '/') and Path(name).suffix in ('.rpt', '.summary', '.tsv'):
