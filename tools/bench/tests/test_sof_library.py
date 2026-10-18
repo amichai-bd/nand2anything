@@ -35,6 +35,41 @@ class LibraryTests(unittest.TestCase):
     def rows(self, board='de2-115'):
         return Catalog(self.reg, self.root/'legacy', self.lib).images(board)
 
+    def test_invalid_dates_are_isolated_from_valid_neighbor(self):
+        self.lib.publish(*self.data(), self.reg)
+        for value in (1e100, -1e100, float('inf'), float('-inf'), float('nan'),
+                      True, False, '1234', None, 10**400):
+            with self.subTest(value=value):
+                record, image, proofs = self.data()
+                receipt = dict(self.receipt, built=value)
+                proofs['receipt.json'] = json.dumps(receipt).encode()
+                record['files']['receipt.json'] = digest(proofs['receipt.json'])
+                raw = canonical(record)
+                target = self.lib.root/'n2d/de2-115'/('invalid-' + digest(raw))
+                target.mkdir()
+                (target/'provenance').mkdir()
+                (target/'manifest.json').write_bytes(raw)
+                (target/'image.sof').write_bytes(image)
+                (target/'provenance/receipt.json').write_bytes(proofs['receipt.json'])
+                rows = self.rows()
+                self.assertEqual(sum(not row.reasons for row in rows), 1)
+                self.assertTrue(next(row for row in rows if row.reasons).reasons)
+        for value in (0, -1, 1234.5):
+            self.assertTrue(utc(value).endswith('Z'))
+
+    def test_lock_contention_has_finite_deadline(self):
+        import fcntl
+        import os
+        self.lib.root.mkdir()
+        fd = os.open(self.lib.root/'.publish.lock', os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH)
+            with self.assertRaisesRegex(TimeoutError, 'deadline'):
+                self.lib.publish(*self.data(), self.reg, lock_timeout=0)
+        finally:
+            os.close(fd)
+        self.assertEqual(self.rows(), [])
+
     def test_immutable_duplicate_and_durable_receipt(self):
         data = self.data()
         target = self.lib.publish(*data, self.reg)

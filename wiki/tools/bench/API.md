@@ -139,7 +139,8 @@ Layout: `PROJECT/BOARD/BUILDSTAMP-SOURCE12-SOFHASH12-RECORDSHA256/`, with
 Board names are bench IDs (`de2-115`, `de10-lite`). BUILDSTAMP is
 `YYYYMMDDTHHMMSSZ` or `unknown`. The full canonical manifest SHA-256 prevents
 truncated-name collisions. Publication validates a hidden staging directory,
-flushes files and atomically renames under a short library-only lock. Existing
+flushes files and atomically renames under a library-only lock. Queue publication
+runs in an owned worker; nonblocking lock acquisition has a 30-second deadline. Existing
 identical records are reused; different records never overwrite old content.
 The lock never covers synthesis, UART or programming.
 
@@ -149,9 +150,14 @@ full source SHA, image SHA-256/size, `built_at` (UTC or null), original
 SHA-256 proof map. Catalog and execution revalidate captured bytes and gates.
 Queue records retain unchanged schema1 receipts and available original project
 manifests/reports before tree deletion; no stronger historical queue admission
-requirement is imposed. Publication follows confirmed process cleanup and the
-last cancellation check. Failed/cancelled jobs cannot publish programmable
-success. Manually placed SOFs appear with missing-provenance reasons; filenames
+requirement is imposed. Publication follows confirmed process cleanup. Cancellation and commit reservation
+are serialized before rename: cancellation first removes only the owned pending
+record; commit first completes the durable commit or rollback and reports its
+actual outcome. Repeated cancellation joins the worker before releasing captured
+bytes, host locks or the quarantine marker. Unconfirmed process cleanup keeps
+the host slot quarantined. Invalid nonnumeric, boolean, nonfinite or out-of-range
+queue build dates refuse that library record without hiding valid neighbors;
+legacy schema1 admission remains unchanged. Manually placed SOFs appear with missing-provenance reasons; filenames
 never establish board, source or gate success.
 
 Library image items add `origin:"library"`, `board`, `device`, `source`,

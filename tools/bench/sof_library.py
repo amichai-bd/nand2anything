@@ -6,6 +6,9 @@ again; programming consumes those captured bytes, not a path checked earlier.
 import datetime as dt
 import fcntl
 import json
+import math
+import threading
+import time
 import os
 import shutil
 from pathlib import Path
@@ -31,7 +34,14 @@ def relative(name):
 
 
 def utc(seconds):
-    return dt.datetime.fromtimestamp(seconds, dt.timezone.utc).isoformat().replace('+00:00', 'Z')
+    if type(seconds) not in (int, float):
+        raise ValueError('build date requires finite numeric seconds')
+    try:
+        if not math.isfinite(seconds):
+            raise ValueError('build date requires finite numeric seconds')
+        return dt.datetime.fromtimestamp(seconds, dt.timezone.utc).isoformat().replace('+00:00', 'Z')
+    except (OverflowError, OSError) as exc:
+        raise ValueError('build date outside supported UTC range') from exc
 
 
 def timestamp(value):
@@ -90,12 +100,40 @@ def validate(record, image, proofs, board, registry):
         raise ValueError('unrecognized library provenance; image is unverified')
 
 
+class PublicationCancelled(Exception):
+    """Cancellation won before the immutable commit was reserved."""
+
+
+class Publication:
+    """Thread-safe arbitration; the mutex protects no filesystem operations."""
+    def __init__(self):
+        self._mutex = threading.Lock()
+        self.cancelled = threading.Event()
+        self.committing = False
+
+    def cancel(self):
+        with self._mutex:
+            if not self.committing:
+                self.cancelled.set()
+
+    def check(self):
+        if self.cancelled.is_set():
+            raise PublicationCancelled('cancelled before library commit')
+
+    def commit(self):
+        with self._mutex:
+            self.check()
+            self.committing = True
+
+
 class Library:
     def __init__(self, root=None):
         self.root = Path(root).expanduser().absolute() if root is not None else default_root()
 
-    def publish(self, record, image, proofs, registry):
+    def publish(self, record, image, proofs, registry, *, publication=None, lock_timeout=30.0):
         """Validate, fsync and rename under a short metadata lock; never overwrite."""
+        publication = publication or Publication()
+        publication.check()
         validate(record, image, proofs, record['board'], registry)
         raw = canonical(record)
         identity = digest(raw)
@@ -107,16 +145,28 @@ class Library:
         target.parent.mkdir(parents=True, exist_ok=True)
         lock = os.open(self.root / '.publish.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            deadline = time.monotonic() + lock_timeout
+            while True:
+                publication.check()
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError('SOF library publication lock deadline exceeded')
+                    publication.cancelled.wait(min(0.05, remaining))
             if target.exists():
                 existing, existing_image, existing_proofs = self.read(target)
                 if canonical(existing) != raw or existing_image != image or existing_proofs != proofs:
                     raise ValueError('immutable library record collision or tampering')
+                publication.commit()
                 return target
             with tempfile.TemporaryDirectory(prefix='.pending-', dir=target.parent) as temporary:
                 pending = Path(temporary)
                 for name, data in {'image.sof': image, 'manifest.json': raw,
                                    **{'provenance/' + relative(k): v for k, v in proofs.items()}}.items():
+                    publication.check()
                     path = pending / name
                     path.parent.mkdir(parents=True, exist_ok=True)
                     with path.open('xb') as stream:
@@ -130,6 +180,7 @@ class Library:
                         os.fsync(fd)
                     finally:
                         os.close(fd)
+                publication.commit()
                 pending.rename(target)
                 try:
                     fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
