@@ -64,7 +64,8 @@ module n2l_uart_mem_link (
         .mem_req_addr_o(req_address), .mem_req_wdata_o(req_data), .mem_rsp_valid_i(rsp_valid),
         .mem_rsp_rdata_i(rsp_data), .mem_rsp_error_i(rsp_error)
     );
-    `N2A_ASSERT_ERROR_NEVER(n2l_uart_mem_legacy_claim, clk, rst,
-        legacy_q && !runtime && frame_start)
-    `N2A_ASSERT_ERROR_NEVER(n2l_uart_mem_owned_rx, clk, rst, owner && project_rx_valid)
+    `N2A_ASSERT_CLOCKED_ARST_FATAL(clk, rst,
+        !(legacy_q && !runtime && frame_start), "endpoint stole legacy boot ownership")
+    `N2A_ASSERT_CLOCKED_ARST_FATAL(clk, rst,
+        !(owner && project_rx_valid), "endpoint frame leaked to project RX")
 endmodule
