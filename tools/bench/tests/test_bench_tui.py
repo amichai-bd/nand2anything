@@ -271,7 +271,7 @@ class ViewTests(Daemon):
             received.append((board_id, data['code'], data['down']))
         self.bench.handlers['key'] = key
         async def keyboard(bench, board_id, ws, data):
-            await bench.send(ws, dict(type='keyboard', active=data['action'] != 'stop'))
+            await bench.send(ws, dict(type='keyboard', active=data['action'] != 'stop', session=data['session']))
         self.bench.handlers['keyboard'] = keyboard
         app = await self.tui_app()
         async with app.run_test(size=(120, 60)) as pilot:
@@ -309,13 +309,16 @@ class KeyboardLifecycleTests(Daemon):
     async def asyncSetUp(self):
         await super().asyncSetUp()
         self.controls, self.keys = [], []
+        self.control_messages, self.key_messages = [], []
         self.acknowledge = False
         async def keyboard(bench, board, ws, data):
             self.controls.append((board, data['action']))
+            self.control_messages.append(data)
             if self.acknowledge:
-                await bench.send(ws, dict(type='keyboard', active=data['action'] != 'stop'))
+                await bench.send(ws, dict(type='keyboard', active=data['action'] != 'stop', session=data['session']))
         async def key(bench, board, ws, data):
             self.keys.append((data['code'], data['down']))
+            self.key_messages.append(data)
         self.bench.handlers.update(keyboard=keyboard, key=key)
 
     async def test_start_waits_for_ack_and_pending_stop_ignores_late_start(self):
@@ -333,11 +336,11 @@ class KeyboardLifecycleTests(Daemon):
             self.assertEqual(pane.keyboard_waiting, 'start')
             await pilot.press('f12')
             await until(pilot, lambda: (BOARD, 'stop') in self.controls)
-            await self.push(dict(type='keyboard', active=True))
+            await self.push(dict(type='keyboard', active=True, session=pane.keyboard_session))
             await pilot.pause()
             self.assertFalse(pane.keyboard)
             self.assertEqual(pane.keyboard_waiting, 'stop')
-            await self.push(dict(type='keyboard', active=False))
+            await self.push(dict(type='keyboard', active=False, session=pane.keyboard_session))
             await until(pilot, lambda: pane.keyboard_waiting is None)
             self.assertEqual(self.keys, [])
 
@@ -358,7 +361,7 @@ class KeyboardLifecycleTests(Daemon):
                 await until(pilot, lambda: (BOARD, 'release') in self.controls)
                 self.assertTrue(pane.keyboard)
                 self.assertTrue(pane.query_one('#refresh').has_focus)
-                await self.push(dict(type='keyboard', active=False, error='delivery failed'))
+                await self.push(dict(type='keyboard', active=False, error='delivery failed', session=pane.keyboard_session))
                 await until(pilot, lambda: not pane.keyboard)
                 self.assertIn('delivery failed', str(pane.query_one('#message').renderable))
                 await pilot.press('a')
@@ -375,6 +378,80 @@ class KeyboardLifecycleTests(Daemon):
                 await until(pilot, lambda: pane.keyboard_waiting is None)
                 self.assertFalse(pane.keyboard)
                 self.assertEqual(self.controls[-1], (BOARD, 'stop'))
+
+
+    async def test_session_tokens_ignore_old_replies_and_serialize_restart(self):
+        app = await self.tui_app()
+        async with app.run_test(size=(140, 70)) as pilot:
+            pane = app.pane(BOARD)
+            await until(pilot, lambda: pane.ws is not None)
+            await pane.request_keyboard(True)
+            await until(pilot, lambda: len(self.control_messages) == 1)
+            old = self.control_messages[-1]['session']
+            self.assertRegex(old, r'^[!-~]{1,64}$')
+            await pane.request_keyboard(False)
+            await pane.toggle_keyboard()  # restart while stopping is ignored
+            await until(pilot, lambda: len(self.control_messages) == 2)
+            self.assertEqual([m['action'] for m in self.control_messages], ['start', 'stop'])
+            self.assertEqual({m['session'] for m in self.control_messages}, {old})
+            await self.push(dict(type='keyboard', active=True, session=old))
+            await pilot.pause()
+            self.assertFalse(pane.keyboard)
+            self.assertEqual(pane.keyboard_waiting, 'stop')
+            await self.push(dict(type='keyboard', active=False, session=old))
+            await until(pilot, lambda: pane.keyboard_waiting is None)
+            await pane.request_keyboard(True)
+            await until(pilot, lambda: len(self.control_messages) == 3)
+            fresh = self.control_messages[-1]['session']
+            self.assertNotEqual(old, fresh)
+            for response in [dict(active=False, session=old),
+                             dict(active=False, error='stale key refused', session=old),
+                             dict(active=True), dict(active=False, error='legacy')]:
+                await self.push(dict(type='keyboard', **response))
+            await pilot.pause()
+            self.assertEqual(pane.keyboard_session, fresh)
+            self.assertEqual(pane.keyboard_waiting, 'start')
+            await self.push(dict(type='keyboard', active=True, session=fresh))
+            await until(pilot, lambda: pane.keyboard)
+            await pane.send_keys(['KeyA'])
+            await until(pilot, lambda: len(self.key_messages) == 2)
+            self.assertEqual([m['session'] for m in self.key_messages], [fresh, fresh])
+            await self.push(dict(type='keyboard', active=False, session=old))
+            await pilot.pause()
+            self.assertTrue(pane.keyboard)
+            await self.push(dict(type='keyboard', active=False, error='current failure', session=fresh))
+            await until(pilot, lambda: not pane.keyboard)
+            self.assertIsNone(pane.keyboard_session)
+            self.assertIn('current failure', str(pane.query_one('#message').renderable))
+            await pane.request_keyboard(True)
+            await until(pilot, lambda: len(self.control_messages) == 4)
+            latest = pane.keyboard_session
+            await self.push(dict(type='keyboard', active=True, error='active failure', session=latest))
+            await until(pilot, lambda: len(self.control_messages) == 5)
+            self.assertFalse(pane.keyboard)
+            self.assertIsNone(pane.keyboard_session)
+            self.assertEqual(self.control_messages[-1],
+                             dict(type='keyboard', action='stop', session=latest))
+
+    async def test_pending_start_blur_stops_and_ignores_late_ack(self):
+        app = await self.tui_app()
+        async with app.run_test(size=(140, 70)) as pilot:
+            pane = app.pane(BOARD)
+            await until(pilot, lambda: pane.ws is not None)
+            await pane.request_keyboard(True)
+            await until(pilot, lambda: pane.query_one(tui.ScreenView).has_focus)
+            token = pane.keyboard_session
+            pane.query_one('#refresh').focus()
+            await until(pilot, lambda: (BOARD, 'stop') in self.controls)
+            self.assertEqual(self.control_messages[-1]['session'], token)
+            await self.push(dict(type='keyboard', active=True, session=token))
+            await pilot.pause()
+            self.assertFalse(pane.keyboard)
+            self.assertEqual(pane.keyboard_waiting, 'stop')
+            await self.push(dict(type='keyboard', active=False, session=token))
+            await until(pilot, lambda: pane.keyboard_waiting is None)
+            self.assertEqual(self.keys, [])
+
 
 
 class CatalogTests(Daemon):

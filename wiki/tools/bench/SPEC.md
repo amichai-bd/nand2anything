@@ -1,9 +1,8 @@
 # Board bench
 
-One Python daemon serves a LAN browser GUI and Textual TUI, each with a
-DE2-115 tab and a DE10-Lite tab that can be live simultaneously. The owner
-selects a project and admitted image, confirms programming, loads a program,
-uses the host keyboard, and watches the screen. Every step reports its result.
+One Python daemon serves LAN browser and Textual clients with simultaneous
+DE2-115/DE10-Lite tabs. Project/image selection, confirmed programming, loading,
+keyboard input and screen viewing each report their results.
 
 All projects use two common hardware endpoints:
 
@@ -62,13 +61,6 @@ device, and an action taken in one view shows in the other.
 | Webcam | yes | no |
 | Synthesis queue and logs | yes | yes |
 
-The TUI is a Textual app.
-
-- On the host it connects through a local socket that only the owner's user
-  can open.
-- From another machine it connects over HTTPS with the same login as the
-  GUI.
-
 The Textual client (`tools/bench/tui.py`; pin in
 `tools/bench/requirements.txt`) checks local socket/directory ownership,
 permissions and symlinks before connecting. Remote `--url https://host:port`
@@ -83,6 +75,12 @@ other keys, including Ctrl+C and Ctrl+Q, reach the board. Enable sends
 `{type:"keyboard",active:true}` before sending keys. Disable/F12 sends `stop`;
 focus loss sends `release` without leaving mode. Inactive/error acknowledgements
 and disconnect disable mode; reconnect never restarts it or replays keys.
+Each explicit start generates a fresh printable `session` token (1–64 ASCII
+characters); key/release/stop messages retain it. Tokenless or mismatched
+keyboard replies are ignored, including stale errors. While stopping, restart
+is ignored until matching inactive/error; late active cannot reactivate.
+Matching errors clear intent; active+error also sends same-session stop. Blur cancels pending
+start; active blur releases held keys without leaving mode.
 `{type:"screen",kind:"text",columns,rows,lines,fps}` renders exactly that
 geometry with controls replaced by spaces. Pixel messages (`kind:"pixel"`,
 `width,height,fps`) show size, measured rate and GUI URL.

@@ -17,6 +17,7 @@ and synthesis all use the daemon API shared with the browser.
 """
 import asyncio
 import getpass
+import secrets
 import ssl
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -276,8 +277,13 @@ class ScreenView(Static, can_focus=True):
         await self.pane.send_keys(chord)
 
     async def on_blur(self):
-        if self.pane.keyboard and self.pane.is_attached:
-            await self.pane.send(dict(type='keyboard', action='release'))
+        if not self.pane.is_attached:
+            return
+        if self.pane.keyboard_waiting == 'start':
+            await self.pane.request_keyboard(False)
+        elif self.pane.keyboard:
+            await self.pane.send(dict(type='keyboard', action='release',
+                                      session=self.pane.keyboard_session))
 
 
 def _state(part):
@@ -464,6 +470,7 @@ class BoardPane(VerticalScroll):
         self.keyboard = False
         self.keyboard_requested = False
         self.keyboard_waiting = None
+        self.keyboard_session = None
         self.screen_enabled = True
         self.ws = None
         self.renderers = {'board': self.render_board, 'screen': self.render_screen, 'error': self.render_error,
@@ -602,17 +609,26 @@ class BoardPane(VerticalScroll):
             await self.request_keyboard(not (self.keyboard or self.keyboard_requested))
 
     async def request_keyboard(self, on):
+        if self.keyboard_waiting == 'stop' or (not on and self.keyboard_session is None):
+            return
+        if on:
+            self.keyboard_session = secrets.token_hex(16)
         self.keyboard_requested = on
         self.keyboard_waiting = 'start' if on else 'stop'
         self.set_keyboard(False, 'Starting keyboard…' if on else 'Stopping keyboard…')
         if on:
             self.query_one('#screen', ScreenView).focus()
-        if not await self.send(dict(type='keyboard', action=self.keyboard_waiting)):
+        if not await self.send(dict(type='keyboard', action=self.keyboard_waiting,
+                                    session=self.keyboard_session)):
             self.clear_keyboard('keyboard mode off: the board socket is not connected')
 
     def render_keyboard(self, message):
+        if self.keyboard_session is None or message.get('session') != self.keyboard_session:
+            return  # Old-session errors/ACKs cannot cancel a fresh explicit start.
         error = message.get('error')
         if error:
+            if message.get('active') is True:
+                self.stop_failed_keyboard(self.keyboard_session)
             self.clear_keyboard(f'keyboard mode off: {error}')
         elif message.get('active') is True:
             # An in-flight start acknowledgement must not undo a local stop.
@@ -622,7 +638,13 @@ class BoardPane(VerticalScroll):
         elif message.get('active') is False:
             self.clear_keyboard('keyboard mode off')
 
+    @work(group='keyboard-cleanup')
+    async def stop_failed_keyboard(self, session):
+        # Retain the rejected session even if a fresh explicit start happens first.
+        await self.send(dict(type='keyboard', action='stop', session=session))
+
     def clear_keyboard(self, note):
+        self.keyboard_session = None
         self.keyboard_requested = False
         self.keyboard_waiting = None
         self.set_keyboard(False, note)
@@ -637,10 +659,11 @@ class BoardPane(VerticalScroll):
                  f'{KEYBOARD_EXIT.upper()} leaves' if on else '')
 
     async def send_keys(self, chord):
+        session = self.keyboard_session
         for message in make_break(chord):
-            if not self.keyboard:
+            if not self.keyboard or session is None or session != self.keyboard_session:
                 return
-            if not await self.send(message):
+            if not await self.send(dict(message, session=session)):
                 self.clear_keyboard('keyboard mode off: the board socket is not connected')
                 return
 
