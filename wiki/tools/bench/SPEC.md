@@ -96,9 +96,9 @@ show eligibility reasons, and never silently select a replacement. Program/load
 repeat the selected ID through confirmation and execution. The exact daemon
 subject is shown; eligibility is rechecked there. Full board `loader` pushes
 show CPU state, phase, segment, measured current/total and retained errors.
-Requests are never retried automatically after uncertainty; refresh board
-state and catalog instead. Actions remain disabled during a local pending
-request or reported loader busy state.
+HTTP/login timeouts report readable errors; cancellation propagates. Never retry
+uncertain requests; refresh state/catalog instead. Actions remain disabled during
+a local pending request or reported loader busy state.
 Catalog teardown ends rendering ownership before removing children; late completions
 never render or retry.
 

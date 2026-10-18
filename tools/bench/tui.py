@@ -91,6 +91,9 @@ class Link:
                     raise BenchError(data.get('error') if isinstance(data, dict) else f'login failed '
                                      f'({response.status})')
                 link.headers['Cookie'] = f'{COOKIE}={response.cookies[COOKIE].value}'
+        except asyncio.TimeoutError:
+            await link.close()
+            raise BenchError(f'login to {base} timed out') from None
         except (ClientError, ValueError) as exc:
             await link.close()
             raise BenchError(f'cannot log in to {base}: {exc}') from None
@@ -111,6 +114,9 @@ class Link:
                         if response.status == 200:
                             raise BenchError('bench daemon returned invalid JSON') from None
                         data = {'error': await response.text()}
+        except asyncio.TimeoutError:
+            detail = '; request outcome unknown' if method.upper() != 'GET' else ''
+            raise BenchError(f'bench daemon request timed out{detail}') from None
         except (ClientError, ValueError) as exc:
             raise BenchError(f'bench daemon unreachable: {type(exc).__name__}') from None
         if response.status == 401:

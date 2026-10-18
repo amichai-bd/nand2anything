@@ -13,7 +13,8 @@ import socket
 import sys
 import tempfile
 import unittest
-from unittest.mock import AsyncMock, patch
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock, MagicMock, patch
 from pathlib import Path
 
 try:
@@ -94,6 +95,47 @@ class KeyTests(unittest.TestCase):
     def test_every_key_is_make_then_break(self):
         self.assertEqual([(m['code'], m['down']) for m in tui.make_break(['ShiftLeft', 'KeyA'])],
                          [('ShiftLeft', True), ('KeyA', True), ('KeyA', False), ('ShiftLeft', False)])
+
+
+class LinkTimeoutTests(unittest.IsolatedAsyncioTestCase):
+    async def test_login_timeout_closes_session_and_reports_reason(self):
+        for phase in ('enter', 'body'):
+            with self.subTest(phase=phase):
+                response = MagicMock()
+                response.json = AsyncMock(side_effect=asyncio.TimeoutError())
+                context = MagicMock()
+                context.__aenter__ = AsyncMock(return_value=response,
+                    side_effect=asyncio.TimeoutError() if phase == 'enter' else None)
+                session = MagicMock()
+                session.post.return_value = context
+                session.close = AsyncMock()
+                with patch.object(tui, 'ClientSession', return_value=session), \
+                     patch.object(tui, 'TCPConnector', return_value=None):
+                    with self.assertRaisesRegex(tui.BenchError, 'login.*timed out'):
+                        await tui.Link.remote('https://bench', 'private-password', None)
+                session.post.assert_called_once()
+                session.close.assert_awaited_once()
+
+    async def test_login_and_request_cancellation_propagates_without_retry(self):
+        for login in (True, False):
+            with self.subTest(login=login):
+                context = MagicMock()
+                context.__aenter__ = AsyncMock(side_effect=asyncio.CancelledError())
+                session = MagicMock()
+                session.post.return_value = session.request.return_value = context
+                session.close = AsyncMock()
+                with patch.object(tui, 'ClientSession', return_value=session), \
+                     patch.object(tui, 'TCPConnector', return_value=None):
+                    with self.assertRaises(asyncio.CancelledError):
+                        if login:
+                            await tui.Link.remote('https://bench', 'private-password', None)
+                        else:
+                            await tui.Link(session, 'http://bench').request('POST', '/action')
+                if login:
+                    session.post.assert_called_once()
+                    session.close.assert_awaited_once()
+                else:
+                    session.request.assert_called_once()
 
 
 class SocketPermissionTests(unittest.TestCase):
@@ -609,6 +651,67 @@ class CatalogTests(Daemon):
             self.assertEqual(len(self.actions), 1)
             self.assertIn('Not retried', str(app.pane(BOARD).query_one('#message').renderable))
 
+
+    async def test_total_timeout_after_action_is_not_replayed_and_ui_survives(self):
+        app = await self.tui_app()
+        async with app.run_test(size=(140, 70)) as pilot:
+            catalog = await self.ready(app, pilot)
+            catalog.query_one('#image-choice').value = 'image-a'
+            await until(pilot, lambda: not catalog.query_one('#program-image').disabled)
+            original = app.link.session.request
+            attempts = []
+
+            @asynccontextmanager
+            async def request(method, url, **kwargs):
+                async with original(method, url, **kwargs) as response:
+                    if method == 'POST' and url.endswith(f'/boards/{BOARD}/program'):
+                        attempts.append(kwargs['json'])
+                        # The daemon completed the action; expiry while reading its
+                        # reply is uncertain delivery, not permission to replay it.
+                        await response.read()
+                        raise asyncio.TimeoutError()
+                    yield response
+
+            with patch.object(app.link.session, 'request', request):
+                await self.confirm_dialog(app, pilot, catalog.query_one('#program-image'))
+                app.screen.query_one('#confirm').press()
+                await until(pilot, lambda: not catalog.pending)
+                await until(pilot, lambda: catalog.available)
+                self.assertTrue(app.is_running)
+                note = str(app.pane(BOARD).query_one('#message').renderable)
+                self.assertIn('timed out', note)
+                self.assertIn('Not retried', note)
+                self.assertEqual(len(attempts), 1)
+                self.assertEqual(len(self.actions), 1)
+                self.assertEqual(attempts[0]['image'], 'image-a')
+                await catalog.reload().wait()  # read-only recovery still works
+                self.assertTrue(catalog.available)
+                self.assertEqual(len(self.actions), 1)
+
+    async def test_catalog_read_timeout_is_visible_and_explicit_refresh_recovers(self):
+        app = await self.tui_app()
+        async with app.run_test(size=(140, 70)) as pilot:
+            catalog = await self.ready(app, pilot)
+            original = app.link.session.request
+            attempts = []
+
+            @asynccontextmanager
+            async def request(method, url, **kwargs):
+                if method == 'GET' and url.endswith(f'/boards/{BOARD}/catalog'):
+                    attempts.append(url)
+                    raise asyncio.TimeoutError()
+                async with original(method, url, **kwargs) as response:
+                    yield response
+
+            with patch.object(app.link.session, 'request', request):
+                await catalog.reload().wait()
+                self.assertTrue(app.is_running)
+                self.assertFalse(catalog.available)
+                self.assertIn('timed out', str(catalog.query_one('#catalog-message').renderable))
+                self.assertEqual(len(attempts), 1)
+            await catalog.reload().wait()
+            self.assertTrue(catalog.available)
+            self.assertEqual(self.actions, [])
 
     async def _complete_catalog_during_child_teardown(self, action):
         app = await self.tui_app()
