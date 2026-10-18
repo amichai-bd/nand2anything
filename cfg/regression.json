@@ -6013,6 +6013,19 @@
         "profile": "bench-python3123-wsl-linux-jobs1-v1",
         "cache": "clean"
       }
+    },
+    "python:src/nand2linux/tools/tests/test_n2l_quartus_build.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:src/nand2linux/tools/tests/test_n2l_quartus_build.py",
+        "run_id": "c84e7976465f43d380d6a53e272dd9dc",
+        "profile": "n2l-quartus-fake-python3123-wsl2-jobs1-v1",
+        "cache": "clean",
+        "elapsed": 0.9969636930036359,
+        "result": "PASS",
+        "recipe_sha256": "919945c0bbe36fc9f9859da15e3855fa79aec1fda56272aae4b18428e2def8d7",
+        "revision": "710f1984b5601718f1b51c3a0d670d68e974991e"
+      }
     }
   }
 }
