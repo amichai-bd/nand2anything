@@ -314,6 +314,19 @@ class CatalogPane(Vertical):
         self.pending = False
         self.loader = {}
         self.catalog_state = None
+        self._catalog_live = False
+
+    def on_mount(self):
+        self._catalog_live = True
+
+    def on_prune(self):
+        # Textual dispatches Prune before closing children; Unmount is too late.
+        self._catalog_live = False
+
+    @property
+    def catalog_live(self):
+        # App shutdown stops its message pump before it starts pruning children.
+        return self._catalog_live and self.is_attached and self.app.is_running
 
     def compose(self) -> ComposeResult:
         yield Static('Loading catalog…', id='catalog-message', markup=False)
@@ -332,6 +345,8 @@ class CatalogPane(Vertical):
         self.query_one('#catalog-message', Static).update(Text(message))
 
     def update_board(self, view):
+        if not self.catalog_live:
+            return
         self.loader = view.get('loader') or {}
         progress = self.loader.get('progress') or {}
         parts = [f"CPU: {self.loader.get('cpu', 'unknown')}"]
@@ -362,6 +377,8 @@ class CatalogPane(Vertical):
     @on(Select.Changed, '#image-choice')
     @on(Select.Changed, '#program-choice')
     def update_choices(self):
+        if not self.catalog_live:
+            return
         for kind, button in (('image', 'program-image'), ('program', 'load-program')):
             value = self.query_one(f'#{kind}-choice', Select).value
             entry = self.entries[kind].get(value)
@@ -376,9 +393,13 @@ class CatalogPane(Vertical):
     @on(Button.Pressed, '#catalog-refresh')
     @work(exclusive=True, group='catalog-read')
     async def reload(self):
+        if not self.catalog_live:
+            return
         cancelled = False
         try:
             catalog = await self.board.link.request('GET', f'/api/boards/{self.board.board_id}/catalog')
+            if not self.catalog_live:
+                return
             if catalog['board'] != self.board.board_id:
                 raise BenchError('Catalog belongs to another board.')
             for kind, plural in (('image', 'images'), ('program', 'programs')):
@@ -395,6 +416,8 @@ class CatalogPane(Vertical):
             cancelled = True
             raise
         except BenchError as exc:
+            if not self.catalog_live:
+                return
             self.available = False
             if isinstance(exc, SessionEnded):
                 self.board.failed(exc)
@@ -402,7 +425,7 @@ class CatalogPane(Vertical):
                 self.say(f'Catalog unavailable: {exc}')
         finally:
             # Teardown cancels requests after children may already be removed.
-            if not cancelled and self.is_attached:
+            if not cancelled and self.catalog_live:
                 self.update_choices()
 
     @on(Button.Pressed, '#program-image')
@@ -415,7 +438,7 @@ class CatalogPane(Vertical):
 
     @work(group='catalog-action')
     async def execute(self, action, kind):
-        if self.pending:
+        if not self.catalog_live or self.pending:
             return
         selected = self.query_one(f'#{kind}-choice', Select).value
         entry = self.entries[kind].get(selected)
@@ -429,14 +452,21 @@ class CatalogPane(Vertical):
         cancelled = False
         try:
             request = await self.board.link.confirm(self.board.board_id, action, body)
+            if not self.catalog_live:
+                return
             if not await self.app.push_screen_wait(ConfirmScreen(request['subject'])):
                 return
+            if not self.catalog_live:
+                return
             result = await self.board.link.act(self.board.board_id, action, dict(body, token=request['token']))
-            self.board.render_board(result)
+            if self.catalog_live:
+                self.board.render_board(result)
         except asyncio.CancelledError:
             cancelled = True
             raise
         except BenchError as exc:
+            if not self.catalog_live:
+                return
             if isinstance(exc, SessionEnded):
                 self.board.failed(exc)
             else:
@@ -444,7 +474,7 @@ class CatalogPane(Vertical):
                 await self.board.send(dict(type='refresh'))
         finally:
             self.pending = False
-            if not cancelled and self.is_attached:
+            if not cancelled and self.catalog_live:
                 self.update_choices()
                 self.reload()
 

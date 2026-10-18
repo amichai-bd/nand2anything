@@ -99,6 +99,8 @@ show CPU state, phase, segment, measured current/total and retained errors.
 Requests are never retried automatically after uncertainty; refresh board
 state and catalog instead. Actions remain disabled during a local pending
 request or reported loader busy state.
+Catalog teardown ends rendering ownership before removing children; late completions
+never render or retry.
 
 Each TUI socket sends `{type:"screen-subscribe",enabled:true}` without
 `frames`; toggling off sends false. `screen-refresh` requests one read;

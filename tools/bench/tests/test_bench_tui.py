@@ -610,6 +610,67 @@ class CatalogTests(Daemon):
             self.assertIn('Not retried', str(app.pane(BOARD).query_one('#message').renderable))
 
 
+    async def _complete_catalog_during_child_teardown(self, action):
+        app = await self.tui_app()
+        started, release, drained = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        tasks = []
+        async with app.run_test(size=(140, 70)) as pilot:
+            pane = app.pane(BOARD)
+            catalog = await self.ready(app, pilot)
+            select = catalog.query_one('#image-choice')
+            select.value = 'image-a'
+            await until(pilot, lambda: not catalog.query_one('#program-image').disabled)
+            original = app.link.request
+
+            async def request(method, path, *args, **kwargs):
+                if method == 'GET' and path == f'/api/boards/{BOARD}/catalog':
+                    tasks.append(asyncio.current_task())
+                    started.set()
+                    await release.wait()
+                    return dict(board=BOARD, images=self.images, programs=self.programs)
+                return await original(method, path, *args, **kwargs)
+
+            async def execute(*args, **kwargs):
+                tasks.append(asyncio.current_task())
+                started.set()
+                await release.wait()
+                return self.bench.view(BOARD)
+
+            target = 'act' if action else 'request'
+            with patch.object(app.link, target, execute if action else request):
+                worker = catalog.execute('program', 'image') if action else catalog.reload()
+                if action:
+                    await until(pilot, lambda: isinstance(app.screen, tui.ConfirmScreen)
+                                and app.screen.query('#confirm'))
+                    app.screen.query_one('#confirm').press()
+                await until(pilot, started.is_set)
+
+                async def unmount(widget):
+                    if widget is select:
+                        # Select's own children have already gone, but its CatalogPane
+                        # parent is still attached and has not cancelled its workers.
+                        self.assertTrue(catalog.is_attached)
+                        release.set()
+                        await asyncio.wait_for(worker.wait(), 2)
+                        drained.set()
+
+                with patch.object(tui.Select, 'on_unmount', unmount, create=True), \
+                     patch.object(catalog, 'reload') as refresh, \
+                     patch.object(pane, 'render_board') as render:
+                    await asyncio.wait_for(catalog.remove(), 3)
+                    self.assertTrue(drained.is_set())
+                    refresh.assert_not_called()
+                    render.assert_not_called()
+                self.assertTrue(tasks and all(task.done() for task in tasks))
+                self.assertFalse(catalog.pending)
+        self.assertEqual(self.actions, [])
+
+    async def test_successful_read_during_child_teardown_does_not_render(self):
+        await self._complete_catalog_during_child_teardown(action=False)
+
+    async def test_successful_action_during_child_teardown_does_not_render_or_refresh(self):
+        await self._complete_catalog_during_child_teardown(action=True)
+
     async def test_shutdown_during_catalog_read_propagates_cancellation(self):
         app = await self.tui_app()
         started, cancelled = asyncio.Event(), asyncio.Event()
