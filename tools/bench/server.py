@@ -75,7 +75,7 @@ def peer_uid(request):
 
 class Bench:
     def __init__(self, registry, password_hash, presence=None, log=None, clock=time.time,
-                 monotonic=time.monotonic, synthesis=None):
+                 monotonic=time.monotonic, synthesis=None, loader_diagnostics_dir=None):
         self.registry = registry
         self.password_hash = password_hash
         self.sessions = Sessions(clock)
@@ -83,7 +83,7 @@ class Bench:
         self.confirmations = Confirmations(monotonic)
         self.presence = presence or Presence(registry)
         self.ownership = Ownership(registry, self.presence, clock)
-        self.loader = Loader(self)
+        self.loader = Loader(self, diagnostics_dir=loader_diagnostics_dir)
         self.log = log or ActionLog(registry.boards, registry.projects)
         self.snapshot = {}
         self.sockets = {bid: {} for bid in registry.boards}   # open tab socket -> its session

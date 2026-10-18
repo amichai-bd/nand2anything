@@ -125,6 +125,64 @@ def client(fake, **kwargs):
     return um.Client(fake, timeout=0.5, clock=FakeClock(), **kwargs)
 
 
+class DiagnosticsTests(unittest.TestCase):
+    def test_truncated_wrong_sequence_and_crc_receipts(self):
+        from tools.bench.diagnostics import Trace
+        for failure in ('truncated', 'sequence', 'crc'):
+            with self.subTest(failure=failure):
+                fake = FakeEndpoint()
+                c = client(fake)
+                c.identify()
+                c.hold()
+                trace = c.diagnostics = Trace()
+                c.write(0, b'abcd')
+                previous = dict(trace.last_success)
+                original = fake.write
+                captured = []
+                def broken(data):
+                    original(data)
+                    reply = fake.out
+                    if failure == 'truncated':
+                        del reply[-3:]
+                    elif failure == 'sequence':
+                        reply[3] ^= 1
+                    else:
+                        reply[-1] ^= 1
+                    captured.append(bytes(reply))
+                fake.write = broken
+                with self.assertRaises(um.EndpointError):
+                    c.read(0, 4)
+                record = trace.record('fake')
+                self.assertTrue(c.poisoned)
+                self.assertEqual(record['last_success'], previous)
+                self.assertEqual(bytes.fromhex(record['raw_rx_tail_hex']), captured[0])
+                self.assertEqual(record['command']['seq'], c.seq)
+                self.assertEqual(record['command']['tx_bytes'], 11)
+                self.assertEqual(record['command']['rx_bytes'], len(captured[0]))
+                self.assertGreaterEqual(record['command']['end'], record['command']['deadline'])
+                if failure == 'truncated':
+                    self.assertEqual(bytes.fromhex(record['pending_tail_hex']), captured[0])
+                else:
+                    field = 'crc_failures' if failure == 'crc' else 'rejected_headers'
+                    self.assertGreater(record['command'][field], 0)
+                count = len(fake.log)
+                with self.assertRaises(um.EndpointError):
+                    c.read(0, 4)
+                self.assertEqual(len(fake.log), count)
+
+    def test_bounded_raw_capture_and_no_tx_payload(self):
+        from tools.bench.diagnostics import Trace
+        trace = Trace()
+        trace.begin(0x10, 7, 0x2000, 4096, 1., 4111)
+        trace.rx(b'x' * 20000)
+        trace.finish(3., b'y' * 20000, False)
+        record = trace.record('fake')
+        self.assertEqual(len(bytes.fromhex(record['raw_rx_tail_hex'])), 2048)
+        self.assertEqual(len(bytes.fromhex(record['pending_tail_hex'])), 1024)
+        self.assertEqual(record['command']['rx_bytes'], 20000)
+        self.assertNotIn('payload', record['command'])
+
+
 class CodecTests(unittest.TestCase):
     def test_request_layout(self):
         frame = um.encode_request(um.WRITE, 7, 0x1234, 4, b"\x01\x02\x03\x04")

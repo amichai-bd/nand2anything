@@ -92,3 +92,24 @@ successful timing/resource/warning evidence, command and tool version.
 there is no fabricated queue job or receipt. Catalog/confirmation/execution
 revalidate those proofs; subjects explicitly name external import, original
 source, tool and proof hash. Missing/mismatched proof is ineligible.
+
+## Private failure diagnostics
+
+The daemon's optional `--loader-diagnostics-dir DIR` requires an existing,
+owned mode-0700 directory below this checkout's `workdir`, without symlinks.
+It writes at most eight exclusive mode-0600 files, each at most 16 KiB; it
+never overwrites receipts. A full/unwritable store preserves the original
+failure but cannot save another record. Omit the option to disable capture.
+
+Only held load transfers are observed: command/sequence/address/length,
+monotonic transmit/flush/deadline/end times, byte and parser/CRC counts,
+last successful command, segment/block/phase, a 2048-byte raw RX tail and a
+1024-byte pending-buffer tail. Capture precedes endpoint invalidation;
+transmitted payloads, credentials, keyboard traffic and released-CPU output
+are not collected. Records are private task artifacts, never HTTP/WS or
+shared action-log fields. Raw memory responses can contain program data;
+retain them only in that private directory. Timeout, baud, framing, verify,
+poison/drop and no-retry behavior are unchanged. Fake failure tests cover
+truncated, mismatched and CRC-invalid RX, bounded storage and public-output
+isolation. The retained `held` CPU state reflects the acknowledged transaction,
+not a fresh physical observation.

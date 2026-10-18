@@ -156,6 +156,52 @@ class Transactions(Fixture, unittest.IsolatedAsyncioTestCase):
         await self.loader.execute('de2-115', 'program', item)
         self.program = self.catalog.programs('de2-115')[0]
 
+    async def test_private_failure_diagnostics_and_drop(self):
+        from diagnostics import FailureStore
+        from registry import ROOT
+        directory = Path(tempfile.mkdtemp(dir=ROOT / 'workdir'))
+        self.addCleanup(shutil.rmtree, directory)
+        self.loader.diagnostics = FailureStore(directory)
+        client = await self.loader._client('de2-115')
+        client.timeout = .01
+        original = self.endpoint.write
+        raw = b'PRIVATE-RX-MARKER'
+        def broken(data):
+            original(data)
+            if data[2] == 0x11:
+                self.endpoint.out = bytearray(raw)
+        self.endpoint.write = broken
+        with self.assertRaisesRegex(Refused, 'response timeout'):
+            await self.loader.execute('de2-115', 'load', self.program)
+        record = json.loads((directory / 'failure-0.json').read_text())
+        self.assertEqual(record['context'], dict(segment='program.bin', block_address=0, phase='readback'))
+        self.assertEqual(record['command']['command'], 0x11)
+        self.assertEqual(record['command']['address'], 0)
+        self.assertEqual(record['command']['length'], 1024)
+        self.assertEqual(record['last_success']['command'], 0x10)
+        self.assertEqual(bytes.fromhex(record['raw_rx_tail_hex']), raw)
+        self.assertIsNone(client.diagnostics)
+        self.assertNotIn('de2-115', self.loader._clients)
+        self.assertEqual(self.loader.view('de2-115')['cpu'], 'held')
+        self.assertNotIn(raw.decode(), json.dumps(self.loader.view('de2-115')) + repr(self.events))
+        self.assertNotIn(raw.hex(), json.dumps(self.loader.view('de2-115')) + repr(self.events))
+        self.assertNotIn(3, [c for c, _, _ in self.endpoint.log])
+        with self.assertRaises(Refused):
+            await self.loader.session('de2-115').__aenter__()
+        self.assertEqual((directory / 'failure-0.json').stat().st_mode & 0o777, 0o600)
+        for _ in range(12):
+            self.loader.diagnostics.save(record)
+        self.assertEqual(len(list(directory.iterdir())), 8)
+        self.assertTrue(all(p.stat().st_size <= 16384 for p in directory.iterdir()))
+        # Existing evidence and symlink destinations are never overwritten.
+        target = directory / 'failure-0.json'
+        before = target.read_bytes()
+        self.loader.diagnostics.save(dict(other=True))
+        self.assertEqual(target.read_bytes(), before)
+        directory.chmod(0o755)
+        with self.assertRaises(ValueError):
+            FailureStore(directory)
+
     async def test_load_sizes_hold_verify_entry_release(self):
         await self.loader.execute('de2-115', 'load', self.program)
         commands = [c for c, _, _ in self.endpoint.log]

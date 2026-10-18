@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 
 from catalog import Catalog, digest
+from diagnostics import FailureStore, Trace
 from ownership import Refused
 from presence import refusal
 from registry import ROOT
@@ -55,12 +56,13 @@ async def program_image(board, data, output, own_pids):
 
 
 class Loader:
-    def __init__(self, bench, catalog=None, transport=open_transport, programmer=program_image):
+    def __init__(self, bench, catalog=None, transport=open_transport, programmer=program_image, diagnostics_dir=None):
         self.bench = bench
         self.catalog = catalog or Catalog(bench.registry)
         self.transport = transport
         self.programmer = programmer
         self.on_invalidate = []
+        self.diagnostics = FailureStore(diagnostics_dir) if diagnostics_dir is not None else None
         self._locks = {b: asyncio.Lock() for b in bench.registry.boards}
         self._clients = {}
         self._failed = set()
@@ -220,7 +222,14 @@ class Loader:
                     async with self.bench.ownership.uart(board):
                         await self.invalidate(board, 'load')
                         client = await self._client(board)
-                        await self._load(board, client, item)
+                        try:
+                            await self._load(board, client, item)
+                        except (Refused, um.EndpointError, OSError):
+                            if client.diagnostics is not None:
+                                self.diagnostics.save(client.diagnostics.record(board))
+                            raise
+                        finally:
+                            client.diagnostics = None
                         state['program'] = item.id
                 await self._progress(board, action, 'complete')
         except (Refused, um.EndpointError, OSError, ImportError) as exc:
@@ -248,11 +257,15 @@ class Loader:
         state['cpu'] = 'unknown'
         await worker(client.hold)
         state['cpu'] = 'held'
+        if self.diagnostics is not None:
+            client.diagnostics = Trace()
         done = 0
         for segment in item.content['segments']:
             address, data, name = segment['address'], segment['data'], segment['name']
             await self._progress(board, 'load', 'write-verify', done, total, name)
             try:
+                if client.diagnostics is not None:
+                    client.diagnostics.context = dict(segment=name[:128], block_address=address, phase='tail-read')
                 tail = len(data) % 4
                 if tail:
                     old = await worker(client.read, address + len(data) - tail, 4)
@@ -260,7 +273,11 @@ class Loader:
                 # Bounded blocks keep measured progress useful without buffering a whole response.
                 for offset in range(0, len(data), 4096):
                     block = data[offset:offset + 4096]
+                    if client.diagnostics is not None:
+                        client.diagnostics.context.update(block_address=address + offset, phase='write')
                     await worker(client.write, address + offset, block)
+                    if client.diagnostics is not None:
+                        client.diagnostics.context['phase'] = 'readback'
                     observed = await worker(client.read, address + offset, len(block))
                     if observed != block:
                         client.poisoned = True
@@ -272,6 +289,7 @@ class Loader:
                 raise Refused('endpoint', f'segment {name}: {exc}') from exc
             done += len(segment['data'])
             await self._progress(board, 'load', 'verified', done, total, name)
+        client.diagnostics = None  # no capture of released CPU/project output
         await self._progress(board, 'load', 'entry', done, total)
         await worker(client.entry, item.content['entry'])
         # A lost RELEASE acknowledgement cannot prove the CPU stayed held.
