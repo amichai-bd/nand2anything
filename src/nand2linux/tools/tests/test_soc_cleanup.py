@@ -39,7 +39,7 @@ CANONICAL = {'n2l_boot_dma_soc', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_rom', 'n
              'n2l_perf_linux', 'n2l_perf_linux_4k', 'n2l_perf_linux_off', 'n2l_perf_directed',
              'n2l_warm_reset_soc_fast', 'n2l_warm_reset_soc_stalls_fast',
              'n2l_linux_extensions_fast', 'n2l_linux_shell_fast', 'n2l_boot_dma_fast_soc',
-             'n2l_asic_core_smoke'}
+             'n2l_asic_core_smoke', 'n2l_uart_mem_soc'}
 
 
 def tokens(source):
@@ -47,6 +47,20 @@ def tokens(source):
 
 
 class SocCleanupTests(unittest.TestCase):
+    def check_endpoint_composition(self, compact):
+        self.assertIn('.debug_halt_req(debug_halt_req||bench_halt||warm_quiesce_req||bench_block)', compact)
+        self.assertIn("parameterbitUART_MEM_ENABLE=1'b0", compact)
+        disabled = compact.split('begin:g_no_uart_mem', 1)[1]
+        for signal in ('bench_halt', 'bench_block'):
+            self.assertIn(f"assign{signal}=1'b0;", disabled)
+        # A live VGA request cannot overtake either existing host owner or
+        # its outstanding response. The decoded bridge retains priority.
+        self.assertIn('assignbench_screen_select=bench_screen_req.cmd!=n2l_pkg::MEM_CMD_NONE&&'
+                      'hb_host_req.cmd==n2l_pkg::MEM_CMD_NONE&&host_mem_req.cmd==n2l_pkg::MEM_CMD_NONE&&'
+                      '!host_pending_q;', compact)
+        self.assertIn('assignselected_host_mem_req=bench_screen_select?bench_screen_req:'
+                      '(hb_host_req.cmd!=n2l_pkg::MEM_CMD_NONE)?hb_host_req:host_mem_req;', compact)
+
     def setUp(self):
         self.source = (ROOT / SOC).read_text()
         self.targets = json.loads((ROOT / 'src/nand2linux/cfg/targets.json').read_text())['targets']
@@ -101,12 +115,11 @@ class SocCleanupTests(unittest.TestCase):
     def test_four_state_coercion_and_complete_aliases(self):
         compact = tokens(self.source)
         # Unlike a bare wire, logical OR with known zero maps Z to X.
-        for source in ('debug_halt_req', 'debug_pc_rst', 'rst'):
+        for source in ('debug_pc_rst', 'rst'):
             self.assertIn(source + "||1'b0", compact)
-        # The bridge's decoded request wins over the fixture/host port whenever it
-        # carries a command; otherwise the halt/host port passes through unchanged.
-        self.assertIn('assignselected_host_mem_req=(hb_host_req.cmd!=n2l_pkg::MEM_CMD_NONE)'
-                      '?hb_host_req:host_mem_req;', compact)
+        # The halt input still uses logical OR; with the endpoint disabled,
+        # both new request terms are known zero, preserving Z-to-X coercion.
+        self.check_endpoint_composition(compact)
         pairs = [(f'sdram_{kind}_line_req', f'mem_{kind}_line_req')
                  for kind in ('fetch', 'data', 'fill')]
         pairs += [('sdram_wr_req_Q103H', 'ram_wr_req_Q103H'),
@@ -119,6 +132,19 @@ class SocCleanupTests(unittest.TestCase):
                 self.assertIn(f'assignmem_{kind}_{suffix}=sdram_{kind}_{suffix};', compact)
         self.assertIn('assignram_resp_same_cycle=sdram_resp_same_cycle;', compact)
         self.assertIn('assignram_wr_ready=sdram_wr_ready;', compact)
+
+    def test_reject_endpoint_owner_and_priority_mutations(self):
+        compact = tokens(self.source)
+        for changed in (
+                compact.replace('&&!host_pending_q;', ';'),
+                compact.replace('&&host_mem_req.cmd==n2l_pkg::MEM_CMD_NONE', ''),
+                compact.replace('?hb_host_req:host_mem_req;', '?host_mem_req:hb_host_req;'),
+                compact.replace("assignbench_block=1'b0;", "assignbench_block=1'b1;"),
+                compact.replace('.debug_halt_req(debug_halt_req||bench_halt||warm_quiesce_req||bench_block)',
+                                '.debug_halt_req(debug_halt_req)')):
+            self.assertNotEqual(changed, compact)
+            with self.assertRaises(AssertionError):
+                self.check_endpoint_composition(changed)
 
 
 if __name__ == '__main__':

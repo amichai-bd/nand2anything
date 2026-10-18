@@ -18,6 +18,17 @@ def request_property(text):
 
 
 class HaltFixtureWarmRequestTests(unittest.TestCase):
+    def check_halt_composition(self, soc, fixture):
+        self.assertRegex(soc, r'\.debug_halt_req\s*\(debug_halt_req \|\| bench_halt \|\| warm_quiesce_req \|\| bench_block\)')
+        # This fixture has no endpoint owner: its only halt owners remain
+        # the public request and the real warm supervisor request.
+        self.assertRegex(soc, r'parameter bit UART_MEM_ENABLE\s*=\s*1\'b0')
+        instance = fixture.split('n2l_soc #(', 1)[1].split(') u_n2l_soc', 1)[0]
+        self.assertNotIn('UART_MEM_ENABLE', instance)
+        disabled = soc.split('begin : g_no_uart_mem', 1)[1]
+        for signal in ('bench_halt', 'bench_block'):
+            self.assertRegex(disabled, rf'assign\s+{signal}\s*=\s*1\'b0\s*;')
+
     def test_authorization_truth_table(self):
         check = request_property(FIXTURE.read_text())
         for halted, halt, busy in itertools.product((False, True), repeat=3):
@@ -44,13 +55,27 @@ class HaltFixtureWarmRequestTests(unittest.TestCase):
         soc = (ROOT/'src/nand2linux/rtl/other/n2l_soc.sv').read_text()
         supervisor = (ROOT/'src/nand2linux/rtl/other/n2l_warm_reset.sv').read_text()
         ctrl = (ROOT/'src/nand2linux/rtl/core/n2l_ctrl.sv').read_text()
-        self.assertRegex(soc, r'\.debug_halt_req\s*\(debug_halt_req \|\| 1\'b0 \|\| warm_quiesce_req\)')
+        self.check_halt_composition(soc, FIXTURE.read_text())
         for port, signal in (('quiesce_req', 'warm_quiesce_req'), ('warm_busy', 'warm_busy')):
             self.assertRegex(soc, rf'\.{port}\s*\({signal}\)')
         for name in ('quiesce_req', 'warm_busy'):
             self.assertRegex(supervisor, rf'assign\s+{name}\s*=\s*phase_busy\s*;')
         self.assertRegex(ctrl, r'assign\s+debug_halt_ack\s*=\s*debug_halt_req\s*&&\s*!host_memory_inflight\s*;')
         self.assertIn('retire_while_halted, clk, rst, halted && retire_valid', FIXTURE.read_text())
+
+    def test_reject_hidden_halt_owner(self):
+        soc = (ROOT/'src/nand2linux/rtl/other/n2l_soc.sv').read_text()
+        fixture = FIXTURE.read_text()
+        for changed in (
+                soc.replace('|| warm_quiesce_req || bench_block)', '|| warm_busy || bench_block)'),
+                soc.replace("assign bench_halt = 1'b0;", "assign bench_halt = warm_busy;"),
+                soc.replace("assign bench_block = 1'b0;", "assign bench_block = warm_rst;"),
+                soc.replace("parameter bit UART_MEM_ENABLE = 1'b0", "parameter bit UART_MEM_ENABLE = 1'b1")):
+            self.assertNotEqual(changed, soc)
+            with self.assertRaises(AssertionError):
+                self.check_halt_composition(changed, fixture)
+        with self.assertRaises(AssertionError):
+            self.check_halt_composition(soc, fixture.replace('n2l_soc #(', "n2l_soc #(.UART_MEM_ENABLE(1'b1),"))
 
 
 if __name__ == '__main__':

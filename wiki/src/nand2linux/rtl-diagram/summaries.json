@@ -70,5 +70,9 @@
   "n2l_boot_sdram_mux": "Boot-only SDRAM owner switch: holds the CPU while DMA loads, closes DMA admission on verified release, drains the controller and grants CPU ownership until reset; pre-release faults hold the CPU.",
   "n2l_boot_dma_engine": "Composes framed boot UART reception, manifest epochs, replies, SDRAM writes/readback, stored-image verification and release over one 16-byte SDRAM request leg.",
   "n2l_boot_dma_board": "Product-only binding of the verified boot DMA engine to the SoC SDRAM line leg, fixing test-only selectors internally and exposing the boot record, release, fault and activity counters.",
-  "n2l_boot_uart_handoff": "Cold-boot UART identification and ownership transition at exact 2 Mbaud: acknowledges B, drains transmission and enforces four quiet characters before admitting engine traffic; malformed pre-handoff traffic requires cold reset."
+  "n2l_boot_uart_handoff": "Cold-boot UART identification and ownership transition at exact 2 Mbaud: acknowledges B, drains transmission and enforces four quiet characters before admitting engine traffic; malformed pre-handoff traffic requires cold reset.",
+  "n2l_uart_mem_link": "Binds common UART discovery to the n2l identity and RAM/VGA windows; arbitrates with console and legacy boot reception, preserving an interrupted legacy claim until actual handoff or reset.",
+  "n2l_uart_mem_hold": "Coherent loader hold: halts the hart, cleans caches and drains memory before invalidation, then acknowledges only after cache initialization; timeout fails closed and ordinary Release resumes without a functional reset.",
+  "n2l_uart_mem_port": "Adapts endpoint words to held SDRAM line accesses or live VGA reads through existing host arbitration; independently rejects running RAM accesses, ROM writes and invalid ranges/alignment.",
+  "n2l_uart_mem_epoch": "Distinct N2B1 bench boot sequencer: arms only the fixed held Entry, cancels on non-Release traffic or errors, waits for physical response drain and crossing-safe memory before functional reset, then waits for pixel/cache/controller readiness while admission stays blocked."
 }

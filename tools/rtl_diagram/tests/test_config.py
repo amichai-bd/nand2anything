@@ -192,7 +192,7 @@ class CuratedSummaryTests(unittest.TestCase):
         needed = {"n2a_cdc_bit_sync", "n2a_ps2_rx", "n2a_rom", "n2a_sdp_ram",
                   "n2a_sdp_ram_dc", "n2a_sync_ram", "n2a_sync_ram_held", "n2a_tdp_ram",
                   "n2a_sdp_ram_enabled", "n2a_reset_sync", "n2a_jtag_keyboard",
-                  "n2a_types_pkg"}
+                  "n2a_types_pkg", "n2a_uart_mem_pkg", "n2a_uart_mem"}
         expected = {"loader-simulation": needed,
                     "de2-115-synthesis": needed | {"n2a_jtag_virtual"}}
         for profile in cfg.project("nand2linux").profiles:

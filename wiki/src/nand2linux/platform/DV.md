@@ -37,6 +37,14 @@ and resumes after another held host replacement; SC must fail and leave the
 replacement intact. These targets require recorded execution evidence;
 their presence is not FPGA fit or board qualification.
 
+Python composition guards retain the disabled-endpoint halt fixture's exact
+public/warm request ownership and logical-OR coercion. They reject endpoint
+enablement or nonzero tied-off requests in that fixture, and reject live VGA
+selection ahead of either host owner or an outstanding response. Canonical
+caller inventory includes the enabled endpoint SoC target; packed aliases and
+retained-source exclusion checks remain unchanged. Diagram checks require
+curated endpoint definitions and fresh publications for both Linux profiles.
+
 `n2l_uart_backpressure` connects the real baud-paced 16550 to a small mux
 queue, blocks downstream TX until its upstream ready falls, then repeatedly
 stalls and resumes it. All 16 queued bytes must emerge exactly once in order,

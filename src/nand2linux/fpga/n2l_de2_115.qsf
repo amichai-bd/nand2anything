@@ -116,8 +116,8 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_warm_reset.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_uart_mux.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_hostbridge.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_hostwin.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../common/rtl/n2a_uart_mem_pkg.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../common/rtl/n2a_uart_mem.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_mem_pkg.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../src/common/rtl/n2a_uart_mem.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_uart_mem_hold.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_uart_mem_port.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/other/n2l_uart_mem_epoch.sv

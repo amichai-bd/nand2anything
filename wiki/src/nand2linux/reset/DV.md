@@ -100,6 +100,12 @@ readback and first execution through N2B1 without legacy DMA verification.
 Original DMA/N2L1 and warm-reset targets remain compatibility obligations;
 their prior recorded results do not qualify the new bench epoch.
 
+The reset composition source guard includes bench functional reset and the
+explicit bench-preboot/record exclusion of legacy DMA hold. Negative mutations
+reject substituting Hold for reset, removing either exclusion, resetting the
+warm supervisor functionally, or leaving PS/2 on cold reset alone. These source
+checks supplement the executable reset-domain and epoch tests.
+
 `n2l_sdram_bench_drain` uses the real 25:100 MHz crossing and timed SDRAM
 pin oracle. Withdrawn peer readiness leaves one accepted mailbox request
 pending while the engine is idle: `crossing_drained` must remain false.
