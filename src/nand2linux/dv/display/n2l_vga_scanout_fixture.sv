@@ -11,6 +11,8 @@ module n2l_vga_scanout_fixture #(
     output logic hsync_o, vsync_o,
     output logic [3:0] red_o, green_o, blue_o
 );
+    logic unused_628_pixel_reset_ack_0;
+
     n2l_pkg::t_mem_word_req request;
     logic [31:0] unused_host_read;
     assign request.rd_en = read_i;
@@ -19,7 +21,7 @@ module n2l_vga_scanout_fixture #(
     assign request.lane_wr_en = byte_enable_i;
     assign request.wr_word = write_data_i;
     n2l_vga #(.SCANOUT_ENABLE(SCANOUT_ENABLE)) u_vga (
-        .pixel_reset_ack(),
+        .pixel_reset_ack(unused_628_pixel_reset_ack_0),
         .clk(clk_i), .rst(reset_i), .ready_Q103H(advance_i),
         .req_Q103H(request), .host_req('0),
         .rd_word_Q104H(read_data_o), .host_rd_word(unused_host_read),

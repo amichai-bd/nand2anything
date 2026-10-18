@@ -27,13 +27,16 @@ module n2l_uart_2m_mux_fixture #(
     output logic [15:0] con_rx_dropped,
     output logic [23:0] char_clks
 );
+    logic unused_628_con_tx_ready_0;
+    logic unused_628_project_idle_1;
+
     n2l_uart_mux #(.EXACT_2M_DIVISOR6 (1'b1), .EXACT_2M_QUARTERS (EXACT_2M_QUARTERS)) u_mux (
         .clk (clk), .rst (rst), .bit_clks (bit_clks), .escape_i (1'b0),
-        .con_tx_ready(),
+        .con_tx_ready(unused_628_con_tx_ready_0),
         .con_tx_valid (con_tx_valid), .con_tx_byte (con_tx_byte),
         .con_rx_valid (con_rx_valid), .con_rx_byte (con_rx_byte),
         .phy_tx_valid (phy_tx_valid), .phy_tx_byte (phy_tx_byte),
-        .phy_tx_ready(1'b1), .project_idle(),
+        .phy_tx_ready(1'b1), .project_idle(unused_628_project_idle_1),
         .phy_rx_valid (phy_rx_valid), .phy_rx_byte (phy_rx_byte),
         .pkt_rx_valid (pkt_rx_valid), .pkt_rx_bytes (pkt_rx_bytes),
         .pkt_rx_flush (pkt_rx_flush),

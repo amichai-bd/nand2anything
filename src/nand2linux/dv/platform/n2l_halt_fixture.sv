@@ -134,6 +134,13 @@ module n2l_halt_fixture #(
     output logic [2:0] sdram_pin_command,
     output logic sdram_pin_clock, sdram_pin_cke, sdram_pin_cs_n
 );
+    logic unused_628_loader_tx_ready_0;
+    logic unused_628_loader_rx_valid_1;
+    logic [7:0] unused_628_loader_rx_byte_2;
+    logic [15:0] unused_628_loader_rx_errors_3;
+    logic unused_628_loader_isolated_4;
+    logic unused_628_uart_link_reset_5;
+
     logic [31:0] unused_split_dq_output;
     logic unused_split_dq_enable;
 
@@ -306,8 +313,8 @@ module n2l_halt_fixture #(
         .uart_tx            (unused_uart_tx),
         .ext_irq_sources    ('0),
          .console_tx_ready(1'b1), .console_tx_drained(1'b1), .console_rx_idle(1'b1),
-        .loader_tx_valid(1'b0), .loader_tx_byte(8'b0), .loader_tx_ready(),
-        .loader_rx_valid(), .loader_rx_byte(), .loader_rx_errors(), .loader_isolated(), .uart_link_reset(),
+        .loader_tx_valid(1'b0), .loader_tx_byte(8'b0), .loader_tx_ready(unused_628_loader_tx_ready_0),
+        .loader_rx_valid(unused_628_loader_rx_valid_1), .loader_rx_byte(unused_628_loader_rx_byte_2), .loader_rx_errors(unused_628_loader_rx_errors_3), .loader_isolated(unused_628_loader_isolated_4), .uart_link_reset(unused_628_uart_link_reset_5),
         .console_tx_valid   (tx_valid),
         .console_tx_byte    (tx_byte),
         .console_rx_valid   (rx_valid),

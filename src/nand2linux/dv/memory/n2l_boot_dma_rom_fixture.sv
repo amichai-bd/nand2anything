@@ -32,6 +32,9 @@ module n2l_boot_dma_rom_fixture (
     output int           model_writes,
     output int           model_refreshes
 );
+    logic unused_628_bench_tx_valid_0;
+    logic [7:0] unused_628_bench_tx_byte_1;
+
     logic unused_boot_serial_tx, unused_boot_link_high_rate, unused_boot_link_fault;
     logic [15:0] unused_boot_rx_errors;
     logic unused_warm_reset_active, unused_warm_request_accept;
@@ -39,7 +42,7 @@ module n2l_boot_dma_rom_fixture (
     logic unused_engine_ready_actual, unused_cpu_request_active;
     n2l_boot_dma_soc_fixture #(.ROM_BOOT(1'b1)) u_fixture (
         .bench_rx_valid(1'b0), .bench_rx_byte(8'b0), .bench_tx_ready(1'b1),
-        .bench_tx_drained(1'b1), .bench_tx_valid(), .bench_tx_byte(),
+        .bench_tx_drained(1'b1), .bench_tx_valid(unused_628_bench_tx_valid_0), .bench_tx_byte(unused_628_bench_tx_byte_1),
         .stall_engine_ready(1'b0), .stall_producers_stopped(1'b0),
         .boot_serial_rx(1'b1), .boot_serial_tx(unused_boot_serial_tx),
         .boot_link_high_rate(unused_boot_link_high_rate),

@@ -218,14 +218,14 @@ module n2l_soc #(
     n2l_pkg::t_host_mem_resp bench_screen_rsp;
     logic host_ready_internal;
     n2l_pkg::t_host_mem_resp host_rsp_internal;
-    logic screen_owner_q, screen_owner_d;
+    logic screen_owner_q, screen_owner_d, host_pending_q, host_pending_d;
     logic memory_quiesce, memory_pending;
     assign memory_quiesce = warm_mem_quiesce || bench_quiesce;
     assign memory_pending = warm_commit_pending || bench_quiesce;
     assign uart_link_reset = rst || warm_rst;
     assign uart_runtime_d = uart_runtime_q || (retire_valid_Q105H &&
         retire_Q105H.pc >= 32'h8000_1000 && retire_Q105H.pc < 32'h8400_0000);
-    `N2A_DFF_RST(uart_runtime_q, uart_runtime_d, clk, uart_link_reset)
+    `N2A_DFF_ARST_VAL(uart_runtime_q, uart_runtime_d, clk, uart_link_reset, '0)
     `N2A_DFF_RST(pixel_ack_meta, pixel_reset, clk, rst)
     `N2A_DFF_RST(pixel_ack, pixel_ack_meta, clk, rst)
     assign bench_preboot = UART_MEM_ENABLE && BOOT_DMA_ENABLE && !boot_dma_cpu_run && bench_hold;
@@ -584,9 +584,12 @@ module n2l_soc #(
     logic bench_screen_select;
     assign bench_screen_select = bench_screen_req.cmd != n2l_pkg::MEM_CMD_NONE &&
         hb_host_req.cmd == n2l_pkg::MEM_CMD_NONE && host_mem_req.cmd == n2l_pkg::MEM_CMD_NONE &&
-        !bus_host_inflight;
+        !host_pending_q;
     assign selected_host_mem_req = bench_screen_select ? bench_screen_req :
         (hb_host_req.cmd != n2l_pkg::MEM_CMD_NONE) ? hb_host_req : host_mem_req;
+    assign host_pending_d = host_rsp_internal.status != n2l_pkg::HOST_MEM_STATUS_IDLE ? 1'b0 :
+        (selected_host_mem_req.cmd != n2l_pkg::MEM_CMD_NONE && host_ready_internal) ? 1'b1 : host_pending_q;
+    `N2A_DFF_RST(host_pending_q, host_pending_d, clk, rst_func_i)
     assign screen_owner_d = bench_screen_select && host_ready_internal ? 1'b1 :
         host_rsp_internal.status != n2l_pkg::HOST_MEM_STATUS_IDLE ? 1'b0 : screen_owner_q;
     `N2A_DFF_RST(screen_owner_q, screen_owner_d, clk, rst_func_i)
@@ -1209,9 +1212,9 @@ module n2l_soc #(
         logic hold_reset;
         assign errors_d = console_rx_frame_errors;
         assign rx_error = console_rx_frame_errors != errors_q;
-        `N2A_DFF_RST(errors_q, errors_d, clk, uart_link_reset)
+        `N2A_DFF_ARST_VAL(errors_q, errors_d, clk, uart_link_reset, '0)
         assign project_errors_d = project_errors_q + 16'(project_rx_error);
-        `N2A_DFF_RST(project_errors_q, project_errors_d, clk, uart_link_reset)
+        `N2A_DFF_ARST_VAL(project_errors_q, project_errors_d, clk, uart_link_reset, '0)
         assign loader_rx_errors = project_errors_q;
         assign runtime = bench_record || (BOOT_DMA_ENABLE ? boot_dma_cpu_run : uart_runtime_q);
         assign project_tx_byte = runtime ? mux_tx_byte : BOOT_DMA_ENABLE ? loader_tx_byte : mux_tx_byte;
@@ -1271,8 +1274,8 @@ module n2l_soc #(
             .ram_response(bench_ram_response), .ram_idle(sdram_idle), .ram_line(sdram_resp_data),
             .screen_req(bench_screen_req), .screen_ready(bench_screen_ready), .screen_rsp(bench_screen_rsp)
         );
-        `N2A_ASSERT_ERROR_NEVER(n2l_uart_legacy_bench_exclusive, clk, uart_link_reset,
-            legacy_owned && bench_preboot)
+        `N2A_ASSERT_CLOCKED_ARST_FATAL(clk, uart_link_reset,
+            !(legacy_owned && bench_preboot), "legacy and bench loader owners overlap")
     end else begin : g_no_uart_mem
         logic unused_bench_inputs;
         assign unused_bench_inputs = ^{console_tx_ready, console_tx_drained, console_rx_idle,
@@ -1486,6 +1489,10 @@ module n2l_soc #(
     // Assertions
     //----------------------------------------------------------
 
+    `N2A_ASSERT_ERROR(n2l_bench_hold_failed_closed, clk, rst,
+        bench_hold_failed |-> bench_halt && !bench_held)
+    `N2A_ASSERT_ERROR(n2l_bench_epoch_failed_closed, clk, rst,
+        bench_epoch_failed |-> bench_block && bench_hold)
     // PLIC source 1 is the console's line and nothing else: the PLIC's input
     // is the UART's output, and the external bit 1 never reaches it (the
     // registered view: the PLIC input and UART IIR describe the same

@@ -109,16 +109,17 @@ module n2l_uart_mem_epoch #(
             armed_d = 1'b0;
         end
     end
-    `N2A_DFF_RST_VAL(state_q, state_d, clk, rst, IDLE)
-    `N2A_DFF_RST(held_q, held_d, clk, rst)
-    `N2A_DFF_RST(armed_q, armed_d, clk, rst)
-    `N2A_DFF_RST(candidate_q, candidate_d, clk, rst)
-    `N2A_DFF_RST(record_q, record_d, clk, rst)
-    `N2A_DFF_RST(run_q, run_d, clk, rst)
-    `N2A_DFF_RST(control_reply_q, control_reply_d, clk, rst)
-    `N2A_DFF_RST(tainted_q, tainted_d, clk, rst)
-    `N2A_DFF_RST(elapsed_q, elapsed_d, clk, rst)
+    `N2A_DFF_ARST_VAL(state_q, state_d, clk, rst, IDLE)
+    `N2A_DFF_ARST_VAL(held_q, held_d, clk, rst, '0)
+    `N2A_DFF_ARST_VAL(armed_q, armed_d, clk, rst, '0)
+    `N2A_DFF_ARST_VAL(candidate_q, candidate_d, clk, rst, '0)
+    `N2A_DFF_ARST_VAL(record_q, record_d, clk, rst, '0)
+    `N2A_DFF_ARST_VAL(run_q, run_d, clk, rst, '0)
+    `N2A_DFF_ARST_VAL(control_reply_q, control_reply_d, clk, rst, '0)
+    `N2A_DFF_ARST_VAL(tainted_q, tainted_d, clk, rst, '0)
+    `N2A_DFF_ARST_VAL(elapsed_q, elapsed_d, clk, rst, '0)
     `N2A_ASSERT_PARAM(n2l_uart_epoch_bounds, RESET_CYCLES >= 2 && WAIT_CYCLES > RESET_CYCLES,
         "bench reset needs bounded pixel synchronization")
-    `N2A_ASSERT_ERROR(n2l_uart_epoch_reset_held, clk, rst, functional_reset |-> hold_req && quiesce)
+    `N2A_ASSERT_CLOCKED_ARST_FATAL(clk, rst, !functional_reset || (hold_req && quiesce),
+        "bench reset without held and parked ownership")
 endmodule

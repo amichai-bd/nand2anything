@@ -37,6 +37,13 @@ module n2d_uart_debug
     output n2d_screen_req_t       screen_req_o,
     input  n2d_screen_rsp_t       screen_rsp_i
 );
+    logic unused_628_frame_start_o_0;
+    logic unused_628_frame_abort_o_1;
+    logic unused_628_header_valid_o_2;
+    logic unused_628_response_done_o_3;
+    logic [7:0] unused_628_command_o_4;
+    logic [7:0] unused_628_response_status_o_5;
+
     logic [7:0] rx_byte, tx_byte, engine_rx_byte, engine_tx_byte;
     logic [7:0] phy_rx_byte, phy_tx_byte;
     logic phy_rx_valid, phy_rx_error, phy_tx_valid, phy_tx_ready;
@@ -85,8 +92,8 @@ module n2d_uart_debug
         .down_idle_i(!stream_session && bulk_idle && engine_idle && engine_frame_idle &&
             !port_busy),
         .owner_o(ep_owner),
-        .frame_start_o(), .frame_abort_o(), .header_valid_o(), .response_done_o(),
-        .command_o(), .response_status_o(),
+        .frame_start_o(unused_628_frame_start_o_0), .frame_abort_o(unused_628_frame_abort_o_1), .header_valid_o(unused_628_header_valid_o_2), .response_done_o(unused_628_response_done_o_3),
+        .command_o(unused_628_command_o_4), .response_status_o(unused_628_response_status_o_5),
         .hold_o(ep_hold),
         .hold_ack_i(debug_status_i.halt_ack && debug_status_i.cache_maint_done),
         .release_o(ep_release), .entry_valid_o(ep_entry_valid), .entry_addr_o(ep_entry_addr),

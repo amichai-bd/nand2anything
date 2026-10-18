@@ -20,6 +20,8 @@ module n2l_vga_bus_fixture #(
     output logic hsync, vsync,
     output logic [3:0] red, green, blue
 );
+    logic unused_628_pixel_reset_ack_0;
+
     n2l_pkg::t_core2mem_req request;
     n2l_pkg::t_core2mem_resp response;
     n2l_pkg::t_host_mem_req host_request;
@@ -86,7 +88,7 @@ module n2l_vga_bus_fixture #(
         .host_mem_req_ready(host_ready), .host_mem_resp(host_response)
     );
     n2l_vga #(.SCANOUT_ENABLE(1'b0)) u_vga (
-        .pixel_reset_ack(),
+        .pixel_reset_ack(unused_628_pixel_reset_ack_0),
         .clk(clk), .rst(rst), .ready_Q103H(advance), .req_Q103H(vga_req),
         .host_req(host_vga), .rd_word_Q104H(vga_response), .host_rd_word(host_vga_response),
         .pix_clk(clk), .vga_hsync(hsync), .vga_vsync(vsync),

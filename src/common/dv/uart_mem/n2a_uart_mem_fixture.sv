@@ -62,6 +62,13 @@ module n2a_uart_mem_fixture #(
     output logic [31:0] entry_addr_o,
     output logic        owner_o
 );
+    logic unused_628_frame_start_o_0;
+    logic unused_628_frame_abort_o_1;
+    logic unused_628_header_valid_o_2;
+    logic unused_628_response_done_o_3;
+    logic [7:0] unused_628_command_o_4;
+    logic [7:0] unused_628_response_status_o_5;
+
     import n2a_uart_mem_pkg::*;
 
     // Program window 0x0000-0x07ff (held write and read), screen window
@@ -109,8 +116,8 @@ module n2a_uart_mem_fixture #(
         .down_rx_byte_o, .down_rx_valid_o, .down_rx_error_o,
         .down_tx_byte_i(print_byte_i), .down_tx_valid_i(print_valid_i),
         .down_tx_ready_o(print_ready_o), .down_idle_i, .owner_o,
-        .frame_start_o(), .frame_abort_o(), .header_valid_o(), .response_done_o(),
-        .command_o(), .response_status_o(),
+        .frame_start_o(unused_628_frame_start_o_0), .frame_abort_o(unused_628_frame_abort_o_1), .header_valid_o(unused_628_header_valid_o_2), .response_done_o(unused_628_response_done_o_3),
+        .command_o(unused_628_command_o_4), .response_status_o(unused_628_response_status_o_5),
         .hold_o(hold), .hold_ack_i(hold_ack), .release_o, .entry_valid_o, .entry_addr_o,
         .mem_req_valid_o(mem_req_valid), .mem_req_ready_i(mem_req_ready),
         .mem_req_write_o(mem_req_write), .mem_req_addr_o(mem_req_addr),

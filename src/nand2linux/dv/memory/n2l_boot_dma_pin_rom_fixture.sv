@@ -9,6 +9,9 @@ module n2l_boot_dma_pin_rom_fixture (
     output logic [31:0] retire_pc, retire_instruction,
     output int model_reads, model_writes, model_refreshes
 );
+    logic unused_628_bench_tx_valid_0;
+    logic [7:0] unused_628_bench_tx_byte_1;
+
     logic [19:0] phy_bit_clks;
     logic [7:0] phy_rx_byte, phy_tx_byte, engine_tx_byte;
     logic phy_rx_valid, phy_rx_busy, phy_tx_valid, phy_tx_ready;
@@ -69,7 +72,7 @@ module n2l_boot_dma_pin_rom_fixture (
     assign mux_fault = dma_fault;
     n2l_boot_dma_soc_fixture #(.ROM_BOOT(1'b1)) u_fixture (
         .bench_rx_valid(1'b0), .bench_rx_byte(8'b0), .bench_tx_ready(1'b1),
-        .bench_tx_drained(1'b1), .bench_tx_valid(), .bench_tx_byte(),
+        .bench_tx_drained(1'b1), .bench_tx_valid(unused_628_bench_tx_valid_0), .bench_tx_byte(unused_628_bench_tx_byte_1),
         .clk(clk), .rst(rst), .dma_req_valid(dma_req_valid),
         .dma_req_write(dma_req_write), .dma_req_address(dma_req_address),
         .dma_req_data(dma_req_data), .dma_req_mask(dma_req_mask),

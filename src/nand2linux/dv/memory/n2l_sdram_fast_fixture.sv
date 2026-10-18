@@ -25,6 +25,8 @@ module n2l_sdram_fast_fixture #(
     output logic [3:0] dram_dqm,
     output logic [31:0] dram_data
 );
+    logic unused_628_drained_0;
+
     logic [31:0] unused_split_dq_output;
     logic unused_split_dq_enable;
 
@@ -42,7 +44,7 @@ module n2l_sdram_fast_fixture #(
     assign dram_data = dram_dq;
     assign io_drive = u_controller.drive_data;
     n2l_sdram_crossing u_crossing (
-            .drained(),
+            .drained(unused_628_drained_0),
         .clk_cpu(clk_cpu), .clk_mem(clk), .rst(qualified_rst),
         .request_valid, .request_write, .request_address, .request_data, .request_mask,
         .request_ready, .response_valid, .response_data, .idle, .initialized, .refresh_count,

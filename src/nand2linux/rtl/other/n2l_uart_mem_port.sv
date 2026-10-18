@@ -85,13 +85,14 @@ module n2l_uart_mem_port (
             default: state_d = IDLE;
         endcase
     end
-    `N2A_DFF_RST_VAL(state_q, state_d, clk, rst, IDLE)
-    `N2A_DFF_RST(address_q, address_d, clk, rst)
-    `N2A_DFF_RST(data_q, data_d, clk, rst)
-    `N2A_DFF_RST(write_q, write_d, clk, rst)
-    `N2A_DFF_RST(result_q, result_d, clk, rst)
-    `N2A_DFF_RST(error_q, error_d, clk, rst)
-    `N2A_ASSERT_ERROR(n2l_uart_mem_ram_held, clk, rst, ram_valid |-> held)
-    `N2A_ASSERT_ERROR_NEVER(n2l_uart_mem_two_owners, clk, rst,
-        ram_valid && screen_req.cmd != n2l_pkg::MEM_CMD_NONE)
+    `N2A_DFF_ARST_VAL(state_q, state_d, clk, rst, IDLE)
+    `N2A_DFF_ARST_VAL(address_q, address_d, clk, rst, '0)
+    `N2A_DFF_ARST_VAL(data_q, data_d, clk, rst, '0)
+    `N2A_DFF_ARST_VAL(write_q, write_d, clk, rst, '0)
+    `N2A_DFF_ARST_VAL(result_q, result_d, clk, rst, '0)
+    `N2A_DFF_ARST_VAL(error_q, error_d, clk, rst, '0)
+    `N2A_ASSERT_CLOCKED_ARST_FATAL(clk, rst, !ram_valid || held,
+        "loader SDRAM request escaped coherent hold")
+    `N2A_ASSERT_CLOCKED_ARST_FATAL(clk, rst,
+        !(ram_valid && screen_req.cmd != n2l_pkg::MEM_CMD_NONE), "two endpoint memory owners")
 endmodule

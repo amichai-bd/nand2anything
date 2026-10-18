@@ -65,6 +65,13 @@ module n2l_asic_core #(
     output logic        DRAM_RAS_N,
     output logic        DRAM_WE_N
 );
+    logic unused_628_loader_tx_ready_0;
+    logic unused_628_loader_rx_valid_1;
+    logic [7:0] unused_628_loader_rx_byte_2;
+    logic [15:0] unused_628_loader_rx_errors_3;
+    logic unused_628_loader_isolated_4;
+    logic unused_628_uart_link_reset_5;
+
 
     // Fixed full-product profile. Only the ROM filename varies by build.
     localparam bit BOOT_DMA_ENABLE = 1'b1;
@@ -186,8 +193,8 @@ module n2l_asic_core #(
         .uart_tx            (uart_tx_unused),
         .ext_irq_sources    ('0),
          .console_tx_ready(1'b1), .console_tx_drained(1'b1), .console_rx_idle(1'b1),
-        .loader_tx_valid(1'b0), .loader_tx_byte(8'b0), .loader_tx_ready(),
-        .loader_rx_valid(), .loader_rx_byte(), .loader_rx_errors(), .loader_isolated(), .uart_link_reset(),
+        .loader_tx_valid(1'b0), .loader_tx_byte(8'b0), .loader_tx_ready(unused_628_loader_tx_ready_0),
+        .loader_rx_valid(unused_628_loader_rx_valid_1), .loader_rx_byte(unused_628_loader_rx_byte_2), .loader_rx_errors(unused_628_loader_rx_errors_3), .loader_isolated(unused_628_loader_isolated_4), .uart_link_reset(unused_628_uart_link_reset_5),
         .console_tx_valid   (console_tx_valid),
         .console_tx_byte    (console_tx_byte),
         .console_rx_valid   (console_rx_valid),

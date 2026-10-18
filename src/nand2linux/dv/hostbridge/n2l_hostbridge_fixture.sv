@@ -41,6 +41,9 @@ module n2l_hostbridge_fixture #(
     output logic        pkt_rx_flush_o,
     output logic        mailbox_irq_o
 );
+    logic unused_628_con_tx_ready_0;
+    logic unused_628_project_idle_1;
+
     import n2l_pkg::*;
 
     localparam logic [31:0] WINDOW_BASE = N2L_N2L_VGA_TEXT_BASE_ADDR;
@@ -58,11 +61,11 @@ module n2l_hostbridge_fixture #(
     n2l_uart_mux #(.FAST (!PACED), .BULK_TIMEOUT_CYCLES(8192),
                    .EXACT_2M_DIVISOR6 (EXACT_2M)) u_mux (
         .clk (clk_i), .rst (reset_i), .bit_clks (EXACT_2M ? 20'd6 : PACED ? 20'd2 : 20'd0), .escape_i (owned_o),
-        .con_tx_ready(),
+        .con_tx_ready(unused_628_con_tx_ready_0),
         .con_tx_valid (con_tx_valid_i), .con_tx_byte (con_tx_byte_i),
         .con_rx_valid (con_rx_valid_o), .con_rx_byte (con_rx_byte_o),
         .phy_tx_valid (wire_tx_valid_o), .phy_tx_byte (wire_tx_byte_o),
-        .phy_tx_ready(1'b1), .project_idle(),
+        .phy_tx_ready(1'b1), .project_idle(unused_628_project_idle_1),
         .phy_rx_valid (wire_rx_valid_i), .phy_rx_byte (wire_rx_byte_i),
         .pkt_rx_valid (pkt_rx_valid), .bulk_rx_valid(bulk_rx_valid), .bulk_rx_byte(bulk_rx_byte), .bulk_rx_abort(bulk_rx_abort), .bulk_rx_fault(bulk_rx_fault), .bulk_rx_admit(bulk_rx_admit), .bulk_rx_cancel(bulk_rx_cancel), .pkt_rx_bytes (pkt_rx_bytes), .pkt_rx_flush (pkt_rx_flush),
         .pkt_tx_busy (pkt_tx_busy), .pkt_tx_valid (pkt_tx_valid && !tx_hold_i), .pkt_tx_byte (pkt_tx_byte), .pkt_tx_ready (mux_tx_ready),
