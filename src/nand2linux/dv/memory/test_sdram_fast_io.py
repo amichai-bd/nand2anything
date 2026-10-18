@@ -395,3 +395,70 @@ async def crossing_held_view_error(d):
     assert int(d.reinit_done.value) == 1
     await driver.step()  # next fast edge must reject before slow delivery
     raise AssertionError('held-view overrun escaped the next-edge assertion')
+
+
+@cocotb.test(timeout_time=1, timeout_unit='ms')
+async def crossing_bench_drain(d):
+    """An idle engine cannot retire a pending mailbox or held read response."""
+    driver = await initialized_crossing(d)
+    for _ in range(8):
+        await driver.step()
+    assert int(d.crossing_drained.value)
+    # FAULT_KIND3 withdraws peer readiness after its old credit was installed.
+    d.commit_pending.value = 1
+    operation = Operation(0, True, pattern(628))
+    admitted = False
+    for _ in range(24):
+        admitted |= await driver.step(operation, valid=not admitted)
+        if admitted:
+            assert not int(d.crossing_drained.value), "pending mailbox reported drained"
+    assert admitted and driver.model.write_commands == 0
+    d.commit_pending.value = 0
+    for _ in range(100):
+        await driver.step()
+        if int(d.crossing_drained.value):
+            break
+    else:
+        raise AssertionError('write completion never drained')
+    assert driver.model.write_commands == 1
+    before = len(driver.responses)
+    while not await driver.step(Operation(0), valid=True):
+        assert driver.total < 21000
+    # The read remains old-epoch work until the CPU consumes its held view.
+    saw_response = False
+    for _ in range(100):
+        if int(d.response_valid.value):
+            saw_response = True
+            assert not int(d.crossing_drained.value), "held response reported drained"
+        await driver.step()
+        if int(d.crossing_drained.value):
+            assert len(driver.responses) == before + 1
+            break
+    else:
+        raise AssertionError('read completion never drained')
+    assert saw_response and driver.responses[-1] == operation.data
+    # Park exactly at a physical refresh boundary, retain the SDRAM contents,
+    # then release quiesce before waiting for readiness (no reset_commit).
+    refreshes = len(driver.model.refresh)
+    while len(driver.model.refresh) == refreshes:
+        await driver.step()
+        assert driver.total < 23000
+    d.quiesce.value = 1
+    d.commit_pending.value = 1
+    for _ in range(100):
+        await driver.step()
+        if int(d.memory_safe.value):
+            break
+    else:
+        raise AssertionError('refresh-boundary SAFE_HOLD never arrived')
+    assert int(d.crossing_drained.value)
+    d.quiesce.value = 0
+    d.commit_pending.value = 0
+    for _ in range(100):
+        await driver.step()
+        if int(d.request_ready.value):
+            break
+    else:
+        raise AssertionError('SAFE_HOLD exit waited on quiesce-blocked readiness')
+    assert await driver.operation(Operation(0)) == operation.data
+    assert driver.warm_completions == 0, 'bench park unexpectedly reinitialized SDRAM'

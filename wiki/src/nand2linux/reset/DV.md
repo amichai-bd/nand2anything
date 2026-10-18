@@ -100,6 +100,15 @@ readback and first execution through N2B1 without legacy DMA verification.
 Original DMA/N2L1 and warm-reset targets remain compatibility obligations;
 their prior recorded results do not qualify the new bench epoch.
 
+`n2l_sdram_bench_drain` uses the real 25:100 MHz crossing and timed SDRAM
+pin oracle. Withdrawn peer readiness leaves one accepted mailbox request
+pending while the engine is idle: `crossing_drained` must remain false.
+A read response held for CPU delivery must also keep it false. After actual
+delivery the test parks on a physical refresh boundary, waits for SAFE_HOLD,
+drops quiesce before readiness and reads back preserved data without any
+reset commit or reinitialization completion. The independent endpoint epoch
+test supplies the missing/late pixel and cache acknowledgment cases.
+
 ### Model suite
 
 The [refresh-boundary tests](../../../../src/nand2linux/dv/reset/test_refresh_boundary.py)

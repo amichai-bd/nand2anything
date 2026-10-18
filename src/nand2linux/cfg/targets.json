@@ -9410,6 +9410,31 @@
       "default_seed": 628,
       "max_cycles": 10000,
       "public_depth": 1
+    },
+    "n2l_sdram_bench_drain": {
+      "kind": "cocotb",
+      "description": "Bench epoch crossing drain excludes pending mailbox and held response, with refresh-boundary SAFE_HOLD exit",
+      "top": "n2l_sdram_fast_fixture",
+      "sources": [
+        "src/nand2linux/dv/memory/n2l_sdram_board_lint.v",
+        "src/nand2linux/dv/memory/n2l_sdram_fast_lint.v",
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
+        "src/nand2linux/rtl/other/n2l_reset_sync.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_crossing.sv",
+        "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
+        "src/nand2linux/dv/memory/n2l_sdram_fast_fixture.sv"
+      ],
+      "clock_hz": 100000000,
+      "timeout_seconds": 120,
+      "test_module": "src.nand2linux.dv.memory.test_sdram_fast_io",
+      "testcase": "crossing_bench_drain",
+      "default_seed": 222,
+      "max_cycles": 24000,
+      "public_depth": 1,
+      "parameters": {
+        "FAULT_KIND": 3
+      }
     }
   }
 }

@@ -153,8 +153,10 @@ module n2l_boot_dma_pin_fixture #(
     );
     generate
     if (FAST_MEMORY) begin : g_fast_memory
+        logic unused_crossing_drained;
         logic unused_safe, unused_done, unused_ready, unused_rst, unused_last, unused_drive;
         n2l_sdram_fast_fixture u_board (
+            .crossing_drained(unused_crossing_drained),
             .clk(mem_clk), .clk_cpu(clk), .rst(rst),
             .request_valid(ctrl_req_valid), .request_write(ctrl_req_write),
             .request_address(ctrl_req_address), .request_data(ctrl_req_data), .request_mask(ctrl_req_mask),
