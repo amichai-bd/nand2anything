@@ -5979,11 +5979,11 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_core.py",
-        "run_id": "f2b39595a4d64923897c54a719f2e277",
-        "elapsed": 0.58803657599492,
+        "run_id": "9c49205d0d5443679721efe0572963bd",
+        "elapsed": 0.715673417027574,
         "result": "PASS",
         "recipe_sha256": "70d5918ce469611780ee5fea65dba8a464abf62ec49d92ea70b5ccbdd83d7d1a",
-        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "revision": "6f038416daa4afdc2443298872e2788634ec57b1",
         "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
@@ -5992,11 +5992,11 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_server.py",
-        "run_id": "1ba423775ede46cab71b808f8e66c218",
-        "elapsed": 0.8027568709803745,
+        "run_id": "9cf81e84f4484e5488db50e252c98632",
+        "elapsed": 1.1222169390530325,
         "result": "PASS",
         "recipe_sha256": "a02a8aa5e1d1a0d4c533f1f8f4ce7112dd54173e3c0da5825269291fd4ee2037",
-        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "revision": "6f038416daa4afdc2443298872e2788634ec57b1",
         "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
@@ -6005,11 +6005,11 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_synthesis.py",
-        "run_id": "e55af30bd68647f6b2ea9bacada38450",
-        "elapsed": 3.9435450669843704,
+        "run_id": "e26c73136f784480a108309c297d61a5",
+        "elapsed": 4.920936512993649,
         "result": "PASS",
         "recipe_sha256": "2b530c107269d610d98cadffbf44620f99acef0b9b935a426da55eab999671da",
-        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "revision": "6f038416daa4afdc2443298872e2788634ec57b1",
         "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
@@ -6018,11 +6018,11 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_loader.py",
-        "run_id": "bd90d2431ed24d309f99a0f19a65bfee",
-        "elapsed": 0.33058084500953555,
+        "run_id": "1829501ef0d84b9c884337e69311c68f",
+        "elapsed": 0.5467774730059318,
         "result": "PASS",
         "recipe_sha256": "d026312dc2414684546cf19c318b3e9a86808a1c1f743675c82f4312291ec903",
-        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "revision": "6f038416daa4afdc2443298872e2788634ec57b1",
         "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
@@ -6031,11 +6031,11 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_loader_http.py",
-        "run_id": "03f40f65a22c4064a705c2b94d97e018",
-        "elapsed": 0.49701916601043195,
+        "run_id": "a2abab0981194a39afbe226c93cf6826",
+        "elapsed": 0.7189429729478434,
         "result": "PASS",
         "recipe_sha256": "5c4bf7e56f60e98e800289367312d5a4e1e149c547621467030f40f602cf8ed9",
-        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "revision": "6f038416daa4afdc2443298872e2788634ec57b1",
         "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
@@ -6057,11 +6057,11 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_import.py",
-        "run_id": "30516f5c656f45f68e142489c88e46c1",
-        "elapsed": 0.25202342798002064,
+        "run_id": "0dd2f8bad5144d198c40fb02025645da",
+        "elapsed": 0.4101910979952663,
         "result": "PASS",
         "recipe_sha256": "a9bd4bb0e318ca586758fedcbaa2dcaac72fb94cd3455a9dfcf22746d8e51033",
-        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "revision": "6f038416daa4afdc2443298872e2788634ec57b1",
         "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
@@ -6090,11 +6090,11 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_sof_library.py",
-        "run_id": "9f1a150772b1470f822af081b9eeacd9",
-        "elapsed": 0.40649690298596397,
+        "run_id": "065f121bd7104f32857bf959ddf415e1",
+        "elapsed": 0.5861492730327882,
         "result": "PASS",
         "recipe_sha256": "6b6ecf3e7d769666555c24bb0c41c237be07a0f774b86531ecf60613dbe0c908",
-        "revision": "a07f1b30700313d8f1624d87cfdadfa708c335fb",
+        "revision": "6f038416daa4afdc2443298872e2788634ec57b1",
         "profile": "bench-library-python3123-node22220-wsl2-jobs1-v1",
         "cache": "clean"
       }
