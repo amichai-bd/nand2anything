@@ -55,6 +55,10 @@ async def bench_load_live(dut):
     for _ in range(5):
         await tick()
     await tick(rst=0, bench_tx_ready=1, bench_tx_drained=1)
+    # The fast-memory fixture synchronizes cold reset release into the CPU
+    # domain. Keep the wire idle until that release reaches the endpoint.
+    for _ in range(4):
+        await tick()
     identity = await exchange(1)
     assert int.from_bytes(identity[4:8], "little") == 0x206c326e
     await exchange(2)
