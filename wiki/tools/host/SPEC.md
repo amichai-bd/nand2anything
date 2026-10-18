@@ -44,7 +44,7 @@ idempotent; `--dry-run` lists the count; a missing source exits 2.
 
 Pinned facts come from [`cfg/host.json`](../../../cfg/host.json): minimum
 Python, `compression.zstd` Python, Pillow baseline, DV requirements file,
-level0 modules with pip/apt/pacman names, Verilator version and prefix,
+level0 modules with pip/apt/pacman names and an optional minimum release, Verilator version and prefix,
 Quartus release, native root, Windows install globs, shim directory, RISC-V
 tool names with pins from `src/nand2linux/cfg/platform.json`, DTC prefix.
 
@@ -56,7 +56,7 @@ tool names with pins from `src/nand2linux/cfg/platform.json`, DTC prefix.
 | `git-lfs` | `PATH` | `git-lfs version` succeeds | FAIL: LFS worktree checkout fails |
 | `build-tools` | `make`, `cc`, `c++` | all present | FAIL: `build-essential` / `base-devel` |
 | `cocotb` | installed distribution | equals the `cocotb==` pin in `dv_requirements` | FAIL: `pip install --user [--break-system-packages] -r ...` (flag when PEP 668 externally managed) |
-| `level0-python` | `importlib.util.find_spec` per `level0_python_modules` key | all present | FAIL: distribution packages or `pip install --user` |
+| `level0-python` | `importlib.util.find_spec` per `level0_python_modules` key; a key with `minimum` also needs its distribution release at least that (unknown counts as too old) | all present and new enough | FAIL: distribution packages or `pip install --user`; a module with `minimum` (missing or too old) gets only `pip install --user 'NAME>=MINIMUM,<NEXT-MAJOR'`, since the distributions lag it |
 | `pillow` | installed distribution | any version | WARN: `pip install --user pillow==<pillow_baseline>` (nand2doom frame decode, nand2linux capture) |
 | `verilator` | `VERILATOR`, then `PATH` (as `tools/build/build.py`) | major.minor equals the pin | FAIL: source build of the pinned tag into the prefix plus `export VERILATOR` |
 | `quartus` | `quartus_sh` on `PATH` (nand2linux runs bare names; nand2doom falls back to it) | version starts with the release | FAIL: export only if `native_root` is installed; else native install, plus a `fallback only:` shim line on WSL2 with a Windows install |

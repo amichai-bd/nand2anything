@@ -1097,6 +1097,50 @@
       "default_seed": 74,
       "max_cycles": 500000
     },
+    "n2a_uart_mem_load_readback": {
+      "kind": "cocotb",
+      "description": "Common UART memory endpoint acceptance: hold, write and verify an image, entry, release, then a scoreboarded screen readback while the CPU runs within the stall bound",
+      "top": "n2a_uart_mem_fixture",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_uart_mem_pkg.sv",
+        "src/common/rtl/n2a_uart_mem.sv",
+        "src/common/dv/uart_mem/n2a_uart_mem_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "timescale": "1ns/1ps",
+      "test_module": "src.common.dv.uart_mem.test_uart_mem",
+      "testcase": "uart_mem_load_readback",
+      "default_seed": 61,
+      "max_cycles": 1500000
+    },
+    "n2a_uart_mem_contract": {
+      "kind": "cocotb",
+      "description": "Common UART memory endpoint framing, rejections, integrity, timeouts and UART sharing with project traffic",
+      "top": "n2a_uart_mem_fixture",
+      "sources": [
+        "src/common/rtl/n2a_cdc_bit_sync.sv",
+        "src/common/rtl/n2a_types_pkg.sv",
+        "src/common/rtl/n2a_uart_tx.sv",
+        "src/common/rtl/n2a_uart_rx.sv",
+        "src/common/rtl/n2a_sync_ram.sv",
+        "src/common/rtl/n2a_uart_mem_pkg.sv",
+        "src/common/rtl/n2a_uart_mem.sv",
+        "src/common/dv/uart_mem/n2a_uart_mem_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 300,
+      "timescale": "1ns/1ps",
+      "test_module": "src.common.dv.uart_mem.test_uart_mem",
+      "testcase": "uart_mem_contract",
+      "default_seed": 62,
+      "max_cycles": 1500000
+    },
     "common_sdp_ram_enabled": {
       "kind": "cocotb",
       "description": "CPU-PIPE-06 enabled SDP contract",

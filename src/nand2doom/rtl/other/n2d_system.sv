@@ -214,6 +214,13 @@ module n2d_system
     logic [31:0] debug_palette_request_write_data;
     logic [3:0] debug_palette_request_write_strobe;
     logic cpu_framebuffer_request_valid, cpu_palette_request_valid;
+    // Screen reads of the UART memory endpoint (io/HAS.md "UART memory
+    // endpoint"): the front bank and the scanned palette, while the CPU runs.
+    n2d_screen_req_t screen_request;
+    n2d_screen_rsp_t screen_response;
+    logic screen_framebuffer_valid, screen_palette_valid;
+    logic screen_framebuffer_pending_q, screen_framebuffer_pending_d;
+    logic screen_palette_pending_q, screen_palette_pending_d;
     logic framebuffer_request_write_mux, palette_request_write_mux;
     logic [15:0] framebuffer_request_address_mux;
     logic [31:0] framebuffer_request_write_data_mux;
@@ -256,28 +263,48 @@ module n2d_system
     assign cpu_framebuffer_request_valid =
         data_request_valid && framebuffer_address_selected;
     assign cpu_palette_request_valid = data_request_valid && palette_address_selected;
+    // Priority: halted debug bridge, then endpoint screen read, then CPU. A
+    // screen read takes one port cycle; the endpoint paces them while the
+    // CPU runs, so the CPU loses at most that cycle per pacing gap.
+    assign screen_framebuffer_valid = screen_request.valid && !screen_request.palette &&
+        !debug_framebuffer_request_valid;
+    assign screen_palette_valid = screen_request.valid && screen_request.palette &&
+        !debug_palette_request_valid;
     assign framebuffer_request_valid = cpu_framebuffer_request_valid ||
-        debug_framebuffer_request_valid;
+        debug_framebuffer_request_valid || screen_framebuffer_valid;
     assign palette_request_valid = cpu_palette_request_valid ||
-        debug_palette_request_valid;
+        debug_palette_request_valid || screen_palette_valid;
     assign framebuffer_request_write_mux = debug_framebuffer_request_valid ?
-        debug_framebuffer_request_write : data_request_write;
+        debug_framebuffer_request_write : (!screen_framebuffer_valid && data_request_write);
     assign framebuffer_request_address_mux = debug_framebuffer_request_valid ?
-        debug_framebuffer_request_address : {data_request_address[15:2], 2'b00};
+        debug_framebuffer_request_address : (screen_framebuffer_valid ?
+        {screen_request.offset[15:2], 2'b00} : {data_request_address[15:2], 2'b00});
     assign framebuffer_request_write_data_mux = debug_framebuffer_request_valid ?
         debug_framebuffer_request_write_data : data_request_write_data;
     assign framebuffer_request_write_strobe_mux = debug_framebuffer_request_valid ?
         debug_framebuffer_request_write_strobe : data_request_byte_enable;
     assign palette_request_write_mux = debug_palette_request_valid ?
-        debug_palette_request_write : data_request_write;
+        debug_palette_request_write : (!screen_palette_valid && data_request_write);
     assign palette_request_index_mux = debug_palette_request_valid ?
-        debug_palette_request_index : data_request_address[9:2];
+        debug_palette_request_index : (screen_palette_valid ?
+        screen_request.offset[9:2] : data_request_address[9:2]);
     assign palette_request_write_data_mux = debug_palette_request_valid ?
         debug_palette_request_write_data : data_request_write_data;
     assign palette_request_write_strobe_mux = debug_palette_request_valid ?
         debug_palette_request_write_strobe : data_request_byte_enable;
     assign debug_framebuffer_request_ready = framebuffer_request_ready;
     assign debug_palette_request_ready = palette_request_ready;
+    // Both ports answer on the next clock.
+    assign screen_framebuffer_pending_d = screen_framebuffer_valid && framebuffer_request_ready;
+    assign screen_palette_pending_d = screen_palette_valid && palette_request_ready;
+    `N2A_DFF_RST(screen_framebuffer_pending_q, screen_framebuffer_pending_d, clk_i, reset_i)
+    `N2A_DFF_RST(screen_palette_pending_q, screen_palette_pending_d, clk_i, reset_i)
+    assign screen_response = '{
+        ready: screen_request.palette ? (palette_request_ready && !debug_palette_request_valid) :
+            (framebuffer_request_ready && !debug_framebuffer_request_valid),
+        rsp_valid: (screen_framebuffer_pending_q && framebuffer_response_valid) ||
+            (screen_palette_pending_q && palette_response_valid),
+        rdata: screen_palette_pending_q ? palette_response_data : framebuffer_response_data};
     assign ps2_request_valid = data_request_valid && ps2_address_selected;
     assign system_request_valid = data_request_valid &&
         (system_address_selected || video_control_address_selected);
@@ -286,10 +313,10 @@ module n2d_system
             data_request_ready = dcache_cpu_ready;
         end else if (framebuffer_address_selected) begin
             data_request_ready = framebuffer_request_ready &&
-                !debug_framebuffer_request_valid;
+                !debug_framebuffer_request_valid && !screen_framebuffer_valid;
         end else if (palette_address_selected) begin
             data_request_ready = palette_request_ready &&
-                !debug_palette_request_valid;
+                !debug_palette_request_valid && !screen_palette_valid;
         end else if (ps2_address_selected) begin
             data_request_ready = ps2_request_ready;
         end else if (system_address_selected || video_control_address_selected) begin
@@ -507,7 +534,7 @@ module n2d_system
         .framebuffer_request_ready_o(framebuffer_request_ready),
         .framebuffer_request_write_i(framebuffer_request_write_mux),
         .framebuffer_request_front_i(!debug_framebuffer_request_valid &&
-            framebuffer_front_address_selected),
+            (screen_framebuffer_valid || framebuffer_front_address_selected)),
         .swap_request_i(framebuffer_swap_request),
         .swap_pending_o(framebuffer_swap_pending_o),
         .front_bank_o(framebuffer_front_bank_o),
@@ -517,6 +544,7 @@ module n2d_system
         .framebuffer_response_valid_o(framebuffer_response_valid),
         .framebuffer_response_read_data_o(framebuffer_response_data),
         .palette_request_valid_i(palette_request_valid),
+        .palette_request_active_i(screen_palette_valid),
         .palette_request_write_i(palette_request_write_mux),
         .palette_request_index_i(palette_request_index_mux),
         .palette_request_write_data_i(palette_request_write_data_mux),
@@ -703,7 +731,9 @@ module n2d_system
         .txn_req_o(debug_txn_req),
         .txn_status_i(debug_txn_status),
         .mem_req_o(debug_word_request),
-        .mem_rsp_i(debug_word_response)
+        .mem_rsp_i(debug_word_response),
+        .screen_req_o(screen_request),
+        .screen_rsp_i(screen_response)
     );
     // Debug port groups unpacked onto the platform's existing nets.
     assign halt_request = debug_control.halt_req;
@@ -879,7 +909,8 @@ module n2d_system
     assign dcache_line_response_error = memory_response_error_i[1];
     assign debug_line_response_error = memory_response_error_i[2];
 
-    `N2A_ASSERT_CLOCKED(clk_i, reset_i, !(framebuffer_request_valid && dcache_cpu_valid))
+    `N2A_ASSERT_CLOCKED(clk_i, reset_i, !((cpu_framebuffer_request_valid ||
+        debug_framebuffer_request_valid) && dcache_cpu_valid))
     `N2A_ASSERT_CLOCKED(clk_i, reset_i, ($onehot0({sdram_address_selected,
                               framebuffer_back_address_selected,
                               framebuffer_front_address_selected,

@@ -73,6 +73,7 @@ module n2d_uart_debug_pins
     assign mem_req_wdata_o = mem_req.wdata;
     assign mem_req_wstrb_o = mem_req.wstrb;
 
+    n2d_pkg::n2d_screen_req_t unused_screen_req;
     n2d_uart_debug #(
         .CLKS_PER_BIT(CLKS_PER_BIT),
         .INTERBYTE_TIMEOUT_CYCLES(INTERBYTE_TIMEOUT_CYCLES),
@@ -83,5 +84,7 @@ module n2d_uart_debug_pins
         .debug_control_o(debug_control), .debug_status_i(debug_status),
         .input_event_o(input_event), .input_event_ready_i(input_event_ready_i),
         .txn_req_o(txn_req), .txn_status_i(txn_status),
-        .mem_req_o(mem_req), .mem_rsp_i(mem_rsp));
+        .mem_req_o(mem_req), .mem_rsp_i(mem_rsp),
+        // No screen in this fixture: endpoint screen reads time out.
+        .screen_req_o(unused_screen_req), .screen_rsp_i('0));
 endmodule

@@ -27,6 +27,7 @@ Decides which reference RTL concepts belong in `src/common/`; each block's
 | VGA raster timing | `n2a_vga_timing` | [vga](vga/HAS.md) |
 | PS/2 receiver | `n2a_ps2_rx` | [ps2](ps2/HAS.md) |
 | Virtual JTAG keyboard | `n2a_jtag_keyboard`, `n2a_jtag_virtual` | [jtag](jtag/HAS.md) |
+| UART memory endpoint | `n2a_uart_mem` | [uart_mem](uart_mem/HAS.md) |
 
 ## Reference snapshots and reuse authority
 
@@ -54,7 +55,7 @@ that need the concept.
 | Dual-port, dual-clock, framebuffer RAM | `n2m_intel_ram` serves the frame bridge; Linux has separate IMEM/DMEM/VGA primitives; collision, init, lane and latency differ. | **Same-clock and collision-undefined dual-clock implemented** ([memory](memory/HAS.md)); collision-excluded deferred. |
 | SDRAM controller | MIT nand2mario controller; Linux controller built around cache lines; geometry, burst, refresh and arbitration differ. | **Project-owned**; nand2doom may adapt the MIT controller with its notice ([boundary](memory/HAS.md#sdram-compatibility-boundary)). |
 | UART 8-N-1 PHY | Fractional `CLOCK_HZ`/`BAUD` vs integer `CLKS_PER_BIT`; both sync RX, sample mid-start, LSB first, flag stop errors. | **Implemented** (rewrite), 25 MHz/115200 default. |
-| UART packet, loader, debug, 16550 | Maps, checksums, halt policy and host interfaces differ. | **Project-owned**, above the common PHY. |
+| UART packet, loader, debug, 16550 | Maps, checksums, halt policy and host interfaces differ. | **Common memory endpoint implemented** ([uart_mem](uart_mem/HAS.md)): load, verify and live readback with the map as data. Project debug protocols, loaders and 16550 stay project-owned, above the common PHY. |
 | VGA raster timing | `n2m_vga_scan` hard-codes Game Boy scaling; `rv_vga_sync_gen` uses `rv_pkg` types. | **Implemented** `n2a_vga_timing`; scaling, palettes and latency stay in wrappers. |
 | Framebuffer and frame CDC | 2-bit triple buffer, text/font, 8bpp indexed. | **Project-owned**; sharing needs its own spec and CDC proof. |
 | PS/2 receiver | Unlicensed Linux receiver only. | **Implemented** (independent rewrite); key mapping and buffering stay project-owned. |

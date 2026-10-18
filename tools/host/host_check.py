@@ -307,17 +307,48 @@ def check_quartus_rootdir(host, cfg) -> Item:
                 [f"export QUARTUS_ROOTDIR={suggestion}   # add to ~/.bashrc"])
 
 
+def release(text: str | None) -> tuple[int, ...]:
+    """The leading numeric release of a version string ('3.14.5' -> (3, 14, 5)); () when unknown."""
+    match = re.match(r"\d+(?:\.\d+)*", text or "")
+    return tuple(int(part) for part in match.group(0).split(".")) if match else ()
+
+
+def pinned(entry: dict) -> str:
+    """The pip requirement for a module with a minimum: at least that release, below the next major."""
+    major = release(entry["minimum"])[0]
+    return f"'{entry['pip']}>={entry['minimum']},<{major + 1}'"
+
+
 def check_level0_modules(host, cfg) -> Item:
     # Imported unconditionally by level0 regression tests (the merge gate).
     modules = cfg["level0_python_modules"]
     missing = [name for name in modules if not host.module_available(name)]
-    if not missing:
+    # A module with a declared minimum must report a release at least that high (unknown is too old).
+    old = {name: host.dist_version(modules[name]["pip"]) for name in modules
+           if name not in missing and "minimum" in modules[name]
+           and release(host.dist_version(modules[name]["pip"])) < release(modules[name]["minimum"])}
+    if not missing and not old:
         return Item("level0-python", "PASS", f"modules present: {', '.join(modules)}")
-    apt = " ".join(modules[name]["apt"] for name in missing)
-    pacman = " ".join(modules[name]["pacman"] for name in missing)
-    pip = " ".join(modules[name]["pip"] for name in missing)
-    return Item("level0-python", "FAIL", f"missing Python modules {', '.join(missing)} imported by level0 tests",
-                [system_install(host, apt, pacman), f"# or: python3 -m pip install --user {pip}"])
+    problems = []
+    fixes = []
+    # Distribution packages serve unversioned modules; one with a minimum is pinned through pip,
+    # because the distributions can lag it (Ubuntu 24.04 and Arch ship older aiohttp).
+    packaged = [name for name in missing if "minimum" not in modules[name]]
+    if missing:
+        problems.append(f"missing Python modules {', '.join(missing)}")
+    if packaged:
+        apt = " ".join(modules[name]["apt"] for name in packaged)
+        pacman = " ".join(modules[name]["pacman"] for name in packaged)
+        pip = " ".join(modules[name]["pip"] for name in packaged)
+        fixes += [system_install(host, apt, pacman), f"# or: python3 -m pip install --user {pip}"]
+    if old:
+        problems.append("too old: " + ", ".join(
+            f"{name} {version or 'unknown version'} < {modules[name]['minimum']}" for name, version in old.items()))
+    pins = [pinned(modules[name]) for name in modules if name in old or name in missing and name not in packaged]
+    if pins:
+        flag = " --break-system-packages" if host.externally_managed() else ""
+        fixes.append(f"python3 -m pip install --user{flag} {' '.join(pins)}")
+    return Item("level0-python", "FAIL", "; ".join(problems) + " (imported by level0 tests)", fixes)
 
 
 def tool_version_line(host, executable: str) -> tuple[str | None, str]:

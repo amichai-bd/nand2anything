@@ -51,6 +51,7 @@ module n2d_uart_stream_memory
     assign txn_status = '{arb_grant: arb_grant_i, txn_done: transaction_done_o,
                           txn_error: transaction_error_o};
 
+    n2d_pkg::n2d_screen_req_t unused_screen_req;
     n2d_uart_debug #(
         .BAUD(N2D_UART_LOAD_BAUD),
         .STREAM_GAP_TIMEOUT_CYCLES(4000),
@@ -64,7 +65,9 @@ module n2d_uart_stream_memory
         .txn_req_o(txn_req),
         .txn_status_i(txn_status),
         .mem_req_o(word_request),
-        .mem_rsp_i(word_response));
+        .mem_rsp_i(word_response),
+        // No screen in this fixture: endpoint screen reads time out.
+        .screen_req_o(unused_screen_req), .screen_rsp_i('0));
     assign halt_req_o = debug_control.halt_req;
     assign arb_req_o = txn_req.arb_req;
     assign transaction_begin = txn_req.txn_begin;

@@ -267,3 +267,14 @@ async def board_serial_sdram_video_contract(dut):
     assert samples[first:first + 16] == [expected] * 16, "first 16 scaled pixels"
     check_constant_pins()
     cocotb.log.info("PASS low-chip burst-eight SDRAM, DQM[3:2] high, 3 Mbaud JP5 UART and stream load, PS/2, JTAG keys, VGA DAC replication/phase")
+
+
+
+@cocotb.test(timeout_time=80, timeout_unit="ms")
+async def board_uart_mem_endpoint(dut):
+    """Common UART memory endpoint at 3 Mbaud through the DE2-115 top."""
+    from src.nand2doom.dv.fpga.uart_mem_board import BoardLink, endpoint_load_and_readback
+    link = BoardLink(dut, clock="CLOCK_50", reset="KEY", rx="UART_RX", tx="UART_TX",
+                     baud=BAUD, dqm=lambda d: int(d.DRAM_DQM.value) & 3)
+    await link.start()
+    await endpoint_load_and_readback(link)

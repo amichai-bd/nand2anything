@@ -13,7 +13,7 @@
   "n2d_sdram_controller": "25 MHz DE10-Lite x16 SDRAM controller: power-up sequence, refresh scheduling, per-bank open rows and 128-bit lines as burst-eight reads/writes with per-beat byte masks.",
   "n2d_debug_memory_adapter": "Atomic debug adapter that stages up to MAX_WORDS word accesses and commits or rolls them back as 128-bit line operations.",
   "n2d_debug_device_line_bridge": "Bridges debug line requests to the framebuffer and palette device ports so host tools can read and write video memory.",
-  "n2d_uart_debug": "Serial-pin UART debug front end: common RX/TX byte PHYs, bulk framing and the transactional debug engine, wired through the n2d_pkg port-group structs behind the halt and cache-maintenance handshakes.",
+  "n2d_uart_debug": "Serial-pin UART debug front end: common RX/TX byte PHYs, the common UART memory endpoint as outermost router, stream session, bulk framing and the transactional debug engine, wired through the n2d_pkg port-group structs behind the halt and cache-maintenance handshakes.",
   "n2d_uart_debug_engine": "Command interpreter for the UART debug protocol using the n2d_pkg port groups: halt/resume, register and memory word access, cache maintenance and observation readout with a request parser, discard-only parser while busy, and timeouts.",
   "n2d_uart_bulk": "CRC32 bulk serial framing around the eight-word debug engine with quarantine, range and timeout checks; one 4096 x 8 common single-port RAM is the staging buffer reused for receive and readout.",
   "n2d_ps2_keyboard": "PS/2 receive path with filtering, Set-2 event FIFO, UART injection and MMIO readout of keyboard events.",
@@ -39,5 +39,8 @@
   "n2d_core_pkg": "Pipelined RV32IM core package: opcode and instruction constants, the Q102H decode record, the Q100H..Q105H stage payload records of n2d_rv32im_core and the control, fetch and stage-register state records built on them.",
   "n2d_core_types_pkg": "Type-only package of the CSR, multiply/divide, performance-monitor and step-core state records, for core blocks compiled without n2d_core_pkg.",
   "n2d_ls_types_pkg": "Type-only package of the I-cache, D-cache, SDRAM controller and debug memory adapter state records and phases. Fields sized by cache ways, prefetch slots or debug burst words stay registers in each block.",
-  "n2d_types_pkg": "Type-only package of the platform, video, PS/2, PMON-event and UART debug-link state records and phases. Fields sized by timeouts, burst words or framebuffer width stay registers in each block."
+  "n2d_types_pkg": "Type-only package of the platform, video, PS/2, PMON-event and UART debug-link state records and phases. Fields sized by timeouts, burst words or framebuffer width stay registers in each block.",
+  "n2d_uart_mem_port": "Bus adapter of the common UART memory endpoint: screen addresses become one-cycle front-framebuffer or scanned-palette reads, SDRAM words become single-word debug memory transactions.",
+  "n2a_uart_mem": "Common UART memory endpoint: byte-stream router between the common PHYs and project UART traffic, with CRC-protected hold, release, entry, held write and read, and paced live read commands over the n2d window map.",
+  "n2a_uart_mem_pkg": "Common UART memory endpoint package: wire constants, CRC-8/CRC-32 steps and the endpoint state record."
 }

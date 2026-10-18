@@ -32,6 +32,12 @@ Available entry points:
   and prints the fix for each gap. `quartus-shims` forwards a Windows Quartus
   for WSL2. Its [SPEC](../wiki/tools/host/SPEC.md) owns the items and resolution order.
 
+- [`board bench`](bench/bench.py) (`bin/bench`) serves the LAN board bench:
+  one HTTPS login, one tab per registered board with live cable, IDCODE, UART
+  and camera presence, and explicit attach/detach; `--status` prints one
+  read-only presence probe. Its [SPEC](../wiki/tools/bench/SPEC.md#daemon)
+  owns the registry, ownership, login and action log.
+
 - [`CI gate`](ci/ci.py) selects and runs the fast, offline Python suites and
   static checks a change affects (`select|run --diff BASE HEAD [--all]`), as the
   required `ci-gate` check on the self-hosted WSL runners; its

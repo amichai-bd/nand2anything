@@ -37,6 +37,9 @@
         "title": "UART debug",
         "color": "#8250DF",
         "sources": [
+          "src/common/rtl/n2a_uart_mem_pkg.sv",
+          "src/common/rtl/n2a_uart_mem.sv",
+          "src/nand2doom/rtl/other/n2d_uart_mem_port.sv",
           "src/nand2doom/rtl/other/n2d_uart_debug.sv",
           "src/nand2doom/rtl/other/n2d_debug_device_line_bridge.sv"
         ]

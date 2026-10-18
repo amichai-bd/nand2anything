@@ -9,6 +9,8 @@ planning, approval, protocol and dependency contracts. Implementation:
 [keyboard UI](../../../tools/launchers/menu.py),
 [guided recipes](../../../tools/launchers/guided.py),
 [inventory](../../../tools/launchers/catalog.py).
+`bin/bench` is outside this catalog: with no arguments it starts the
+[bench daemon](../bench/SPEC.md#daemon), on a terminal or not.
 
 ## Command line
 
