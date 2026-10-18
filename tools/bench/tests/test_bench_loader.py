@@ -184,6 +184,20 @@ class Transactions(Fixture, unittest.IsolatedAsyncioTestCase):
                 pass
         self.assertEqual(previous, len(self.endpoint.log))
 
+    async def test_later_segment_failure_and_partial_word_preservation(self):
+        self.program.content['segments'][0]['data'] = self.data[:-1]
+        self.endpoint.memory[len(self.data)-1] = 0x55
+        self.program.content['segments'].append(dict(name='later.bin', address=16384, data=b'abcd'))
+        self.endpoint.corrupt.add(16385)
+        with self.assertRaisesRegex(Refused, 'later.bin'):
+            await self.loader.execute('de2-115', 'load', self.program)
+        self.assertEqual(self.endpoint.memory[len(self.data)-1], 0x55)
+        self.assertTrue(self.endpoint.hold)
+        commands = [c for c, _, _ in self.endpoint.log]
+        self.assertEqual(commands.count(2), 1)
+        self.assertNotIn(4, commands)
+        self.assertNotIn(3, commands)
+
     async def test_identity_mismatch_before_hold(self):
         self.endpoint.windows = ((0, 0x10000, 3),)
         with self.assertRaisesRegex(Refused, 'identity'):
@@ -229,6 +243,23 @@ class Transport(unittest.TestCase):
         self.assertEqual(len(transport.read(4096, 1e20)), 1)
         with self.assertRaisesRegex(OSError, 'short'):
             transport.write(b'abcd')
+
+class Cancellation(unittest.IsolatedAsyncioTestCase):
+    async def test_worker_joins_thread_before_unlock(self):
+        import threading
+        started, finish = threading.Event(), threading.Event()
+        def io():
+            started.set()
+            finish.wait(5)
+        task = asyncio.create_task(worker(io))
+        while not started.is_set():
+            await asyncio.sleep(0.001)
+        task.cancel()
+        await asyncio.sleep(0)
+        self.assertFalse(task.done(), 'cancel must not abandon device IO')
+        finish.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
 
 
 if __name__ == '__main__':

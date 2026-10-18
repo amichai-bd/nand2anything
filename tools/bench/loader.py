@@ -220,7 +220,7 @@ class Loader:
             category = exc.category if isinstance(exc, Refused) else 'endpoint' if action == 'load' else 'programmer'
             state['error'] = dict(category=category, error=str(exc))
             if action == 'load':
-                cpu = state['cpu']
+                cpu = 'held' if state['cpu'] == 'held' else 'unknown'
                 self._failed.add(board)
                 await self.invalidate(board, 'endpoint')
                 state['cpu'] = cpu

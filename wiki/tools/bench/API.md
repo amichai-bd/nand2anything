@@ -8,7 +8,9 @@ artifact receipts themselves.
 
 `GET /api/boards/{board}/catalog` returns
 `{board,images:[item],programs:[item]}`. Each item has
-`{id,label,project,eligible,reasons:[{category,reason}]}`. IDs are opaque,
+`{id,label,project,eligible,reasons:[{category,reason}],provenance}`.
+`provenance` is null for queue images/programs, or the external import
+`{kind,source,retention_sha256,proof_sha256,tool}` original evidence identity. IDs are opaque,
 immutable content identities; labels are display text. An ID binds captured
 image/receipt or manifest/segment bytes and the configured board contract.
 External imports additionally bind the retained provenance proofs.

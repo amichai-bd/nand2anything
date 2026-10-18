@@ -58,7 +58,8 @@ class Item:
 
     def view(self):
         return dict(id=self.id, label=self.label, project=self.project,
-                    eligible=not self.reasons, reasons=list(self.reasons))
+                    eligible=not self.reasons, reasons=list(self.reasons),
+                    provenance=self.content.get('provenance') if isinstance(self.content, dict) else None)
 
 
 class Catalog:
