@@ -34,6 +34,7 @@ class FakeEndpoint:
         self.fail_command = {}  # command -> status
         self.prints = b""
         self.drop_response = False
+        self.chunk = 4096       # bytes per transport read (1: fragmented)
 
     # Transport interface.
     def write(self, data):
@@ -41,6 +42,7 @@ class FakeEndpoint:
         self._parse()
 
     def read(self, size, deadline):
+        size = min(size, self.chunk)
         data, self.out = bytes(self.out[:size]), self.out[size:]
         return data
 
@@ -189,11 +191,31 @@ class ClientTests(unittest.TestCase):
         c.identify()
         self.assertEqual(b"".join(seen), b"hello ")
 
+    def test_false_sofs_before_a_valid_response(self):
+        # Project bytes with SOFs: a bare 0x8a, a huge bogus length, and a
+        # candidate with the right header but a bad CRC, all before the reply.
+        bogus = bytes([0x8A, 0x00, 0x00, 0x00, 0xFF, 0xFF])
+        fake_header = bytearray(um.encode_response(um.HOLD, 1, b"", 0))
+        fake_header[-1] ^= 0xFF
+        for chunk in (4096, 1):
+            fake = FakeEndpoint()
+            fake.chunk = chunk
+            fake.prints = b"a\x8az" + bogus + bytes(fake_header) + b"tail"
+            seen = []
+            c = client(fake, on_project_bytes=seen.append)
+            c.timeout = 100.0
+            c.hold()
+            self.assertTrue(fake.hold)
+            self.assertEqual(b"".join(seen), fake.prints, f"chunk {chunk}")
+
     def test_corrupt_response_and_timeout(self):
         fake = FakeEndpoint()
+        fake.drop_response = True
         c = client(fake)
-        fake.out += b"\x8a\x01\x81\x01\x00\x00\x00\x00\x00\x00\x00"
-        with self.assertRaises(um.EndpointError):
+        frame = bytearray(um.encode_response(um.IDENTIFY, 1, b"", 0))
+        frame[-1] ^= 1
+        fake.out += frame
+        with self.assertRaisesRegex(um.EndpointError, "bad CRC"):
             c.identify()
         fake = FakeEndpoint()
         fake.drop_response = True
@@ -208,7 +230,9 @@ class ClientTests(unittest.TestCase):
         fake.drop_response = True
         c = client(fake)
         fake.out += um.encode_response(um.HOLD, 9, b"", 0)
-        with self.assertRaisesRegex(um.EndpointError, "does not match"):
+        # A reply for another sequence is not this response: it is skipped
+        # as project data and the request times out.
+        with self.assertRaisesRegex(um.EndpointError, "timeout"):
             c.hold()
 
 

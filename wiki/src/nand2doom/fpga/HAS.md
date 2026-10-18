@@ -333,10 +333,18 @@ in order, in `evidence.json`; `warning_summary` records stage, totals, counts
 per code and category, and each semantic identity's min/max/observed count.
 Unknown, critical, duplicate, missing or changed diagnostics fail; source
 lines and staging prefix may move, but ownership, object, pin/value, PLL
-hierarchy and routing endpoint may not. `reviewed_unused_objects` is empty
-(every 10036 fails). A full compile requires exactly one each of 13024,
-12241, 292013, 15064 and 169177, plus one 13410 per configured constant pin
-(two DE10-Lite, 85 DE2-115): totals 7 and 90 before optional discovery.
+hierarchy and routing endpoint may not. `reviewed_unused_objects` names
+exactly one 10036, allowed once: `unused_scan_inputs` in `n2d_system.sv`.
+Every other 10036 fails. That object is the lint witness of the neutral
+scan inputs `scan_*_i` in the `g_virtual_jtag` arm (`EXTERNAL_JTAG = 0`). In
+that arm the source-selected `n2d_jtag_tap` (the Virtual JTAG hub) drives the
+keyboard endpoint, so nothing reads the scan inputs. Both board tops tie them
+to constant 0. Only the ASIC SoC sets `EXTERNAL_JTAG = 1` and drives them;
+it is not a Quartus build. The warning is therefore safe on both boards, and
+Quartus removes the witness. A full compile requires exactly one each of
+13024, 12241, 292013, 15064 and 169177, plus one 13410 per configured
+constant pin (two DE10-Lite, 85 DE2-115): totals 7 and 90 before optional
+discovery and the reviewed 10036.
 
 | Diagnostic | DE10-Lite interpretation | DE2-115 delta |
 | --- | --- | --- |

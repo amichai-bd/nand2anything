@@ -40,6 +40,8 @@ module n2a_uart_mem_fixture #(
     input  logic        hold_block_i,
     input  logic        mem_stall_i,
     input  logic        mem_error_i,
+    // Clocks an accepted request's response is held back (0: next clock).
+    input  logic [15:0] mem_rsp_delay_i,
 
     // Monitors.
     output logic        ep_accept_o,
@@ -158,16 +160,45 @@ module n2a_uart_mem_fixture #(
     logic [10:0] ram_address;
     logic [31:0] ram_wdata;
     logic        rsp_valid_d, rsp_error_d;
+    logic        raw_valid_q, raw_error_q;
+    logic [31:0] ram_rdata;
+    logic        held_valid_q, held_valid_d, held_error_q, held_error_d;
+    logic [31:0] held_data_q, held_data_d;
+    logic [15:0] held_count_q, held_count_d;
+    logic        held_release;
     assign ram_write = ep_accept ? mem_req_write : (cpu_accept && cpu_write_q);
     assign ram_address = ep_accept ? mem_req_addr[12:2] : cpu_addr_q[12:2];
     assign ram_wdata = ep_accept ? mem_req_wdata : cpu_wdata_q;
     n2a_sync_ram #(.DATA_WIDTH(32), .DEPTH(2048)) u_ram (
         .clk_i, .write_enable_i(ram_write), .address_i(ram_address),
-        .write_data_i(ram_wdata), .read_data_o(mem_rsp_rdata));
+        .write_data_i(ram_wdata), .read_data_o(ram_rdata));
     assign rsp_valid_d = ep_accept;
     assign rsp_error_d = ep_accept && mem_error_i;
-    `N2A_DFF_ARST_VAL(mem_rsp_valid, rsp_valid_d, clk_i, reset_i, 1'b0)
-    `N2A_DFF_ARST_VAL(mem_rsp_error, rsp_error_d, clk_i, reset_i, 1'b0)
+    `N2A_DFF_ARST_VAL(raw_valid_q, rsp_valid_d, clk_i, reset_i, 1'b0)
+    `N2A_DFF_ARST_VAL(raw_error_q, rsp_error_d, clk_i, reset_i, 1'b0)
+    // A delayed response holds the read data captured on the clock after
+    // acceptance, then answers after mem_rsp_delay_i further clocks.
+    assign held_release = held_valid_q && (held_count_q == 16'd0);
+    always_comb begin
+        held_valid_d = held_valid_q && !held_release;
+        held_error_d = held_error_q;
+        held_data_d = held_data_q;
+        held_count_d = (held_valid_q && (held_count_q != 16'd0)) ? held_count_q - 16'd1 :
+            held_count_q;
+        if (raw_valid_q && (mem_rsp_delay_i != 16'd0)) begin
+            held_valid_d = 1'b1;
+            held_error_d = raw_error_q;
+            held_data_d = ram_rdata;
+            held_count_d = mem_rsp_delay_i - 16'd1;
+        end
+    end
+    `N2A_DFF_ARST_VAL(held_valid_q, held_valid_d, clk_i, reset_i, 1'b0)
+    `N2A_DFF_ARST_VAL(held_error_q, held_error_d, clk_i, reset_i, 1'b0)
+    `N2A_DFF_ARST_VAL(held_data_q, held_data_d, clk_i, reset_i, '0)
+    `N2A_DFF_ARST_VAL(held_count_q, held_count_d, clk_i, reset_i, '0)
+    assign mem_rsp_valid = (raw_valid_q && (mem_rsp_delay_i == 16'd0)) || held_release;
+    assign mem_rsp_error = held_release ? held_error_q : raw_error_q;
+    assign mem_rsp_rdata = held_release ? held_data_q : ram_rdata;
 
     assign ep_accept_o = ep_accept;
     assign ep_write_o = mem_req_write;

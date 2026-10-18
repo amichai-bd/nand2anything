@@ -444,10 +444,13 @@ module n2a_uart_mem
                 end
             end
             UART_MEM_RESPOND: begin
-                // One frame outstanding: a byte before the status leaves is
-                // reported; later bytes are dropped.
-                if (rx_valid_i && (r_q.index < status_index) &&
-                    (r_q.status == UART_MEM_ST_OK))
+                // One frame outstanding: a byte that arrives before the status
+                // byte is accepted by the PHY, including while the status
+                // waits for tx_ready, is reported. A byte on the clock the
+                // status is accepted, or later, is dropped.
+                if (rx_valid_i && (r_q.status == UART_MEM_ST_OK) &&
+                    ((r_q.index < status_index) ||
+                     ((r_q.index == status_index) && !tx_fire)))
                     r_d.status = UART_MEM_ST_OVERRUN;
                 if (tx_fire) begin
                     r_d.index = r_q.index + 16'd1;

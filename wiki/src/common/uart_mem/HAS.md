@@ -80,8 +80,10 @@ XOR. CRC-32: `zlib.crc32`.
   like a verify failure.
 - **Gap.** A request that stalls for `GAP_CYCLES` between bytes is dropped
   without a response, and the link returns to the project.
-- **One frame outstanding.** A byte received before the status byte has left
-  turns an OK status into overrun. Later bytes are dropped.
+- **One frame outstanding.** A byte received before the PHY accepts the
+  status byte turns an OK status into overrun. That includes a byte received
+  while the status waits for `tx_ready_i`. A byte received on the clock the
+  status is accepted, or later, is dropped.
 
 ## Commands
 
@@ -119,8 +121,8 @@ alignment `0x04`, range `0x05`, length `0x06`, not held `0x07`, timeout
   timeout. No further request is issued for that frame. A read keeps its
   length, and every byte after the failure is zero. An accepted request that
   timed out is an orphan: its late response is dropped, and no new request
-  is issued until it arrives. An unaccepted request is withdrawn at its
-  timeout.
+  is issued until it arrives. A write word that completes meanwhile answers
+  overrun. An unaccepted request is withdrawn at its timeout.
 
 ### Identify
 

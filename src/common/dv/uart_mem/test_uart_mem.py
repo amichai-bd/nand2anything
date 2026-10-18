@@ -70,6 +70,7 @@ class Bench:
         self.stalls = []
         self.releases = []
         self.entries = []
+        self.rsp_cycles = []
         self.print_queue = bytearray()
         self.print_fire = False
         self.printed = 0
@@ -80,7 +81,7 @@ class Bench:
         cocotb.start_soon(Clock(d.clk_i, CLOCK_PERIOD_NS, unit="ns").start())
         for name in ("host_tx_valid_i", "host_tx_byte_i", "host_line_low_i", "print_valid_i",
                      "print_byte_i", "cpu_enable_i", "hold_block_i", "mem_stall_i",
-                     "mem_error_i"):
+                     "mem_error_i", "mem_rsp_delay_i"):
             getattr(d, name).value = 0
         d.down_idle_i.value = 1
         d.reset_i.value = 1
@@ -111,6 +112,7 @@ class Bench:
         if int(d.down_rx_valid_o.value):
             self.forwarded.append(int(d.down_rx_byte_o.value))
         if int(d.ep_rsp_valid_o.value):
+            self.rsp_cycles.append(self.cycle)
             write, address = self.ep_log[-1][1], self.ep_log[-1][2]
             if not write:
                 data = int(d.ep_rsp_data_o.value)
@@ -352,6 +354,24 @@ async def uart_mem_contract(dut):
     _, cmd, rseq, data, status = await bench.response(400 * BYTE_CYCLES)
     assert (rseq, status) == (seq, ST_OVERRUN)
 
+    # Overrun boundary: Identify bytes leave back to back, so the status
+    # (byte 50) waits one byte time after the last payload byte is accepted.
+    # A host byte started D clocks after byte 47 arrives completes inside
+    # that wait for small D; for large D it completes after the status left.
+    for delay, expect in ((5, ST_OVERRUN), (15, ST_OVERRUN), (25, ST_OVERRUN), (90, OK)):
+        bench.rx.clear()
+        seq = bench.next_seq()
+        bench.tx_queue += request(IDENTIFY, seq)
+        while len(bench.rx) < 48:
+            await bench.tick()
+        await bench.ticks(delay)
+        forwarded = len(bench.forwarded)
+        bench.tx_queue += bytes([0x00])
+        _, cmd, rseq, data, status = await bench.response(200 * BYTE_CYCLES)
+        assert (rseq, status) == (seq, expect), f"byte {delay} clocks after byte 47: {status}"
+        await bench.ticks(3 * BYTE_CYCLES)
+        assert len(bench.forwarded) == forwarded, "a byte during a response reached the project"
+
     await bench.call(HOLD)
     await bench.call(ENTRY_CMD, ENTRY + 4, expect=ST_RANGE)
     await bench.call(ENTRY_CMD, ENTRY + 2, expect=ST_ALIGNMENT)
@@ -400,6 +420,33 @@ async def uart_mem_contract(dut):
     await bench.call(WRITE, 0x0100, payload=bytes(8), expect=ST_TIMEOUT)
     dut.mem_stall_i.value = 0
     assert await bench.read(0x0000, 8) == bytes(range(8))
+
+    # Accepted request that times out: the late response is an orphan. It is
+    # dropped, no request is issued until it arrives, and the next frame
+    # recovers with the right data.
+    late = 3000
+    dut.mem_rsp_delay_i.value = late
+    accepted = len(bench.ep_log)
+    assert await bench.read(0x0000, 8, expect=ST_TIMEOUT) == bytes(8)
+    orphan_accept = bench.ep_log[accepted][0]
+    assert len(bench.ep_log) == accepted + 1, "a second request during the failed read"
+    dut.mem_rsp_delay_i.value = 0
+    rsp_before = len(bench.rsp_cycles)
+    assert await bench.read(0x0020, 8) == bytes(range(0x20, 0x28)), "orphan data was used"
+    orphan_rsp = bench.rsp_cycles[rsp_before]
+    assert orphan_rsp >= orphan_accept + late, "orphan answered early"
+    assert bench.ep_log[accepted + 1][0] > orphan_rsp, "request issued before the orphan drained"
+    dut.mem_rsp_delay_i.value = late
+    await bench.call(WRITE, 0x0100, payload=bytes(8), expect=ST_TIMEOUT)
+    dut.mem_rsp_delay_i.value = 0
+    # A write word that completes while the orphan is outstanding cannot be
+    # issued: overrun, and nothing is written.
+    accepted = len(bench.ep_log)
+    await bench.call(WRITE, 0x0100, payload=bytes(range(8)), expect=ST_OVERRUN)
+    assert len(bench.ep_log) == accepted
+    await bench.ticks(late)
+    await bench.write(0x0100, bytes(range(8)))
+    assert await bench.read(0x0100, 8) == bytes(range(8))
 
     # Hold timeout keeps the hold requested; release always succeeds.
     await bench.call(RELEASE)

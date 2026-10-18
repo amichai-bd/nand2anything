@@ -62,6 +62,55 @@ PROGRAM = (
 IMAGE = b"".join(word.to_bytes(4, "little") for word in PROGRAM)
 
 
+LIVE_GAP = 64
+
+
+class LiveMonitor:
+    """Samples n2d_system every clock while the CPU runs: each CPU wait on the
+    framebuffer or palette port must coincide with an endpoint screen read,
+    screen reads are at least LIVE_GAP clocks apart, the stall count stays
+    within one per LIVE_GAP clocks, and the CPU is never halted."""
+
+    def __init__(self, system):
+        self.s = system
+        self.cycles = self.stalls = self.cpu_port_accesses = 0
+        self.screen_cycles = []
+        self.halted_cycles = 0
+        self.task = None
+
+    async def _run(self):
+        s = self.s
+        while True:
+            await FallingEdge(s.clk_i)
+            self.cycles += 1
+            port = int(s.framebuffer_address_selected.value) or \
+                int(s.palette_address_selected.value)
+            cpu = int(s.data_request_valid.value) and port
+            screen = int(s.screen_framebuffer_valid.value) or int(s.screen_palette_valid.value)
+            if screen:
+                self.screen_cycles.append(self.cycles)
+            if cpu and int(s.data_request_ready.value):
+                self.cpu_port_accesses += 1
+            if cpu and not int(s.data_request_ready.value):
+                assert screen, f"CPU port wait without a screen read at clock {self.cycles}"
+                self.stalls += 1
+            if int(s.halt_request.value):
+                self.halted_cycles += 1
+
+    def start(self):
+        self.task = cocotb.start_soon(self._run())
+
+    def check(self):
+        self.task.cancel()
+        gaps = [b - a for a, b in zip(self.screen_cycles, self.screen_cycles[1:])]
+        assert self.screen_cycles and min(gaps, default=LIVE_GAP) >= LIVE_GAP, \
+            f"screen reads {min(gaps, default=None)} clocks apart"
+        assert self.stalls <= self.cycles // LIVE_GAP + 1, (self.stalls, self.cycles)
+        assert self.halted_cycles == 0, f"CPU halted for {self.halted_cycles} clocks"
+        assert self.cpu_port_accesses > 1000, "the program did not contend for the port"
+        return self.stalls
+
+
 class BoardLink:
     """Bit-exact host UART on the board pins plus the external SDRAM BFM."""
 
@@ -169,6 +218,8 @@ async def endpoint_load_and_readback(link, half_width=False):
     await exchange(link, um.RELEASE)
     running = um.parse_identity(await exchange(link, um.IDENTIFY))
     assert not running.held and not running.hold_requested
+    monitor = LiveMonitor(link.dut.u_board.u_system)
+    monitor.start()
 
     # The bank swap and palette commit land at the next vertical blank; poll
     # the live front view until the program's words are displayed.
@@ -186,7 +237,14 @@ async def endpoint_load_and_readback(link, half_width=False):
         raise AssertionError(f"front view never showed the program's words: {front.hex()}")
     palette = await exchange(link, um.READ, PALETTE, 4)
     assert int.from_bytes(palette, "little") == COLOR, palette.hex()
+    # A longer contending read of the displayed bank.
+    frame = await exchange(link, um.READ, SCREEN, 1024, timeout_us=40000)
+    assert frame[:8] == expected
     await exchange(link, um.READ, COUNTER, 4, expect=0x07)  # SDRAM is held-only
+    stalls = monitor.check()
+    cocotb.log.info("live phase: %d clocks, %d screen reads, %d CPU port accesses, "
+                    "%d stall clocks (bound %d)", monitor.cycles, len(monitor.screen_cycles),
+                    monitor.cpu_port_accesses, stalls, monitor.cycles // LIVE_GAP + 1)
 
     # The program kept running through the live reads.
     await exchange(link, um.HOLD)

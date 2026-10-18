@@ -6,6 +6,9 @@ wiki/tools/bench/SPEC.md#uart-memory-endpoint. This module has no serial
 dependency: a transport is any object with ``write(data)`` and
 ``read(size, deadline) -> bytes`` (returning what arrived before the
 monotonic deadline). Any failure poisons the client: no command is retried.
+
+Project traffic sharing the UART may precede a response, 0x8a included;
+the client separates it by the expected header and the response CRC.
 """
 from __future__ import annotations
 
@@ -173,27 +176,51 @@ class Client:
         self.poisoned = True
         return error
 
-    def _receive(self, deadline: float) -> Response:
+    def _receive(self, deadline: float, command: int, seq: int,
+                 max_length: int) -> Response:
+        """Find the response to (command, seq). Project bytes may precede it
+        and may contain 0x8a. A candidate is the SOF, version, the matching
+        command and sequence, and a length no larger than the request allows.
+        Anything else, or a candidate whose CRC fails, is one project byte,
+        and the search resumes after its SOF."""
+        crc_failures = 0
         while True:
             start = self._buffer.find(bytes([RESPONSE_SOF]))
-            if start < 0 and self._buffer:
+            if start < 0:
                 self._project(bytes(self._buffer))
                 self._buffer.clear()
             elif start > 0:
                 self._project(bytes(self._buffer[:start]))
                 del self._buffer[:start]
-            if len(self._buffer) >= 6:
-                length = int.from_bytes(self._buffer[4:6], "little")
-                total = 6 + length + 5
-                if len(self._buffer) >= total:
-                    frame = bytes(self._buffer[:total])
-                    del self._buffer[:total]
-                    try:
-                        return decode_response(frame)
-                    except EndpointError as error:
-                        raise self._fail(error) from error
+            if self._buffer:
+                header = self._buffer[:6]
+                plausible = all((
+                    len(header) < 2 or header[1] == VERSION,
+                    len(header) < 3 or header[2] == (command | 0x80),
+                    len(header) < 4 or header[3] == seq,
+                    len(header) < 6 or int.from_bytes(header[4:6], "little") <= max_length,
+                ))
+                if not plausible:
+                    self._project(bytes(self._buffer[:1]))
+                    del self._buffer[:1]
+                    continue
+                if len(header) == 6:
+                    total = 6 + int.from_bytes(header[4:6], "little") + 5
+                    if len(self._buffer) >= total:
+                        frame = bytes(self._buffer[:total])
+                        try:
+                            response = decode_response(frame)
+                        except EndpointError:
+                            crc_failures += 1
+                            self._project(bytes(self._buffer[:1]))
+                            del self._buffer[:1]
+                            continue
+                        del self._buffer[:total]
+                        return response
             if self.clock() >= deadline:
-                raise self._fail(EndpointError("response timeout"))
+                reason = (f"response timeout after {crc_failures} candidate(s) with a bad CRC"
+                          if crc_failures else "response timeout")
+                raise self._fail(EndpointError(reason))
             self._buffer += self.transport.read(4096, deadline)
 
     def _project(self, data: bytes) -> None:
@@ -210,7 +237,13 @@ class Client:
             self.transport.write(frame)
         except OSError as error:
             raise self._fail(EndpointError(f"write failed: {error}")) from error
-        response = self._receive(self.clock() + self.timeout)
+        if command == READ:
+            max_length = length
+        elif command == IDENTIFY:
+            max_length = 4 * (FIXED_IDENT_WORDS + 3 * 8)
+        else:
+            max_length = 0
+        response = self._receive(self.clock() + self.timeout, command, self.seq, max_length)
         if (response.command, response.seq) != (command, self.seq):
             raise self._fail(EndpointError(
                 f"response 0x{response.command:02x}/{response.seq} does not match "
@@ -263,8 +296,12 @@ def load(client: Client, segments: Sequence[Segment], entry: int,
          project_id: int | None = None,
          progress: Callable[[int, int], None] | None = None) -> None:
     """The bench load transaction: hold once, write and read back every
-    segment, set the entry state only after all verified, release once. Any
-    failure raises LoadError with the CPU still held."""
+    segment, set the entry state only after all verified, release once.
+
+    A segment or identity that fails preflight raises before any hold. A
+    failure from the hold through the last verify raises LoadError and sends
+    no entry or release, so the CPU stays held. If the entry or release reply
+    itself is lost, the CPU state is unknown and must be inspected."""
     identity = client.identify()
     check_identity(identity, project_id)
     for index, segment in enumerate(segments):
