@@ -182,21 +182,16 @@ file/loaded data and free-form arguments never enter logs, including errors.
 
 ## Programming
 
-Catalog images live at
-`workdir/bench/images/<project>/<board>/<sha256>/<name>.sof`, beside
-`receipt.json`. The [queue](#synthesis) writes schema-version-1 receipts
-only after the flow passes. Receipts record project, board, device, full
-source SHA, image filename/hash, gate verdict, exit status, applied checks,
-flow arguments and job ID.
+Images live at `workdir/bench/images/<project>/<board>/<sha256>/<name>.sof`.
+The [queue](#synthesis) writes schema-1 `receipt.json` only after its gates
+pass: project, board/device, source SHA, image/hash, verdict/exit status,
+applied checks, flow arguments and job ID. Admission rechecks these fields;
+invalid/missing receipts leave images visible but unprogrammable.
 
-Programming requires a receipt with matching image hash, device and board,
-and a pass verdict. Invalid/missing receipts leave images listed as
-unverified and unprogrammable. Run
-`quartus_pgm -c <registered cable> -m jtag` on admitted files, stream output
-and report its exit status. The [catalog/action API](API.md) owns exact
-client fields, confirmation, state pushes, program manifests and the explicit
-offline external-import path. Queue schema-1 receipts remain supported; external
-imports preserve original evidence and never impersonate queue builds.
+`quartus_pgm -c <registered cable> -m jtag` programs captured admitted bytes,
+streams output and reports exit status. The [API](API.md) owns catalog fields,
+confirmation, state, program manifests and offline imports. External imports
+preserve original evidence without impersonating queue builds.
 
 ## UART memory endpoint
 
@@ -225,11 +220,10 @@ block offers these commands:
 The CPU is never released between segments. If any segment fails, the load
 stops with the CPU still held.
 
-The production transport returns available bytes promptly, including short
-acknowledgements. READ chunks are at most 1024 bytes; WRITE chunks at most
-4096, each bounded by the advertised maximum and word alignment. CRC and
-complete readback comparison remain mandatory. A lost release acknowledgement
-reports CPU state unknown. There is no poisoned-client retry.
+Transport promptly drains available bytes. READ is capped at 1024 bytes,
+WRITE at 4096, respecting advertised limits/alignment. CRC and full comparison
+remain mandatory. Lost release acknowledgement means CPU state unknown;
+poisoned clients never retry.
 
 Configured endpoint maps currently enable n2d on both boards; the overall
 pair adoption flag still requires both common endpoints. Other pairs remain
