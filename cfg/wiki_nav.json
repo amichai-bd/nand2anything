@@ -556,7 +556,8 @@
         {
           "dir": "wiki/tools/bench",
           "items": [
-            "wiki/tools/bench/SPEC.md"
+            "wiki/tools/bench/SPEC.md",
+            "wiki/tools/bench/API.md"
           ]
         },
         {
