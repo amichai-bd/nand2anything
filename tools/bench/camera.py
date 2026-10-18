@@ -11,6 +11,18 @@ from pathlib import Path
 from presence import ProcScan
 
 MAX_JPEG = 1024 * 1024
+STDERR_LIMIT = 4096
+
+
+async def joined(task):
+    """Drain an owned task through repeated caller cancellation, without cancelling it."""
+    cancelled = False
+    while not task.done():
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError:
+            cancelled = True
+    return task.result(), cancelled
 
 
 def device_lock(device):
@@ -45,6 +57,9 @@ class Capture:
         self.process = None
         self.lock = None
         self.buffer = bytearray()
+        self.stderr_tail = bytearray()
+        self._stderr_task = None
+        self._closing = None
 
     async def open(self, board):
         device = registered_camera(board)
@@ -55,14 +70,13 @@ class Capture:
             spawning = asyncio.create_task(asyncio.create_subprocess_exec(
                 'ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
                 '-f', 'v4l2', '-input_format', 'mjpeg', '-video_size', '640x480',
-                '-framerate', '15', '-i', device, '-an', '-c:v', 'copy',
+                '-framerate', '30', '-i', device, '-an', '-c:v', 'copy',
                 '-f', 'image2pipe', 'pipe:1', stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.DEVNULL, limit=MAX_JPEG))
-            try:
-                self.process = await asyncio.shield(spawning)
-            except asyncio.CancelledError:
-                self.process = await spawning
-                raise
+                stderr=asyncio.subprocess.PIPE, limit=MAX_JPEG))
+            self.process, cancelled = await joined(spawning)
+            self._stderr_task = asyncio.create_task(self.drain(self.process.stderr, diagnostic=True))
+            if cancelled:
+                raise asyncio.CancelledError
         except BaseException:
             await self.close()
             raise
@@ -84,12 +98,34 @@ class Capture:
                     raise RuntimeError('camera capture ended')
                 self.buffer.extend(chunk)
 
+    async def drain(self, stream, diagnostic=False):
+        while chunk := await stream.read(4096):
+            if diagnostic:
+                self.stderr_tail.extend(chunk)
+                del self.stderr_tail[:-STDERR_LIMIT]
+
     async def close(self):
+        if self._closing is None:
+            self._closing = asyncio.create_task(self._close())
+        _, cancelled = await joined(self._closing)
+        if cancelled:
+            raise asyncio.CancelledError
+
+    async def _close(self):
         if self.process is not None:
-            process, self.process = self.process, None
+            process = self.process
             if process.returncode is None:
-                process.kill()
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass   # still wait/reap this exact owned process
+            # Drain stdout too: a paused pipe reader can otherwise prevent wait()
+            # from completing even after the child exits.
+            stdout = asyncio.create_task(self.drain(process.stdout))
             await process.wait()
+            await asyncio.gather(stdout, *([self._stderr_task] if self._stderr_task else []),
+                                 return_exceptions=True)
+            self.process = None
         if self.lock is not None:
             os.close(self.lock)
             self.lock = None
@@ -130,6 +166,7 @@ class Camera:
     async def run(self, board_id):
         capture = self.factory()
         pid = None
+        error = None
         try:
             await capture.open(self.bench.registry.board(board_id))
             process = getattr(capture, 'process', None)
@@ -145,11 +182,19 @@ class Camera:
                 await asyncio.sleep(1 / 15)
         except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
             self.latest = None
-            self.publish(exc)
+            error = exc
         finally:
-            await capture.close()
-            if pid is not None:
-                self.bench.presence.own_pids.discard(pid)
+            try:
+                await capture.close()
+            finally:
+                if pid is not None:
+                    self.bench.presence.own_pids.discard(pid)
+        if error is not None:
+            # Deliver the refusal only after reap/unlock and stderr EOF. A handler
+            # receiving it can now leave without interrupting capture cleanup.
+            detail = bytes(getattr(capture, 'stderr_tail', b'')).decode(errors='replace').strip()
+            reason = str(error) or type(error).__name__
+            self.publish(RuntimeError(f'{reason}: {detail}' if detail else reason))
 
     async def leave(self, queue):
         async with self.lock:
@@ -159,13 +204,16 @@ class Camera:
 
     async def stop(self):
         task, self.task = self.task, None
+        cancelled = False
         if task is not None:
             task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            _, cancelled = await joined(asyncio.gather(task, return_exceptions=True))
         self.latest = None
         if self.unregister:
             self.unregister()
             self.unregister = None
+        if cancelled:
+            raise asyncio.CancelledError
 
     async def close(self):
         async with self.lock:

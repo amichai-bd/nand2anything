@@ -272,10 +272,10 @@ retry. One worker/board, no frame queues, one-second socket send bound;
 last unsubscribe drains IO before releasing the lease. Invalidation never awaits UART.
 
 **Camera:** authenticated `GET /api/boards/de2-115/camera/stream` serves MJPEG
-≤640x480/15fps from registered by-id `DV20 USB` only. Single-frame
-queues bound backpressure. Frames >1 MiB or silence >2 s fail. Last viewer,
-detach/error/cancellation reap the owned process within 2 s. Foreign holders
-are refused; presence excludes owned PID.
+≤640x480/15fps from registered by-id `DV20 USB` (30fps capture). Single-frame
+queues bound backpressure. Frames >1 MiB or silence >2 s fail. Cleanup joins
+through repeated cancellation: reap before unlock; errors include drained stderr
+(last 4 KiB) only after cleanup. Foreign holders are refused; presence excludes owned PID.
 [board-webcam](../../../.agents/skills/board-webcam/SKILL.md) shares the per-device
 lock through reap. `/api/boards/de2-115/camera/snapshot` returns active JPEG
 or HTTP 409, never another capture.

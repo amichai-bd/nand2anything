@@ -1,17 +1,20 @@
 """Synthetic memory dumps and fake loader/camera; never opens hardware."""
 import asyncio
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
 import threading
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from contextlib import asynccontextmanager
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from decoders import decode, validate
 from video import Video, acquire
-from camera import Camera
+from camera import Camera, Capture, STDERR_LIMIT
 from ownership import Refused
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -182,6 +185,136 @@ class Cameras(unittest.IsolatedAsyncioTestCase):
         q=await camera.join('de2-115')
         self.assertIsInstance(await asyncio.wait_for(q.get(),1),RuntimeError)
         await camera.leave(q);self.assertEqual(closed,[True])
+
+
+class CameraCleanup(unittest.IsolatedAsyncioTestCase):
+    """Use actual temporary fds and controllable pipes; never spawn/open a device."""
+    class Process:
+        pid = 987654321
+        returncode = None
+        def __init__(self):
+            self.stdout, self.stderr = asyncio.StreamReader(), asyncio.StreamReader()
+            self.stdout.feed_eof()
+            self.waiting, self.exited = asyncio.Event(), asyncio.Event()
+            self.kills = self.waits = 0
+        def kill(self): self.kills += 1
+        async def wait(self):
+            self.waits += 1
+            self.waiting.set()
+            await self.exited.wait()
+            self.returncode = -9
+            self.stderr.feed_eof()
+            return self.returncode
+
+    async def asyncSetUp(self):
+        self.file = tempfile.TemporaryFile()
+        self.fd = os.dup(self.file.fileno())
+        self.process = self.Process()
+        self.capture = Capture()
+        self.capture.lock = self.fd
+        self.capture.process = self.process
+        self.capture._stderr_task = asyncio.create_task(self.capture.drain(self.process.stderr, True))
+        self.b = bench()
+        self.b.registry.board = lambda _: object()
+        self.b.presence = SimpleNamespace(own_pids=set())
+        async def opened(_): pass
+        self.capture.open = opened
+        self.camera = Camera(self.b, lambda: self.capture)
+
+    async def asyncTearDown(self):
+        self.process.exited.set()
+        await self.camera.close()
+        await self.capture.close()
+        self.file.close()
+
+    def assert_released(self):
+        with self.assertRaises(OSError): os.fstat(self.fd)
+        self.assertIsNone(self.capture.lock)
+        self.assertFalse(self.b.presence.own_pids)
+        self.assertEqual((self.process.kills, self.process.waits), (1, 1))
+
+    async def test_error_is_published_only_after_reap_unlock_and_stderr_drain(self):
+        self.process.stderr.feed_data(b'x' * (STDERR_LIMIT * 4) + b'unsupported frame rate')
+        queue = await self.camera.join('de2-115')
+        await asyncio.wait_for(self.process.waiting.wait(), 1)
+        self.assertTrue(queue.empty())
+        os.fstat(self.fd)  # lock still retained until confirmed exit
+        self.assertIn(self.process.pid, self.b.presence.own_pids)
+        self.process.exited.set()
+        error = await asyncio.wait_for(queue.get(), 1)
+        self.assertIn('camera capture ended', str(error))
+        self.assertIn('unsupported frame rate', str(error))
+        self.assertEqual(len(self.capture.stderr_tail), STDERR_LIMIT)
+        await self.camera.leave(queue)  # the HTTP refusal path
+        self.assert_released()
+
+    async def test_repeated_cancel_of_last_leave_joins_cleanup_and_clears_owned_pid(self):
+        queue = await self.camera.join('de2-115')
+        await asyncio.wait_for(self.process.waiting.wait(), 1)
+        leaving = asyncio.create_task(self.camera.leave(queue))
+        for _ in range(3):
+            await asyncio.sleep(0)
+            leaving.cancel()
+        await asyncio.sleep(0)
+        self.assertFalse(leaving.done())
+        os.fstat(self.fd)
+        self.process.exited.set()
+        with self.assertRaises(asyncio.CancelledError): await leaving
+        self.assert_released()
+        self.assertIsNone(self.camera.unregister)
+
+    async def test_close_is_idempotent_and_signals_only_owned_process_without_unlink(self):
+        foreign = self.Process()
+        with patch('camera.os.kill', side_effect=AssertionError('foreign signal')), \
+                patch('camera.os.unlink', side_effect=AssertionError('lock unlink')):
+            first = asyncio.create_task(self.capture.close())
+            await asyncio.wait_for(self.process.waiting.wait(), 1)
+            second = asyncio.create_task(self.capture.close())
+            for _ in range(3):
+                first.cancel()
+                await asyncio.sleep(0)
+            self.assertFalse(first.done())
+            os.fstat(self.fd)
+            self.process.exited.set()
+            with self.assertRaises(asyncio.CancelledError): await first
+            await second
+            await self.capture.close()
+            self.assertEqual(foreign.kills, 0)
+        self.assert_released()
+
+    async def test_cancelled_spawn_is_joined_reaped_and_uses_supported_capture_rate(self):
+        # Replace the setup capture with one whose subprocess creation is delayed.
+        self.process.exited.set()
+        await self.capture.close()
+        self.fd = os.dup(self.file.fileno())
+        self.capture = Capture()
+        self.process = self.Process()
+        spawned, release = asyncio.Event(), asyncio.Event()
+        calls = []
+        async def spawn(*args, **kwargs):
+            calls.append((args, kwargs)); spawned.set()
+            await release.wait()
+            return self.process
+        with patch('camera.registered_camera', return_value='/synthetic-device'), \
+                patch('camera.device_lock', return_value=self.fd), \
+                patch('camera.ProcScan') as scan, \
+                patch('camera.asyncio.create_subprocess_exec', side_effect=spawn):
+            scan.return_value.holders.return_value = []
+            opening = asyncio.create_task(self.capture.open(object()))
+            await asyncio.wait_for(spawned.wait(), 1)
+            for _ in range(3):
+                opening.cancel()
+                await asyncio.sleep(0)
+            self.assertFalse(opening.done())
+            release.set()
+            await asyncio.wait_for(self.process.waiting.wait(), 1)
+            os.fstat(self.fd)
+            self.process.exited.set()
+            with self.assertRaises(asyncio.CancelledError): await opening
+        args, kwargs = calls[0]
+        self.assertEqual(args[args.index('-framerate') + 1], '30')
+        self.assertEqual(kwargs['stderr'], asyncio.subprocess.PIPE)
+        self.assert_released()
 
 
 
