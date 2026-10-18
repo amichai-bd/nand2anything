@@ -1,6 +1,6 @@
 // Full ASIC composition only: exact Verilator 5.052 inventory, never whole-rule/file waivers.
 // 125 subjects retain existing project dispositions; 10 boundary-specific subjects
-// are documented in wiki/src/nand2linux/platform/ASIC.md. Guard: test_n2l_asic_core.py.
+// plus the separate cold/warm UART link reset are documented in wiki/src/nand2linux/platform/ASIC.md. Guard: test_n2l_asic_core.py.
 `verilator_config
 lint_off -rule PINCONNECTEMPTY -file "src/nand2linux/rtl/other/n2l_soc.sv" -match "*Instance pin connected by name with empty reference: 'DRAM_DQ'*"
 lint_off -rule PINCONNECTEMPTY -file "*/src/nand2linux/rtl/other/n2l_soc.sv" -match "*Instance pin connected by name with empty reference: 'DRAM_DQ'*"
@@ -272,3 +272,5 @@ lint_off -rule SYNCASYNCNET -file "src/common/rtl/n2a_reset_sync.sv" -match "*Si
 lint_off -rule SYNCASYNCNET -file "*/src/common/rtl/n2a_reset_sync.sv" -match "*Signal flopped as both synchronous and async: 'n2l_asic_core_fixture.u_core.u_n2l_soc.u_jtag_keyboard.u_sys_reset.stages_q'*"
 lint_off -rule SYNCASYNCNET -file "src/common/rtl/n2a_reset_sync.sv" -match "*Signal flopped as both synchronous and async: 'n2l_asic_core_fixture.u_core.u_n2l_soc.u_jtag_keyboard.u_scan_reset.stages_q'*"
 lint_off -rule SYNCASYNCNET -file "*/src/common/rtl/n2a_reset_sync.sv" -match "*Signal flopped as both synchronous and async: 'n2l_asic_core_fixture.u_core.u_n2l_soc.u_jtag_keyboard.u_scan_reset.stages_q'*"
+lint_off -rule SYNCASYNCNET -file "src/nand2linux/rtl/other/n2l_asic_core.sv" -match "*Signal flopped as both synchronous and async: 'n2l_asic_core_fixture.u_core.uart_link_reset'*"
+lint_off -rule SYNCASYNCNET -file "*/src/nand2linux/rtl/other/n2l_asic_core.sv" -match "*Signal flopped as both synchronous and async: 'n2l_asic_core_fixture.u_core.uart_link_reset'*"

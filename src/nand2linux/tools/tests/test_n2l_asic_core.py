@@ -90,8 +90,8 @@ class AsicCoreTests(unittest.TestCase):
         expected = [(row['rule'], path, '*'+row['message']+'*')
                     for row in record['subjects'] for path in (row['file'],'*/'+row['file'])]
         self.assertEqual(actual, expected)
-        self.assertEqual(len(record['subjects']), 135)
-        self.assertEqual(len(expected), 270)
+        self.assertEqual(len(record['subjects']), 136)
+        self.assertEqual(len(expected), 272)
 
     def test_asic_functional_body_matches_board(self):
         """Drift guard, not formal equivalence: admit only boundary substitutions."""

@@ -89,7 +89,7 @@ module n2l_asic_core #(
     logic        rst;
     // Warm reset: the SoC's functional reset (cold or warm) for the
     // console PHY; the supervisor levels have no board consumer yet
-    logic        rst_func;
+    logic        unused_rst_func;
     logic        warm_busy_unused;
     logic        warm_failed_unused;
     logic        platform_ready_unused;
@@ -251,7 +251,7 @@ module n2l_asic_core #(
         .DRAM_RAS_N         (DRAM_RAS_N),
         .DRAM_WE_N          (DRAM_WE_N),
         .sdram_initialized  (sdram_initialized),
-        .rst_func           (rst_func),
+        .rst_func           (unused_rst_func),
         .warm_busy          (warm_busy_unused),
         .warm_failed        (warm_failed_unused),
         .platform_ready     (platform_ready_unused)

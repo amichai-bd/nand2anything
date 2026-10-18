@@ -166,21 +166,25 @@ this smoke does not replace them.
 
 ### Exact simulation diagnostics
 
-`n2l_asic_core_lint.v` admits exactly 135 Verilator 5.052 subjects in 270
+`n2l_asic_core_lint.v` admits exactly 136 Verilator 5.052 subjects in 272
 relative/absolute-path directives for this full fixture only. The source/target
 identity and exact rules are pinned by `cfg/asic_core_lint.json` and the unit
 guard. The uncontrolled run must still fail on those warnings; no category-wide
 waiver or nonfatal-warning mode is used. 125 subjects match already admitted
 project subjects (unused package constants/record fields and the PLIC bounded
-comparison). Ten boundary subjects are:
+comparison). Eleven boundary subjects are:
 
 - Two intentionally open `DRAM_DQ` legacy ports, documented above.
 - Three external debug/host result signals, deliberately unconsumed as on the
   board, and retirement record bits below the PC used by status logic.
-- Four reset diagnostics: cold reset and `rst_func_i` deliberately feed both
+- Five reset diagnostics: cold reset, `rst_func_i` and the separate
+  cold/warm-only `uart_link_reset` deliberately feed both
   synchronous and asynchronous consumers; the endpoint system/scan synchronizer
   stages feed asynchronous reset consumers and synchronous assertion monitors.
-  Existing reset topology is retained; this disposition makes no CDC/MTBF claim.
+  The UART reset preserves the endpoint and PHY through the bench functional
+  reset and Release stop bit. Its asynchronous consumers clear link state;
+  synchronous consumers reset boot arbitration on CPU edges. This disposition
+  makes no CDC/MTBF claim.
 
 `n2l_split_dq_lint.v` adds only the exact intentional open controller-inout
 subject to existing SoC targets, retaining their existing warning controls.

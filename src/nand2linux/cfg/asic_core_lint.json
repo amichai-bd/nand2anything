@@ -1,7 +1,7 @@
 {
   "schema": "n2l.asic-lint.v1",
   "verilator": "5.052",
-  "strict_occurrences": 135,
+  "strict_occurrences": 136,
   "subjects": [
     {
       "rule": "PINCONNECTEMPTY",
@@ -677,6 +677,11 @@
       "rule": "SYNCASYNCNET",
       "file": "src/common/rtl/n2a_reset_sync.sv",
       "message": "Signal flopped as both synchronous and async: 'n2l_asic_core_fixture.u_core.u_n2l_soc.u_jtag_keyboard.u_scan_reset.stages_q'"
+    },
+    {
+      "rule": "SYNCASYNCNET",
+      "file": "src/nand2linux/rtl/other/n2l_asic_core.sv",
+      "message": "Signal flopped as both synchronous and async: 'n2l_asic_core_fixture.u_core.uart_link_reset'"
     }
   ],
   "sources": [
@@ -856,12 +861,12 @@
     "src/nand2linux/rtl/other/n2l_soc.sv": "fee2ae4b51070d8e3d688006e7a3da22e724bda2196312c97767ae0d954903c2",
     "src/common/rtl/n2a_reset_sync.sv": "205ede2e19864809f93f10432635971538ade842805cb5b3755dc9daf46f4160",
     "src/common/rtl/n2a_jtag_keyboard.sv": "729695429d0635c7016a905f5a71f363b3474c86b1514d7c581c9b8796ec29ff",
-    "src/nand2linux/rtl/other/n2l_asic_core.sv": "248f8d56e83ee421d4849f6b275e69472f61dfed73deb187069577bddbdd60c6",
+    "src/nand2linux/rtl/other/n2l_asic_core.sv": "aef8ebe2fa0fe29ea6dcb6b82e63cb2017a65b9a9b7052d5f0aa4b8cfd0786cd",
     "src/common/rtl/macros.vh": "6012fe80b2e8ad2f2db612481774e28d6583385ece81374b2b491e99aca3bebd",
     "src/common/rtl/assertion_macros.vh": "cbdc717185b920eba127303a9c6466d9ac16423155f442cf00e64d83c3925210",
     "src/nand2linux/dv/platform/n2l_asic_core_fixture.sv": "d4c38bab9b57a99a44f2f01091636c48e32c2c14815959fa7387a9419517ead7"
   },
-  "control_sha256": "377fd38216c16f8db3ee6c74b5acb3dbc4bc30eb8ef66c2954916748283dd264",
+  "control_sha256": "e18f18f225e00667333d6b37002c6b7bc03d3a4e709caed4de923bdc706b709b",
   "target": {
     "kind": "cocotb",
     "description": "Full ASIC boundary cold reset, five-clock forwarding, real boot UART identify/handoff and reset rearm; structural ROM only",
