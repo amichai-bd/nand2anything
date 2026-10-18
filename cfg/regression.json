@@ -5974,6 +5974,32 @@
         "recipe_sha256": "9593eb21c5840adb5f2deab50fce04a6729ac4089e1dc780bab7ec2b0486d9e7",
         "revision": "3df9ed251db37b870dc8f80a490126fd5c5d7898"
       }
+    },
+    "python:tools/bench/tests/test_bench_core.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_bench_core.py",
+        "run_id": "96d14ee61a3d48eb9d9f88b07dc9a874",
+        "profile": "bench-aiohttp3145-python3147-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 1.6841037319973111,
+        "result": "PASS",
+        "recipe_sha256": "70d5918ce469611780ee5fea65dba8a464abf62ec49d92ea70b5ccbdd83d7d1a",
+        "revision": "a658f27101632ab199fcbd34213ed605ac2d83e8"
+      }
+    },
+    "python:tools/bench/tests/test_bench_server.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_bench_server.py",
+        "run_id": "ea05b0d3f9c841fb869be43fc7993d19",
+        "profile": "bench-aiohttp3145-python3147-omarchy-linux-v1",
+        "cache": "clean",
+        "elapsed": 3.3269846320035867,
+        "result": "PASS",
+        "recipe_sha256": "a02a8aa5e1d1a0d4c533f1f8f4ce7112dd54173e3c0da5825269291fd4ee2037",
+        "revision": "a658f27101632ab199fcbd34213ed605ac2d83e8"
+      }
     }
   }
 }

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board bench</title>
+<link rel="stylesheet" href="/static/bench.css">
+<script src="/static/bench.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Board bench</h1>
+  <nav id="tabs" role="tablist"></nav>
+  <button id="logout" type="button">Log out</button>
+</header>
+<p id="warnings" class="warning" hidden></p>
+<main id="panels"></main>
+<dialog id="confirm">
+  <form method="dialog">
+    <h2>Confirm physical action</h2>
+    <p id="confirm-subject"></p>
+    <menu>
+      <button value="cancel" type="submit">Cancel</button>
+      <button value="confirm" type="submit" id="confirm-ok">Confirm</button>
+    </menu>
+  </form>
+</dialog>
+</body>
+</html>

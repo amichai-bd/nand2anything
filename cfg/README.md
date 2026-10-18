@@ -11,6 +11,11 @@ validates it. Add a schema or checker with every non-trivial format. The
 [SPEC](../wiki/tools/build/SPEC.md). It owns shared targets and explicitly
 composes each project's `cfg/targets.json`, without duplicating its entries.
 
+[`bench.json`](bench.json) is the committed board-bench registry: board kinds
+and IDCODEs, project data per board, and the synthesis start gate. The
+[bench SPEC](../wiki/tools/bench/SPEC.md#registry) defines it; per-machine
+device identities stay outside git.
+
 [`host.json`](host.json) holds the pinned host prerequisites (Python minimum and
 `compression.zstd` release, Pillow baseline, level0 Python modules, Verilator version, Quartus release, canonical native root and Windows install globs, RISC-V prefix,
 tool list and pin source, and DTC prefix) consumed by the

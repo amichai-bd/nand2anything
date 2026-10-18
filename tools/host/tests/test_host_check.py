@@ -21,8 +21,8 @@ class FakeHost:
     """Executables are a dict of path -> (rc, --version output)."""
 
     def __init__(self, wsl=False, env=None, executables=None, files=(), cocotb='2.1.0',
-                 python=(3, 14), managed=False, pillow='10.2.0', os_ids=('ubuntu', 'debian'),
-                 modules=('yaml', 'pytest', 'markdown_it', 'pygments')):
+                 python=(3, 14), managed=False, pillow='10.2.0', aiohttp='3.14.5', os_ids=('ubuntu', 'debian'),
+                 modules=('yaml', 'pytest', 'markdown_it', 'pygments', 'aiohttp')):
         self.wsl = wsl
         self.env = dict(env or {})
         self.executables = dict(executables or {})
@@ -31,6 +31,7 @@ class FakeHost:
         self.python = python
         self.managed = managed
         self.pillow = pillow
+        self.aiohttp = aiohttp
         self.ids = set(os_ids)
         self.modules = set(modules)
 
@@ -64,7 +65,7 @@ class FakeHost:
         return name in self.modules
 
     def dist_version(self, name):
-        return {'cocotb': self.cocotb, 'pillow': self.pillow}.get(name)
+        return {'cocotb': self.cocotb, 'pillow': self.pillow, 'aiohttp': self.aiohttp}.get(name)
 
     def externally_managed(self):
         return self.managed
@@ -198,12 +199,35 @@ class CheckTests(unittest.TestCase):
         self.assertEqual((items['quartus'].status, items['quartus-sh'].status), ('PASS', 'FAIL'))
 
     def test_missing_level0_modules_fail_with_distro_commands(self):
-        items = by_name(ready_native(modules=('pytest', 'markdown_it', 'pygments')))
+        items = by_name(ready_native(modules=('pytest', 'markdown_it', 'pygments', 'aiohttp')))
         self.assertEqual(items['level0-python'].status, 'FAIL')
         self.assertEqual(items['level0-python'].fix[0], 'sudo apt install python3-yaml')
         arch = by_name(ready_native(modules=(), os_ids=('arch',)))['level0-python']
-        self.assertEqual(arch.fix[0], 'sudo pacman -S --needed python-yaml python-pytest python-markdown-it-py python-pygments')
-        self.assertIn('pip install --user pyyaml pytest markdown-it-py pygments', arch.fix[1])
+        # Unversioned modules use the distribution; aiohttp has a minimum the distributions lag.
+        self.assertEqual(arch.fix, [
+            'sudo pacman -S --needed python-yaml python-pytest python-markdown-it-py python-pygments',
+            '# or: python3 -m pip install --user pyyaml pytest markdown-it-py pygments',
+            "python3 -m pip install --user 'aiohttp>=3.14.0,<4'"])
+
+    def test_module_with_a_minimum_is_pinned_through_pip_never_a_distro_package(self):
+        for os_ids in (('ubuntu', 'debian'), ('arch',)):
+            with self.subTest(os_ids=os_ids):
+                item = by_name(ready_native(modules=('yaml', 'pytest', 'markdown_it', 'pygments'), aiohttp=None,
+                                            os_ids=os_ids, managed=True))['level0-python']
+                self.assertEqual(item.status, 'FAIL')
+                self.assertIn('missing Python modules aiohttp', item.detail)
+                self.assertEqual(item.fix, ["python3 -m pip install --user --break-system-packages 'aiohttp>=3.14.0,<4'"])
+
+    def test_level0_module_below_its_minimum_fails_with_a_pinned_install(self):
+        for version in ('3.9.1', '3.13.5', None):   # Ubuntu 24.04 apt, Arch extra, or no distribution metadata
+            with self.subTest(version=version):
+                item = by_name(ready_native(aiohttp=version))['level0-python']
+                self.assertEqual(item.status, 'FAIL')
+                self.assertIn(f"aiohttp {version or 'unknown version'} < 3.14.0", item.detail)
+                self.assertEqual(item.fix, ["python3 -m pip install --user 'aiohttp>=3.14.0,<4'"])
+        self.assertEqual(by_name(ready_native(aiohttp='3.14.0'))['level0-python'].status, 'PASS')
+        managed = by_name(ready_native(aiohttp='3.9.1', managed=True))['level0-python']
+        self.assertEqual(managed.fix, ["python3 -m pip install --user --break-system-packages 'aiohttp>=3.14.0,<4'"])
 
     def test_riscv_pin_covers_every_prefixed_tool(self):
         host = ready_native()
