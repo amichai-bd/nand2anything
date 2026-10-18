@@ -249,19 +249,19 @@ shortcuts.
 
 ## Video
 
-`decoders.py` consumes configured formats. `video.py` requires programmed
+`video.py` requires programmed
 project, endpoint and screen windows, independently of keyboard adoption. Shared loader sessions validate identity; reads use aligned
 chunks ≤1024 bytes/endpoint maximum, never CPU hold. Live samples can tear.
-Acquisition fps starts at zero; about 3 fps for n2d is accepted.
+Initial fps=0; n2d accepts ~3 fps.
 
 Board WebSocket requests: `screen-subscribe` with boolean `enabled`, and
 one-shot `screen-refresh`; both read-only. Existing `refresh` remains presence.
-Initial subscription sends current-generation cache, then fresh samples.
+Subscription sends current-generation cache, then fresh samples.
 
 Events: `{type:"screen",kind:"text",columns,rows,lines:[strings],fps}` or
 `{type:"screen",kind:"pixel",width,height,fps}`. Text is printable ASCII/spaces.
 GUI requests add `frames:true`; events then add
-`frame:{width,height,encoding:"rgb24-base64",data}` for canvas. TUI omits images.
+`frame:{width,height,encoding:"rgb24-base64",data}` for canvas.
 
 `{type:"screen-invalidated",reason}` clears cache/display before load/reprogram;
 reasons: `reprogram` (also project changes), `detach`, `endpoint`, `load`.
@@ -272,7 +272,7 @@ retries. One worker/board, no frame queues, one-second socket send bound;
 last unsubscribe drains IO before releasing the lease. Invalidation never awaits UART.
 
 **Camera:** authenticated `GET /api/boards/de2-115/camera/stream` serves MJPEG
-≤640x480/15fps from registered by-id `DV20 USB` only. Single-frame replacement
+≤640x480/15fps from registered by-id `DV20 USB` only. Single-frame
 queues bound backpressure. Frames >1 MiB or silence >2 s fail. Last viewer,
 detach/error/cancellation reap the owned process within 2 s. Foreign holders
 are refused; presence excludes owned PID.
