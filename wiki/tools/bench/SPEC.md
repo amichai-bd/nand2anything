@@ -249,46 +249,36 @@ shortcuts.
 
 ## Video
 
-`decoders.py` consumes `cfg/bench.json` screen formats: Hack LSB-first 1bpp,
-Mario LSB-first 2bpp, Doom byte indices/scanned RGB444 palette, Linux byte
-cells/downloaded 8x16 font/enable/IRGB. `video.py` requires a programmed project,
-endpoint configuration and screen windows; overall keyboard adoption is separate.
-It uses the loader's shared session, identity and poison policy, reads aligned
-chunks ≤1024 bytes and endpoint maximum, and never holds the CPU. Live memory
-samples can tear; they are not atomic snapshots. Measured acquisition fps is
-zero until two samples exist; about 3 fps for n2d is accepted.
+`decoders.py` consumes configured formats. `video.py` requires programmed
+project, endpoint and screen windows, independently of keyboard adoption. Shared loader sessions validate identity; reads use aligned
+chunks ≤1024 bytes/endpoint maximum, never CPU hold. Live samples can tear.
+Acquisition fps starts at zero; about 3 fps for n2d is accepted.
 
-Authenticated `/ws/boards/{board}` requests:
-
-| Request | Effect |
-| --- | --- |
-| `{type:"screen-subscribe",enabled:bool}` | Subscribe/unsubscribe; initial current-generation cache then fresh samples. |
-| `{type:"screen-refresh"}` | One read, no confirmation; existing `refresh` remains presence-only. |
-| Either with `frames:true` | GUI RGB opt-in; TUI omits. |
+Board WebSocket requests: `screen-subscribe` with boolean `enabled`, and
+one-shot `screen-refresh`; both read-only. Existing `refresh` remains presence.
+Initial subscription sends current-generation cache, then fresh samples.
 
 Events: `{type:"screen",kind:"text",columns,rows,lines:[strings],fps}` or
 `{type:"screen",kind:"pixel",width,height,fps}`. Text is printable ASCII/spaces.
-GUI adds `frame:{width,height,encoding:"rgb24-base64",data}` for its canvas;
-TUI shows characters or pixel fps/GUI link only.
+GUI requests add `frames:true`; events then add
+`frame:{width,height,encoding:"rgb24-base64",data}` for canvas. TUI omits images.
 
 `{type:"screen-invalidated",reason}` clears cache/display before load/reprogram;
-reasons: `reprogram` (including project change), `detach`, `endpoint`, `load`.
-Generation checks reject old reads. Subscriptions survive load/reprogram;
-reattach/reconnect resubscribes. Errors: `{type:"error",action:"screen",category,error}`,
-category `unavailable|busy|read-failed`; keyboard is unaffected. Endpoint failures
-are never retried. One worker per board, no queued frames, one-second socket
-send bound; last unsubscribe drains synchronous IO before releasing the lease.
-Invalidation callbacks never await UART.
+reasons: `reprogram` (also project changes), `detach`, `endpoint`, `load`.
+Generation checks reject stale reads. Subscriptions survive load/reprogram;
+reattach/reconnect resubscribes. `{type:"error",action:"screen",category,error}`
+uses `unavailable|busy|read-failed`, leaving keyboard unaffected. No endpoint
+retries. One worker/board, no frame queues, one-second socket send bound;
+last unsubscribe drains IO before releasing the lease. Invalidation never awaits UART.
 
 **Camera:** authenticated `GET /api/boards/de2-115/camera/stream` serves MJPEG
-≤640x480/15fps from registered by-id `DV20 USB` capture node only; no fallback.
-One reader shares single-frame replacement queues. Frames >1MiB or silence >2s
-fail. Last viewer, detach/error/cancellation reap the owned process within 2s.
-Foreign holders are refused. Presence excludes the owned capture PID.
+≤640x480/15fps from registered by-id `DV20 USB` only. Single-frame replacement
+queues bound backpressure. Frames >1 MiB or silence >2 s fail. Last viewer,
+detach/error/cancellation reap the owned process within 2 s. Foreign holders
+are refused; presence excludes owned PID.
 [board-webcam](../../../.agents/skills/board-webcam/SKILL.md) shares the per-device
-advisory lock through reap. `/api/boards/de2-115/camera/snapshot` returns the
-active JPEG, or HTTP409; it never opens another capture. Camera observations
-and exact readback are distinct physical evidence, scheduled by the firstmate.
+lock through reap. `/api/boards/de2-115/camera/snapshot` returns active JPEG
+or HTTP 409, never another capture.
 
 ## Synthesis
 
