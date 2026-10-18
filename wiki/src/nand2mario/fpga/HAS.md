@@ -115,7 +115,7 @@ is **3.3 V logic**: 3.3 V TTL adapter, TXD to D0, RXD to D1, shared ground;
 All on `clk_25`:
 
 - `u_clock` (`areset` on KEY0); `u_reset` on `!KEY[0] || !locked`.
-- `u_jtag` (`n2m_de10_lite_jtag`) and `u_jtag_keyboard` (`n2a_jtag_keyboard`, `inject_ready_i` high); `u_scancode`; `u_inputs` on `{!KEY[1], SW[7:0]}`.
+- `u_jtag_virtual` (common `n2a_jtag_virtual`) and `u_jtag_keyboard` (`n2a_jtag_keyboard`, `inject_ready_i` high); `u_scancode`; `u_inputs` on `{!KEY[1], SW[7:0]}`.
 - `u_system`: `CART_SDRAM` 1, `UART_CLKS_PER_BIT` 217, direct preload idle, `buttons_i = jtag_buttons | SW levels | (KEY1 << 7)`.
 - Six [`n2m_seven_segment`](../../../../src/nand2mario/fpga/n2m_seven_segment.sv) decoders and status registers (`pc_q`, `serial_q`, `heartbeat_q`, one-shot).
 
@@ -123,12 +123,12 @@ Unused system outputs stay open under a local empty-port waiver. SDRAM pins
 bind directly; `DRAM_DQ` is one resolved `tri` driven from `dram_dq_o`
 while `dram_dq_oe_o` and sampled into `dram_dq_i`.
 
-**JTAG backends.** `n2m_de10_lite_jtag` presents the Virtual JTAG scan
-ports. The Intel file wraps `n2a_jtag_virtual` (`sld_virtual_jtag`,
-instance 0, two-bit IR); the portable file drives bench-owned variables
-(`tck_q`, `tdi_q`, `capture_q`, `shift_q`, `update_q`, `update_ir_q`,
-`ir_q`, idle zero) under an `UNDRIVEN` waiver. The endpoint's reset
-synchronizers carry `SYNCASYNCNET` in
+**Virtual JTAG.** Both board tops bind the common
+[`n2a_jtag_virtual`](../../common/jtag/HAS.md) (`sld_virtual_jtag`, instance
+0, two-bit IR) in Quartus and simulation; simulation elaborates it on the
+common `sld_virtual_jtag` stub, whose bench-owned scan variables idle at zero.
+The endpoint's reset synchronizers carry `SYNCASYNCNET` and the stub's file
+name `DECLFILENAME` in
 [`n2m_de10_lite_lint.v`](../../../../src/nand2mario/dv/fpga/n2m_de10_lite_lint.v).
 
 **Memory.** None added; the Quartus list selects Intel `n2a_sdp_ram` for the
@@ -175,7 +175,7 @@ any other warning fails.
 | 10036, `unused_dma_active` in `n2m_system.sv` | DMA level is test observation; removed. |
 | 10036, `fetch_busy` in `n2m_ppu_background.sv`, `scan_busy` in `n2m_ppu_objects.sv` | Assertion-only state; removed. |
 | 13024/13410 | Only `HEX0..HEX5[7]` high (decimal points off); `DRAM_ADDR[12:11]`, `DRAM_BA[1:0]` low (cartridge below 2 MiB + 32 KiB: bank 0, rows below 2048); `LEDR[5]` low (every response has `fault` low). |
-| 12241 | Only the validated unused-output set of `n2m_de10_lite_jtag:u_jtag\|n2a_jtag_virtual:u_virtual\|sld_virtual_jtag:u_vjtag`. |
+| 12241 | Only the validated unused-output set of `n2a_jtag_virtual:u_jtag_virtual\|sld_virtual_jtag:u_vjtag`. |
 | 15064 | Only PLL `clk[0]` to `DRAM_CLK` through fabric (L14 not a PLL output); `sdram_clock` covers the route. |
 | 169177, 28 pins | MAX 10 AN 447 advisory for 3.3 V LVTTL inputs and bidirectionals (`DRAM_DQ[15:0]`, `SW[7:0]`, `MAX10_CLK1_50`, `UART_RXD`, `KEY[1:0]`). |
 | 292013 | Lite lacks optional LogicLock; none assigned. |

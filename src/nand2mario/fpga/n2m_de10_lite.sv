@@ -13,7 +13,7 @@
 //    The on-chip backing is a simulation option only: on the board nothing
 //    would write it.
 // 4. Joypad: the host JTAG keyboard (common n2a_jtag_keyboard behind the
-//    source-list-selected n2m_de10_lite_jtag) decoded by n2m_scancode_buttons,
+//    common n2a_jtag_virtual wrapper) decoded by n2m_scancode_buttons,
 //    ORed with the debounced board fallback (SW[7:0] levels in joypad order,
 //    KEY1 as a momentary Start).
 // 5. VGA: the display tier's 4:4:4 RGB and syncs go straight to the
@@ -97,7 +97,7 @@ module n2m_de10_lite #(
 
   // Host joypad: the endpoint offers one Set-2 byte at a time and the
   // decoder always takes it (inject_ready high).
-  n2m_de10_lite_jtag u_jtag (
+  n2a_jtag_virtual u_jtag_virtual (
     .tck_o       (jtag_tck),
     .tdi_o       (jtag_tdi),
     .capture_o   (jtag_capture),

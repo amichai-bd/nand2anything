@@ -5317,13 +5317,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_de10_lite:test",
-        "run_id": "269bcd5bf5f545aa8eb877a0f9b0ce57",
-        "elapsed": 157.39180073700845,
+        "run_id": "67abf817349b442d81960fbb2d4a2858",
+        "elapsed": 678.3183744949929,
         "result": "PASS",
-        "recipe_sha256": "f86d7dd4020a10a4d40387ea7cf91f05a5b0d1feb2211b3fda6b054523d39ce7",
-        "revision": "2ef72ee7eb1d23119c776180eac741d1b5cf863f",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean"
+        "recipe_sha256": "6e2e71dd347d0c89f3f423d53dd440958f8d700da9925bac71ff9b057fb4146c",
+        "profile": "omarchy-py3147-cocotb210-verilator5052-gcc1621-jobs1-workers2-v1",
+        "cache": "clean",
+        "revision": "e12db01306403a981780e150db87c005b40141d6"
       }
     },
     "python:src/nand2mario/tools/tests/test_n2m_board.py": {
@@ -5637,13 +5637,13 @@
       "level": "level1",
       "measurement": {
         "entry": "registry:n2m_de2_115:test",
-        "run_id": "96d6de869e164cf4a84ac090e14c87f5",
-        "elapsed": 173.71397267701104,
+        "run_id": "998bf9b7e49643b3b2e53d7883f4de48",
+        "elapsed": 695.8054032039945,
         "result": "PASS",
-        "recipe_sha256": "b124b9407b644e57d06fb4b4e4f33686886c4050ba2b49f8207a694f29aca180",
-        "revision": "2ef72ee7eb1d23119c776180eac741d1b5cf863f",
-        "profile": "cocotb210-verilator5052-gcc133-python312-wsl2-v1",
-        "cache": "clean"
+        "recipe_sha256": "ad5724d5cbb2c426faa1e217fbc60aaa8067e35eaad454cba9d4b46cc60ca3bc",
+        "profile": "omarchy-py3147-cocotb210-verilator5052-gcc1621-jobs1-workers2-v1",
+        "cache": "clean",
+        "revision": "e12db01306403a981780e150db87c005b40141d6"
       }
     },
     "python:src/nand2mario/tools/tests/test_n2m_de2_115.py": {

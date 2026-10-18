@@ -47,6 +47,9 @@ module n2d_de2_115
     logic [1:0] bank, dqm;
     logic cke, cs_n, ras_n, cas_n, we_n, dq_oe;
     logic [15:0] dq_out, dq_in;
+    logic jtag_tck, jtag_tdi, jtag_tdo, jtag_capture, jtag_shift;
+    logic jtag_update, jtag_update_ir;
+    logic [1:0] jtag_ir;
     logic [3:0] vga_red, vga_green, vga_blue;
 
     n2d_de2_115_clock u_clock (.reference_clk_i(CLOCK_50),
@@ -67,6 +70,14 @@ module n2d_de2_115
     assign HEX6 = '1;
     assign HEX7 = '1;
 
+    // Host keyboard: the common Virtual JTAG wrapper presents the USB-Blaster
+    // hub's scan ports to the keyboard endpoint inside n2d_system
+    // (io/HAS.md#jtag-keyboard-composition).
+    n2a_jtag_virtual u_jtag_virtual (
+        .tck_o(jtag_tck), .tdi_o(jtag_tdi), .tdo_i(jtag_tdo), .ir_o(jtag_ir),
+        .capture_o(jtag_capture), .shift_o(jtag_shift), .update_o(jtag_update),
+        .update_ir_o(jtag_update_ir));
+
     // Architectural observation ports are simulation/debug monitors, not pins.
     /* verilator lint_off PINCONNECTEMPTY */
     // The whole debug link runs at the 3 Mbaud load rate (io/HAS.md "Link
@@ -76,9 +87,10 @@ module n2d_de2_115
     n2d_system #(.UART_BAUD(N2D_UART_LOAD_BAUD),
                  .FRAMEBUFFER_FULL_WIDTH(1'b1), .DCACHE_WAYS(4),
                  .DCACHE_PREFETCH_LINES(2)) u_system (
-        .scan_tck_i(1'b0), .scan_tdi_i(1'b0), .scan_capture_i(1'b0),
-        .scan_shift_i(1'b0), .scan_update_i(1'b0), .scan_update_ir_i(1'b0),
-        .scan_ir_i(2'b00), .scan_tdo_o(),
+        .scan_tck_i(jtag_tck), .scan_tdi_i(jtag_tdi),
+        .scan_capture_i(jtag_capture), .scan_shift_i(jtag_shift),
+        .scan_update_i(jtag_update), .scan_update_ir_i(jtag_update_ir),
+        .scan_ir_i(jtag_ir), .scan_tdo_o(jtag_tdo),
         .clk_i(clk_25),
         .reset_i(system_reset),
         .uart_rx_i(UART_RX),

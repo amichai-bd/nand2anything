@@ -30,7 +30,6 @@
         "sources": [
           "src/nand2doom/rtl/other/n2d_framebuffer_vga.sv",
           "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
-          "src/nand2doom/rtl/other/n2d_jtag_tap*",
           "src/common/rtl/n2a_jtag_keyboard.sv"
         ]
       },

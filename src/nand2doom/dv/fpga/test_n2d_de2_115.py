@@ -1,4 +1,4 @@
-"""DE2-115 board wrapper: low-chip SDRAM BFM, JP5 UART, PS/2 and ADV7123 VGA."""
+"""DE2-115 board wrapper: low-chip SDRAM BFM, JP5 UART, PS/2, JTAG keyboard and ADV7123 VGA."""
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge, Timer, with_timeout
@@ -6,6 +6,7 @@ from cocotb.utils import get_sim_time
 
 import zlib
 
+from src.nand2doom.dv.fpga.board_jtag import check_jtag_keys
 from src.nand2doom.dv.memory.sdram_pin_model import NOP, WRITE, SdramPinModel, join
 import src.nand2doom.tools.n2d_uart_debug_host as wire
 from src.nand2doom.tools.n2d_uart_debug_host import (
@@ -224,6 +225,8 @@ async def board_serial_sdram_video_contract(dut):
     await exchange(CMD_HALT, 25, timeout_us=3000)
     assert await exchange(CMD_PEEK, 26, address=RESULT, count=1) == ((1 << 31) | SCAN_CODE,), \
         "PS/2 event did not reach the program"
+    # Host keys over the board's Virtual JTAG wrapper into the same FIFO.
+    await check_jtag_keys(dut.u_board)
     assert model.writes and model.bursts and len(model.refresh) > 5
     assert max(b - a for a, b in zip(model.refresh, model.refresh[1:])) <= 195
     task.cancel()
@@ -263,7 +266,8 @@ async def board_serial_sdram_video_contract(dut):
     assert all(rgb == (0, 0, 0) for rgb in samples[:first]), "border must be black"
     assert samples[first:first + 16] == [expected] * 16, "first 16 scaled pixels"
     check_constant_pins()
-    cocotb.log.info("PASS low-chip burst-eight SDRAM, DQM[3:2] high, 3 Mbaud JP5 UART and stream load, PS/2, VGA DAC replication/phase")
+    cocotb.log.info("PASS low-chip burst-eight SDRAM, DQM[3:2] high, 3 Mbaud JP5 UART and stream load, PS/2, JTAG keys, VGA DAC replication/phase")
+
 
 
 @cocotb.test(timeout_time=80, timeout_unit="ms")

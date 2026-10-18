@@ -55,7 +55,7 @@ module n2d_asic_soc
     // (memory/HAS.md).
     n2d_system #(.UART_BAUD(N2D_UART_LOAD_BAUD),
                  .FRAMEBUFFER_FULL_WIDTH(1'b1), .DCACHE_WAYS(4),
-                 .DCACHE_PREFETCH_LINES(2), .EXTERNAL_JTAG(1'b1)) u_system (
+                 .DCACHE_PREFETCH_LINES(2)) u_system (
         .scan_tck_i, .scan_tdi_i, .scan_capture_i, .scan_shift_i,
         .scan_update_i, .scan_update_ir_i, .scan_ir_i, .scan_tdo_o,
         .clk_i(clk_i),

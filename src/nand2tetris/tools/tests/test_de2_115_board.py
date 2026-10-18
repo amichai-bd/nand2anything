@@ -20,7 +20,7 @@ N2L_QSF = ROOT / "src/nand2linux/fpga/n2l_de2_115.qsf"
 LINT_PREFIX = (
     "src/nand2tetris/dv/fpga/hack_de2_115_lint.vlt",
     "src/nand2tetris/dv/fpga/altpll_lint_stub.sv",
-    "src/common/dv/jtag/sld_virtual_jtag_lint_stub.sv",
+    "src/common/dv/jtag/sld_virtual_jtag_stub.sv",
 )
 PORTABLE = {
     "n2a_rom_intel.sv": "n2a_rom_portable.sv",

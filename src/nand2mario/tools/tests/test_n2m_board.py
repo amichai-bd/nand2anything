@@ -21,7 +21,6 @@ from tools.jtag import n2a_jtag_keyboard as jtag  # noqa: E402
 CONFIG = "src/nand2mario/cfg/n2m_quartus.json"
 TOP = ROOT / "src/nand2mario/fpga/n2m_de10_lite.sv"
 PAIRS = (("src/nand2mario/fpga/n2m_de10_lite_clock_portable.sv", "src/nand2mario/fpga/n2m_de10_lite_clock_intel.sv"),
-         ("src/nand2mario/fpga/n2m_de10_lite_jtag_portable.sv", "src/nand2mario/fpga/n2m_de10_lite_jtag_intel.sv"),
          ("src/common/rtl/n2a_sdp_ram_portable.sv", "src/common/rtl/n2a_sdp_ram_intel.sv"))
 
 
@@ -75,13 +74,16 @@ class ManifestTests(unittest.TestCase):
         for portable, intel in PAIRS:
             self.assertIn(portable, board.sources)
             self.assertNotIn(intel, board.sources)
-        self.assertNotIn("src/common/rtl/n2a_jtag_virtual.sv", board.sources)
+        # Both lists bind the common Virtual JTAG wrapper; only simulation
+        # adds the dv/ stand-in of its vendor primitive.
+        self.assertIn("src/common/rtl/n2a_jtag_virtual.sv", board.sources)
+        self.assertIn("src/common/dv/jtag/sld_virtual_jtag_stub.sv", board.sources)
         self.assertEqual(("n2m_de10_lite_fixture", "board_smoke", 97), (board.top, board.testcase, board.default_seed))
         self.assertEqual((("HEARTBEAT_BIT", 20), ("UART_CLKS_PER_BIT", 8)), tuple(sorted(board.parameters)))
         self.assertIn("src/nand2mario/dv/storage/n2m_sdram_model.sv", board.sources)
         # The Quartus closure is the simulation closure with backends swapped.
         swapped = {intel: portable for portable, intel in PAIRS}
-        quartus = [swapped.get(s, s) for s in self.config["sources"] if s != "src/common/rtl/n2a_jtag_virtual.sv"]
+        quartus = [swapped.get(s, s) for s in self.config["sources"]]
         self.assertEqual(quartus, [s for s in board.sources if "/dv/" not in s])
 
     def test_manifest_rejections(self):

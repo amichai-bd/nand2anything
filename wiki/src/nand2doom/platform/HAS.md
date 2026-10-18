@@ -120,11 +120,10 @@ reset until SDRAM initialization completes. The forwarded SDRAM and VGA
 DAC clocks invert the core clock, preserving the board phase contract.
 RGB remains four bits per channel before an external DAC/pad adapter.
 
-`n2d_system.EXTERNAL_JTAG=1` exposes the existing neutral scan interface;
-no idle TAP replaces the live keyboard function. Its default remains zero,
-selecting the existing portable or Intel TAP for every previous consumer.
-The Intel TAP now lives under `g_virtual_jtag`; existing physical warning
-inventories include this scope. No new physical FPGA fit is implied.
+`n2d_system` always takes the neutral JTAG scan interface from its `scan_*`
+ports, so the ASIC top passes them to its pins and keeps the live keyboard
+function; FPGA board tops bind the common `n2a_jtag_virtual` there
+([JTAG keyboard composition](../io/HAS.md#jtag-keyboard-composition)).
 
 All memories preserve depth, ports and cycle/collision semantics. An IHP
 backend is eligible only after its common contract and full-core tests pass;

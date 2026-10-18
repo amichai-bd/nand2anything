@@ -61,9 +61,9 @@ behavior; `dv/memory/`, `dv/cartridge/`, `dv/timer/`, `dv/interrupts/`, `dv/vide
 `dv/joypad/`, `dv/serial/`, `dv/storage/`, `dv/uart/` and `dv/system/` hold the Python models and tests.
 
 `fpga/` holds the DE10-Lite board top `n2m_de10_lite.sv` (SDRAM backing and
-UART loader on the board pins), its source-list-selected clock
-(`n2m_de10_lite_clock_{intel,portable}.sv`) and Virtual JTAG
-(`n2m_de10_lite_jtag_{intel,portable}.sv`) backends, the Set-2-to-joypad
+UART loader on the board pins; the host keyboard through the common
+`n2a_jtag_virtual` and `n2a_jtag_keyboard`), its source-list-selected clock
+(`n2m_de10_lite_clock_{intel,portable}.sv`) backends, the Set-2-to-joypad
 decoder, the board-input debouncer, the seven-segment decoder, the settings
 fragment and the SDC; `cfg/n2m_quartus.json` owns the pins and the Quartus
 source list, `tools/n2m_quartus.py` and `tools/n2m_board.py` build, program,
