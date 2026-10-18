@@ -42,6 +42,10 @@ queue, blocks downstream TX until its upstream ready falls, then repeatedly
 stalls and resumes it. All 16 queued bytes must emerge exactly once in order,
 with no drop count or output during blocked cycles. This isolates queue
 capacity propagation from common endpoint framing coverage.
+Its strict inventory has 299 package-only warnings: the existing 293 full
+`n2l_pkg` unused declarations/projection plus six unused hostbridge constants.
+It reuses `n2l_unit_lint.v` and `n2l_uart_2m_mux_lint.v` without adding rules;
+UART and fixture diagnostics remain errors.
 
 Verification owner for the [HAS](HAS.md) and [MAS](MAS.md). The SoC smoke is the
 [bring-up monitor](../monitor/DV.md) (`n2l_monitor_smoke`); warm reset is owned
