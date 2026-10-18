@@ -62,6 +62,39 @@ package n2d_pkg;
         logic        rsp_error;
     } n2d_debug_mem_rsp_t;
 
+    // n2d_uart_debug -> platform screen read of the UART memory endpoint:
+    // the front framebuffer bank or the scanned palette, by byte offset.
+    typedef struct packed {
+        logic        valid;
+        logic        palette;
+        logic [15:0] offset;
+    } n2d_screen_req_t;
+
+    // Platform -> n2d_uart_debug screen request handshake and next-clock data.
+    typedef struct packed {
+        logic        ready;
+        logic        rsp_valid;
+        logic [31:0] rdata;
+    } n2d_screen_rsp_t;
+
+    // UART memory endpoint map (io/HAS.md "UART memory endpoint"): SDRAM is
+    // loaded and read while held; the front framebuffer view and the scanned
+    // palette view are read while the CPU runs. Windows are {attributes,
+    // size, base}, window 0 lowest. Attributes: 1 write, 2 held read, 4 live
+    // read (n2a_uart_mem_pkg). The bulk-router fixture elaborates this
+    // package without n2d_uart_debug, so these are exempt from the
+    // unused-parameter rule, like the engine-only constants below.
+    /* verilator lint_off UNUSEDPARAM */
+    localparam logic [31:0] N2D_MEM_PROJECT_ID     = 32'h2064_326e;  // "n2d "
+    localparam logic [31:0] N2D_MEM_SCREEN_BASE    = 32'h1002_0000;
+    localparam logic [31:0] N2D_MEM_PALETTE_BASE   = 32'h1003_0000;
+    localparam logic [287:0] N2D_MEM_WINDOWS = {
+        32'h6, 32'h0000_0400, N2D_MEM_PALETTE_BASE,
+        32'h6, 32'h0000_fa00, N2D_MEM_SCREEN_BASE,
+        32'h3, 32'h0400_0000, 32'h0000_0000};
+    localparam int unsigned N2D_MEM_LIVE_GAP_CYCLES = 64;
+    /* verilator lint_on UNUSEDPARAM */
+
     // ---------------------------------------------------------------------
     // Host debug protocol constants (io/HAS.md). Compositions that elaborate
     // n2d_uart_bulk without the debug engine (the bulk-router fixture) use

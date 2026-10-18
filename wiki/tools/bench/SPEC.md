@@ -197,19 +197,19 @@ and report its exit status.
 
 ## UART memory endpoint
 
-A new common RTL block, `src/common/rtl/`, owns its own HAS and DV (#617).
-Each project's board top instantiates it and connects it to the project's
-bus as a bus master. The block offers these commands:
+The common block [`n2a_uart_mem`](../../src/common/uart_mem/HAS.md) owns
+its framing, integrity check, arbitration and UART sharing. Each project's
+board top instantiates it as a bus master on the project's bus. The host
+side is [`tools/bench/uart_mem.py`](../../../tools/bench/uart_mem.py). The
+block offers these commands:
 
 | Command | Effect |
 | --- | --- |
-| hold / release | Holds the CPU in reset, or releases it. Memory and VGA scanout keep running. |
+| hold / release | Holds the CPU (in reset, or a project's maintained halt), or releases it. Memory and VGA scanout keep running. |
+| entry | Sets the entry state while held. |
 | write | Writes a block of memory. Loading uses this while the CPU is held. |
 | read | Reads a block of memory while the CPU runs, by arbitrating for bus cycles without stalling it beyond the project's stated limits. Screen readback uses this. |
 | identify | Returns the project, endpoint version and window map, so the bench can refuse a mismatched image. |
-
-The common block owns the framing, integrity check and arbitration contract.
-It shares the UART with the project's other traffic as defined there.
 
 **Loading** is the same for every project and is one transaction:
 

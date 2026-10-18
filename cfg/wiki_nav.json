@@ -502,6 +502,13 @@
               ]
             },
             {
+              "dir": "wiki/src/common/uart_mem",
+              "items": [
+                "wiki/src/common/uart_mem/HAS.md",
+                "wiki/src/common/uart_mem/DV.md"
+              ]
+            },
+            {
               "dir": "wiki/src/common/vga",
               "items": [
                 "wiki/src/common/vga/HAS.md",

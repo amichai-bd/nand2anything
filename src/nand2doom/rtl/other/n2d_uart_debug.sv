@@ -32,9 +32,20 @@ module n2d_uart_debug
     output n2d_debug_txn_req_t    txn_req_o,
     input  n2d_debug_txn_status_t txn_status_i,
     output n2d_debug_mem_req_t    mem_req_o,
-    input  n2d_debug_mem_rsp_t    mem_rsp_i
+    input  n2d_debug_mem_rsp_t    mem_rsp_i,
+    // UART memory endpoint screen reads (io/HAS.md "UART memory endpoint").
+    output n2d_screen_req_t       screen_req_o,
+    input  n2d_screen_rsp_t       screen_rsp_i
 );
     logic [7:0] rx_byte, tx_byte, engine_rx_byte, engine_tx_byte;
+    logic [7:0] phy_rx_byte, phy_tx_byte;
+    logic phy_rx_valid, phy_rx_error, phy_tx_valid, phy_tx_ready;
+    logic ep_owner, ep_hold, ep_release, ep_entry_valid, port_busy;
+    logic ep_req_valid, ep_req_ready, ep_req_write, ep_rsp_valid, ep_rsp_error;
+    logic [31:0] ep_entry_addr, ep_req_addr, ep_req_wdata, ep_rsp_rdata;
+    n2d_debug_control_t    engine_control;
+    n2d_debug_txn_req_t    port_txn_req;
+    n2d_debug_mem_req_t    port_mem_req;
     logic [7:0] bulk_rx_byte, bulk_tx_byte;
     logic rx_valid, rx_error, rx_busy, tx_valid, tx_ready, tx_busy;
     logic bulk_rx_valid, bulk_rx_error, bulk_tx_valid, bulk_tx_ready, bulk_idle;
@@ -48,15 +59,62 @@ module n2d_uart_debug
     n2a_uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT), .FRAC_NUM(FRAC_NUM),
                   .FRAC_DEN(FRAC_DEN)) uart_rx (
         .clk_i(clk_i), .reset_i(reset_i), .rx_i(uart_rx_i),
-        .byte_o(rx_byte), .byte_valid_o(rx_valid), .busy_o(rx_busy),
-        .framing_error_o(rx_error)
+        .byte_o(phy_rx_byte), .byte_valid_o(phy_rx_valid), .busy_o(rx_busy),
+        .framing_error_o(phy_rx_error)
     );
     n2a_uart_tx #(.CLKS_PER_BIT(CLKS_PER_BIT), .FRAC_NUM(FRAC_NUM),
                   .FRAC_DEN(FRAC_DEN)) uart_tx (
-        .clk_i(clk_i), .reset_i(reset_i), .byte_valid_i(tx_valid),
-        .byte_ready_o(tx_ready), .byte_i(tx_byte), .busy_o(tx_busy),
+        .clk_i(clk_i), .reset_i(reset_i), .byte_valid_i(phy_tx_valid),
+        .byte_ready_o(phy_tx_ready), .byte_i(phy_tx_byte), .busy_o(tx_busy),
         .tx_o(uart_tx_o)
     );
+    // The common UART memory endpoint is outermost: it claims its SOF only
+    // when the stream, bulk and legacy paths are all between frames, and
+    // passes every other byte through to them.
+    n2a_uart_mem #(
+        .PROJECT_ID(N2D_MEM_PROJECT_ID), .WINDOW_COUNT(3), .WINDOWS(N2D_MEM_WINDOWS),
+        .ENTRY_ADDR(32'h0000_0000), .MAX_LENGTH(4096),
+        .GAP_CYCLES(STREAM_GAP_TIMEOUT_CYCLES), .HOLD_TIMEOUT_CYCLES(HALT_TIMEOUT_CYCLES),
+        .MEM_TIMEOUT_CYCLES(OP_TIMEOUT_CYCLES), .LIVE_GAP_CYCLES(N2D_MEM_LIVE_GAP_CYCLES)
+    ) u_mem_endpoint (
+        .clk_i(clk_i), .reset_i(reset_i),
+        .rx_byte_i(phy_rx_byte), .rx_valid_i(phy_rx_valid), .rx_error_i(phy_rx_error),
+        .tx_byte_o(phy_tx_byte), .tx_valid_o(phy_tx_valid), .tx_ready_i(phy_tx_ready),
+        .down_rx_byte_o(rx_byte), .down_rx_valid_o(rx_valid), .down_rx_error_o(rx_error),
+        .down_tx_byte_i(tx_byte), .down_tx_valid_i(tx_valid), .down_tx_ready_o(tx_ready),
+        .down_idle_i(!stream_session && bulk_idle && engine_idle && engine_frame_idle &&
+            !port_busy),
+        .owner_o(ep_owner),
+        .hold_o(ep_hold),
+        .hold_ack_i(debug_status_i.halt_ack && debug_status_i.cache_maint_done),
+        .release_o(ep_release), .entry_valid_o(ep_entry_valid), .entry_addr_o(ep_entry_addr),
+        .mem_req_valid_o(ep_req_valid), .mem_req_ready_i(ep_req_ready),
+        .mem_req_write_o(ep_req_write), .mem_req_addr_o(ep_req_addr),
+        .mem_req_wdata_o(ep_req_wdata), .mem_rsp_valid_i(ep_rsp_valid),
+        .mem_rsp_rdata_i(ep_rsp_rdata), .mem_rsp_error_i(ep_rsp_error)
+    );
+    n2d_uart_mem_port u_mem_port (
+        .clk_i(clk_i), .reset_i(reset_i),
+        .ep_req_valid_i(ep_req_valid), .ep_req_ready_o(ep_req_ready),
+        .ep_req_write_i(ep_req_write), .ep_req_addr_i(ep_req_addr),
+        .ep_req_wdata_i(ep_req_wdata), .ep_rsp_valid_o(ep_rsp_valid),
+        .ep_rsp_rdata_o(ep_rsp_rdata), .ep_rsp_error_o(ep_rsp_error),
+        .busy_o(port_busy), .txn_req_o(port_txn_req), .txn_status_i(txn_status_i),
+        .mem_req_o(port_mem_req), .mem_rsp_i(mem_rsp_i),
+        .screen_req_o(screen_req_o), .screen_rsp_i(screen_rsp_i)
+    );
+    // Hold joins the engine's halt request; release drops both, so a bench
+    // release runs the CPU even though the engine resets with halt requested.
+    // Entry restarts the core at its reset vector, as Reset-PC does.
+    always_comb begin
+        debug_control_o = engine_control;
+        debug_control_o.halt_req = engine_control.halt_req || ep_hold;
+        if (ep_entry_valid) begin
+            debug_control_o.reset_pc_valid = 1'b1;
+            debug_control_o.reset_pc = ep_entry_addr;
+        end
+    end
+
     // The stream router is first on the shared PHY: it claims the link only
     // at an idle bulk/legacy boundary and owns memory only during a session.
     n2d_uart_stream #(
@@ -97,9 +155,10 @@ module n2d_uart_debug
         .rx_framing_error(engine_rx_error), .tx_byte(engine_tx_byte),
         .tx_valid(engine_tx_valid), .tx_ready(engine_tx_ready), .idle_o(engine_idle),
         .frame_idle_o(engine_frame_idle),
+        .release_i(ep_release),
         .clk_i(clk_i),
         .reset_i(reset_i),
-        .debug_control_o(debug_control_o),
+        .debug_control_o(engine_control),
         .debug_status_i(debug_status_i),
         .input_event_o(input_event_o),
         .input_event_ready_i(input_event_ready_i),
@@ -109,23 +168,33 @@ module n2d_uart_debug
         .mem_rsp_i(engine_mem_rsp)
     );
 
-    // One memory owner: the idle engine sees no completions during a session.
-    assign txn_req_o = stream_session ? stream_txn_req : engine_txn_req;
-    assign mem_req_o = stream_session ? stream_mem_req : engine_mem_req;
+    // One memory owner: the endpoint port while it is busy, else the stream
+    // during a session, else the engine; an idle owner sees no completions.
+    assign txn_req_o = port_busy ? port_txn_req :
+        (stream_session ? stream_txn_req : engine_txn_req);
+    assign mem_req_o = port_busy ? port_mem_req :
+        (stream_session ? stream_mem_req : engine_mem_req);
     // Explicit field assignments: Quartus cannot type an assignment pattern
     // that is an operand of the conditional operator.
     always_comb begin
         engine_txn_status = txn_status_i;
-        if (stream_session) begin
+        if (stream_session || port_busy) begin
             engine_txn_status.txn_done = 1'b0;
             engine_txn_status.txn_error = 1'b0;
         end
     end
-    assign engine_mem_rsp = stream_session ? '0 : mem_rsp_i;
+    assign engine_mem_rsp = (stream_session || port_busy) ? '0 : mem_rsp_i;
 
     `N2A_ASSERT_CLOCKED_FATAL(clk_i, reset_i, (!$isunknown({rx_busy, tx_busy})),
         "UART PHY busy status is unknown")
     `N2A_ASSERT_CLOCKED_ARST_FATAL_WHEN(clk_i, reset_i, stream_session,
         ((engine_txn_req == '0) && !engine_mem_req.valid),
         "legacy engine requested memory during a stream session")
+    `N2A_ASSERT_CLOCKED_ARST_FATAL_WHEN(clk_i, reset_i, port_busy,
+        ((engine_txn_req == '0) && !engine_mem_req.valid && !stream_session),
+        "another path requested memory while the endpoint port is busy")
+    `N2A_ASSERT_CLOCKED_ARST_FATAL_WHEN(clk_i, reset_i, ep_owner, !rx_valid && !rx_error,
+        "a byte reached the n2d routers during an endpoint frame")
+    `N2A_ASSERT_CLOCKED_ARST_FATAL_WHEN(clk_i, reset_i, ep_release,
+        engine_idle && engine_frame_idle, "endpoint release while the engine owns a frame")
 endmodule
