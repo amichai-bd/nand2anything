@@ -83,6 +83,23 @@ performance or shutdown acceptance follows.
 
 ## Warm-reset supervisor block
 
+### Separate bench execution epoch
+
+The [platform DV](../platform/DV.md) owns common endpoint integration.
+`n2l_uart_mem_epoch` drives public handshake inputs independently: accepted
+response bytes precede physical TX drain; outstanding transactions delay
+quiesce; a deferred command-safe offer delays functional reset; pixel reset
+assertion and release and cache initialization delay exit. Quiesce must drop
+while admission remains blocked, before engine readiness permits execution.
+Identify, a rejected Release and response overrun cancel Entry. A timed-out
+physical drain remains failed and held after late readiness arrives.
+
+These block checks do not establish the composed CDC drain predicate or
+physical UART timing. `n2l_uart_mem_soc` must establish cold Identify/Hold/load,
+readback and first execution through N2B1 without legacy DMA verification.
+Original DMA/N2L1 and warm-reset targets remain compatibility obligations;
+their prior recorded results do not qualify the new bench epoch.
+
 ### Model suite
 
 The [refresh-boundary tests](../../../../src/nand2linux/dv/reset/test_refresh_boundary.py)

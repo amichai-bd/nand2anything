@@ -66,5 +66,9 @@ The host library is tested hardware-free in
 | Consumer | Coverage | Owner |
 | --- | --- | --- |
 | nand2doom | `n2d_uart_mem` platform test: load and screen readback through `n2d_system` | [nand2doom io DV](../../nand2doom/io/DV.md#uart-memory-endpoint) |
+| nand2linux | `n2l_uart_mem_hold`, `n2l_uart_mem_epoch`, `n2l_uart_mem_link`; `n2l_uart_mem_soc` composes cached SDRAM load/readback, separate bench boot and live VGA read | [nand2linux platform DV](../../nand2linux/platform/DV.md) |
 
 Fit, timing and physical runs are each consumer's evidence.
+The n2l lifecycle observations must preserve the existing common contract and
+`n2d_uart_mem` behavior; those compatibility runs remain required even where
+the existing consumer leaves the passive observation outputs unused.

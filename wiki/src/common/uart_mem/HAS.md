@@ -14,6 +14,7 @@ CPU stall per access stay in a thin project adapter.
 | Consumer | Adapter | Held means |
 | --- | --- | --- |
 | nand2doom [`n2d_uart_debug`](../../nand2doom/io/HAS.md#uart-memory-endpoint), all boards | `n2d_uart_mem_port` | Maintained Halt |
+| nand2linux [DE2-115 platform](../../nand2linux/platform/HAS.md), integration under #628 | `n2l_uart_mem_link`, `n2l_uart_mem_hold`, `n2l_uart_mem_port`, `n2l_uart_mem_epoch` | Hart stopped, caches cleaned and invalidated, memory traffic drained; the platform owns the separate N2B1 Entry/Release epoch |
 
 <!-- wiki-budget: the wire format, status order, sharing and arbitration rules are a register-level contract for RTL, host library and every adopting project -->
 
