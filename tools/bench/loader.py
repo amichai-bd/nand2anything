@@ -122,7 +122,14 @@ class Loader:
         if board in self._failed:
             raise Refused('state', 'endpoint failed; explicit reprogram or detach is required')
         if board not in self._clients:
-            transport = await worker(self.transport, self.bench.registry.board(board).uart, endpoint['baud'])
+            opening = asyncio.create_task(asyncio.to_thread(
+                self.transport, self.bench.registry.board(board).uart, endpoint['baud']))
+            try:
+                transport = await asyncio.shield(opening)
+            except asyncio.CancelledError:
+                transport = await opening
+                await worker(transport.close)
+                raise
             self._clients[board] = um.Client(transport, timeout=2.0)
         client = self._clients[board]
         await worker(self._identity, client, endpoint)

@@ -221,6 +221,29 @@ class Transactions(Fixture, unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.loader.project('de2-115'))
         self.assertIn('close', self.events)
 
+    async def test_cancelled_open_closes_completed_handle(self):
+        import threading
+        started, finish = threading.Event(), threading.Event()
+        def opening(port, baud):
+            started.set()
+            finish.wait(5)
+            return self.endpoint
+        self.loader.transport = opening
+        async def read():
+            async with self.loader.session('de2-115'):
+                self.fail('cancelled acquisition must not yield')
+        task = asyncio.create_task(read())
+        while not started.is_set():
+            await asyncio.sleep(0.001)
+        task.cancel()
+        finish.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertIn('close', self.events)
+        async with asyncio.timeout(2):
+            async with self.loader.session('de2-115') as client:
+                self.assertIsNotNone(client.identity)
+
     async def test_failed_program_clears_old_identity(self):
         async def fail(*args):
             raise Refused('programmer', 'fake programmer exited 1')
