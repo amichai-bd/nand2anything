@@ -75,7 +75,9 @@ async def bench_load_live(dut):
         0x300012b7, 0x41414337, 0x14130313, # text base; word AAAA
         0x25800393,                         # 600 words
         0x0062a023, 0x00428293, 0xfff38393, 0xfe039ae3,
-        0x001e0e13, 0xffdff06f,
+        0x80010eb7, 0x006ea023,             # dirty cached word at 0x80010000
+        0x000ea303, 0x300012b7, 0x0062a023, # load it and mirror first text cell
+        0x001e0e13, 0xff1ff06f,             # observable loop, back to load
     ]
     image = b"".join(word.to_bytes(4, "little") for word in words)
     # Deliberately exceed the one-outstanding-word contract. A rejected
@@ -94,7 +96,7 @@ async def bench_load_live(dut):
         await tick()
     assert not retired, "Release bytes accepted is not physical TX drain"
     await tick(bench_tx_drained=1)
-    final_pc = 0x80200000 + 13 * 4
+    final_pc = 0x80200000 + 15 * 4
     for _ in range(50000):
         await tick()
         if retired and retired[-1][0] == final_pc:
@@ -105,5 +107,19 @@ async def bench_load_live(dut):
     before = len(retired)
     assert await exchange(0x11, 0x30001000, length=2400) == b"A" * 2400
     assert len(retired) > before + 100, "live screen read stopped the hart"
+    # Ordinary Hold must flush the dirty cached word to SDRAM. A host update
+    # followed by Release without Entry must resume this hart, invalidate its
+    # stale cache copy, and become visible through its next load/VGA store.
+    await exchange(2)
+    assert await exchange(0x11, 0x80010000, length=4) == b"AAAA"
+    await exchange(0x10, 0x80010000, b"BBBB")
+    assert await exchange(0x11, 0x80010000, length=4) == b"BBBB"
+    before = len(retired)
+    await exchange(3)
+    for _ in range(1000):
+        await tick()
+    assert len(retired) > before
+    assert all(pc >= 0x80200000 for pc, _ in retired[before:]), "plain Release rebooted"
+    assert await exchange(0x11, 0x30001000, length=4) == b"BBBB"
     assert not dut.dma_fault.value, "bench path must not masquerade as DMA admission"
     assert int(dut.model_refreshes.value) > 0

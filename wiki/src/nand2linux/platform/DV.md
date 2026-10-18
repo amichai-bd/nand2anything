@@ -14,7 +14,10 @@ integration acceptance under [#628](https://github.com/amichai-bd/nand2anything/
 `n2l_uart_mem_epoch` checks physical-drain and safe-offer delays, pixel
 assert/deassert and cache readiness, SAFE_HOLD exit ordering, cancellation by
 Identify, extra bytes and failed Release, and sticky timeout despite late
-readiness. Public control inputs model delayed domain acknowledgments; this
+readiness. Each memory-safe, pixel assert/release, cache-init and engine-ready
+wait independently times out; late readiness cannot revive it. The expanded
+cases have a 600-cycle total bound and unchanged 32-cycle wait bounds.
+Public control inputs model delayed domain acknowledgments; this
 unit does not replace the actual crossing, reset-domain or SoC boot tests.
 
 `n2l_uart_mem_link` checks cold Identify and the exact identity/window words,
@@ -25,7 +28,11 @@ uses the cached SoC, 25:100 MHz crossing and pin-level SDRAM model: load and
 verify a guest, refuse a ROM-straddling write, wait for physical Release drain,
 execute the distinct ROM stub, verify hart/DTB entry registers in guest code,
 fill all 2400 visible text bytes and compare their live readback while
-retirement continues. These targets require recorded execution evidence;
+retirement continues. An overspeed burst must report overrun, followed by a
+successful load at 125 clocks per byte (2 Mbaud 8N1). A second ordinary Hold
+must flush a dirty guest word; host replacement and Release without Entry
+must resume the existing hart and expose the replacement through its next
+cached load and VGA store. These targets require recorded execution evidence;
 their presence is not FPGA fit or board qualification.
 
 Verification owner for the [HAS](HAS.md) and [MAS](MAS.md). The SoC smoke is the
