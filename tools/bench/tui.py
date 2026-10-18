@@ -12,8 +12,8 @@ to the GUI. Terminals report no key-up, so keyboard mode sends each key as a
 make followed by its break.
 
 Extension points for later sub-issues: `BoardPane.renderers` maps a daemon
-message type to the pane method that draws it; the catalog (#614) remains pending its daemon API. Synthesis uses the
-host-wide queue API shared with the browser.
+message type to the pane method that draws it. Catalog, loading, screens
+and synthesis all use the daemon API shared with the browser.
 """
 import asyncio
 import getpass
@@ -101,7 +101,15 @@ class Link:
     async def request(self, method, path, body=None, *, plain=False):
         try:
             async with self.session.request(method, self.base + path, json=body, headers=self.headers) as response:
-                data = await response.text() if plain else await response.json(content_type=None)
+                if plain:
+                    data = await response.text()
+                else:
+                    try:
+                        data = await response.json(content_type=None)
+                    except ValueError:
+                        if response.status == 200:
+                            raise BenchError('bench daemon returned invalid JSON') from None
+                        data = {'error': await response.text()}
         except (ClientError, ValueError) as exc:
             raise BenchError(f'bench daemon unreachable: {type(exc).__name__}') from None
         if response.status == 401:
@@ -276,6 +284,148 @@ STATE_STYLE = {'present': 'green', 'match': 'green', 'attached': 'green', 'busy'
                'absent': 'red', 'mismatch': 'red', 'error': 'red'}
 
 
+class CatalogPane(Vertical):
+    """Immutable catalog selections and confirmed actions; the daemon owns all device work."""
+
+    DEFAULT_CSS = """
+    CatalogPane { height: auto; }
+    CatalogPane .actions { height: auto; }
+    CatalogPane Select { width: 1fr; }
+    CatalogPane Static { height: auto; }
+    """
+
+    def __init__(self, board):
+        super().__init__(id='catalog')
+        self.board = board
+        self.entries = {'image': {}, 'program': {}}
+        self.available = False
+        self.pending = False
+        self.loader = {}
+        self.catalog_state = None
+
+    def compose(self) -> ComposeResult:
+        yield Static('Loading catalog…', id='catalog-message', markup=False)
+        with Horizontal(classes='actions'):
+            yield Select([], prompt='Select an image', id='image-choice')
+            yield Button('Program…', id='program-image', disabled=True)
+        yield Static(id='image-reasons', markup=False)
+        with Horizontal(classes='actions'):
+            yield Select([], prompt='Select a program', id='program-choice')
+            yield Button('Load…', id='load-program', disabled=True)
+            yield Button('Refresh catalog', id='catalog-refresh')
+        yield Static(id='program-reasons', markup=False)
+        yield Static(id='loader-status', markup=False)
+
+    def say(self, message):
+        self.query_one('#catalog-message', Static).update(Text(message))
+
+    def update_board(self, view):
+        self.loader = view.get('loader') or {}
+        progress = self.loader.get('progress') or {}
+        parts = [f"CPU: {self.loader.get('cpu', 'unknown')}"]
+        for key in ('project', 'image', 'program', 'busy'):
+            if self.loader.get(key):
+                parts.append(f'{key}: {self.loader[key]}')
+        if progress:
+            parts.append(f"{progress.get('action', '')}: {progress.get('phase', '')}")
+            if progress.get('segment') is not None:
+                parts.append(f"segment: {progress['segment']}")
+            if progress.get('current') is not None:
+                current = str(progress['current'])
+                if progress.get('total') is not None:
+                    current += f" / {progress['total']}"
+                parts.append(current)
+        error = self.loader.get('error')
+        if error:
+            parts.append(f"{error.get('category', 'error')}: {error.get('error', '')}")
+        self.query_one('#loader-status', Static).update(Text(' · '.join(parts)))
+        self.update_choices()
+        # Progress pushes do not restart requests. Eligibility can change at transitions.
+        state = (bool(view.get('attached')), repr(view.get('status')),
+                 *(self.loader.get(k) for k in ('project', 'image', 'program', 'busy')), repr(error))
+        if state != self.catalog_state:
+            self.catalog_state = state
+            self.reload()
+
+    @on(Select.Changed, '#image-choice')
+    @on(Select.Changed, '#program-choice')
+    def update_choices(self):
+        for kind, button in (('image', 'program-image'), ('program', 'load-program')):
+            value = self.query_one(f'#{kind}-choice', Select).value
+            entry = self.entries[kind].get(value)
+            reasons = '; '.join(str(r['reason']) for r in entry.get('reasons', [])) if entry else ''
+            if entry and not entry['eligible'] and not reasons:
+                reasons = 'Not eligible.'
+            self.query_one(f'#{kind}-reasons', Static).update(Text(reasons))
+            self.query_one(f'#{button}', Button).disabled = (
+                not self.available or not entry or not entry['eligible']
+                or self.pending or bool(self.loader.get('busy')))
+
+    @on(Button.Pressed, '#catalog-refresh')
+    @work(exclusive=True, group='catalog-read')
+    async def reload(self):
+        try:
+            catalog = await self.board.link.request('GET', f'/api/boards/{self.board.board_id}/catalog')
+            if catalog['board'] != self.board.board_id:
+                raise BenchError('Catalog belongs to another board.')
+            for kind, plural in (('image', 'images'), ('program', 'programs')):
+                choices = {entry['id']: entry for entry in catalog[plural]}
+                select = self.query_one(f'#{kind}-choice', Select)
+                previous = select.value
+                self.entries[kind] = choices
+                select.set_options([(f"{e['project']}: {e['label']}", e['id']) for e in choices.values()])
+                # A replacement is never selected implicitly, even when its label matches.
+                select.value = previous if previous in choices else Select.BLANK
+            self.available = True
+            self.say('Select an image or program.' if any(self.entries.values()) else 'Catalog is empty.')
+        except BenchError as exc:
+            self.available = False
+            if isinstance(exc, SessionEnded):
+                self.board.failed(exc)
+            else:
+                self.say(f'Catalog unavailable: {exc}')
+        finally:
+            self.update_choices()
+
+    @on(Button.Pressed, '#program-image')
+    def program(self):
+        self.execute('program', 'image')
+
+    @on(Button.Pressed, '#load-program')
+    def load(self):
+        self.execute('load', 'program')
+
+    @work(group='catalog-action')
+    async def execute(self, action, kind):
+        if self.pending:
+            return
+        selected = self.query_one(f'#{kind}-choice', Select).value
+        entry = self.entries[kind].get(selected)
+        if not self.available or not entry or not entry['eligible'] or self.loader.get('busy'):
+            return
+        # Capture the ID before confirmation; later UI/catalog changes cannot redirect it.
+        body = {kind: selected}
+        self.pending = True
+        self.update_choices()
+        self.say('')
+        try:
+            request = await self.board.link.confirm(self.board.board_id, action, body)
+            if not await self.app.push_screen_wait(ConfirmScreen(request['subject'])):
+                return
+            result = await self.board.link.act(self.board.board_id, action, dict(body, token=request['token']))
+            self.board.render_board(result)
+        except BenchError as exc:
+            if isinstance(exc, SessionEnded):
+                self.board.failed(exc)
+            else:
+                self.board.say(f'{action}: {exc}. Not retried; refreshing board state.')
+                await self.board.send(dict(type='refresh'))
+        finally:
+            self.pending = False
+            self.update_choices()
+            self.reload()
+
+
 class BoardPane(VerticalScroll):
     """One board tab: status, attach and detach, catalog, keyboard mode and the screen."""
 
@@ -295,8 +445,10 @@ class BoardPane(VerticalScroll):
         self.board_id = view['board']['id']
         self.gui_url = gui_url
         self.keyboard = False
+        self.screen_enabled = True
         self.ws = None
-        self.renderers = {'board': self.render_board, 'screen': self.render_screen, 'error': self.render_error}
+        self.renderers = {'board': self.render_board, 'screen': self.render_screen, 'error': self.render_error,
+                          'screen-invalidated': self.invalidate_screen}
 
     def compose(self) -> ComposeResult:
         yield Static(id='title')
@@ -307,9 +459,11 @@ class BoardPane(VerticalScroll):
             yield Button('Refresh', id='refresh')
             yield Button('Keyboard', id='keyboard')
         yield Static(id='message')
-        yield Static('Image catalog and programming: not served by this daemon yet (#614).', classes='stub',
-                     id='catalog')
+        yield CatalogPane(self)
         yield Static(id='projects')
+        with Horizontal(classes='actions'):
+            yield Button('Screen readback', id='screen-toggle', variant='success')
+            yield Button('Refresh screen', id='screen-refresh')
         yield ScreenView(self, id='screen')
 
     def on_mount(self):
@@ -322,7 +476,9 @@ class BoardPane(VerticalScroll):
     # Messages from the daemon -------------------------------------------------
 
     def handle(self, message):
-        renderer = self.renderers.get(message.get('type')) if isinstance(message, dict) else None
+        if not isinstance(message, dict):
+            return
+        renderer = self.renderers.get(message.get('type'))
         if renderer:
             renderer(message)
         elif self.board_id == self.app.state['boards'][0]['board']['id']:
@@ -330,6 +486,7 @@ class BoardPane(VerticalScroll):
             self.app.query_one(QueuePane).handle(message)
 
     def render_board(self, view):
+        was_attached = self.view.get('attached')
         self.view = view
         board, status, attached = view['board'], view.get('status') or {}, view.get('attached')
         self.query_one('#title', Static).update(
@@ -351,13 +508,24 @@ class BoardPane(VerticalScroll):
         self.query_one('#projects', Static).update(projects)
         self.query_one('#attach', Button).disabled = bool(attached) or not status.get('ready')
         self.query_one('#detach', Button).disabled = not attached
+        self.query_one(CatalogPane).update_board(view)
+        if was_attached and not attached:
+            self.invalidate_screen(dict(reason='detach'))
+        elif attached and not was_attached and self.screen_enabled:
+            self.subscribe_screen()
 
     def render_screen(self, message):
         self.query_one('#screen', ScreenView).update(screen_text(message, self.gui_url))
 
+    def invalidate_screen(self, message):
+        reason = str(message.get('reason', 'unavailable'))
+        self.query_one('#screen', ScreenView).update(Text(f'Screen unavailable: {reason}.'))
+
     def render_error(self, message):
         error = str(message.get('error', 'error'))
-        if self.keyboard:
+        if message.get('action') == 'screen':
+            self.query_one('#screen', ScreenView).update(Text(f'Screen {message.get("category", "error")}: {error}'))
+        elif self.keyboard:
             self.set_keyboard(False, f'keyboard mode off: {error}')
         else:
             self.say(error)
@@ -391,6 +559,23 @@ class BoardPane(VerticalScroll):
     @on(Button.Pressed, '#refresh')
     async def refresh_status(self):
         await self.send(dict(type='refresh'))
+
+    @on(Button.Pressed, '#screen-toggle')
+    async def toggle_screen(self):
+        self.screen_enabled = not self.screen_enabled
+        self.query_one('#screen-toggle', Button).variant = 'success' if self.screen_enabled else 'default'
+        await self.send(dict(type='screen-subscribe', enabled=self.screen_enabled))
+        if not self.screen_enabled:
+            self.query_one('#screen', ScreenView).update(Text('Screen readback off.'))
+
+    @work(exclusive=True, group='screen-subscription')
+    async def subscribe_screen(self):
+        await self.send(dict(type='screen-subscribe', enabled=self.screen_enabled))
+
+    @on(Button.Pressed, '#screen-refresh')
+    async def refresh_screen(self):
+        if not await self.send(dict(type='screen-refresh')):
+            self.invalidate_screen(dict(reason='connection closed'))
 
     @on(Button.Pressed, '#keyboard')
     def toggle_keyboard(self):
@@ -433,6 +618,7 @@ class BoardPane(VerticalScroll):
             try:
                 async with self.link.websocket(self.board_id) as ws:
                     self.ws = ws
+                    await self.send(dict(type='screen-subscribe', enabled=self.screen_enabled))
                     async for message in ws:
                         if message.type == WSMsgType.TEXT:
                             try:
@@ -448,6 +634,7 @@ class BoardPane(VerticalScroll):
                     return
             finally:
                 self.ws = None
+            self.invalidate_screen(dict(reason='connection closed'))
             if self.keyboard:
                 self.set_keyboard(False, 'keyboard mode off: the board socket closed')
             await asyncio.sleep(RECONNECT_SECONDS)
@@ -502,7 +689,11 @@ class QueuePane(VerticalScroll):
     def handle(self, message):
         if message.get('type') == 'synthesis':
             self.available = True
+            previous_jobs = self.jobs
             self.jobs = {j['id']: j for j in message['jobs']}
+            for job in self.jobs.values():
+                if job['state'] == 'passed' and previous_jobs.get(job['id'], {}).get('state') != 'passed':
+                    self.app.pane(job['board']).query_one(CatalogPane).reload()
             gate = message.get('gate') or {}
             blocked = gate.get('blocked') or []
             self.query_one('#queue-status', Static).update(Text(

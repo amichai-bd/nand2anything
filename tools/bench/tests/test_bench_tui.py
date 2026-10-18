@@ -13,7 +13,7 @@ import socket
 import sys
 import tempfile
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 from pathlib import Path
 
 try:
@@ -153,19 +153,27 @@ class Daemon(unittest.IsolatedAsyncioTestCase):
         self.bench = server.Bench(self.reg, auth.hash_password(PASSWORD, **FAST),
                                   presence.Presence(self.reg, runner(), proc.root, lambda path: True),
                                   ActionLog(self.reg.boards, self.reg.projects, self.root / 'actions.jsonl'))
+        self.screen_requests = []
+        async def screen_request(bench, board, ws, data):
+            self.screen_requests.append((board, data))
+        self.bench.handlers['screen-subscribe'] = screen_request
+        self.bench.handlers['screen-refresh'] = screen_request
         cwd = os.getcwd()
         os.chdir(directory)
         self.addCleanup(os.chdir, cwd)
-        local = web.AppRunner(server.make_app(self.bench, local=True), access_log=None)
+        local = web.AppRunner(self.make_app(local=True), access_log=None)
         await local.setup()
         self.addAsyncCleanup(local.cleanup)
         await web.UnixSite(local, registry.SOCKET_FILE).start()
         os.chmod(registry.SOCKET_FILE, 0o600)
-        self.gui = TestClient(TestServer(server.make_app(self.bench), port=self.port),
+        self.gui = TestClient(TestServer(self.make_app(), port=self.port),
                               cookie_jar=DummyCookieJar())
         await self.gui.start_server()
         self.addAsyncCleanup(self.gui.close)
         self.origin = f'https://127.0.0.1:{self.port}'
+
+    def make_app(self, local=False):
+        return server.make_app(self.bench, local=local)
 
     async def gui_headers(self):
         response = await self.gui.post('/api/login', json=dict(password=PASSWORD),
@@ -194,8 +202,9 @@ class ViewTests(Daemon):
                 self.assertEqual(pane.view['board']['idcode'], self.reg.boards[board_id].idcode)
                 self.assertFalse(pane.query_one('#attach').disabled)
                 self.assertTrue(pane.query_one('#detach').disabled)
-            self.assertIn('#614', str(app.pane(BOARD).query_one('#catalog').renderable))
-            self.assertIn('#620', str(app.query_one(tui.QueuePane).query_one('#queue-status').renderable))
+            self.assertIsInstance(app.pane(BOARD).query_one('#catalog'), tui.CatalogPane)
+            await until(pilot, lambda: app.query_one(tui.QueuePane).available)
+            self.assertIn('Host-wide', str(app.query_one(tui.QueuePane).query_one('#queue-status').renderable))
 
     async def test_actions_mirror_between_tui_and_gui(self):
         headers = await self.gui_headers()
@@ -293,6 +302,218 @@ class ViewTests(Daemon):
             self.assertIn('unknown message type', str(pane.query_one('#message').renderable))
 
 
+class CatalogTests(Daemon):
+    """HTTP fixture for the agreed #614 contract; no device or loader implementation."""
+
+    async def asyncSetUp(self):
+        self.images = [dict(id='image-a', label='Demo', project='n2m', eligible=True, reasons=[]),
+                       dict(id='image-bad', label='Unverified', project='n2m', eligible=False,
+                            reasons=[dict(category='admission', reason='receipt hash mismatch')])]
+        self.programs = [dict(id='program-a', label='Cartridge', project='n2m', eligible=True, reasons=[])]
+        self.actions = []
+        self.started = asyncio.Event()
+        self.finish = asyncio.Event()
+        self.finish.set()
+        self.disconnect_action = False
+        self.catalog_reads = 0
+        await super().asyncSetUp()
+        self.addCleanup(self.finish.set)
+        self.loaders = {b: dict(project=None, image=None, program=None, busy=None, cpu='unknown',
+                               progress=None, error=None) for b in self.reg.boards}
+        original_view = self.bench.view
+        self.bench.view = lambda board: dict(original_view(board), loader=dict(self.loaders[board]))
+        for action, kind in (('program', 'image'), ('load', 'program')):
+            self.bench.physical[action] = lambda board, data, a=action, k=kind: self.subject(board, a, data[k])
+
+    @staticmethod
+    def subject(board, action, item):
+        return f'{action} on {board}: immutable {item}'
+
+    def make_app(self, local=False):
+        app = super().make_app(local)
+        app.router.add_get('/api/boards/{board}/catalog', self.catalog)
+        app.router.add_post('/api/boards/{board}/program', self.execute)
+        app.router.add_post('/api/boards/{board}/load', self.execute)
+        return app
+
+    async def catalog(self, request):
+        self.catalog_reads += 1
+        return web.json_response(dict(board=request.match_info['board'], images=self.images, programs=self.programs))
+
+    async def execute(self, request):
+        action = request.path.rsplit('/', 1)[1]
+        kind, collection = ('image', self.images) if action == 'program' else ('program', self.programs)
+        data = await request.json()
+        self.actions.append((action, data))
+        if self.disconnect_action:
+            request.transport.close()
+            return web.Response()
+        board = request.match_info['board']
+        entry = next((e for e in collection if e['id'] == data.get(kind) and e['eligible']), None)
+        if entry is None:
+            return web.json_response(dict(error='immutable selection changed', category='admission'), status=409)
+        if not self.bench.confirmations.take(data.get('token'), request[server.SESSION], board, action,
+                                             self.subject(board, action, entry['id'])):
+            return web.json_response(dict(error='confirmation refused', category='confirmation'), status=403)
+        self.loaders[board].update(busy=action, progress=dict(action=action, phase='verify',
+                                                            current=1, total=3, segment='data'))
+        await self.bench.refresh()
+        self.started.set()
+        await self.finish.wait()
+        self.loaders[board].update(project=entry['project'], **{kind: entry['id']}, busy=None,
+                                   cpu='running' if action == 'load' else 'unknown', progress=None)
+        await self.bench.refresh()
+        return web.json_response(self.bench.view(board))
+
+    async def ready(self, app, pilot):
+        catalog = app.pane(BOARD).query_one(tui.CatalogPane)
+        await until(pilot, lambda: catalog.available and bool(catalog.entries['image']))
+        return catalog
+
+    async def confirm_dialog(self, app, pilot, button):
+        button.press()
+        await until(pilot, lambda: isinstance(app.screen, tui.ConfirmScreen) and app.screen.query('#confirm'))
+
+    async def test_eligibility_cancellation_and_immutable_selection(self):
+        app = await self.tui_app()
+        async with app.run_test(size=(140, 70)) as pilot:
+            pane = app.pane(BOARD)
+            catalog = await self.ready(app, pilot)
+            choice = catalog.query_one('#image-choice')
+            self.assertIs(choice.value, tui.Select.BLANK)
+            choice.value = 'image-bad'
+            await until(pilot, lambda: 'receipt hash mismatch' in str(catalog.query_one('#image-reasons').renderable))
+            self.assertTrue(catalog.query_one('#program-image').disabled)
+            choice.value = 'image-a'
+            await until(pilot, lambda: not catalog.query_one('#program-image').disabled)
+            await self.confirm_dialog(app, pilot, catalog.query_one('#program-image'))
+            self.assertIn('immutable image-a', str(app.screen.query_one('#subject').renderable))
+            await pilot.press('escape')
+            await until(pilot, lambda: not catalog.pending)
+            self.assertEqual(self.actions, [])
+            await until(pilot, lambda: not catalog.query_one('#program-image').disabled)
+            await self.confirm_dialog(app, pilot, catalog.query_one('#program-image'))
+            # Same label, different content/ID while the user reads the confirmation.
+            self.images[0] = dict(self.images[0], id='image-new')
+            app.screen.query_one('#confirm').press()
+            await until(pilot, lambda: not catalog.pending and 'image-new' in catalog.entries['image'])
+            self.assertEqual(len(self.actions), 1)
+            self.assertEqual(self.actions[0][1]['image'], 'image-a')
+            self.assertIs(choice.value, tui.Select.BLANK)
+            self.assertIn('Not retried', str(pane.query_one('#message').renderable))
+            self.assertIsNone(self.loaders[BOARD]['image'])
+
+    async def test_program_load_progress_and_other_view_updates(self):
+        headers = await self.gui_headers()
+        app = await self.tui_app()
+        async with app.run_test(size=(140, 70)) as pilot:
+            pane = app.pane(BOARD)
+            catalog = await self.ready(app, pilot)
+            self.finish.clear()
+            catalog.query_one('#image-choice').value = 'image-a'
+            await until(pilot, lambda: not catalog.query_one('#program-image').disabled)
+            await self.confirm_dialog(app, pilot, catalog.query_one('#program-image'))
+            app.screen.query_one('#confirm').press()
+            await until(pilot, lambda: self.started.is_set() and pane.view.get('loader', {}).get('busy') == 'program')
+            self.assertTrue(catalog.query_one('#program-image').disabled)
+            self.assertIn('1 / 3', str(catalog.query_one('#loader-status').renderable))
+            self.assertNotIn('%', str(catalog.query_one('#loader-status').renderable))
+            self.finish.set()
+            await until(pilot, lambda: not catalog.pending and pane.view['loader']['image'] == 'image-a')
+            state = await (await self.gui.get('/api/state', headers=headers)).json()
+            self.assertEqual(next(v for v in state['boards'] if v['board']['id'] == BOARD)['loader']['image'], 'image-a')
+            # The GUI executes load; the same full-board progress/state reaches the TUI.
+            confirmation = await (await self.gui.post(f'/api/boards/{BOARD}/confirm',
+                json=dict(action='load', program='program-a'), headers=headers)).json()
+            response = await self.gui.post(f'/api/boards/{BOARD}/load',
+                json=dict(program='program-a', token=confirmation['token']), headers=headers)
+            self.assertEqual(response.status, 200)
+            await until(pilot, lambda: pane.view['loader']['cpu'] == 'running')
+            self.assertEqual(pane.view['loader']['program'], 'program-a')
+            catalog.query_one('#program-choice').value = 'program-a'
+            await until(pilot, lambda: not catalog.query_one('#load-program').disabled)
+            await self.confirm_dialog(app, pilot, catalog.query_one('#load-program'))
+            app.screen.query_one('#confirm').press()
+            await until(pilot, lambda: len(self.actions) == 3 and not catalog.pending)
+            self.assertEqual(self.actions[-1][0], 'load')
+            self.images.append(dict(id='image-built', label='New build', project='n2m', eligible=True, reasons=[]))
+            primary = app.state['boards'][0]['board']['id']
+            await self.push(dict(type='synthesis', gate=None, jobs=[dict(id='finished', project='n2m',
+                board=BOARD, commit='f' * 40, state='passed', reason='', stages=[])]), primary)
+            await until(pilot, lambda: 'image-built' in catalog.entries['image'])
+            self.assertEqual(catalog.query_one('#image-choice').value, 'image-a')
+
+    async def test_uncertain_post_is_never_retried(self):
+        app = await self.tui_app()
+        async with app.run_test(size=(140, 70)) as pilot:
+            catalog = await self.ready(app, pilot)
+            self.disconnect_action = True
+            catalog.query_one('#image-choice').value = 'image-a'
+            await until(pilot, lambda: not catalog.query_one('#program-image').disabled)
+            await self.confirm_dialog(app, pilot, catalog.query_one('#program-image'))
+            app.screen.query_one('#confirm').press()
+            await until(pilot, lambda: not catalog.pending)
+            await pilot.pause(0.1)
+            self.assertEqual(len(self.actions), 1)
+            self.assertIn('Not retried', str(app.pane(BOARD).query_one('#message').renderable))
+
+
+class ScreenProtocolTests(Daemon):
+    async def test_metadata_subscription_refresh_invalidation_and_errors(self):
+        app = await self.tui_app()
+        async with app.run_test(size=(140, 70)) as pilot:
+            pane = app.pane(BOARD)
+            await until(pilot, lambda: (BOARD, dict(type='screen-subscribe', enabled=True)) in self.screen_requests)
+            self.assertTrue(all('frames' not in m for _, m in self.screen_requests))
+            await self.push(dict(type='screen', kind='text', columns=80, rows=30, lines=['live']))
+            screen = pane.query_one(tui.ScreenView)
+            await until(pilot, lambda: 'live' in str(screen.renderable))
+            pane.set_keyboard(True)
+            await self.push(dict(type='error', action='screen', category='busy', error='UART busy'))
+            await until(pilot, lambda: 'UART busy' in str(screen.renderable))
+            self.assertTrue(pane.keyboard)
+            self.assertNotIn('live', str(screen.renderable))
+            pane.set_keyboard(False)
+            await self.push(dict(type='screen', kind='text', columns=80, rows=30, lines=['new frame']))
+            await until(pilot, lambda: 'new frame' in str(screen.renderable))
+            await self.push(dict(type='screen-invalidated', reason='reprogram'))
+            await until(pilot, lambda: 'reprogram' in str(screen.renderable))
+            self.assertNotIn('new frame', str(screen.renderable))
+            pane.query_one('#screen-refresh').press()
+            await until(pilot, lambda: (BOARD, dict(type='screen-refresh')) in self.screen_requests)
+            pane.query_one('#screen-toggle').press()
+            await until(pilot, lambda: (BOARD, dict(type='screen-subscribe', enabled=False)) in self.screen_requests)
+            self.assertIn('off', str(screen.renderable))
+            pane.query_one('#screen-toggle').press()
+            await until(pilot, lambda: pane.screen_enabled)
+            await pilot.pause()
+            self.screen_requests.clear()
+            with patch.object(tui, 'RECONNECT_SECONDS', 0.01):
+                for ws in list(self.bench.sockets[BOARD]):
+                    await ws.close()
+                await until(pilot, lambda: (BOARD, dict(type='screen-subscribe', enabled=True)) in self.screen_requests)
+            self.assertTrue(all('frames' not in m for _, m in self.screen_requests))
+
+    async def test_detach_clears_screen_and_reattach_subscribes_again(self):
+        app = await self.tui_app()
+        async with app.run_test(size=(140, 70)) as pilot:
+            pane = app.pane(BOARD)
+            await until(pilot, lambda: pane.ws is not None)
+            await self.bench.ownership.attach(BOARD)
+            await self.bench.refresh()
+            await until(pilot, lambda: pane.view['attached'])
+            await self.push(dict(type='screen', kind='text', lines=['old image']))
+            screen = pane.query_one(tui.ScreenView)
+            await until(pilot, lambda: 'old image' in str(screen.renderable))
+            await self.bench.ownership.detach(BOARD)
+            await self.bench.refresh()
+            await until(pilot, lambda: 'detach' in str(screen.renderable))
+            self.screen_requests.clear()
+            await self.bench.ownership.attach(BOARD)
+            await self.bench.refresh()
+            await until(pilot, lambda: (BOARD, dict(type='screen-subscribe', enabled=True)) in self.screen_requests)
+
+
 class QueueTests(Daemon):
     JOB = dict(id='job1', project='n2m', board=BOARD, device='EP4CE115', commit='a' * 40,
                state='waiting', reason='memory gate', stages={})
@@ -315,6 +536,34 @@ class QueueTests(Daemon):
         app.query_one(tui.TabbedContent).active = 'tab-synthesis'
         await pilot.pause()
         return queue
+
+    async def test_merged_queue_api_confirm_log_and_cancel(self):
+        # Exercise the actual merged #620 API; no queue worker or Quartus process starts.
+        self.bench.synthesis.workdir = self.root / 'synthesis'
+        app = await self.tui_app()
+        async with app.run_test(size=(140, 70)) as pilot:
+            queue = app.query_one(tui.QueuePane)
+            await until(pilot, lambda: queue.available)
+            app.query_one(tui.TabbedContent).active = 'tab-synthesis'
+            queue.query_one('#synth-board').value = BOARD
+            queue.query_one('#synth-project').value = 'n2m'
+            queue.query_one('#synth-commit').value = 'HEAD'
+            queue.query_one('#synthesize').press()
+            await until(pilot, lambda: isinstance(app.screen, tui.ConfirmScreen) and app.screen.query('#confirm'))
+            app.screen.query_one('#confirm').press()
+            await until(pilot, lambda: bool(queue.jobs))
+            job = self.bench.synthesis.jobs[0]
+            self.assertEqual(job.state, 'queued')
+            queue.query_one('#synth-job').value = job.id
+            log = self.bench.synthesis.log_path(job)
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_text('queued log\n')
+            await pilot.pause()
+            queue.query_one('#read-log').press()
+            await until(pilot, lambda: queue.logs.get(job.id) == ['queued log'])
+            queue.query_one('#cancel-job').press()
+            await until(pilot, lambda: queue.jobs[job.id]['state'] == 'cancelled')
+            self.assertTrue(queue.query_one('#cancel-job').disabled)
 
     async def test_queue_confirm_submit_and_cancelled_confirmation(self):
         app = await self.open_queue()
@@ -382,6 +631,14 @@ class RemoteTests(Daemon):
         # Plain HTTP in-process; the Origin is the HTTPS origin the daemon allows.
         return await tui.Link.remote(f'http://127.0.0.1:{self.port}', password, None, origin=self.origin,
                                      plain=True)
+
+    async def test_http_errors_are_readable_and_success_requires_json(self):
+        link = tui.Link.local(Path(registry.SOCKET_FILE))
+        self.addAsyncCleanup(link.close)
+        with self.assertRaisesRegex(tui.BenchError, '404'):
+            await link.request('GET', '/missing-endpoint')
+        with self.assertRaisesRegex(tui.BenchError, 'invalid JSON'):
+            await link.request('GET', '/login')
 
     async def test_only_https_urls_are_accepted(self):
         for url in (f'http://127.0.0.1:{self.port}', '127.0.0.1:8443', 'https://'):

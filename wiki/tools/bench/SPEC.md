@@ -87,8 +87,24 @@ The synthesis tab confirms project/board/commit, repeating the original ref
 on submission; moved refs are refused. Only the first board socket supplies
 host-wide queue/log updates, avoiding duplicates. Job selection supports
 cancel and full-log fetch, displaying the latest 1,000 lines. Reconnection
-`replace:true` replaces cached tails. Catalog/program/load controls await
-#614; this remains unfinished all-actions acceptance.
+`replace:true` replaces cached tails.
+
+Catalog selectors use opaque immutable IDs from `/api/boards/{board}/catalog`,
+show eligibility reasons, and never silently select a replacement. Program/load
+repeat the selected ID through confirmation and execution. The exact daemon
+subject is shown; eligibility is rechecked there. Full board `loader` pushes
+show CPU state, phase, segment, measured current/total and retained errors.
+Requests are never retried automatically after uncertainty; refresh board
+state and catalog instead. Actions remain disabled during a local pending
+request or reported loader busy state.
+
+Each TUI socket sends `{type:"screen-subscribe",enabled:true}` without
+`frames`; toggling off sends false. `screen-refresh` requests one read;
+`refresh` remains presence-only. Reconnect and reattach resubscribe when
+readback is enabled. `screen-invalidated` clears stale content on detach,
+load, reprogram or endpoint changes. Errors with `action:"screen"` clear
+only the screen panel, preserving keyboard mode. These client contracts
+require the #614/#618 daemon implementations for end-to-end acceptance.
 
 Held-key games need the GUI, because only browser key-up events give true
 held keys.
