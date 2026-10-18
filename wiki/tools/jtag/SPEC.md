@@ -26,6 +26,7 @@ project key semantics beyond translation.
 | `Session(transport)` | Attaches to a nonbusy clean status; derives next sequence and total. |
 | `Session.send(data)` | One 1..4 byte command; returns the accepted count. Any mismatch, error bit, reset or lost reply raises `TransferError` and poisons the session (no replay). |
 | `send_all(session, codes, deadline=...)` | Batches of four; resubmits only a proven refused suffix, never after an uncertain reply, until the bound. |
+| `browser_scancodes(code, down)` | Physical browser `KeyboardEvent.code` to one Set-2 make/break; rejects unsupported codes and non-boolean direction before IO. Shared by bench browser and TUI input. |
 | `keys_to_scancodes(bytes)` | TERM=linux key stream (letters, shifted symbols, Ctrl-A..Z, Enter, Tab, Esc, Backspace, arrow/Home/End/PgUp/PgDn/Insert/Delete escapes) to Set-2 make/break; returns the unsupported bytes. |
 | `split_trailing_escape` | Holds back a partial escape. |
 | `key_strokes(bytes)` | One `(make, break)` pair per key. |
@@ -45,7 +46,7 @@ must reattach explicitly, since keys may remain pressed on the target.
 
 nand2linux `n2l_console_setup` (settings), `n2l_jtag_session` (bridge
 keyboard worker), `n2l_headless type`, `n2l_hostbridge_client` (re-exports
-the translation); the nand2tetris console; the nand2doom
+the translation); the nand2tetris console; the [board bench](../bench/SPEC.md#keyboard); the nand2doom
 [JTAG keyboard CLI](../n2d-jtag-keyboard/SPEC.md).
 
 ## Tests

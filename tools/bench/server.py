@@ -32,6 +32,7 @@ if not hasattr(web, 'RequestKey'):   # added in aiohttp 3.14; bench.py selects a
 from actionlog import ActionLog
 from auth import CLOSE_SESSION_ENDED, Confirmations, RateLimiter, Session, Sessions, verify_password
 from ownership import Ownership, Refused
+from keyboard import Keyboard
 from presence import Presence
 from synthesis import Queue, SynthesisError
 
@@ -91,6 +92,7 @@ class Bench:
         self.physical = {'attach': lambda board_id, _data: self.ownership.subject(board_id),
                          'synthesize': self.synthesis_subject}
         self.handlers = {}
+        self.keyboard = Keyboard(self)
         self._verify = asyncio.Semaphore(1)   # one scrypt at a time bounds memory and guessing rate
         self._refresh = asyncio.Lock()
         self.allowed_origins = frozenset(registry.allowed_origins())
@@ -415,8 +417,11 @@ async def board_socket(request):
             else:
                 await bench.send(ws, dict(type='error', error='unknown message type'))
     finally:
-        bench.sockets[board_id].pop(ws, None)
-        session.sockets.discard(ws)
+        try:
+            await bench.keyboard.disconnect(board_id, ws)
+        finally:
+            bench.sockets[board_id].pop(ws, None)
+            session.sockets.discard(ws)
     return ws
 
 
@@ -489,6 +494,7 @@ async def serve(bench, ssl_context, socket_path):
             task.cancel()
         # The worker's cancellation stops its running job's tagged processes before the daemon exits.
         await asyncio.gather(*tasks, return_exceptions=True)
+        await bench.keyboard.close()
         for board_id in list(bench.ownership.attached):
             await bench.ownership.detach(board_id)
         await lan.cleanup()

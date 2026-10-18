@@ -154,6 +154,37 @@ EXTENDED_KEYS = {b'\x1b[A': 0x75, b'\x1b[B': 0x72, b'\x1b[C': 0x74, b'\x1b[D': 0
              b'\x1b[2~': 0x70, b'\x1b[3~': 0x71}                                    # insert delete
 
 
+# Browser physical key identifiers. Character/layout interpretation stays in the client.
+BROWSER_KEYS = {f'Key{k.upper()}': (v, False) for k, v in SET2.items() if k.isalpha()}
+BROWSER_KEYS.update({f'Digit{k}': (SET2[k], False) for k in '0123456789'})
+BROWSER_KEYS.update({name: (SET2[ch], False) for name, ch in {
+    'Space': ' ', 'Enter': '\r', 'Tab': '\t', 'Escape': '\x1b', 'Backspace': '\x08',
+    'Minus': '-', 'Equal': '=', 'BracketLeft': '[', 'BracketRight': ']',
+    'Backslash': '\\', 'Semicolon': ';', 'Quote': "'", 'Backquote': '`',
+    'Comma': ',', 'Period': '.', 'Slash': '/',
+}.items()})
+BROWSER_KEYS.update({name: (code, False) for name, code in {
+    'ShiftLeft': 0x12, 'ShiftRight': 0x59, 'ControlLeft': 0x14, 'AltLeft': 0x11,
+    'CapsLock': 0x58, 'NumLock': 0x77, 'ScrollLock': 0x7e,
+    'F1': 0x05, 'F2': 0x06, 'F3': 0x04, 'F4': 0x0c, 'F5': 0x03, 'F6': 0x0b,
+    'F7': 0x83, 'F8': 0x0a, 'F9': 0x01, 'F10': 0x09, 'F11': 0x78, 'F12': 0x07,
+}.items()})
+BROWSER_KEYS.update({name: (code, True) for name, code in {
+    'ControlRight': 0x14, 'AltRight': 0x11, 'MetaLeft': 0x1f, 'MetaRight': 0x27,
+    'ArrowUp': 0x75, 'ArrowDown': 0x72, 'ArrowLeft': 0x6b, 'ArrowRight': 0x74,
+    'Home': 0x6c, 'End': 0x69, 'PageUp': 0x7d, 'PageDown': 0x7a,
+    'Insert': 0x70, 'Delete': 0x71, 'NumpadEnter': 0x5a, 'NumpadDivide': 0x4a,
+}.items()})
+
+
+def browser_scancodes(code, down):
+    """One physical KeyboardEvent.code make/break; reject unmapped keys before IO."""
+    if not isinstance(code, str) or code not in BROWSER_KEYS or type(down) is not bool:
+        raise ValueError('unsupported keyboard code or non-boolean down')
+    scan, extended = BROWSER_KEYS[code]
+    return bytes(([EXTENDED] if extended else []) + ([] if down else [RELEASE]) + [scan])
+
+
 def _press(code, extended=False):
     make = ([EXTENDED] if extended else []) + [code]
     brk = ([EXTENDED] if extended else []) + [RELEASE, code]

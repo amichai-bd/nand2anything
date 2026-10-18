@@ -1,0 +1,213 @@
+"""Exclusive per-board browser/TUI keyboard, using the common persistent JTAG library."""
+import asyncio
+import os
+from pathlib import Path
+import shutil
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'jtag'))
+import n2a_jtag_keyboard as jtag
+from ownership import Refused
+
+
+class Worker:
+    """Synchronous bounded IO; only Keyboard's serialized task calls this adapter."""
+    def __init__(self, board, own_pids):
+        self.transport = None
+        self.session = None
+        self.board, self.own_pids = board, own_pids
+
+    def open(self):
+        executable = shutil.which('quartus_stp')
+        binary = os.environ.get('QUARTUS_BIN') or (str(Path(executable).parent) if executable else '')
+        self.transport = jtag.open_transport(dict(jtag_cable=self.board.cable,
+                                                jtag_device=self.board.device, quartus_bin=binary))
+        self.own_pids.add(self.transport.process.pid)
+        self.session = jtag.Session(self.transport)
+
+    def send(self, codes):
+        jtag.send_all(self.session, codes, deadline=time.monotonic() + jtag.BATCH_SECONDS)
+
+    def close(self):
+        if self.transport is not None:
+            result = self.transport.close()
+            if result != 'closed':
+                raise jtag.TransferError(f'JTAG cleanup: {result}; cable remains unavailable')
+            self.own_pids.discard(self.transport.process.pid)
+            self.transport = None
+
+
+class Keyboard:
+    def __init__(self, bench, factory=Worker):
+        self.bench, self.factory = bench, factory
+        self.states = {}
+        self.locks = {bid: asyncio.Lock() for bid in bench.registry.boards}
+        bench.handlers.update(key=self.handle, keyboard=self.handle)
+        loader = getattr(bench, 'loader', None)
+        if loader is not None:
+            loader.on_invalidate.append(self.invalidate)
+
+    def _programming(self, board):
+        loader = getattr(self.bench, 'loader', None)
+        return loader is not None and loader.view(board).get('busy') == 'program'
+
+    async def _reply(self, ws, active, error=None):
+        message = dict(type='keyboard', active=active)
+        if error is not None:
+            message['error'] = str(error)
+        await self.bench.send(ws, message)
+
+    async def _stop(self, board, reason=None):
+        """Caller holds the keyboard lock. Retain the cable if worker cleanup is unconfirmed."""
+        state = self.states.get(board)
+        if state is None:
+            return
+        error = reason
+        try:
+            if not state['failed']:
+                await self._release(state)
+        except Exception as exc:
+            error = str(exc)
+            state['failed'] = True
+        try:
+            await asyncio.to_thread(state['worker'].close)
+        except Exception as exc:
+            state['failed'] = True
+            await self._reply(state['ws'], False, str(exc))
+            raise Refused('keyboard', str(exc)) from exc
+        await state['cable'].__aexit__(None, None, None)
+        state['unregister']()
+        del self.states[board]
+        await self._reply(state['ws'], False, error)
+
+    async def _release(self, state):
+        for code in reversed(tuple(state['held'])):
+            await asyncio.to_thread(state['worker'].send, jtag.browser_scancodes(code, False))
+            del state['held'][code]
+
+    async def _start(self, board, ws):
+        if self._programming(board):
+            raise Refused('busy', 'programming is in progress')
+        if board in self.states:
+            state = self.states[board]
+            if state['ws'] is not ws or state['failed']:
+                raise Refused('busy', 'keyboard is owned by another tab or requires cleanup')
+            await self._reply(ws, True)
+            return
+        # Register before waiting for the cable: detach must see and join this startup.
+        unregister = self.bench.ownership.add_session(board, lambda: self.stop(board))
+        cable = self.bench.ownership.cable(board)
+        entered = False
+        worker = self.factory(self.bench.registry.board(board), self.bench.presence.own_pids)
+        try:
+            await cable.__aenter__()
+            entered = True
+            if self._programming(board):
+                raise Refused('busy', 'programming is in progress')
+            self.states[board] = dict(ws=ws, worker=worker, cable=cable, unregister=unregister,
+                                      held={}, failed=False)
+            await asyncio.to_thread(worker.open)
+            # Programming can begin while the bounded startup runs.
+            if self._programming(board):
+                raise Refused('busy', 'programming is in progress')
+        except Exception:
+            if board in self.states:
+                self.states[board]['failed'] = True
+                await self._stop(board)
+            else:
+                if entered:
+                    await cable.__aexit__(None, None, None)
+                unregister()
+            raise
+        await self._reply(ws, True)
+
+    async def _handle(self, board, ws, data):
+        async with self.locks[board]:
+            try:
+                if data.get('type') == 'keyboard' and data.get('action') == 'start':
+                    await self._start(board, ws)
+                    return
+                state = self.states.get(board)
+                if state is None:
+                    if data.get('type') == 'keyboard' and data.get('action') == 'stop':
+                        await self._reply(ws, False)
+                        return
+                    raise Refused('state', 'start keyboard mode first')
+                if state['ws'] is not ws:
+                    raise Refused('busy', 'keyboard is controlled by another tab')
+                if state['failed']:
+                    raise Refused('keyboard', 'keyboard cleanup required; no replay')
+                if data.get('type') == 'keyboard':
+                    action = data.get('action')
+                    if action == 'stop':
+                        await self._stop(board)
+                    elif action == 'release':
+                        await self._release(state)
+                        await self._reply(ws, True)
+                    else:
+                        raise ValueError('unknown keyboard action')
+                    return
+                code, down, repeat = data.get('code'), data.get('down'), data.get('repeat', False)
+                codes = jtag.browser_scancodes(code, down)
+                if type(repeat) is not bool or (repeat and not down):
+                    raise ValueError('repeat must be boolean and only accompanies key down')
+                if down:
+                    if repeat and code not in state['held']:
+                        raise ValueError('repeat requires a held key')
+                    if code in state['held'] and not repeat:
+                        return
+                elif code not in state['held']:
+                    return
+                await asyncio.to_thread(state['worker'].send, codes)
+                if down:
+                    state['held'][code] = None
+                else:
+                    del state['held'][code]
+            except Exception as exc:
+                state = self.states.get(board)
+                if state is not None and state['ws'] is ws:
+                    # No release/retry through a potentially poisoned transport.
+                    state['failed'] = True
+                    await self._stop(board, str(exc))
+                else:
+                    await self._reply(ws, False, str(exc))
+
+    async def _joined(self, coroutine, board):
+        # Shield the WHOLE operation: cancellation must not abandon startup, scan,
+        # or close in a thread while another task can program the cable.
+        task = asyncio.create_task(coroutine)
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            try:
+                await asyncio.shield(task)
+            finally:
+                cleanup = asyncio.create_task(self._stop_locked(board))
+                await asyncio.shield(cleanup)
+            raise
+
+    async def handle(self, _bench, board, ws, data):
+        await self._joined(self._handle(board, ws, data), board)
+
+    async def _stop_locked(self, board, ws=None, reason=None):
+        async with self.locks[board]:
+            state = self.states.get(board)
+            if state is not None and (ws is None or state['ws'] is ws):
+                await self._stop(board, reason)
+
+    async def stop(self, board):
+        await self._joined(self._stop_locked(board), board)
+
+    async def invalidate(self, board, reason):
+        if reason in ('reprogram', 'detach'):
+            await self._joined(self._stop_locked(board, reason=reason), board)
+
+    async def disconnect(self, board, ws):
+        await self._joined(self._stop_locked(board, ws), board)
+
+    async def close(self):
+        results = await asyncio.gather(*(self.stop(board) for board in self.locks), return_exceptions=True)
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result

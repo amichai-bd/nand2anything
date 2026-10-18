@@ -244,6 +244,23 @@ shortcuts.
   keyboard mode sends a break code for every held key.
 - **Errors.** A delivery error turns keyboard mode off, reports the library's
   error, and is never replayed.
+- **Control API.** Send `{type: "keyboard", action: "start"}` on the board
+  WebSocket and wait for `{type: "keyboard", active: true}` before sending
+  `{type: "key", code: "ArrowLeft", down: true, repeat: false}`. `down` and
+  optional `repeat` are booleans. Repeats require an already-held key;
+  duplicate non-repeat downs and unmatched ups do nothing. `release` sends
+  held breaks in reverse press order; `stop` releases and closes. Replies
+  go only to the initiating socket, with boolean `active` and optional plain
+  string `error`. Only one socket controls a board. The TUI sends modifier
+  makes, key make, then reverse breaks through the same API.
+- **Lifetime.** A session holds the board's cable until its worker is joined.
+  Programming invalidation closes it before taking the cable; starts are
+  refused while programming. Detach closes registered keyboard sessions
+  before taking device locks. Socket loss and daemon shutdown also close.
+  No automatic restart occurs after reconnect or failure. An uncertain
+  delivery cannot guarantee target release: no further codes are sent, the
+  error is shown, and explicit recovery is required. Unconfirmed process
+  cleanup keeps the cable unavailable.
 - **RTL convergence.** Every project board top binds the common
   `n2a_jtag_virtual` to the common endpoint and keeps no private JTAG
   keyboard tap ([consumers](../../src/common/jtag/HAS.md)).
