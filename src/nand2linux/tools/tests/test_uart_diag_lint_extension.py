@@ -130,7 +130,11 @@ class UARTDiagnosticLintExtension(unittest.TestCase):
             'n2l_sdram_crossing_held_view_error')
         for control, expected in CONTROL_TARGETS.items():
             if control == 'src/nand2linux/dv/memory/n2l_sdram_board_lint.v':
-                expected += fast_board_consumers + ('n2l_sdram_split_legacy', 'n2l_sdram_split_fast')
+                expected += fast_board_consumers + ('n2l_sdram_split_legacy', 'n2l_sdram_split_fast') + ('n2l_sdram_bench_drain',)
+            if control == 'src/nand2linux/dv/other/n2l_unit_lint.v':
+                expected += ('n2l_uart_backpressure',)
+            if control == 'src/nand2linux/dv/fpga/n2l_loader_lint.v':
+                expected += ('n2l_uart_mem_soc',)
             actual = tuple(name for name, target in targets.items()
                            if control in target.get('sources', []))
             self.assertEqual(actual, expected, control)

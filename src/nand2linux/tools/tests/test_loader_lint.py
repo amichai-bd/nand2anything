@@ -17,7 +17,7 @@ CONTROL_SHA = 'd2fc0770a89e94db829762b77ede3071497b8fcbc9c8d01a42a3742a3fc705e8'
 # CLOSURE_SHA binds the exact loader closure (55 sources, including the three UART host bridge
 # sources, the UART timing, ROM record and default-disabled SoC boot-owner logic). Both strict
 # diagnostic controls keep their exact target membership.
-CLOSURE_SHA = '88d55e9b461de7f0e9a0d3eb47801c0bb8f5f0d59a191b01c5f0863cdcd33bba'
+CLOSURE_SHA = 'c4ace55402370f7d4b2b8381b1de28fa52051bf142b6d6a6809df99ae32d3d52'
 COMPANION = 'src/nand2linux/dv/fpga/n2l_loader_current_lint.v'
 COMPANION_SHA = '8dbea9eb4e0ebc7d1de8f4097eb9aba85c6b2911c2a59f9230e0c092dcfed154'
 # Kept import-free so the regression recipe stays `unittest discover`; test_jtag_soc_lint owns
@@ -31,30 +31,14 @@ CASES = {'n2l_loader_smoke': 'cached_loader_smoke',
 BOOT_CONTROL = 'src/nand2linux/dv/memory/n2l_boot_dma_soc_lint.v'
 BOOT_MUX = 'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv'
 BOOT_FIXTURE = 'src/nand2linux/dv/memory/n2l_boot_dma_soc_fixture.sv'
-BOOT_PINS = {
-    BOOT_CONTROL: '2860bd1b6bda207614398fbdb6592083b9d46bf9c160652b142cd1adf7915141',
-    BOOT_MUX: 'b276c2e2ebf2e907b760728dc5efacdc4d6304ce1209362331a216e1d03c1cf1',
-    BOOT_FIXTURE: '2cc987ed63f5479f57690e9b2da76b1d294e381b45e2853076bd89c329ed3711',
-    'src/nand2linux/dv/memory/n2l_boot_dma_rom_fixture.sv': '8474ac367f965d38d6d193ba4f17cfcd6273623fc527a900cb363067a96d8ba9',
-    'src/nand2linux/dv/memory/n2l_boot_dma_rom_lint.v': 'ba4c149aa1d557bd1ae83490004226d76000f534e2aa5ac29b5fd058256badb0',
-}
-PIN_ROM_TARGET_SHA = 'e36038d0c308991d52b6a9ad476ceb6cf608bac5fc0959c3713085d63583a429'
+BOOT_PINS = {'src/nand2linux/dv/memory/n2l_boot_dma_soc_lint.v': '2860bd1b6bda207614398fbdb6592083b9d46bf9c160652b142cd1adf7915141', 'src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv': 'b276c2e2ebf2e907b760728dc5efacdc4d6304ce1209362331a216e1d03c1cf1', 'src/nand2linux/dv/memory/n2l_boot_dma_soc_fixture.sv': '72b616708867b89f83f20838ffc46251499703729417831721446b07bf55f82c', 'src/nand2linux/dv/memory/n2l_boot_dma_rom_fixture.sv': '77d6ba4af9e87bec80f839759dabcc94ffccf4663556067ff7f1cefd4f09bb95', 'src/nand2linux/dv/memory/n2l_boot_dma_rom_lint.v': 'ba4c149aa1d557bd1ae83490004226d76000f534e2aa5ac29b5fd058256badb0'}
+PIN_ROM_TARGET_SHA = 'fed634543e1741b5f6b0a575ff3cec4eec24383366acadee900a2f5bfb3caf8a'
 # The terminal sequence guard changes the product engine/receiver/epoch closure.
-PIN_ROM_CLOSURE_SHA = '1b4b24238018a2fdd2ed7cf7009796f053aaa7258f3701921040eb14df923431'
-PIN_ROM_PINS = {
-    'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_fixture.sv': '50c007dcefd29e94d8af51ebfa51d89790fc12fa079a39ddb2ab5cd747250730',
-    'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_lint.v':
-        'a8220ea777fbc5e2ff4038ee56c16230bf2248f16595552c2db3c7c12948bb14',
-}
-ROM_UART_TARGET_SHA = '2067229eb4814b6e5d8b61dfda5ef860bcba8d7c1f23f5f738aa3a9368ac587e'
-ROM_UART_CLOSURE_SHA = 'ef8c891905242463b945a6d14f5fda6541dcb913440abb7f470d63ec055dd0ff'
-ROM_UART_PINS = {
-    'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_fixture.sv': 'c519b3cebf29acbde1747739cd0edde60913e8900e2a8d5b167ac800eb053ee0',
-    'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_lint.v':
-        'd0e24e4d218cc2d85f9db0ccafc609befb41481bb0902990e52d7faab4673245',
-    'src/nand2linux/dv/other/rom_images/n2l_boot_dma_rom_uart.hex':
-        'c471c69a575aecf8166cc04403cb04ee57e0c994064393c0dc6e5304c2622a8c',
-}
+PIN_ROM_CLOSURE_SHA = '271e1fe7b15c8f9fa524b1dcdb48530cece81aef786573304ea40a8f27d6b0ab'
+PIN_ROM_PINS = {'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_fixture.sv': '198d5259e3a1ebefb97a744b0804d9d639622a33f39117f48cfa1bd70ab96fbe', 'src/nand2linux/dv/memory/n2l_boot_dma_pin_rom_lint.v': 'a8220ea777fbc5e2ff4038ee56c16230bf2248f16595552c2db3c7c12948bb14'}
+ROM_UART_TARGET_SHA = '546e1e91d0f2870382b25f32cde7bc482838209714140d828ab2825bdc81b763'
+ROM_UART_CLOSURE_SHA = 'e66c763666f28982f909b103087fc2b0bac5902f207447fa3c8bebd9b75ebc10'
+ROM_UART_PINS = {'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_fixture.sv': '17b341d1c337b03fd167f66cfe029b82be928ede0381709bdbd2dc1f4e0e3aaf', 'src/nand2linux/dv/memory/n2l_boot_dma_rom_uart_lint.v': 'd0e24e4d218cc2d85f9db0ccafc609befb41481bb0902990e52d7faab4673245', 'src/nand2linux/dv/other/rom_images/n2l_boot_dma_rom_uart.hex': 'c471c69a575aecf8166cc04403cb04ee57e0c994064393c0dc6e5304c2622a8c'}
 
 
 def check_companion(text):
@@ -109,12 +93,12 @@ def check_target(targets, reader):
     from src.nand2linux.tools.tests.test_sdram_fast_lint import check as check_fast, MANIFEST
     check_fast(targets, reader, json.loads(MANIFEST.read_text()))
     for control in (CONTROL,COMPANION):
-        assert {n for n,t in targets.items() if control in t['sources']} == set(CASES) | {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_fast_soc'}
+        assert {n for n,t in targets.items() if control in t['sources']} == set(CASES) | {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_fast_soc', 'n2l_uart_mem_soc'}
     for name,case in CASES.items():
         t = targets[name]
         # 60 plus n2l_mc_read_queue (#176), n2l_ps2_pkg (#273), n2l_mc_types_pkg (#273)
         # and n2a_types_pkg (#274)
-        assert t['sources'][:2] == [CONTROL,COMPANION] and len(t['sources']) == len(set(t['sources'])) == 65
+        assert t['sources'][:2] == [CONTROL,COMPANION] and len(t['sources']) == len(set(t['sources'])) == 71
         assert [p for p in t['sources'][2:] if not p.endswith('.sv')] == ['src/nand2linux/dv/platform/n2l_split_dq_lint.v', JTAG_SOC_LINT]
         assert (t['kind'],t['top'],t['test_module'],t['testcase']) == (
             'cocotb','n2l_loader_fixture',
@@ -159,7 +143,7 @@ def check_boot_dma_target(targets, reader):
     rom['sources'].insert(2, 'src/nand2linux/dv/memory/n2l_boot_dma_rom_lint.v')
     rom['sources'].append('src/nand2linux/dv/memory/n2l_boot_dma_rom_fixture.sv')
     assert targets['n2l_boot_dma_rom'] == rom
-    assert {name for name, target in targets.items() if BOOT_CONTROL in target['sources']} == {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_fast_soc'}
+    assert {name for name, target in targets.items() if BOOT_CONTROL in target['sources']} == {'n2l_boot_dma_soc', 'n2l_boot_dma_core_reset', 'n2l_boot_dma_rom', 'n2l_boot_dma_pin_rom', 'n2l_boot_dma_rom_uart', 'n2l_boot_dma_fast_soc', 'n2l_uart_mem_soc'}
     for path, digest in BOOT_PINS.items():
         assert hashlib.sha256(reader(path)).hexdigest() == digest, path
     check_pin_rom_target(targets['n2l_boot_dma_pin_rom'], reader)

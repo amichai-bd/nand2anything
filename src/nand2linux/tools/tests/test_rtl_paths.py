@@ -108,6 +108,9 @@ class LinuxPathsTests(unittest.TestCase):
                         if name in PMON_CACHED_UNIT_TARGETS:
                             self.assertEqual(target.sources[1], PMON_CACHE_LINT)
                             first = 2
+                        if name == 'n2l_uart_backpressure':
+                            self.assertEqual(target.sources[1], 'src/nand2linux/dv/fpga/n2l_uart_2m_mux_lint.v')
+                            first = 2
                         self.assertEqual(target.sources[first], 'src/nand2linux/rtl/core/n2l_pkg.sv')
                         self.assertEqual(target.sources.count(CACHED_UNIT_LINT), 1)
                     else:
@@ -482,7 +485,7 @@ WARM_SOC_LINT = 'src/nand2linux/dv/reset/n2l_warm_soc_lint.v'
 WARM_SOC_LINT_SHA256 = 'f1daf5c7681ed776d6b4bfbf08e684fabbe1d8c628c9060785f491889c0e4ddd'
 # The warm closure includes n2l_hostbridge_pkg, n2l_uart_mux and n2l_hostbridge, n2l_ps2 (inject
 # port) and n2l_soc (mux/bridge instances, bridge-first host port select).
-WARM_SOC_CLOSURE_SHA256 = 'da4a296edbba1b6aac57b756301d82d3bacf680c2b18fc5555f8206055fe6540'
+WARM_SOC_CLOSURE_SHA256 = '8fded3cf78350a02f6f05cf829211a62cca65f764aa90a51d66ffea895b4af0d'
 # The board-only Virtual JTAG wrapper is a common module (src/common/rtl); it is the one
 # common QSF extra, so the project-only comparison below filters it out.
 CACHED_QSF_ONLY += ('src/common/rtl/n2a_jtag_virtual.sv',)
@@ -561,7 +564,7 @@ def check_warm_soc_admission(targets, read_bytes):
 # description digest.
 ROM_LINT = 'src/nand2linux/dv/platform/n2l_rom_shell_lint.v'
 ROM_LINT_SHA256 = '807722b341ec59ad28445ed0c1a9493da17b980580ec0e9f2f82461cf9f0099d'
-ROM_LINT_CLOSURE_SHA256 = 'fbb24186b5aaf4c298c1938054eada1b2e20946ac372df183c0326b23969c018'
+ROM_LINT_CLOSURE_SHA256 = '91c6ad9456e6f2b5cf8deb92821bbf13d085bf10d95a21a42174b4d342e64de2'
 HALT_LINT_SHA256 = 'd51543fc564e5816b34a80d20024444fa4308d6b12a7a98282a669672353af14'
 HALT_LINT_BODY_SHA256 = '1373e61cce9844bc595ba376754c43a430e3c104006a0bd273608608c0698993'
 HALT_LINT_RULES, HALT_LINT_LINES = 161, 322
@@ -647,7 +650,7 @@ CACHED_UNIT_LINT_TARGETS = tuple(('targets.json', t) for t in
                                   'n2l_boot_dma_rx', 'n2l_boot_dma_writer',
                                   'n2l_mem_ctrl_witness', 'n2l_boot_sdram_mux',
                                   'n2l_warm_reset_contract', 'n2l_sdram_warm_engine',
-                                  'n2l_uart_observed_overrun', 'n2l_uart_exact_2m_16550',
+                                  'n2l_uart_observed_overrun', 'n2l_uart_exact_2m_16550', 'n2l_uart_backpressure',
                                   'n2l_uart_exact_2m_phy_stream', 'n2l_uart_exact_2m_phy_duplex_seed',
                                   'n2l_uart_exact_2m_16550_stream', 'n2l_uart_irq_registered',
                                   'n2l_uart_diag',

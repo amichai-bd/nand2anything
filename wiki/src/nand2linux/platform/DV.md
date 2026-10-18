@@ -47,6 +47,33 @@ Its strict inventory has 299 package-only warnings: the existing 293 full
 It reuses `n2l_unit_lint.v` and `n2l_uart_2m_mux_lint.v` without adding rules;
 UART and fixture diagnostics remain errors.
 
+### Endpoint integration diagnostic admission
+
+At `4495f78c`, focused Verilator 5.052 `--lint-only --timing --assert --Wall`
+inventories use each target's top, parameters, timescale and public-depth
+settings. All 19 selected controlled compositions return zero diagnostics;
+uncontrolled inventories deliberately return nonzero and are not behavior
+PASS. Against `a0dd9718`, the 15 existing compositions below add no warning
+identity. Eight lose only the unused `n2l_vga.pix_rst` subject because the
+pixel acknowledgment now consumes it. Diagnostic control bytes are unchanged.
+
+| Composition | Base/head uncontrolled occurrences |
+| --- | --- |
+| Loader smoke; DMA ROM UART | 162/162 each |
+| DMA SoC; DMA pin ROM | 161/161; 156/156 |
+| CPU profile | 182/182 |
+| Halt, G2, host-write rejection, reset reservation, ROM shell, warm SoC | 170/169 each |
+| Warm ROM; warm consumers response | 163/163 each |
+| VGA bus; disabled VGA | 306/305; 298/297 |
+
+The ASIC composition retains exactly its 135 recorded subjects. New endpoint
+SoC, console backpressure and crossing-drain compositions have respectively
+163, 299 and 318 uncontrolled occurrences, all covered by the existing
+controls. Literal source/configuration bindings include the six new endpoint
+dependencies and explicitly named consumers; mutation rejection remains
+required. These lint inventories do not replace scoped simulation, Fast,
+Quartus timing or physical acceptance.
+
 Verification owner for the [HAS](HAS.md) and [MAS](MAS.md). The SoC smoke is the
 [bring-up monitor](../monitor/DV.md) (`n2l_monitor_smoke`); warm reset is owned
 by the [reset DV plan](../reset/DV.md) (every SoC closure lists
