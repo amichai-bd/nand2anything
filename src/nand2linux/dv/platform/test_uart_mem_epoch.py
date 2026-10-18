@@ -1,4 +1,6 @@
 """Public commit sequencing: UART completion is not physical drain or reset readiness."""
+import os
+
 import cocotb
 from cocotb.triggers import Timer
 
@@ -9,10 +11,14 @@ async def bench_epoch(dut):
               "response_status rx_valid rx_error tx_drained rx_idle coherent_held "
               "transactions_drained memory_safe pixel_reset_ack caches_initialized engine_ready").split()
     dut.clk.value = 0
+    cycles = 0
     for name in inputs:
         getattr(dut, name).value = 0
 
     async def tick(**values):
+        nonlocal cycles
+        cycles += 1
+        assert cycles <= int(os.environ.get("DV_MAX_CYCLES", "600"))
         dut.clk.value = 0
         for name, value in values.items():
             getattr(dut, name).value = value
@@ -96,3 +102,35 @@ async def bench_epoch(dut):
     await tick(tx_drained=1, memory_safe=1, pixel_reset_ack=1,
                caches_initialized=1, engine_ready=1)
     assert dut.failed.value and not dut.bench_run.value
+
+    # Independently withhold each reset-domain handshake. A late response
+    # cannot resurrect an epoch after its bounded failure, even if every
+    # readiness input subsequently agrees.
+    for missing in ("memory_safe", "pixel_assert", "pixel_release", "cache_init", "engine_ready"):
+        await reset()
+        await reply(4)
+        await reply(3)
+        await tick(ep_hold=0, tx_drained=1)
+        assert dut.quiesce.value
+        if missing != "memory_safe":
+            await tick(memory_safe=1)
+            assert dut.functional_reset.value
+        if missing not in ("memory_safe", "pixel_assert"):
+            for _ in range(5):
+                await tick(pixel_reset_ack=1)
+            assert not dut.functional_reset.value
+        if missing == "pixel_release":
+            await tick(caches_initialized=1)
+        if missing == "cache_init":
+            await tick(pixel_reset_ack=0)
+        if missing == "engine_ready":
+            await tick(pixel_reset_ack=0, caches_initialized=1)
+            assert not dut.quiesce.value and dut.admission_blocked.value
+        for _ in range(33):
+            await tick()
+        assert dut.failed.value and dut.hold_req.value and not dut.bench_run.value, missing
+        await tick(memory_safe=1, pixel_reset_ack=0, caches_initialized=1, engine_ready=1)
+        assert dut.failed.value and not dut.bench_run.value, missing
+        # Cold/warm reset of this domain has priority over the pending epoch.
+        await tick(rst=1)
+        assert not dut.bench_record.value and not dut.bench_run.value and not dut.failed.value

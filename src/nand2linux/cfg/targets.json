@@ -34,7 +34,7 @@
       "test_module": "src.nand2linux.dv.platform.test_uart_mem_epoch",
       "testcase": "bench_epoch",
       "default_seed": 628,
-      "max_cycles": 300,
+      "max_cycles": 600,
       "public_depth": 1
     },
     "n2l_uart_mem_hold": {
