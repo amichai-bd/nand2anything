@@ -195,6 +195,7 @@ module n2l_soc #(
     `N2A_ASSERT_PARAM(n2l_uart_mem_baud_mode, !UART_MEM_ENABLE || !UART16550_SIM_FAST_TX,
         "common endpoint sharing requires the backpressured 16550 baud-mode FIFO")
 
+    logic rst_func_i;
     logic bench_hold, bench_halt, bench_clean, bench_cache_reset, bench_held;
     logic bench_quiesce, bench_reset, bench_block, bench_record, bench_run;
     logic bench_port_busy, bench_hold_failed, bench_epoch_failed, bench_tx_block;
@@ -425,7 +426,6 @@ module n2l_soc #(
     n2l_pkg::t_mem_word_req        host_warm_reset_req;
     logic [n2l_pkg::RV_XLEN-1:0]   warm_reset_rd_word_Q104H;
     logic [n2l_pkg::RV_XLEN-1:0]   host_warm_reset_rd_word;
-    logic                         rst_func_i;
     logic                         sdram_rst_func;
     logic                         warm_quiesce_req;
     logic                         warm_producers_stopped;
@@ -1280,7 +1280,9 @@ module n2l_soc #(
     end else begin : g_no_uart_mem
         logic unused_bench_inputs;
         assign unused_bench_inputs = ^{console_tx_ready, console_tx_drained, console_rx_idle,
-            loader_tx_valid, loader_tx_byte, pixel_ack, crossing_drained, bench_mem_drained};
+            loader_tx_valid, loader_tx_byte, pixel_ack, crossing_drained, bench_mem_drained,
+            bench_port_busy, bench_tx_block, bench_ram_response, mux_idle,
+            bench_screen_ready, bench_screen_rsp};
         assign console_tx_valid = mux_tx_valid;
         assign console_tx_byte = mux_tx_byte;
         assign mux_tx_ready = 1'b1;
