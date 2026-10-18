@@ -157,6 +157,211 @@ class Streams(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.v.boards['b'].subscribers)
 
 
+class VideoLifecycle(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.b = bench(); self.v = Video(self.b)
+        self.b.sockets['b'].update(a=object(), z=object())
+        self.original_invalidate = self.v.invalidate
+        self.entered = asyncio.Event()
+        self.release = threading.Event()
+        self.finished = threading.Event()
+        self.fail = False
+        self.loop = asyncio.get_running_loop()
+        original = self.b.loader.read
+        def read(address, length):
+            if not self.finished.is_set():
+                self.loop.call_soon_threadsafe(self.entered.set)
+                if not self.release.wait(5):
+                    raise AssertionError('test did not release fake READ')
+                self.finished.set()
+                if self.fail:
+                    raise OSError('fake endpoint failure')
+            return original(address, length)
+        self.b.loader.read = read
+
+    async def asyncTearDown(self):
+        self.release.set()
+        self.v.invalidate = self.original_invalidate
+        await asyncio.wait_for(self.v.close(), 2)
+
+    async def cancel_twice(self, task):
+        # Acknowledge delivery at the shield boundary, rather than sleeping and
+        # hoping the first cancellation has reached the drain await.
+        delivered = asyncio.Queue()
+        shield = asyncio.shield
+        async def observed(awaitable):
+            try:
+                return await shield(awaitable)
+            except asyncio.CancelledError:
+                if asyncio.current_task() is task:
+                    delivered.put_nowait(None)
+                raise
+        with patch('video.asyncio.shield', observed):
+            started = self.loop.create_future()
+            self.loop.call_soon(started.set_result, None)
+            await started
+            # Begin with the next shield boundary; a pending initial shield may
+            # have been created before this observer was installed.
+            task.cancel()
+            barrier = self.loop.create_future()
+            self.loop.call_soon(barrier.set_result, None)
+            await barrier
+            for _ in range(2):
+                task.cancel()
+                notice = asyncio.create_task(delivered.get())
+                done, _ = await asyncio.wait((notice, task), timeout=1,
+                                             return_when=asyncio.FIRST_COMPLETED)
+                if not notice.done():
+                    notice.cancel()
+                    await asyncio.gather(notice, return_exceptions=True)
+                self.assertFalse(task.done(), 'cleanup ended before blocked READ completed')
+                self.assertIn(notice, done, 'cancellation did not reach the drain boundary')
+                self.assertFalse(self.b.loader.closed)
+                self.assertFalse(self.finished.is_set())
+
+    async def check_read_cancellation(self, fail):
+        self.fail = fail
+        reader = asyncio.create_task(self.v.refresh(self.b, 'b', 'a', {}))
+        await asyncio.wait_for(self.entered.wait(), 1)
+        await self.cancel_twice(reader)
+        attempting, acquired = asyncio.Event(), asyncio.Event()
+        async def compete():
+            attempting.set()
+            async with self.b.loader.session('b'):
+                acquired.set()
+                self.assertTrue(self.finished.is_set())
+        contender = asyncio.create_task(compete())
+        await asyncio.wait_for(attempting.wait(), 1)
+        self.assertFalse(acquired.is_set())
+        self.assertEqual(self.b.loader.active, 1)
+        self.release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await asyncio.wait_for(reader, 2)
+        await asyncio.wait_for(contender, 2)
+        self.assertTrue(self.b.loader.closed)
+        self.assertEqual(self.b.loader.maximum, 1)
+        self.assertFalse(self.b.messages.get('a'))
+
+    async def test_repeated_cancel_keeps_lease_until_read_finishes(self):
+        await self.check_read_cancellation(False)
+
+    async def test_repeated_cancel_drains_read_exception_before_lease_release(self):
+        await self.check_read_cancellation(True)
+
+    async def test_resubscribe_during_disconnect_retains_detach_callback(self):
+        await self.v.subscribe(self.b, 'b', 'a', {'enabled': True})
+        await asyncio.wait_for(self.entered.wait(), 1)
+        state = self.v.boards['b']; old = state.task
+        removed = asyncio.Event()
+        class Subscribers(dict):
+            def pop(self, key, default=None):
+                value = super().pop(key, default)
+                removed.set()
+                return value
+        state.subscribers = Subscribers(state.subscribers)
+        leaving = asyncio.create_task(self.v.disconnect('b', 'a'))
+        await asyncio.wait_for(removed.wait(), 1)
+        joining = asyncio.create_task(self.v.subscribe(self.b, 'b', 'z', {'enabled': True}))
+        barrier = self.loop.create_future()
+        self.loop.call_soon(barrier.set_result, None)
+        await barrier
+        self.assertFalse(joining.done())
+        self.assertIs(state.task, old)
+        self.assertEqual(len(self.b.callbacks), 1)
+        published = asyncio.Event()
+        send = self.b.send
+        async def observe(ws, message):
+            await send(ws, message)
+            if ws == 'z' and message['type'] == 'screen' and not published.is_set():
+                self.release.clear(); self.finished.clear(); self.entered.clear()
+                self.b.loader.closed = False
+                published.set()
+        self.b.send = observe
+        self.release.set()
+        await asyncio.wait_for(leaving, 2)
+        await asyncio.wait_for(joining, 2)
+        self.assertTrue(old.done())
+        self.assertIsNot(state.task, old)
+        self.assertEqual(len(self.b.callbacks), 1)
+        replacement = state.task
+        await asyncio.wait_for(published.wait(), 1)
+        await asyncio.wait_for(self.entered.wait(), 1)
+        # The registered callback, not a direct close call, must own the new worker.
+        detaching = asyncio.create_task(self.b.callbacks[0]())
+        await self.cancel_twice(detaching)
+        await self.v.subscribe(self.b, 'b', 'a', {'enabled': True})
+        self.assertFalse(state.subscribers)
+        self.assertEqual(self.b.messages['a'][-1]['category'], 'unavailable')
+        self.release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await asyncio.wait_for(detaching, 2)
+        self.assertTrue(replacement.done())
+        self.assertFalse(state.subscribers)
+        self.assertIsNone(state.cache)
+        self.assertIsNone(state.task)
+        self.assertFalse(self.b.callbacks)
+
+    async def test_read_exception_releases_lease_and_reports_error(self):
+        self.fail = True
+        reader = asyncio.create_task(self.v.refresh(self.b, 'b', 'a', {}))
+        await asyncio.wait_for(self.entered.wait(), 1)
+        self.release.set()
+        await asyncio.wait_for(reader, 2)
+        self.assertTrue(self.finished.is_set())
+        self.assertTrue(self.b.loader.closed)
+        self.assertEqual(self.b.loader.active, 0)
+        self.assertEqual(self.b.messages['a'][-1]['category'], 'read-failed')
+
+    async def test_detach_notification_exception_still_drains_worker(self):
+        await self.v.subscribe(self.b, 'b', 'a', {'enabled': True})
+        await asyncio.wait_for(self.entered.wait(), 1)
+        state = self.v.boards['b']; worker = state.task
+        invalidated = asyncio.Event()
+        invalidate = self.v.invalidate
+        async def broken(board, reason):
+            await invalidate(board, reason)
+            invalidated.set()
+            raise RuntimeError('fake notification failure')
+        self.v.invalidate = broken
+        closing = asyncio.create_task(self.b.callbacks[0]())
+        await asyncio.wait_for(invalidated.wait(), 1)
+        self.assertFalse(closing.done())
+        self.assertFalse(self.b.loader.closed)
+        self.assertEqual(len(self.b.callbacks), 1)
+        self.release.set()
+        try:
+            with self.assertRaisesRegex(RuntimeError, 'fake notification failure'):
+                await asyncio.wait_for(closing, 2)
+        finally:
+            self.v.invalidate = invalidate
+        self.assertTrue(worker.done())
+        self.assertFalse(self.b.callbacks)
+        self.assertIsNone(state.task)
+        self.assertEqual(state.closing, 0)
+
+    async def test_repeated_disconnect_and_shutdown_join_blocked_worker(self):
+        await self.v.subscribe(self.b, 'b', 'a', {'enabled': True})
+        await asyncio.wait_for(self.entered.wait(), 1)
+        state = self.v.boards['b']; worker = state.task
+        leaving = asyncio.create_task(self.v.disconnect('b', 'a'))
+        await self.cancel_twice(leaving)
+        closing = asyncio.create_task(self.v.close())
+        await self.cancel_twice(closing)
+        again = asyncio.create_task(self.v.disconnect('b', 'a'))
+        joining = asyncio.create_task(self.v.subscribe(self.b, 'b', 'z', {'enabled': True}))
+        self.assertEqual(len(self.b.callbacks), 1)
+        self.release.set()
+        for task in (leaving, closing):
+            with self.assertRaises(asyncio.CancelledError):
+                await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(asyncio.gather(again, joining), 2)
+        self.assertTrue(worker.done())
+        self.assertIsNone(state.task)
+        self.assertFalse(state.subscribers)
+        self.assertFalse(self.b.callbacks)
+        self.assertIsNone(state.cache)
+
+
 class Cameras(unittest.IsolatedAsyncioTestCase):
     async def test_two_viewers_one_capture_last_leave_closes(self):
         b = bench(); b.registry.board = lambda _:object()

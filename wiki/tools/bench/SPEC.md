@@ -269,7 +269,9 @@ Generation checks reject stale reads. Subscriptions survive load/reprogram;
 reattach/reconnect resubscribes. `{type:"error",action:"screen",category,error}`
 uses `unavailable|busy|read-failed`, leaving keyboard unaffected. Never
 retry. One worker/board, no frame queues, one-second socket send bound;
-last unsubscribe drains IO before releasing the lease. Invalidation never awaits UART.
+Repeated cancellation drains IO, including errors, before lease release. Serialized
+subscribe/stop retains worker and detach registration until drained; shutdown
+rejects subscribers. Invalidation never awaits UART.
 
 **Camera:** authenticated `GET /api/boards/de2-115/camera/stream` serves MJPEG
 ≤640x480/15fps from registered by-id `DV20 USB` (30fps capture). Single-frame
@@ -364,7 +366,8 @@ Hardware-free tests cover:
 - receipt admission, Set-2 mapping and release-all;
 - fake-endpoint loading/readback: one hold/release transaction, verification
   of every segment, and CPU held after failure;
-- recorded screen decoding and fake-camera acquisition/release;
+- synthetic screen decoding, repeated-cancellation IO drain, resubscription/
+  detach races and fake-camera acquisition/release;
 - fake-flow queue ordering, memory gates, timing rejection, cross-daemon
   locks and unique identities; pidfd replacement, delayed exit, quarantine,
   spawn-time cancellation and detached-child cleanup with surviving bystanders.

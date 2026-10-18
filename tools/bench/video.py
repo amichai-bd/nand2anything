@@ -17,23 +17,35 @@ class Screen:
     subscribers: dict = field(default_factory=dict)
     task: object = None
     generation: int = 0
+    closing: int = 0
     cache: object = None
     fps: float = 0
     last: float = 0
     unregister: object = None
+    lifecycle_lock: object = field(default_factory=asyncio.Lock)
     read_lock: object = field(default_factory=asyncio.Lock)
     publish_lock: object = field(default_factory=asyncio.Lock)
 
 
-async def threaded(function, *args):
-    task = asyncio.create_task(asyncio.to_thread(function, *args))
+async def joined(task):
+    """Keep ownership until completion, even through repeated caller cancellation."""
+    cancelled = False
+    while not task.done():
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError:
+            cancelled = True
+        except Exception:
+            break
     try:
-        return await asyncio.shield(task)
-    except asyncio.CancelledError:
-        # Serial commands have the transport's timeout. Do not close/reuse the
-        # descriptor under a worker thread that cancellation cannot stop.
-        await task
-        raise
+        return task.result()  # Retrieve errors even when cancellation takes precedence.
+    finally:
+        if cancelled:
+            raise asyncio.CancelledError
+
+
+async def threaded(function, *args):
+    return await joined(asyncio.create_task(asyncio.to_thread(function, *args)))
 
 
 def acquire(client, format):
@@ -49,6 +61,7 @@ def acquire(client, format):
 class Video:
     def __init__(self, bench, clock=time.monotonic):
         self.bench, self.clock = bench, clock
+        self.closed = False
         self.boards = {bid: Screen() for bid in bench.registry.boards}
         bench.handlers.update({'screen-subscribe': self.subscribe, 'screen-refresh': self.refresh})
         loader = getattr(bench, 'loader', None)
@@ -120,16 +133,31 @@ class Video:
             state.last, state.cache = now, frame
             return frame
 
-    async def close_board(self, board_id):
-        await self.invalidate(board_id, 'detach')
-        state = self.boards[board_id]
-        task, state.task = state.task, None
-        if task is not None and task is not asyncio.current_task():
+    async def _stop(self, state):
+        # lifecycle_lock owns this task and registration until the drain completes.
+        task = state.task
+        if task is not None:
             task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            await joined(asyncio.gather(task, return_exceptions=True))
+        state.task = None
         if state.unregister:
             state.unregister()
             state.unregister = None
+
+    async def close_board(self, board_id):
+        self.boards[board_id].closing += 1
+        await joined(asyncio.create_task(self._close_board(board_id)))
+
+    async def _close_board(self, board_id):
+        state = self.boards[board_id]
+        try:
+            async with state.lifecycle_lock:
+                try:
+                    await self.invalidate(board_id, 'detach')
+                finally:
+                    await self._stop(state)
+        finally:
+            state.closing -= 1
 
     async def subscribe(self, _bench, board_id, ws, data):
         if type(data.get('enabled')) is not bool or type(data.get('frames', False)) is not bool:
@@ -139,17 +167,23 @@ class Video:
             await self.disconnect(board_id, ws)
             return
         state = self.boards[board_id]
+        generation = state.generation
         try:
-            if state.unregister is None:
-                state.unregister = self.bench.ownership.add_session(board_id, lambda: self.close_board(board_id))
+            if self.closed or state.closing:
+                raise Refused('unavailable', 'screen is closing')
+            async with state.lifecycle_lock:
+                if self.closed or state.closing or generation != state.generation:
+                    raise Refused('unavailable', 'screen closed while subscribing')
+                if state.unregister is None:
+                    state.unregister = self.bench.ownership.add_session(board_id, lambda: self.close_board(board_id))
+                state.subscribers[ws] = data.get('frames', False)
+                if state.task is None or state.task.done():
+                    state.task = asyncio.create_task(self.run(board_id))
+                cache = state.cache
+            if cache:
+                await self.publish(board_id, cache, [(ws, data.get('frames', False))], generation)
         except Refused as exc:
             await self.error(board_id, ws, 'unavailable', str(exc))
-            return
-        state.subscribers[ws] = data.get('frames', False)
-        if state.cache:
-            await self.publish(board_id, state.cache, [(ws, state.subscribers[ws])], state.generation)
-        if state.task is None or state.task.done():
-            state.task = asyncio.create_task(self.run(board_id))
 
     async def refresh(self, _bench, board_id, ws, data):
         if type(data.get('frames', False)) is not bool:
@@ -187,17 +221,22 @@ class Video:
             await asyncio.sleep(0.05)
 
     async def disconnect(self, board_id, ws):
+        await joined(asyncio.create_task(self._disconnect(board_id, ws)))
+
+    async def _disconnect(self, board_id, ws):
         state = self.boards[board_id]
-        state.subscribers.pop(ws, None)
-        if not state.subscribers:
-            task, state.task = state.task, None
-            if task is not None:
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
-            if state.unregister:
-                state.unregister()
-                state.unregister = None
+        async with state.lifecycle_lock:
+            state.subscribers.pop(ws, None)
+            if not state.subscribers:
+                await self._stop(state)
 
     async def close(self):
-        for board_id in self.boards:
-            await self.close_board(board_id)
+        self.closed = True
+        await joined(asyncio.create_task(self._close()))
+
+    async def _close(self):
+        results = await asyncio.gather(*(self.close_board(board_id) for board_id in self.boards),
+                                       return_exceptions=True)
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
