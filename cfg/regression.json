@@ -5462,15 +5462,15 @@
       }
     },
     "registry:n2l_interrupt_take:test": {
-      "level": null,
+      "level": "level1",
       "measurement": {
         "entry": "registry:n2l_interrupt_take:test",
-        "run_id": "6c1236e9a04843fba8ed9832c6ede987",
-        "elapsed": 215.00763814899983,
+        "run_id": "7fdbf400acd74ed981b6a2672921204d",
+        "elapsed": 62.240623652003706,
         "result": "PASS",
-        "recipe_sha256": "4a918c2ff12dccc50a095351bfc070693f69ebad5d6aaffe7352051fa7840bdf",
-        "revision": "567d7a5babd2324cc26d3c966162af0b4961ad46",
-        "profile": "cloud-nix-py3135-embed3138-cocotb210-vlt5052-gxx142-rv132-clean-jobs2-shared-v1",
+        "recipe_sha256": "10a070227d08fb3ef2e108b6e25c198e29e69304795fcdfbf9dca2d4e1c70f78",
+        "revision": "1717d9327812c12fe450fa92dd96f61c361bc00e",
+        "profile": "wsl-py3123-cocotb210-vlt5052-gxx133-rv132-clean-makejobs1-v1",
         "cache": "clean"
       }
     },
