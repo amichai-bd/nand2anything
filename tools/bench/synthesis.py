@@ -18,7 +18,9 @@ Every process a job starts carries a random tag in its environment
 (`N2A_BENCH_JOB`), inherited by the flow's tools even when they start their
 own sessions. Cancel stops exactly the processes of this user that carry the
 job's tag: it stops them all first, so none can spawn more, then kills them.
-The bench never signals a process without its job's tag.
+The bench verifies start identity and tag after opening a pidfd, signals only
+that descriptor, and confirms exit before releasing the host slot. Failed
+cleanup retains the slot and a persistent quarantine marker.
 """
 import asyncio
 import collections
@@ -29,6 +31,7 @@ import json
 import os
 import re
 import secrets
+import select
 import shutil
 import signal
 import sys
@@ -109,30 +112,89 @@ def tagged(tag, proc='/proc'):
     return found
 
 
-def _signal(pids, number):
-    for pid in pids:
-        try:
-            os.kill(pid, number)
-        except ProcessLookupError:
-            pass
+def process_identity(pid, proc='/proc'):
+    """Kernel start tick; unlike a bare PID this distinguishes replacements."""
+    try:
+        fields = (Path(proc) / str(pid) / 'stat').read_text().rsplit(')', 1)[1].split()
+        return int(fields[19])
+    except (OSError, ValueError, IndexError):
+        return None
 
 
-def stop_tagged(tag, proc='/proc', rounds=50):
-    """Stop, then kill, every process carrying the tag; returns the pids signalled.
+class TaggedProcesses:
+    """Pin verified job processes until their pidfds report exit. Never signal a PID."""
 
-    SIGSTOP first, repeated until a scan finds nothing new, so a process
-    cannot start an untracked child while the others are being killed.
-    """
-    seen = set()
-    for _ in range(rounds):
-        fresh = tagged(tag, proc) - seen
-        if not fresh:
-            break
-        _signal(fresh, signal.SIGSTOP)
-        seen |= fresh
-    _signal(seen, signal.SIGKILL)
-    return seen
+    def __init__(self, tag, proc='/proc'):
+        self.tag, self.proc = tag, proc
+        self.owned = {}  # (pid, start tick) -> pidfd, retained across cleanup attempts
 
+    @staticmethod
+    def require_support():
+        if not hasattr(os, 'pidfd_open') or not hasattr(signal, 'pidfd_send_signal'):
+            raise RuntimeError('synthesis requires Linux Python pidfd ownership support')
+
+    def capture(self):
+        self.require_support()
+        added = 0
+        for pid in tagged(self.tag, self.proc):
+            start = process_identity(pid, self.proc)
+            if start is None or (pid, start) in self.owned:
+                continue
+            try:
+                fd = os.pidfd_open(pid)
+            except ProcessLookupError:
+                continue
+            # The process may have been replaced between discovery and pidfd_open.
+            # Check both identity and tag again AFTER pinning; a replacement never
+            # receives a signal. Later signals use this same descriptor.
+            if process_identity(pid, self.proc) != start or pid not in tagged(self.tag, self.proc):
+                os.close(fd)
+                continue
+            self.owned[pid, start] = fd
+            added += 1
+        return added
+
+    def send(self, number):
+        for fd in self.owned.values():
+            try:
+                signal.pidfd_send_signal(fd, number)
+            except ProcessLookupError:
+                pass
+
+    def pending(self):
+        result = set()
+        for identity, fd in self.owned.items():
+            poll = select.poll()
+            poll.register(fd, select.POLLIN)
+            events = poll.poll(0)
+            if any(flags & select.POLLNVAL for _, flags in events):
+                raise RuntimeError('invalid ownership pidfd')
+            if not events:
+                result.add(identity)
+        return result
+
+    def stop(self, timeout):
+        """Bounded cleanup; false retains pinned identities for fail-closed handling."""
+        deadline = time.monotonic() + timeout
+        while True:
+            self.capture()
+            self.send(signal.SIGSTOP)
+            # Re-scan stopped parents for children forked during discovery.
+            if self.capture():
+                if time.monotonic() >= deadline:
+                    return False
+                continue
+            self.send(signal.SIGKILL)
+            if not self.pending() and not self.capture():
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(min(0.02, max(0, deadline - time.monotonic())))
+
+    def close(self):
+        for fd in self.owned.values():
+            os.close(fd)
+        self.owned.clear()
 
 class Job:
     _numbers = itertools.count(1)
@@ -155,6 +217,11 @@ class Job:
         self.tail = collections.deque(maxlen=TAIL_LINES)
         self.cancelled = False
         self.process = None
+        self.task = None
+        self.owner = None
+        self.cleaning = False
+        self.entered = False
+        self.cleanup_deadline = None
 
     def view(self):
         return dict(id=self.id, project=self.project, board=self.board, device=self.device, commit=self.commit,
@@ -167,7 +234,8 @@ class Queue:
     """The host-wide queue. `run()` is the single worker; `listeners` receive job changes and log lines."""
 
     def __init__(self, registry, log=None, root=ROOT, workdir=None, clock=time.time, python=sys.executable,
-                 read_gate=read_gate, gate_poll=GATE_POLL_SECONDS, proc='/proc', lock_path=None, quartus_lock='/tmp/n2l-quartus.lock'):
+                 read_gate=read_gate, gate_poll=GATE_POLL_SECONDS, proc='/proc', lock_path=None, quartus_lock='/tmp/n2l-quartus.lock',
+                 cleanup_timeout=5.0):
         self.registry = registry
         self.log = log
         self.root = Path(root)
@@ -179,6 +247,10 @@ class Queue:
         self.proc = proc
         self.quartus_lock = Path(quartus_lock)
         self.lock_path = Path(lock_path) if lock_path else Path(f'/tmp/n2a-bench-synthesis-{os.getuid()}.lock')
+        self.cleanup_timeout = cleanup_timeout
+        self.marker = Path(str(self.lock_path) + '.blocked')
+        self._halted = False
+        self._retained_locks = []
         self.jobs = []                     # every job of this daemon run, oldest first
         self.gate = None                   # the last observed gate values and verdict
         self.on_change = []                # async fn(job)
@@ -191,6 +263,8 @@ class Queue:
 
     def flow(self, project, board_id):
         """The pair's declared synthesis flow, or SynthesisError."""
+        if self._halted:
+            raise SynthesisError('state', 'cleanup unconfirmed; host slot quarantined')
         entry = self.registry.projects.get(project) if isinstance(project, str) else None
         if entry is None or board_id not in entry['boards']:
             raise SynthesisError('input', 'unknown project for this board')
@@ -237,11 +311,15 @@ class Queue:
         job = self.job(job_id)
         if job.state not in ACTIVE:
             raise SynthesisError('state', f'job {job.id} already {job.state}')
+        already_cancelled = job.cancelled
         job.cancelled = True
-        if job.state in ('queued', 'waiting'):   # nothing of it runs yet
+        if job.task is None or not job.entered:
             await self._finish(job, 'cancelled', 'cancelled before it started')
-        else:                                     # the worker sees the flag and finishes the job
-            await asyncio.to_thread(stop_tagged, job.tag, self.proc)
+        else:
+            # Only the job task owns cleanup. Never interrupt cleanup itself.
+            if not job.cleaning and not already_cancelled:
+                job.task.cancel()
+            await asyncio.shield(job.task)
         self._wake.set()
         return job
 
@@ -256,22 +334,43 @@ class Queue:
     async def run(self):
         """The single worker: at most one job is ever past `queued`."""
         try:
-            while True:
+            while not self._halted:
                 job = next((j for j in self.jobs if j.state == 'queued' and not j.cancelled), None)
                 if job is None:
                     self._wake.clear()
                     await self._wake.wait()
                     continue
-                await self._run_job(job)
+                job.task = asyncio.create_task(self._run_job(job))
+                await asyncio.shield(job.task)
         finally:
             await self.shutdown()
 
     async def shutdown(self):
-        """Stop the running job's processes, if any; the daemon is stopping."""
+        """The job task owns bounded cleanup even when the queue worker stops."""
         for job in self.jobs:
-            if job.state in ACTIVE and job.process is not None:
+            if job.task is not None and not job.task.done():
+                already_cancelled = job.cancelled
                 job.cancelled = True
-                await asyncio.to_thread(stop_tagged, job.tag, self.proc)
+                if not job.cleaning and not already_cancelled:
+                    job.task.cancel()
+                await asyncio.shield(job.task)
+
+    async def _cleanup(self, job):
+        """Exit confirmation for all pinned processes, then reap the direct child."""
+        if job.owner is None:
+            return True
+        if job.cleanup_deadline is None:
+            job.cleanup_deadline = time.monotonic() + self.cleanup_timeout
+        deadline = job.cleanup_deadline
+        try:
+            confirmed = await asyncio.to_thread(job.owner.stop, max(0, deadline - time.monotonic()))
+            if not confirmed:
+                return False
+            if job.process is not None:
+                await asyncio.wait_for(job.process.wait(), max(0.01, deadline - time.monotonic()))
+            return True
+        except Exception:
+            return False
 
     async def _changed(self, job):
         for listener in list(self.on_change):
@@ -291,10 +390,15 @@ class Queue:
                             image_sha256=job.image_sha256)
 
     async def _run_job(self, job):
+        job.entered = True
+        if job.cancelled:
+            return
         directory = self.workdir / 'jobs' / job.id
         directory.mkdir(parents=True, exist_ok=True)
         log = self.log_path(job)
         locks = []
+        marked = False
+        result = ('failed', 'job did not complete')
         try:
             with open(log, 'a', encoding='utf-8', errors='replace') as stream:
                 paths = [(self.lock_path, 'another bench daemon owns the synthesis slot')]
@@ -303,55 +407,88 @@ class Queue:
                 for path, reason in paths:
                     lock = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
                     locks.append(lock)
-                    while not job.cancelled:
+                    while True:
                         try:
                             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                             break
                         except BlockingIOError:
                             await self._set(job, 'waiting', reason)
                             await asyncio.sleep(self.gate_poll)
-                    if job.cancelled:
-                        return
-                if job.cancelled or not await self._wait_gate(job, stream):
+                while self.marker.exists():
+                    await self._set(job, 'waiting', 'previous cleanup unconfirmed; host slot quarantined')
+                    await asyncio.sleep(self.gate_poll)
+                if not await self._wait_gate(job, stream):
+                    result = ('cancelled', 'cancelled before it started')
                     return
+                TaggedProcesses.require_support()  # fail before launching anything
+                job.owner = TaggedProcesses(job.tag, self.proc)
+                fd = os.open(self.marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                try:
+                    os.write(fd, (json.dumps(dict(job=job.id, tag=job.tag)) + '\n').encode())
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+                marked = True
                 job.started = self.clock()
                 tree = directory / 'tree'
                 await self._set(job, 'exporting', f'clone of {job.commit[:12]}')
                 for argv in (['git', 'clone', '--quiet', '--shared', '--no-checkout', '--', str(self.root), str(tree)],
                              ['git', '-C', str(tree), 'checkout', '--quiet', '--detach', job.commit]):
                     if await self._spawn(job, argv, directory, stream) != 0:
-                        return await self._finish(job, 'cancelled' if job.cancelled else 'failed',
-                                                  'cancelled' if job.cancelled else 'export failed; see the log')
+                        result = ('failed', 'export failed; see the log')
+                        return
                 await self._set(job, 'running', ' '.join(job.flow['argv']))
                 progress = asyncio.create_task(self._progress(job, tree))
                 try:
                     job.returncode = await self._spawn(job, [self.python, '-B', *job.flow['argv']], tree, stream)
                 finally:
                     progress.cancel()
+                    await asyncio.gather(progress, return_exceptions=True)
                     self._read_stages(job, tree)
+                # No receipt or terminal state before confirmed process cleanup.
+                job.cleaning = True
+                if not await self._cleanup(job):
+                    result = ('failed', 'cleanup unconfirmed; host slot quarantined')
+                    return
                 if job.cancelled:
-                    return await self._finish(job, 'cancelled', 'cancelled; logs kept')
+                    result = ('cancelled', 'cancelled; logs kept')
+                    return
                 await self._set(job, 'checking', 'flow gates')
+                if job.cancelled:
+                    result = ('cancelled', 'cancelled; logs kept')
+                    return
                 failure = self._check(job, tree)
                 if failure:
                     self._line(job, stream, f'[bench] gate failed: {failure}')
-                    return await self._finish(job, 'failed', failure)
+                    result = ('failed', failure)
+                    return
                 self._admit(job, tree)
                 self._line(job, stream, f'[bench] gate passed; image {job.image_sha256}')
                 await asyncio.to_thread(shutil.rmtree, tree)
-                await self._finish(job, 'passed', f'image {job.image_sha256[:12]} admitted')
-        except Exception as exc:   # a bench fault fails this job, never the worker
-            if job.state in ACTIVE:
-                await asyncio.to_thread(stop_tagged, job.tag, self.proc)
-                await self._finish(job, 'failed', f'bench error: {type(exc).__name__}: {exc}')
+                result = ('passed', f'image {job.image_sha256[:12]} admitted')
+        except asyncio.CancelledError:
+            job.cancelled = True
+            result = ('cancelled', 'cancelled; logs kept')
+        except Exception as exc:
+            result = ('failed', f'bench error: {type(exc).__name__}: {exc}')
         finally:
-            job.process = None
-            leftover = await asyncio.to_thread(stop_tagged, job.tag, self.proc)
-            for lock in reversed(locks):
-                os.close(lock)
-            if leftover:
-                print(f'bench: job {job.id} left {len(leftover)} tagged processes; stopped them',
-                      file=sys.stderr, flush=True)
+            job.cleaning = True
+            confirmed = await self._cleanup(job)
+            if confirmed:
+                if marked:
+                    self.marker.unlink()
+                if job.owner is not None:
+                    job.owner.close()
+                job.process = None
+                for lock in reversed(locks):
+                    os.close(lock)
+            else:
+                self._halted = True
+                self._retained_locks.extend(locks)
+                result = ('failed', 'cleanup unconfirmed; host slot quarantined')
+                # Keep pidfds, locks and the pre-spawn marker. A restart also
+                # refuses this slot until explicit verified operator recovery.
+            await self._finish(job, *result)
 
     async def _wait_gate(self, job, stream):
         limits = self.registry.synthesis_gate
@@ -379,11 +516,16 @@ class Queue:
         self._line(job, stream, '$ ' + ' '.join(argv))
         if job.cancelled:
             return -signal.SIGKILL
-        job.process = await asyncio.create_subprocess_exec(
+        start = asyncio.create_task(asyncio.create_subprocess_exec(
             *argv, cwd=str(cwd), env=env, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT, start_new_session=True)
-        if job.cancelled:   # cancel arrived while this process was starting
-            await asyncio.to_thread(stop_tagged, job.tag, self.proc)
+            stderr=asyncio.subprocess.STDOUT, start_new_session=True))
+        try:
+            job.process = await asyncio.shield(start)
+        except asyncio.CancelledError:
+            # The OS may already have created the child. Obtain its handle so
+            # final cleanup cannot lose it during coroutine cancellation.
+            job.process = await start
+            raise
         while line := await job.process.stdout.readline():
             self._line(job, stream, line.decode(errors='replace').rstrip('\n'))
         return await job.process.wait()

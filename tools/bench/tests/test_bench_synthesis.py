@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -257,6 +258,107 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         await q.cancel(job.id)
         await until(lambda: job.state == 'cancelled')
 
+    async def test_delayed_exit_keeps_slot_and_receipt_unpublished(self):
+        q = self.queue({'de2-115': flow('hold', str(self.release))})
+        first = q.submit('n2t', 'de2-115', self.sha)
+        await until(lambda: first.state == 'running')
+        exited = False
+        pending = first.owner.pending
+        with mock.patch.object(first.owner, 'pending', side_effect=lambda: pending() or (set() if exited else {(123, 1)})):
+            other = synthesis.Queue(q.registry, root=self.repo, workdir=self.root / 'other',
+                                    read_gate=self.read_gate, gate_poll=0.02, lock_path=q.lock_path,
+                                    quartus_lock=q.quartus_lock)
+            worker = asyncio.create_task(other.run())
+            async def stop_other():
+                worker.cancel()
+                await asyncio.gather(worker, return_exceptions=True)
+            self.addAsyncCleanup(stop_other)
+            second = other.submit('n2t', 'de2-115', self.sha)
+            self.release.write_text('go')
+            await until(lambda: first.cleaning and second.state == 'waiting')
+            await asyncio.sleep(0.1)
+            self.assertIsNone(first.finished)
+            self.assertEqual(self.images(), [])
+            self.assertIsNone(second.started)
+            self.assertTrue(q.marker.exists())
+            exited = True
+            await until(lambda: second.state == 'passed')
+            self.assertEqual(first.state, 'passed')
+            self.assertGreaterEqual(second.started, first.finished)
+            self.assertFalse(q.marker.exists())
+
+    async def test_unconfirmed_exit_quarantines_slot_across_daemon_exit(self):
+        q = self.queue({'de2-115': flow('hold', str(self.release))}, cleanup_timeout=0.05)
+        first = q.submit('n2t', 'de2-115', self.sha)
+        await until(lambda: first.state == 'running')
+        with mock.patch.object(first.owner, 'pending', return_value={(123, 1)}):
+            self.release.write_text('go')
+            await until(lambda: first.state == 'failed')
+        self.assertIn('cleanup unconfirmed', first.reason)
+        self.assertTrue(q.marker.exists())
+        self.assertEqual(self.images(), [])
+        with open(q.lock_path, 'a') as external:
+            with self.assertRaises(BlockingIOError):
+                fcntl.flock(external, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # Simulate OS lock release at daemon exit. The durable marker must
+        # still prevent the next daemon from starting any command.
+        for fd in q._retained_locks:
+            os.close(fd)
+        q._retained_locks.clear()
+        other = synthesis.Queue(q.registry, root=self.repo, workdir=self.root / 'other',
+                                read_gate=self.read_gate, gate_poll=0.02, lock_path=q.lock_path,
+                                quartus_lock=q.quartus_lock)
+        worker = asyncio.create_task(other.run())
+        second = other.submit('n2t', 'de2-115', self.sha)
+        try:
+            await until(lambda: 'quarantined' in second.reason)
+            self.assertIsNone(second.started)
+            self.assertFalse((other.workdir / 'jobs' / second.id / 'tree').exists())
+            await other.cancel(second.id)
+        finally:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+            # Test-only verified recovery after restoring the real exit oracle.
+            self.assertTrue(first.owner.stop(1))
+            first.owner.close()
+            q.marker.unlink()
+
+    async def test_missing_pidfd_support_refuses_before_any_process_launch(self):
+        q = self.queue({'de2-115': flow('pass')})
+        with mock.patch.object(synthesis.TaggedProcesses, 'require_support',
+                               side_effect=RuntimeError('pidfd unavailable')):
+            job = q.submit('n2t', 'de2-115', self.sha)
+            await until(lambda: job.state == 'failed')
+        self.assertIn('pidfd unavailable', job.reason)
+        self.assertIsNone(job.started)
+        self.assertFalse(q.marker.exists())
+        self.assertFalse((q.workdir / 'jobs' / job.id / 'tree').exists())
+
+    async def test_cancel_during_subprocess_creation_keeps_and_reaps_handle(self):
+        q = self.queue({'de2-115': flow('pass')})
+        original = asyncio.create_subprocess_exec
+        created, release = asyncio.Event(), asyncio.Event()
+        children = []
+        async def delayed(*args, **kwargs):
+            process = await original(*args, **kwargs)
+            children.append(process)
+            created.set()
+            await release.wait()
+            return process
+        with mock.patch.object(asyncio, 'create_subprocess_exec', side_effect=delayed):
+            job = q.submit('n2t', 'de2-115', self.sha)
+            await created.wait()
+            cancellation = asyncio.create_task(q.cancel(job.id))
+            await asyncio.sleep(0.05)
+            self.assertFalse(cancellation.done())
+            self.assertTrue(q.marker.exists())
+            release.set()
+            await asyncio.wait_for(cancellation, 2)
+        self.assertEqual(job.state, 'cancelled')
+        self.assertTrue(all(child.returncode is not None for child in children))
+        self.assertIsNone(job.process)
+        self.assertFalse(q.marker.exists())
+
     async def test_gate_block_waits_shows_why_and_is_never_bypassed(self):
         low = dict(ROOMY, mem_available_gib=1.25, disk_free_gib=3.0)
         self.gate_values = [low] * 5 + [dict(ROOMY)]
@@ -295,7 +397,8 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         await q.cancel(job.id)
         await until(lambda: job.state not in synthesis.ACTIVE)
         self.assertEqual(job.state, 'cancelled')
-        await until(lambda: not alive(child) and not alive(flow_pid))
+        self.assertFalse(alive(child) or alive(flow_pid), "cancel returns only after exit")
+        self.assertIsNone(job.process, "direct child was awaited and released")
         self.assertTrue(alive(bystander.pid), 'an untagged process is never signalled')
         self.assertEqual(synthesis.tagged(job.tag), set())
         self.assertEqual(self.images(), [])
@@ -343,6 +446,42 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         await self.stop()
         await until(lambda: not alive(child))
         self.assertEqual(synthesis.tagged(job.tag), set())
+
+
+class ProcessIdentityTests(unittest.TestCase):
+    def test_replacement_before_pin_is_never_signalled(self):
+        owner = synthesis.TaggedProcesses('tag')
+        with mock.patch.object(synthesis, 'tagged', return_value={123}), \
+             mock.patch.object(synthesis, 'process_identity', side_effect=[10, 11]), \
+             mock.patch.object(os, 'pidfd_open', return_value=55), \
+             mock.patch.object(os, 'close') as close, \
+             mock.patch.object(signal, 'pidfd_send_signal') as send, \
+             mock.patch.object(os, 'kill', side_effect=AssertionError('bare PID signal')):
+            owner.capture()
+            owner.send(signal.SIGSTOP)
+            owner.send(signal.SIGKILL)
+            send.assert_not_called()
+            close.assert_called_once_with(55)
+
+    def test_replacement_after_pin_cannot_receive_stop_or_kill(self):
+        owner = synthesis.TaggedProcesses('tag')
+        targets = []
+        # Descriptor 55 pins the original; the integer PID now names a
+        # replacement. Signalling through the descriptor stays on the original.
+        with mock.patch.object(synthesis, 'tagged', return_value={123}), \
+             mock.patch.object(synthesis, 'process_identity', return_value=10), \
+             mock.patch.object(os, 'pidfd_open', return_value=55), \
+             mock.patch.object(os, 'close'), \
+             mock.patch.object(signal, 'pidfd_send_signal', side_effect=lambda fd, sig: targets.append((fd, sig))), \
+             mock.patch.object(os, 'kill', side_effect=AssertionError('replacement was signalled')):
+            owner.capture()
+            with mock.patch.object(synthesis, 'process_identity', return_value=11), \
+                 mock.patch.object(synthesis, 'tagged', return_value=set()):
+                owner.capture()
+                owner.send(signal.SIGSTOP)
+                owner.send(signal.SIGKILL)
+            owner.close()
+        self.assertEqual(targets, [(55, signal.SIGSTOP), (55, signal.SIGKILL)])
 
 
 class GateTests(unittest.TestCase):

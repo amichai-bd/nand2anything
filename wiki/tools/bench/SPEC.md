@@ -309,11 +309,19 @@ itself, avoiding nested-lock deadlock with existing command-line builds.
 - **Results.** Exit 0, an existing SOF and every declared check must pass.
   Then copy the SOF to the [catalog](#programming), write the receipt last
   and remove the exported tree. Failure keeps tree/log and writes no receipt.
-- **Cancel.** Each process inherits a random `N2A_BENCH_JOB` environment tag,
-  including tools starting separate sessions. Signal only this user's tagged
-  processes: repeat SIGSTOP until `/proc` reveals no new descendants, then
-  SIGKILL. Never signal foreign work. Shutdown uses the same cleanup;
-  cancelling queued/waiting jobs removes them without launching a process.
+- **Cancel/cleanup.** Processes inherit `N2A_BENCH_JOB`, including detached
+  tools. Before signalling, pin a pidfd and recheck start identity and tag;
+  never signal bare PIDs. Stop discovered parents, rescan children, then kill.
+  Poll pinned descriptors for exit and reap the direct child before reporting
+  completion, publishing receipts or releasing locks. Missing Python pidfd
+  support refuses synthesis before launch. Cancellation during subprocess
+  creation retains its handle; one job task owns cleanup, including shutdown.
+- **Unconfirmed exit.** Cleanup has a five-second total bound. Failure retains
+  locks/pidfds, fails the job and halts this queue. A pre-spawn
+  `/tmp/n2a-bench-synthesis-<uid>.lock.blocked` marker survives daemon exit;
+  another daemon waits without launching. Remove it only after an operator
+  verifies the recorded job's processes have exited. Successful cleanup removes
+  it automatically. Never bypass quarantine to start another build.
 
 ## Failures
 
@@ -334,31 +342,21 @@ itself, avoiding nested-lock deadlock with existing command-line builds.
 
 ## Tests
 
-These tests use no hardware:
+Hardware-free tests cover:
 
-- registry validation and the IDCODE re-check against recorded `jtagconfig`
-  output;
-- ownership and per-cable and per-UART serialization;
-- login, logout and expiry closing sockets, `Origin` and rate-limit
-  behavior, and local-socket permissions;
-- both views against one fake daemon state, including the TUI's text-screen
-  rendering and its pixel-screen fallback;
-- action-log redaction negatives;
-- receipt admission;
-- key-to-Set-2 mapping and release-all, with a fake JTAG transport;
-- the loader and readback against a fake endpoint, including a
-  multi-segment load that sees no release before every segment verifies, and
-  a later-segment failure that leaves the CPU held;
-- decoders against recorded screen dumps;
-- camera open and release against a fake capture device;
-- queue ordering, gate waiting and cancellation, with fake processes: fake
-  Quartus flows in a temporary repository, a gate failure that leaves no
-  receipt, and a cancel that kills a tool in its own session while an
-  untagged process survives.
+- registry/recorded IDCODE checks; ownership and cable/UART serialization;
+- login, logout/expiry, Origin, rate limits, socket permissions and action-log
+  redaction;
+- both views against fake state, TUI text rendering and pixel fallback;
+- receipt admission, Set-2 mapping and release-all;
+- fake-endpoint loading/readback: one hold/release transaction, verification
+  of every segment, and CPU held after failure;
+- recorded screen decoding and fake-camera acquisition/release;
+- fake-flow queue ordering, memory gates, timing rejection, cross-daemon
+  locks and unique identities; pidfd replacement, delayed exit, quarantine,
+  spawn-time cancellation and detached-child cleanup with surviving bystanders.
 
-The daemon's tests live in `tools/bench/tests/`: the standard-library core
-(registry, presence, ownership, login primitives, action log) and the aiohttp
-service. The endpoint itself has Verilator tests owned by its HAS and DV. Each
-sub-issue of #611 adds its tests to `cfg/regression.json`. Physical
-acceptance is one session with both boards live: program, load, keyboard and
-screen on each, plus webcam evidence on the DE2-115.
+Tests live in `tools/bench/tests/`; endpoint Verilator coverage belongs to its
+HAS/DV. Each #611 sub-issue registers tests in `cfg/regression.json`.
+Physical acceptance requires both boards live: program, load, keyboard and
+screen on each, plus DE2-115 webcam evidence.
