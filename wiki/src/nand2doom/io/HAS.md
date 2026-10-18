@@ -10,7 +10,7 @@ in one eight-entry FIFO. No path changes the ISA; the
 gating, manifest validation and acknowledged loading; the [DV plan](DV.md)
 owns verification.
 
-<!-- wiki-budget: three wire protocols (version 1, bulk, stream), their bounds and the input arbitration are register-level contracts for RTL and host tools -->
+<!-- wiki-budget: three wire protocols (version 1, bulk, stream), the common endpoint adoption, their bounds and the input arbitration are register-level contracts for RTL and host tools -->
 
 ## Requirements
 
@@ -26,11 +26,13 @@ owns verification.
 | IO-R8 | [Stream](#streaming-load-session) loads resynchronize, accept idempotent resends and digest stored memory. |
 | IO-R9 | Every input source produces `{extended, break, scan_code}` in one FIFO with fixed priority; UART, CPU INJECT and JTAG input are never silently lost. |
 | IO-R10 | Host tools refuse game assets without the manifest and provenance of the [software policy](../software/HAS.md#doom-source-and-assets). |
+| IO-R11 | The common [UART memory endpoint](#uart-memory-endpoint) loads SDRAM while held and reads the displayed frame and palette while the CPU runs, costing it at most one framebuffer or palette port cycle per 64 clocks. |
 
 ## UART bridge
 
 `src/nand2doom/rtl/other/n2d_uart_debug.sv` owns the shared PHY and routes
-bytes through three routers in fixed order: the
+bytes through four routers in fixed order: the common
+[UART memory endpoint](#uart-memory-endpoint), the
 [stream session](#streaming-load-session), the
 [bulk framer](#bulk-wire-extension) and the version-1 engine
 (`n2d_uart_debug_engine`). No software UART, GDB protocol or board policy.
@@ -53,6 +55,8 @@ plus `clk_i`, `reset_i`, `uart_rx_i`, `uart_tx_o` and the scalar
 | `txn_status_i` | `n2d_debug_txn_status_t` | `arb_grant`, `txn_done`, `txn_error` |
 | `mem_req_o` | `n2d_debug_mem_req_t` | `valid`, `write`, `addr[31:0]`, `wdata[31:0]`, `wstrb[3:0]` |
 | `mem_rsp_i` | `n2d_debug_mem_rsp_t` | `ready`, `rsp_valid`, `rdata[31:0]`, `rsp_error` |
+| `screen_req_o` | `n2d_screen_req_t` | `valid`, `palette`, `offset[15:0]` |
+| `screen_rsp_i` | `n2d_screen_rsp_t` | `ready`, `rsp_valid`, `rdata[31:0]` |
 
 `n2d_pkg` also owns command and status codes, start bytes, the INJECT address
 and the pure CRC-8, CRC-32, range and command helpers. Engine-only constants
@@ -285,6 +289,59 @@ CRC-32.
   access outside maintained Halt, simultaneous commit and abort, a write into
   an occupied slot, and an engine memory request during a session.
 
+## UART memory endpoint
+
+`n2d_uart_debug` instantiates the common
+[`n2a_uart_mem`](../../common/uart_mem/HAS.md) as its outermost router, on
+every board top and the ASIC SoC. Its `0xa8` claims the link only while the
+stream session, bulk framer and engine are all between frames, and while
+`n2d_uart_mem_port` is idle. A bulk quarantine therefore keeps it closed until
+hardware reset, as it does the stream.
+
+| Parameter | Value |
+| --- | --- |
+| Project | `0x2064326e` (`n2d `) |
+| Entry | exactly `0x0000_0000`: the reset vector |
+| Max payload | 4096 bytes |
+| Request gap | 40 ms (`STREAM_GAP_TIMEOUT_CYCLES`) |
+| Hold timeout | `HALT_TIMEOUT_CYCLES`, the [maintained Halt bound](../memory/HAS.md#maintained-halt-bound) |
+| Bus timeout | `OP_TIMEOUT_CYCLES` |
+| Live gap | 64 clocks |
+
+| Window | Base | Size | Attributes |
+| --- | --- | ---: | --- |
+| SDRAM | `0x0000_0000` | 64 MiB | write, held read |
+| Front framebuffer view | `0x1002_0000` | 64,000 | held and live read |
+| Scanned palette view | `0x1003_0000` | 1 KiB | held and live read |
+
+The scanned palette view exists only for the endpoint; the CPU map has no
+`0x1003_0000` window.
+
+- **Hold.** Held means maintained Halt (`halt_ack` and `cache_maint_done`).
+  Hold ORs into the engine's `halt_req`. Release also pulses the engine's
+  `release_i`, which drops its own halt request. A bench release therefore
+  runs the CPU, although the engine resets with halt requested.
+- **Entry.** Entry pulses `reset_pc_valid`, like Reset-PC; the core restarts
+  at its reset vector.
+- **SDRAM.** `n2d_uart_mem_port` issues each SDRAM word as one transaction of
+  the [host-memory path](#host-memory-transaction-boundary): begin, one word,
+  then commit, or abort on error. Loads keep that path's staging and
+  rollback. The memory port mux gives the endpoint port priority while it is
+  busy, then the stream session, then the engine.
+- **Screen reads.** A screen address becomes one `n2d_system` screen read.
+  It goes to the framebuffer port with the front-bank select, or to palette
+  port A with `palette_request_active_i` (the active bank; never a write). It
+  is answered on the next clock. The halted debug bridge has priority over
+  it, and it has priority over the CPU, which waits that one cycle.
+- **CPU cost.** The endpoint paces live reads 64 clocks apart, so the CPU
+  loses at most one framebuffer or palette port cycle per 64 clocks. SDRAM,
+  the caches and VGA scanout are untouched. At 3 Mbaud a 64,000-byte frame
+  plus the palette is about 0.22 s on the wire, about 4.5 fps. At 1 Mbaud it
+  is about 0.65 s.
+- **Assertions.** No byte reaches the n2d routers during an endpoint frame.
+  No other path requests memory while the port is busy. A release never
+  arrives while the engine owns a frame.
+
 ## PS/2 keyboard receiver
 
 `src/nand2doom/rtl/other/n2d_ps2_keyboard.sv`, receive-only at 25 MHz. Board
@@ -362,6 +419,7 @@ the hub TCK and mailbox buses ([FPGA timing](../fpga/HAS.md#constraints)).
 | `src/nand2doom/rtl/other/n2d_uart_debug_engine.sv` | Version-1 parser and executor |
 | `src/nand2doom/rtl/other/n2d_uart_bulk.sv` | Bulk framer |
 | `src/nand2doom/rtl/other/n2d_uart_stream.sv` | Stream session |
+| `src/nand2doom/rtl/other/n2d_uart_mem_port.sv` | Common endpoint bus adapter |
 | `src/nand2doom/rtl/other/n2d_ps2_keyboard.sv` | PS/2 receiver, FIFO, MMIO |
 | `src/nand2doom/rtl/other/n2d_jtag_tap_{intel,portable}.sv` | JTAG TAP backends |
 | `src/nand2doom/rtl/other/n2d_pkg.sv`, `n2d_types_pkg.sv` | Codes, helpers, state records |

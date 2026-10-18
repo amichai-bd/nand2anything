@@ -5,7 +5,12 @@
 const SESSION_ENDED = 4401;
 const tabs = document.getElementById('tabs');
 const panels = document.getElementById('panels');
-const boards = new Map();   // board id -> {tab, panel, socket, view}
+const boards = new Map();   // board id -> {tab, panel, status, synth, jobs, socket, view, shown, log}
+const ACTIVE = new Set(['queued', 'waiting', 'exporting', 'running', 'checking']);
+const LOG_LINES = 400;
+let synthesis = {jobs: [], gate: null};   // the host-wide queue, the same in every tab
+let primary = null;                       // queue messages are taken from this tab's socket only
+const logs = new Map();                   // job id -> recent log lines
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -41,7 +46,7 @@ function row(label, part) {
 function render(id) {
   const entry = boards.get(id);
   const {board, status, attached, projects} = entry.view;
-  const panel = entry.panel;
+  const panel = entry.status;   // rebuilt on every status push; the synthesis form is not
   panel.replaceChildren();
   panel.append(el('h2', {}, `${board.name} — ${board.device}, IDCODE ${board.idcode}`));
   const table = el('table');
@@ -76,17 +81,112 @@ function render(id) {
   panel.append(el('h3', {}, 'Projects'), list);
 }
 
-async function confirmed(id, action, message) {
+function when(seconds) { return seconds ? new Date(seconds * 1000).toLocaleTimeString() : ''; }
+
+function elapsed(job) {
+  if (!job.started) return '';
+  const end = job.finished || Date.now() / 1000;
+  const total = Math.round(end - job.started);
+  return `${Math.floor(total / 60)} min ${total % 60} s`;
+}
+
+// The job whose log a tab shows: the running one, else this board's newest, else the newest.
+function shownJob(id) {
+  const jobs = synthesis.jobs;
+  return jobs.find((job) => ACTIVE.has(job.state) && job.state !== 'queued')
+    || [...jobs].reverse().find((job) => job.board === id) || jobs[jobs.length - 1];
+}
+
+// Built once per tab: the project list is fixed for the daemon's lifetime.
+function synthesisForm(id, projects) {
+  const section = el('section', {class: 'synthesis'}, el('h3', {}, 'Synthesis'));
+  const message = el('span', {class: 'error', role: 'status'});
+  const buildable = projects.filter((project) => project.synthesis);
+  if (buildable.length) {
+    const project = el('select', {'aria-label': 'Project'});
+    for (const item of buildable) project.append(el('option', {value: item.id}, `${item.id} — ${item.name}`));
+    const commit = el('input', {'aria-label': 'Commit', value: 'HEAD', size: '14', spellcheck: 'false'});
+    const queue = el('button', {type: 'button'}, 'Queue build…');
+    queue.addEventListener('click', () => confirmed(id, 'synthesize', message,
+      {project: project.value, commit: commit.value.trim()}));
+    section.append(el('div', {class: 'actions'}, project, commit, queue, message));
+  }
+  for (const item of projects.filter((project) => !project.synthesis)) {
+    section.append(el('p', {class: 'reason'}, `${item.id}: no bench synthesis flow`));
+  }
+  return {section, message};
+}
+
+function renderSynthesis(id) {
+  const entry = boards.get(id);
+  const section = entry.jobs;
+  const message = entry.synth.message;
+  section.replaceChildren();
+  const gate = synthesis.gate;
+  if (gate) {
+    const values = Object.entries(gate.values).map(([key, value]) => `${key} ${value} (needs ${gate.limits[key]})`);
+    section.append(el('p', {class: gate.blocked.length ? 'reason state waiting' : 'reason'},
+      `Start gate at ${when(gate.time)}: ${gate.blocked.length ? 'blocked — ' + gate.blocked.join('; ') : 'passed'}. `
+      + values.join(', ')));
+  }
+  if (!synthesis.jobs.length) {
+    section.append(el('p', {class: 'reason'}, 'No job queued since the bench started.'));
+    entry.shown = entry.log = null;
+    return;
+  }
+  const table = el('table', {class: 'jobs'});
+  table.append(el('tr', {}, el('th', {}, 'Job'), el('th', {}, 'Build'), el('th', {}, 'State'),
+    el('th', {}, 'Detail'), el('th', {}, '')));
+  for (const job of [...synthesis.jobs].reverse()) {
+    const controls = el('td', {});
+    if (ACTIVE.has(job.state)) {
+      const cancel = el('button', {type: 'button'}, 'Cancel');
+      cancel.addEventListener('click', () => api(`/api/synthesis/${encodeURIComponent(job.id)}/cancel`, {})
+        .catch((error) => { message.textContent = error.message; }));
+      controls.append(cancel);
+    }
+    controls.append(' ', el('a', {href: `/api/synthesis/${encodeURIComponent(job.id)}/log`, target: '_blank'}, 'log'));
+    const detail = [job.reason, job.stages.length ? `done: ${job.stages.join(', ')}` : '', elapsed(job)]
+      .filter(Boolean).join(' · ');
+    table.append(el('tr', {}, el('td', {}, job.id),
+      el('td', {}, `${job.project} on ${job.board} @ ${job.commit.slice(0, 12)}`),
+      el('td', {}, el('span', {class: `state ${job.state}`}, job.state)),
+      el('td', {class: 'reason'}, detail), controls));
+  }
+  section.append(table);
+  const job = shownJob(id);
+  entry.shown = job ? job.id : null;
+  if (job) {
+    entry.log = el('pre', {class: 'log'});
+    entry.log.textContent = (logs.get(job.id) || []).join('\n');
+    section.append(el('h3', {}, `Log of ${job.id}`), entry.log);
+    entry.log.scrollTop = entry.log.scrollHeight;
+  }
+}
+
+function appendLog(message) {
+  const lines = message.replace ? [] : (logs.get(message.job) || []);
+  lines.push(...message.lines);
+  logs.set(message.job, lines.slice(-LOG_LINES));
+  for (const entry of boards.values()) {
+    if (entry.shown !== message.job || !entry.log) continue;
+    const pinned = entry.log.scrollTop + entry.log.clientHeight >= entry.log.scrollHeight - 4;
+    entry.log.textContent = logs.get(message.job).join('\n');
+    if (pinned) entry.log.scrollTop = entry.log.scrollHeight;
+  }
+}
+
+async function confirmed(id, action, message, extra = {}) {
   message.textContent = '';
   try {
-    const request = await api(`/api/boards/${id}/confirm`, {action});
+    const request = await api(`/api/boards/${id}/confirm`, {action, ...extra});
     const dialog = document.getElementById('confirm');
     document.getElementById('confirm-subject').textContent = request.subject;
     dialog.returnValue = '';
     dialog.showModal();
     await new Promise((resolve) => dialog.addEventListener('close', resolve, {once: true}));
     if (dialog.returnValue !== 'confirm') return;
-    await api(`/api/boards/${id}/${action}`, {token: request.token});
+    await api(`/api/boards/${id}/${action}`, {...extra, token: request.token});
   } catch (error) {
     message.textContent = error.message;
   }
@@ -105,6 +205,13 @@ function connect(id) {
     if (message.type === 'board') {
       boards.get(id).view = message;
       render(id);
+    } else if (id !== primary) {
+      // Every tab's socket carries the host-wide queue; one is enough.
+    } else if (message.type === 'synthesis') {
+      synthesis = message;
+      for (const key of boards.keys()) renderSynthesis(key);
+    } else if (message.type === 'synthesis-log') {
+      appendLog(message);
     }
   });
   socket.addEventListener('close', (event) => {
@@ -131,12 +238,18 @@ async function start() {
   for (const view of state.boards) {
     const id = view.board.id;
     const tab = el('button', {type: 'button', role: 'tab'}, view.board.name);
-    const panel = el('section', {role: 'tabpanel'});
+    const status = el('div');
+    const synth = synthesisForm(id, view.projects);
+    const jobs = el('div');
+    synth.section.append(jobs);
+    const panel = el('section', {role: 'tabpanel'}, status, synth.section);
     tab.addEventListener('click', () => select(id));
     tabs.append(tab);
     panels.append(panel);
-    boards.set(id, {tab, panel, socket: null, view});
+    boards.set(id, {tab, panel, status, synth, jobs, socket: null, view, shown: null, log: null});
+    primary = primary || id;
     render(id);
+    renderSynthesis(id);
     connect(id);
   }
   let saved = null;

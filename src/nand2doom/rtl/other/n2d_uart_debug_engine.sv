@@ -19,6 +19,9 @@ module n2d_uart_debug_engine
     output logic [7:0]            tx_byte,
     output logic                  idle_o,
     output logic                  frame_idle_o,
+    // The UART memory endpoint released the CPU: drop this engine's halt
+    // request too. Only while the engine is idle (it owns no frame).
+    input  logic                  release_i,
 
     // Port groups are defined in n2d_pkg; each carries one direction.
     output n2d_debug_control_t    debug_control_o,
@@ -390,6 +393,7 @@ module n2d_uart_debug_engine
         exec_d.txn_begin = 1'b0;
         exec_d.txn_commit = 1'b0;
         exec_d.txn_abort = 1'b0;
+        if (release_i) exec_d.halt_req = 1'b0;
 
         if (busy_q.busy_packet_valid && !exec_q.busy_pending) begin
             exec_d.busy_pending = 1'b1;

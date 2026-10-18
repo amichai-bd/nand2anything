@@ -33,6 +33,9 @@ module n2d_framebuffer_vga #(
   input  logic        palette_request_valid_i,
   output logic        palette_request_ready_o,
   input  logic        palette_request_write_i,
+  // Read-only view of the scanned (active) palette bank instead of the
+  // software-visible inactive bank; never with a write.
+  input  logic        palette_request_active_i,
   input  logic [7:0]  palette_request_index_i,
   // Upper write-data bits and strobes 3:2 are architecturally ignored because
   // palette entries expose a 32-bit aperture but store RGB444 in bits 11:0.
@@ -79,6 +82,7 @@ module n2d_framebuffer_vga #(
   logic [7:0] palette_cpu_low, palette_scan_low;
   logic [3:0] palette_cpu_high, palette_scan_high;
   logic       palette_low_write, palette_high_write;
+  logic       palette_port_bank;
 
   logic [9:0] timing_x;
   logic [9:0] timing_y;
@@ -227,9 +231,10 @@ module n2d_framebuffer_vga #(
     end else if (palette_commit_i) begin
       pal_d.commit_pending = 1'b1;
     end
-    palette_low_write = !reset_i && palette_request_valid_i &&
+    palette_port_bank = palette_request_active_i ? pal_q.active_bank : ~pal_q.active_bank;
+    palette_low_write = !reset_i && palette_request_valid_i && !palette_request_active_i &&
         palette_request_write_i && palette_request_write_strobe_i[0];
-    palette_high_write = !reset_i && palette_request_valid_i &&
+    palette_high_write = !reset_i && palette_request_valid_i && !palette_request_active_i &&
         palette_request_write_i && palette_request_write_strobe_i[1];
   end
 
@@ -237,14 +242,15 @@ module n2d_framebuffer_vga #(
 
   // Both banks share one block RAM per strobe lane, addressed by
   // {bank, index}: bits 7:0 under strobe 0 and bits 11:8 under strobe 1.
-  // Port A reads and writes the inactive bank at the request index; port B
-  // only reads the active bank at the scanned index, so the ports never meet
-  // on one address. Reads are unconditional and read-first, like the
+  // Port A reads and writes the inactive bank at the request index (or only
+  // reads the active bank for the endpoint's scanned-palette view); port B
+  // only reads the active bank at the scanned index, so the ports never
+  // write one address while the other reads it. Reads are unconditional and read-first, like the
   // registered lookups they replace.
   n2a_tdp_ram #(.DATA_WIDTH(8), .DEPTH(512)) u_palette_low (
     .clk_i(clk_i),
     .a_write_enable_i(palette_low_write),
-    .a_address_i({~pal_q.active_bank, palette_request_index_i}),
+    .a_address_i({palette_port_bank, palette_request_index_i}),
     .a_write_data_i(palette_request_write_data_i[7:0]),
     .a_read_data_o(palette_cpu_low),
     .b_write_enable_i(1'b0),
@@ -255,7 +261,7 @@ module n2d_framebuffer_vga #(
   n2a_tdp_ram #(.DATA_WIDTH(4), .DEPTH(512)) u_palette_high (
     .clk_i(clk_i),
     .a_write_enable_i(palette_high_write),
-    .a_address_i({~pal_q.active_bank, palette_request_index_i}),
+    .a_address_i({palette_port_bank, palette_request_index_i}),
     .a_write_data_i(palette_request_write_data_i[11:8]),
     .a_read_data_o(palette_cpu_high),
     .b_write_enable_i(1'b0),

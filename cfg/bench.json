@@ -15,9 +15,28 @@
     }
   },
   "projects": {
-    "n2t": {"name": "nand2tetris", "boards": {"de2-115": {"adopted": false}}},
-    "n2m": {"name": "nand2mario", "boards": {"de2-115": {"adopted": false}, "de10-lite": {"adopted": false}}},
-    "n2d": {"name": "nand2doom", "boards": {"de2-115": {"adopted": false}, "de10-lite": {"adopted": false}}},
+    "n2t": {"name": "nand2tetris", "boards": {
+      "de2-115": {"adopted": false, "synthesis": {
+        "quartus_lock": "flow",
+        "argv": ["src/nand2tetris/tools/n2t_quartus.py", "build", "-o", "workdir/bench-build"],
+        "sof": "workdir/bench-build/src/nand2tetris/fpga/output_files/hack_de2_115.sof",
+        "checks": [
+          {"file": "workdir/bench-build/src/nand2tetris/fpga/compile.json", "key": "timing_met", "equals": true},
+          {"file": "workdir/bench-build/src/nand2tetris/fpga/compile.json", "key": "family_override_applied", "equals": true}]}}}},
+    "n2m": {"name": "nand2mario", "boards": {
+      "de2-115": {"adopted": false, "synthesis": {
+        "argv": ["src/nand2mario/tools/n2m_quartus.py", "--board", "de2_115"],
+        "sof": "workdir/quartus/n2m_de2_115/output_files/n2m_de2_115.sof"}},
+      "de10-lite": {"adopted": false, "synthesis": {
+        "argv": ["src/nand2mario/tools/n2m_quartus.py", "--board", "de10_lite"],
+        "sof": "workdir/quartus/n2m_de10_lite/output_files/n2m_de10_lite.sof"}}}},
+    "n2d": {"name": "nand2doom", "boards": {
+      "de2-115": {"adopted": false, "synthesis": {
+        "argv": ["src/nand2doom/tools/quartus.py", "--board", "de2_115"],
+        "sof": "workdir/quartus/n2d_de2_115/output_files/n2d_de2_115.sof"}},
+      "de10-lite": {"adopted": false, "synthesis": {
+        "argv": ["src/nand2doom/tools/quartus.py", "--board", "de10_lite"],
+        "sof": "workdir/quartus/n2d_de10_lite/output_files/n2d_de10_lite.sof"}}}},
     "n2l": {"name": "nand2linux", "boards": {"de2-115": {"adopted": false}}}
   },
   "synthesis_gate": {

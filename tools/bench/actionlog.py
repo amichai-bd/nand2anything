@@ -13,11 +13,13 @@ from pathlib import Path
 from registry import ROOT
 
 DEFAULT_PATH = ROOT / 'workdir/bench/actions.jsonl'
-# Later sub-issues add their action names here (program, load, keyboard, screen, synthesis).
-ACTIONS = frozenset({'start', 'request', 'login', 'logout', 'expire', 'confirm', 'attach', 'detach'})
+# Later sub-issues add their action names here (program, load, keyboard, screen).
+# 'synthesize' queues a job; 'synthesis' records how it ended; 'cancel' is the owner's cancel request.
+ACTIONS = frozenset({'start', 'request', 'login', 'logout', 'expire', 'confirm', 'attach', 'detach',
+                     'synthesize', 'synthesis', 'cancel'})
 RESULTS = frozenset({'ok', 'refused-credentials', 'refused-rate', 'refused-auth', 'refused-origin',
                      'refused-confirmation', 'refused-absent', 'refused-busy', 'refused-mismatch',
-                     'refused-state', 'error'})
+                     'refused-state', 'refused-input', 'failed', 'cancelled', 'error'})
 SHA256 = re.compile(r'[0-9a-f]{64}')
 
 

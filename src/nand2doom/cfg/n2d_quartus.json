@@ -47,7 +47,9 @@
     },
     "logiclock_count": 1
   },
-  "reviewed_unused_objects": [],
+  "reviewed_unused_objects": [
+    {"source": "src/nand2doom/rtl/other/n2d_system.sv", "object": "unused_scan_inputs"}
+  ],
   "reviewed_generated_ip_limits": {"altpll": 1, "altsyncram": 10, "decode": 2, "mux": 1},
   "reviewed_connectivity": {
     "hierarchy": "n2d_system:u_system|n2d_jtag_tap:g_virtual_jtag.u_jtag_tap|n2a_jtag_virtual:u_virtual|sld_virtual_jtag:u_vjtag",
@@ -107,6 +109,9 @@
     "src/common/rtl/n2a_sdp_ram_intel.sv",
     "src/nand2doom/rtl/other/n2d_uart_bulk.sv",
     "src/nand2doom/rtl/other/n2d_uart_stream.sv",
+    "src/common/rtl/n2a_uart_mem_pkg.sv",
+    "src/common/rtl/n2a_uart_mem.sv",
+    "src/nand2doom/rtl/other/n2d_uart_mem_port.sv",
     "src/nand2doom/rtl/other/n2d_uart_debug.sv",
     "src/nand2doom/rtl/other/n2d_ps2_keyboard.sv",
     "src/common/rtl/n2a_tdp_ram_intel.sv",

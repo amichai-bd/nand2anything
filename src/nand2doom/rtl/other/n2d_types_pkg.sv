@@ -333,4 +333,30 @@ package n2d_types_pkg;
         logic [7:0]          reply_status;
         logic [31:0]         reply_value;
     } stream_regs_t;
+
+    // n2d_uart_mem_port phase: a screen read, or one SDRAM word as one
+    // debug-adapter transaction.
+    typedef enum logic [2:0] {
+        MEM_PORT_IDLE,
+        MEM_PORT_SCREEN,
+        MEM_PORT_SCREEN_WAIT,
+        MEM_PORT_ARB,
+        MEM_PORT_REQ,
+        MEM_PORT_RSP,
+        MEM_PORT_FINISH
+    } mem_port_state_t;
+
+    // n2d_uart_mem_port request, result and transaction pulses.
+    typedef struct packed {
+        mem_port_state_t state;
+        logic            write;
+        logic [31:0]     addr;
+        logic [31:0]     wdata;
+        logic [31:0]     rdata;
+        logic            error;
+        logic            rsp_valid;
+        logic            txn_begin;
+        logic            txn_commit;
+        logic            txn_abort;
+    } mem_port_regs_t;
 endpackage
