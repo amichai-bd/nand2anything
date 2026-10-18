@@ -41,4 +41,3 @@ shortcuts.
 - **RTL convergence.** Every project board top binds the common
   `n2a_jtag_virtual` to the common endpoint and keeps no private JTAG
   keyboard tap ([consumers](../../src/common/jtag/HAS.md)).
-
