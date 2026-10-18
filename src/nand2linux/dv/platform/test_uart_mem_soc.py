@@ -35,11 +35,12 @@ async def bench_load_live(dut):
         dut.clk.value = 1
         await Timer(20, unit="ns")
 
-    async def exchange(command, address=0, payload=b"", length=None, status=0):
+    async def exchange(command, address=0, payload=b"", length=None, status=0, byte_cycles=125):
         received.clear()
         for byte in frame(command, address, payload, length):
             await tick(bench_rx_valid=1, bench_rx_byte=byte)
-            await tick(bench_rx_valid=0)
+            for _ in range(byte_cycles - 1):
+                await tick(bench_rx_valid=0)
         for _ in range(50000):
             await tick()
             if len(received) >= 6:
@@ -77,6 +78,10 @@ async def bench_load_live(dut):
         0x001e0e13, 0xffdff06f,
     ]
     image = b"".join(word.to_bytes(4, "little") for word in words)
+    # Deliberately exceed the one-outstanding-word contract. A rejected
+    # partial load may write earlier words, but must not report success.
+    await exchange(0x10, 0x80200000, image, status=10, byte_cycles=2)
+    # Normal bytes model 2 Mbaud 8N1 at 25 MHz (125 cycles per byte).
     await exchange(0x10, 0x80200000, image)
     assert await exchange(0x11, 0x80200000, length=len(image)) == image
     before = int(dut.model_writes.value)
