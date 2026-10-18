@@ -364,6 +364,7 @@ class CatalogPane(Vertical):
     @on(Button.Pressed, '#catalog-refresh')
     @work(exclusive=True, group='catalog-read')
     async def reload(self):
+        cancelled = False
         try:
             catalog = await self.board.link.request('GET', f'/api/boards/{self.board.board_id}/catalog')
             if catalog['board'] != self.board.board_id:
@@ -378,6 +379,9 @@ class CatalogPane(Vertical):
                 select.value = previous if previous in choices else Select.BLANK
             self.available = True
             self.say('Select an image or program.' if any(self.entries.values()) else 'Catalog is empty.')
+        except asyncio.CancelledError:
+            cancelled = True
+            raise
         except BenchError as exc:
             self.available = False
             if isinstance(exc, SessionEnded):
@@ -385,7 +389,9 @@ class CatalogPane(Vertical):
             else:
                 self.say(f'Catalog unavailable: {exc}')
         finally:
-            self.update_choices()
+            # Teardown cancels requests after children may already be removed.
+            if not cancelled and self.is_attached:
+                self.update_choices()
 
     @on(Button.Pressed, '#program-image')
     def program(self):
@@ -408,12 +414,16 @@ class CatalogPane(Vertical):
         self.pending = True
         self.update_choices()
         self.say('')
+        cancelled = False
         try:
             request = await self.board.link.confirm(self.board.board_id, action, body)
             if not await self.app.push_screen_wait(ConfirmScreen(request['subject'])):
                 return
             result = await self.board.link.act(self.board.board_id, action, dict(body, token=request['token']))
             self.board.render_board(result)
+        except asyncio.CancelledError:
+            cancelled = True
+            raise
         except BenchError as exc:
             if isinstance(exc, SessionEnded):
                 self.board.failed(exc)
@@ -422,8 +432,9 @@ class CatalogPane(Vertical):
                 await self.board.send(dict(type='refresh'))
         finally:
             self.pending = False
-            self.update_choices()
-            self.reload()
+            if not cancelled and self.is_attached:
+                self.update_choices()
+                self.reload()
 
 
 class BoardPane(VerticalScroll):

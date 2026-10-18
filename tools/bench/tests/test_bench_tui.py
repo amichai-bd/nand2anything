@@ -458,6 +458,64 @@ class CatalogTests(Daemon):
             self.assertIn('Not retried', str(app.pane(BOARD).query_one('#message').renderable))
 
 
+    async def test_shutdown_during_catalog_read_propagates_cancellation(self):
+        app = await self.tui_app()
+        started, cancelled = asyncio.Event(), asyncio.Event()
+        tasks = []
+        original = app.link.request
+
+        async def blocked(method, path, *args, **kwargs):
+            if method == 'GET' and path == f'/api/boards/{BOARD}/catalog':
+                tasks.append(asyncio.current_task())
+                started.set()
+                try:
+                    await asyncio.Event().wait()
+                except asyncio.CancelledError:
+                    cancelled.set()
+                    raise
+            return await original(method, path, *args, **kwargs)
+
+        with patch.object(app.link, 'request', blocked):
+            async with app.run_test(size=(140, 70)) as pilot:
+                await until(pilot, started.is_set)
+            self.assertTrue(cancelled.is_set())
+            self.assertTrue(tasks and all(task.done() for task in tasks))
+        self.assertEqual(self.actions, [])
+
+    async def test_shutdown_during_catalog_action_does_not_refresh_or_retry(self):
+        app = await self.tui_app()
+        started, cancelled = asyncio.Event(), asyncio.Event()
+        tasks = []
+
+        async def blocked(*args, **kwargs):
+            tasks.append(asyncio.current_task())
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+
+        with patch.object(app.link, 'act', blocked):
+            async with app.run_test(size=(140, 70)) as pilot:
+                catalog = await self.ready(app, pilot)
+                catalog.query_one('#image-choice').value = 'image-a'
+                await until(pilot, lambda: not catalog.query_one('#program-image').disabled)
+                await self.confirm_dialog(app, pilot, catalog.query_one('#program-image'))
+                app.screen.query_one('#confirm').press()
+                await until(pilot, started.is_set)
+                # No refresh may be spawned by the cancelled action finalizer.
+                reload_patch = patch.object(catalog, 'reload')
+                reload = reload_patch.start()
+                self.addCleanup(reload_patch.stop)
+            reload.assert_not_called()
+            self.assertTrue(cancelled.is_set())
+            self.assertEqual(len(tasks), 1)
+            self.assertTrue(tasks[0].done())
+            self.assertFalse(catalog.pending)
+        self.assertEqual(self.actions, [])
+
+
 class ScreenProtocolTests(Daemon):
     async def test_metadata_subscription_refresh_invalidation_and_errors(self):
         app = await self.tui_app()
