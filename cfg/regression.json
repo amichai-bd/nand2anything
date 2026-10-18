@@ -6074,7 +6074,17 @@
         "tools/bench/tests/fixtures/catalog_gui.cjs",
         "tools/bench/static/bench.js"
       ],
-      "level": null
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_bench_catalog_gui.py",
+        "run_id": "511e96a6ac5748349a414a8dfd28a085",
+        "elapsed": 0.7918322139885277,
+        "result": "PASS",
+        "recipe_sha256": "9f43a8f187fe780b0a188359b51591e51c86fdf0f775b44f743c289b13da858e",
+        "revision": "8d7bb6bd550285e9854a44407673c5a3e22e4278",
+        "profile": "bench-catalog-node22220-python3123-wsl2-jobs1-v1",
+        "cache": "clean"
+      }
     }
   }
 }
