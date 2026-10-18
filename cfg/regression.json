@@ -5314,7 +5314,17 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": null
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_de10_lite:test",
+        "run_id": "67abf817349b442d81960fbb2d4a2858",
+        "elapsed": 678.3183744949929,
+        "result": "PASS",
+        "recipe_sha256": "6e2e71dd347d0c89f3f423d53dd440958f8d700da9925bac71ff9b057fb4146c",
+        "profile": "omarchy-py3147-cocotb210-verilator5052-gcc1621-jobs1-workers2-v1",
+        "cache": "clean",
+        "revision": "e12db01306403a981780e150db87c005b40141d6"
+      }
     },
     "python:src/nand2mario/tools/tests/test_n2m_board.py": {
       "level": "level0",
@@ -5624,7 +5634,17 @@
       "artifacts": [
         "software/program.gb"
       ],
-      "level": null
+      "level": "level1",
+      "measurement": {
+        "entry": "registry:n2m_de2_115:test",
+        "run_id": "998bf9b7e49643b3b2e53d7883f4de48",
+        "elapsed": 695.8054032039945,
+        "result": "PASS",
+        "recipe_sha256": "ad5724d5cbb2c426faa1e217fbc60aaa8067e35eaad454cba9d4b46cc60ca3bc",
+        "profile": "omarchy-py3147-cocotb210-verilator5052-gcc1621-jobs1-workers2-v1",
+        "cache": "clean",
+        "revision": "e12db01306403a981780e150db87c005b40141d6"
+      }
     },
     "python:src/nand2mario/tools/tests/test_n2m_de2_115.py": {
       "level": "level0",
