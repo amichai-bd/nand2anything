@@ -4,8 +4,11 @@ No boot commit is sent, so this fixture ROM cannot be executed. The test
 establishes reset/clock composition and the real enabled boot PHY/handoff;
 separate production-core tests own DMA payload integrity and CPU execution.
 """
+import zlib
+
 import cocotb
 from cocotb.triggers import Timer, FallingEdge
+from .test_uart_mem_link import frame
 
 
 async def clock(signal, period, phase=0):
@@ -66,6 +69,18 @@ async def full_core_boot_boundary(d):
         await Timer(1,unit='ns')
         assert int(d.DRAM_CLK.value) == int(d.clk_sdram.value)
         assert int(d.VGA_CLK.value) == int(d.clk_vga_dac.value)
+    # Discover through the actual board-equivalent RX/TX PHY before any
+    # legacy I/B exchange. Common discovery must not claim legacy ownership.
+    task = cocotb.start_soon(receive(d.UART_TX, 55))
+    await send(d.UART_RX, frame(1))
+    response = await task
+    assert response[:6] == bytes((0x8a, 1, 0x81, 7, 44, 0))
+    assert response[-5] == 0
+    assert int.from_bytes(response[-4:], 'little') == zlib.crc32(response[1:-4])
+    words = [int.from_bytes(response[i:i+4], 'little') for i in range(6, 50, 4)]
+    assert words[:2] == [0x4d41324e, 0x206c326e]
+    assert words[5:] == [0x80001000, 0x03fff000, 3, 0x30000000, 0x4000, 6]
+    await Timer(25, unit='us')
     for expected, command in [(b'N2DMA\x01\x02\n',b'I'), (b'b',b'B')]:
         task = cocotb.start_soon(receive(d.UART_TX, len(expected)))
         await send(d.UART_RX,command)
@@ -88,4 +103,4 @@ async def full_core_boot_boundary(d):
     await send(d.UART_RX,b'I')
     assert await task == b'N2DMA\x01\x02\n', 'boot PHY did not rearm after cold reset'
     assert not int(d.boot_cpu_released.value)
-    d._log.info('PASS full core clocks/reset, boot identify/handoff and cold rearm; CPU intentionally held')
+    d._log.info('PASS full core clocks/reset, cold common Identify, boot identify/handoff and cold rearm; CPU intentionally held')

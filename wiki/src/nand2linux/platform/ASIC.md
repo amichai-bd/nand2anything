@@ -3,7 +3,7 @@
 `n2l_asic_core` is the padless full [DE2-115 profile](../fpga/DE2-115.md).
 It preserves the board's functional composition: RV32IMA/Sv32, both caches
 and TLBs, boot ROM, enabled boot DMA, both serial UART PHYs and handoff,
-CLINT/PLIC, host bridge/window, VGA, physical PS/2, JTAG keyboard endpoint,
+CLINT/PLIC, common UART memory endpoint, host bridge/window, VGA, physical PS/2, JTAG keyboard endpoint,
 warm reset, SDRAM controller/crossing and status counters. This is a source
 boundary, not a qualified silicon implementation. [Issue #593](https://github.com/amichai-bd/nand2anything/issues/593)
 owns memory mapping, boot-image and physical baseline qualification.
@@ -26,7 +26,9 @@ owns memory mapping, boot-image and physical baseline qualification.
 Only `BOOT_ROM_HEX_NAME` is configurable. Boot DMA is fixed enabled; I-cache
 sets/ways are 512/8 and D-cache 256/4, each with 16-byte lines. The SoC's
 default caches and VGA remain enabled. External debug/host-injection inputs
-retain the board ties; the UART host bridge remains active. Software time
+retain the board ties. The common endpoint, coherent held loader and distinct
+N2B1 bench reset follow the [platform contract](HAS.md); the legacy UART host
+bridge remains active. Software time
 units, UART exact 2 Mbaud behavior and boot timeouts retain `CLK_SCALE=2`.
 
 `n2l_soc.SDRAM_DQ_SPLIT` and `n2l_sdram_ctrl.DQ_SPLIT` default to zero, so

@@ -66,7 +66,10 @@ pixel acknowledgment now consumes it. Diagnostic control bytes are unchanged.
 | Warm ROM; warm consumers response | 163/163 each |
 | VGA bus; disabled VGA | 306/305; 298/297 |
 
-The ASIC composition retains exactly its 135 recorded subjects. New endpoint
+The enabled ASIC composition adds the exact cold/warm-only UART reset
+subject to its previous 135 subjects; [ASIC diagnostics](ASIC.md#exact-simulation-diagnostics)
+own that disposition and the 136-subject binding. Its serial boundary smoke
+checks cold common Identify before the unchanged legacy I/B handoff. New endpoint
 SoC, console backpressure and crossing-drain compositions have respectively
 163, 299 and 318 uncontrolled occurrences, all covered by the existing
 controls. Literal source/configuration bindings include the six new endpoint
