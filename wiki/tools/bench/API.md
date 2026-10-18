@@ -93,6 +93,19 @@ there is no fabricated queue job or receipt. Catalog/confirmation/execution
 revalidate those proofs; subjects explicitly name external import, original
 source, tool and proof hash. Missing/mismatched proof is ineligible.
 
+## Browser catalog lifecycle
+
+Refresh fetches the catalog independently of the board-presence probe, including
+when the board WebSocket is disconnected. A synthesis job newly reaching
+`passed` refreshes its board's catalog; multiple completions in one snapshot
+coalesce per board. Duplicate snapshots and non-success transitions do not
+trigger catalog fetches. Newer fetches supersede both stale successes and stale
+errors. Selection survives only while its exact immutable ID exists; an action
+captures that ID before confirmation and never substitutes or retries a POST.
+The fake DOM/HTTP/WebSocket lifecycle test executes shipped `bench.js` with
+Node.js, covering offline additions, admission pushes, request races and
+selection/confirmation failure behavior without hardware.
+
 ## Private failure diagnostics
 
 The daemon's optional `--loader-diagnostics-dir DIR` requires an existing,

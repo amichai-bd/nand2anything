@@ -79,7 +79,10 @@ function render(id) {
   attach.addEventListener('click', () => confirmed(id, 'attach', message));
   detach.addEventListener('click', () => api(`/api/boards/${id}/detach`, {})
     .catch((error) => { message.textContent = error.message; }));
-  refresh.addEventListener('click', () => send(id, {type: 'refresh'}));
+  refresh.addEventListener('click', () => {
+    send(id, {type: 'refresh'});
+    refreshCatalog(id);   // offline artifacts need not change board presence or loader state
+  });
   panel.append(el('div', {class: 'actions'}, attach, detach, refresh, message));
 
   const list = el('table');
@@ -219,8 +222,14 @@ function connect(id) {
     } else if (id !== primary) {
       // Every tab's socket carries the host-wide queue; one is enough.
     } else if (message.type === 'synthesis') {
+      const previous = new Map(synthesis.jobs.map((job) => [job.id, job.state]));
       synthesis = message;
-      for (const key of boards.keys()) renderSynthesis(key);
+      const admitted = new Set(message.jobs.filter((job) =>
+        job.state === 'passed' && previous.get(job.id) !== 'passed').map((job) => job.board));
+      for (const key of boards.keys()) {
+        renderSynthesis(key);
+        if (admitted.has(key)) refreshCatalog(key);
+      }
     } else if (message.type === 'synthesis-log') {
       appendLog(message);
     }
@@ -324,6 +333,7 @@ async function refreshCatalog(id) {
       control.select.dispatchEvent(new Event('change'));
     }
   } catch (error) {
+    if (generation !== form.generation) return;
     form.message.textContent = error.message;
     for (const control of Object.values(form.controls)) control.button.disabled = true;
   }

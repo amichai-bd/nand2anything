@@ -6065,6 +6065,16 @@
         "profile": "bench-loader-aiohttp3145-pyserial35-python3123-wsl2-jobs1-v1",
         "cache": "clean"
       }
+    },
+    "python:tools/bench/tests/test_bench_catalog_gui.py": {
+      "tools": {
+        "BENCH_NODE": "node"
+      },
+      "inputs": [
+        "tools/bench/tests/fixtures/catalog_gui.cjs",
+        "tools/bench/static/bench.js"
+      ],
+      "level": null
     }
   }
 }
