@@ -308,7 +308,10 @@ def loader_error(refused):
 
 async def catalog(request):
     bench = request.app[BENCH]
-    return web.json_response(await bench.loader.listing(bench.board_id(request)))
+    try:
+        return web.json_response(await bench.loader.listing(bench.board_id(request)))
+    except Refused as refused:
+        return loader_error(refused)
 
 
 async def catalog_action(request):

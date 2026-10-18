@@ -66,3 +66,12 @@ class CatalogHTTP(Fixture, ServerBase):
         code, _ = await self.post('/program', [])
         self.assertEqual(code, 400)
         self.assertEqual(self.calls, [])
+
+    async def test_publication_busy_is_structured_and_never_programs(self):
+        from unittest.mock import patch
+        from ownership import Refused
+        with patch.object(self.catalog, 'images', side_effect=Refused('busy', 'publication in progress; refresh')):
+            response = await self.client.get(self.base + '/catalog', headers=self.headers)
+            self.assertEqual(response.status, 409)
+            self.assertEqual((await response.json())['category'], 'busy')
+        self.assertEqual(self.calls, [])
