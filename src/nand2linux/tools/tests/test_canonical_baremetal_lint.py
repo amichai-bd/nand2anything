@@ -77,7 +77,7 @@ def check(targets, read):
     # newly computed digest of arbitrary current product files.
     hdl = [p for p in PINS if p.endswith('.sv')]
     expected = [HALT_LINT] + hdl
-    expected.insert(expected.index('src/nand2linux/rtl/other/n2l_soc.sv'), 'src/nand2linux/dv/platform/n2l_split_dq_lint.v')
+    expected.insert(expected.index('src/common/rtl/n2a_uart_mem_pkg.sv'), 'src/nand2linux/dv/platform/n2l_split_dq_lint.v')
     # The idle-JTAG SoC lint companion (owned and pinned by test_jtag_soc_lint) follows the endpoint.
     expected.insert(expected.index(JTAG_ENDPOINT) + 1, JTAG_SOC_LINT)
     # 50 plus the three UART host bridge sources, n2l_hostwin, n2a_tdp_ram_portable,

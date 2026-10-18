@@ -132,6 +132,8 @@ def check_boot_dma_target(targets, reader):
                 testcase='boot_dma_soc_first_retire', default_seed=223,
                 max_cycles=30000)
     assert targets['n2l_boot_dma_soc'] == base
+    # The legacy slow-controller fixtures do not elaborate the fast crossing.
+    base['sources'].remove('src/nand2linux/rtl/ls/n2l_sdram_crossing.sv')
     reset = copy.deepcopy(base)
     reset.update(description='CPU MMIO warm reset after DMA release',
                  test_module='src.nand2linux.dv.memory.test_boot_dma_core_reset',

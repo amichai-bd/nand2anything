@@ -25,7 +25,7 @@ def check(targets,read):
     target=copy.deepcopy(targets[NAME]);sources=target.pop('sources')
     assert target==META
     halt=[p for p in HALT_PINS if p.endswith('.sv')]
-    halt.insert(halt.index('src/nand2linux/rtl/other/n2l_soc.sv'), 'src/nand2linux/dv/platform/n2l_split_dq_lint.v')
+    halt.insert(halt.index('src/common/rtl/n2a_uart_mem_pkg.sv'), 'src/nand2linux/dv/platform/n2l_split_dq_lint.v')
     halt.insert(halt.index(JTAG_KEYBOARD)+1,JTAG_LINT)
     assert sources==[HALT_LINT,CONTROL]+halt+[WRAPPER]
     assert [n for n,t in targets.items() if CONTROL in t['sources']]==[NAME]
