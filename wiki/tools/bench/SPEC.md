@@ -255,7 +255,7 @@ chunks ≤1024 bytes/endpoint maximum, never CPU hold. Live samples can tear.
 Initial fps=0; n2d accepts ~3 fps.
 
 Board WebSocket requests: `screen-subscribe` with boolean `enabled`, and
-one-shot `screen-refresh`; both read-only. Existing `refresh` remains presence.
+one-shot `screen-refresh`; both read-only. `refresh`: presence.
 Subscription sends current-generation cache, then fresh samples.
 
 Events: `{type:"screen",kind:"text",columns,rows,lines:[strings],fps}` or
@@ -267,8 +267,8 @@ GUI requests add `frames:true`; events then add
 reasons: `reprogram` (also project changes), `detach`, `endpoint`, `load`.
 Generation checks reject stale reads. Subscriptions survive load/reprogram;
 reattach/reconnect resubscribes. `{type:"error",action:"screen",category,error}`
-uses `unavailable|busy|read-failed`, leaving keyboard unaffected. No endpoint
-retries. One worker/board, no frame queues, one-second socket send bound;
+uses `unavailable|busy|read-failed`, leaving keyboard unaffected. Never
+retry. One worker/board, no frame queues, one-second socket send bound;
 last unsubscribe drains IO before releasing the lease. Invalidation never awaits UART.
 
 **Camera:** authenticated `GET /api/boards/de2-115/camera/stream` serves MJPEG
