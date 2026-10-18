@@ -317,16 +317,20 @@ class SynthesisApiTests(ServerBase):
         self.assertEqual((await self.submit(project='n2t', commit='HEAD', token=confirm['token']))[0], 403)
 
     async def test_refusals_name_the_reason(self):
-        status, body = await self.confirm(project='n2l', commit='HEAD')
-        self.assertEqual((status, body['category']), (409, 'state'))
-        self.assertIn('no bench synthesis flow', body['error'])
+        self.assertEqual((await self.confirm(project='n2l', commit='HEAD'))[0], 200)
+        # Exercise an actually absent flow without assuming a committed project lacks one.
+        with mock.patch.dict(self.reg.projects['n2l']['boards']['de2-115']):
+            del self.reg.projects['n2l']['boards']['de2-115']['synthesis']
+            status, body = await self.confirm(project='n2l', commit='HEAD')
+            self.assertEqual((status, body['category']), (409, 'state'))
+            self.assertIn('no bench synthesis flow', body['error'])
         for body in (dict(project='n2t', commit='--help'), dict(project='n2t', commit='no-such-ref-x'),
                      dict(project='n2t'), dict(project='n2x', commit='HEAD'), dict(commit='HEAD')):
             status, reply = await self.confirm(**body)
             self.assertEqual((status, reply['category']), (400, 'input'), body)
         view = (await (await self.client.get('/api/state', headers=self.headers)).json())['boards'][0]
         self.assertEqual({p['id']: p['synthesis'] for p in view['projects']},
-                         dict(n2t=True, n2m=True, n2d=True, n2l=False))
+                         dict(n2t=True, n2m=True, n2d=True, n2l=True))
 
     async def test_queue_is_pushed_to_every_tab_and_a_queued_job_cancels(self):
         ws = await self.socket(self.headers, 'de10-lite')
