@@ -441,7 +441,7 @@
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
-    "sha256": "4c6a8cca8e46782b5cdccbaba5460644307868203b3b346a7d33631bec773e5b"
+    "sha256": "74b917fc0199b5c3c1be4f53b5fa8392e7c742150c773440d6b90631cf826d0e"
    },
    {
     "path": "src/nand2doom/rtl/other/n2d_uart_debug_engine.sv",
@@ -662,7 +662,7 @@
     "source": "src/nand2doom/rtl/other/n2d_uart_bulk.sv"
    },
    {
-    "end_line": 200,
+    "end_line": 209,
     "line": 3,
     "name": "n2d_uart_debug",
     "source": "src/nand2doom/rtl/other/n2d_uart_debug.sv"
@@ -687,7 +687,7 @@
    }
   ]
  },
- "inventory_sha256": "ee0d54ebecc5b34b2a44698675a4def199764d423b430e9b65d225c8796f87d4",
+ "inventory_sha256": "9736b19e9e51e3ef1bf04a1d2c5496ce43834b6bd9fb90b93935bc75bff49e5e",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -2488,7 +2488,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 68,
-     "line": 60,
+     "line": 67,
      "module": "n2a_uart_rx__C19",
      "name": "uart_rx",
      "nets": [
@@ -2527,7 +2527,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 70,
-     "line": 66,
+     "line": 73,
      "module": "n2a_uart_tx__C19",
      "name": "uart_tx",
      "nets": [
@@ -2548,7 +2548,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 71,
-     "line": 79,
+     "line": 86,
      "module": "n2a_uart_mem__pi2",
      "name": "u_mem_endpoint",
      "nets": [
@@ -2584,7 +2584,13 @@
       "stream_session",
       "tx_byte",
       "tx_ready",
-      "tx_valid"
+      "tx_valid",
+      "unused_628_command_o_4",
+      "unused_628_frame_abort_o_1",
+      "unused_628_frame_start_o_0",
+      "unused_628_header_valid_o_2",
+      "unused_628_response_done_o_3",
+      "unused_628_response_status_o_5"
      ],
      "parent": 67,
      "path": "n2d_system.u_debug.u_mem_endpoint",
@@ -2595,7 +2601,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 72,
-     "line": 96,
+     "line": 105,
      "module": "n2d_uart_mem_port",
      "name": "u_mem_port",
      "nets": [
@@ -2628,7 +2634,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 73,
-     "line": 124,
+     "line": 133,
      "module": "n2d_uart_stream__O1000",
      "name": "u_stream",
      "nets": [
@@ -2711,7 +2717,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 76,
-     "line": 137,
+     "line": 146,
      "module": "n2d_uart_bulk",
      "name": "u_bulk",
      "nets": [
@@ -2763,7 +2769,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 78,
-     "line": 153,
+     "line": 162,
      "module": "n2d_uart_debug_engine__pi3",
      "name": "u_engine",
      "nets": [
@@ -2918,7 +2924,7 @@
      "0": {
       "h": 116.31,
       "w": 232.61,
-      "x": 3695.63,
+      "x": 3696.72,
       "y": 40.0
      },
      "1": {
@@ -3300,9 +3306,9 @@
       "y": 412.95
      },
      "67": {
-      "h": 74.73,
-      "w": 149.46,
-      "x": 6830.67,
+      "h": 75.84,
+      "w": 151.68,
+      "x": 6830.64,
       "y": 228.31
      },
      "68": {
@@ -3326,55 +3332,55 @@
      "70": {
       "h": 65.59,
       "w": 131.17,
-      "x": 7301.2,
+      "x": 7303.37,
       "y": 412.95
      },
      "71": {
-      "h": 99.36,
-      "w": 198.71,
+      "h": 100.44,
+      "w": 200.88,
       "x": 6393.95,
       "y": 412.95
      },
      "72": {
       "h": 61.75,
       "w": 123.5,
-      "x": 7460.37,
+      "x": 7462.54,
       "y": 412.95
      },
      "73": {
       "h": 97.8,
       "w": 195.6,
-      "x": 6620.66,
+      "x": 6622.83,
       "y": 412.95
      },
      "74": {
       "h": 41.67,
       "w": 83.34,
-      "x": 6676.79,
+      "x": 6678.96,
       "y": 594.34
      },
      "75": {
       "h": 48.24,
       "w": 96.48,
-      "x": 6670.22,
+      "x": 6672.39,
       "y": 738.62
      },
      "76": {
       "h": 91.08,
       "w": 182.16,
-      "x": 6844.26,
+      "x": 6846.43,
       "y": 412.95
      },
      "77": {
       "h": 46.71,
       "w": 93.42,
-      "x": 6888.63,
+      "x": 6890.8,
       "y": 594.34
      },
      "78": {
       "h": 109.39,
       "w": 218.78,
-      "x": 7054.42,
+      "x": 7056.59,
       "y": 412.95
      },
      "79": {
@@ -3823,7 +3829,7 @@
       9
      ]
     ],
-    "width": 7623.87
+    "width": 7626.04
    },
    "modules": {
     "n2a_cdc_bit_sync": {
@@ -4088,10 +4094,10 @@
     },
     "n2a_uart_mem__pi2": {
      "category": "common",
-     "end_line": 499,
+     "end_line": 518,
      "instance_count": 1,
      "line": 13,
-     "loc": 487,
+     "loc": 506,
      "opaque": false,
      "orig_name": "n2a_uart_mem",
      "source": "src/common/rtl/n2a_uart_mem.sv",
@@ -4400,10 +4406,10 @@
     },
     "n2d_uart_debug__pi1": {
      "category": "product",
-     "end_line": 200,
+     "end_line": 209,
      "instance_count": 1,
      "line": 3,
-     "loc": 198,
+     "loc": 207,
      "opaque": false,
      "orig_name": "n2d_uart_debug",
      "source": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
@@ -4721,10 +4727,10 @@
      "sha256": "4b3dfb03538b02eecca36930a8fe452304a6977c5c1c328f7e0a74601225e063"
     },
     {
-     "lines": 499,
+     "lines": 518,
      "path": "src/common/rtl/n2a_uart_mem.sv",
      "role": "design",
-     "sha256": "3ec2a2c71e83901d2604cdd33040298ff4647ebba4f78654b3a2fd7fcdc85eef"
+     "sha256": "f2b89600eb35197930b10bdea38886fb60ced4a6a5a0a5586c87f4d8e6695b21"
     },
     {
      "lines": 118,
@@ -4733,10 +4739,10 @@
      "sha256": "9ee6d45f32b09b9734097e82f6958fa9d163909b14de7c9bbe299e3d3c93d89e"
     },
     {
-     "lines": 200,
+     "lines": 209,
      "path": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
      "role": "design",
-     "sha256": "4c6a8cca8e46782b5cdccbaba5460644307868203b3b346a7d33631bec773e5b"
+     "sha256": "74b917fc0199b5c3c1be4f53b5fa8392e7c742150c773440d6b90631cf826d0e"
     },
     {
      "lines": 376,
@@ -4924,11 +4930,11 @@
      "--top-module",
      "n2d_system",
      "--Mdir",
-     "workdir/rtl_diagram/nand2doom/verilator/system-simulation",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/system-simulation",
      "--json-only-output",
-     "workdir/rtl_diagram/nand2doom/verilator/system-simulation/n2d_system.tree.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/system-simulation/n2d_system.tree.json",
      "--json-only-meta-output",
-     "workdir/rtl_diagram/nand2doom/verilator/system-simulation/n2d_system.meta.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/system-simulation/n2d_system.meta.json",
      "src/common/rtl/n2a_sdp_ram_portable.sv",
      "src/common/rtl/n2a_rv32_regfile.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
@@ -6780,7 +6786,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 68,
-     "line": 60,
+     "line": 67,
      "module": "n2a_uart_rx__C19",
      "name": "uart_rx",
      "nets": [
@@ -6819,7 +6825,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 70,
-     "line": 66,
+     "line": 73,
      "module": "n2a_uart_tx__C19",
      "name": "uart_tx",
      "nets": [
@@ -6840,7 +6846,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 71,
-     "line": 79,
+     "line": 86,
      "module": "n2a_uart_mem__pi2",
      "name": "u_mem_endpoint",
      "nets": [
@@ -6876,7 +6882,13 @@
       "stream_session",
       "tx_byte",
       "tx_ready",
-      "tx_valid"
+      "tx_valid",
+      "unused_628_command_o_4",
+      "unused_628_frame_abort_o_1",
+      "unused_628_frame_start_o_0",
+      "unused_628_header_valid_o_2",
+      "unused_628_response_done_o_3",
+      "unused_628_response_status_o_5"
      ],
      "parent": 67,
      "path": "n2d_system.u_debug.u_mem_endpoint",
@@ -6887,7 +6899,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 72,
-     "line": 96,
+     "line": 105,
      "module": "n2d_uart_mem_port",
      "name": "u_mem_port",
      "nets": [
@@ -6920,7 +6932,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 73,
-     "line": 124,
+     "line": 133,
      "module": "n2d_uart_stream__O1000",
      "name": "u_stream",
      "nets": [
@@ -7003,7 +7015,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 76,
-     "line": 137,
+     "line": 146,
      "module": "n2d_uart_bulk",
      "name": "u_bulk",
      "nets": [
@@ -7055,7 +7067,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 78,
-     "line": 153,
+     "line": 162,
      "module": "n2d_uart_debug_engine__pi3",
      "name": "u_engine",
      "nets": [
@@ -7210,7 +7222,7 @@
      "0": {
       "h": 116.31,
       "w": 232.61,
-      "x": 3695.63,
+      "x": 3696.72,
       "y": 40.0
      },
      "1": {
@@ -7592,9 +7604,9 @@
       "y": 412.95
      },
      "67": {
-      "h": 74.73,
-      "w": 149.46,
-      "x": 6830.67,
+      "h": 75.84,
+      "w": 151.68,
+      "x": 6830.64,
       "y": 228.31
      },
      "68": {
@@ -7618,55 +7630,55 @@
      "70": {
       "h": 65.59,
       "w": 131.17,
-      "x": 7301.2,
+      "x": 7303.37,
       "y": 412.95
      },
      "71": {
-      "h": 99.36,
-      "w": 198.71,
+      "h": 100.44,
+      "w": 200.88,
       "x": 6393.95,
       "y": 412.95
      },
      "72": {
       "h": 61.75,
       "w": 123.5,
-      "x": 7460.37,
+      "x": 7462.54,
       "y": 412.95
      },
      "73": {
       "h": 97.8,
       "w": 195.6,
-      "x": 6620.66,
+      "x": 6622.83,
       "y": 412.95
      },
      "74": {
       "h": 41.67,
       "w": 83.34,
-      "x": 6676.79,
+      "x": 6678.96,
       "y": 594.34
      },
      "75": {
       "h": 48.24,
       "w": 96.48,
-      "x": 6670.22,
+      "x": 6672.39,
       "y": 738.62
      },
      "76": {
       "h": 91.08,
       "w": 182.16,
-      "x": 6844.26,
+      "x": 6846.43,
       "y": 412.95
      },
      "77": {
       "h": 46.71,
       "w": 93.42,
-      "x": 6888.63,
+      "x": 6890.8,
       "y": 594.34
      },
      "78": {
       "h": 109.39,
       "w": 218.78,
-      "x": 7054.42,
+      "x": 7056.59,
       "y": 412.95
      },
      "79": {
@@ -8115,7 +8127,7 @@
       9
      ]
     ],
-    "width": 7623.87
+    "width": 7626.04
    },
    "modules": {
     "n2a_cdc_bit_sync": {
@@ -8380,10 +8392,10 @@
     },
     "n2a_uart_mem__pi2": {
      "category": "common",
-     "end_line": 499,
+     "end_line": 518,
      "instance_count": 1,
      "line": 13,
-     "loc": 487,
+     "loc": 506,
      "opaque": false,
      "orig_name": "n2a_uart_mem",
      "source": "src/common/rtl/n2a_uart_mem.sv",
@@ -8692,10 +8704,10 @@
     },
     "n2d_uart_debug__pi1": {
      "category": "product",
-     "end_line": 200,
+     "end_line": 209,
      "instance_count": 1,
      "line": 3,
-     "loc": 198,
+     "loc": 207,
      "opaque": false,
      "orig_name": "n2d_uart_debug",
      "source": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
@@ -9013,10 +9025,10 @@
      "sha256": "4b3dfb03538b02eecca36930a8fe452304a6977c5c1c328f7e0a74601225e063"
     },
     {
-     "lines": 499,
+     "lines": 518,
      "path": "src/common/rtl/n2a_uart_mem.sv",
      "role": "design",
-     "sha256": "3ec2a2c71e83901d2604cdd33040298ff4647ebba4f78654b3a2fd7fcdc85eef"
+     "sha256": "f2b89600eb35197930b10bdea38886fb60ced4a6a5a0a5586c87f4d8e6695b21"
     },
     {
      "lines": 118,
@@ -9025,10 +9037,10 @@
      "sha256": "9ee6d45f32b09b9734097e82f6958fa9d163909b14de7c9bbe299e3d3c93d89e"
     },
     {
-     "lines": 200,
+     "lines": 209,
      "path": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
      "role": "design",
-     "sha256": "4c6a8cca8e46782b5cdccbaba5460644307868203b3b346a7d33631bec773e5b"
+     "sha256": "74b917fc0199b5c3c1be4f53b5fa8392e7c742150c773440d6b90631cf826d0e"
     },
     {
      "lines": 376,
@@ -9216,11 +9228,11 @@
      "--top-module",
      "n2d_system",
      "--Mdir",
-     "workdir/rtl_diagram/nand2doom/verilator/system-synthesis-guards",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/system-synthesis-guards",
      "--json-only-output",
-     "workdir/rtl_diagram/nand2doom/verilator/system-synthesis-guards/n2d_system.tree.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/system-synthesis-guards/n2d_system.tree.json",
      "--json-only-meta-output",
-     "workdir/rtl_diagram/nand2doom/verilator/system-synthesis-guards/n2d_system.meta.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/system-synthesis-guards/n2d_system.meta.json",
      "-DSYNTHESIS",
      "src/common/rtl/n2a_sdp_ram_portable.sv",
      "src/common/rtl/n2a_rv32_regfile.sv",
@@ -11251,7 +11263,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 74,
-     "line": 60,
+     "line": 67,
      "module": "n2a_uart_rx__C19",
      "name": "uart_rx",
      "nets": [
@@ -11290,7 +11302,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 76,
-     "line": 66,
+     "line": 73,
      "module": "n2a_uart_tx__C19",
      "name": "uart_tx",
      "nets": [
@@ -11311,7 +11323,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 77,
-     "line": 79,
+     "line": 86,
      "module": "n2a_uart_mem__pi2",
      "name": "u_mem_endpoint",
      "nets": [
@@ -11347,7 +11359,13 @@
       "stream_session",
       "tx_byte",
       "tx_ready",
-      "tx_valid"
+      "tx_valid",
+      "unused_628_command_o_4",
+      "unused_628_frame_abort_o_1",
+      "unused_628_frame_start_o_0",
+      "unused_628_header_valid_o_2",
+      "unused_628_response_done_o_3",
+      "unused_628_response_status_o_5"
      ],
      "parent": 73,
      "path": "n2d_de10_lite.u_system.u_debug.u_mem_endpoint",
@@ -11358,7 +11376,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 78,
-     "line": 96,
+     "line": 105,
      "module": "n2d_uart_mem_port",
      "name": "u_mem_port",
      "nets": [
@@ -11391,7 +11409,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 79,
-     "line": 124,
+     "line": 133,
      "module": "n2d_uart_stream__O1000",
      "name": "u_stream",
      "nets": [
@@ -11497,7 +11515,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 83,
-     "line": 137,
+     "line": 146,
      "module": "n2d_uart_bulk",
      "name": "u_bulk",
      "nets": [
@@ -11570,7 +11588,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 86,
-     "line": 153,
+     "line": 162,
      "module": "n2d_uart_debug_engine__pi3",
      "name": "u_engine",
      "nets": [
@@ -11838,7 +11856,7 @@
      "0": {
       "h": 69.08,
       "w": 138.15,
-      "x": 3544.69,
+      "x": 3545.77,
       "y": 40.0
      },
      "1": {
@@ -12042,7 +12060,7 @@
      "4": {
       "h": 116.31,
       "w": 232.61,
-      "x": 3790.28,
+      "x": 3791.36,
       "y": 181.08
      },
      "40": {
@@ -12262,9 +12280,9 @@
       "y": 554.03
      },
      "73": {
-      "h": 74.73,
-      "w": 149.46,
-      "x": 6434.32,
+      "h": 75.84,
+      "w": 151.68,
+      "x": 6434.29,
       "y": 369.39
      },
      "74": {
@@ -12282,25 +12300,25 @@
      "76": {
       "h": 65.59,
       "w": 131.17,
-      "x": 6904.85,
+      "x": 6907.02,
       "y": 554.03
      },
      "77": {
-      "h": 99.36,
-      "w": 198.71,
+      "h": 100.44,
+      "w": 200.88,
       "x": 5997.6,
       "y": 554.03
      },
      "78": {
       "h": 61.75,
       "w": 123.5,
-      "x": 7064.02,
+      "x": 7066.19,
       "y": 554.03
      },
      "79": {
       "h": 97.8,
       "w": 195.6,
-      "x": 6224.31,
+      "x": 6226.48,
       "y": 554.03
      },
      "8": {
@@ -12312,43 +12330,43 @@
      "80": {
       "h": 42.86,
       "w": 85.71,
-      "x": 6279.25,
+      "x": 6281.42,
       "y": 735.42
      },
      "81": {
       "h": 57.1,
       "w": 114.2,
-      "x": 6265.01,
+      "x": 6267.18,
       "y": 879.7
      },
      "82": {
       "h": 51.36,
       "w": 102.71,
-      "x": 6270.75,
+      "x": 6272.92,
       "y": 1008.8
      },
      "83": {
       "h": 91.08,
       "w": 182.16,
-      "x": 6447.91,
+      "x": 6450.08,
       "y": 554.03
      },
      "84": {
       "h": 54.44,
       "w": 108.89,
-      "x": 6484.54,
+      "x": 6486.71,
       "y": 735.42
      },
      "85": {
       "h": 51.36,
       "w": 102.71,
-      "x": 6487.63,
+      "x": 6489.8,
       "y": 879.7
      },
      "86": {
       "h": 109.39,
       "w": 218.78,
-      "x": 6658.07,
+      "x": 6660.24,
       "y": 554.03
      },
      "87": {
@@ -12942,7 +12960,7 @@
       11
      ]
     ],
-    "width": 7227.52
+    "width": 7229.69
    },
    "modules": {
     "altpll__CB2": {
@@ -13363,10 +13381,10 @@
     },
     "n2a_uart_mem__pi2": {
      "category": "common",
-     "end_line": 499,
+     "end_line": 518,
      "instance_count": 1,
      "line": 13,
-     "loc": 487,
+     "loc": 506,
      "opaque": false,
      "orig_name": "n2a_uart_mem",
      "source": "src/common/rtl/n2a_uart_mem.sv",
@@ -13740,10 +13758,10 @@
     },
     "n2d_uart_debug__pi1": {
      "category": "product",
-     "end_line": 200,
+     "end_line": 209,
      "instance_count": 1,
      "line": 3,
-     "loc": 198,
+     "loc": 207,
      "opaque": false,
      "orig_name": "n2d_uart_debug",
      "source": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
@@ -14082,10 +14100,10 @@
      "sha256": "4b3dfb03538b02eecca36930a8fe452304a6977c5c1c328f7e0a74601225e063"
     },
     {
-     "lines": 499,
+     "lines": 518,
      "path": "src/common/rtl/n2a_uart_mem.sv",
      "role": "design",
-     "sha256": "3ec2a2c71e83901d2604cdd33040298ff4647ebba4f78654b3a2fd7fcdc85eef"
+     "sha256": "f2b89600eb35197930b10bdea38886fb60ced4a6a5a0a5586c87f4d8e6695b21"
     },
     {
      "lines": 118,
@@ -14094,10 +14112,10 @@
      "sha256": "9ee6d45f32b09b9734097e82f6958fa9d163909b14de7c9bbe299e3d3c93d89e"
     },
     {
-     "lines": 200,
+     "lines": 209,
      "path": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
      "role": "design",
-     "sha256": "4c6a8cca8e46782b5cdccbaba5460644307868203b3b346a7d33631bec773e5b"
+     "sha256": "74b917fc0199b5c3c1be4f53b5fa8392e7c742150c773440d6b90631cf826d0e"
     },
     {
      "lines": 376,
@@ -14298,11 +14316,11 @@
      "--top-module",
      "n2d_de10_lite",
      "--Mdir",
-     "workdir/rtl_diagram/nand2doom/verilator/de10-lite-synthesis",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/de10-lite-synthesis",
      "--json-only-output",
-     "workdir/rtl_diagram/nand2doom/verilator/de10-lite-synthesis/n2d_de10_lite.tree.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/de10-lite-synthesis/n2d_de10_lite.tree.json",
      "--json-only-meta-output",
-     "workdir/rtl_diagram/nand2doom/verilator/de10-lite-synthesis/n2d_de10_lite.meta.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/de10-lite-synthesis/n2d_de10_lite.meta.json",
      "-DSYNTHESIS=1",
      "-DN2A_DISABLE_ASSERTIONS=1",
      "src/common/rtl/n2a_rv32_regfile.sv",
@@ -16241,7 +16259,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 69,
-     "line": 60,
+     "line": 67,
      "module": "n2a_uart_rx__C19",
      "name": "uart_rx",
      "nets": [
@@ -16280,7 +16298,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 71,
-     "line": 66,
+     "line": 73,
      "module": "n2a_uart_tx__C19",
      "name": "uart_tx",
      "nets": [
@@ -16301,7 +16319,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 72,
-     "line": 79,
+     "line": 86,
      "module": "n2a_uart_mem__pi2",
      "name": "u_mem_endpoint",
      "nets": [
@@ -16337,7 +16355,13 @@
       "stream_session",
       "tx_byte",
       "tx_ready",
-      "tx_valid"
+      "tx_valid",
+      "unused_628_command_o_4",
+      "unused_628_frame_abort_o_1",
+      "unused_628_frame_start_o_0",
+      "unused_628_header_valid_o_2",
+      "unused_628_response_done_o_3",
+      "unused_628_response_status_o_5"
      ],
      "parent": 68,
      "path": "n2d_integrated_system.u_system.u_debug.u_mem_endpoint",
@@ -16348,7 +16372,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 73,
-     "line": 96,
+     "line": 105,
      "module": "n2d_uart_mem_port",
      "name": "u_mem_port",
      "nets": [
@@ -16381,7 +16405,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 74,
-     "line": 124,
+     "line": 133,
      "module": "n2d_uart_stream__O1000",
      "name": "u_stream",
      "nets": [
@@ -16464,7 +16488,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 77,
-     "line": 137,
+     "line": 146,
      "module": "n2d_uart_bulk",
      "name": "u_bulk",
      "nets": [
@@ -16516,7 +16540,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 79,
-     "line": 153,
+     "line": 162,
      "module": "n2d_uart_debug_engine__pi3",
      "name": "u_engine",
      "nets": [
@@ -16776,13 +16800,13 @@
      "0": {
       "h": 57.3,
       "w": 114.6,
-      "x": 3904.67,
+      "x": 3905.76,
       "y": 40.0
      },
      "1": {
       "h": 116.31,
       "w": 232.61,
-      "x": 3695.63,
+      "x": 3696.72,
       "y": 169.3
      },
      "10": {
@@ -17164,9 +17188,9 @@
       "y": 542.25
      },
      "68": {
-      "h": 74.73,
-      "w": 149.46,
-      "x": 6830.67,
+      "h": 75.84,
+      "w": 151.68,
+      "x": 6830.64,
       "y": 357.61
      },
      "69": {
@@ -17190,55 +17214,55 @@
      "71": {
       "h": 65.59,
       "w": 131.17,
-      "x": 7301.2,
+      "x": 7303.37,
       "y": 542.25
      },
      "72": {
-      "h": 99.36,
-      "w": 198.71,
+      "h": 100.44,
+      "w": 200.88,
       "x": 6393.95,
       "y": 542.25
      },
      "73": {
       "h": 61.75,
       "w": 123.5,
-      "x": 7460.37,
+      "x": 7462.54,
       "y": 542.25
      },
      "74": {
       "h": 97.8,
       "w": 195.6,
-      "x": 6620.66,
+      "x": 6622.83,
       "y": 542.25
      },
      "75": {
       "h": 41.67,
       "w": 83.34,
-      "x": 6676.79,
+      "x": 6678.96,
       "y": 723.64
      },
      "76": {
       "h": 48.24,
       "w": 96.48,
-      "x": 6670.22,
+      "x": 6672.39,
       "y": 867.92
      },
      "77": {
       "h": 91.08,
       "w": 182.16,
-      "x": 6844.26,
+      "x": 6846.43,
       "y": 542.25
      },
      "78": {
       "h": 46.71,
       "w": 93.42,
-      "x": 6888.63,
+      "x": 6890.8,
       "y": 723.64
      },
      "79": {
       "h": 109.39,
       "w": 218.78,
-      "x": 7054.42,
+      "x": 7056.59,
       "y": 542.25
      },
      "8": {
@@ -17268,19 +17292,19 @@
      "83": {
       "h": 54.23,
       "w": 108.46,
-      "x": 7693.68,
+      "x": 7695.85,
       "y": 169.3
      },
      "84": {
       "h": 63.96,
       "w": 127.93,
-      "x": 7611.87,
+      "x": 7614.04,
       "y": 357.61
      },
      "85": {
       "h": 58.08,
       "w": 116.15,
-      "x": 7767.8,
+      "x": 7769.97,
       "y": 357.61
      },
      "9": {
@@ -17727,7 +17751,7 @@
       6
      ]
     ],
-    "width": 7923.95
+    "width": 7926.12
    },
    "modules": {
     "n2a_cdc_bit_sync": {
@@ -17992,10 +18016,10 @@
     },
     "n2a_uart_mem__pi2": {
      "category": "common",
-     "end_line": 499,
+     "end_line": 518,
      "instance_count": 1,
      "line": 13,
-     "loc": 487,
+     "loc": 506,
      "opaque": false,
      "orig_name": "n2a_uart_mem",
      "source": "src/common/rtl/n2a_uart_mem.sv",
@@ -18356,10 +18380,10 @@
     },
     "n2d_uart_debug__pi1": {
      "category": "product",
-     "end_line": 200,
+     "end_line": 209,
      "instance_count": 1,
      "line": 3,
-     "loc": 198,
+     "loc": 207,
      "opaque": false,
      "orig_name": "n2d_uart_debug",
      "source": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
@@ -18689,10 +18713,10 @@
      "sha256": "4b3dfb03538b02eecca36930a8fe452304a6977c5c1c328f7e0a74601225e063"
     },
     {
-     "lines": 499,
+     "lines": 518,
      "path": "src/common/rtl/n2a_uart_mem.sv",
      "role": "design",
-     "sha256": "3ec2a2c71e83901d2604cdd33040298ff4647ebba4f78654b3a2fd7fcdc85eef"
+     "sha256": "f2b89600eb35197930b10bdea38886fb60ced4a6a5a0a5586c87f4d8e6695b21"
     },
     {
      "lines": 118,
@@ -18701,10 +18725,10 @@
      "sha256": "9ee6d45f32b09b9734097e82f6958fa9d163909b14de7c9bbe299e3d3c93d89e"
     },
     {
-     "lines": 200,
+     "lines": 209,
      "path": "src/nand2doom/rtl/other/n2d_uart_debug.sv",
      "role": "design",
-     "sha256": "4c6a8cca8e46782b5cdccbaba5460644307868203b3b346a7d33631bec773e5b"
+     "sha256": "74b917fc0199b5c3c1be4f53b5fa8392e7c742150c773440d6b90631cf826d0e"
     },
     {
      "lines": 376,
@@ -18897,11 +18921,11 @@
      "--top-module",
      "n2d_integrated_system",
      "--Mdir",
-     "workdir/rtl_diagram/nand2doom/verilator/integrated-simulation",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/integrated-simulation",
      "--json-only-output",
-     "workdir/rtl_diagram/nand2doom/verilator/integrated-simulation/n2d_integrated_system.tree.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/integrated-simulation/n2d_integrated_system.tree.json",
      "--json-only-meta-output",
-     "workdir/rtl_diagram/nand2doom/verilator/integrated-simulation/n2d_integrated_system.meta.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/integrated-simulation/n2d_integrated_system.meta.json",
      "src/common/rtl/n2a_sdp_ram_portable.sv",
      "src/common/rtl/n2a_rv32_regfile.sv",
      "src/common/rtl/n2a_cdc_bit_sync.sv",
@@ -20775,9 +20799,9 @@
      "source": "src/nand2doom/rtl/other/n2d_uart_bulk.sv"
     },
     {
-     "end_line": 200,
+     "end_line": 209,
      "line": 3,
-     "loc": 198,
+     "loc": 207,
      "name": "n2d_uart_debug",
      "source": "src/nand2doom/rtl/other/n2d_uart_debug.sv"
     },
@@ -20813,11 +20837,11 @@
      "--top-module",
      "n2d_cached_rv32im",
      "--Mdir",
-     "workdir/rtl_diagram/nand2doom/verilator/cached-core-simulation",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/cached-core-simulation",
      "--json-only-output",
-     "workdir/rtl_diagram/nand2doom/verilator/cached-core-simulation/n2d_cached_rv32im.tree.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/cached-core-simulation/n2d_cached_rv32im.tree.json",
      "--json-only-meta-output",
-     "workdir/rtl_diagram/nand2doom/verilator/cached-core-simulation/n2d_cached_rv32im.meta.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/cached-core-simulation/n2d_cached_rv32im.meta.json",
      "src/common/rtl/n2a_sdp_ram_portable.sv",
      "src/common/rtl/n2a_sync_ram.sv",
      "src/common/rtl/n2a_rv32_regfile.sv",
@@ -21315,9 +21339,9 @@
      "source": "src/nand2doom/rtl/other/n2d_uart_bulk.sv"
     },
     {
-     "end_line": 200,
+     "end_line": 209,
      "line": 3,
-     "loc": 198,
+     "loc": 207,
      "name": "n2d_uart_debug",
      "source": "src/nand2doom/rtl/other/n2d_uart_debug.sv"
     },
@@ -21353,11 +21377,11 @@
      "--top-module",
      "n2d_rv32i_core_step",
      "--Mdir",
-     "workdir/rtl_diagram/nand2doom/verilator/rv32i-step-simulation",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/rv32i-step-simulation",
      "--json-only-output",
-     "workdir/rtl_diagram/nand2doom/verilator/rv32i-step-simulation/n2d_rv32i_core_step.tree.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/rv32i-step-simulation/n2d_rv32i_core_step.tree.json",
      "--json-only-meta-output",
-     "workdir/rtl_diagram/nand2doom/verilator/rv32i-step-simulation/n2d_rv32i_core_step.meta.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2doom/verilator/rv32i-step-simulation/n2d_rv32i_core_step.meta.json",
      "src/common/rtl/n2a_rv32_regfile.sv",
      "src/nand2doom/rtl/core/n2d_rv32i_decode_alu.sv",
      "src/nand2doom/rtl/core/n2d_core_types_pkg.sv",
@@ -21388,7 +21412,7 @@
   "wiki_dir": "wiki/src/nand2doom/rtl-diagram"
  },
  "render_identity_sha256": "b4721a40be5f7c75d36112f9593f413f13e268ea7c7f7786ed0bcd817314ec9e",
- "repository_head": "2171ff874eca398d95311fb70e34ed64a6a2cf93",
+ "repository_head": "0fdfcd60a1f807a7e47fb45610de699fa2487d84",
  "rtl_roots": [
   "src/nand2doom/rtl"
  ],
@@ -21414,10 +21438,10 @@
    "sha256": "ef3086872df5cb5a086f4b4e81760a5b73134faa54ccbb3640cd43200176782e"
   },
   {
-   "lines": 19,
+   "lines": 21,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "5dd01d71dd75f2383e376fa1385dd5ac7e9bce2edb3bcabf9e93e2946dcee9c1"
+   "sha256": "43b7b68d6fb5e57675fbc46ade31404c632971033b0bd2cf44178b564d830989"
   },
   {
    "lines": 47,

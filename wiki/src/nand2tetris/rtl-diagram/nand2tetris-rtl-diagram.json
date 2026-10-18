@@ -601,11 +601,11 @@
      "--top-module",
      "hack_computer_smoke",
      "--Mdir",
-     "workdir/rtl_diagram/nand2tetris/verilator/hack-smoke",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2tetris/verilator/hack-smoke",
      "--json-only-output",
-     "workdir/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.tree.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.tree.json",
      "--json-only-meta-output",
-     "workdir/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.meta.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2tetris/verilator/hack-smoke/hack_computer_smoke.meta.json",
      "src/common/rtl/n2a_sync_ram.sv",
      "src/nand2tetris/rtl/core/hack_alu.sv",
      "src/nand2tetris/rtl/core/hack_cpu.sv",
@@ -1701,11 +1701,11 @@
      "--top-module",
      "hack_computer",
      "--Mdir",
-     "workdir/rtl_diagram/nand2tetris/verilator/hack-computer",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2tetris/verilator/hack-computer",
      "--json-only-output",
-     "workdir/rtl_diagram/nand2tetris/verilator/hack-computer/hack_computer.tree.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2tetris/verilator/hack-computer/hack_computer.tree.json",
      "--json-only-meta-output",
-     "workdir/rtl_diagram/nand2tetris/verilator/hack-computer/hack_computer.meta.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2tetris/verilator/hack-computer/hack_computer.meta.json",
      "src/common/rtl/n2a_rom_portable.sv",
      "src/common/rtl/n2a_sync_ram.sv",
      "src/common/rtl/n2a_tdp_ram_portable.sv",
@@ -4748,11 +4748,11 @@
      "--top-module",
      "hack_chip",
      "--Mdir",
-     "workdir/rtl_diagram/nand2tetris/verilator/hack-chip",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2tetris/verilator/hack-chip",
      "--json-only-output",
-     "workdir/rtl_diagram/nand2tetris/verilator/hack-chip/hack_chip.tree.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2tetris/verilator/hack-chip/hack_chip.tree.json",
      "--json-only-meta-output",
-     "workdir/rtl_diagram/nand2tetris/verilator/hack-chip/hack_chip.meta.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2tetris/verilator/hack-chip/hack_chip.meta.json",
      "src/common/dv/pads/sg13g2_IOPadIn.sv",
      "src/common/dv/pads/sg13g2_IOPadOut4mA.sv",
      "src/common/dv/pads/sg13g2_IOPadVdd.sv",
@@ -4807,7 +4807,7 @@
   "wiki_dir": "wiki/src/nand2tetris/rtl-diagram"
  },
  "render_identity_sha256": "ba22862e78cb6682dad30ea616a8d2f03dc5c7a0f353af442fe68816d596259d",
- "repository_head": "cffee992659edbacd20810ac1605ae57ffd4879f",
+ "repository_head": "0fdfcd60a1f807a7e47fb45610de699fa2487d84",
  "rtl_roots": [
   "src/nand2tetris/rtl"
  ],
@@ -4833,10 +4833,10 @@
    "sha256": "ef3086872df5cb5a086f4b4e81760a5b73134faa54ccbb3640cd43200176782e"
   },
   {
-   "lines": 19,
+   "lines": 21,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "5dd01d71dd75f2383e376fa1385dd5ac7e9bce2edb3bcabf9e93e2946dcee9c1"
+   "sha256": "43b7b68d6fb5e57675fbc46ade31404c632971033b0bd2cf44178b564d830989"
   },
   {
    "lines": 23,

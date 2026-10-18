@@ -87,6 +87,10 @@
     "source": "src/common/rtl/n2a_tdp_ram_portable.sv"
    },
    {
+    "name": "n2a_uart_mem",
+    "source": "src/common/rtl/n2a_uart_mem.sv"
+   },
+   {
     "name": "n2l_atomic",
     "source": "src/nand2linux/rtl/ls/n2l_atomic.sv"
    },
@@ -243,6 +247,22 @@
     "source": "src/nand2linux/rtl/other/n2l_uart16550.sv"
    },
    {
+    "name": "n2l_uart_mem_epoch",
+    "source": "src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv"
+   },
+   {
+    "name": "n2l_uart_mem_hold",
+    "source": "src/nand2linux/rtl/other/n2l_uart_mem_hold.sv"
+   },
+   {
+    "name": "n2l_uart_mem_link",
+    "source": "src/nand2linux/rtl/other/n2l_uart_mem_link.sv"
+   },
+   {
+    "name": "n2l_uart_mem_port",
+    "source": "src/nand2linux/rtl/other/n2l_uart_mem_port.sv"
+   },
+   {
     "name": "n2l_uart_mux",
     "source": "src/nand2linux/rtl/other/n2l_uart_mux.sv"
    },
@@ -386,6 +406,13 @@
     "source": "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv"
    },
    {
+    "end_line": 445,
+    "line": 8,
+    "loc": 438,
+    "name": "n2l_asic_core",
+    "source": "src/nand2linux/rtl/other/n2l_asic_core.sv"
+   },
+   {
     "end_line": 128,
     "line": 3,
     "loc": 126,
@@ -405,7 +432,7 @@
   "files": [
    {
     "path": "src/nand2linux/rtl/core/n2l_cpu.sv",
-    "sha256": "805b46824b284f91a6d0adde92ba814b42dbcf3d79c3cf451c17d1fa6834c45e"
+    "sha256": "de8e744cd46b1f3151e4e95c966e6445773f081e5ecc6d86b649adfc17454717"
    },
    {
     "path": "src/nand2linux/rtl/core/n2l_csr.sv",
@@ -557,7 +584,7 @@
    },
    {
     "path": "src/nand2linux/rtl/ls/n2l_ma.sv",
-    "sha256": "f6280961f8f6ae4c4ae821aacbfa8e5048f7191287f609dbe772f3bc97d830db"
+    "sha256": "3aa1639228994a6826fdb86db833b7a23033e1a36278d154995fe1384e6ac06c"
    },
    {
     "path": "src/nand2linux/rtl/ls/n2l_mc_read_queue.sv",
@@ -577,11 +604,11 @@
    },
    {
     "path": "src/nand2linux/rtl/ls/n2l_sdram_crossing.sv",
-    "sha256": "84d0c4b474df3e5be89c830a1bece47026ece255b6c17f6b9b572bc6eef78487"
+    "sha256": "3cf71bf8d48251c5dbdcf2cb5cabde5d1fae53773156a2e4e5eae5f5db29b961"
    },
    {
     "path": "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
-    "sha256": "d7006eb1890875bb0ac95e9298b7b9274a0ad4bb85bdc105590ee913a306cde9"
+    "sha256": "4858a68c05c98d66c1b921c2f813d4a0f5532b759bc12b567c84e613819b2610"
    },
    {
     "path": "src/nand2linux/rtl/ls/n2l_sdram_pkg.sv",
@@ -592,12 +619,16 @@
     "sha256": "4ec6f0e8369c554c995e7e6f1816afbb31e479da9a77a4e75ff01e05bf4e91db"
    },
    {
+    "path": "src/nand2linux/rtl/other/n2l_asic_core.sv",
+    "sha256": "aef8ebe2fa0fe29ea6dcb6b82e63cb2017a65b9a9b7052d5f0aa4b8cfd0786cd"
+   },
+   {
     "path": "src/nand2linux/rtl/other/n2l_boot_dma_board.sv",
     "sha256": "8c54f19f8054f4d7966ecc8b290c126a0467e889814bcb978fa41168d9aadb47"
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_boot_rom.sv",
-    "sha256": "3ca0a4ffc12873bc657a7f0df02403d1838075870c1ddf61718a892491dacac5"
+    "sha256": "99af0254710c5fd6835a5ede81d9e1e28cab9874f935df52397835b32c8176f8"
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_boot_uart_handoff.sv",
@@ -613,7 +644,7 @@
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_de2_115.sv",
-    "sha256": "43fc6dbe2aaf6b220c348f3e3d3144746e424b0649d7f8d641fd45017f551708"
+    "sha256": "96fffdb61a29088dfd1c529b8d8904814b0af4c11740c0f1a86166a9b35184f5"
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_de2_115_pll.sv",
@@ -649,15 +680,31 @@
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_soc.sv",
-    "sha256": "1df39ad969ad6f75abcfb9a1e15db2078bc2c8cfecf949847a0da7fd3778600e"
+    "sha256": "fee2ae4b51070d8e3d688006e7a3da22e724bda2196312c97767ae0d954903c2"
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_uart16550.sv",
-    "sha256": "0573e768ae5689866c328e5b9d7ab08a34ed2a4638db67097647fb11769fae3c"
+    "sha256": "385a8f3e7d91749c1a764a51c434ebf55ef37805ecdb8b75370bb43a4d1cf94a"
+   },
+   {
+    "path": "src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv",
+    "sha256": "3ec9cf8837f4389093833a4fbfdfa5bc2460bea14f20ac18a869f01714b76285"
+   },
+   {
+    "path": "src/nand2linux/rtl/other/n2l_uart_mem_hold.sv",
+    "sha256": "a8644ca5b47911665c61a03b70a6bad8b652972208dd5f4ce5e42dfde124b5e6"
+   },
+   {
+    "path": "src/nand2linux/rtl/other/n2l_uart_mem_link.sv",
+    "sha256": "2567b302b8758c496d47f7b0635c8b5dd64fcb79f2b1b4210890233ae32d34d0"
+   },
+   {
+    "path": "src/nand2linux/rtl/other/n2l_uart_mem_port.sv",
+    "sha256": "22368ff11d4872944808b2f5470865cb7ec1029a5c99803aac262d05f2e8270c"
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_uart_mux.sv",
-    "sha256": "028cba7c3e1699aa71f9f973445d059a120870c41c5bb56e91f620949f81696f"
+    "sha256": "2bf89520d13f5cf4e30e2c034e4b01ff244c66b1888d5b0340e8ed8755395534"
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_uart_phy.sv",
@@ -665,7 +712,7 @@
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_vga.sv",
-    "sha256": "af465c8178f7a5aa255ed9b14ce4a331cbf531ad09f174512ab85eea51ab231d"
+    "sha256": "cb1a0e58ee9c757749d1c99af3eca1f4996cdd055ae75cf8cdc3ebfbebc79bcb"
    },
    {
     "path": "src/nand2linux/rtl/other/n2l_vga_engine.sv",
@@ -686,7 +733,7 @@
   ],
   "modules": [
    {
-    "end_line": 565,
+    "end_line": 568,
     "line": 15,
     "name": "n2l_cpu",
     "source": "src/nand2linux/rtl/core/n2l_cpu.sv"
@@ -890,7 +937,7 @@
     "source": "src/nand2linux/rtl/ls/n2l_icache_tq.sv"
    },
    {
-    "end_line": 319,
+    "end_line": 320,
     "line": 28,
     "name": "n2l_ma",
     "source": "src/nand2linux/rtl/ls/n2l_ma.sv"
@@ -914,13 +961,13 @@
     "source": "src/nand2linux/rtl/ls/n2l_mmu.sv"
    },
    {
-    "end_line": 135,
+    "end_line": 145,
     "line": 6,
     "name": "n2l_sdram_crossing",
     "source": "src/nand2linux/rtl/ls/n2l_sdram_crossing.sv"
    },
    {
-    "end_line": 537,
+    "end_line": 554,
     "line": 40,
     "name": "n2l_sdram_ctrl",
     "source": "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv"
@@ -932,13 +979,19 @@
     "source": "src/nand2linux/rtl/ls/n2l_tlb.sv"
    },
    {
+    "end_line": 445,
+    "line": 8,
+    "name": "n2l_asic_core",
+    "source": "src/nand2linux/rtl/other/n2l_asic_core.sv"
+   },
+   {
     "end_line": 128,
     "line": 3,
     "name": "n2l_boot_dma_board",
     "source": "src/nand2linux/rtl/other/n2l_boot_dma_board.sv"
    },
    {
-    "end_line": 210,
+    "end_line": 217,
     "line": 31,
     "name": "n2l_boot_rom",
     "source": "src/nand2linux/rtl/other/n2l_boot_rom.sv"
@@ -962,7 +1015,7 @@
     "source": "src/nand2linux/rtl/other/n2l_clint.sv"
    },
    {
-    "end_line": 473,
+    "end_line": 488,
     "line": 26,
     "name": "n2l_de2_115",
     "source": "src/nand2linux/rtl/other/n2l_de2_115.sv"
@@ -1004,19 +1057,43 @@
     "source": "src/nand2linux/rtl/other/n2l_reset_sync.sv"
    },
    {
-    "end_line": 1347,
+    "end_line": 1584,
     "line": 18,
     "name": "n2l_soc",
     "source": "src/nand2linux/rtl/other/n2l_soc.sv"
    },
    {
-    "end_line": 509,
+    "end_line": 510,
     "line": 48,
     "name": "n2l_uart16550",
     "source": "src/nand2linux/rtl/other/n2l_uart16550.sv"
    },
    {
-    "end_line": 284,
+    "end_line": 125,
+    "line": 6,
+    "name": "n2l_uart_mem_epoch",
+    "source": "src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv"
+   },
+   {
+    "end_line": 64,
+    "line": 7,
+    "name": "n2l_uart_mem_hold",
+    "source": "src/nand2linux/rtl/other/n2l_uart_mem_hold.sv"
+   },
+   {
+    "end_line": 71,
+    "line": 8,
+    "name": "n2l_uart_mem_link",
+    "source": "src/nand2linux/rtl/other/n2l_uart_mem_link.sv"
+   },
+   {
+    "end_line": 98,
+    "line": 7,
+    "name": "n2l_uart_mem_port",
+    "source": "src/nand2linux/rtl/other/n2l_uart_mem_port.sv"
+   },
+   {
+    "end_line": 291,
     "line": 30,
     "name": "n2l_uart_mux",
     "source": "src/nand2linux/rtl/other/n2l_uart_mux.sv"
@@ -1028,7 +1105,7 @@
     "source": "src/nand2linux/rtl/other/n2l_uart_phy.sv"
    },
    {
-    "end_line": 284,
+    "end_line": 286,
     "line": 25,
     "name": "n2l_vga",
     "source": "src/nand2linux/rtl/other/n2l_vga.sv"
@@ -1059,7 +1136,7 @@
    }
   ]
  },
- "inventory_sha256": "b32d9f48322b3f55971f42f3b2328b5166995d7e000bc97ea8b3c7ee59e851ca",
+ "inventory_sha256": "b96924b2f72f120e1279cf4d40787cab591b94666dfd4c6226021e2f5687dbf8",
  "loc_metric": {
   "definition": "definition-span: physical lines from the module's 'module' keyword line through its 'endmodule' line inclusive, counting blank and comment lines. A rough source-complexity proxy only; not resources, timing, or FPGA utilization.",
   "name": "definition-span"
@@ -1138,6 +1215,13 @@
      "src/nand2linux/rtl/other/n2l_uart_mux.sv",
      "src/nand2linux/rtl/other/n2l_hostbridge.sv",
      "src/nand2linux/rtl/other/n2l_hostwin.sv",
+     "src/nand2linux/dv/platform/n2l_split_dq_lint.v",
+     "src/common/rtl/n2a_uart_mem_pkg.sv",
+     "src/common/rtl/n2a_uart_mem.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_hold.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_port.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_link.sv",
      "src/nand2linux/rtl/other/n2l_soc.sv",
      "src/common/rtl/n2a_reset_sync.sv",
      "src/common/rtl/n2a_jtag_keyboard.sv",
@@ -1148,7 +1232,7 @@
     "summary": "Canonical CPU, caches, MMU, PS/2 and warm-reset SoC with the SDRAM model fixture, from the asserted n2l_loader_smoke target. Elaboration metadata is not lint or behavioral acceptance.",
     "top": "n2l_loader_fixture"
    },
-   "identity_sha256": "8814a97369a79271c3ef7f8c0b0254d06ba3957f99657fb2c4a57fa52d7578a7",
+   "identity_sha256": "50ed1b8fb854fa31bc65332df7c29b256a213cd3147e00b3d1342f73a6ebaf62",
    "instances": [
     {
      "children": [
@@ -1190,7 +1274,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 1,
-     "line": 64,
+     "line": 74,
      "module": "n2l_soc__pi1",
      "name": "u_n2l_soc",
      "nets": [
@@ -1217,6 +1301,12 @@
       "rst",
       "rst_func",
       "sdram_initialized",
+      "unused_628_loader_isolated_4",
+      "unused_628_loader_rx_byte_2",
+      "unused_628_loader_rx_errors_3",
+      "unused_628_loader_rx_valid_1",
+      "unused_628_loader_tx_ready_0",
+      "unused_628_uart_link_reset_5",
       "unused_b",
       "unused_boot_cpu_run",
       "unused_boot_dma_data",
@@ -1232,6 +1322,8 @@
       "unused_hsync",
       "unused_jtag_tdo",
       "unused_r",
+      "unused_split_dq_enable",
+      "unused_split_dq_output",
       "unused_uart_irq",
       "unused_uart_tx",
       "unused_vsync",
@@ -1256,7 +1348,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 2,
-     "line": 475,
+     "line": 531,
      "module": "n2l_cpu__R80000000",
      "name": "u_rv_cpu",
      "nets": [
@@ -1265,6 +1357,7 @@
       "core2dmem_ready_Q103H",
       "core2dmem_req_Q103H",
       "core2dmem_req_valid_Q103H",
+      "cpu_reset",
       "debug_halt_ack",
       "debug_halt_req",
       "debug_pc_rst",
@@ -1298,7 +1391,6 @@
       "platform_pmon_events",
       "retire_Q105H",
       "retire_valid_Q105H",
-      "rst_func_i",
       "warm_quiesce_req"
      ],
      "parent": 1,
@@ -1310,7 +1402,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 3,
-     "line": 245,
+     "line": 247,
      "module": "n2l_if__R80000000",
      "name": "u_rv_if",
      "nets": [
@@ -1345,7 +1437,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 4,
-     "line": 269,
+     "line": 271,
      "module": "n2l_ctrl",
      "name": "u_rv_ctrl",
      "nets": [
@@ -1421,7 +1513,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 5,
-     "line": 335,
+     "line": 337,
      "module": "n2l_dec",
      "name": "u_rv_dec",
      "nets": [
@@ -1470,7 +1562,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 7,
-     "line": 356,
+     "line": 358,
      "module": "n2l_exe",
      "name": "u_rv_exe",
      "nets": [
@@ -1543,7 +1635,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 9,
-     "line": 396,
+     "line": 398,
      "module": "n2l_csr",
      "name": "u_rv_csr",
      "nets": [
@@ -1574,7 +1666,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 10,
-     "line": 425,
+     "line": 427,
      "module": "n2l_mmu",
      "name": "u_rv_mmu",
      "nets": [
@@ -1667,7 +1759,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 13,
-     "line": 467,
+     "line": 469,
      "module": "n2l_ma",
      "name": "u_rv_ma",
      "nets": [
@@ -1696,6 +1788,7 @@
       "dtlb_permitted_Q103H",
       "exc_cause_Q103H",
       "exc_value_Q103H",
+      "external_reservation_clear",
       "instruction_Q103H",
       "instruction_Q104H",
       "ma_ctrl_Q102H",
@@ -1723,7 +1816,7 @@
      "depth": 4,
      "gen_scope": "",
      "id": 14,
-     "line": 177,
+     "line": 178,
      "module": "n2l_atomic",
      "name": "u_rv_atomic",
      "nets": [
@@ -1740,6 +1833,7 @@
       "dmem_rd_data_Q105H",
       "dmem_vaddr_Q102H",
       "dmem_wr_data_Q102H",
+      "external_reservation_clear",
       "rst",
       "slot_req_valid_Q103H"
      ],
@@ -1752,7 +1846,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 15,
-     "line": 525,
+     "line": 528,
      "module": "n2l_wb",
      "name": "u_rv_wb",
      "nets": [
@@ -1779,7 +1873,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 16,
-     "line": 532,
+     "line": 604,
      "module": "n2l_bus",
      "name": "u_n2l_bus",
      "nets": [
@@ -1807,13 +1901,13 @@
       "host_hostwin_req",
       "host_mailbox_rd_word",
       "host_mailbox_req",
-      "host_mem_req_ready",
-      "host_mem_resp",
       "host_plic_rd_word",
       "host_plic_req",
       "host_ram_rd_done",
       "host_ram_rd_word",
       "host_ram_req",
+      "host_ready_internal",
+      "host_rsp_internal",
       "host_uart_rd_word",
       "host_uart_req",
       "host_vga_rd_word",
@@ -1855,10 +1949,11 @@
      "depth": 2,
      "gen_scope": "",
      "id": 17,
-     "line": 630,
+     "line": 702,
      "module": "n2l_icache__S9_W3",
      "name": "u_rv_icache",
      "nets": [
+      "cache_reset",
       "clk",
       "dclean_busy",
       "fence_i_Q102H",
@@ -1879,8 +1974,7 @@
       "imem_rd_en_Q100H",
       "imem_ready_Q101H",
       "imem_word_addr_Q100H",
-      "ram_resp_same_cycle",
-      "rst_func_i"
+      "ram_resp_same_cycle"
      ],
      "parent": 1,
      "path": "n2l_loader_fixture.u_n2l_soc.u_rv_icache",
@@ -2111,7 +2205,7 @@
      "gen_scope": "",
      "id": 25,
      "line": 61,
-     "module": "n2a_sdp_ram_enabled__pi3",
+     "module": "n2a_sdp_ram_enabled__pi4",
      "name": "u_ram",
      "nets": [
       "clear",
@@ -2135,10 +2229,11 @@
      "depth": 2,
      "gen_scope": "",
      "id": 26,
-     "line": 686,
+     "line": 758,
      "module": "n2l_dcache__S8_W2",
      "name": "u_rv_dcache",
      "nets": [
+      "cache_reset",
       "clk",
       "core2dmem_ready_Q103H",
       "d_fill_demand",
@@ -2183,8 +2278,7 @@
       "ram_wr_free",
       "ram_wr_line_req",
       "ram_wr_ready",
-      "ram_wr_req_Q103H",
-      "rst_func_i"
+      "ram_wr_req_Q103H"
      ],
      "parent": 1,
      "path": "n2l_loader_fixture.u_n2l_soc.u_rv_dcache",
@@ -2688,7 +2782,7 @@
      "depth": 2,
      "gen_scope": "gen_boot_rom",
      "id": 43,
-     "line": 747,
+     "line": 820,
      "module": "n2l_boot_rom__Pz1",
      "name": "u_n2l_boot_rom",
      "nets": [
@@ -2720,7 +2814,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 44,
-     "line": 186,
+     "line": 193,
      "module": "n2a_rom__D80_Iz3",
      "name": "u_rom",
      "nets": [
@@ -2740,7 +2834,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 45,
-     "line": 830,
+     "line": 904,
      "module": "n2l_mem_ctrl",
      "name": "u_n2l_mem_ctrl",
      "nets": [
@@ -2758,6 +2852,7 @@
       "mc_fill_return_addr",
       "mc_fill_return_id",
       "memory_pmon_events",
+      "memory_quiesce",
       "ram_wr_free",
       "sdram_data_late",
       "sdram_data_late_line",
@@ -2787,8 +2882,7 @@
       "sdram_wr_ready",
       "sdram_wr_req_Q103H",
       "sdram_writes_pending",
-      "unused_mc_data_ready",
-      "warm_mem_quiesce"
+      "unused_mc_data_ready"
      ],
      "parent": 1,
      "path": "n2l_loader_fixture.u_n2l_soc.u_n2l_mem_ctrl",
@@ -2858,8 +2952,8 @@
      "depth": 2,
      "gen_scope": "",
      "id": 48,
-     "line": 1000,
-     "module": "n2l_sdram_ctrl__Ra0_RBc3_RC1",
+     "line": 1107,
+     "module": "n2l_sdram_ctrl__pi2",
      "name": "u_n2l_sdram_ctrl",
      "nets": [
       "DRAM_ADDR",
@@ -2867,8 +2961,9 @@
       "DRAM_CAS_N",
       "DRAM_CKE",
       "DRAM_CS_N",
-      "DRAM_DQ",
       "DRAM_DQM",
+      "DRAM_DQ_o",
+      "DRAM_DQ_oe",
       "DRAM_RAS_N",
       "DRAM_WE_N",
       "controller_clk",
@@ -2889,8 +2984,9 @@
       "ctrl_safe",
       "ctrl_valid",
       "ctrl_write",
-      "sdram_rst",
-      "warm_mem_quiesce"
+      "memory_quiesce",
+      "sdram_dq_input",
+      "sdram_rst"
      ],
      "parent": 1,
      "path": "n2l_loader_fixture.u_n2l_soc.u_n2l_sdram_ctrl",
@@ -2901,7 +2997,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 49,
-     "line": 1033,
+     "line": 1143,
      "module": "n2l_clint__M0",
      "name": "u_rv_clint",
      "nets": [
@@ -2926,7 +3022,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 50,
-     "line": 1049,
+     "line": 1159,
      "module": "n2l_plic",
      "name": "u_rv_plic",
      "nets": [
@@ -2949,7 +3045,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 51,
-     "line": 1069,
+     "line": 1179,
      "module": "n2l_uart16550__Sz1_D1",
      "name": "u_rv_uart16550",
      "nets": [
@@ -2978,7 +3074,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 52,
-     "line": 1094,
+     "line": 1324,
      "module": "n2l_uart_mux",
      "name": "u_n2l_uart_mux",
      "nets": [
@@ -2990,10 +3086,6 @@
       "bulk_rx_valid",
       "clk",
       "console_bit_clks",
-      "console_rx_byte",
-      "console_rx_valid",
-      "console_tx_byte",
-      "console_tx_valid",
       "hb_char_clks_unused",
       "hb_con_rx_dropped",
       "hb_con_tx_dropped_unused",
@@ -3005,6 +3097,12 @@
       "hb_pkt_tx_byte",
       "hb_pkt_tx_ready",
       "hb_pkt_tx_valid",
+      "mux_con_ready",
+      "mux_idle",
+      "mux_rx_byte",
+      "mux_rx_valid",
+      "mux_tx_byte",
+      "mux_tx_valid",
       "rst_func_i",
       "uart_rx_byte",
       "uart_rx_valid",
@@ -3025,7 +3123,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 53,
-     "line": 1121,
+     "line": 1353,
      "module": "n2l_hostwin",
      "name": "u_n2l_hostwin",
      "nets": [
@@ -3143,7 +3241,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 58,
-     "line": 1138,
+     "line": 1370,
      "module": "n2l_hostbridge__T2faf080",
      "name": "u_n2l_hostbridge",
      "nets": [
@@ -3181,7 +3279,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 59,
-     "line": 1157,
+     "line": 1389,
      "module": "n2l_vga",
      "name": "u_n2l_vga",
      "nets": [
@@ -3189,6 +3287,7 @@
       "core2dmem_ready_Q103H",
       "host_vga_rd_word",
       "host_vga_req",
+      "pixel_reset",
       "rst_func_i",
       "vga_b",
       "vga_g",
@@ -3217,7 +3316,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 60,
-     "line": 169,
+     "line": 170,
      "module": "n2l_vga_ram",
      "name": "u_n2l_vga_ram_text",
      "nets": [
@@ -3506,7 +3605,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 73,
-     "line": 183,
+     "line": 184,
      "module": "n2l_vga_ram",
      "name": "u_n2l_vga_ram_font",
      "nets": [
@@ -3786,7 +3885,7 @@
      "depth": 3,
      "gen_scope": "gen_scanout",
      "id": 86,
-     "line": 219,
+     "line": 221,
      "module": "n2l_vga_sync_gen",
      "name": "u_n2l_vga_sync_gen",
      "nets": [
@@ -3807,7 +3906,7 @@
      "depth": 3,
      "gen_scope": "gen_scanout",
      "id": 87,
-     "line": 229,
+     "line": 231,
      "module": "n2l_vga_engine",
      "name": "u_n2l_vga_engine",
      "nets": [
@@ -3845,7 +3944,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 88,
-     "line": 1180,
+     "line": 1413,
      "module": "n2a_jtag_keyboard",
      "name": "u_jtag_keyboard",
      "nets": [
@@ -3944,7 +4043,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 93,
-     "line": 1187,
+     "line": 1420,
      "module": "n2l_ps2",
      "name": "u_n2l_ps2",
      "nets": [
@@ -4037,8 +4136,8 @@
      "depth": 2,
      "gen_scope": "",
      "id": 97,
-     "line": 1232,
-     "module": "n2l_warm_reset__pi2",
+     "line": 1465,
+     "module": "n2l_warm_reset__pi3",
      "name": "u_n2l_warm_reset",
      "nets": [
       "clk",
@@ -4070,7 +4169,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 98,
-     "line": 130,
+     "line": 143,
      "module": "n2l_sdram_model",
      "name": "u_n2l_sdram_model",
      "nets": [
@@ -4102,7 +4201,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 99,
-     "line": 139,
+     "line": 152,
      "module": "n2l_uart_phy",
      "name": "u_n2l_uart_phy",
      "nets": [
@@ -4128,607 +4227,607 @@
    ],
    "kind": "simulation",
    "layout": {
-    "height": 1198.35,
+    "height": 1202.25,
     "nodes": {
      "0": {
-      "h": 73.2,
-      "w": 146.4,
-      "x": 5275.84,
+      "h": 74.86,
+      "w": 149.71,
+      "x": 5276.93,
       "y": 40.0
      },
      "1": {
-      "h": 122.88,
-      "w": 245.76,
-      "x": 5220.32,
-      "y": 185.2
+      "h": 125.12,
+      "w": 250.24,
+      "x": 5220.83,
+      "y": 186.86
      },
      "10": {
       "h": 114.34,
       "w": 228.67,
-      "x": 3838.55,
-      "y": 573.36
+      "x": 4068.42,
+      "y": 577.26
      },
      "11": {
       "h": 79.75,
       "w": 159.5,
-      "x": 3779.39,
-      "y": 769.75
+      "x": 4009.26,
+      "y": 773.65
      },
      "12": {
       "h": 79.75,
       "w": 159.5,
-      "x": 3966.89,
-      "y": 769.75
+      "x": 4196.76,
+      "y": 773.65
      },
      "13": {
-      "h": 84.92,
-      "w": 169.84,
-      "x": 4154.39,
-      "y": 573.36
+      "h": 85.01,
+      "w": 170.02,
+      "x": 4384.26,
+      "y": 577.26
      },
      "14": {
       "h": 80.51,
       "w": 161.02,
-      "x": 4158.8,
-      "y": 769.75
+      "x": 4388.76,
+      "y": 773.65
      },
      "15": {
       "h": 64.46,
       "w": 128.92,
-      "x": 4723.66,
-      "y": 573.36
+      "x": 4953.71,
+      "y": 577.26
      },
      "16": {
       "h": 103.57,
       "w": 207.14,
-      "x": 5133.56,
-      "y": 380.08
+      "x": 5363.61,
+      "y": 383.98
      },
      "17": {
       "h": 114.04,
       "w": 228.07,
-      "x": 455.85,
-      "y": 380.08
+      "x": 985.19,
+      "y": 383.98
      },
      "18": {
       "h": 67.9,
       "w": 135.8,
-      "x": 501.99,
-      "y": 573.36
+      "x": 1031.32,
+      "y": 577.26
      },
      "19": {
       "h": 83.08,
       "w": 166.16,
-      "x": 233.97,
-      "y": 769.75
+      "x": 763.3,
+      "y": 773.65
      },
      "2": {
-      "h": 102.82,
-      "w": 205.65,
-      "x": 4093.71,
-      "y": 380.08
+      "h": 102.97,
+      "w": 205.95,
+      "x": 4323.52,
+      "y": 383.98
      },
      "20": {
       "h": 70.22,
       "w": 140.44,
-      "x": 596.75,
-      "y": 769.75
+      "x": 1126.08,
+      "y": 773.65
      },
      "21": {
       "h": 107.21,
       "w": 214.42,
-      "x": 559.76,
-      "y": 930.9
+      "x": 1089.09,
+      "y": 934.8
      },
      "22": {
       "h": 51.81,
       "w": 103.63,
-      "x": 428.13,
-      "y": 930.9
+      "x": 957.46,
+      "y": 934.8
      },
      "23": {
       "h": 48.24,
       "w": 96.48,
-      "x": 431.7,
-      "y": 1110.11
+      "x": 961.04,
+      "y": 1114.01
      },
      "24": {
       "h": 51.81,
       "w": 103.63,
-      "x": 802.18,
-      "y": 930.9
+      "x": 1331.51,
+      "y": 934.8
      },
      "25": {
       "h": 48.24,
       "w": 96.48,
-      "x": 805.75,
-      "y": 1110.11
+      "x": 1335.09,
+      "y": 1114.01
      },
      "26": {
       "h": 121.28,
       "w": 242.57,
-      "x": 2125.11,
-      "y": 380.08
+      "x": 2354.97,
+      "y": 383.98
      },
      "27": {
       "h": 67.9,
       "w": 135.8,
-      "x": 2178.49,
-      "y": 573.36
+      "x": 2408.36,
+      "y": 577.26
      },
      "28": {
       "h": 89.15,
       "w": 178.31,
-      "x": 1904.39,
-      "y": 769.75
+      "x": 2134.26,
+      "y": 773.65
      },
      "29": {
       "h": 82.78,
       "w": 165.57,
-      "x": 1233.27,
-      "y": 930.9
+      "x": 1463.14,
+      "y": 934.8
      },
      "3": {
       "h": 93.54,
       "w": 187.09,
-      "x": 3287.51,
-      "y": 573.36
+      "x": 3517.38,
+      "y": 577.26
      },
      "30": {
       "h": 82.78,
       "w": 165.57,
-      "x": 1426.84,
-      "y": 930.9
+      "x": 1656.71,
+      "y": 934.8
      },
      "31": {
       "h": 82.78,
       "w": 165.57,
-      "x": 1620.41,
-      "y": 930.9
+      "x": 1850.28,
+      "y": 934.8
      },
      "32": {
       "h": 82.78,
       "w": 165.57,
-      "x": 1813.98,
-      "y": 930.9
+      "x": 2043.85,
+      "y": 934.8
      },
      "33": {
       "h": 82.78,
       "w": 165.57,
-      "x": 2007.55,
-      "y": 930.9
+      "x": 2237.42,
+      "y": 934.8
      },
      "34": {
       "h": 82.78,
       "w": 165.57,
-      "x": 2201.12,
-      "y": 930.9
+      "x": 2430.99,
+      "y": 934.8
      },
      "35": {
       "h": 82.78,
       "w": 165.57,
-      "x": 2394.69,
-      "y": 930.9
+      "x": 2624.56,
+      "y": 934.8
      },
      "36": {
       "h": 82.78,
       "w": 165.57,
-      "x": 2588.26,
-      "y": 930.9
+      "x": 2818.13,
+      "y": 934.8
      },
      "37": {
       "h": 70.22,
       "w": 140.44,
-      "x": 2950.45,
-      "y": 769.75
+      "x": 3180.32,
+      "y": 773.65
      },
      "38": {
       "h": 107.21,
       "w": 214.42,
-      "x": 2913.46,
-      "y": 930.9
+      "x": 3143.33,
+      "y": 934.8
      },
      "39": {
       "h": 51.81,
       "w": 103.63,
-      "x": 2781.83,
-      "y": 930.9
+      "x": 3011.7,
+      "y": 934.8
      },
      "4": {
       "h": 124.39,
       "w": 248.79,
-      "x": 3502.6,
-      "y": 573.36
+      "x": 3732.47,
+      "y": 577.26
      },
      "40": {
       "h": 48.24,
       "w": 96.48,
-      "x": 2785.4,
-      "y": 1110.11
+      "x": 3015.27,
+      "y": 1114.01
      },
      "41": {
       "h": 51.81,
       "w": 103.63,
-      "x": 3155.88,
-      "y": 930.9
+      "x": 3385.75,
+      "y": 934.8
      },
      "42": {
       "h": 48.24,
       "w": 96.48,
-      "x": 3159.45,
-      "y": 1110.11
+      "x": 3389.32,
+      "y": 1114.01
      },
      "43": {
-      "h": 72.41,
-      "w": 144.82,
-      "x": 5880.3,
-      "y": 380.08
+      "h": 73.33,
+      "w": 146.66,
+      "x": 6110.35,
+      "y": 383.98
      },
      "44": {
       "h": 49.95,
       "w": 99.9,
-      "x": 5902.76,
-      "y": 573.36
+      "x": 6133.73,
+      "y": 577.26
      },
      "45": {
       "h": 103.67,
       "w": 207.33,
-      "x": 965.88,
-      "y": 380.08
+      "x": 495.91,
+      "y": 383.98
      },
      "46": {
       "h": 60.86,
       "w": 121.73,
-      "x": 933.81,
-      "y": 573.36
+      "x": 463.84,
+      "y": 577.26
      },
      "47": {
       "h": 60.86,
       "w": 121.73,
-      "x": 1083.54,
-      "y": 573.36
+      "x": 613.57,
+      "y": 577.26
      },
      "48": {
-      "h": 99.99,
-      "w": 199.98,
-      "x": 6053.12,
-      "y": 380.08
+      "h": 100.93,
+      "w": 201.87,
+      "x": 233.97,
+      "y": 383.98
      },
      "49": {
       "h": 76.08,
       "w": 152.16,
-      "x": 6489.68,
-      "y": 380.08
+      "x": 6285.01,
+      "y": 383.98
      },
      "5": {
       "h": 57.3,
       "w": 114.6,
-      "x": 4579.71,
-      "y": 573.36
+      "x": 4809.76,
+      "y": 577.26
      },
      "50": {
       "h": 80.08,
       "w": 160.16,
-      "x": 6669.84,
-      "y": 380.08
+      "x": 6465.17,
+      "y": 383.98
      },
      "51": {
-      "h": 97.86,
-      "w": 195.72,
-      "x": 6858.0,
-      "y": 380.08
+      "h": 97.92,
+      "w": 195.85,
+      "x": 6653.33,
+      "y": 383.98
      },
      "52": {
-      "h": 81.25,
-      "w": 162.5,
-      "x": 7081.72,
-      "y": 380.08
+      "h": 81.97,
+      "w": 163.94,
+      "x": 6877.18,
+      "y": 383.98
      },
      "53": {
       "h": 68.2,
       "w": 136.39,
-      "x": 5542.31,
-      "y": 380.08
+      "x": 5772.35,
+      "y": 383.98
      },
      "54": {
       "h": 49.95,
       "w": 99.9,
-      "x": 5368.7,
-      "y": 573.36
+      "x": 5598.75,
+      "y": 577.26
      },
      "55": {
       "h": 49.95,
       "w": 99.9,
-      "x": 5496.6,
-      "y": 573.36
+      "x": 5726.65,
+      "y": 577.26
      },
      "56": {
       "h": 49.95,
       "w": 99.9,
-      "x": 5624.5,
-      "y": 573.36
+      "x": 5854.55,
+      "y": 577.26
      },
      "57": {
       "h": 49.95,
       "w": 99.9,
-      "x": 5752.4,
-      "y": 573.36
+      "x": 5982.45,
+      "y": 577.26
      },
      "58": {
       "h": 94.53,
       "w": 189.06,
-      "x": 7272.22,
-      "y": 380.08
+      "x": 7069.12,
+      "y": 383.98
      },
      "59": {
-      "h": 81.77,
-      "w": 163.53,
-      "x": 8545.65,
-      "y": 380.08
+      "h": 81.97,
+      "w": 163.94,
+      "x": 8342.34,
+      "y": 383.98
      },
      "6": {
       "h": 58.65,
       "w": 117.3,
-      "x": 4578.36,
-      "y": 769.75
+      "x": 4808.41,
+      "y": 773.65
      },
      "60": {
       "h": 55.28,
       "w": 110.56,
-      "x": 7926.6,
-      "y": 573.36
+      "x": 7723.5,
+      "y": 577.26
      },
      "61": {
       "h": 50.66,
       "w": 101.32,
-      "x": 7489.28,
-      "y": 769.75
+      "x": 7286.18,
+      "y": 773.65
      },
      "62": {
       "h": 46.71,
       "w": 93.42,
-      "x": 7493.23,
-      "y": 930.9
+      "x": 7290.13,
+      "y": 934.8
      },
      "63": {
       "h": 47.99,
       "w": 95.98,
-      "x": 8006.56,
-      "y": 769.75
+      "x": 7803.46,
+      "y": 773.65
      },
      "64": {
       "h": 50.66,
       "w": 101.32,
-      "x": 7618.6,
-      "y": 769.75
+      "x": 7415.5,
+      "y": 773.65
      },
      "65": {
       "h": 46.71,
       "w": 93.42,
-      "x": 7622.55,
-      "y": 930.9
+      "x": 7419.45,
+      "y": 934.8
      },
      "66": {
       "h": 47.99,
       "w": 95.98,
-      "x": 8130.54,
-      "y": 769.75
+      "x": 7927.44,
+      "y": 773.65
      },
      "67": {
       "h": 50.66,
       "w": 101.32,
-      "x": 7747.92,
-      "y": 769.75
+      "x": 7544.82,
+      "y": 773.65
      },
      "68": {
       "h": 46.71,
       "w": 93.42,
-      "x": 7751.87,
-      "y": 930.9
+      "x": 7548.77,
+      "y": 934.8
      },
      "69": {
       "h": 47.99,
       "w": 95.98,
-      "x": 8254.52,
-      "y": 769.75
+      "x": 8051.42,
+      "y": 773.65
      },
      "7": {
       "h": 99.06,
       "w": 198.13,
-      "x": 4352.23,
-      "y": 573.36
+      "x": 4582.28,
+      "y": 577.26
      },
      "70": {
       "h": 50.66,
       "w": 101.32,
-      "x": 7877.24,
-      "y": 769.75
+      "x": 7674.14,
+      "y": 773.65
      },
      "71": {
       "h": 46.71,
       "w": 93.42,
-      "x": 7881.19,
-      "y": 930.9
+      "x": 7678.09,
+      "y": 934.8
      },
      "72": {
       "h": 47.99,
       "w": 95.98,
-      "x": 8378.5,
-      "y": 769.75
+      "x": 8175.4,
+      "y": 773.65
      },
      "73": {
       "h": 55.28,
       "w": 110.56,
-      "x": 8939.8,
-      "y": 573.36
+      "x": 8736.7,
+      "y": 577.26
      },
      "74": {
       "h": 50.66,
       "w": 101.32,
-      "x": 8502.48,
-      "y": 769.75
+      "x": 8299.38,
+      "y": 773.65
      },
      "75": {
       "h": 46.71,
       "w": 93.42,
-      "x": 8506.43,
-      "y": 930.9
+      "x": 8303.33,
+      "y": 934.8
      },
      "76": {
       "h": 47.99,
       "w": 95.98,
-      "x": 9019.76,
-      "y": 769.75
+      "x": 8816.66,
+      "y": 773.65
      },
      "77": {
       "h": 50.66,
       "w": 101.32,
-      "x": 8631.8,
-      "y": 769.75
+      "x": 8428.7,
+      "y": 773.65
      },
      "78": {
       "h": 46.71,
       "w": 93.42,
-      "x": 8635.75,
-      "y": 930.9
+      "x": 8432.65,
+      "y": 934.8
      },
      "79": {
       "h": 47.99,
       "w": 95.98,
-      "x": 9143.74,
-      "y": 769.75
+      "x": 8940.64,
+      "y": 773.65
      },
      "8": {
       "h": 85.57,
       "w": 171.14,
-      "x": 4365.72,
-      "y": 769.75
+      "x": 4595.78,
+      "y": 773.65
      },
      "80": {
       "h": 50.66,
       "w": 101.32,
-      "x": 8761.12,
-      "y": 769.75
+      "x": 8558.02,
+      "y": 773.65
      },
      "81": {
       "h": 46.71,
       "w": 93.42,
-      "x": 8765.07,
-      "y": 930.9
+      "x": 8561.97,
+      "y": 934.8
      },
      "82": {
       "h": 47.99,
       "w": 95.98,
-      "x": 9267.72,
-      "y": 769.75
+      "x": 9064.62,
+      "y": 773.65
      },
      "83": {
       "h": 50.66,
       "w": 101.32,
-      "x": 8890.44,
-      "y": 769.75
+      "x": 8687.34,
+      "y": 773.65
      },
      "84": {
       "h": 46.71,
       "w": 93.42,
-      "x": 8894.39,
-      "y": 930.9
+      "x": 8691.29,
+      "y": 934.8
      },
      "85": {
       "h": 47.99,
       "w": 95.98,
-      "x": 9391.7,
-      "y": 769.75
+      "x": 9188.6,
+      "y": 773.65
      },
      "86": {
       "h": 49.71,
       "w": 99.42,
-      "x": 9666.12,
-      "y": 573.36
+      "x": 9463.02,
+      "y": 577.26
      },
      "87": {
       "h": 61.22,
       "w": 122.44,
-      "x": 9515.68,
-      "y": 573.36
+      "x": 9312.58,
+      "y": 577.26
      },
      "88": {
       "h": 68.34,
       "w": 136.69,
-      "x": 9939.78,
-      "y": 380.08
+      "x": 9736.68,
+      "y": 383.98
      },
      "89": {
       "h": 42.86,
       "w": 85.71,
-      "x": 10022.12,
-      "y": 573.36
+      "x": 9819.02,
+      "y": 577.26
      },
      "9": {
       "h": 112.49,
       "w": 224.98,
-      "x": 4880.58,
-      "y": 573.36
+      "x": 5110.63,
+      "y": 577.26
      },
      "90": {
       "h": 42.86,
       "w": 85.71,
-      "x": 9908.41,
-      "y": 573.36
+      "x": 9705.31,
+      "y": 577.26
      },
      "91": {
       "h": 43.43,
       "w": 86.87,
-      "x": 10135.83,
-      "y": 573.36
+      "x": 9932.73,
+      "y": 577.26
      },
      "92": {
       "h": 43.43,
       "w": 86.87,
-      "x": 9793.54,
-      "y": 573.36
+      "x": 9590.44,
+      "y": 577.26
      },
      "93": {
       "h": 63.3,
       "w": 126.59,
-      "x": 10288.28,
-      "y": 380.08
+      "x": 10085.18,
+      "y": 383.98
      },
      "94": {
       "h": 54.44,
       "w": 108.89,
-      "x": 10297.12,
-      "y": 573.36
+      "x": 10094.02,
+      "y": 577.26
      },
      "95": {
       "h": 43.43,
       "w": 86.87,
-      "x": 10250.7,
-      "y": 769.75
+      "x": 10047.6,
+      "y": 773.65
      },
      "96": {
       "h": 43.43,
       "w": 86.87,
-      "x": 10365.57,
-      "y": 769.75
+      "x": 10162.47,
+      "y": 773.65
      },
      "97": {
       "h": 90.29,
       "w": 180.58,
-      "x": 6281.1,
-      "y": 380.08
+      "x": 10277.34,
+      "y": 383.98
      },
      "98": {
       "h": 88.82,
       "w": 177.64,
-      "x": 10480.44,
-      "y": 185.2
+      "x": 10485.92,
+      "y": 186.86
      },
      "99": {
       "h": 82.98,
       "w": 165.97,
       "x": 40.0,
-      "y": 185.2
+      "y": 186.86
      }
     },
     "order": {
@@ -4738,15 +4837,14 @@
       98
      ],
      "1": [
-      17,
+      48,
       45,
+      17,
       26,
       2,
       16,
       53,
       43,
-      48,
-      97,
       49,
       50,
       51,
@@ -4754,7 +4852,8 @@
       58,
       59,
       88,
-      93
+      93,
+      97
      ],
      "10": [
       11,
@@ -4904,32 +5003,32 @@
     },
     "rows": {
      "0": {
-      "height": 73.2,
+      "height": 74.86,
       "top": 40.0
      },
      "1": {
-      "height": 122.88,
-      "top": 185.2
+      "height": 125.12,
+      "top": 186.86
      },
      "2": {
       "height": 121.28,
-      "top": 380.08
+      "top": 383.98
      },
      "3": {
       "height": 124.39,
-      "top": 573.36
+      "top": 577.26
      },
      "4": {
       "height": 89.15,
-      "top": 769.75
+      "top": 773.65
      },
      "5": {
       "height": 107.21,
-      "top": 930.9
+      "top": 934.8
      },
      "6": {
       "height": 48.24,
-      "top": 1110.11
+      "top": 1114.01
      }
     },
     "sibling_links": [
@@ -5110,11 +5209,6 @@
      ],
      [
       16,
-      58,
-      2
-     ],
-     [
-      16,
       59,
       4
      ],
@@ -5131,7 +5225,7 @@
      [
       17,
       26,
-      4
+      5
      ],
      [
       17,
@@ -5194,19 +5288,9 @@
       1
      ],
      [
-      45,
-      97,
-      1
-     ],
-     [
       46,
       47,
       5
-     ],
-     [
-      48,
-      97,
-      1
      ],
      [
       51,
@@ -5424,7 +5508,7 @@
       2
      ]
     ],
-    "width": 10698.08
+    "width": 10703.56
    },
    "modules": {
     "n2a_cdc_bit_sync": {
@@ -5557,7 +5641,7 @@
      "tldr": "Common same-clock simple-dual-port RAM with an explicit read enable: one-edge registered read-first data, holding the previous read result while disabled, and independent writes. Source lists select portable storage or the Intel altsyncram backend; no reset or initialization.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram_enabled__pi3": {
+    "n2a_sdp_ram_enabled__pi4": {
      "category": "common",
      "end_line": 57,
      "instance_count": 1,
@@ -5566,7 +5650,7 @@
      "opaque": false,
      "orig_name": "n2a_sdp_ram_enabled",
      "source": "src/common/rtl/n2a_sdp_ram_portable.sv",
-     "specialization": "pi3",
+     "specialization": "pi4",
      "tldr": "Common same-clock simple-dual-port RAM with an explicit read enable: one-edge registered read-first data, holding the previous read result while disabled, and independent writes. Source lists select portable storage or the Intel altsyncram backend; no reset or initialization.",
      "tldr_source": "curated"
     },
@@ -5624,10 +5708,10 @@
     },
     "n2l_boot_rom__Pz1": {
      "category": "product",
-     "end_line": 210,
+     "end_line": 217,
      "instance_count": 1,
      "line": 31,
-     "loc": 180,
+     "loc": 187,
      "opaque": false,
      "orig_name": "n2l_boot_rom",
      "source": "src/nand2linux/rtl/other/n2l_boot_rom.sv",
@@ -5793,10 +5877,10 @@
     },
     "n2l_cpu__R80000000": {
      "category": "product",
-     "end_line": 565,
+     "end_line": 568,
      "instance_count": 1,
      "line": 15,
-     "loc": 551,
+     "loc": 554,
      "opaque": false,
      "orig_name": "n2l_cpu",
      "source": "src/nand2linux/rtl/core/n2l_cpu.sv",
@@ -5962,10 +6046,10 @@
     },
     "n2l_loader_fixture": {
      "category": "simulation-only",
-     "end_line": 190,
+     "end_line": 203,
      "instance_count": 1,
      "line": 5,
-     "loc": 186,
+     "loc": 199,
      "opaque": false,
      "orig_name": "n2l_loader_fixture",
      "source": "src/nand2linux/dv/fpga/n2l_loader_fixture.sv",
@@ -5975,10 +6059,10 @@
     },
     "n2l_ma": {
      "category": "product",
-     "end_line": 319,
+     "end_line": 320,
      "instance_count": 1,
      "line": 28,
-     "loc": 292,
+     "loc": 293,
      "opaque": false,
      "orig_name": "n2l_ma",
      "source": "src/nand2linux/rtl/ls/n2l_ma.sv",
@@ -6090,16 +6174,16 @@
      "tldr": "Canonical register file: architectural integer registers with x0 hardwired, two read ports and a Q104H writeback bypassed into same-cycle Q102H reads.",
      "tldr_source": "curated"
     },
-    "n2l_sdram_ctrl__Ra0_RBc3_RC1": {
+    "n2l_sdram_ctrl__pi2": {
      "category": "product",
-     "end_line": 537,
+     "end_line": 554,
      "instance_count": 1,
      "line": 40,
-     "loc": 498,
+     "loc": 515,
      "opaque": false,
      "orig_name": "n2l_sdram_ctrl",
      "source": "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
-     "specialization": "Ra0_RBc3_RC1",
+     "specialization": "pi2",
      "tldr": "Canonical SDR SDRAM controller: power-up initialisation, periodic refresh and CL2/BL8 sequencing for the board's IS42S16320D part.",
      "tldr_source": "curated"
     },
@@ -6118,10 +6202,10 @@
     },
     "n2l_soc__pi1": {
      "category": "product",
-     "end_line": 1347,
+     "end_line": 1584,
      "instance_count": 1,
      "line": 18,
-     "loc": 1330,
+     "loc": 1567,
      "opaque": false,
      "orig_name": "n2l_soc",
      "source": "src/nand2linux/rtl/other/n2l_soc.sv",
@@ -6144,10 +6228,10 @@
     },
     "n2l_uart16550__Sz1_D1": {
      "category": "product",
-     "end_line": 509,
+     "end_line": 510,
      "instance_count": 1,
      "line": 48,
-     "loc": 462,
+     "loc": 463,
      "opaque": false,
      "orig_name": "n2l_uart16550",
      "source": "src/nand2linux/rtl/other/n2l_uart16550.sv",
@@ -6157,10 +6241,10 @@
     },
     "n2l_uart_mux": {
      "category": "product",
-     "end_line": 284,
+     "end_line": 291,
      "instance_count": 1,
      "line": 30,
-     "loc": 255,
+     "loc": 262,
      "opaque": false,
      "orig_name": "n2l_uart_mux",
      "source": "src/nand2linux/rtl/other/n2l_uart_mux.sv",
@@ -6183,10 +6267,10 @@
     },
     "n2l_vga": {
      "category": "product",
-     "end_line": 284,
+     "end_line": 286,
      "instance_count": 1,
      "line": 25,
-     "loc": 260,
+     "loc": 262,
      "opaque": false,
      "orig_name": "n2l_vga",
      "source": "src/nand2linux/rtl/other/n2l_vga.sv",
@@ -6233,7 +6317,7 @@
      "tldr": "Canonical VGA sync generator: horizontal and vertical counters, sync pulses and visible-area flag.",
      "tldr_source": "curated"
     },
-    "n2l_warm_reset__pi2": {
+    "n2l_warm_reset__pi3": {
      "category": "product",
      "end_line": 407,
      "instance_count": 1,
@@ -6242,7 +6326,7 @@
      "opaque": false,
      "orig_name": "n2l_warm_reset",
      "source": "src/nand2linux/rtl/other/n2l_warm_reset.sv",
-     "specialization": "pi2",
+     "specialization": "pi3",
      "tldr": "Warm-reset supervisor: stop admission, drain accepted work, obtain the memory-safe commit offer, reset functional consumers and reinitialize the SDRAM controller without a cold SDRAM power-up sequence; bounded fault handling.",
      "tldr_source": "curated"
     },
@@ -6272,6 +6356,15 @@
      "name": "n2a_types_pkg",
      "source": "src/common/rtl/n2a_types_pkg.sv",
      "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
+    },
+    {
+     "category": "common",
+     "end_line": 108,
+     "line": 4,
+     "loc": 105,
+     "name": "n2a_uart_mem_pkg",
+     "source": "src/common/rtl/n2a_uart_mem_pkg.sv",
+     "tldr": "Common UART memory protocol constants and parser state: Identify, Read, Write, Hold, Release and Entry commands, status codes and readable/writable/live window attributes."
     },
     {
      "category": "product",
@@ -6487,10 +6580,10 @@
      "sha256": "2aeb3fe41dc99de33e585b1b1f20807b66ecee4e47275ed6440dd532cec09d65"
     },
     {
-     "lines": 319,
+     "lines": 320,
      "path": "src/nand2linux/rtl/ls/n2l_ma.sv",
      "role": "design",
-     "sha256": "f6280961f8f6ae4c4ae821aacbfa8e5048f7191287f609dbe772f3bc97d830db"
+     "sha256": "3aa1639228994a6826fdb86db833b7a23033e1a36278d154995fe1384e6ac06c"
     },
     {
      "lines": 139,
@@ -6499,10 +6592,10 @@
      "sha256": "bb895b01bf9e134662443a34bcb0a931dd0956f8dcc2945d22bae15ff976576f"
     },
     {
-     "lines": 565,
+     "lines": 568,
      "path": "src/nand2linux/rtl/core/n2l_cpu.sv",
      "role": "design",
-     "sha256": "805b46824b284f91a6d0adde92ba814b42dbcf3d79c3cf451c17d1fa6834c45e"
+     "sha256": "de8e744cd46b1f3151e4e95c966e6445773f081e5ecc6d86b649adfc17454717"
     },
     {
      "lines": 75,
@@ -6559,10 +6652,10 @@
      "sha256": "6228de22fec4ce5191dc6b77ead8d1ca44f499f6a98861b986e1589a247488c4"
     },
     {
-     "lines": 537,
+     "lines": 554,
      "path": "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
      "role": "design",
-     "sha256": "d7006eb1890875bb0ac95e9298b7b9274a0ad4bb85bdc105590ee913a306cde9"
+     "sha256": "4858a68c05c98d66c1b921c2f813d4a0f5532b759bc12b567c84e613819b2610"
     },
     {
      "lines": 18,
@@ -6583,10 +6676,10 @@
      "sha256": "f1298edabe5fbb5e3b8d4c29b7e4ad10c1c3c42db41411435722f19de6723e21"
     },
     {
-     "lines": 210,
+     "lines": 217,
      "path": "src/nand2linux/rtl/other/n2l_boot_rom.sv",
      "role": "design",
-     "sha256": "3ca0a4ffc12873bc657a7f0df02403d1838075870c1ddf61718a892491dacac5"
+     "sha256": "99af0254710c5fd6835a5ede81d9e1e28cab9874f935df52397835b32c8176f8"
     },
     {
      "lines": 600,
@@ -6607,10 +6700,10 @@
      "sha256": "7e76f630480733730cfa4adb793113dcf307396ffd66b9f6bd938df28b301d0a"
     },
     {
-     "lines": 509,
+     "lines": 510,
      "path": "src/nand2linux/rtl/other/n2l_uart16550.sv",
      "role": "design",
-     "sha256": "0573e768ae5689866c328e5b9d7ab08a34ed2a4638db67097647fb11769fae3c"
+     "sha256": "385a8f3e7d91749c1a764a51c434ebf55ef37805ecdb8b75370bb43a4d1cf94a"
     },
     {
      "lines": 290,
@@ -6637,10 +6730,10 @@
      "sha256": "257f14d025e456fb3b3d5fe150f6c65ff9694bf99666fba1f226b8da549c70eb"
     },
     {
-     "lines": 284,
+     "lines": 286,
      "path": "src/nand2linux/rtl/other/n2l_vga.sv",
      "role": "design",
-     "sha256": "af465c8178f7a5aa255ed9b14ce4a331cbf531ad09f174512ab85eea51ab231d"
+     "sha256": "cb1a0e58ee9c757749d1c99af3eca1f4996cdd055ae75cf8cdc3ebfbebc79bcb"
     },
     {
      "lines": 15,
@@ -6661,10 +6754,10 @@
      "sha256": "ed4c86b0d80f3344a494c5c51d0e5446a39b824a6375cae88cd2f9d20d745e7d"
     },
     {
-     "lines": 284,
+     "lines": 291,
      "path": "src/nand2linux/rtl/other/n2l_uart_mux.sv",
      "role": "design",
-     "sha256": "028cba7c3e1699aa71f9f973445d059a120870c41c5bb56e91f620949f81696f"
+     "sha256": "2bf89520d13f5cf4e30e2c034e4b01ff244c66b1888d5b0340e8ed8755395534"
     },
     {
      "lines": 438,
@@ -6679,10 +6772,52 @@
      "sha256": "167e3fec0d54f55dfcf3ce27c8b0512dfe2c7abecdd0dd0debd4b9030205f478"
     },
     {
-     "lines": 1347,
+     "lines": 5,
+     "path": "src/nand2linux/dv/platform/n2l_split_dq_lint.v",
+     "role": "design",
+     "sha256": "db20d80d2fe0f2b777dfd18e10cd7ff5ee7d5a64d3c72b5c231d5954ed397542"
+    },
+    {
+     "lines": 108,
+     "path": "src/common/rtl/n2a_uart_mem_pkg.sv",
+     "role": "design",
+     "sha256": "4b3dfb03538b02eecca36930a8fe452304a6977c5c1c328f7e0a74601225e063"
+    },
+    {
+     "lines": 518,
+     "path": "src/common/rtl/n2a_uart_mem.sv",
+     "role": "design",
+     "sha256": "f2b89600eb35197930b10bdea38886fb60ced4a6a5a0a5586c87f4d8e6695b21"
+    },
+    {
+     "lines": 64,
+     "path": "src/nand2linux/rtl/other/n2l_uart_mem_hold.sv",
+     "role": "design",
+     "sha256": "a8644ca5b47911665c61a03b70a6bad8b652972208dd5f4ce5e42dfde124b5e6"
+    },
+    {
+     "lines": 98,
+     "path": "src/nand2linux/rtl/other/n2l_uart_mem_port.sv",
+     "role": "design",
+     "sha256": "22368ff11d4872944808b2f5470865cb7ec1029a5c99803aac262d05f2e8270c"
+    },
+    {
+     "lines": 125,
+     "path": "src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv",
+     "role": "design",
+     "sha256": "3ec9cf8837f4389093833a4fbfdfa5bc2460bea14f20ac18a869f01714b76285"
+    },
+    {
+     "lines": 71,
+     "path": "src/nand2linux/rtl/other/n2l_uart_mem_link.sv",
+     "role": "design",
+     "sha256": "2567b302b8758c496d47f7b0635c8b5dd64fcb79f2b1b4210890233ae32d34d0"
+    },
+    {
+     "lines": 1584,
      "path": "src/nand2linux/rtl/other/n2l_soc.sv",
      "role": "design",
-     "sha256": "1df39ad969ad6f75abcfb9a1e15db2078bc2c8cfecf949847a0da7fd3778600e"
+     "sha256": "fee2ae4b51070d8e3d688006e7a3da22e724bda2196312c97767ae0d954903c2"
     },
     {
      "lines": 27,
@@ -6709,10 +6844,10 @@
      "sha256": "3a4078bb5841847c3d6b90f60e7f6f2bee0ccdef2a7f9d6aed47037e1156da4b"
     },
     {
-     "lines": 190,
+     "lines": 203,
      "path": "src/nand2linux/dv/fpga/n2l_loader_fixture.sv",
      "role": "design",
-     "sha256": "edc4bb0ac00f4a9369a14b2fb5357c6a5772968f5677ba8daf64857423fd48e2"
+     "sha256": "b4fb8989568492e6d4197fc4d1b466bf057c9b5e97636b92bb94741b9ff6fbde"
     },
     {
      "lines": 276,
@@ -6732,8 +6867,8 @@
     "max_depth": 6,
     "modules": 64,
     "modules_without_curated_summary": [],
-    "packages": 7,
-    "unreached_modules": 21
+    "packages": 8,
+    "unreached_modules": 26
    },
    "summary": "Canonical CPU, caches, MMU, PS/2 and warm-reset SoC with the SDRAM model fixture, from the asserted n2l_loader_smoke target. Elaboration metadata is not lint or behavioral acceptance.",
    "top": "n2l_loader_fixture",
@@ -6844,11 +6979,18 @@
      "source": "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv"
     },
     {
-     "end_line": 135,
+     "end_line": 145,
      "line": 6,
-     "loc": 130,
+     "loc": 140,
      "name": "n2l_sdram_crossing",
      "source": "src/nand2linux/rtl/ls/n2l_sdram_crossing.sv"
+    },
+    {
+     "end_line": 445,
+     "line": 8,
+     "loc": 438,
+     "name": "n2l_asic_core",
+     "source": "src/nand2linux/rtl/other/n2l_asic_core.sv"
     },
     {
      "end_line": 128,
@@ -6865,9 +7007,9 @@
      "source": "src/nand2linux/rtl/other/n2l_boot_uart_handoff.sv"
     },
     {
-     "end_line": 473,
+     "end_line": 488,
      "line": 26,
-     "loc": 448,
+     "loc": 463,
      "name": "n2l_de2_115",
      "source": "src/nand2linux/rtl/other/n2l_de2_115.sv"
     },
@@ -6884,6 +7026,34 @@
      "loc": 13,
      "name": "n2l_reset_sync",
      "source": "src/nand2linux/rtl/other/n2l_reset_sync.sv"
+    },
+    {
+     "end_line": 125,
+     "line": 6,
+     "loc": 120,
+     "name": "n2l_uart_mem_epoch",
+     "source": "src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv"
+    },
+    {
+     "end_line": 64,
+     "line": 7,
+     "loc": 58,
+     "name": "n2l_uart_mem_hold",
+     "source": "src/nand2linux/rtl/other/n2l_uart_mem_hold.sv"
+    },
+    {
+     "end_line": 71,
+     "line": 8,
+     "loc": 64,
+     "name": "n2l_uart_mem_link",
+     "source": "src/nand2linux/rtl/other/n2l_uart_mem_link.sv"
+    },
+    {
+     "end_line": 98,
+     "line": 7,
+     "loc": 92,
+     "name": "n2l_uart_mem_port",
+     "source": "src/nand2linux/rtl/other/n2l_uart_mem_port.sv"
     }
    ],
    "verilator": {
@@ -6896,11 +7066,11 @@
      "--top-module",
      "n2l_loader_fixture",
      "--Mdir",
-     "workdir/rtl_diagram/nand2linux/verilator/loader-simulation",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2linux/verilator/loader-simulation",
      "--json-only-output",
-     "workdir/rtl_diagram/nand2linux/verilator/loader-simulation/n2l_loader_fixture.tree.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2linux/verilator/loader-simulation/n2l_loader_fixture.tree.json",
      "--json-only-meta-output",
-     "workdir/rtl_diagram/nand2linux/verilator/loader-simulation/n2l_loader_fixture.meta.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2linux/verilator/loader-simulation/n2l_loader_fixture.meta.json",
      "src/nand2linux/dv/fpga/n2l_loader_lint.v",
      "src/nand2linux/dv/fpga/n2l_loader_current_lint.v",
      "src/nand2linux/rtl/other/n2l_reset_sync.sv",
@@ -6959,6 +7129,13 @@
      "src/nand2linux/rtl/other/n2l_uart_mux.sv",
      "src/nand2linux/rtl/other/n2l_hostbridge.sv",
      "src/nand2linux/rtl/other/n2l_hostwin.sv",
+     "src/nand2linux/dv/platform/n2l_split_dq_lint.v",
+     "src/common/rtl/n2a_uart_mem_pkg.sv",
+     "src/common/rtl/n2a_uart_mem.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_hold.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_port.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_link.sv",
      "src/nand2linux/rtl/other/n2l_soc.sv",
      "src/common/rtl/n2a_reset_sync.sv",
      "src/common/rtl/n2a_jtag_keyboard.sv",
@@ -7314,6 +7491,42 @@
      "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
      "    5 | module n2l_loader_fixture #(",
      "      |        ^~~~~~~~~~~~~~~~~~",
+     "%Warning-TIMESCALEMOD: src/common/rtl/n2a_uart_mem_pkg.sv:4:9: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
+     "    4 | package n2a_uart_mem_pkg;",
+     "      |         ^~~~~~~~~~~~~~~~",
+     "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
+     "    5 | module n2l_loader_fixture #(",
+     "      |        ^~~~~~~~~~~~~~~~~~",
+     "%Warning-TIMESCALEMOD: src/common/rtl/n2a_uart_mem.sv:13:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
+     "   13 | module n2a_uart_mem",
+     "      |        ^~~~~~~~~~~~",
+     "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
+     "    5 | module n2l_loader_fixture #(",
+     "      |        ^~~~~~~~~~~~~~~~~~",
+     "%Warning-TIMESCALEMOD: src/nand2linux/rtl/other/n2l_uart_mem_hold.sv:7:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
+     "    7 | module n2l_uart_mem_hold #(",
+     "      |        ^~~~~~~~~~~~~~~~~",
+     "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
+     "    5 | module n2l_loader_fixture #(",
+     "      |        ^~~~~~~~~~~~~~~~~~",
+     "%Warning-TIMESCALEMOD: src/nand2linux/rtl/other/n2l_uart_mem_port.sv:7:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
+     "    7 | module n2l_uart_mem_port (",
+     "      |        ^~~~~~~~~~~~~~~~~",
+     "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
+     "    5 | module n2l_loader_fixture #(",
+     "      |        ^~~~~~~~~~~~~~~~~~",
+     "%Warning-TIMESCALEMOD: src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv:6:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
+     "    6 | module n2l_uart_mem_epoch #(",
+     "      |        ^~~~~~~~~~~~~~~~~~",
+     "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
+     "    5 | module n2l_loader_fixture #(",
+     "      |        ^~~~~~~~~~~~~~~~~~",
+     "%Warning-TIMESCALEMOD: src/nand2linux/rtl/other/n2l_uart_mem_link.sv:8:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
+     "    8 | module n2l_uart_mem_link (",
+     "      |        ^~~~~~~~~~~~~~~~~",
+     "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
+     "    5 | module n2l_loader_fixture #(",
+     "      |        ^~~~~~~~~~~~~~~~~~",
      "%Warning-TIMESCALEMOD: src/nand2linux/rtl/other/n2l_soc.sv:18:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
      "   18 | module n2l_soc #(",
      "      |        ^~~~~~~",
@@ -7334,12 +7547,9 @@
      "      |        ^~~~~~~~~~~~~~~~~~",
      "%Warning-TIMESCALEMOD: src/nand2linux/dv/memory/n2l_sdram_model.sv:25:8: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
      "   25 | module n2l_sdram_model #(",
-     "      |        ^~~~~~~~~~~~~~~",
-     "                       src/nand2linux/dv/fpga/n2l_loader_fixture.sv:5:8: ... Location of module with timescale",
-     "    5 | module n2l_loader_fixture #(",
-     "      |        ^~~~~~~~~~~~~~~~~~"
+     "... 4 more lines in verilator.log"
     ],
-    "warnings": 61
+    "warnings": 67
    }
   },
   {
@@ -7443,6 +7653,12 @@
      "src/nand2linux/rtl/other/n2l_uart_mux.sv",
      "src/nand2linux/rtl/other/n2l_hostbridge.sv",
      "src/nand2linux/rtl/other/n2l_hostwin.sv",
+     "src/common/rtl/n2a_uart_mem_pkg.sv",
+     "src/common/rtl/n2a_uart_mem.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_hold.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_port.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_link.sv",
      "src/nand2linux/rtl/other/n2l_soc.sv",
      "src/common/rtl/n2a_reset_sync.sv",
      "src/common/rtl/n2a_jtag_keyboard.sv",
@@ -7451,7 +7667,7 @@
     "summary": "The DE2-115 board top, the only nand2linux board, from the checked-in Quartus source list and VERILOG_MACRO defines (N2A_DISABLE_ASSERTIONS). Intel clock, memory and Virtual JTAG backends expose altpll, altsyncram and sld_virtual_jtag as opaque boundaries, never simulated vendor internals. Actual elaborated boundary counts are recorded by the frontend and do not establish fit acceptance.",
     "top": "n2l_de2_115"
    },
-   "identity_sha256": "7d6c875b98668021a3b465b2b1dfb47c68ae24b90468366f98f964cfe1e97822",
+   "identity_sha256": "996b45d3af0f730cf555c517cc21b75fe0c886e78ab6f4defbcabf40b1f04b62",
    "instances": [
     {
      "children": [
@@ -7460,7 +7676,7 @@
       4,
       5,
       7,
-      130
+      135
      ],
      "depth": 0,
      "gen_scope": "",
@@ -7478,7 +7694,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 1,
-     "line": 166,
+     "line": 171,
      "module": "n2l_reset_sync",
      "name": "u_n2l_reset_sync_ref",
      "nets": [
@@ -7497,7 +7713,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 2,
-     "line": 172,
+     "line": 177,
      "module": "n2l_de2_115_pll",
      "name": "u_n2l_de2_115_pll",
      "nets": [
@@ -7537,7 +7753,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 4,
-     "line": 183,
+     "line": 188,
      "module": "n2l_reset_sync",
      "name": "u_n2l_reset_sync_soc",
      "nets": [
@@ -7557,7 +7773,7 @@
      "depth": 1,
      "gen_scope": "",
      "id": 5,
-     "line": 198,
+     "line": 203,
      "module": "n2a_jtag_virtual",
      "name": "u_jtag_virtual",
      "nets": [
@@ -7610,17 +7826,21 @@
       62,
       63,
       64,
-      65,
-      74,
-      75,
-      120,
+      66,
+      67,
+      68,
+      69,
+      70,
+      79,
+      80,
       125,
-      129
+      130,
+      134
      ],
      "depth": 1,
      "gen_scope": "",
      "id": 7,
-     "line": 223,
+     "line": 229,
      "module": "n2l_soc__pi1",
      "name": "u_n2l_soc",
      "nets": [
@@ -7665,15 +7885,26 @@
       "jtag_tdo",
       "jtag_update",
       "jtag_update_ir",
+      "loader_isolated",
+      "loader_rx_byte",
+      "loader_rx_errors",
+      "loader_rx_valid",
+      "loader_tx_ready",
+      "phy_rx_busy",
       "phy_rx_frame_errors",
       "platform_ready_unused",
       "retire_Q104H",
       "retire_valid_Q104H",
       "rst",
-      "rst_func",
       "sdram_initialized",
       "uart_irq",
+      "uart_link_reset",
       "uart_tx_unused",
+      "unused_phy_tx_drained",
+      "unused_phy_tx_ready",
+      "unused_rst_func",
+      "unused_split_dq_enable",
+      "unused_split_dq_output",
       "vga_b4",
       "vga_g4",
       "vga_r4",
@@ -7698,15 +7929,21 @@
      "depth": 2,
      "gen_scope": "",
      "id": 8,
-     "line": 475,
+     "line": 531,
      "module": "n2l_cpu__R80000000",
      "name": "u_rv_cpu",
      "nets": [
+      "bench_block",
+      "bench_halt",
+      "bench_ram_ready",
+      "bench_ram_valid",
+      "bench_ram_write",
       "clint_mtime",
       "clk",
       "core2dmem_ready_Q103H",
       "core2dmem_req_Q103H",
       "core2dmem_req_valid_Q103H",
+      "cpu_reset",
       "debug_halt_ack",
       "debug_halt_req",
       "debug_pc_rst",
@@ -7740,7 +7977,6 @@
       "platform_pmon_events",
       "retire_Q105H",
       "retire_valid_Q105H",
-      "rst_func_i",
       "warm_quiesce_req"
      ],
      "parent": 7,
@@ -7752,7 +7988,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 9,
-     "line": 245,
+     "line": 247,
      "module": "n2l_if__R80000000",
      "name": "u_rv_if",
      "nets": [
@@ -7787,7 +8023,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 10,
-     "line": 269,
+     "line": 271,
      "module": "n2l_ctrl",
      "name": "u_rv_ctrl",
      "nets": [
@@ -7863,7 +8099,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 11,
-     "line": 335,
+     "line": 337,
      "module": "n2l_dec",
      "name": "u_rv_dec",
      "nets": [
@@ -7912,7 +8148,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 13,
-     "line": 356,
+     "line": 358,
      "module": "n2l_exe",
      "name": "u_rv_exe",
      "nets": [
@@ -7985,7 +8221,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 15,
-     "line": 396,
+     "line": 398,
      "module": "n2l_csr",
      "name": "u_rv_csr",
      "nets": [
@@ -8016,7 +8252,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 16,
-     "line": 425,
+     "line": 427,
      "module": "n2l_mmu",
      "name": "u_rv_mmu",
      "nets": [
@@ -8109,7 +8345,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 19,
-     "line": 467,
+     "line": 469,
      "module": "n2l_ma",
      "name": "u_rv_ma",
      "nets": [
@@ -8138,6 +8374,7 @@
       "dtlb_permitted_Q103H",
       "exc_cause_Q103H",
       "exc_value_Q103H",
+      "external_reservation_clear",
       "instruction_Q103H",
       "instruction_Q104H",
       "ma_ctrl_Q102H",
@@ -8165,7 +8402,7 @@
      "depth": 4,
      "gen_scope": "",
      "id": 20,
-     "line": 177,
+     "line": 178,
      "module": "n2l_atomic",
      "name": "u_rv_atomic",
      "nets": [
@@ -8182,6 +8419,7 @@
       "dmem_rd_data_Q105H",
       "dmem_vaddr_Q102H",
       "dmem_wr_data_Q102H",
+      "external_reservation_clear",
       "rst",
       "slot_req_valid_Q103H"
      ],
@@ -8194,7 +8432,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 21,
-     "line": 525,
+     "line": 528,
      "module": "n2l_wb",
      "name": "u_rv_wb",
      "nets": [
@@ -8221,10 +8459,13 @@
      "depth": 2,
      "gen_scope": "",
      "id": 22,
-     "line": 532,
+     "line": 604,
      "module": "n2l_bus",
      "name": "u_n2l_bus",
      "nets": [
+      "bench_block",
+      "bench_hold",
+      "bench_screen_select",
       "bus_host_inflight",
       "clint_rd_word_Q104H",
       "clint_req_Q103H",
@@ -8249,13 +8490,13 @@
       "host_hostwin_req",
       "host_mailbox_rd_word",
       "host_mailbox_req",
-      "host_mem_req_ready",
-      "host_mem_resp",
       "host_plic_rd_word",
       "host_plic_req",
       "host_ram_rd_done",
       "host_ram_rd_word",
       "host_ram_req",
+      "host_ready_internal",
+      "host_rsp_internal",
       "host_uart_rd_word",
       "host_uart_req",
       "host_vga_rd_word",
@@ -8297,10 +8538,12 @@
      "depth": 2,
      "gen_scope": "",
      "id": 23,
-     "line": 630,
+     "line": 702,
      "module": "n2l_icache__S9_W3",
      "name": "u_rv_icache",
      "nets": [
+      "bench_clean",
+      "cache_reset",
       "clk",
       "dclean_busy",
       "fence_i_Q102H",
@@ -8321,8 +8564,7 @@
       "imem_rd_en_Q100H",
       "imem_ready_Q101H",
       "imem_word_addr_Q100H",
-      "ram_resp_same_cycle",
-      "rst_func_i"
+      "ram_resp_same_cycle"
      ],
      "parent": 7,
      "path": "n2l_de2_115.u_n2l_soc.u_rv_icache",
@@ -8530,7 +8772,7 @@
      "gen_scope": "",
      "id": 30,
      "line": 78,
-     "module": "altsyncram__pi10",
+     "module": "altsyncram__pi11",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -8578,7 +8820,7 @@
      "gen_scope": "",
      "id": 32,
      "line": 61,
-     "module": "n2a_sdp_ram_enabled__pi8",
+     "module": "n2a_sdp_ram_enabled__pi9",
      "name": "u_ram",
      "nets": [
       "clear",
@@ -8601,7 +8843,7 @@
      "gen_scope": "",
      "id": 33,
      "line": 78,
-     "module": "altsyncram__pi11",
+     "module": "altsyncram__pi12",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -8623,10 +8865,12 @@
      "depth": 2,
      "gen_scope": "",
      "id": 34,
-     "line": 686,
+     "line": 758,
      "module": "n2l_dcache__S8_W2",
      "name": "u_rv_dcache",
      "nets": [
+      "bench_clean",
+      "cache_reset",
       "clk",
       "core2dmem_ready_Q103H",
       "d_fill_demand",
@@ -8671,8 +8915,7 @@
       "ram_wr_free",
       "ram_wr_line_req",
       "ram_wr_ready",
-      "ram_wr_req_Q103H",
-      "rst_func_i"
+      "ram_wr_req_Q103H"
      ],
      "parent": 7,
      "path": "n2l_de2_115.u_n2l_soc.u_rv_dcache",
@@ -9129,7 +9372,7 @@
      "gen_scope": "",
      "id": 49,
      "line": 78,
-     "module": "altsyncram__pi12",
+     "module": "altsyncram__pi13",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -9200,7 +9443,7 @@
      "gen_scope": "",
      "id": 52,
      "line": 78,
-     "module": "altsyncram__pi13",
+     "module": "altsyncram__pi14",
      "name": "u_ram",
      "nets": [
       "clk_i",
@@ -9222,12 +9465,13 @@
      "depth": 2,
      "gen_scope": "gen_boot_rom",
      "id": 53,
-     "line": 747,
-     "module": "n2l_boot_rom__Pz2",
+     "line": 820,
+     "module": "n2l_boot_rom__Pz2_BBz1",
      "name": "u_n2l_boot_rom",
      "nets": [
       "accepted_rom_fetch_req",
       "accepted_rom_fill_req",
+      "bench_record",
       "boot_record_dtb",
       "boot_record_entry",
       "boot_record_generation",
@@ -9256,7 +9500,7 @@
      "depth": 3,
      "gen_scope": "",
      "id": 54,
-     "line": 186,
+     "line": 193,
      "module": "n2a_rom__D80_Iz8",
      "name": "u_rom",
      "nets": [
@@ -9274,7 +9518,7 @@
      "gen_scope": "",
      "id": 55,
      "line": 83,
-     "module": "altsyncram__pi5",
+     "module": "altsyncram__pi6",
      "name": "u_ram",
      "nets": [
       "address_i",
@@ -9293,7 +9537,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 56,
-     "line": 830,
+     "line": 904,
      "module": "n2l_mem_ctrl",
      "name": "u_n2l_mem_ctrl",
      "nets": [
@@ -9311,6 +9555,7 @@
       "mc_fill_return_addr",
       "mc_fill_return_id",
       "memory_pmon_events",
+      "memory_quiesce",
       "ram_wr_free",
       "sdram_data_late",
       "sdram_data_late_line",
@@ -9340,8 +9585,7 @@
       "sdram_wr_ready",
       "sdram_wr_req_Q103H",
       "sdram_writes_pending",
-      "unused_mc_data_ready",
-      "warm_mem_quiesce"
+      "unused_mc_data_ready"
      ],
      "parent": 7,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_mem_ctrl",
@@ -9411,12 +9655,13 @@
      "depth": 2,
      "gen_scope": "g_controller_crossing",
      "id": 59,
-     "line": 955,
+     "line": 1046,
      "module": "n2l_sdram_crossing",
      "name": "u_crossing",
      "nets": [
       "clk",
       "clk_mem",
+      "crossing_drained",
       "ctrl_address",
       "ctrl_commit",
       "ctrl_data",
@@ -9439,6 +9684,8 @@
       "engine_req_ready",
       "engine_req_valid",
       "engine_req_write",
+      "memory_pending",
+      "memory_quiesce",
       "sdram_engine_ready",
       "sdram_idle",
       "sdram_initialized",
@@ -9447,8 +9694,6 @@
       "sdram_resp_valid",
       "sdram_rst",
       "unused_mem_last",
-      "warm_commit_pending",
-      "warm_mem_quiesce",
       "warm_memory_safe",
       "warm_reinit_done",
       "warm_reset_commit"
@@ -9462,7 +9707,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 60,
-     "line": 1000,
+     "line": 1107,
      "module": "n2l_sdram_ctrl__pi3",
      "name": "u_n2l_sdram_ctrl",
      "nets": [
@@ -9471,8 +9716,9 @@
       "DRAM_CAS_N",
       "DRAM_CKE",
       "DRAM_CS_N",
-      "DRAM_DQ",
       "DRAM_DQM",
+      "DRAM_DQ_o",
+      "DRAM_DQ_oe",
       "DRAM_RAS_N",
       "DRAM_WE_N",
       "controller_clk",
@@ -9493,8 +9739,9 @@
       "ctrl_safe",
       "ctrl_valid",
       "ctrl_write",
-      "sdram_rst",
-      "warm_mem_quiesce"
+      "memory_quiesce",
+      "sdram_dq_input",
+      "sdram_rst"
      ],
      "parent": 7,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_sdram_ctrl",
@@ -9505,7 +9752,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 61,
-     "line": 1033,
+     "line": 1143,
      "module": "n2l_clint__M0_MB2",
      "name": "u_rv_clint",
      "nets": [
@@ -9530,7 +9777,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 62,
-     "line": 1049,
+     "line": 1159,
      "module": "n2l_plic",
      "name": "u_rv_plic",
      "nets": [
@@ -9553,7 +9800,7 @@
      "depth": 2,
      "gen_scope": "",
      "id": 63,
-     "line": 1069,
+     "line": 1179,
      "module": "n2l_uart16550__Sz2_D2_Ez1_EB32",
      "name": "u_rv_uart16550",
      "nets": [
@@ -9564,6 +9811,7 @@
       "hb_con_rx_dropped",
       "host_uart_rd_word",
       "host_uart_req",
+      "mux_con_ready",
       "rst_func_i",
       "uart_irq",
       "uart_rd_word_Q104H",
@@ -9578,11 +9826,228 @@
      "source": "src/nand2linux/rtl/other/n2l_soc.sv"
     },
     {
+     "children": [
+      65
+     ],
+     "depth": 2,
+     "gen_scope": "g_uart_mem",
+     "id": 64,
+     "line": 1230,
+     "module": "n2l_uart_mem_link",
+     "name": "u_link",
+     "nets": [
+      "bench_block",
+      "bench_held",
+      "bench_hold",
+      "bench_tx_block",
+      "bus_host_inflight",
+      "clk",
+      "command",
+      "console_rx_byte",
+      "console_rx_valid",
+      "console_tx_byte",
+      "console_tx_ready",
+      "console_tx_valid",
+      "ep_hold",
+      "frame_abort",
+      "frame_start",
+      "hb_host_req",
+      "header_valid",
+      "legacy_owned",
+      "mux_idle",
+      "project_rx_byte",
+      "project_rx_error",
+      "project_rx_valid",
+      "project_tx_byte",
+      "project_tx_ready",
+      "project_tx_valid",
+      "req_address",
+      "req_data",
+      "req_ready",
+      "req_valid",
+      "req_write",
+      "response_done",
+      "response_status",
+      "rsp_data",
+      "rsp_error",
+      "rsp_valid",
+      "runtime",
+      "rx_error",
+      "uart_link_reset"
+     ],
+     "parent": 7,
+     "path": "n2l_de2_115.u_n2l_soc.g_uart_mem.u_link",
+     "source": "src/nand2linux/rtl/other/n2l_soc.sv"
+    },
+    {
+     "children": [],
+     "depth": 3,
+     "gen_scope": "",
+     "id": 65,
+     "line": 53,
+     "module": "n2a_uart_mem__pi5",
+     "name": "u_endpoint",
+     "nets": [
+      "clk",
+      "command",
+      "down_idle",
+      "down_rx_error",
+      "down_rx_valid",
+      "down_tx_ready",
+      "frame_abort",
+      "frame_start",
+      "header_valid",
+      "held",
+      "hold_req",
+      "owner",
+      "project_rx_byte",
+      "project_tx_byte",
+      "project_tx_valid",
+      "req_address",
+      "req_data",
+      "req_ready",
+      "req_valid",
+      "req_write",
+      "response_done",
+      "response_status",
+      "rsp_data",
+      "rsp_error",
+      "rsp_valid",
+      "rst",
+      "rx_byte",
+      "rx_error",
+      "rx_valid",
+      "tx_block",
+      "tx_byte",
+      "tx_ready",
+      "tx_valid",
+      "unused_entry",
+      "unused_entry_address",
+      "unused_release"
+     ],
+     "parent": 64,
+     "path": "n2l_de2_115.u_n2l_soc.g_uart_mem.u_link.u_endpoint",
+     "source": "src/nand2linux/rtl/other/n2l_uart_mem_link.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "g_uart_mem",
+     "id": 66,
+     "line": 1246,
+     "module": "n2l_uart_mem_epoch",
+     "name": "u_epoch",
+     "nets": [
+      "bench_block",
+      "bench_epoch_failed",
+      "bench_held",
+      "bench_hold",
+      "bench_mem_drained",
+      "bench_port_busy",
+      "bench_quiesce",
+      "bench_record",
+      "bench_reset",
+      "bench_run",
+      "bench_tx_block",
+      "clk",
+      "command",
+      "console_rx_idle",
+      "console_rx_valid",
+      "console_tx_drained",
+      "dcache_init_done",
+      "ep_hold",
+      "frame_abort",
+      "frame_start",
+      "header_valid",
+      "icache_init_done",
+      "pixel_ack",
+      "response_done",
+      "response_status",
+      "rx_error",
+      "sdram_engine_ready",
+      "uart_link_reset",
+      "warm_memory_safe"
+     ],
+     "parent": 7,
+     "path": "n2l_de2_115.u_n2l_soc.g_uart_mem.u_epoch",
+     "source": "src/nand2linux/rtl/other/n2l_soc.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "g_uart_mem",
+     "id": 67,
+     "line": 1260,
+     "module": "n2l_uart_mem_hold",
+     "name": "u_hold",
+     "nets": [
+      "bench_cache_reset",
+      "bench_clean",
+      "bench_halt",
+      "bench_held",
+      "bench_hold",
+      "bench_hold_failed",
+      "bench_mem_drained",
+      "bench_port_busy",
+      "bench_quiesce",
+      "clk",
+      "cpu_reset",
+      "dcache_drained",
+      "dcache_init_done",
+      "debug_halt_ack",
+      "hold_reset",
+      "icache_drained",
+      "icache_init_done",
+      "sdram_idle"
+     ],
+     "parent": 7,
+     "path": "n2l_de2_115.u_n2l_soc.g_uart_mem.u_hold",
+     "source": "src/nand2linux/rtl/other/n2l_soc.sv"
+    },
+    {
+     "children": [],
+     "depth": 2,
+     "gen_scope": "g_uart_mem",
+     "id": 68,
+     "line": 1269,
+     "module": "n2l_uart_mem_port",
+     "name": "u_port",
+     "nets": [
+      "bench_held",
+      "bench_port_busy",
+      "bench_ram_address",
+      "bench_ram_data",
+      "bench_ram_mask",
+      "bench_ram_ready",
+      "bench_ram_response",
+      "bench_ram_valid",
+      "bench_ram_write",
+      "bench_screen_ready",
+      "bench_screen_req",
+      "bench_screen_rsp",
+      "clk",
+      "req_address",
+      "req_data",
+      "req_ready",
+      "req_valid",
+      "req_write",
+      "rsp_data",
+      "rsp_error",
+      "rsp_valid",
+      "sdram_idle",
+      "sdram_resp_data",
+      "uart_link_reset"
+     ],
+     "parent": 7,
+     "path": "n2l_de2_115.u_n2l_soc.g_uart_mem.u_port",
+     "source": "src/nand2linux/rtl/other/n2l_soc.sv"
+    },
+    {
      "children": [],
      "depth": 2,
      "gen_scope": "",
-     "id": 64,
-     "line": 1094,
+     "id": 69,
+     "line": 1324,
      "module": "n2l_uart_mux__Ez1_EB32",
      "name": "u_n2l_uart_mux",
      "nets": [
@@ -9594,10 +10059,6 @@
       "bulk_rx_valid",
       "clk",
       "console_bit_clks",
-      "console_rx_byte",
-      "console_rx_valid",
-      "console_tx_byte",
-      "console_tx_valid",
       "hb_char_clks_unused",
       "hb_con_rx_dropped",
       "hb_con_tx_dropped_unused",
@@ -9609,6 +10070,13 @@
       "hb_pkt_tx_byte",
       "hb_pkt_tx_ready",
       "hb_pkt_tx_valid",
+      "mux_con_ready",
+      "mux_idle",
+      "mux_rx_byte",
+      "mux_rx_valid",
+      "mux_tx_byte",
+      "mux_tx_ready",
+      "mux_tx_valid",
       "rst_func_i",
       "uart_rx_byte",
       "uart_rx_valid",
@@ -9621,15 +10089,15 @@
     },
     {
      "children": [
-      66,
-      68,
-      70,
-      72
+      71,
+      73,
+      75,
+      77
      ],
      "depth": 2,
      "gen_scope": "",
-     "id": 65,
-     "line": 1121,
+     "id": 70,
+     "line": 1353,
      "module": "n2l_hostwin",
      "name": "u_n2l_hostwin",
      "nets": [
@@ -9652,11 +10120,11 @@
     },
     {
      "children": [
-      67
+      72
      ],
      "depth": 3,
      "gen_scope": "g_lane[0]",
-     "id": 66,
+     "id": 71,
      "line": 77,
      "module": "n2a_tdp_ram__D8_DB4000",
      "name": "u_plane",
@@ -9671,7 +10139,7 @@
       "host_win_write",
       "win_req_Q103H"
      ],
-     "parent": 65,
+     "parent": 70,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_hostwin.g_lane[0].u_plane",
      "source": "src/nand2linux/rtl/other/n2l_hostwin.sv"
     },
@@ -9679,9 +10147,9 @@
      "children": [],
      "depth": 4,
      "gen_scope": "",
-     "id": 67,
+     "id": 72,
      "line": 86,
-     "module": "altsyncram__pi6",
+     "module": "altsyncram__pi7",
      "name": "u_ram",
      "nets": [
       "a_address_i",
@@ -9694,17 +10162,17 @@
       "b_write_enable_i",
       "clk_i"
      ],
-     "parent": 66,
+     "parent": 71,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_hostwin.g_lane[0].u_plane.u_ram",
      "source": "src/common/rtl/n2a_tdp_ram_intel.sv"
     },
     {
      "children": [
-      69
+      74
      ],
      "depth": 3,
      "gen_scope": "g_lane[1]",
-     "id": 68,
+     "id": 73,
      "line": 77,
      "module": "n2a_tdp_ram__D8_DB4000",
      "name": "u_plane",
@@ -9719,7 +10187,7 @@
       "host_win_write",
       "win_req_Q103H"
      ],
-     "parent": 65,
+     "parent": 70,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_hostwin.g_lane[1].u_plane",
      "source": "src/nand2linux/rtl/other/n2l_hostwin.sv"
     },
@@ -9727,9 +10195,9 @@
      "children": [],
      "depth": 4,
      "gen_scope": "",
-     "id": 69,
+     "id": 74,
      "line": 86,
-     "module": "altsyncram__pi6",
+     "module": "altsyncram__pi7",
      "name": "u_ram",
      "nets": [
       "a_address_i",
@@ -9742,17 +10210,17 @@
       "b_write_enable_i",
       "clk_i"
      ],
-     "parent": 68,
+     "parent": 73,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_hostwin.g_lane[1].u_plane.u_ram",
      "source": "src/common/rtl/n2a_tdp_ram_intel.sv"
     },
     {
      "children": [
-      71
+      76
      ],
      "depth": 3,
      "gen_scope": "g_lane[2]",
-     "id": 70,
+     "id": 75,
      "line": 77,
      "module": "n2a_tdp_ram__D8_DB4000",
      "name": "u_plane",
@@ -9767,7 +10235,7 @@
       "host_win_write",
       "win_req_Q103H"
      ],
-     "parent": 65,
+     "parent": 70,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_hostwin.g_lane[2].u_plane",
      "source": "src/nand2linux/rtl/other/n2l_hostwin.sv"
     },
@@ -9775,9 +10243,9 @@
      "children": [],
      "depth": 4,
      "gen_scope": "",
-     "id": 71,
+     "id": 76,
      "line": 86,
-     "module": "altsyncram__pi6",
+     "module": "altsyncram__pi7",
      "name": "u_ram",
      "nets": [
       "a_address_i",
@@ -9790,17 +10258,17 @@
       "b_write_enable_i",
       "clk_i"
      ],
-     "parent": 70,
+     "parent": 75,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_hostwin.g_lane[2].u_plane.u_ram",
      "source": "src/common/rtl/n2a_tdp_ram_intel.sv"
     },
     {
      "children": [
-      73
+      78
      ],
      "depth": 3,
      "gen_scope": "g_lane[3]",
-     "id": 72,
+     "id": 77,
      "line": 77,
      "module": "n2a_tdp_ram__D8_DB4000",
      "name": "u_plane",
@@ -9815,7 +10283,7 @@
       "host_win_write",
       "win_req_Q103H"
      ],
-     "parent": 65,
+     "parent": 70,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_hostwin.g_lane[3].u_plane",
      "source": "src/nand2linux/rtl/other/n2l_hostwin.sv"
     },
@@ -9823,9 +10291,9 @@
      "children": [],
      "depth": 4,
      "gen_scope": "",
-     "id": 73,
+     "id": 78,
      "line": 86,
-     "module": "altsyncram__pi6",
+     "module": "altsyncram__pi7",
      "name": "u_ram",
      "nets": [
       "a_address_i",
@@ -9838,7 +10306,7 @@
       "b_write_enable_i",
       "clk_i"
      ],
-     "parent": 72,
+     "parent": 77,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_hostwin.g_lane[3].u_plane.u_ram",
      "source": "src/common/rtl/n2a_tdp_ram_intel.sv"
     },
@@ -9846,8 +10314,8 @@
      "children": [],
      "depth": 2,
      "gen_scope": "",
-     "id": 74,
-     "line": 1138,
+     "id": 79,
+     "line": 1370,
      "module": "n2l_hostbridge__T2faf080",
      "name": "u_n2l_hostbridge",
      "nets": [
@@ -9877,15 +10345,15 @@
     },
     {
      "children": [
-      76,
-      97,
-      118,
-      119
+      81,
+      102,
+      123,
+      124
      ],
      "depth": 2,
      "gen_scope": "",
-     "id": 75,
-     "line": 1157,
+     "id": 80,
+     "line": 1389,
      "module": "n2l_vga",
      "name": "u_n2l_vga",
      "nets": [
@@ -9893,6 +10361,7 @@
       "core2dmem_ready_Q103H",
       "host_vga_rd_word",
       "host_vga_req",
+      "pixel_reset",
       "rst_func_i",
       "vga_b",
       "vga_g",
@@ -9909,19 +10378,19 @@
     },
     {
      "children": [
-      77,
-      80,
       82,
       85,
       87,
       90,
       92,
-      95
+      95,
+      97,
+      100
      ],
      "depth": 3,
      "gen_scope": "",
-     "id": 76,
-     "line": 169,
+     "id": 81,
+     "line": 170,
      "module": "n2l_vga_ram",
      "name": "u_n2l_vga_ram_text",
      "nets": [
@@ -9936,124 +10405,16 @@
       "text_read",
       "text_write"
      ],
-     "parent": 75,
+     "parent": 80,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text",
      "source": "src/nand2linux/rtl/other/n2l_vga.sv"
-    },
-    {
-     "children": [
-      78
-     ],
-     "depth": 4,
-     "gen_scope": "g_lane[0]",
-     "id": 77,
-     "line": 61,
-     "module": "n2a_sync_ram_held__D8_DB400",
-     "name": "u_bus",
-     "nets": [
-      "clk",
-      "lane_wr_en",
-      "rd_en",
-      "rd_word",
-      "word_idx",
-      "wr_en",
-      "wr_word"
-     ],
-     "parent": 76,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[0].u_bus",
-     "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
-    },
-    {
-     "children": [
-      79
-     ],
-     "depth": 5,
-     "gen_scope": "",
-     "id": 78,
-     "line": 58,
-     "module": "n2a_sync_ram__D8_DB400_Aa",
-     "name": "u_ram",
-     "nets": [
-      "address_i",
-      "clk_i",
-      "raw_read_data",
-      "write_data_i",
-      "write_enable_i"
-     ],
-     "parent": 77,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[0].u_bus.u_ram",
-     "source": "src/common/rtl/n2a_sync_ram_held.sv"
-    },
-    {
-     "children": [],
-     "depth": 6,
-     "gen_scope": "",
-     "id": 79,
-     "line": 65,
-     "module": "altsyncram__pi9",
-     "name": "u_ram",
-     "nets": [
-      "address_i",
-      "clk_i",
-      "read_data_o",
-      "write_data_i",
-      "write_enable_i"
-     ],
-     "parent": 78,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[0].u_bus.u_ram.u_ram",
-     "source": "src/common/rtl/n2a_sync_ram_intel.sv"
-    },
-    {
-     "children": [
-      81
-     ],
-     "depth": 4,
-     "gen_scope": "g_lane[0]",
-     "id": 80,
-     "line": 71,
-     "module": "n2a_sdp_ram_dc__D8_DB400",
-     "name": "u_pix",
-     "nets": [
-      "clk",
-      "lane_wr_en",
-      "pix_clk",
-      "pix_word",
-      "pix_word_idx",
-      "word_idx",
-      "wr_en",
-      "wr_word"
-     ],
-     "parent": 76,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[0].u_pix",
-     "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
-    },
-    {
-     "children": [],
-     "depth": 5,
-     "gen_scope": "",
-     "id": 81,
-     "line": 80,
-     "module": "altsyncram__pi7",
-     "name": "u_ram",
-     "nets": [
-      "read_address_i",
-      "read_clk_i",
-      "read_data_o",
-      "write_address_i",
-      "write_clk_i",
-      "write_data_i",
-      "write_enable_i"
-     ],
-     "parent": 80,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[0].u_pix.u_ram",
-     "source": "src/common/rtl/n2a_sdp_ram_dc_intel.sv"
     },
     {
      "children": [
       83
      ],
      "depth": 4,
-     "gen_scope": "g_lane[1]",
+     "gen_scope": "g_lane[0]",
      "id": 82,
      "line": 61,
      "module": "n2a_sync_ram_held__D8_DB400",
@@ -10067,8 +10428,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 76,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[1].u_bus",
+     "parent": 81,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[0].u_bus",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10089,7 +10450,7 @@
       "write_enable_i"
      ],
      "parent": 82,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[1].u_bus.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[0].u_bus.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_held.sv"
     },
     {
@@ -10098,7 +10459,7 @@
      "gen_scope": "",
      "id": 84,
      "line": 65,
-     "module": "altsyncram__pi9",
+     "module": "altsyncram__pi10",
      "name": "u_ram",
      "nets": [
       "address_i",
@@ -10108,7 +10469,7 @@
       "write_enable_i"
      ],
      "parent": 83,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[1].u_bus.u_ram.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[0].u_bus.u_ram.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_intel.sv"
     },
     {
@@ -10116,7 +10477,7 @@
       86
      ],
      "depth": 4,
-     "gen_scope": "g_lane[1]",
+     "gen_scope": "g_lane[0]",
      "id": 85,
      "line": 71,
      "module": "n2a_sdp_ram_dc__D8_DB400",
@@ -10131,8 +10492,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 76,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[1].u_pix",
+     "parent": 81,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[0].u_pix",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10141,7 +10502,7 @@
      "gen_scope": "",
      "id": 86,
      "line": 80,
-     "module": "altsyncram__pi7",
+     "module": "altsyncram__pi8",
      "name": "u_ram",
      "nets": [
       "read_address_i",
@@ -10153,7 +10514,7 @@
       "write_enable_i"
      ],
      "parent": 85,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[1].u_pix.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[0].u_pix.u_ram",
      "source": "src/common/rtl/n2a_sdp_ram_dc_intel.sv"
     },
     {
@@ -10161,7 +10522,7 @@
       88
      ],
      "depth": 4,
-     "gen_scope": "g_lane[2]",
+     "gen_scope": "g_lane[1]",
      "id": 87,
      "line": 61,
      "module": "n2a_sync_ram_held__D8_DB400",
@@ -10175,8 +10536,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 76,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[2].u_bus",
+     "parent": 81,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[1].u_bus",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10197,7 +10558,7 @@
       "write_enable_i"
      ],
      "parent": 87,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[2].u_bus.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[1].u_bus.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_held.sv"
     },
     {
@@ -10206,7 +10567,7 @@
      "gen_scope": "",
      "id": 89,
      "line": 65,
-     "module": "altsyncram__pi9",
+     "module": "altsyncram__pi10",
      "name": "u_ram",
      "nets": [
       "address_i",
@@ -10216,7 +10577,7 @@
       "write_enable_i"
      ],
      "parent": 88,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[2].u_bus.u_ram.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[1].u_bus.u_ram.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_intel.sv"
     },
     {
@@ -10224,7 +10585,7 @@
       91
      ],
      "depth": 4,
-     "gen_scope": "g_lane[2]",
+     "gen_scope": "g_lane[1]",
      "id": 90,
      "line": 71,
      "module": "n2a_sdp_ram_dc__D8_DB400",
@@ -10239,8 +10600,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 76,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[2].u_pix",
+     "parent": 81,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[1].u_pix",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10249,7 +10610,7 @@
      "gen_scope": "",
      "id": 91,
      "line": 80,
-     "module": "altsyncram__pi7",
+     "module": "altsyncram__pi8",
      "name": "u_ram",
      "nets": [
       "read_address_i",
@@ -10261,7 +10622,7 @@
       "write_enable_i"
      ],
      "parent": 90,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[2].u_pix.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[1].u_pix.u_ram",
      "source": "src/common/rtl/n2a_sdp_ram_dc_intel.sv"
     },
     {
@@ -10269,7 +10630,7 @@
       93
      ],
      "depth": 4,
-     "gen_scope": "g_lane[3]",
+     "gen_scope": "g_lane[2]",
      "id": 92,
      "line": 61,
      "module": "n2a_sync_ram_held__D8_DB400",
@@ -10283,8 +10644,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 76,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[3].u_bus",
+     "parent": 81,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[2].u_bus",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10305,7 +10666,7 @@
       "write_enable_i"
      ],
      "parent": 92,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[3].u_bus.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[2].u_bus.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_held.sv"
     },
     {
@@ -10314,7 +10675,7 @@
      "gen_scope": "",
      "id": 94,
      "line": 65,
-     "module": "altsyncram__pi9",
+     "module": "altsyncram__pi10",
      "name": "u_ram",
      "nets": [
       "address_i",
@@ -10324,7 +10685,7 @@
       "write_enable_i"
      ],
      "parent": 93,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[3].u_bus.u_ram.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[2].u_bus.u_ram.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_intel.sv"
     },
     {
@@ -10332,7 +10693,7 @@
       96
      ],
      "depth": 4,
-     "gen_scope": "g_lane[3]",
+     "gen_scope": "g_lane[2]",
      "id": 95,
      "line": 71,
      "module": "n2a_sdp_ram_dc__D8_DB400",
@@ -10347,8 +10708,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 76,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[3].u_pix",
+     "parent": 81,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[2].u_pix",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10357,7 +10718,7 @@
      "gen_scope": "",
      "id": 96,
      "line": 80,
-     "module": "altsyncram__pi7",
+     "module": "altsyncram__pi8",
      "name": "u_ram",
      "nets": [
       "read_address_i",
@@ -10369,24 +10730,132 @@
       "write_enable_i"
      ],
      "parent": 95,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[2].u_pix.u_ram",
+     "source": "src/common/rtl/n2a_sdp_ram_dc_intel.sv"
+    },
+    {
+     "children": [
+      98
+     ],
+     "depth": 4,
+     "gen_scope": "g_lane[3]",
+     "id": 97,
+     "line": 61,
+     "module": "n2a_sync_ram_held__D8_DB400",
+     "name": "u_bus",
+     "nets": [
+      "clk",
+      "lane_wr_en",
+      "rd_en",
+      "rd_word",
+      "word_idx",
+      "wr_en",
+      "wr_word"
+     ],
+     "parent": 81,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[3].u_bus",
+     "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
+    },
+    {
+     "children": [
+      99
+     ],
+     "depth": 5,
+     "gen_scope": "",
+     "id": 98,
+     "line": 58,
+     "module": "n2a_sync_ram__D8_DB400_Aa",
+     "name": "u_ram",
+     "nets": [
+      "address_i",
+      "clk_i",
+      "raw_read_data",
+      "write_data_i",
+      "write_enable_i"
+     ],
+     "parent": 97,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[3].u_bus.u_ram",
+     "source": "src/common/rtl/n2a_sync_ram_held.sv"
+    },
+    {
+     "children": [],
+     "depth": 6,
+     "gen_scope": "",
+     "id": 99,
+     "line": 65,
+     "module": "altsyncram__pi10",
+     "name": "u_ram",
+     "nets": [
+      "address_i",
+      "clk_i",
+      "read_data_o",
+      "write_data_i",
+      "write_enable_i"
+     ],
+     "parent": 98,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[3].u_bus.u_ram.u_ram",
+     "source": "src/common/rtl/n2a_sync_ram_intel.sv"
+    },
+    {
+     "children": [
+      101
+     ],
+     "depth": 4,
+     "gen_scope": "g_lane[3]",
+     "id": 100,
+     "line": 71,
+     "module": "n2a_sdp_ram_dc__D8_DB400",
+     "name": "u_pix",
+     "nets": [
+      "clk",
+      "lane_wr_en",
+      "pix_clk",
+      "pix_word",
+      "pix_word_idx",
+      "word_idx",
+      "wr_en",
+      "wr_word"
+     ],
+     "parent": 81,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[3].u_pix",
+     "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
+    },
+    {
+     "children": [],
+     "depth": 5,
+     "gen_scope": "",
+     "id": 101,
+     "line": 80,
+     "module": "altsyncram__pi8",
+     "name": "u_ram",
+     "nets": [
+      "read_address_i",
+      "read_clk_i",
+      "read_data_o",
+      "write_address_i",
+      "write_clk_i",
+      "write_data_i",
+      "write_enable_i"
+     ],
+     "parent": 100,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_text.g_lane[3].u_pix.u_ram",
      "source": "src/common/rtl/n2a_sdp_ram_dc_intel.sv"
     },
     {
      "children": [
-      98,
-      101,
       103,
       106,
       108,
       111,
       113,
-      116
+      116,
+      118,
+      121
      ],
      "depth": 3,
      "gen_scope": "",
-     "id": 97,
-     "line": 183,
+     "id": 102,
+     "line": 184,
      "module": "n2l_vga_ram",
      "name": "u_n2l_vga_ram_font",
      "nets": [
@@ -10401,124 +10870,16 @@
       "rst",
       "sel_req"
      ],
-     "parent": 75,
+     "parent": 80,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font",
      "source": "src/nand2linux/rtl/other/n2l_vga.sv"
-    },
-    {
-     "children": [
-      99
-     ],
-     "depth": 4,
-     "gen_scope": "g_lane[0]",
-     "id": 98,
-     "line": 61,
-     "module": "n2a_sync_ram_held__D8_DB400",
-     "name": "u_bus",
-     "nets": [
-      "clk",
-      "lane_wr_en",
-      "rd_en",
-      "rd_word",
-      "word_idx",
-      "wr_en",
-      "wr_word"
-     ],
-     "parent": 97,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[0].u_bus",
-     "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
-    },
-    {
-     "children": [
-      100
-     ],
-     "depth": 5,
-     "gen_scope": "",
-     "id": 99,
-     "line": 58,
-     "module": "n2a_sync_ram__D8_DB400_Aa",
-     "name": "u_ram",
-     "nets": [
-      "address_i",
-      "clk_i",
-      "raw_read_data",
-      "write_data_i",
-      "write_enable_i"
-     ],
-     "parent": 98,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[0].u_bus.u_ram",
-     "source": "src/common/rtl/n2a_sync_ram_held.sv"
-    },
-    {
-     "children": [],
-     "depth": 6,
-     "gen_scope": "",
-     "id": 100,
-     "line": 65,
-     "module": "altsyncram__pi9",
-     "name": "u_ram",
-     "nets": [
-      "address_i",
-      "clk_i",
-      "read_data_o",
-      "write_data_i",
-      "write_enable_i"
-     ],
-     "parent": 99,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[0].u_bus.u_ram.u_ram",
-     "source": "src/common/rtl/n2a_sync_ram_intel.sv"
-    },
-    {
-     "children": [
-      102
-     ],
-     "depth": 4,
-     "gen_scope": "g_lane[0]",
-     "id": 101,
-     "line": 71,
-     "module": "n2a_sdp_ram_dc__D8_DB400",
-     "name": "u_pix",
-     "nets": [
-      "clk",
-      "lane_wr_en",
-      "pix_clk",
-      "pix_word",
-      "pix_word_idx",
-      "word_idx",
-      "wr_en",
-      "wr_word"
-     ],
-     "parent": 97,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[0].u_pix",
-     "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
-    },
-    {
-     "children": [],
-     "depth": 5,
-     "gen_scope": "",
-     "id": 102,
-     "line": 80,
-     "module": "altsyncram__pi7",
-     "name": "u_ram",
-     "nets": [
-      "read_address_i",
-      "read_clk_i",
-      "read_data_o",
-      "write_address_i",
-      "write_clk_i",
-      "write_data_i",
-      "write_enable_i"
-     ],
-     "parent": 101,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[0].u_pix.u_ram",
-     "source": "src/common/rtl/n2a_sdp_ram_dc_intel.sv"
     },
     {
      "children": [
       104
      ],
      "depth": 4,
-     "gen_scope": "g_lane[1]",
+     "gen_scope": "g_lane[0]",
      "id": 103,
      "line": 61,
      "module": "n2a_sync_ram_held__D8_DB400",
@@ -10532,8 +10893,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 97,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[1].u_bus",
+     "parent": 102,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[0].u_bus",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10554,7 +10915,7 @@
       "write_enable_i"
      ],
      "parent": 103,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[1].u_bus.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[0].u_bus.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_held.sv"
     },
     {
@@ -10563,7 +10924,7 @@
      "gen_scope": "",
      "id": 105,
      "line": 65,
-     "module": "altsyncram__pi9",
+     "module": "altsyncram__pi10",
      "name": "u_ram",
      "nets": [
       "address_i",
@@ -10573,7 +10934,7 @@
       "write_enable_i"
      ],
      "parent": 104,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[1].u_bus.u_ram.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[0].u_bus.u_ram.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_intel.sv"
     },
     {
@@ -10581,7 +10942,7 @@
       107
      ],
      "depth": 4,
-     "gen_scope": "g_lane[1]",
+     "gen_scope": "g_lane[0]",
      "id": 106,
      "line": 71,
      "module": "n2a_sdp_ram_dc__D8_DB400",
@@ -10596,8 +10957,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 97,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[1].u_pix",
+     "parent": 102,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[0].u_pix",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10606,7 +10967,7 @@
      "gen_scope": "",
      "id": 107,
      "line": 80,
-     "module": "altsyncram__pi7",
+     "module": "altsyncram__pi8",
      "name": "u_ram",
      "nets": [
       "read_address_i",
@@ -10618,7 +10979,7 @@
       "write_enable_i"
      ],
      "parent": 106,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[1].u_pix.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[0].u_pix.u_ram",
      "source": "src/common/rtl/n2a_sdp_ram_dc_intel.sv"
     },
     {
@@ -10626,7 +10987,7 @@
       109
      ],
      "depth": 4,
-     "gen_scope": "g_lane[2]",
+     "gen_scope": "g_lane[1]",
      "id": 108,
      "line": 61,
      "module": "n2a_sync_ram_held__D8_DB400",
@@ -10640,8 +11001,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 97,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[2].u_bus",
+     "parent": 102,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[1].u_bus",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10662,7 +11023,7 @@
       "write_enable_i"
      ],
      "parent": 108,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[2].u_bus.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[1].u_bus.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_held.sv"
     },
     {
@@ -10671,7 +11032,7 @@
      "gen_scope": "",
      "id": 110,
      "line": 65,
-     "module": "altsyncram__pi9",
+     "module": "altsyncram__pi10",
      "name": "u_ram",
      "nets": [
       "address_i",
@@ -10681,7 +11042,7 @@
       "write_enable_i"
      ],
      "parent": 109,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[2].u_bus.u_ram.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[1].u_bus.u_ram.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_intel.sv"
     },
     {
@@ -10689,7 +11050,7 @@
       112
      ],
      "depth": 4,
-     "gen_scope": "g_lane[2]",
+     "gen_scope": "g_lane[1]",
      "id": 111,
      "line": 71,
      "module": "n2a_sdp_ram_dc__D8_DB400",
@@ -10704,8 +11065,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 97,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[2].u_pix",
+     "parent": 102,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[1].u_pix",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10714,7 +11075,7 @@
      "gen_scope": "",
      "id": 112,
      "line": 80,
-     "module": "altsyncram__pi7",
+     "module": "altsyncram__pi8",
      "name": "u_ram",
      "nets": [
       "read_address_i",
@@ -10726,7 +11087,7 @@
       "write_enable_i"
      ],
      "parent": 111,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[2].u_pix.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[1].u_pix.u_ram",
      "source": "src/common/rtl/n2a_sdp_ram_dc_intel.sv"
     },
     {
@@ -10734,7 +11095,7 @@
       114
      ],
      "depth": 4,
-     "gen_scope": "g_lane[3]",
+     "gen_scope": "g_lane[2]",
      "id": 113,
      "line": 61,
      "module": "n2a_sync_ram_held__D8_DB400",
@@ -10748,8 +11109,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 97,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[3].u_bus",
+     "parent": 102,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[2].u_bus",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10770,7 +11131,7 @@
       "write_enable_i"
      ],
      "parent": 113,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[3].u_bus.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[2].u_bus.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_held.sv"
     },
     {
@@ -10779,7 +11140,7 @@
      "gen_scope": "",
      "id": 115,
      "line": 65,
-     "module": "altsyncram__pi9",
+     "module": "altsyncram__pi10",
      "name": "u_ram",
      "nets": [
       "address_i",
@@ -10789,7 +11150,7 @@
       "write_enable_i"
      ],
      "parent": 114,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[3].u_bus.u_ram.u_ram",
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[2].u_bus.u_ram.u_ram",
      "source": "src/common/rtl/n2a_sync_ram_intel.sv"
     },
     {
@@ -10797,7 +11158,7 @@
       117
      ],
      "depth": 4,
-     "gen_scope": "g_lane[3]",
+     "gen_scope": "g_lane[2]",
      "id": 116,
      "line": 71,
      "module": "n2a_sdp_ram_dc__D8_DB400",
@@ -10812,8 +11173,8 @@
       "wr_en",
       "wr_word"
      ],
-     "parent": 97,
-     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[3].u_pix",
+     "parent": 102,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[2].u_pix",
      "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
     },
     {
@@ -10822,7 +11183,7 @@
      "gen_scope": "",
      "id": 117,
      "line": 80,
-     "module": "altsyncram__pi7",
+     "module": "altsyncram__pi8",
      "name": "u_ram",
      "nets": [
       "read_address_i",
@@ -10834,6 +11195,114 @@
       "write_enable_i"
      ],
      "parent": 116,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[2].u_pix.u_ram",
+     "source": "src/common/rtl/n2a_sdp_ram_dc_intel.sv"
+    },
+    {
+     "children": [
+      119
+     ],
+     "depth": 4,
+     "gen_scope": "g_lane[3]",
+     "id": 118,
+     "line": 61,
+     "module": "n2a_sync_ram_held__D8_DB400",
+     "name": "u_bus",
+     "nets": [
+      "clk",
+      "lane_wr_en",
+      "rd_en",
+      "rd_word",
+      "word_idx",
+      "wr_en",
+      "wr_word"
+     ],
+     "parent": 102,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[3].u_bus",
+     "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
+    },
+    {
+     "children": [
+      120
+     ],
+     "depth": 5,
+     "gen_scope": "",
+     "id": 119,
+     "line": 58,
+     "module": "n2a_sync_ram__D8_DB400_Aa",
+     "name": "u_ram",
+     "nets": [
+      "address_i",
+      "clk_i",
+      "raw_read_data",
+      "write_data_i",
+      "write_enable_i"
+     ],
+     "parent": 118,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[3].u_bus.u_ram",
+     "source": "src/common/rtl/n2a_sync_ram_held.sv"
+    },
+    {
+     "children": [],
+     "depth": 6,
+     "gen_scope": "",
+     "id": 120,
+     "line": 65,
+     "module": "altsyncram__pi10",
+     "name": "u_ram",
+     "nets": [
+      "address_i",
+      "clk_i",
+      "read_data_o",
+      "write_data_i",
+      "write_enable_i"
+     ],
+     "parent": 119,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[3].u_bus.u_ram.u_ram",
+     "source": "src/common/rtl/n2a_sync_ram_intel.sv"
+    },
+    {
+     "children": [
+      122
+     ],
+     "depth": 4,
+     "gen_scope": "g_lane[3]",
+     "id": 121,
+     "line": 71,
+     "module": "n2a_sdp_ram_dc__D8_DB400",
+     "name": "u_pix",
+     "nets": [
+      "clk",
+      "lane_wr_en",
+      "pix_clk",
+      "pix_word",
+      "pix_word_idx",
+      "word_idx",
+      "wr_en",
+      "wr_word"
+     ],
+     "parent": 102,
+     "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[3].u_pix",
+     "source": "src/nand2linux/rtl/other/n2l_vga_ram.sv"
+    },
+    {
+     "children": [],
+     "depth": 5,
+     "gen_scope": "",
+     "id": 122,
+     "line": 80,
+     "module": "altsyncram__pi8",
+     "name": "u_ram",
+     "nets": [
+      "read_address_i",
+      "read_clk_i",
+      "read_data_o",
+      "write_address_i",
+      "write_clk_i",
+      "write_data_i",
+      "write_enable_i"
+     ],
+     "parent": 121,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.u_n2l_vga_ram_font.g_lane[3].u_pix.u_ram",
      "source": "src/common/rtl/n2a_sdp_ram_dc_intel.sv"
     },
@@ -10841,8 +11310,8 @@
      "children": [],
      "depth": 3,
      "gen_scope": "gen_scanout",
-     "id": 118,
-     "line": 219,
+     "id": 123,
+     "line": 221,
      "module": "n2l_vga_sync_gen",
      "name": "u_n2l_vga_sync_gen",
      "nets": [
@@ -10854,7 +11323,7 @@
       "raw_status",
       "raw_vsync"
      ],
-     "parent": 75,
+     "parent": 80,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.gen_scanout.u_n2l_vga_sync_gen",
      "source": "src/nand2linux/rtl/other/n2l_vga.sv"
     },
@@ -10862,8 +11331,8 @@
      "children": [],
      "depth": 3,
      "gen_scope": "gen_scanout",
-     "id": 119,
-     "line": 229,
+     "id": 124,
+     "line": 231,
      "module": "n2l_vga_engine",
      "name": "u_n2l_vga_engine",
      "nets": [
@@ -10887,21 +11356,21 @@
       "vga_r",
       "vga_vsync"
      ],
-     "parent": 75,
+     "parent": 80,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_vga.gen_scanout.u_n2l_vga_engine",
      "source": "src/nand2linux/rtl/other/n2l_vga.sv"
     },
     {
      "children": [
-      121,
-      122,
-      123,
-      124
+      126,
+      127,
+      128,
+      129
      ],
      "depth": 2,
      "gen_scope": "",
-     "id": 120,
-     "line": 1180,
+     "id": 125,
+     "line": 1413,
      "module": "n2a_jtag_keyboard",
      "name": "u_jtag_keyboard",
      "nets": [
@@ -10927,7 +11396,7 @@
      "children": [],
      "depth": 3,
      "gen_scope": "",
-     "id": 121,
+     "id": 126,
      "line": 19,
      "module": "n2a_reset_sync",
      "name": "u_sys_reset",
@@ -10936,7 +11405,7 @@
       "reset_i",
       "sys_reset"
      ],
-     "parent": 120,
+     "parent": 125,
      "path": "n2l_de2_115.u_n2l_soc.u_jtag_keyboard.u_sys_reset",
      "source": "src/common/rtl/n2a_jtag_keyboard.sv"
     },
@@ -10944,7 +11413,7 @@
      "children": [],
      "depth": 3,
      "gen_scope": "",
-     "id": 122,
+     "id": 127,
      "line": 20,
      "module": "n2a_reset_sync",
      "name": "u_scan_reset",
@@ -10953,7 +11422,7 @@
       "scan_reset",
       "tck_i"
      ],
-     "parent": 120,
+     "parent": 125,
      "path": "n2l_de2_115.u_n2l_soc.u_jtag_keyboard.u_scan_reset",
      "source": "src/common/rtl/n2a_jtag_keyboard.sv"
     },
@@ -10961,7 +11430,7 @@
      "children": [],
      "depth": 3,
      "gen_scope": "",
-     "id": 123,
+     "id": 128,
      "line": 26,
      "module": "n2a_cdc_bit_sync",
      "name": "u_req",
@@ -10971,7 +11440,7 @@
       "scan_q",
       "sys_reset"
      ],
-     "parent": 120,
+     "parent": 125,
      "path": "n2l_de2_115.u_n2l_soc.u_jtag_keyboard.u_req",
      "source": "src/common/rtl/n2a_jtag_keyboard.sv"
     },
@@ -10979,7 +11448,7 @@
      "children": [],
      "depth": 3,
      "gen_scope": "",
-     "id": 124,
+     "id": 129,
      "line": 28,
      "module": "n2a_cdc_bit_sync",
      "name": "u_ack",
@@ -10989,18 +11458,18 @@
       "scan_reset",
       "tck_i"
      ],
-     "parent": 120,
+     "parent": 125,
      "path": "n2l_de2_115.u_n2l_soc.u_jtag_keyboard.u_ack",
      "source": "src/common/rtl/n2a_jtag_keyboard.sv"
     },
     {
      "children": [
-      126
+      131
      ],
      "depth": 2,
      "gen_scope": "",
-     "id": 125,
-     "line": 1187,
+     "id": 130,
+     "line": 1420,
      "module": "n2l_ps2",
      "name": "u_n2l_ps2",
      "nets": [
@@ -11025,12 +11494,12 @@
     },
     {
      "children": [
-      127,
-      128
+      132,
+      133
      ],
      "depth": 3,
      "gen_scope": "",
-     "id": 126,
+     "id": 131,
      "line": 51,
      "module": "n2a_ps2_rx",
      "name": "u_receiver",
@@ -11048,7 +11517,7 @@
       "rx_timeout",
       "rx_valid"
      ],
-     "parent": 125,
+     "parent": 130,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_ps2.u_receiver",
      "source": "src/nand2linux/rtl/other/n2l_ps2.sv"
     },
@@ -11056,9 +11525,9 @@
      "children": [],
      "depth": 4,
      "gen_scope": "",
-     "id": 127,
+     "id": 132,
      "line": 25,
-     "module": "n2a_cdc_bit_sync__Rz15",
+     "module": "n2a_cdc_bit_sync__Rz16",
      "name": "u_clock",
      "nets": [
       "clk_i",
@@ -11066,7 +11535,7 @@
       "ps2_clk_i",
       "reset_i"
      ],
-     "parent": 126,
+     "parent": 131,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_ps2.u_receiver.u_clock",
      "source": "src/common/rtl/n2a_ps2_rx.sv"
     },
@@ -11074,9 +11543,9 @@
      "children": [],
      "depth": 4,
      "gen_scope": "",
-     "id": 128,
+     "id": 133,
      "line": 27,
-     "module": "n2a_cdc_bit_sync__Rz15",
+     "module": "n2a_cdc_bit_sync__Rz16",
      "name": "u_data",
      "nets": [
       "clk_i",
@@ -11084,7 +11553,7 @@
       "ps2_data_i",
       "reset_i"
      ],
-     "parent": 126,
+     "parent": 131,
      "path": "n2l_de2_115.u_n2l_soc.u_n2l_ps2.u_receiver.u_data",
      "source": "src/common/rtl/n2a_ps2_rx.sv"
     },
@@ -11092,8 +11561,8 @@
      "children": [],
      "depth": 2,
      "gen_scope": "",
-     "id": 129,
-     "line": 1232,
+     "id": 134,
+     "line": 1465,
      "module": "n2l_warm_reset__pi4",
      "name": "u_n2l_warm_reset",
      "nets": [
@@ -11125,8 +11594,8 @@
      "children": [],
      "depth": 1,
      "gen_scope": "",
-     "id": 130,
-     "line": 296,
+     "id": 135,
+     "line": 309,
      "module": "n2l_uart_phy__Ez1_EB32",
      "name": "u_n2l_uart_phy",
      "nets": [
@@ -11141,7 +11610,7 @@
       "phy_rx_busy",
       "phy_rx_frame_errors",
       "phy_tx_busy",
-      "rst_func",
+      "uart_link_reset",
       "unused_phy_tx_drained",
       "unused_phy_tx_ready"
      ],
@@ -11152,806 +11621,846 @@
    ],
    "kind": "synthesis",
    "layout": {
-    "height": 1354.36,
+    "height": 1357.53,
     "nodes": {
      "0": {
-      "h": 96.99,
-      "w": 193.97,
-      "x": 5616.78,
+      "h": 97.92,
+      "w": 195.85,
+      "x": 5949.88,
       "y": 40.0
      },
      "1": {
       "h": 39.17,
       "w": 78.34,
-      "x": 340.31,
-      "y": 208.99
+      "x": 40.0,
+      "y": 209.92
      },
      "10": {
       "h": 124.39,
       "w": 248.79,
-      "x": 3766.95,
-      "y": 597.15
+      "x": 4643.52,
+      "y": 600.32
      },
      "100": {
-      "h": 51.36,
-      "w": 102.71,
-      "x": 9228.62,
-      "y": 1133.9
-     },
-     "101": {
       "h": 57.1,
       "w": 114.2,
-      "x": 9773.09,
-      "y": 793.54
+      "x": 9242.51,
+      "y": 796.71
      },
-     "102": {
+     "101": {
       "h": 51.36,
       "w": 102.71,
-      "x": 9778.83,
-      "y": 954.69
+      "x": 9248.26,
+      "y": 957.86
+     },
+     "102": {
+      "h": 55.28,
+      "w": 110.56,
+      "x": 9873.61,
+      "y": 600.32
      },
      "103": {
       "h": 50.66,
       "w": 101.32,
-      "x": 9366.2,
-      "y": 793.54
+      "x": 9388.5,
+      "y": 796.71
      },
      "104": {
       "h": 54.44,
       "w": 108.89,
-      "x": 9362.42,
-      "y": 954.69
+      "x": 9384.71,
+      "y": 957.86
      },
      "105": {
       "h": 51.36,
       "w": 102.71,
-      "x": 9365.51,
-      "y": 1133.9
+      "x": 9387.8,
+      "y": 1137.07
      },
      "106": {
       "h": 57.1,
       "w": 114.2,
-      "x": 9915.29,
-      "y": 793.54
+      "x": 9932.27,
+      "y": 796.71
      },
      "107": {
       "h": 51.36,
       "w": 102.71,
-      "x": 9921.03,
-      "y": 954.69
+      "x": 9938.01,
+      "y": 957.86
      },
      "108": {
       "h": 50.66,
       "w": 101.32,
-      "x": 9503.09,
-      "y": 793.54
+      "x": 9525.39,
+      "y": 796.71
      },
      "109": {
       "h": 54.44,
       "w": 108.89,
-      "x": 9499.31,
-      "y": 954.69
+      "x": 9521.6,
+      "y": 957.86
      },
      "11": {
       "h": 57.3,
       "w": 114.6,
-      "x": 4844.06,
-      "y": 597.15
+      "x": 5720.81,
+      "y": 600.32
      },
      "110": {
       "h": 51.36,
       "w": 102.71,
-      "x": 9502.4,
-      "y": 1133.9
+      "x": 9524.69,
+      "y": 1137.07
      },
      "111": {
       "h": 57.1,
       "w": 114.2,
-      "x": 10057.49,
-      "y": 793.54
+      "x": 10074.47,
+      "y": 796.71
      },
      "112": {
       "h": 51.36,
       "w": 102.71,
-      "x": 10063.24,
-      "y": 954.69
+      "x": 10080.22,
+      "y": 957.86
      },
      "113": {
       "h": 50.66,
       "w": 101.32,
-      "x": 9639.98,
-      "y": 793.54
+      "x": 9662.27,
+      "y": 796.71
      },
      "114": {
       "h": 54.44,
       "w": 108.89,
-      "x": 9636.2,
-      "y": 954.69
+      "x": 9658.49,
+      "y": 957.86
      },
      "115": {
       "h": 51.36,
       "w": 102.71,
-      "x": 9639.29,
-      "y": 1133.9
+      "x": 9661.58,
+      "y": 1137.07
      },
      "116": {
       "h": 57.1,
       "w": 114.2,
-      "x": 10199.69,
-      "y": 793.54
+      "x": 10216.67,
+      "y": 796.71
      },
      "117": {
       "h": 51.36,
       "w": 102.71,
-      "x": 10205.44,
-      "y": 954.69
+      "x": 10222.42,
+      "y": 957.86
      },
      "118": {
-      "h": 49.71,
-      "w": 99.42,
-      "x": 10492.33,
-      "y": 597.15
+      "h": 50.66,
+      "w": 101.32,
+      "x": 9799.16,
+      "y": 796.71
      },
      "119": {
-      "h": 61.22,
-      "w": 122.44,
-      "x": 10341.89,
-      "y": 597.15
+      "h": 54.44,
+      "w": 108.89,
+      "x": 9795.38,
+      "y": 957.86
      },
      "12": {
       "h": 58.65,
       "w": 117.3,
-      "x": 4842.71,
-      "y": 793.54
+      "x": 5719.46,
+      "y": 796.71
      },
      "120": {
-      "h": 68.34,
-      "w": 136.69,
-      "x": 10765.99,
-      "y": 403.87
+      "h": 51.36,
+      "w": 102.71,
+      "x": 9798.47,
+      "y": 1137.07
      },
      "121": {
-      "h": 42.86,
-      "w": 85.71,
-      "x": 10848.33,
-      "y": 597.15
+      "h": 57.1,
+      "w": 114.2,
+      "x": 10358.87,
+      "y": 796.71
      },
      "122": {
-      "h": 42.86,
-      "w": 85.71,
-      "x": 10734.62,
-      "y": 597.15
+      "h": 51.36,
+      "w": 102.71,
+      "x": 10364.62,
+      "y": 957.86
      },
      "123": {
-      "h": 43.43,
-      "w": 86.87,
-      "x": 10962.04,
-      "y": 597.15
+      "h": 49.71,
+      "w": 99.42,
+      "x": 10651.51,
+      "y": 600.32
      },
      "124": {
-      "h": 43.43,
-      "w": 86.87,
-      "x": 10619.75,
-      "y": 597.15
+      "h": 61.22,
+      "w": 122.44,
+      "x": 10501.07,
+      "y": 600.32
      },
      "125": {
-      "h": 63.3,
-      "w": 126.59,
-      "x": 11114.49,
-      "y": 403.87
+      "h": 68.34,
+      "w": 136.69,
+      "x": 10925.17,
+      "y": 407.04
      },
      "126": {
-      "h": 54.44,
-      "w": 108.89,
-      "x": 11123.33,
-      "y": 597.15
+      "h": 42.86,
+      "w": 85.71,
+      "x": 11007.51,
+      "y": 600.32
      },
      "127": {
-      "h": 43.43,
-      "w": 86.87,
-      "x": 11076.91,
-      "y": 793.54
+      "h": 42.86,
+      "w": 85.71,
+      "x": 10893.8,
+      "y": 600.32
      },
      "128": {
       "h": 43.43,
       "w": 86.87,
-      "x": 11191.78,
-      "y": 793.54
+      "x": 11121.22,
+      "y": 600.32
      },
      "129": {
-      "h": 90.29,
-      "w": 180.58,
-      "x": 582.25,
-      "y": 403.87
+      "h": 43.43,
+      "w": 86.87,
+      "x": 10778.93,
+      "y": 600.32
      },
      "13": {
       "h": 99.06,
       "w": 198.13,
-      "x": 4616.58,
-      "y": 597.15
+      "x": 5493.33,
+      "y": 600.32
      },
      "130": {
+      "h": 63.3,
+      "w": 126.59,
+      "x": 11273.67,
+      "y": 407.04
+     },
+     "131": {
+      "h": 54.44,
+      "w": 108.89,
+      "x": 11282.51,
+      "y": 600.32
+     },
+     "132": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 11236.09,
+      "y": 796.71
+     },
+     "133": {
+      "h": 43.43,
+      "w": 86.87,
+      "x": 11350.96,
+      "y": 796.71
+     },
+     "134": {
+      "h": 90.29,
+      "w": 180.58,
+      "x": 11465.83,
+      "y": 407.04
+     },
+     "135": {
       "h": 82.98,
       "w": 165.97,
-      "x": 40.0,
-      "y": 208.99
+      "x": 11674.41,
+      "y": 209.92
      },
      "14": {
       "h": 85.57,
       "w": 171.14,
-      "x": 4630.07,
-      "y": 793.54
+      "x": 5506.83,
+      "y": 796.71
      },
      "15": {
       "h": 112.49,
       "w": 224.98,
-      "x": 5144.93,
-      "y": 597.15
+      "x": 6021.68,
+      "y": 600.32
      },
      "16": {
       "h": 114.34,
       "w": 228.67,
-      "x": 4102.91,
-      "y": 597.15
+      "x": 4979.48,
+      "y": 600.32
      },
      "17": {
       "h": 79.75,
       "w": 159.5,
-      "x": 4043.74,
-      "y": 793.54
+      "x": 4920.31,
+      "y": 796.71
      },
      "18": {
       "h": 79.75,
       "w": 159.5,
-      "x": 4231.24,
-      "y": 793.54
+      "x": 5107.81,
+      "y": 796.71
      },
      "19": {
-      "h": 84.92,
-      "w": 169.84,
-      "x": 4418.74,
-      "y": 597.15
+      "h": 85.01,
+      "w": 170.02,
+      "x": 5295.31,
+      "y": 600.32
      },
      "2": {
       "h": 53.8,
       "w": 107.6,
-      "x": 446.65,
-      "y": 208.99
+      "x": 146.34,
+      "y": 209.92
      },
      "20": {
       "h": 80.51,
       "w": 161.02,
-      "x": 4423.15,
-      "y": 793.54
+      "x": 5299.81,
+      "y": 796.71
      },
      "21": {
       "h": 64.46,
       "w": 128.92,
-      "x": 4988.01,
-      "y": 597.15
+      "x": 5864.76,
+      "y": 600.32
      },
      "22": {
       "h": 103.57,
       "w": 207.14,
-      "x": 5397.91,
-      "y": 403.87
+      "x": 6274.66,
+      "y": 407.04
      },
      "23": {
       "h": 114.04,
       "w": 228.07,
-      "x": 6448.23,
-      "y": 403.87
+      "x": 1864.53,
+      "y": 407.04
      },
      "24": {
       "h": 67.9,
       "w": 135.8,
-      "x": 6494.36,
-      "y": 597.15
+      "x": 1910.66,
+      "y": 600.32
      },
      "25": {
       "h": 83.08,
       "w": 166.16,
-      "x": 6215.77,
-      "y": 793.54
+      "x": 1632.07,
+      "y": 796.71
      },
      "26": {
       "h": 70.22,
       "w": 140.44,
-      "x": 6589.12,
-      "y": 793.54
+      "x": 2005.42,
+      "y": 796.71
      },
      "27": {
       "h": 107.21,
       "w": 214.42,
-      "x": 6552.13,
-      "y": 954.69
+      "x": 1968.43,
+      "y": 957.86
      },
      "28": {
       "h": 51.81,
       "w": 103.63,
-      "x": 6415.22,
-      "y": 954.69
+      "x": 1831.52,
+      "y": 957.86
      },
      "29": {
       "h": 57.1,
       "w": 114.2,
-      "x": 6409.93,
-      "y": 1133.9
+      "x": 1826.23,
+      "y": 1137.07
      },
      "3": {
       "h": 52.26,
       "w": 104.53,
-      "x": 448.18,
-      "y": 403.87
+      "x": 147.88,
+      "y": 407.04
      },
      "30": {
       "h": 51.36,
       "w": 102.71,
-      "x": 6415.68,
-      "y": 1263.0
+      "x": 1831.98,
+      "y": 1266.17
      },
      "31": {
       "h": 51.81,
       "w": 103.63,
-      "x": 6799.84,
-      "y": 954.69
+      "x": 2216.14,
+      "y": 957.86
      },
      "32": {
       "h": 57.1,
       "w": 114.2,
-      "x": 6794.55,
-      "y": 1133.9
+      "x": 2210.85,
+      "y": 1137.07
      },
      "33": {
       "h": 51.36,
       "w": 102.71,
-      "x": 6800.3,
-      "y": 1263.0
+      "x": 2216.6,
+      "y": 1266.17
      },
      "34": {
       "h": 121.28,
       "w": 242.57,
-      "x": 2378.89,
-      "y": 403.87
+      "x": 3255.45,
+      "y": 407.04
      },
      "35": {
       "h": 67.9,
       "w": 135.8,
-      "x": 2432.27,
-      "y": 597.15
+      "x": 3308.84,
+      "y": 600.32
      },
      "36": {
       "h": 89.15,
       "w": 178.31,
-      "x": 2147.61,
-      "y": 793.54
+      "x": 3024.18,
+      "y": 796.71
      },
      "37": {
       "h": 82.78,
       "w": 165.57,
-      "x": 1476.48,
-      "y": 954.69
+      "x": 2353.05,
+      "y": 957.86
      },
      "38": {
       "h": 82.78,
       "w": 165.57,
-      "x": 1670.05,
-      "y": 954.69
+      "x": 2546.62,
+      "y": 957.86
      },
      "39": {
       "h": 82.78,
       "w": 165.57,
-      "x": 1863.62,
-      "y": 954.69
+      "x": 2740.19,
+      "y": 957.86
      },
      "4": {
       "h": 39.17,
       "w": 78.34,
-      "x": 233.97,
-      "y": 208.99
+      "x": 11868.38,
+      "y": 209.92
      },
      "40": {
       "h": 82.78,
       "w": 165.57,
-      "x": 2057.19,
-      "y": 954.69
+      "x": 2933.76,
+      "y": 957.86
      },
      "41": {
       "h": 82.78,
       "w": 165.57,
-      "x": 2250.76,
-      "y": 954.69
+      "x": 3127.33,
+      "y": 957.86
      },
      "42": {
       "h": 82.78,
       "w": 165.57,
-      "x": 2444.33,
-      "y": 954.69
+      "x": 3320.9,
+      "y": 957.86
      },
      "43": {
       "h": 82.78,
       "w": 165.57,
-      "x": 2637.9,
-      "y": 954.69
+      "x": 3514.47,
+      "y": 957.86
      },
      "44": {
       "h": 82.78,
       "w": 165.57,
-      "x": 2831.47,
-      "y": 954.69
+      "x": 3708.04,
+      "y": 957.86
      },
      "45": {
       "h": 70.22,
       "w": 140.44,
-      "x": 3204.23,
-      "y": 793.54
+      "x": 4080.8,
+      "y": 796.71
      },
      "46": {
       "h": 107.21,
       "w": 214.42,
-      "x": 3167.24,
-      "y": 954.69
+      "x": 4043.81,
+      "y": 957.86
      },
      "47": {
       "h": 51.81,
       "w": 103.63,
-      "x": 3030.32,
-      "y": 954.69
+      "x": 3906.89,
+      "y": 957.86
      },
      "48": {
       "h": 57.1,
       "w": 114.2,
-      "x": 3025.04,
-      "y": 1133.9
+      "x": 3901.61,
+      "y": 1137.07
      },
      "49": {
       "h": 51.36,
       "w": 102.71,
-      "x": 3030.78,
-      "y": 1263.0
+      "x": 3907.36,
+      "y": 1266.17
      },
      "5": {
       "h": 38.51,
       "w": 77.03,
-      "x": 11308.58,
-      "y": 208.99
+      "x": 11976.65,
+      "y": 209.92
      },
      "50": {
       "h": 51.81,
       "w": 103.63,
-      "x": 3414.94,
-      "y": 954.69
+      "x": 4291.51,
+      "y": 957.86
      },
      "51": {
       "h": 57.1,
       "w": 114.2,
-      "x": 3409.66,
-      "y": 1133.9
+      "x": 4286.23,
+      "y": 1137.07
      },
      "52": {
       "h": 51.36,
       "w": 102.71,
-      "x": 3415.4,
-      "y": 1263.0
+      "x": 4291.97,
+      "y": 1266.17
      },
      "53": {
-      "h": 72.41,
-      "w": 144.82,
-      "x": 6936.75,
-      "y": 403.87
+      "h": 73.33,
+      "w": 146.66,
+      "x": 7092.52,
+      "y": 407.04
      },
      "54": {
       "h": 55.28,
       "w": 110.56,
-      "x": 6953.88,
-      "y": 597.15
+      "x": 7110.57,
+      "y": 600.32
      },
      "55": {
       "h": 51.36,
       "w": 102.71,
-      "x": 6957.81,
-      "y": 793.54
+      "x": 7114.5,
+      "y": 796.71
      },
      "56": {
       "h": 103.67,
       "w": 207.33,
-      "x": 1209.09,
-      "y": 403.87
+      "x": 314.0,
+      "y": 407.04
      },
      "57": {
       "h": 60.86,
       "w": 121.73,
-      "x": 1177.02,
-      "y": 597.15
+      "x": 281.94,
+      "y": 600.32
      },
      "58": {
       "h": 60.86,
       "w": 121.73,
-      "x": 1326.75,
-      "y": 597.15
+      "x": 431.67,
+      "y": 600.32
      },
      "59": {
-      "h": 65.11,
-      "w": 130.21,
-      "x": 1018.81,
-      "y": 403.87
+      "h": 66.68,
+      "w": 133.36,
+      "x": 811.27,
+      "y": 407.04
      },
      "6": {
       "h": 40.44,
       "w": 80.89,
-      "x": 11306.65,
-      "y": 403.87
+      "x": 11974.72,
+      "y": 407.04
      },
      "60": {
-      "h": 99.99,
-      "w": 199.98,
-      "x": 790.83,
-      "y": 403.87
+      "h": 100.93,
+      "w": 201.87,
+      "x": 581.4,
+      "y": 407.04
      },
      "61": {
       "h": 76.08,
       "w": 152.16,
-      "x": 7109.57,
-      "y": 403.87
+      "x": 7267.18,
+      "y": 407.04
      },
      "62": {
       "h": 80.08,
       "w": 160.16,
-      "x": 7289.73,
-      "y": 403.87
+      "x": 7447.34,
+      "y": 407.04
      },
      "63": {
-      "h": 97.86,
-      "w": 195.72,
-      "x": 7477.89,
-      "y": 403.87
+      "h": 97.92,
+      "w": 195.85,
+      "x": 7635.5,
+      "y": 407.04
      },
      "64": {
-      "h": 81.25,
-      "w": 162.5,
-      "x": 7701.61,
-      "y": 403.87
+      "h": 52.71,
+      "w": 105.42,
+      "x": 1165.28,
+      "y": 407.04
      },
      "65": {
-      "h": 68.2,
-      "w": 136.39,
-      "x": 5842.22,
-      "y": 403.87
+      "h": 100.44,
+      "w": 200.88,
+      "x": 1117.55,
+      "y": 600.32
      },
      "66": {
-      "h": 58.84,
-      "w": 117.68,
-      "x": 5633.05,
-      "y": 597.15
+      "h": 63.46,
+      "w": 126.93,
+      "x": 1346.43,
+      "y": 407.04
      },
      "67": {
       "h": 51.36,
       "w": 102.71,
-      "x": 5640.53,
-      "y": 793.54
+      "x": 1501.36,
+      "y": 407.04
      },
      "68": {
-      "h": 58.84,
-      "w": 117.68,
-      "x": 5778.73,
-      "y": 597.15
+      "h": 58.46,
+      "w": 116.92,
+      "x": 972.63,
+      "y": 407.04
      },
      "69": {
-      "h": 51.36,
-      "w": 102.71,
-      "x": 5786.22,
-      "y": 793.54
+      "h": 81.97,
+      "w": 163.94,
+      "x": 7859.35,
+      "y": 407.04
      },
      "7": {
-      "h": 122.88,
-      "w": 245.76,
-      "x": 5807.57,
-      "y": 208.99
+      "h": 125.12,
+      "w": 250.24,
+      "x": 5839.06,
+      "y": 209.92
      },
      "70": {
-      "h": 58.84,
-      "w": 117.68,
-      "x": 5924.41,
-      "y": 597.15
+      "h": 68.2,
+      "w": 136.39,
+      "x": 6718.97,
+      "y": 407.04
      },
      "71": {
-      "h": 51.36,
-      "w": 102.71,
-      "x": 5931.9,
-      "y": 793.54
-     },
-     "72": {
       "h": 58.84,
       "w": 117.68,
-      "x": 6070.09,
-      "y": 597.15
+      "x": 6509.8,
+      "y": 600.32
+     },
+     "72": {
+      "h": 51.36,
+      "w": 102.71,
+      "x": 6517.28,
+      "y": 796.71
      },
      "73": {
-      "h": 51.36,
-      "w": 102.71,
-      "x": 6077.58,
-      "y": 793.54
+      "h": 58.84,
+      "w": 117.68,
+      "x": 6655.48,
+      "y": 600.32
      },
      "74": {
-      "h": 94.53,
-      "w": 189.06,
-      "x": 7892.11,
-      "y": 403.87
+      "h": 51.36,
+      "w": 102.71,
+      "x": 6662.97,
+      "y": 796.71
      },
      "75": {
-      "h": 81.77,
-      "w": 163.53,
-      "x": 9268.69,
-      "y": 403.87
+      "h": 58.84,
+      "w": 117.68,
+      "x": 6801.16,
+      "y": 600.32
      },
      "76": {
-      "h": 55.28,
-      "w": 110.56,
-      "x": 8598.07,
-      "y": 597.15
+      "h": 51.36,
+      "w": 102.71,
+      "x": 6808.65,
+      "y": 796.71
      },
      "77": {
-      "h": 50.66,
-      "w": 101.32,
-      "x": 8112.95,
-      "y": 793.54
+      "h": 58.84,
+      "w": 117.68,
+      "x": 6946.84,
+      "y": 600.32
      },
      "78": {
-      "h": 54.44,
-      "w": 108.89,
-      "x": 8109.17,
-      "y": 954.69
+      "h": 51.36,
+      "w": 102.71,
+      "x": 6954.33,
+      "y": 796.71
      },
      "79": {
-      "h": 51.36,
-      "w": 102.71,
-      "x": 8112.26,
-      "y": 1133.9
+      "h": 94.53,
+      "w": 189.06,
+      "x": 8051.29,
+      "y": 407.04
      },
      "8": {
-      "h": 102.82,
-      "w": 205.65,
-      "x": 4358.06,
-      "y": 403.87
+      "h": 102.97,
+      "w": 205.95,
+      "x": 5234.57,
+      "y": 407.04
      },
      "80": {
-      "h": 57.1,
-      "w": 114.2,
-      "x": 8656.73,
-      "y": 793.54
+      "h": 81.97,
+      "w": 163.94,
+      "x": 9427.67,
+      "y": 407.04
      },
      "81": {
-      "h": 51.36,
-      "w": 102.71,
-      "x": 8662.47,
-      "y": 954.69
+      "h": 55.28,
+      "w": 110.56,
+      "x": 8757.25,
+      "y": 600.32
      },
      "82": {
       "h": 50.66,
       "w": 101.32,
-      "x": 8249.84,
-      "y": 793.54
+      "x": 8272.14,
+      "y": 796.71
      },
      "83": {
       "h": 54.44,
       "w": 108.89,
-      "x": 8246.06,
-      "y": 954.69
+      "x": 8268.35,
+      "y": 957.86
      },
      "84": {
       "h": 51.36,
       "w": 102.71,
-      "x": 8249.15,
-      "y": 1133.9
+      "x": 8271.44,
+      "y": 1137.07
      },
      "85": {
       "h": 57.1,
       "w": 114.2,
-      "x": 8798.93,
-      "y": 793.54
+      "x": 8815.91,
+      "y": 796.71
      },
      "86": {
       "h": 51.36,
       "w": 102.71,
-      "x": 8804.67,
-      "y": 954.69
+      "x": 8821.65,
+      "y": 957.86
      },
      "87": {
       "h": 50.66,
       "w": 101.32,
-      "x": 8386.73,
-      "y": 793.54
+      "x": 8409.02,
+      "y": 796.71
      },
      "88": {
       "h": 54.44,
       "w": 108.89,
-      "x": 8382.95,
-      "y": 954.69
+      "x": 8405.24,
+      "y": 957.86
      },
      "89": {
       "h": 51.36,
       "w": 102.71,
-      "x": 8386.04,
-      "y": 1133.9
+      "x": 8408.33,
+      "y": 1137.07
      },
      "9": {
       "h": 93.54,
       "w": 187.09,
-      "x": 3551.86,
-      "y": 597.15
+      "x": 4428.43,
+      "y": 600.32
      },
      "90": {
       "h": 57.1,
       "w": 114.2,
-      "x": 8941.13,
-      "y": 793.54
+      "x": 8958.11,
+      "y": 796.71
      },
      "91": {
       "h": 51.36,
       "w": 102.71,
-      "x": 8946.88,
-      "y": 954.69
+      "x": 8963.85,
+      "y": 957.86
      },
      "92": {
       "h": 50.66,
       "w": 101.32,
-      "x": 8523.62,
-      "y": 793.54
+      "x": 8545.91,
+      "y": 796.71
      },
      "93": {
       "h": 54.44,
       "w": 108.89,
-      "x": 8519.84,
-      "y": 954.69
+      "x": 8542.13,
+      "y": 957.86
      },
      "94": {
       "h": 51.36,
       "w": 102.71,
-      "x": 8522.93,
-      "y": 1133.9
+      "x": 8545.22,
+      "y": 1137.07
      },
      "95": {
       "h": 57.1,
       "w": 114.2,
-      "x": 9083.33,
-      "y": 793.54
+      "x": 9100.31,
+      "y": 796.71
      },
      "96": {
       "h": 51.36,
       "w": 102.71,
-      "x": 9089.08,
-      "y": 954.69
+      "x": 9106.06,
+      "y": 957.86
      },
      "97": {
-      "h": 55.28,
-      "w": 110.56,
-      "x": 9714.43,
-      "y": 597.15
-     },
-     "98": {
       "h": 50.66,
       "w": 101.32,
-      "x": 9229.32,
-      "y": 793.54
+      "x": 8682.8,
+      "y": 796.71
      },
-     "99": {
+     "98": {
       "h": 54.44,
       "w": 108.89,
-      "x": 9225.53,
-      "y": 954.69
+      "x": 8679.02,
+      "y": 957.86
+     },
+     "99": {
+      "h": 51.36,
+      "w": 102.71,
+      "x": 8682.11,
+      "y": 1137.07
      }
     },
     "order": {
      "0": [
-      130,
-      4,
       1,
       2,
       7,
+      135,
+      4,
       5
      ],
-     "101": [
-      102
+     "100": [
+      101
+     ],
+     "102": [
+      103,
+      108,
+      113,
+      118,
+      106,
+      111,
+      116,
+      121
      ],
      "103": [
       104
@@ -11983,21 +12492,30 @@
      "116": [
       117
      ],
-     "120": [
-      124,
-      122,
-      121,
-      123
+     "118": [
+      119
+     ],
+     "119": [
+      120
+     ],
+     "121": [
+      122
      ],
      "125": [
-      126
-     ],
-     "126": [
+      129,
       127,
+      126,
       128
      ],
      "13": [
       14
+     ],
+     "130": [
+      131
+     ],
+     "131": [
+      132,
+      133
      ],
      "16": [
       17,
@@ -12080,65 +12598,50 @@
       57,
       58
      ],
-     "65": [
-      66,
-      68,
-      70,
-      72
-     ],
-     "66": [
-      67
-     ],
-     "68": [
-      69
+     "64": [
+      65
      ],
      "7": [
-      129,
+      56,
       60,
       59,
-      56,
+      68,
+      64,
+      66,
+      67,
+      23,
       34,
       8,
       22,
-      65,
-      23,
+      70,
       53,
       61,
       62,
       63,
-      64,
-      74,
-      75,
-      120,
-      125
+      69,
+      79,
+      80,
+      125,
+      130,
+      134
      ],
      "70": [
-      71
+      71,
+      73,
+      75,
+      77
      ],
-     "72": [
-      73
+     "71": [
+      72
+     ],
+     "73": [
+      74
      ],
      "75": [
-      76,
-      97,
-      119,
-      118
-     ],
-     "76": [
-      77,
-      82,
-      87,
-      92,
-      80,
-      85,
-      90,
-      95
+      76
      ],
      "77": [
       78
-     ],
-     "78": [
-      79
      ],
      "8": [
       9,
@@ -12151,7 +12654,20 @@
       15
      ],
      "80": [
-      81
+      81,
+      102,
+      124,
+      123
+     ],
+     "81": [
+      82,
+      87,
+      92,
+      97,
+      85,
+      90,
+      95,
+      100
      ],
      "82": [
       83
@@ -12181,54 +12697,44 @@
       96
      ],
      "97": [
-      98,
-      103,
-      108,
-      113,
-      101,
-      106,
-      111,
-      116
+      98
      ],
      "98": [
       99
-     ],
-     "99": [
-      100
      ]
     },
     "rows": {
      "0": {
-      "height": 96.99,
+      "height": 97.92,
       "top": 40.0
      },
      "1": {
-      "height": 122.88,
-      "top": 208.99
+      "height": 125.12,
+      "top": 209.92
      },
      "2": {
       "height": 121.28,
-      "top": 403.87
+      "top": 407.04
      },
      "3": {
       "height": 124.39,
-      "top": 597.15
+      "top": 600.32
      },
      "4": {
       "height": 89.15,
-      "top": 793.54
+      "top": 796.71
      },
      "5": {
       "height": 107.21,
-      "top": 954.69
+      "top": 957.86
      },
      "6": {
       "height": 57.1,
-      "top": 1133.9
+      "top": 1137.07
      },
      "7": {
       "height": 51.36,
-      "top": 1263.0
+      "top": 1266.17
      }
     },
     "sibling_links": [
@@ -12254,7 +12760,7 @@
      ],
      [
       2,
-      130,
+      135,
       1
      ],
      [
@@ -12264,7 +12770,7 @@
      ],
      [
       4,
-      130,
+      135,
       1
      ],
      [
@@ -12274,13 +12780,13 @@
      ],
      [
       7,
-      130,
-      8
+      135,
+      11
      ],
      [
       8,
       22,
-      15
+      16
      ],
      [
       8,
@@ -12299,7 +12805,27 @@
      ],
      [
       8,
-      129,
+      64,
+      1
+     ],
+     [
+      8,
+      66,
+      1
+     ],
+     [
+      8,
+      67,
+      3
+     ],
+     [
+      8,
+      68,
+      3
+     ],
+     [
+      8,
+      134,
       1
      ],
      [
@@ -12439,38 +12965,58 @@
      ],
      [
       22,
-      65,
-      8
-     ],
-     [
-      22,
-      74,
-      2
-     ],
-     [
-      22,
-      75,
-      4
-     ],
-     [
-      22,
-      125,
+      64,
       3
      ],
      [
       22,
-      129,
+      66,
+      2
+     ],
+     [
+      22,
+      67,
+      1
+     ],
+     [
+      22,
+      70,
+      8
+     ],
+     [
+      22,
+      80,
+      4
+     ],
+     [
+      22,
+      130,
+      3
+     ],
+     [
+      22,
+      134,
       5
      ],
      [
       23,
       34,
-      4
+      6
      ],
      [
       23,
       56,
       1
+     ],
+     [
+      23,
+      66,
+      1
+     ],
+     [
+      23,
+      67,
+      3
      ],
      [
       25,
@@ -12503,6 +13049,16 @@
       5
      ],
      [
+      34,
+      66,
+      1
+     ],
+     [
+      34,
+      67,
+      3
+     ],
+     [
       36,
       45,
       7
@@ -12523,6 +13079,11 @@
       2
      ],
      [
+      53,
+      66,
+      1
+     ],
+     [
       56,
       59,
       4
@@ -12534,7 +13095,12 @@
      ],
      [
       56,
-      129,
+      67,
+      1
+     ],
+     [
+      56,
+      68,
       1
      ],
      [
@@ -12549,231 +13115,286 @@
      ],
      [
       59,
-      129,
-      5
+      66,
+      2
      ],
      [
-      60,
-      129,
+      59,
+      67,
       1
+     ],
+     [
+      59,
+      68,
+      2
+     ],
+     [
+      59,
+      134,
+      3
      ],
      [
       63,
-      64,
-      5
+      69,
+      6
      ],
      [
       64,
-      74,
-      13
-     ],
-     [
       66,
+      14
+     ],
+     [
+      64,
+      67,
+      2
+     ],
+     [
+      64,
       68,
-      9
+      10
      ],
      [
-      66,
-      70,
-      9
-     ],
-     [
-      66,
-      72,
-      9
-     ],
-     [
-      68,
-      70,
-      9
-     ],
-     [
-      68,
-      72,
-      9
-     ],
-     [
-      70,
-      72,
-      9
-     ],
-     [
-      76,
-      97,
-      5
-     ],
-     [
-      76,
-      118,
+      64,
+      69,
       1
      ],
      [
-      76,
-      119,
-      3
-     ],
-     [
-      77,
-      82,
-      2
-     ],
-     [
-      77,
-      87,
-      2
-     ],
-     [
-      77,
-      92,
-      2
-     ],
-     [
-      80,
-      85,
-      3
-     ],
-     [
-      80,
-      90,
-      3
-     ],
-     [
-      80,
-      95,
-      3
-     ],
-     [
-      82,
-      87,
-      2
-     ],
-     [
-      82,
-      92,
-      2
-     ],
-     [
-      85,
-      90,
-      3
-     ],
-     [
-      85,
-      95,
-      3
-     ],
-     [
-      87,
-      92,
-      2
-     ],
-     [
-      90,
-      95,
-      3
-     ],
-     [
-      97,
-      118,
+      64,
+      79,
       1
      ],
      [
-      97,
-      119,
-      3
-     ],
-     [
-      98,
-      103,
-      2
-     ],
-     [
-      98,
-      108,
-      2
-     ],
-     [
-      98,
-      113,
-      2
-     ],
-     [
-      101,
-      106,
-      3
-     ],
-     [
-      101,
-      111,
-      3
-     ],
-     [
-      101,
-      116,
-      3
-     ],
-     [
-      103,
-      108,
-      2
-     ],
-     [
-      103,
-      113,
-      2
-     ],
-     [
-      106,
-      111,
-      3
-     ],
-     [
-      106,
-      116,
-      3
-     ],
-     [
-      108,
-      113,
-      2
-     ],
-     [
-      111,
-      116,
-      3
-     ],
-     [
-      118,
-      119,
+      66,
+      67,
       7
      ],
      [
-      120,
-      125,
+      66,
+      68,
       3
      ],
      [
-      121,
-      122,
+      66,
+      134,
       1
      ],
      [
-      121,
+      67,
+      68,
+      3
+     ],
+     [
+      69,
+      79,
+      13
+     ],
+     [
+      71,
+      73,
+      9
+     ],
+     [
+      71,
+      75,
+      9
+     ],
+     [
+      71,
+      77,
+      9
+     ],
+     [
+      73,
+      75,
+      9
+     ],
+     [
+      73,
+      77,
+      9
+     ],
+     [
+      75,
+      77,
+      9
+     ],
+     [
+      81,
+      102,
+      5
+     ],
+     [
+      81,
       123,
+      1
+     ],
+     [
+      81,
+      124,
+      3
+     ],
+     [
+      82,
+      87,
       2
      ],
      [
-      122,
+      82,
+      92,
+      2
+     ],
+     [
+      82,
+      97,
+      2
+     ],
+     [
+      85,
+      90,
+      3
+     ],
+     [
+      85,
+      95,
+      3
+     ],
+     [
+      85,
+      100,
+      3
+     ],
+     [
+      87,
+      92,
+      2
+     ],
+     [
+      87,
+      97,
+      2
+     ],
+     [
+      90,
+      95,
+      3
+     ],
+     [
+      90,
+      100,
+      3
+     ],
+     [
+      92,
+      97,
+      2
+     ],
+     [
+      95,
+      100,
+      3
+     ],
+     [
+      102,
+      123,
+      1
+     ],
+     [
+      102,
       124,
+      3
+     ],
+     [
+      103,
+      108,
+      2
+     ],
+     [
+      103,
+      113,
+      2
+     ],
+     [
+      103,
+      118,
+      2
+     ],
+     [
+      106,
+      111,
+      3
+     ],
+     [
+      106,
+      116,
+      3
+     ],
+     [
+      106,
+      121,
+      3
+     ],
+     [
+      108,
+      113,
+      2
+     ],
+     [
+      108,
+      118,
+      2
+     ],
+     [
+      111,
+      116,
+      3
+     ],
+     [
+      111,
+      121,
+      3
+     ],
+     [
+      113,
+      118,
+      2
+     ],
+     [
+      116,
+      121,
+      3
+     ],
+     [
+      123,
+      124,
+      7
+     ],
+     [
+      125,
+      130,
+      3
+     ],
+     [
+      126,
+      127,
+      1
+     ],
+     [
+      126,
+      128,
       2
      ],
      [
       127,
-      128,
+      129,
+      2
+     ],
+     [
+      132,
+      133,
       2
      ]
     ],
-    "width": 11427.54
+    "width": 12095.61
    },
    "modules": {
     "altpll__pi2": {
@@ -12792,7 +13413,7 @@
     "altsyncram__pi10": {
      "category": "vendor-opaque",
      "end_line": 76,
-     "instance_count": 1,
+     "instance_count": 8,
      "line": 19,
      "loc": 58,
      "opaque": true,
@@ -12841,7 +13462,7 @@
      "tldr": "Opaque vendor boundary: only the stub's parameter and port names were elaborated; the megafunction internals are not part of this diagram.",
      "tldr_source": "opaque-boundary"
     },
-    "altsyncram__pi5": {
+    "altsyncram__pi14": {
      "category": "vendor-opaque",
      "end_line": 76,
      "instance_count": 1,
@@ -12850,14 +13471,14 @@
      "opaque": true,
      "orig_name": "altsyncram",
      "source": "tools/rtl_diagram/stubs/altsyncram_opaque.sv",
-     "specialization": "pi5",
+     "specialization": "pi14",
      "tldr": "Opaque vendor boundary: only the stub's parameter and port names were elaborated; the megafunction internals are not part of this diagram.",
      "tldr_source": "opaque-boundary"
     },
     "altsyncram__pi6": {
      "category": "vendor-opaque",
      "end_line": 76,
-     "instance_count": 4,
+     "instance_count": 1,
      "line": 19,
      "loc": 58,
      "opaque": true,
@@ -12870,7 +13491,7 @@
     "altsyncram__pi7": {
      "category": "vendor-opaque",
      "end_line": 76,
-     "instance_count": 8,
+     "instance_count": 4,
      "line": 19,
      "loc": 58,
      "opaque": true,
@@ -12880,7 +13501,7 @@
      "tldr": "Opaque vendor boundary: only the stub's parameter and port names were elaborated; the megafunction internals are not part of this diagram.",
      "tldr_source": "opaque-boundary"
     },
-    "altsyncram__pi9": {
+    "altsyncram__pi8": {
      "category": "vendor-opaque",
      "end_line": 76,
      "instance_count": 8,
@@ -12889,7 +13510,7 @@
      "opaque": true,
      "orig_name": "altsyncram",
      "source": "tools/rtl_diagram/stubs/altsyncram_opaque.sv",
-     "specialization": "pi9",
+     "specialization": "pi8",
      "tldr": "Opaque vendor boundary: only the stub's parameter and port names were elaborated; the megafunction internals are not part of this diagram.",
      "tldr_source": "opaque-boundary"
     },
@@ -12906,7 +13527,7 @@
      "tldr": "Parameterized multi-stage flop chain that brings one stable asynchronous level into the local clock domain; STAGES below 2 is rejected at elaboration.",
      "tldr_source": "curated"
     },
-    "n2a_cdc_bit_sync__Rz15": {
+    "n2a_cdc_bit_sync__Rz16": {
      "category": "common",
      "end_line": 29,
      "instance_count": 2,
@@ -12915,7 +13536,7 @@
      "opaque": false,
      "orig_name": "n2a_cdc_bit_sync",
      "source": "src/common/rtl/n2a_cdc_bit_sync.sv",
-     "specialization": "Rz15",
+     "specialization": "Rz16",
      "tldr": "Parameterized multi-stage flop chain that brings one stable asynchronous level into the local clock domain; STAGES below 2 is rejected at elaboration.",
      "tldr_source": "curated"
     },
@@ -13036,7 +13657,7 @@
      "tldr": "Common same-clock simple-dual-port RAM with an explicit read enable: one-edge registered read-first data, holding the previous read result while disabled, and independent writes. Source lists select portable storage or the Intel altsyncram backend; no reset or initialization.",
      "tldr_source": "curated"
     },
-    "n2a_sdp_ram_enabled__pi8": {
+    "n2a_sdp_ram_enabled__pi9": {
      "category": "common",
      "end_line": 102,
      "instance_count": 1,
@@ -13045,7 +13666,7 @@
      "opaque": false,
      "orig_name": "n2a_sdp_ram_enabled",
      "source": "src/common/rtl/n2a_sdp_ram_intel.sv",
-     "specialization": "pi8",
+     "specialization": "pi9",
      "tldr": "Common same-clock simple-dual-port RAM with an explicit read enable: one-edge registered read-first data, holding the previous read result while disabled, and independent writes. Source lists select portable storage or the Intel altsyncram backend; no reset or initialization.",
      "tldr_source": "curated"
     },
@@ -13088,6 +13709,19 @@
      "tldr": "Common same-clock true-dual-port RAM: two independent read/write ports, one-edge registered old-data reads, no reset or initialization; simultaneous writes to the same address are forbidden. Source lists select portable storage or the Intel BIDIR_DUAL_PORT backend.",
      "tldr_source": "curated"
     },
+    "n2a_uart_mem__pi5": {
+     "category": "common",
+     "end_line": 518,
+     "instance_count": 1,
+     "line": 13,
+     "loc": 506,
+     "opaque": false,
+     "orig_name": "n2a_uart_mem",
+     "source": "src/common/rtl/n2a_uart_mem.sv",
+     "specialization": "pi5",
+     "tldr": "Framed UART memory endpoint with identity/window discovery, checked address ranges and valid/ready word requests; waits for held acknowledgement where required and reports frame/response lifecycle to consumer policy. The consumer owns memory coherence, boot semantics and physical TX drain.",
+     "tldr_source": "curated"
+    },
     "n2l_atomic": {
      "category": "product",
      "end_line": 268,
@@ -13101,16 +13735,16 @@
      "tldr": "Canonical RV32A unit: multi-cycle lr.w/sc.w/amo*.w sequencer using the idle Q103H bus request slot, with reservation tracking and retire-record publication.",
      "tldr_source": "curated"
     },
-    "n2l_boot_rom__Pz2": {
+    "n2l_boot_rom__Pz2_BBz1": {
      "category": "product",
-     "end_line": 210,
+     "end_line": 217,
      "instance_count": 1,
      "line": 31,
-     "loc": 180,
+     "loc": 187,
      "opaque": false,
      "orig_name": "n2l_boot_rom",
      "source": "src/nand2linux/rtl/other/n2l_boot_rom.sv",
-     "specialization": "Pz2",
+     "specialization": "Pz2_BBz1",
      "tldr": "Canonical boot ROM: the UART loader stub in block RAM at the reset vector, mapped into the boot-ROM window of the memory map.",
      "tldr_source": "curated"
     },
@@ -13272,10 +13906,10 @@
     },
     "n2l_cpu__R80000000": {
      "category": "product",
-     "end_line": 565,
+     "end_line": 568,
      "instance_count": 1,
      "line": 15,
-     "loc": 551,
+     "loc": 554,
      "opaque": false,
      "orig_name": "n2l_cpu",
      "source": "src/nand2linux/rtl/core/n2l_cpu.sv",
@@ -13350,10 +13984,10 @@
     },
     "n2l_de2_115": {
      "category": "product",
-     "end_line": 473,
+     "end_line": 488,
      "instance_count": 1,
      "line": 26,
-     "loc": 448,
+     "loc": 463,
      "opaque": false,
      "orig_name": "n2l_de2_115",
      "source": "src/nand2linux/rtl/other/n2l_de2_115.sv",
@@ -13467,10 +14101,10 @@
     },
     "n2l_ma": {
      "category": "product",
-     "end_line": 319,
+     "end_line": 320,
      "instance_count": 1,
      "line": 28,
-     "loc": 292,
+     "loc": 293,
      "opaque": false,
      "orig_name": "n2l_ma",
      "source": "src/nand2linux/rtl/ls/n2l_ma.sv",
@@ -13597,10 +14231,10 @@
     },
     "n2l_sdram_crossing": {
      "category": "product",
-     "end_line": 135,
+     "end_line": 145,
      "instance_count": 1,
      "line": 6,
-     "loc": 130,
+     "loc": 140,
      "opaque": false,
      "orig_name": "n2l_sdram_crossing",
      "source": "src/nand2linux/rtl/ls/n2l_sdram_crossing.sv",
@@ -13610,10 +14244,10 @@
     },
     "n2l_sdram_ctrl__pi3": {
      "category": "product",
-     "end_line": 537,
+     "end_line": 554,
      "instance_count": 1,
      "line": 40,
-     "loc": 498,
+     "loc": 515,
      "opaque": false,
      "orig_name": "n2l_sdram_ctrl",
      "source": "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
@@ -13623,10 +14257,10 @@
     },
     "n2l_soc__pi1": {
      "category": "product",
-     "end_line": 1347,
+     "end_line": 1584,
      "instance_count": 1,
      "line": 18,
-     "loc": 1330,
+     "loc": 1567,
      "opaque": false,
      "orig_name": "n2l_soc",
      "source": "src/nand2linux/rtl/other/n2l_soc.sv",
@@ -13649,10 +14283,10 @@
     },
     "n2l_uart16550__Sz2_D2_Ez1_EB32": {
      "category": "product",
-     "end_line": 509,
+     "end_line": 510,
      "instance_count": 1,
      "line": 48,
-     "loc": 462,
+     "loc": 463,
      "opaque": false,
      "orig_name": "n2l_uart16550",
      "source": "src/nand2linux/rtl/other/n2l_uart16550.sv",
@@ -13660,12 +14294,64 @@
      "tldr": "Canonical 16550-compatible UART register block with FIFOs, divisor latch and interrupt identification.",
      "tldr_source": "curated"
     },
+    "n2l_uart_mem_epoch": {
+     "category": "product",
+     "end_line": 125,
+     "instance_count": 1,
+     "line": 6,
+     "loc": 120,
+     "opaque": false,
+     "orig_name": "n2l_uart_mem_epoch",
+     "source": "src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv",
+     "specialization": "",
+     "tldr": "Distinct N2B1 bench boot sequencer: arms only the fixed held Entry, cancels on non-Release traffic or errors, waits for physical response drain and crossing-safe memory before functional reset, then waits for pixel/cache/controller readiness while admission stays blocked.",
+     "tldr_source": "curated"
+    },
+    "n2l_uart_mem_hold": {
+     "category": "product",
+     "end_line": 64,
+     "instance_count": 1,
+     "line": 7,
+     "loc": 58,
+     "opaque": false,
+     "orig_name": "n2l_uart_mem_hold",
+     "source": "src/nand2linux/rtl/other/n2l_uart_mem_hold.sv",
+     "specialization": "",
+     "tldr": "Coherent loader hold: halts the hart, cleans caches and drains memory before invalidation, then acknowledges only after cache initialization; timeout fails closed and ordinary Release resumes without a functional reset.",
+     "tldr_source": "curated"
+    },
+    "n2l_uart_mem_link": {
+     "category": "product",
+     "end_line": 71,
+     "instance_count": 1,
+     "line": 8,
+     "loc": 64,
+     "opaque": false,
+     "orig_name": "n2l_uart_mem_link",
+     "source": "src/nand2linux/rtl/other/n2l_uart_mem_link.sv",
+     "specialization": "",
+     "tldr": "Binds common UART discovery to the n2l identity and RAM/VGA windows; arbitrates with console and legacy boot reception, preserving an interrupted legacy claim until actual handoff or reset.",
+     "tldr_source": "curated"
+    },
+    "n2l_uart_mem_port": {
+     "category": "product",
+     "end_line": 98,
+     "instance_count": 1,
+     "line": 7,
+     "loc": 92,
+     "opaque": false,
+     "orig_name": "n2l_uart_mem_port",
+     "source": "src/nand2linux/rtl/other/n2l_uart_mem_port.sv",
+     "specialization": "",
+     "tldr": "Adapts endpoint words to held SDRAM line accesses or live VGA reads through existing host arbitration; independently rejects running RAM accesses, ROM writes and invalid ranges/alignment.",
+     "tldr_source": "curated"
+    },
     "n2l_uart_mux__Ez1_EB32": {
      "category": "product",
-     "end_line": 284,
+     "end_line": 291,
      "instance_count": 1,
      "line": 30,
-     "loc": 255,
+     "loc": 262,
      "opaque": false,
      "orig_name": "n2l_uart_mux",
      "source": "src/nand2linux/rtl/other/n2l_uart_mux.sv",
@@ -13688,10 +14374,10 @@
     },
     "n2l_vga": {
      "category": "product",
-     "end_line": 284,
+     "end_line": 286,
      "instance_count": 1,
      "line": 25,
-     "loc": 260,
+     "loc": 262,
      "opaque": false,
      "orig_name": "n2l_vga",
      "source": "src/nand2linux/rtl/other/n2l_vga.sv",
@@ -13800,6 +14486,15 @@
      "tldr": "Type-only package of the common blocks' private state records: the UART receive/transmit protocol phase and record, the PS/2 receiver frame record and the JTAG keyboard scan and command records. Parameter-sized counters stay registers in each block."
     },
     {
+     "category": "common",
+     "end_line": 108,
+     "line": 4,
+     "loc": 105,
+     "name": "n2a_uart_mem_pkg",
+     "source": "src/common/rtl/n2a_uart_mem_pkg.sv",
+     "tldr": "Common UART memory protocol constants and parser state: Identify, Read, Write, Hold, Release and Entry commands, status codes and readable/writable/live window attributes."
+    },
+    {
      "category": "product",
      "end_line": 245,
      "line": 3,
@@ -13872,10 +14567,10 @@
      "sha256": "2fbb211e5c85702293a1dd9b88c61a9d069849e40478325c93deedd6fc6de1ad"
     },
     {
-     "lines": 473,
+     "lines": 488,
      "path": "src/nand2linux/rtl/other/n2l_de2_115.sv",
      "role": "design",
-     "sha256": "43fc6dbe2aaf6b220c348f3e3d3144746e424b0649d7f8d641fd45017f551708"
+     "sha256": "96fffdb61a29088dfd1c529b8d8904814b0af4c11740c0f1a86166a9b35184f5"
     },
     {
      "lines": 22,
@@ -14034,10 +14729,10 @@
      "sha256": "2aeb3fe41dc99de33e585b1b1f20807b66ecee4e47275ed6440dd532cec09d65"
     },
     {
-     "lines": 319,
+     "lines": 320,
      "path": "src/nand2linux/rtl/ls/n2l_ma.sv",
      "role": "design",
-     "sha256": "f6280961f8f6ae4c4ae821aacbfa8e5048f7191287f609dbe772f3bc97d830db"
+     "sha256": "3aa1639228994a6826fdb86db833b7a23033e1a36278d154995fe1384e6ac06c"
     },
     {
      "lines": 139,
@@ -14046,10 +14741,10 @@
      "sha256": "bb895b01bf9e134662443a34bcb0a931dd0956f8dcc2945d22bae15ff976576f"
     },
     {
-     "lines": 565,
+     "lines": 568,
      "path": "src/nand2linux/rtl/core/n2l_cpu.sv",
      "role": "design",
-     "sha256": "805b46824b284f91a6d0adde92ba814b42dbcf3d79c3cf451c17d1fa6834c45e"
+     "sha256": "de8e744cd46b1f3151e4e95c966e6445773f081e5ecc6d86b649adfc17454717"
     },
     {
      "lines": 75,
@@ -14106,16 +14801,16 @@
      "sha256": "6228de22fec4ce5191dc6b77ead8d1ca44f499f6a98861b986e1589a247488c4"
     },
     {
-     "lines": 135,
+     "lines": 145,
      "path": "src/nand2linux/rtl/ls/n2l_sdram_crossing.sv",
      "role": "design",
-     "sha256": "84d0c4b474df3e5be89c830a1bece47026ece255b6c17f6b9b572bc6eef78487"
+     "sha256": "3cf71bf8d48251c5dbdcf2cb5cabde5d1fae53773156a2e4e5eae5f5db29b961"
     },
     {
-     "lines": 537,
+     "lines": 554,
      "path": "src/nand2linux/rtl/ls/n2l_sdram_ctrl.sv",
      "role": "design",
-     "sha256": "d7006eb1890875bb0ac95e9298b7b9274a0ad4bb85bdc105590ee913a306cde9"
+     "sha256": "4858a68c05c98d66c1b921c2f813d4a0f5532b759bc12b567c84e613819b2610"
     },
     {
      "lines": 18,
@@ -14238,10 +14933,10 @@
      "sha256": "0f6bad63a3cc04e329fe0b8558202456b3df6fc78d653f99db14344c5ba05577"
     },
     {
-     "lines": 210,
+     "lines": 217,
      "path": "src/nand2linux/rtl/other/n2l_boot_rom.sv",
      "role": "design",
-     "sha256": "3ca0a4ffc12873bc657a7f0df02403d1838075870c1ddf61718a892491dacac5"
+     "sha256": "99af0254710c5fd6835a5ede81d9e1e28cab9874f935df52397835b32c8176f8"
     },
     {
      "lines": 600,
@@ -14262,10 +14957,10 @@
      "sha256": "7e76f630480733730cfa4adb793113dcf307396ffd66b9f6bd938df28b301d0a"
     },
     {
-     "lines": 509,
+     "lines": 510,
      "path": "src/nand2linux/rtl/other/n2l_uart16550.sv",
      "role": "design",
-     "sha256": "0573e768ae5689866c328e5b9d7ab08a34ed2a4638db67097647fb11769fae3c"
+     "sha256": "385a8f3e7d91749c1a764a51c434ebf55ef37805ecdb8b75370bb43a4d1cf94a"
     },
     {
      "lines": 290,
@@ -14292,10 +14987,10 @@
      "sha256": "257f14d025e456fb3b3d5fe150f6c65ff9694bf99666fba1f226b8da549c70eb"
     },
     {
-     "lines": 284,
+     "lines": 286,
      "path": "src/nand2linux/rtl/other/n2l_vga.sv",
      "role": "design",
-     "sha256": "af465c8178f7a5aa255ed9b14ce4a331cbf531ad09f174512ab85eea51ab231d"
+     "sha256": "cb1a0e58ee9c757749d1c99af3eca1f4996cdd055ae75cf8cdc3ebfbebc79bcb"
     },
     {
      "lines": 15,
@@ -14316,10 +15011,10 @@
      "sha256": "ed4c86b0d80f3344a494c5c51d0e5446a39b824a6375cae88cd2f9d20d745e7d"
     },
     {
-     "lines": 284,
+     "lines": 291,
      "path": "src/nand2linux/rtl/other/n2l_uart_mux.sv",
      "role": "design",
-     "sha256": "028cba7c3e1699aa71f9f973445d059a120870c41c5bb56e91f620949f81696f"
+     "sha256": "2bf89520d13f5cf4e30e2c034e4b01ff244c66b1888d5b0340e8ed8755395534"
     },
     {
      "lines": 438,
@@ -14334,10 +15029,46 @@
      "sha256": "167e3fec0d54f55dfcf3ce27c8b0512dfe2c7abecdd0dd0debd4b9030205f478"
     },
     {
-     "lines": 1347,
+     "lines": 108,
+     "path": "src/common/rtl/n2a_uart_mem_pkg.sv",
+     "role": "design",
+     "sha256": "4b3dfb03538b02eecca36930a8fe452304a6977c5c1c328f7e0a74601225e063"
+    },
+    {
+     "lines": 518,
+     "path": "src/common/rtl/n2a_uart_mem.sv",
+     "role": "design",
+     "sha256": "f2b89600eb35197930b10bdea38886fb60ced4a6a5a0a5586c87f4d8e6695b21"
+    },
+    {
+     "lines": 64,
+     "path": "src/nand2linux/rtl/other/n2l_uart_mem_hold.sv",
+     "role": "design",
+     "sha256": "a8644ca5b47911665c61a03b70a6bad8b652972208dd5f4ce5e42dfde124b5e6"
+    },
+    {
+     "lines": 98,
+     "path": "src/nand2linux/rtl/other/n2l_uart_mem_port.sv",
+     "role": "design",
+     "sha256": "22368ff11d4872944808b2f5470865cb7ec1029a5c99803aac262d05f2e8270c"
+    },
+    {
+     "lines": 125,
+     "path": "src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv",
+     "role": "design",
+     "sha256": "3ec9cf8837f4389093833a4fbfdfa5bc2460bea14f20ac18a869f01714b76285"
+    },
+    {
+     "lines": 71,
+     "path": "src/nand2linux/rtl/other/n2l_uart_mem_link.sv",
+     "role": "design",
+     "sha256": "2567b302b8758c496d47f7b0635c8b5dd64fcb79f2b1b4210890233ae32d34d0"
+    },
+    {
+     "lines": 1584,
      "path": "src/nand2linux/rtl/other/n2l_soc.sv",
      "role": "design",
-     "sha256": "1df39ad969ad6f75abcfb9a1e15db2078bc2c8cfecf949847a0da7fd3778600e"
+     "sha256": "fee2ae4b51070d8e3d688006e7a3da22e724bda2196312c97767ae0d954903c2"
     },
     {
      "lines": 27,
@@ -14389,12 +15120,12 @@
     }
    ],
    "stats": {
-    "instances": 131,
+    "instances": 136,
     "max_depth": 7,
-    "modules": 77,
+    "modules": 82,
     "modules_without_curated_summary": [],
-    "packages": 8,
-    "unreached_modules": 17
+    "packages": 9,
+    "unreached_modules": 18
    },
    "summary": "The DE2-115 board top, the only nand2linux board, from the checked-in Quartus source list and VERILOG_MACRO defines (N2A_DISABLE_ASSERTIONS). Intel clock, memory and Virtual JTAG backends expose altpll, altsyncram and sld_virtual_jtag as opaque boundaries, never simulated vendor internals. Actual elaborated boundary counts are recorded by the frontend and do not establish fit acceptance.",
    "top": "n2l_de2_115",
@@ -14505,6 +15236,13 @@
      "source": "src/nand2linux/rtl/ls/n2l_boot_sdram_mux.sv"
     },
     {
+     "end_line": 445,
+     "line": 8,
+     "loc": 438,
+     "name": "n2l_asic_core",
+     "source": "src/nand2linux/rtl/other/n2l_asic_core.sv"
+    },
+    {
      "end_line": 128,
      "line": 3,
      "loc": 126,
@@ -14529,11 +15267,11 @@
      "--top-module",
      "n2l_de2_115",
      "--Mdir",
-     "workdir/rtl_diagram/nand2linux/verilator/de2-115-synthesis",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2linux/verilator/de2-115-synthesis",
      "--json-only-output",
-     "workdir/rtl_diagram/nand2linux/verilator/de2-115-synthesis/n2l_de2_115.tree.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2linux/verilator/de2-115-synthesis/n2l_de2_115.tree.json",
      "--json-only-meta-output",
-     "workdir/rtl_diagram/nand2linux/verilator/de2-115-synthesis/n2l_de2_115.meta.json",
+     "workdir/diagram-fix-0fdfcd60/rtl_diagram/nand2linux/verilator/de2-115-synthesis/n2l_de2_115.meta.json",
      "-DN2A_DISABLE_ASSERTIONS",
      "src/nand2linux/rtl/other/n2l_de2_115_pll.sv",
      "src/nand2linux/rtl/other/n2l_de2_115.sv",
@@ -14613,6 +15351,12 @@
      "src/nand2linux/rtl/other/n2l_uart_mux.sv",
      "src/nand2linux/rtl/other/n2l_hostbridge.sv",
      "src/nand2linux/rtl/other/n2l_hostwin.sv",
+     "src/common/rtl/n2a_uart_mem_pkg.sv",
+     "src/common/rtl/n2a_uart_mem.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_hold.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_port.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv",
+     "src/nand2linux/rtl/other/n2l_uart_mem_link.sv",
      "src/nand2linux/rtl/other/n2l_soc.sv",
      "src/common/rtl/n2a_reset_sync.sv",
      "src/common/rtl/n2a_jtag_keyboard.sv",
@@ -14697,7 +15441,7 @@
   "wiki_dir": "wiki/src/nand2linux/rtl-diagram"
  },
  "render_identity_sha256": "6f84d603015064eb5cd95a61b4be37fc29b4817d159844341f17b3832bdbda51",
- "repository_head": "9ad5f50776b5f6b0543f01f1fe7132037c20e13f",
+ "repository_head": "0fdfcd60a1f807a7e47fb45610de699fa2487d84",
  "rtl_roots": [
   "src/nand2linux/rtl"
  ],
@@ -14723,16 +15467,16 @@
    "sha256": "ef3086872df5cb5a086f4b4e81760a5b73134faa54ccbb3640cd43200176782e"
   },
   {
-   "lines": 19,
+   "lines": 21,
    "path": "wiki/src/common/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "5dd01d71dd75f2383e376fa1385dd5ac7e9bce2edb3bcabf9e93e2946dcee9c1"
+   "sha256": "43b7b68d6fb5e57675fbc46ade31404c632971033b0bd2cf44178b564d830989"
   },
   {
-   "lines": 74,
+   "lines": 78,
    "path": "wiki/src/nand2linux/rtl-diagram/summaries.json",
    "role": "include",
-   "sha256": "162dc82ba81475bcd3a3c31aedf474b9c1d6d3c2382c54cdd0a496d5560ccde5"
+   "sha256": "7e29567c1fca44cf0155adf2cf42560e8e4a9723063f61aec2b147fdfc51f7f0"
   }
  ]
 }
