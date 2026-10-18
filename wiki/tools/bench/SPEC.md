@@ -137,7 +137,7 @@ and disables the dependent actions.
   physical step in progress to finish, and releases its devices.
 - **One cable, one user at a time.** Programming and the JTAG keyboard share
   a cable, so the daemon serializes them per cable. Keyboard mode closes its
-  session before programming and reopens it afterwards. Loading and readback
+  session before programming; restarting requires an explicit start. Loading and readback
   share the UART endpoint and are serialized in the same way. The two boards
   never share a lock.
 - **Never kill other work.** The daemon never kills a process it did not
