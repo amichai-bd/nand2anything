@@ -12,8 +12,8 @@ to the GUI. Terminals report no key-up, so keyboard mode sends each key as a
 make followed by its break.
 
 Extension points for later sub-issues: `BoardPane.renderers` maps a daemon
-message type to the pane method that draws it; the catalog (#614) and the
-synthesis queue (#620) panes are stubs until the daemon serves them.
+message type to the pane method that draws it; the catalog (#614) remains pending its daemon API. Synthesis uses the
+host-wide queue API shared with the browser.
 """
 import asyncio
 import getpass
@@ -29,7 +29,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Footer, Label, Static, TabbedContent, TabPane
+from textual.widgets import Button, Footer, Input, Label, Select, Static, TabbedContent, TabPane
 
 import registry
 from auth import CLOSE_SESSION_ENDED
@@ -98,10 +98,10 @@ class Link:
             raise
         return link
 
-    async def request(self, method, path, body=None):
+    async def request(self, method, path, body=None, *, plain=False):
         try:
             async with self.session.request(method, self.base + path, json=body, headers=self.headers) as response:
-                data = await response.json(content_type=None)
+                data = await response.text() if plain else await response.json(content_type=None)
         except (ClientError, ValueError) as exc:
             raise BenchError(f'bench daemon unreachable: {type(exc).__name__}') from None
         if response.status == 401:
@@ -114,8 +114,8 @@ class Link:
     async def state(self):
         return await self.request('GET', '/api/state')
 
-    async def confirm(self, board, action):
-        return await self.request('POST', f'/api/boards/{board}/confirm', dict(action=action))
+    async def confirm(self, board, action, body=None):
+        return await self.request('POST', f'/api/boards/{board}/confirm', dict(body or {}, action=action))
 
     async def act(self, board, action, body=None):
         return await self.request('POST', f'/api/boards/{board}/{action}', body or {})
@@ -325,6 +325,9 @@ class BoardPane(VerticalScroll):
         renderer = self.renderers.get(message.get('type')) if isinstance(message, dict) else None
         if renderer:
             renderer(message)
+        elif self.board_id == self.app.state['boards'][0]['board']['id']:
+            # The queue is broadcast on every board socket. Consume it only once.
+            self.app.query_one(QueuePane).handle(message)
 
     def render_board(self, view):
         self.view = view
@@ -450,16 +453,140 @@ class BoardPane(VerticalScroll):
             await asyncio.sleep(RECONNECT_SECONDS)
 
 
-class QueuePane(Vertical):
-    """The host-wide synthesis queue and its logs; a stub until the daemon serves it."""
+class QueuePane(VerticalScroll):
+    """A client of the host-wide synthesis API; never starts a local tool."""
+
+    DEFAULT_CSS = """
+    QueuePane .actions { height: auto; }
+    QueuePane Select, QueuePane Input { width: 1fr; }
+    QueuePane #queue-message { height: auto; color: $error; }
+    QueuePane #queue-log { height: auto; }
+    """
+    ACTIVE = {'queued', 'waiting', 'exporting', 'running', 'checking'}
+    LOG_LINES = 1000
+
+    def __init__(self, link, boards):
+        super().__init__()
+        self.link = link
+        self.boards = boards
+        self.jobs = {}
+        self.logs = {}
+        self.available = False
 
     def compose(self) -> ComposeResult:
-        yield Static('Synthesis queue and logs: not served by this daemon yet (#620).', classes='stub')
+        yield Static('Synthesis service unavailable until the daemon serves #620.', id='queue-status')
+        with Horizontal(classes='actions'):
+            yield Select([(v['board']['name'], v['board']['id']) for v in self.boards],
+                         allow_blank=False, id='synth-board')
+            projects = {p['id']: p['name'] for v in self.boards for p in v.get('projects', [])}
+            yield Select([(name, pid) for pid, name in projects.items()], prompt='Project', id='synth-project')
+            yield Input(placeholder='Commit SHA or ref', id='synth-commit')
+            yield Button('Queue build…', id='synthesize', disabled=True)
+        yield Static(id='queue-message')
+        yield Static(id='queue-jobs')
+        with Horizontal(classes='actions'):
+            yield Select([], prompt='Select a job', id='synth-job')
+            yield Button('Cancel job', id='cancel-job', disabled=True)
+            yield Button('Read full log', id='read-log', disabled=True)
+        yield Static('Select a job to read its log.', id='queue-log', markup=False)
+
+    def say(self, message):
+        self.query_one('#queue-message', Static).update(Text(message))
+
+    def failed(self, exc):
+        if isinstance(exc, SessionEnded):
+            self.app.exit('bench: session ended; log in again')
+        else:
+            self.say(str(exc))
+
+    def handle(self, message):
+        if message.get('type') == 'synthesis':
+            self.available = True
+            self.jobs = {j['id']: j for j in message['jobs']}
+            gate = message.get('gate') or {}
+            blocked = gate.get('blocked') or []
+            self.query_one('#queue-status', Static).update(Text(
+                'Waiting: ' + '; '.join(blocked) if blocked else 'Host-wide synthesis queue'))
+            self.query_one('#synthesize', Button).disabled = False
+            table = Table('Job', 'Project / board', 'Commit', 'State', 'Reason / stages')
+            for job in self.jobs.values():
+                table.add_row(Text(job['id']), Text(f"{job['project']} / {job['board']}"),
+                              Text(job['commit'][:12]), Text(job['state']),
+                              Text(f"{job.get('reason') or ''} {job.get('stages') or ''}"))
+            self.query_one('#queue-jobs', Static).update(table)
+            select = self.query_one('#synth-job', Select)
+            old = select.value
+            select.set_options([(f"{j['id']} — {j['state']}", j['id']) for j in self.jobs.values()])
+            if old in self.jobs:
+                select.value = old
+            self.show_log()
+        elif message.get('type') == 'synthesis-log':
+            job = message['job']
+            lines = [] if message.get('replace') else self.logs.get(job, [])
+            self.logs[job] = (lines + message['lines'])[-self.LOG_LINES:]
+            self.show_log()
+
+    @on(Select.Changed, '#synth-job')
+    def show_log(self):
+        job_id = self.query_one('#synth-job', Select).value
+        job = self.jobs.get(job_id)
+        self.query_one('#cancel-job', Button).disabled = not job or job['state'] not in self.ACTIVE
+        self.query_one('#read-log', Button).disabled = not job
+        lines = self.logs.get(job_id, [])
+        self.query_one('#queue-log', Static).update(Text(
+            '\n'.join(lines) if lines else 'No log lines yet.' if job else 'Select a job to read its log.'))
+
+    @on(Button.Pressed, '#synthesize')
+    @work(exclusive=True, group='queue-action')
+    async def synthesize(self):
+        project = self.query_one('#synth-project', Select).value
+        commit = self.query_one('#synth-commit', Input).value.strip()
+        if project is Select.BLANK or not commit:
+            self.say('Select a project and enter a commit SHA or ref.')
+            return
+        board = self.query_one('#synth-board', Select).value
+        body = dict(project=project, commit=commit)
+        self.say('')
+        try:
+            confirmation = await self.link.confirm(board, 'synthesize', body)
+            if not await self.app.push_screen_wait(ConfirmScreen(confirmation['subject'])):
+                return
+            # Keep the ref confirmed above. If it moved, the daemon refuses the token.
+            await self.link.act(board, 'synthesize', dict(body, token=confirmation['token']))
+        except BenchError as exc:
+            self.failed(exc)
+
+    @on(Button.Pressed, '#cancel-job')
+    @work(exclusive=True, group='queue-action')
+    async def cancel_job(self):
+        job = self.query_one('#synth-job', Select).value
+        if job not in self.jobs:
+            return
+        try:
+            await self.link.request('POST', f'/api/synthesis/{job}/cancel')
+            self.say('')
+        except BenchError as exc:
+            self.failed(exc)
+
+    @on(Button.Pressed, '#read-log')
+    @work(exclusive=True, group='queue-log')
+    async def read_log(self):
+        job = self.query_one('#synth-job', Select).value
+        if job not in self.jobs:
+            return
+        try:
+            text = await self.link.request('GET', f'/api/synthesis/{job}/log', plain=True)
+            # Full logs are fetched on demand; keep only a bounded tail in the UI.
+            self.logs[job] = text.splitlines()[-self.LOG_LINES:]
+            self.show_log()
+            self.say(f'Loaded log; showing at most {self.LOG_LINES} latest lines.')
+        except BenchError as exc:
+            self.failed(exc)
 
 
 class BenchApp(App):
     TITLE = 'bench'
-    BINDINGS = [Binding('ctrl+q', 'quit', 'Quit', priority=True)]
+    BINDINGS = [Binding('ctrl+q', 'quit', 'Quit')]
 
     def __init__(self, link, state, gui_url):
         super().__init__()
@@ -476,7 +603,7 @@ class BenchApp(App):
                 with TabPane(view['board']['name'], id=f'tab-{view["board"]["id"]}'):
                     yield BoardPane(self.link, view, self.gui_url, id=f'board-{view["board"]["id"]}')
             with TabPane('Synthesis', id='tab-synthesis'):
-                yield QueuePane()
+                yield QueuePane(self.link, self.state['boards'])
         yield Footer()
 
     def pane(self, board_id):

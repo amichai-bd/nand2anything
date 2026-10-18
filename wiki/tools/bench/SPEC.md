@@ -129,8 +129,16 @@ dashboard's requirements, which `tools/bench/requirements.txt` includes).
   replaced by a space. A pixel screen (`kind: "pixel"`, with `width`,
   `height` and `fps`) shows its size and measured rate and points to the
   GUI.
-- The catalog and synthesis-queue panes say they are not served until the
-  daemon provides them.
+- The synthesis tab queues builds through the daemon's two-step confirmation,
+  showing the full resolved commit in its subject. Submission repeats the
+  original ref; a ref that moves during confirmation is refused by the daemon.
+  Host-wide queue and log messages are consumed from only the first board
+  socket to avoid duplicate lines. Job selection supports cancellation and
+  fetching the full log, displaying its latest 1,000 lines. Reconnection
+  replaces cached tails when the daemon sends `replace: true`.
+- The catalog pane states that programming and loading are pending the daemon
+  catalog API (#614). This is unfinished all-actions acceptance, not a
+  replacement for those controls.
 
 Held-key games need the GUI, because only browser key-up events give true
 held keys.

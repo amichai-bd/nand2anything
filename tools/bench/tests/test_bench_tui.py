@@ -13,6 +13,7 @@ import socket
 import sys
 import tempfile
 import unittest
+from unittest.mock import AsyncMock
 from pathlib import Path
 
 try:
@@ -194,7 +195,7 @@ class ViewTests(Daemon):
                 self.assertFalse(pane.query_one('#attach').disabled)
                 self.assertTrue(pane.query_one('#detach').disabled)
             self.assertIn('#614', str(app.pane(BOARD).query_one('#catalog').renderable))
-            self.assertIn('#620', str(app.query_one(tui.QueuePane).query_one('.stub').renderable))
+            self.assertIn('#620', str(app.query_one(tui.QueuePane).query_one('#queue-status').renderable))
 
     async def test_actions_mirror_between_tui_and_gui(self):
         headers = await self.gui_headers()
@@ -267,17 +268,18 @@ class ViewTests(Daemon):
             pane.query_one('#keyboard').press()
             await pilot.pause()
             self.assertTrue(pane.keyboard)
-            await pilot.press('l', 's', 'A', 'enter', 'tab')
-            await until(pilot, lambda: len(received) == 12)
+            await pilot.press('l', 's', 'A', 'enter', 'tab', 'ctrl+q')
+            await until(pilot, lambda: len(received) == 16)
             self.assertEqual(received, [(BOARD, c, d) for c, d in (
                 ('KeyL', True), ('KeyL', False), ('KeyS', True), ('KeyS', False),
                 ('ShiftLeft', True), ('KeyA', True), ('KeyA', False), ('ShiftLeft', False),
-                ('Enter', True), ('Enter', False), ('Tab', True), ('Tab', False))])
+                ('Enter', True), ('Enter', False), ('Tab', True), ('Tab', False),
+                ('ControlLeft', True), ('KeyQ', True), ('KeyQ', False), ('ControlLeft', False))])
             await pilot.press('f12')
             self.assertFalse(pane.keyboard)
             await pilot.press('x')
             await pilot.pause(0.1)
-            self.assertEqual(len(received), 12)
+            self.assertEqual(len(received), 16)
 
     async def test_keyboard_mode_turns_off_on_a_delivery_error(self):
         app = await self.tui_app()   # this daemon serves no keyboard yet: it answers 'unknown message type'
@@ -289,6 +291,90 @@ class ViewTests(Daemon):
             await pilot.press('a')
             await until(pilot, lambda: not pane.keyboard)
             self.assertIn('unknown message type', str(pane.query_one('#message').renderable))
+
+
+class QueueTests(Daemon):
+    JOB = dict(id='job1', project='n2m', board=BOARD, device='EP4CE115', commit='a' * 40,
+               state='waiting', reason='memory gate', stages={})
+
+    async def open_queue(self):
+        app = await self.tui_app()
+        # Only action responses are mocked: broadcast messages use the real daemon sockets.
+        app.link.confirm = AsyncMock(return_value=dict(subject='Build n2m on DE2-115 at ' + 'a' * 40,
+                                                       token='one-use'))
+        app.link.act = AsyncMock(return_value=self.JOB)
+        return app
+
+    async def publish_queue(self, app, pilot):
+        await until(pilot, lambda: all(app.pane(b).ws is not None for b in self.reg.boards))
+        for board in self.reg.boards:
+            await self.push(dict(type='synthesis', jobs=[self.JOB],
+                                 gate=dict(blocked=['available memory too low'])), board)
+        queue = app.query_one(tui.QueuePane)
+        await until(pilot, lambda: queue.available)
+        app.query_one(tui.TabbedContent).active = 'tab-synthesis'
+        await pilot.pause()
+        return queue
+
+    async def test_queue_confirm_submit_and_cancelled_confirmation(self):
+        app = await self.open_queue()
+        async with app.run_test(size=(140, 60)) as pilot:
+            queue = await self.publish_queue(app, pilot)
+            self.assertIn('memory too low', str(queue.query_one('#queue-status').renderable))
+            queue.query_one('#synth-board').value = BOARD
+            queue.query_one('#synth-project').value = 'n2m'
+            queue.query_one('#synth-commit').value = 'main'
+            queue.query_one('#synthesize').press()
+            await until(pilot, lambda: isinstance(app.screen, tui.ConfirmScreen))
+            await pilot.press('escape')
+            await until(pilot, lambda: not isinstance(app.screen, tui.ConfirmScreen))
+            app.link.act.assert_not_awaited()
+            queue.query_one('#synthesize').press()
+            await until(pilot, lambda: isinstance(app.screen, tui.ConfirmScreen) and app.screen.query('#confirm'))
+            self.assertIn('a' * 40, str(app.screen.query_one('#subject').renderable))
+            app.screen.query_one('#confirm').press()
+            await until(pilot, lambda: app.link.act.await_count == 1)
+            app.link.confirm.assert_awaited_with(BOARD, 'synthesize', dict(project='n2m', commit='main'))
+            app.link.act.assert_awaited_once_with(BOARD, 'synthesize',
+                                                dict(project='n2m', commit='main', token='one-use'))
+
+    async def test_queue_logs_are_not_duplicated_and_reconnect_replaces_tail(self):
+        app = await self.open_queue()
+        async with app.run_test(size=(140, 60)) as pilot:
+            queue = await self.publish_queue(app, pilot)
+            queue.query_one('#synth-job').value = 'job1'
+            for board in self.reg.boards:
+                await self.push(dict(type='synthesis-log', job='job1', lines=['line one']), board)
+            await until(pilot, lambda: queue.logs.get('job1'))
+            await pilot.pause()
+            self.assertEqual(queue.logs['job1'], ['line one'])
+            primary = app.state['boards'][0]['board']['id']
+            await self.push(dict(type='synthesis-log', job='job1', lines=['new tail'], replace=True), primary)
+            await until(pilot, lambda: queue.logs['job1'] == ['new tail'])
+            app.link.request = AsyncMock(return_value='full log\nlast line\n')
+            queue.query_one('#read-log').press()
+            await until(pilot, lambda: queue.logs['job1'] == ['full log', 'last line'])
+            app.link.request.assert_awaited_once_with('GET', '/api/synthesis/job1/log', plain=True)
+            app.link.request.reset_mock()
+            queue.query_one('#cancel-job').press()
+            await until(pilot, lambda: app.link.request.await_count == 1)
+            app.link.request.assert_awaited_once_with('POST', '/api/synthesis/job1/cancel')
+            queue.handle(dict(type='synthesis', jobs=[dict(self.JOB, state='cancelled')], gate=None))
+            self.assertTrue(queue.query_one('#cancel-job').disabled)
+
+    async def test_queue_reports_refusal_and_session_expiry(self):
+        app = await self.open_queue()
+        async with app.run_test(size=(140, 60)) as pilot:
+            queue = await self.publish_queue(app, pilot)
+            queue.query_one('#synth-job').value = 'job1'
+            await pilot.pause()
+            app.link.request = AsyncMock(side_effect=tui.BenchError('job already finished'))
+            queue.query_one('#cancel-job').press()
+            await until(pilot, lambda: 'already finished' in str(queue.query_one('#queue-message').renderable))
+            app.link.request = AsyncMock(side_effect=tui.SessionEnded('login required'))
+            queue.query_one('#read-log').press()
+            await until(pilot, lambda: not app.is_running)
+        self.assertEqual(app.return_value, 'bench: session ended; log in again')
 
 
 class RemoteTests(Daemon):
