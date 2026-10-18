@@ -1,9 +1,9 @@
 """Fake-only keyboard lifetime and cable arbitration tests; never opens hardware."""
 import asyncio
-from contextlib import asynccontextmanager
 from pathlib import Path
 import sys
 import threading
+import time
 from types import SimpleNamespace
 import unittest
 
@@ -49,7 +49,7 @@ class Adapter:
         self.opened = True
 
     def send(self, codes):
-        jtag.send_all(self.session, codes, deadline=__import__('time').monotonic() + 1)
+        jtag.send_all(self.session, codes, deadline=time.monotonic() + 1)
 
     def close(self):
         self.closed = True
@@ -183,6 +183,59 @@ class KeyboardTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.workers[1].closed)
         self.assertEqual(self.workers[0].transport.codes, bytes.fromhex('1c f0 1c'))
         await self.keyboard.disconnect('a', self.ws)  # idempotent
+
+    async def test_cancelled_foreign_socket_cannot_stop_controller(self):
+        await self.mode('start')
+        async with self.keyboard.locks['a']:
+            task = asyncio.create_task(self.mode('stop', ws=object()))
+            await asyncio.sleep(.01)
+            task.cancel()
+            task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertFalse(self.workers[0].closed)
+        self.assertIn('a', self.keyboard.states)
+
+    async def test_detach_refuses_start_after_session_snapshot(self):
+        await self.mode('start')
+        async with self.bench.ownership._uart['a']:
+            task = asyncio.create_task(self.bench.ownership.detach('a'))
+            while not self.workers[0].closed:
+                await asyncio.sleep(.001)
+            await self.mode('start')
+            self.assertEqual(len(self.workers), 1)
+        await asyncio.wait_for(task, 1)
+
+    async def test_start_waiting_for_cable_rechecks_program_busy(self):
+        async with self.bench.ownership.cable('a'):
+            task = asyncio.create_task(self.mode('start'))
+            await asyncio.sleep(.01)
+            self.busy = 'program'
+        await task
+        self.assertFalse(any(w.opened for w in self.workers))
+        self.assertFalse(self.keyboard.states)
+
+    async def test_bad_input_releases_healthy_held_keys(self):
+        await self.mode('start')
+        await self.key('KeyA')
+        await self.key('Unidentified')
+        self.assertEqual(self.workers[0].transport.codes, bytes.fromhex('1c f0 1c'))
+        self.assertTrue(self.workers[0].closed)
+
+    async def test_unconfirmed_cleanup_retains_cable_and_detach_closer(self):
+        await self.mode('start')
+        worker = self.workers[0]
+        def fail():
+            raise RuntimeError('cleanup unconfirmed')
+        worker.close = fail
+        with self.assertRaises(Refused):
+            await self.bench.ownership.detach('a')
+        self.assertTrue(self.bench.ownership._cable['a'].locked())
+        self.assertTrue(self.bench.ownership._sessions['a'])
+        worker.close = lambda: None
+        await asyncio.wait_for(self.bench.ownership.detach('a'), 1)
+        self.assertNotIn('a', self.bench.ownership.attached)
+
 
 
 if __name__ == '__main__':

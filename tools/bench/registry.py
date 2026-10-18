@@ -51,6 +51,8 @@ class Board:
     uart: str | None = None     # /dev/serial/by-id path
     camera: str | None = None   # /dev/v4l/by-id path
 
+    jtag_device: str | None = None  # exact quartus_stp chain identity; never the synthesis part
+
     def public(self):
         return dict(id=self.id, name=self.name, device=self.device, idcode=self.idcode,
                     has_camera=self.has_camera, cable=self.cable, uart=self.uart, camera=self.camera)
@@ -225,7 +227,11 @@ def load(path=CFG, directory=None):
             for bid, ident in data['boards'].items():
                 if bid not in boards:
                     raise RegistryError(f'{local_file}: unknown board {bid}')
-                _keys(ident, (), ('cable', 'uart', 'camera'), where=f'local board {bid}')
+                _keys(ident, (), ('cable', 'uart', 'camera', 'jtag_device'), where=f'local board {bid}')
+                device = ident.get('jtag_device')
+                if device is not None and (not isinstance(device, str) or not device.strip()
+                        or len(device) > 256 or not device.isprintable()):
+                    raise RegistryError(f'local board {bid}: jtag_device must be an exact printable name')
                 for key, pattern in (('cable', CABLE), ('uart', UART), ('camera', CAMERA)):
                     value = ident.get(key)
                     if value is None:

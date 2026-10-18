@@ -280,6 +280,32 @@ class ServerTests(ServerBase):
                             for r in records))
 
 
+class KeyboardApiTests(ServerBase):
+    async def test_real_socket_disconnect_releases_fake_keyboard(self):
+        from test_bench_keyboard import Adapter
+        workers = []
+        def factory(*args):
+            worker = Adapter(*args)
+            workers.append(worker)
+            return worker
+        self.bench.keyboard.factory = factory
+        self.bench.ownership.attached['de2-115'] = 1
+        headers = await self.cookie()
+        ws = await self.socket(headers)
+        await ws.send_json(dict(type='keyboard', action='start'))
+        self.assertEqual(await self.until(ws, 'keyboard'), dict(type='keyboard', active=True))
+        await ws.send_json(dict(type='key', code='ArrowLeft', down=True))
+        await ws.send_json(dict(type='keyboard', action='release'))
+        self.assertTrue((await self.until(ws, 'keyboard'))['active'])
+        await ws.send_json(dict(type='key', code='KeyA', down=True))
+        await ws.close()
+        async with asyncio.timeout(2):
+            while not workers[0].closed:
+                await asyncio.sleep(.001)
+        self.assertEqual(workers[0].transport.codes, bytes.fromhex('e0 6b e0 f0 6b 1c f0 1c'))
+        self.assertFalse(self.bench.ownership._cable['de2-115'].locked())
+
+
 class SynthesisApiTests(ServerBase):
     async def asyncSetUp(self):
         await super().asyncSetUp()

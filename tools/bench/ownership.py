@@ -28,6 +28,7 @@ class Ownership:
         self.presence = presence
         self.clock = clock
         self.attached = {}                       # board id -> attach time
+        self.detaching = set()                  # refuse new sessions after detach begins
         self.hooks = []                          # device holders added by later sub-issues
         self._sessions = {bid: [] for bid in registry.boards}
         self._attach = {bid: asyncio.Lock() for bid in registry.boards}
@@ -72,19 +73,24 @@ class Ownership:
         async with self._attach[board_id]:
             if board_id not in self.attached:
                 raise Refused('state', f'{board.name} is not attached')
-            closers, self._sessions[board_id] = self._sessions[board_id], []
-            for close in reversed(closers):
-                await close()
-            # Wait for any physical step still inside its lock before releasing devices.
-            async with self._cable[board_id], self._uart[board_id]:
-                for hook in reversed(self.hooks):
-                    await hook.release(board)
-                del self.attached[board_id]
+            self.detaching.add(board_id)
+            try:
+                for close in reversed(tuple(self._sessions[board_id])):
+                    await close()
+                    if close in self._sessions[board_id]:
+                        self._sessions[board_id].remove(close)
+                # Wait for any physical step still inside its lock before releasing devices.
+                async with self._cable[board_id], self._uart[board_id]:
+                    for hook in reversed(self.hooks):
+                        await hook.release(board)
+                    del self.attached[board_id]
+            finally:
+                self.detaching.discard(board_id)
 
     def add_session(self, board_id, close):
         """Register an async `close()` that detach calls; returns a function that unregisters it."""
-        if board_id not in self.attached:
-            raise Refused('state', 'attach the board first')
+        if board_id not in self.attached or board_id in self.detaching:
+            raise Refused('state', 'attach the board first; detach may be in progress')
         self._sessions[board_id].append(close)
 
         def remove():

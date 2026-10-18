@@ -19,10 +19,12 @@ class Worker:
         self.board, self.own_pids = board, own_pids
 
     def open(self):
+        if not self.board.jtag_device:
+            raise Refused('input', 'configure this board’s exact local jtag_device before keyboard use')
         executable = shutil.which('quartus_stp')
         binary = os.environ.get('QUARTUS_BIN') or (str(Path(executable).parent) if executable else '')
         self.transport = jtag.open_transport(dict(jtag_cable=self.board.cable,
-                                                jtag_device=self.board.device, quartus_bin=binary))
+                                                jtag_device=self.board.jtag_device, quartus_bin=binary))
         self.own_pids.add(self.transport.process.pid)
         self.session = jtag.Session(self.transport)
 
@@ -168,27 +170,36 @@ class Keyboard:
                 state = self.states.get(board)
                 if state is not None and state['ws'] is ws:
                     # No release/retry through a potentially poisoned transport.
-                    state['failed'] = True
+                    if not isinstance(exc, (ValueError, Refused)):
+                        state['failed'] = True
                     await self._stop(board, str(exc))
                 else:
                     await self._reply(ws, False, str(exc))
 
-    async def _joined(self, coroutine, board):
-        # Shield the WHOLE operation: cancellation must not abandon startup, scan,
-        # or close in a thread while another task can program the cable.
+    async def _joined(self, coroutine, board, ws=None):
+        # Shield the WHOLE operation, even from repeated cancellation requests.
+        # The IO thread must finish before cleanup can release the cable.
         task = asyncio.create_task(coroutine)
-        try:
-            return await asyncio.shield(task)
-        except asyncio.CancelledError:
+        cancelled = False
+        while not task.done():
             try:
                 await asyncio.shield(task)
-            finally:
-                cleanup = asyncio.create_task(self._stop_locked(board))
-                await asyncio.shield(cleanup)
-            raise
+            except asyncio.CancelledError:
+                cancelled = True
+        if cancelled:
+            cleanup = asyncio.create_task(self._stop_locked(board, ws))
+            while not cleanup.done():
+                try:
+                    await asyncio.shield(cleanup)
+                except asyncio.CancelledError:
+                    pass
+            cleanup.result()
+            task.result()
+            raise asyncio.CancelledError
+        return task.result()
 
     async def handle(self, _bench, board, ws, data):
-        await self._joined(self._handle(board, ws, data), board)
+        await self._joined(self._handle(board, ws, data), board, ws)
 
     async def _stop_locked(self, board, ws=None, reason=None):
         async with self.locks[board]:
@@ -204,7 +215,7 @@ class Keyboard:
             await self._joined(self._stop_locked(board, reason=reason), board)
 
     async def disconnect(self, board, ws):
-        await self._joined(self._stop_locked(board, ws), board)
+        await self._joined(self._stop_locked(board, ws), board, ws)
 
     async def close(self):
         results = await asyncio.gather(*(self.stop(board) for board in self.locks), return_exceptions=True)

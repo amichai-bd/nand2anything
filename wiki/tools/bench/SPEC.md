@@ -100,6 +100,8 @@ The local `bench.json` names each device by identity:
 
 - the USB-Blaster by its `jtagconfig` name, which carries the USB port path
   (`USB-Blaster [1-3.2]`);
+- keyboard `jtag_device` by its exact Quartus chain name (optional until
+  keyboard use; the synthesis part number is not this identity);
 - the UART by a `/dev/serial/by-id` path;
 - the camera by a `/dev/v4l/by-id` path.
 
@@ -366,7 +368,10 @@ Hardware-free tests cover:
 - login, logout/expiry, Origin, rate limits, socket permissions and action-log
   redaction;
 - both views against fake state, TUI text rendering and pixel fallback;
-- receipt admission, Set-2 mapping and release-all;
+- receipt admission; `test_bench_keyboard.py` covers persistent Set-2
+  down/up/repeat, reverse release, no replay, exclusive sockets, programming
+  and detach races, cancellation/join, and unconfirmed cleanup;
+  `test_bench_server.py` covers real WebSocket cleanup against a fake adapter;
 - fake-endpoint loading/readback: one hold/release transaction, verification
   of every segment, and CPU held after failure;
 - recorded screen decoding and fake-camera acquisition/release;
