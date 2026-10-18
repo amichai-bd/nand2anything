@@ -182,9 +182,11 @@ class Client:
         and may contain 0x8a. A candidate is the SOF, version, the matching
         command and sequence, and a length no larger than the request allows.
         Anything else, or a candidate whose CRC fails, is one project byte.
-        While an earlier candidate is still incomplete, a later complete,
-        CRC-valid candidate is accepted and everything before it is project
-        data."""
+        The leading candidate keeps precedence while it is incomplete, so a
+        response-shaped run inside a real payload is never taken early. Only
+        when the deadline passes with the leading candidate still incomplete
+        is the earliest later complete, CRC-valid candidate accepted (its
+        leading bytes were project data)."""
         crc_failures = 0
 
         def candidate(offset: int):
@@ -229,14 +231,15 @@ class Client:
                     self._project(bytes(self._buffer[:1]))
                     del self._buffer[:1]
                     continue
-                # Incomplete: a later valid candidate means this one is false.
+            if self.clock() >= deadline:
+                # The leading candidate never completed: it was project data
+                # if a later candidate is a complete valid response.
                 later = self._buffer.find(bytes([RESPONSE_SOF]), 1)
                 while later > 0:
                     found = candidate(later)
                     if isinstance(found, Response):
                         return accept(later, found)
                     later = self._buffer.find(bytes([RESPONSE_SOF]), later + 1)
-            if self.clock() >= deadline:
                 reason = (f"response timeout after {crc_failures} candidate(s) with a bad CRC"
                           if crc_failures else "response timeout")
                 raise self._fail(EndpointError(reason))

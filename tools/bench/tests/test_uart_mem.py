@@ -222,6 +222,24 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(identity.project, "n2d ")
             self.assertEqual(b"".join(seen), fake.prints, f"chunk {chunk}")
 
+    def test_nested_response_in_a_fragmented_read_payload(self):
+        # Memory holding response-shaped bytes must come back as data: the
+        # outer frame keeps precedence over the nested one, with and without
+        # a false incomplete prefix before it.
+        nested = um.encode_response(um.READ, 2, b"abcd", 0)
+        block = (nested + bytes(64))[:64]
+        for prefix in (b"", bytes([0x8A, 0x01, 0x91, 0x02, 0x40, 0x00])):
+            fake = FakeEndpoint()
+            fake.chunk = 1
+            fake.memory = {0x20000 + i: b for i, b in enumerate(block)}
+            seen = []
+            c = client(fake, on_project_bytes=seen.append)
+            c.timeout = 1000.0
+            c.identify()
+            fake.prints = prefix
+            self.assertEqual(c.read(0x20000, 64), block, prefix.hex())
+            self.assertEqual(b"".join(seen), prefix)
+
     def test_corrupt_response_and_timeout(self):
         fake = FakeEndpoint()
         fake.drop_response = True
