@@ -9389,6 +9389,25 @@
       "runtime_inputs": [
         "src/nand2linux/dv/other/rom_images/n2l_boot_rom_fixture.hex"
       ]
+    },
+    "n2l_uart_backpressure": {
+      "kind": "cocotb",
+      "description": "Baud-paced 16550 preserves queued console bytes across endpoint TX backpressure",
+      "top": "n2l_uart_backpressure_fixture",
+      "sources": [
+        "src/nand2linux/rtl/core/n2l_pkg.sv",
+        "src/nand2linux/rtl/other/n2l_hostbridge_pkg.sv",
+        "src/nand2linux/rtl/other/n2l_uart16550.sv",
+        "src/nand2linux/rtl/other/n2l_uart_mux.sv",
+        "src/nand2linux/dv/platform/n2l_uart_backpressure_fixture.sv"
+      ],
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.platform.test_uart_backpressure",
+      "testcase": "console_backpressure",
+      "default_seed": 628,
+      "max_cycles": 10000,
+      "public_depth": 1
     }
   }
 }

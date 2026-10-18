@@ -35,6 +35,12 @@ must resume the existing hart and expose the replacement through its next
 cached load and VGA store. These targets require recorded execution evidence;
 their presence is not FPGA fit or board qualification.
 
+`n2l_uart_backpressure` connects the real baud-paced 16550 to a small mux
+queue, blocks downstream TX until its upstream ready falls, then repeatedly
+stalls and resumes it. All 16 queued bytes must emerge exactly once in order,
+with no drop count or output during blocked cycles. This isolates queue
+capacity propagation from common endpoint framing coverage.
+
 Verification owner for the [HAS](HAS.md) and [MAS](MAS.md). The SoC smoke is the
 [bring-up monitor](../monitor/DV.md) (`n2l_monitor_smoke`); warm reset is owned
 by the [reset DV plan](../reset/DV.md) (every SoC closure lists
