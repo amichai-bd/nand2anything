@@ -55,6 +55,11 @@ async def bench_load_live(dut):
     for _ in range(5):
         await tick()
     await tick(rst=0, bench_tx_ready=1, bench_tx_drained=1)
+    # Cold reset release crosses the fixture's two-flop synchronizer. The
+    # original timing lost A8 under reset, then correctly claimed legacy RX
+    # on the following 01 byte (f7875870 cold-link observations).
+    for _ in range(2):
+        await tick()
     identity = await exchange(1)
     assert int.from_bytes(identity[4:8], "little") == 0x206c326e
     await exchange(2)
