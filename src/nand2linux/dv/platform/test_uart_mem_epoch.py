@@ -91,6 +91,15 @@ async def bench_epoch(dut):
     await tick(ep_hold=0, tx_drained=1)
     assert not dut.bench_record.value
 
+    # Failed Entry and an unqualified held acknowledgement cannot arm boot.
+    for entry_status, held in ((5, 1), (7, 1), (0, 0)):
+        await reset()
+        await tick(coherent_held=held)
+        await reply(4, status=entry_status)
+        await reply(3)
+        await tick(ep_hold=0, tx_drained=1)
+        assert not dut.bench_record.value and not dut.bench_run.value
+
     # Missing physical drain times out with the hart held. Late drain cannot
     # revive that failed epoch; reset alone clears the fault.
     await reset()

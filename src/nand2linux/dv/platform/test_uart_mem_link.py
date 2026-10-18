@@ -84,10 +84,13 @@ async def cold_link(dut):
     await exchange(0x10, 0x83fffffc, b"12345678", status=5)
     await exchange(0x10, 0xfffffffc, b"12345678", status=5)
     assert accesses == before
+    await exchange(4, 0x80200004, status=5)
+    await exchange(4, 0x80000000, status=5)
     await exchange(3)
     await tick(held=0, runtime=1, runtime_idle=1)
     await exchange(0x11, 0x30001000, length=4)
     await exchange(0x10, 0x80200000, b"1234", status=7)
+    await exchange(4, 0x80200000, status=7)
     # Cold legacy ownership survives arbitrary quiet and embedded common SOF.
     await tick(rst=1, runtime=0)
     await tick(rst=0)
