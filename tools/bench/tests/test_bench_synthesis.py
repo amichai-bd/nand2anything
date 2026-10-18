@@ -511,13 +511,13 @@ class GateTests(unittest.TestCase):
 
 
 class RegistryTests(unittest.TestCase):
-    def test_committed_flows_are_the_projects_own_and_n2l_has_none(self):
+    def test_committed_flows_are_the_projects_own(self):
         boards, projects, _gate = registry.load_committed()
         flows = {(pid, bid): pair['synthesis'] for pid, p in projects.items()
                  for bid, pair in p['boards'].items() if 'synthesis' in pair}
         self.assertEqual(set(flows), {('n2t', 'de2-115'), ('n2m', 'de2-115'), ('n2m', 'de10-lite'),
-                                      ('n2d', 'de2-115'), ('n2d', 'de10-lite')})
-        self.assertNotIn('synthesis', projects['n2l']['boards']['de2-115'])
+                                      ('n2d', 'de2-115'), ('n2d', 'de10-lite'), ('n2l', 'de2-115')})
+        self.assertIn('--build', flows['n2l', 'de2-115']['argv'])
         for (pid, bid), entry in flows.items():
             self.assertTrue((registry.ROOT / entry['argv'][0]).is_file(), entry['argv'][0])
 
