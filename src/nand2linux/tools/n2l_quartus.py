@@ -1,4 +1,4 @@
-"""Stage an immutable destination Quartus project; never execute vendor tools.
+"""Stage an immutable Quartus project, or explicitly build and gate a DE2-115 image.
 
 One board profile exists: the single nand2linux implementation (CPU with MMU,
 TLB, caches and SDRAM controller) on the DE2-115, the only nand2linux board,
@@ -568,6 +568,8 @@ def main(argv=None):
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--plan', action='store_true')
     action.add_argument('--stage', action='store_true')
+    action.add_argument('--check-build', type=Path, help='offline qualification of a preserved exact build')
+    action.add_argument('--build', action='store_true', help='fresh boot, stage, full compile and fail-closed audit')
     action.add_argument('--verify', type=Path, help='staged snapshot directory to compare with its recorded manifest')
     # `--profile cached` is accepted for the recorded evidence commands (native02); it names the
     # only profile. Any other value is an unsupported selector and is refused, never remapped.
@@ -578,10 +580,23 @@ def main(argv=None):
     parser.add_argument('--quartus-root', type=Path, help='installed Quartus root; stages the explicit JTAG vendor library with its hash')
     parser.add_argument('--expected-manifest-sha256', help='required with --verify: the manifest hash pinned at stage time')
     parser.add_argument('--output', default='workdir/nand2linux/quartus')
+    parser.add_argument('--expected-source-commit', help='require this clean exact source commit')
+    parser.add_argument('--expected-build-sha256', help='required original compile.json pin for --check-build')
+    parser.add_argument('--source-checkout', type=Path, help='--build source checkout; defaults to this checkout')
+    parser.add_argument('--acceptance', type=Path, help='reviewed exact source/tool warning acceptance contract')
+    parser.add_argument('--timeout-seconds', type=float, default=5400, help='full compile scheduling bound')
+    for name in ('gcc', 'objcopy', 'dtc'):
+        parser.add_argument('--' + name, type=Path, help='fresh boot producer tool override')
     args = parser.parse_args(argv)
     try:
         if args.profile != PROFILE:
             raise ValueError(f'--profile {args.profile}: {RETIRED_PROFILE}')
+        if args.check_build:
+            from n2l_quartus_build import check_build
+            return check_build(args)
+        if args.build:
+            from n2l_quartus_build import build
+            return build(args)
         if args.verify:
             print(json.dumps(verify_snapshot(args.verify, args.expected_manifest_sha256), indent=2))
             return 0

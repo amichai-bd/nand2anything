@@ -1,10 +1,9 @@
 # nand2linux Quartus preparation
 
-Stages a self-contained DE2-115 source snapshot with a fresh production boot
-ROM, exact input hashes, explicit 25 MHz constraints and reproducible Quartus
-commands. It never runs Quartus, programs a device or uses donor files; the
-firstmate schedules synthesis separately, and report collection is evidence
-for review, not timing approval.
+Stages a self-contained DE2-115 snapshot, or explicitly builds a fresh boot
+ROM, compiles it and gates the fitted image. The firstmate schedules native
+execution. Programming and durable library publication belong to the bench;
+this tool performs neither.
 
 ## Command line
 
@@ -13,6 +12,12 @@ for review, not timing approval.
 | `n2l_quartus.py --plan --boot DIR` | Validates the source closure and boot manifest; writes nothing; prints the external commands for scheduled analysis/elaboration (a proposal, not evidence) and the flow compile. |
 | `--stage --boot DIR --quartus-root QUARTUS --output DIR` | Copies all inputs to a fresh directory, resolves the vendor-library token, appends the ROM parameter trailer to the QSF, writes the QPF, records every input SHA-256. Existing outputs are rejected; destinations must be in this worktree's `workdir/` without symlink ancestors. |
 | `--verify DIR --expected-manifest-sha256 HASH` | See [verification](#snapshot-manifest-and-verification). |
+| `--build --output DIR` | Fresh boot, stage/verify, full compile and all-corner audit; writes `compile.json`, exits zero only when every gate passes. |
+| `--source-checkout DIR --expected-source-commit SHA` | Build that clean exact checkout; output must be below its `workdir/`. Default source is the launcher checkout. Launcher hashes remain separate. |
+| `--acceptance FILE` | Exact reviewed source/tool-bound contract; absent default `cfg/de2_115_acceptance.json` is unqualified, never an implicit allowance. |
+| `--check-build DIR --expected-build-sha256 HASH --acceptance FILE` | Offline revalidation of the pinned original `compile.json`; creates a separate, exclusive `qualification.json`. No native execution or original-record rewrite. |
+| `--timeout-seconds N` | Full compile scheduling bound, default 5400 seconds; boot/stage/verify 120 seconds each, audit 600 seconds. A progressing timeout needs a newly scheduled fresh run with a larger bound. |
+| `--gcc PATH --objcopy PATH --dtc PATH` | Optional fresh boot-producer executable overrides, retaining its pinned-version checks. |
 | `--board de2_115` | Default and only value; others (`de10_lite` included) are argument errors. |
 | `--profile cached` | The only profile spelling; any other exits 1 as unsupported. |
 
@@ -88,13 +93,97 @@ verified).
 
 `quartus_map n2l_de2_115 --analysis_and_elaboration` is the first scheduled
 front-end gate before a full compile; it gives no fit, timing, SOF or physical
-evidence. Fit acceptance is the fit and STA reports of a fresh compile reviewed
-as the [DE2-115 page](../../src/nand2linux/fpga/DE2-115.md#fit-and-timing)
-describes; staging writes no timing audit and there is no declarative fit
-contract (the MAX 10 `fit_acceptance.json` and `n2l_fit_accept.py` were retired
-with the DE10-Lite). Command success is not timing closure.
+evidence. The explicit build action implements the gates below; staging alone still
+writes no timing audit and grants no fit acceptance. Retired DE10-Lite
+contracts never qualify this board. Command success is not timing closure.
 
 Product RTL sits in `src/nand2linux/rtl/{core,ls,other}/`
 ([layout](../../src/nand2linux/README.md#rtl-layout)); recorded source and warning
 manifests describe their original executions, and relocation does not
 revalidate a warning allowance.
+
+## Full-build gate and evidence
+
+[`de2_115_build.json`](../../../src/nand2linux/cfg/de2_115_build.json) declares
+native version, device/top, exact clock periods, corners and mandatory timing
+checks. `--build` runs the source checkout's boot producer and stager, verifies
+its pinned manifest before native execution, then runs `quartus_sh --flow
+compile n2l_de2_115` and `quartus_sta -t audit.tcl`. It changes no RTL, QSF or
+SDC settings. Existing output is refused. The source must be clean at the
+same commit before and after execution; boot and native executable hashes
+must remain unchanged. Each step retains its command, exit/timeout result,
+log and owned-process cleanup receipt. Failures keep the output.
+
+The CLI holds `/tmp/n2l-quartus.lock`; the registry sets `quartus_lock: flow`
+to prevent nested acquisition. Only the board host also takes the existing
+heavy lock; WSL does not. Neither lock is a hardware authorization.
+
+All gates must pass:
+
+- **Inputs:** original pinned stage manifest, every staged member unchanged;
+  a native QSF rewrite needs its exact reviewed post-compile hash.
+- **Fit:** successful fitter summary, exact device/top, fitted
+  `BOOT_DMA_ENABLE=1`, nonempty map/fit/STA/assembler reports and SOF.
+- **Timing:** complete declared corners/checks with finite nonnegative slack,
+  zero TNS, exact fitted clock periods; all native audit corners present,
+  no ignored constraints and zero unconstrained categories. Detailed
+  setup/hold/recovery/removal and pulse-width reports are retained per corner.
+- **Warnings:** full-compilation success summary, no errors, critical or
+  unknown warning forms; exact ordered compile/audit warning inventories and
+  exact reviewed `check_timing` report hashes. No code-only allowlist.
+
+`n2l.de2-115-acceptance.v1` requires a nonempty `review`, `source_commit`,
+`input_sha256`, `tools`, `config_sha256`, `audit_sha256`, `warnings` (ordered
+`compile`/`audit` lists) and `check_timing_sha256` (`check-N.rpt` keys).
+`post_qsf_sha256` admits only that exact reviewed native rewrite. The literal
+project-directory prefix is removed from warning lines. Historical inventories
+are references, not acceptance for changed source. A fresh fit without this
+contract emits diagnostic evidence and exits 1; it is not eligible for a bench
+receipt. Native report formats still require validation on the scheduled fit.
+
+`compile.json` (`n2l.de2-115-build.v1`) records `passed`, `inputs_passed`,
+`fit_passed`, `timing_passed`, `warnings_passed`, failures, actual source commit,
+clean pre/post identity, separate launcher hashes, boot/native tool identities,
+input/manifest/audit/config hashes, SOF path/hash/bytes, worst slack and all timing
+rows. `completed_utc` includes its timezone; it is build completion, not import
+time. Local paths remain private evidence. Relative path roots are:
+
+| Field/artifact | Root |
+| --- | --- |
+| `sof` | Source checkout |
+| `report_sha256`, `evidence_sha256` | Build output directory |
+| `stage/inputs.json` member paths | Build output `stage/` |
+| `input_sha256` | Source-relative inputs plus stager-owned `boot/`, `cached-staging.json` and stage-relative vendor members |
+
+The bench entry uses `workdir/bench-build` and requires all five gate booleans
+true. Its SOF is `stage/src/nand2linux/fpga/output_files/n2l_de2_115.sof` below
+that output. The library publisher preserves the evidence before tree deletion.
+The console's existing Synthesize path is unchanged.
+
+## Offline qualification
+
+After independent review, the explicit acceptance contract additionally pins
+`build_sha256`, the SHA-256 of the **original** `compile.json`:
+
+```text
+python3 src/nand2linux/tools/n2l_quartus.py --check-build workdir/bench-build \
+  --expected-build-sha256 <original-compile-json-sha256> --acceptance <reviewed.json>
+```
+
+The checker validates clean exact source, original pre/post source identity,
+launcher/config identity, current tool executable hashes, every preserved
+input/report/log/SOF/ownership-receipt hash and all seven successful native-flow
+step records, then reapplies the gates. Missing, added or mutated evidence,
+failed cleanup and mismatched acceptance refuse qualification. It writes an
+exclusive `qualification.json` (`n2l.de2-115-qualification.v1`) with original
+build hash, acceptance hash, verdict and timestamp; repeat calls cannot overwrite
+it. The original unqualified/exit-1 fit remains unchanged. Qualification does
+not publish, program, change bench receipts or prove physical behavior.
+
+## Tests
+
+`test_n2l_quartus_build.py` uses synthetic reports and fake tool orchestration
+for success, missing coverage, timing/warning/fit failures, source selection,
+input mutation, offline evidence tampering and preservation of original failure.
+The existing `test_n2l_quartus*.py` suites continue to own staging/ROM validation.
+No unit test runs Quartus or accesses a board.

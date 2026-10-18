@@ -37,7 +37,16 @@
       "de10-lite": {"adopted": false, "synthesis": {
         "argv": ["src/nand2doom/tools/quartus.py", "--board", "de10_lite"],
         "sof": "workdir/quartus/n2d_de10_lite/output_files/n2d_de10_lite.sof"}}}},
-    "n2l": {"name": "nand2linux", "boards": {"de2-115": {"adopted": false}}}
+    "n2l": {"name": "nand2linux", "boards": {"de2-115": {"adopted": false, "synthesis": {
+      "quartus_lock": "flow",
+      "argv": ["src/nand2linux/tools/n2l_quartus.py", "--build", "--board", "de2_115", "--output", "workdir/bench-build"],
+      "sof": "workdir/bench-build/stage/src/nand2linux/fpga/output_files/n2l_de2_115.sof",
+      "checks": [
+        {"file": "workdir/bench-build/compile.json", "key": "passed", "equals": true},
+        {"file": "workdir/bench-build/compile.json", "key": "fit_passed", "equals": true},
+        {"file": "workdir/bench-build/compile.json", "key": "timing_passed", "equals": true},
+        {"file": "workdir/bench-build/compile.json", "key": "warnings_passed", "equals": true},
+        {"file": "workdir/bench-build/compile.json", "key": "inputs_passed", "equals": true}]}}}}
   },
   "synthesis_gate": {
     "mem_available_gib": 2,

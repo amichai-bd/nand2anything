@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "tool_version": "25.1std.0 Build 1129",
+  "acceptance": "src/nand2linux/cfg/de2_115_acceptance.json",
+  "corners": [
+    "Slow 1200mV 85C",
+    "Slow 1200mV 0C",
+    "Fast 1200mV 0C"
+  ],
+  "audit_corners": [
+    [
+      "slow",
+      "85"
+    ],
+    [
+      "slow",
+      "0"
+    ],
+    [
+      "fast",
+      "0"
+    ]
+  ],
+  "clocks": {
+    "clk_50": 20,
+    "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": 40,
+    "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": 10,
+    "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[2]": 10,
+    "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": 40,
+    "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[4]": 40,
+    "sdram_clk": 10,
+    "vga_dac_clk": 40,
+    "jtag_tck": 100
+  },
+  "timing_checks": {
+    "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[0]": [
+      "Setup",
+      "Hold",
+      "Recovery",
+      "Removal",
+      "Minimum Pulse Width"
+    ],
+    "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[1]": [
+      "Setup",
+      "Hold",
+      "Minimum Pulse Width"
+    ],
+    "u_n2l_de2_115_pll|u_altpll|auto_generated|pll1|clk[3]": [
+      "Setup",
+      "Hold",
+      "Minimum Pulse Width"
+    ],
+    "sdram_clk": [
+      "Setup",
+      "Hold"
+    ],
+    "vga_dac_clk": [
+      "Setup",
+      "Hold"
+    ],
+    "jtag_tck": [
+      "Setup",
+      "Hold",
+      "Minimum Pulse Width"
+    ]
+  },
+  "fit_summary": {
+    "Device": "EP4CE115F29C7",
+    "Top-level Entity Name": "n2l_de2_115"
+  }
+}
