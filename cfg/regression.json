@@ -6013,6 +6013,58 @@
         "profile": "bench-python3123-wsl-linux-jobs1-v1",
         "cache": "clean"
       }
+    },
+    "python:tools/bench/tests/test_bench_loader.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_bench_loader.py",
+        "run_id": "2ef9418f3a14497b94036632e792e5be",
+        "elapsed": 1.2186600610148162,
+        "result": "PASS",
+        "recipe_sha256": "d026312dc2414684546cf19c318b3e9a86808a1c1f743675c82f4312291ec903",
+        "revision": "f1d40e8746c261b4f092618152de347317fbe329",
+        "profile": "bench-loader-aiohttp3145-pyserial35-python3123-wsl2-jobs1-v1",
+        "cache": "clean"
+      }
+    },
+    "python:tools/bench/tests/test_bench_loader_http.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_bench_loader_http.py",
+        "run_id": "65c841c5c657493685b326d6c6b844b2",
+        "elapsed": 1.9317533830180764,
+        "result": "PASS",
+        "recipe_sha256": "5c4bf7e56f60e98e800289367312d5a4e1e149c547621467030f40f602cf8ed9",
+        "revision": "f1d40e8746c261b4f092618152de347317fbe329",
+        "profile": "bench-loader-aiohttp3145-pyserial35-python3123-wsl2-jobs1-v1",
+        "cache": "clean"
+      }
+    },
+    "python:tools/bench/tests/test_uart_mem.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_uart_mem.py",
+        "run_id": "0f9c9df5bf05475197075811c3ddc3c1",
+        "elapsed": 0.9674160500289872,
+        "result": "PASS",
+        "recipe_sha256": "b0f5126e94e5142a6aeef3ce54295302aad892c7dc5b3e6103c953821779ee55",
+        "revision": "f1d40e8746c261b4f092618152de347317fbe329",
+        "profile": "bench-loader-aiohttp3145-pyserial35-python3123-wsl2-jobs1-v1",
+        "cache": "clean"
+      }
+    },
+    "python:tools/bench/tests/test_bench_import.py": {
+      "level": "level0",
+      "measurement": {
+        "entry": "python:tools/bench/tests/test_bench_import.py",
+        "run_id": "5b27d05784a042729a5e316cda4a220c",
+        "elapsed": 0.7851620569708757,
+        "result": "PASS",
+        "recipe_sha256": "a9bd4bb0e318ca586758fedcbaa2dcaac72fb94cd3455a9dfcf22746d8e51033",
+        "revision": "f1d40e8746c261b4f092618152de347317fbe329",
+        "profile": "bench-loader-aiohttp3145-pyserial35-python3123-wsl2-jobs1-v1",
+        "cache": "clean"
+      }
     }
   }
 }
