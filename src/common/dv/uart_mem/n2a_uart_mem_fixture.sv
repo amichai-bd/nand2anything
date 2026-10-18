@@ -109,6 +109,8 @@ module n2a_uart_mem_fixture #(
         .down_rx_byte_o, .down_rx_valid_o, .down_rx_error_o,
         .down_tx_byte_i(print_byte_i), .down_tx_valid_i(print_valid_i),
         .down_tx_ready_o(print_ready_o), .down_idle_i, .owner_o,
+        .frame_start_o(), .frame_abort_o(), .header_valid_o(), .response_done_o(),
+        .command_o(), .response_status_o(),
         .hold_o(hold), .hold_ack_i(hold_ack), .release_o, .entry_valid_o, .entry_addr_o,
         .mem_req_valid_o(mem_req_valid), .mem_req_ready_i(mem_req_ready),
         .mem_req_write_o(mem_req_write), .mem_req_addr_o(mem_req_addr),

@@ -1,6 +1,20 @@
 {
   "schema_version": 2,
   "targets": {
+    "n2l_uart_mem_epoch": {
+      "kind": "cocotb",
+      "description": "Bench epoch requires successful adjacent entry/release, physical TX drain, safe memory and reset-domain acknowledgments",
+      "top": "n2l_uart_mem_epoch",
+      "sources": ["src/nand2linux/rtl/other/n2l_uart_mem_epoch.sv"],
+      "parameters": {"WAIT_CYCLES": 32, "RESET_CYCLES": 4},
+      "clock_hz": 25000000,
+      "timeout_seconds": 60,
+      "test_module": "src.nand2linux.dv.platform.test_uart_mem_epoch",
+      "testcase": "bench_epoch",
+      "default_seed": 628,
+      "max_cycles": 300,
+      "public_depth": 1
+    },
     "n2l_uart_mem_hold": {
       "kind": "cocotb",
       "description": "Coherent loader hold waits for hart, cache cleanup, memory drain and invalidation; timeout fails closed",

@@ -32,6 +32,7 @@ module n2l_uart_2m_mux_fixture #(
         .con_tx_valid (con_tx_valid), .con_tx_byte (con_tx_byte),
         .con_rx_valid (con_rx_valid), .con_rx_byte (con_rx_byte),
         .phy_tx_valid (phy_tx_valid), .phy_tx_byte (phy_tx_byte),
+        .phy_tx_ready(1'b1), .project_idle(),
         .phy_rx_valid (phy_rx_valid), .phy_rx_byte (phy_rx_byte),
         .pkt_rx_valid (pkt_rx_valid), .pkt_rx_bytes (pkt_rx_bytes),
         .pkt_rx_flush (pkt_rx_flush),

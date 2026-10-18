@@ -53,6 +53,7 @@ module n2l_hostbridge_contention_fixture #(
         .con_tx_valid (con_tx_valid_i), .con_tx_byte (con_tx_byte_i),
         .con_rx_valid (con_rx_valid_o), .con_rx_byte (con_rx_byte_o),
         .phy_tx_valid (wire_tx_valid_o), .phy_tx_byte (wire_tx_byte_o),
+        .phy_tx_ready(1'b1), .project_idle(),
         .phy_rx_valid (wire_rx_valid_i), .phy_rx_byte (wire_rx_byte_i),
         .pkt_rx_valid (pkt_rx_valid), .bulk_rx_valid(bulk_rx_valid), .bulk_rx_byte(bulk_rx_byte), .bulk_rx_abort(bulk_rx_abort), .bulk_rx_fault(bulk_rx_fault), .bulk_rx_admit(bulk_rx_admit), .bulk_rx_cancel(bulk_rx_cancel), .pkt_rx_bytes (pkt_rx_bytes), .pkt_rx_flush (pkt_rx_flush),
         .pkt_tx_busy (pkt_tx_busy), .pkt_tx_valid (pkt_tx_valid && !tx_hold_i), .pkt_tx_byte (pkt_tx_byte), .pkt_tx_ready (mux_tx_ready),

@@ -12,6 +12,7 @@ module n2l_sdram_crossing (
     output logic request_ready, response_valid,
     output logic [127:0] response_data,
     output logic idle, initialized,
+    output logic drained,
     output logic [31:0] refresh_count,
     input logic quiesce, commit_pending, reset_commit,
     output logic memory_safe, reinit_done, engine_ready,
@@ -109,6 +110,15 @@ module n2l_sdram_crossing (
     assign memory_safe = !rst && xdom_hold_view.safe && commit_pending;
     assign reinit_done = !rst && xdom_hold_view.reinit_done;
     assign engine_ready = !rst && xdom_hold_view.ready;
+    // Stronger than idle: no request, completion or response remains in
+    // either direction. Preserve this crossing across bench functional reset;
+    // clearing a mailbox is never a substitute for consuming its old epoch.
+    logic drained_fast_q, drained_fast_d;
+    assign drained_fast_d = !active_q && !fast_take && !complete &&
+        !done_q && !response_q && !ctrl_response && !ctrl_valid;
+    `N2A_DFF_ARST_EN(drained_fast_q, drained_fast_d, clk_mem, mem_last, rst, 1'b0)
+    assign drained = !rst && !request_q.valid && !request_valid &&
+        drained_fast_q && !xdom_hold_view.done && !xdom_hold_view.response;
     assign ctrl_commit = !rst && mem_last && reset_commit;
     // Intent remains registered on the slow side while commit awaits its
     // aligned consumption. Do not let optional refresh start in that gap.

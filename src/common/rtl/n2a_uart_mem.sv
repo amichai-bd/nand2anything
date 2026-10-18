@@ -53,6 +53,16 @@ module n2a_uart_mem
     input  logic        down_idle_i,
     output logic        owner_o,
 
+    // Passive lifecycle observations. They do not change command effects or
+    // wire behavior; a consumer may defer destructive entry until its physical
+    // transmitter drains a completed successful response.
+    output logic        frame_start_o,
+    output logic        frame_abort_o,
+    output logic        header_valid_o,
+    output logic        response_done_o,
+    output logic [7:0]  command_o,
+    output logic [7:0]  response_status_o,
+
     // CPU control.
     output logic        hold_o,
     input  logic        hold_ack_i,
@@ -474,6 +484,15 @@ module n2a_uart_mem
 
     assign down_rx_byte_o = rx_byte_i;
     assign owner_o = (r_q.phase != UART_MEM_IDLE);
+    assign frame_start_o = r_q.phase == UART_MEM_IDLE && r_d.phase == UART_MEM_HEADER;
+    assign frame_abort_o = (r_q.phase != UART_MEM_IDLE && r_q.phase != UART_MEM_RESPOND &&
+        r_d.phase == UART_MEM_IDLE) || (r_q.phase != UART_MEM_DISCARD && r_d.phase == UART_MEM_DISCARD);
+    assign header_valid_o = r_q.phase == UART_MEM_HEADER && header_last &&
+        rx_valid_i && !rx_error_i && header_crc_ok;
+    assign response_done_o = r_q.phase == UART_MEM_RESPOND && tx_fire &&
+        r_q.index == status_index + 16'd4;
+    assign command_o = r_q.command;
+    assign response_status_o = r_q.status;
     assign down_tx_ready_o = tx_ready_i && !responding;
     assign tx_valid_o = responding ? ep_tx_valid : down_tx_valid_i;
     assign tx_byte_o = responding ? ep_tx_byte : down_tx_byte_i;

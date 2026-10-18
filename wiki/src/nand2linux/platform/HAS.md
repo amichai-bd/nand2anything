@@ -88,6 +88,30 @@ outstanding endpoint transaction, even one whose UART request timed out.
 Each wait is bounded; failure keeps halt asserted until reset, never grants
 held access, and cannot recover merely because the delayed input arrives.
 
+The endpoint map uses project identity `0x206c326e` (little-endian `n2l `),
+held read/write SDRAM at `0x80001000`, size `0x03fff000`, and held/live
+read-only VGA at `0x30000000`, size `0x4000`. The first 4 KiB ROM overlay
+is never writable through this loader; the common range check rejects an
+entire request crossing either window boundary before any word is issued.
+VGA control, text and font layout remain owned by the [MAS](MAS.md).
+
+The separate bench Entry contract pins PC `0x80200000` and DTB `0x83ff0000`.
+It does not assert DMA verification or manufacture a manifest generation.
+`n2l_uart_mem_epoch` arms only after a successful Entry response while
+coherently held. Any other command except Release, malformed frame, UART
+error or failed response cancels the arm. Extra received bytes during a
+control response invalidate it even after the common status byte was sent.
+Release commits only after a successful response, physical FIFO and shifter
+drain, RX idle and all memory transactions drained. An unarmed Release
+resumes the hart; an armed Release selects the distinct N2B1 record and
+starts the SDRAM-preserving bench reset sequence. The endpoint and PHY remain
+alive throughout. After memory parks safely, functional reset waits for a
+pixel-domain assertion acknowledgment, then cache initialization and pixel
+deassertion. Quiesce drops before waiting for engine readiness, while
+admission remains blocked; only then may new execution start. Every wait
+has a finite fail-closed bound. Cold and existing warm reset clear this
+bench state and retain priority.
+
 ### UART receive diagnostics
 
 The 16550 at `0x1000_0000` keeps its byte registers at `+0..+7`. Two read-only

@@ -36,6 +36,7 @@ reset domain.
 | --- | --- | --- |
 | PHY | `rx_byte_i`, `rx_valid_i`, `rx_error_i`; `tx_byte_o`, `tx_valid_o`, `tx_ready_i` | The common PHY byte handshakes. |
 | Project traffic | `down_rx_*_o`; `down_tx_byte_i`, `down_tx_valid_i`, `down_tx_ready_o`; `down_idle_i`; `owner_o` | See [UART sharing](#uart-sharing). |
+| Passive lifecycle | `frame_start_o`, `frame_abort_o`, `header_valid_o`, `response_done_o`, `command_o`, `response_status_o` | Start marks a claimed SOF; abort marks discard entry or an incomplete frame returning idle; header-valid marks a CRC-valid header (not necessarily an accepted command). Response-done marks acceptance of the final CRC byte by the PHY, with its command and final status. Physical FIFO/shifter drain is a separate consumer obligation. These outputs do not alter existing effects or framing. |
 | CPU control | `hold_o`, `hold_ack_i`, `release_o`, `entry_valid_o`, `entry_addr_o` | `hold_o` is a level. `hold_ack_i` means the CPU is held and memory is coherent for direct access. The other outputs are one-cycle pulses. |
 | Bus master | `mem_req_valid_o`, `mem_req_ready_i`, `mem_req_write_o`, `mem_req_addr_o`, `mem_req_wdata_o`; `mem_rsp_valid_i`, `mem_rsp_rdata_i`, `mem_rsp_error_i` | Word aligned, full-word writes, one request outstanding. The project answers every accepted request once. |
 

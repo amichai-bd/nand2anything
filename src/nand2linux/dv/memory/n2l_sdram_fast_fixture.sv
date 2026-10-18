@@ -42,6 +42,7 @@ module n2l_sdram_fast_fixture #(
     assign dram_data = dram_dq;
     assign io_drive = u_controller.drive_data;
     n2l_sdram_crossing u_crossing (
+            .drained(),
         .clk_cpu(clk_cpu), .clk_mem(clk), .rst(qualified_rst),
         .request_valid, .request_write, .request_address, .request_data, .request_mask,
         .request_ready, .response_valid, .response_data, .idle, .initialized, .refresh_count,

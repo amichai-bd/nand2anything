@@ -958,6 +958,7 @@ module n2l_soc #(
         assign controller_clk = clk_mem;
         assign DRAM_CLK = clk_sdram;
         n2l_sdram_crossing u_crossing (
+            .drained(),
             .clk_cpu(clk), .clk_mem(clk_mem), .rst(sdram_rst),
             .request_valid(engine_req_valid), .request_write(engine_req_write),
             .request_address(engine_req_address), .request_data(engine_req_data),
@@ -1124,6 +1125,7 @@ module n2l_soc #(
         .con_rx_byte    (uart_rx_byte),
         .phy_tx_valid   (console_tx_valid),
         .phy_tx_byte    (console_tx_byte),
+        .phy_tx_ready(1'b1), .project_idle(),
         .phy_rx_valid   (console_rx_valid),
         .phy_rx_byte    (console_rx_byte),
         .pkt_rx_valid   (hb_pkt_rx_valid), .bulk_rx_valid(bulk_rx_valid), .bulk_rx_byte(bulk_rx_byte), .bulk_rx_abort(bulk_rx_abort), .bulk_rx_fault(bulk_rx_fault), .bulk_rx_admit(bulk_rx_admit), .bulk_rx_cancel(bulk_rx_cancel),

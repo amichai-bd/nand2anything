@@ -85,6 +85,8 @@ module n2d_uart_debug
         .down_idle_i(!stream_session && bulk_idle && engine_idle && engine_frame_idle &&
             !port_busy),
         .owner_o(ep_owner),
+        .frame_start_o(), .frame_abort_o(), .header_valid_o(), .response_done_o(),
+        .command_o(), .response_status_o(),
         .hold_o(ep_hold),
         .hold_ack_i(debug_status_i.halt_ack && debug_status_i.cache_maint_done),
         .release_o(ep_release), .entry_valid_o(ep_entry_valid), .entry_addr_o(ep_entry_addr),

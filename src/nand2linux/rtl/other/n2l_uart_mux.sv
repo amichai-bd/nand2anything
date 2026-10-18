@@ -53,6 +53,8 @@ module n2l_uart_mux #(
     // PHY byte side
     output logic        phy_tx_valid,
     output logic [7:0]  phy_tx_byte,
+    input  logic        phy_tx_ready,
+    output logic        project_idle,
     input  logic        phy_rx_valid,
     input  logic [7:0]  phy_rx_byte,
 
@@ -253,8 +255,9 @@ module n2l_uart_mux #(
 
     // A response block has the slot whenever the bridge is busy, except between an escape prefix and
     // its literal: the two-byte escape is never split by a block
-    assign bridge_turn  = tx_slot && pkt_tx_busy && pkt_tx_valid && !owed_Q1H;
-    assign console_turn = tx_slot && (owed_Q1H || (!pkt_tx_busy && !empty));
+    assign bridge_turn  = tx_slot && phy_tx_ready && pkt_tx_busy && pkt_tx_valid && !owed_Q1H;
+    assign console_turn = tx_slot && phy_tx_ready && (owed_Q1H || (!pkt_tx_busy && !empty));
+    assign project_idle = rx_state_Q1H == RX_IDLE && !pkt_tx_busy && !owed_Q1H;
     assign pkt_tx_ready = bridge_turn;
     // An escaped literal leaves in two slots: the 0xA5 prefix (no pop), then the byte itself (pop)
     assign pop          = console_turn && (owed_Q1H || !needs_escape);

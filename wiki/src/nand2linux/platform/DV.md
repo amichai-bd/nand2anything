@@ -11,6 +11,12 @@ cycles and a 60 s wall bound. This unit test does not establish the SoC drain
 predicate, UART sharing, boot release or physical endpoint support; those are
 integration acceptance under [#628](https://github.com/amichai-bd/nand2anything/issues/628).
 
+`n2l_uart_mem_epoch` checks physical-drain and safe-offer delays, pixel
+assert/deassert and cache readiness, SAFE_HOLD exit ordering, cancellation by
+Identify, extra bytes and failed Release, and sticky timeout despite late
+readiness. Public control inputs model delayed domain acknowledgments; this
+unit does not replace the actual crossing, reset-domain or SoC boot tests.
+
 Verification owner for the [HAS](HAS.md) and [MAS](MAS.md). The SoC smoke is the
 [bring-up monitor](../monitor/DV.md) (`n2l_monitor_smoke`); warm reset is owned
 by the [reset DV plan](../reset/DV.md) (every SoC closure lists
