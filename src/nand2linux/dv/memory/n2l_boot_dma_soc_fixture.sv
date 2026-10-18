@@ -66,6 +66,25 @@ module n2l_boot_dma_soc_fixture #(
     timeprecision 1ps;
     localparam int CLK_SCALE = FAST_MEMORY ? 2 : 1;
     logic soc_rst;
+    if (UART_MEM_ENABLE) begin : g_bench_observations
+        // Bounded cold-link diagnostics: inspect the original byte timing,
+        // including bytes presented while synchronized reset is asserted.
+        int observation_cycles = 0;
+        always @(posedge clk) begin
+            if (observation_cycles < 80) begin
+                $display("BENCH_LINK cycle=%0d rst=%b soc_rst=%b link_rst=%b mem_ready=%b rx=%b/%02x ep_rx=%b/%02x legacy=%b blocked=%b idle=%b owner=%b start=%b header=%b done=%b tx=%b/%02x ready=%b drained=%b",
+                    observation_cycles, rst, soc_rst, u_soc.uart_link_reset,
+                    engine_ready_actual, bench_rx_valid, bench_rx_byte,
+                    u_soc.g_uart_mem.u_link.rx_valid, u_soc.g_uart_mem.u_link.rx_byte,
+                    u_soc.g_uart_mem.legacy_owned, u_soc.bench_block,
+                    u_soc.g_uart_mem.u_link.down_idle, u_soc.g_uart_mem.u_link.owner,
+                    u_soc.g_uart_mem.frame_start, u_soc.g_uart_mem.header_valid,
+                    u_soc.g_uart_mem.response_done, bench_tx_valid, bench_tx_byte,
+                    bench_tx_ready, bench_tx_drained);
+            end
+            observation_cycles <= observation_cycles + 1;
+        end
+    end
     bit mem_clk, device_clk;
     if (FAST_MEMORY) begin : g_fast_memory_clock
         n2l_reset_sync u_release (.clk(clk), .async_reset(rst), .rst(soc_rst));
