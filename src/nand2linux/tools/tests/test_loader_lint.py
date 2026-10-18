@@ -121,6 +121,9 @@ def check_boot_dma_target(targets, reader):
     sources.insert(sources.index('src/nand2linux/rtl/other/n2l_boot_rom.sv'), BOOT_MUX)
     # The mux's type-only package precedes it (#273)
     sources.insert(sources.index(BOOT_MUX), 'src/nand2linux/rtl/ls/n2l_boot_types_pkg.sv')
+    # The composed fixture can select the fast crossing for endpoint DV.
+    sources.insert(sources.index('src/nand2linux/rtl/other/n2l_soc.sv'),
+                   'src/nand2linux/rtl/ls/n2l_sdram_crossing.sv')
     sources[-1] = BOOT_FIXTURE
     sources.insert(-1, 'src/nand2linux/rtl/other/n2l_boot_uart_handoff.sv')
     base.update(description='Synthetic boot DMA line store, drained release, and first CPU retirement through the composed SoC and SDRAM model',

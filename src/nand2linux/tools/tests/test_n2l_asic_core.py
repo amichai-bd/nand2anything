@@ -36,7 +36,7 @@ class AsicCoreTests(unittest.TestCase):
     def test_full_board_source_adaptation(self):
         data = asic.profile()
         self.assertEqual(data['top'], 'n2l_asic_core')
-        self.assertEqual(len(data['sources']), 80)
+        self.assertEqual(len(data['sources']), 86)
         self.assertFalse(any('_intel.' in p or 'virtual' in p or '_pll.' in p for p in data['sources']))
         for leaf in ('n2l_soc.sv', 'n2l_uart_phy.sv', 'n2l_boot_dma_board.sv',
                      'n2l_boot_uart_handoff.sv', 'n2l_hostwin.sv',

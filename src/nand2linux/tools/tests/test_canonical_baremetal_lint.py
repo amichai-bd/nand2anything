@@ -83,7 +83,7 @@ def check(targets, read):
     # 50 plus the three UART host bridge sources, n2l_hostwin, n2a_tdp_ram_portable,
     # n2l_mc_read_queue (#176), n2l_ps2_pkg (#273), n2l_mc_types_pkg (#273) and
     # n2a_types_pkg (#274)
-    assert len(hdl) == 61 and sources == expected
+    assert len(hdl) == 67 and sources == expected
     assert targets['n2l_halt_regression']['sources'] == sources
     assert [s for s in targets['n2l_reset_reservation']['sources'] if s.endswith('.sv')] == hdl
     for path, digest in PINS.items():
