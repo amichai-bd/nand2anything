@@ -193,7 +193,10 @@ Programming requires a receipt with matching image hash, device and board,
 and a pass verdict. Invalid/missing receipts leave images listed as
 unverified and unprogrammable. Run
 `quartus_pgm -c <registered cable> -m jtag` on admitted files, stream output
-and report its exit status.
+and report its exit status. The [catalog/action API](API.md) owns exact
+client fields, confirmation, state pushes, program manifests and the explicit
+offline external-import path. Queue schema-1 receipts remain supported; external
+imports preserve original evidence and never impersonate queue builds.
 
 ## UART memory endpoint
 
@@ -222,8 +225,16 @@ block offers these commands:
 The CPU is never released between segments. If any segment fails, the load
 stops with the CPU still held.
 
-Large images, such as Linux in SDRAM or the Doom WAD, stream at the
-project's UART rate.
+The production transport returns available bytes promptly, including short
+acknowledgements. READ chunks are at most 1024 bytes; WRITE chunks at most
+4096, each bounded by the advertised maximum and word alignment. CRC and
+complete readback comparison remain mandatory. A lost release acknowledgement
+reports CPU state unknown. There is no poisoned-client retry.
+
+Configured endpoint maps currently enable n2d on both boards; the overall
+pair adoption flag still requires both common endpoints. Other pairs remain
+load-ineligible. The [shared session API](API.md#backend-consumers) serializes
+whole loads, programming and readback; screen reads never pause the CPU.
 
 ## Keyboard
 

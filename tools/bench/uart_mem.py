@@ -170,6 +170,8 @@ class Client:
     seq: int = 0
     poisoned: bool = False
     identity: Identity | None = field(default=None, repr=False)
+    read_limit: int = 1024
+    write_limit: int = 4096
     _buffer: bytearray = field(default_factory=bytearray, repr=False)
 
     def _fail(self, error: EndpointError) -> EndpointError:
@@ -287,20 +289,22 @@ class Client:
     def entry(self, address: int) -> None:
         self.command(ENTRY, address)
 
-    def _chunks(self, address: int, length: int):
+    def _chunks(self, address: int, length: int, host_limit: int):
         if address % 4 or length % 4 or length <= 0:
             raise ValueError("endpoint transfers are whole aligned words")
-        limit = (self.identity or self.identify()).max_length
+        limit = min((self.identity or self.identify()).max_length, host_limit) & ~3
+        if limit < 4:
+            raise self._fail(EndpointError("endpoint transfer limit is smaller than a word"))
         for offset in range(0, length, limit):
             yield address + offset, offset, min(limit, length - offset)
 
     def write(self, address: int, data: bytes) -> None:
-        for chunk_address, offset, size in self._chunks(address, len(data)):
+        for chunk_address, offset, size in self._chunks(address, len(data), self.write_limit):
             self.command(WRITE, chunk_address, size, data[offset:offset + size])
 
     def read(self, address: int, length: int) -> bytes:
         out = bytearray()
-        for chunk_address, _, size in self._chunks(address, length):
+        for chunk_address, _, size in self._chunks(address, length, self.read_limit):
             data = self.command(READ, chunk_address, size)
             if len(data) != size:
                 raise self._fail(EndpointError("short read payload"))

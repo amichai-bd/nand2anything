@@ -31,10 +31,10 @@
         "argv": ["src/nand2mario/tools/n2m_quartus.py", "--board", "de10_lite"],
         "sof": "workdir/quartus/n2m_de10_lite/output_files/n2m_de10_lite.sof"}}}},
     "n2d": {"name": "nand2doom", "boards": {
-      "de2-115": {"adopted": false, "synthesis": {
+      "de2-115": {"adopted": false, "endpoint": {"project_id": 543437422,"baud": 3000000,"entry": 0,"entry_any": false,"live_gap_cycles": 64,"windows": [{"base": 0,"size": 67108864,"attributes": 3},{"base": 268566528,"size": 64000,"attributes": 6},{"base": 268632064,"size": 1024,"attributes": 6}]}, "synthesis": {
         "argv": ["src/nand2doom/tools/quartus.py", "--board", "de2_115"],
         "sof": "workdir/quartus/n2d_de2_115/output_files/n2d_de2_115.sof"}},
-      "de10-lite": {"adopted": false, "synthesis": {
+      "de10-lite": {"adopted": false, "endpoint": {"project_id": 543437422,"baud": 1000000,"entry": 0,"entry_any": false,"live_gap_cycles": 64,"windows": [{"base": 0,"size": 67108864,"attributes": 3},{"base": 268566528,"size": 64000,"attributes": 6},{"base": 268632064,"size": 1024,"attributes": 6}]}, "synthesis": {
         "argv": ["src/nand2doom/tools/quartus.py", "--board", "de10_lite"],
         "sof": "workdir/quartus/n2d_de10_lite/output_files/n2d_de10_lite.sof"}}}},
     "n2l": {"name": "nand2linux", "boards": {"de2-115": {"adopted": false}}}
