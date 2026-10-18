@@ -158,6 +158,30 @@ class RetainedTests(unittest.TestCase):
         with patch('retained_library.source_bytes', side_effect=AssertionError('must not need author git')):
             self.assertFalse(lib.images('de2-115',self.reg)[0].reasons)
 
+    def test_original_617_format_remains_distinct(self):
+        prefix = 'transfer-de2_115'
+        inputs = dict(self.inputs, config=dict(self.inputs['config'], project='n2d_de2_115', board='de2_115'))
+        evidence = dict(self.evidence, warning_summary={'stage':'full_compile'})
+        summary = dict(source=self.source, name='de2_115', returncode=0, quartus_version='Version original617',
+                       command=['python3','-B',*self.reg.projects['n2d']['boards']['de2-115']['synthesis']['argv']])
+        files = {prefix+'/n2d_de2_115.sof':b'older Doom',prefix+'/inputs.json':canonical(inputs),
+                 prefix+'/evidence.json':canonical(evidence),prefix+'/de2_115.summary.json':canonical(summary)}
+        for name,data in files.items():
+            path=self.root/name
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(data)
+        raw=canonical(dict(source=self.source, files={name:{'sha256':digest(data),'bytes':len(data)}
+                                                      for name,data in files.items()}))
+        (self.root/'retention-manifest.json').write_bytes(raw)
+        record,image,proofs=capture(self.root,digest(raw),'retained-617','n2d','de2-115',self.reg,
+                                   source_reader=lambda source,name:self.source_data,clock=lambda:2000)
+        self.assertEqual(record['provenance']['kind'],'retained-617')
+        self.assertIsNone(record['built_at'])
+        lib=Library(self.root/'published')
+        lib.publish(record,image,proofs,self.reg)
+        self.assertFalse(lib.images('de2-115',self.reg)[0].reasons)
+        self.assertNotIn('receipt.json',proofs)
+
     def test_missing_tamper_source_and_gate_proofs(self):
         with self.assertRaisesRegex(ValueError,'source does not match'):
             self.capture(source_reader=lambda source,name:b'changed')
