@@ -6018,11 +6018,11 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_video.py",
-        "run_id": "3cf0d66a44b04d67a149310394a3798c",
-        "elapsed": 2.4736700180219486,
+        "run_id": "5ed1b3bc4bc74615b2b52d6121e835ac",
+        "elapsed": 4.470103995990939,
         "result": "PASS",
         "recipe_sha256": "916ccb2fa63991a93ee87c814b55fbffbaa25f8892f74ecb4b5191b4d41b5b6b",
-        "revision": "fbc20d00567d2c1caac23cff1c51eea695aa1964",
+        "revision": "528b1540bba5efca63fda7f418322c24f9361844",
         "profile": "bench-python3123-wsl-linux-jobs1-v1",
         "cache": "clean"
       }
