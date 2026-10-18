@@ -182,19 +182,16 @@ file/loaded data and free-form arguments never enter logs, including errors.
 
 ## Programming
 
-The persistent SOF library defaults to `~/sof/nand2anything/`, overridden by
-`--sof-library DIR`: an owner-approved exception to disposable `workdir` output.
-Build scratch/logs remain in `workdir`. The GUI lists library images, filters by
-project and sorts by measured build date (newest first, unknown last).
+SOFs persist in `~/sof/nand2anything/` (`--sof-library DIR`), an owner-approved
+exception; scratch/logs stay in `workdir`. The [library/API](API.md#persistent-sof-library)
+owns atomic publication, project/date filtering, provenance and offline imports.
 Legacy `workdir/bench/images/<project>/<board>/<sha256>/<name>.sof` remains readable.
-The [queue](#synthesis) preserves schema-1 `receipt.json` after its gates pass: project, board/device, source SHA, image/hash, verdict/exit status,
-applied checks, flow arguments and job ID. Admission rechecks these fields;
-invalid/missing receipts leave images visible but unprogrammable.
+Schema-1 receipts require project, board/device, source SHA, image/hash,
+verdict/exit status, applied checks, flow arguments and job ID. Admission
+revalidates these; invalid images remain visible but unprogrammable.
 
-`quartus_pgm -c <registered cable> -m jtag` programs captured admitted bytes,
-streams output and reports exit status. The [API](API.md) owns catalog fields,
-confirmation, state, program manifests and offline imports. External imports
-preserve original evidence without impersonating queue builds.
+Only admitted bytes reach `quartus_pgm -c <registered cable> -m jtag`;
+output streams and exit status determines success.
 
 ## UART memory endpoint
 
