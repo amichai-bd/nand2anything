@@ -243,7 +243,7 @@ class KeyboardTests(unittest.IsolatedAsyncioTestCase):
     async def test_real_worker_startup_abort_retains_process_and_cable(self):
         self.keyboard.factory = Worker
         self.boards['a'].jtag_device = 'fake exact device'
-        self.boards['a'].cable = 'fake cable'
+        self.boards['a'].cable = 'USB-Blaster [fake]'
         process = Mock(pid=424242, stdin=io.StringIO(), stdout=io.StringIO('N2A ERROR handshake\n'))
         process.wait.side_effect = subprocess.TimeoutExpired('fake', 1)
         with patch.object(jtag.subprocess, 'Popen', return_value=process) as spawn, \
@@ -275,9 +275,10 @@ class KeyboardTests(unittest.IsolatedAsyncioTestCase):
     async def test_real_worker_prespawn_failure_releases_cable(self):
         self.keyboard.factory = Worker
         self.boards['a'].jtag_device = 'fake exact device'
-        self.boards['a'].cable = 'fake cable'
-        with patch.object(jtag.subprocess, 'Popen', side_effect=FileNotFoundError('fake executable')):
+        self.boards['a'].cable = 'USB-Blaster [fake]'
+        with patch.object(jtag.subprocess, 'Popen', side_effect=FileNotFoundError('fake executable')) as spawn:
             await self.mode('start')
+            spawn.assert_called_once()
         self.assertFalse(self.keyboard.states)
         self.assertFalse(self.bench.presence.own_pids)
         self.assertFalse(self.bench.ownership._sessions['a'])
@@ -297,6 +298,13 @@ class KeyboardTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(self.messages[-1][1]['active'])
             self.assertIn('a', self.keyboard.states)
             self.assertFalse(self.workers[-1].closed)
+        async with self.keyboard.locks['a']:
+            task = asyncio.create_task(send('old', type='keyboard', action='stop'))
+            await asyncio.sleep(.01)
+            task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertFalse(self.workers[-1].closed)
         await send('new', type='key', code='KeyA', down=True)
         self.assertEqual(self.workers[-1].transport.codes, b'\x1c')
         await self.keyboard.invalidate('a', 'reprogram')
