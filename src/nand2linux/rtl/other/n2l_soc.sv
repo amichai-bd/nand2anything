@@ -212,7 +212,7 @@ module n2l_soc #(
     logic [15:0] bench_ram_mask;
     logic mux_tx_valid, mux_rx_valid, mux_tx_ready, mux_idle, mux_con_ready;
     logic [7:0] mux_tx_byte, mux_rx_byte;
-    logic uart_runtime_q, uart_runtime_d, pixel_reset;
+    logic pixel_reset;
     (* ASYNC_REG = "TRUE" *) logic pixel_ack_meta, pixel_ack;
     n2l_pkg::t_host_mem_req bench_screen_req;
     logic bench_screen_ready;
@@ -224,9 +224,6 @@ module n2l_soc #(
     assign memory_quiesce = warm_mem_quiesce || bench_quiesce;
     assign memory_pending = warm_commit_pending || bench_quiesce;
     assign uart_link_reset = rst || warm_rst;
-    assign uart_runtime_d = uart_runtime_q || (retire_valid_Q105H &&
-        retire_Q105H.pc >= 32'h8000_1000 && retire_Q105H.pc < 32'h8400_0000);
-    `N2A_DFF_ARST_VAL(uart_runtime_q, uart_runtime_d, clk, uart_link_reset, '0)
     `N2A_DFF_RST(pixel_ack_meta, pixel_reset, clk, rst)
     `N2A_DFF_RST(pixel_ack, pixel_ack_meta, clk, rst)
     assign bench_preboot = UART_MEM_ENABLE && BOOT_DMA_ENABLE && !boot_dma_cpu_run && bench_hold;
@@ -1202,6 +1199,10 @@ module n2l_soc #(
 
     generate
     if (UART_MEM_ENABLE) begin : g_uart_mem
+        logic uart_runtime_q, uart_runtime_d;
+        assign uart_runtime_d = uart_runtime_q || (retire_valid_Q105H &&
+            retire_Q105H.pc >= 32'h8000_1000 && retire_Q105H.pc < 32'h8400_0000);
+        `N2A_DFF_ARST_VAL(uart_runtime_q, uart_runtime_d, clk, uart_link_reset, '0)
         logic ep_hold, frame_start, frame_abort, header_valid, response_done;
         logic [7:0] command, response_status;
         logic req_valid, req_ready, req_write, rsp_valid, rsp_error;
