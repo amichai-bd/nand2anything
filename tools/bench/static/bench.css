@@ -26,3 +26,11 @@ th { color: var(--muted); font-weight: 500; width: 7em; }
 .login input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
 dialog { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; max-width: min(560px, calc(100vw - 32px)); }
 dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; }
+.synthesis select, .synthesis input { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.synthesis .jobs th { width: auto; }
+.state.passed { color: var(--ok); }
+.state.failed { color: var(--bad); }
+.state.waiting { color: var(--warn); }
+.state.queued, .state.cancelled { color: var(--muted); }
+.state.exporting, .state.running, .state.checking { color: var(--fg); }
+pre.log { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -27,6 +27,7 @@ import auth  # noqa: E402
 import presence  # noqa: E402
 import registry  # noqa: E402
 import server  # noqa: E402
+import synthesis  # noqa: E402
 from actionlog import ActionLog  # noqa: E402
 from test_bench_core import DE2, FAST, RECORDED, FakeProc, local_config, runner  # noqa: E402
 
@@ -41,7 +42,9 @@ def free_port():
         return probe.getsockname()[1]
 
 
-class ServerTests(unittest.IsolatedAsyncioTestCase):
+class ServerBase(unittest.IsolatedAsyncioTestCase):
+    """One in-process daemon with faked devices; no synthesis worker runs."""
+
     async def asyncSetUp(self):
         self.root = Path(tempfile.mkdtemp(prefix='bench-server-', dir=os.environ.get('TMPDIR')))
         self.addCleanup(shutil.rmtree, self.root)
@@ -50,9 +53,11 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         self.proc = FakeProc(self.root)
         self.presence = presence.Presence(self.reg, runner(), self.proc.root, lambda path: True)
         self.log_path = self.root / 'actions.jsonl'
-        self.bench = server.Bench(self.reg, auth.hash_password(PASSWORD, **FAST), self.presence,
-                                  ActionLog(self.reg.boards, self.reg.projects, self.log_path),
-                                  clock=lambda: self.now[0])
+        log = ActionLog(self.reg.boards, self.reg.projects, self.log_path)
+        # No worker runs here: jobs are only queued, so no flow ever starts (test_bench_synthesis runs fakes).
+        self.queue = synthesis.Queue(self.reg, log, workdir=self.root / 'bench-work', clock=lambda: self.now[0])
+        self.bench = server.Bench(self.reg, auth.hash_password(PASSWORD, **FAST), self.presence, log,
+                                  clock=lambda: self.now[0], synthesis=self.queue)
         self.client = TestClient(TestServer(server.make_app(self.bench)), cookie_jar=DummyCookieJar())
         await self.client.start_server()
         self.addAsyncCleanup(self.client.close)
@@ -80,8 +85,12 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         ws = await self.client.ws_connect(f'/ws/boards/{board}', headers=headers)
         first = await ws.receive_json(timeout=5)
         self.assertEqual(first['type'], 'board')
+        self.queue_view = await ws.receive_json(timeout=5)   # every tab opens with the host-wide queue
+        self.assertEqual(self.queue_view['type'], 'synthesis')
         return ws
 
+
+class ServerTests(ServerBase):
     async def test_unauthenticated_requests_are_refused(self):
         for method, path in (('GET', '/api/state'), ('POST', '/api/boards/de2-115/confirm'),
                              ('POST', '/api/boards/de2-115/attach'), ('POST', '/api/logout')):
@@ -269,6 +278,87 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([r['action'] for r in records], ['login', 'login', 'confirm', 'attach', 'logout'])
         self.assertTrue(all(set(r) <= {'time', 'action', 'board', 'project', 'image_sha256', 'result'}
                             for r in records))
+
+
+class SynthesisApiTests(ServerBase):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.headers = await self.cookie()
+        self.head = (await asyncio.create_subprocess_exec(
+            'git', '-C', str(registry.ROOT), 'rev-parse', 'HEAD', stdout=asyncio.subprocess.PIPE)).stdout
+        self.head = (await self.head.read()).decode().strip()
+
+    async def confirm(self, board='de2-115', **body):
+        response = await self.client.post(f'/api/boards/{board}/confirm', json=dict(action='synthesize', **body),
+                                          headers=self.headers)
+        return response.status, await response.json()
+
+    async def submit(self, board='de2-115', **body):
+        response = await self.client.post(f'/api/boards/{board}/synthesize', json=body, headers=self.headers)
+        return response.status, await response.json()
+
+    async def test_queueing_needs_a_confirmation_bound_to_project_board_and_commit(self):
+        status, confirm = await self.confirm(project='n2t', commit='HEAD')
+        self.assertEqual(status, 200)
+        self.assertEqual(confirm['subject'],
+                         f'Synthesize n2t (nand2tetris) for DE2-115 (EP4CE115F29C7) at commit {self.head}')
+        self.assertEqual((await self.submit(project='n2t', commit='HEAD'))[0], 403)   # no token
+        for board, body in (('de10-lite', dict(project='n2d', commit='HEAD')),
+                            ('de2-115', dict(project='n2d', commit='HEAD'))):
+            _, confirm = await self.confirm(project='n2t', commit='HEAD')
+            status, _ = await self.submit(board, token=confirm['token'], **body)
+            self.assertEqual(status, 403, (board, body))
+        _, confirm = await self.confirm(project='n2t', commit='HEAD')
+        status, job = await self.submit(project='n2t', commit=self.head, token=confirm['token'])
+        self.assertEqual(status, 200)   # the same commit by its SHA binds the same text
+        self.assertEqual({k: job[k] for k in ('project', 'board', 'device', 'commit', 'state')},
+                         dict(project='n2t', board='de2-115', device='EP4CE115F29C7', commit=self.head,
+                              state='queued'))
+        self.assertEqual((await self.submit(project='n2t', commit='HEAD', token=confirm['token']))[0], 403)
+
+    async def test_refusals_name_the_reason(self):
+        status, body = await self.confirm(project='n2l', commit='HEAD')
+        self.assertEqual((status, body['category']), (409, 'state'))
+        self.assertIn('no bench synthesis flow', body['error'])
+        for body in (dict(project='n2t', commit='--help'), dict(project='n2t', commit='no-such-ref-x'),
+                     dict(project='n2t'), dict(project='n2x', commit='HEAD'), dict(commit='HEAD')):
+            status, reply = await self.confirm(**body)
+            self.assertEqual((status, reply['category']), (400, 'input'), body)
+        view = (await (await self.client.get('/api/state', headers=self.headers)).json())['boards'][0]
+        self.assertEqual({p['id']: p['synthesis'] for p in view['projects']},
+                         dict(n2t=True, n2m=True, n2d=True, n2l=False))
+
+    async def test_queue_is_pushed_to_every_tab_and_a_queued_job_cancels(self):
+        ws = await self.socket(self.headers, 'de10-lite')
+        self.assertEqual(self.queue_view['jobs'], [])
+        _, confirm = await self.confirm(project='n2t', commit='HEAD')
+        _, job = await self.submit(project='n2t', commit='HEAD', token=confirm['token'])
+        pushed = await self.until(ws, 'synthesis')
+        self.assertEqual([j['id'] for j in pushed['jobs']], [job['id']])
+        listed = await (await self.client.get('/api/synthesis', headers=self.headers)).json()
+        self.assertEqual(listed['jobs'][0]['state'], 'queued')
+        log = await self.client.get(f'/api/synthesis/{job["id"]}/log', headers=self.headers)
+        self.assertEqual((log.status, await log.text()), (200, ''))
+        cancel = await self.client.post(f'/api/synthesis/{job["id"]}/cancel', headers=self.headers)
+        self.assertEqual((cancel.status, (await cancel.json())['state']), (200, 'cancelled'))
+        self.assertEqual((await self.until(ws, 'synthesis'))['jobs'][0]['state'], 'cancelled')
+        again = await self.client.post(f'/api/synthesis/{job["id"]}/cancel', headers=self.headers)
+        self.assertEqual(again.status, 409)
+        self.assertEqual((await self.client.post('/api/synthesis/nope/cancel', headers=self.headers)).status, 404)
+        self.assertEqual((await self.client.get('/api/synthesis/nope/log', headers=self.headers)).status, 404)
+        await ws.close()
+        text = self.log_path.read_text()
+        self.assertNotIn(confirm['token'], text)
+        records = [(r['action'], r['result']) for r in map(json.loads, text.splitlines())
+                   if r['action'] in ('synthesize', 'synthesis', 'cancel')]
+        self.assertEqual(records, [('synthesize', 'ok'), ('synthesis', 'cancelled'), ('cancel', 'ok'),
+                                   ('cancel', 'refused-state')])
+
+    async def test_unauthenticated_synthesis_requests_are_refused(self):
+        for method, path in (('POST', '/api/boards/de2-115/synthesize'), ('GET', '/api/synthesis'),
+                             ('POST', '/api/synthesis/x/cancel'), ('GET', '/api/synthesis/x/log')):
+            response = await self.client.request(method, path, json={}, headers=HEADERS)
+            self.assertEqual(response.status, 401, path)
 
 
 class LocalSocketTests(unittest.IsolatedAsyncioTestCase):

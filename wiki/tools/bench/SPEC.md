@@ -136,7 +136,7 @@ through the same API. There is no build step.
 
 | Source | Holds |
 | --- | --- |
-| [`cfg/bench.json`](../../../cfg/bench.json) (committed) | The board kinds and their JTAG IDCODEs (DE2-115 `020F70DD`, DE10-Lite `031050DD`); the project data per board; the synthesis start gate. |
+| [`cfg/bench.json`](../../../cfg/bench.json) (committed) | The board kinds and their JTAG IDCODEs (DE2-115 `020F70DD`, DE10-Lite `031050DD`); the project data per board, including its [synthesis flow](#synthesis); the synthesis start gate. |
 | `~/.config/nand2anything/bench/` (local, never committed) | `bench.json`: per-machine device identities for each board, plus the bind address, port and extra origins. `password.scrypt`, `cert.pem` and `key.pem`. The local socket `bench.sock`. |
 
 The local `bench.json` names each device by identity:
@@ -238,14 +238,17 @@ Negative tests prove that each excluded class is absent.
 ## Programming
 
 The catalog for a project on a board lists Quartus images together with
-their bench receipt. The [synthesis queue](#synthesis) writes the receipt
-only after the project's own build flow passes its gates. The receipt
-records:
+their bench receipt. Each image is
+`workdir/bench/images/<project>/<board>/<sha256>/<name>.sof`, with its
+`receipt.json` beside it. The [synthesis queue](#synthesis) writes the
+receipt only after the project's own build flow passes its gates. The
+receipt (`schema_version` 1) records:
 
 - project, board and device;
-- source commit;
-- the image's SHA-256;
-- the gate verdict.
+- source commit (full SHA);
+- the image file name and its SHA-256;
+- the gate verdict, with the flow's exit status and the checks applied;
+- the flow arguments and the job id.
 
 Admission rules:
 
@@ -334,18 +337,69 @@ webcam) as MJPEG at no more than 640x480 and 15 fps.
 ## Synthesis
 
 One queue serves the whole host, and at most one job runs.
+`tools/bench/synthesis.py` implements it.
 
-- **Jobs.** A job names a project, a board and a commit. It runs that
-  project's own Quartus build flow, unchanged, in a tree exported below
-  `workdir/bench/`.
+- **Jobs.** A job names a project, a board and a commit. The commit is a SHA
+  or ref name that the bench's repository resolves to a full SHA. The
+  confirmation text names the project, board, device and that SHA. A job
+  runs the pair's declared flow, the project's own Quartus build, unchanged.
+  It runs in `workdir/bench/jobs/<id>/tree`, a shared clone of that commit.
+  The tree is a git checkout because some flows record `git rev-parse HEAD`
+  and refuse a dirty tree. The job's log is `workdir/bench/jobs/<id>/job.log`.
+- **Flows.** The `synthesis` entry of a project and board pair in
+  `cfg/bench.json` is data, not code:
+  - `argv`: the project's build script below `src/`, run with the bench's
+    Python from the tree root, and its arguments;
+  - `sof`: the image path below `workdir/`;
+  - `checks` (optional): evidence values the flow writes, each a JSON file
+    below `workdir/`, a key and the value it must equal.
+
+  | Pair | Flow |
+  | --- | --- |
+  | n2t, DE2-115 | `n2t_quartus.py build`, then `compile.json` `timing_met` and `family_override_applied` must be true, because this flow exits 0 when timing fails. |
+  | n2m, both boards | `n2m_quartus.py --board <board>`. |
+  | n2d, both boards | `quartus.py --board <board>`. |
+  | n2l, DE2-115 | None. n2l has no gated command-line build yet (#634). The tab shows "no bench synthesis flow". |
+
 - **Start gate.** A job starts only when the host start gate in
   `cfg/bench.json` passes. Defaults: 2 GiB `MemAvailable`, 4 GiB free swap,
-  15 GiB free disk. Until then the job waits and shows why.
-- **Limits.** The flow's own timeouts and timing gates apply unchanged.
-- **Results.** Progress and logs stream to the tab. The bench writes a
-  receipt with a pass verdict only when the flow exits successfully with its
-  gates passed. A failing gate leaves logs but no programmable image.
-- **Cancel.** Cancel stops only the bench's own job's process group.
+  15 GiB free disk below `workdir/bench/`. Until then the job waits and
+  shows the observed values. It re-reads them every 15 s. The gate is
+  checked before the export, and nothing is ever killed to pass it.
+- **Limits.** The flow's own timeouts, locks and timing gates apply
+  unchanged. The bench adds no timeout.
+- **Tools.** A flow inherits the daemon's environment, so it finds Quartus
+  the way it does from a shell: through `PATH`, `QUARTUS_SH` or
+  `QUARTUS_BIN`. A flow that cannot find Quartus exits nonzero, and the job
+  fails.
+- **Progress.** Every tab shows the host-wide queue: each job's state
+  (`queued`, `waiting`, `exporting`, `running`, `checking`, `passed`,
+  `failed` or `cancelled`) with its reason, the elapsed time, and the
+  Quartus stages finished so far. Finished stages are read from the
+  `output_files/*.{map,fit,asm,sta}.rpt` reports the flow has written. The
+  flow's output streams to the tab live. A newly opened tab receives the
+  latest jobs' recent lines, and `GET /api/synthesis/<id>/log` returns a
+  whole log.
+- **Results.** A job passes only when all of these hold:
+  - the flow exited 0;
+  - its SOF exists;
+  - every declared check holds.
+
+  Only then does the bench copy the SOF to the [catalog](#programming) and
+  write its receipt, receipt last, and remove the exported tree. Any failed
+  gate leaves the tree and the log but writes no receipt, so it produces no
+  programmable image.
+- **Cancel.** Every process a job starts carries the job's random tag in its
+  environment (`N2A_BENCH_JOB`). The flow's tools inherit it, even when
+  they start their own process groups. Cancel stops exactly this user's
+  processes that carry the tag:
+  1. SIGSTOP, repeated until a scan of `/proc` finds no new process, so
+     none can start an untracked child;
+  2. then SIGKILL.
+
+  The bench never signals any other process. Stopping the daemon cancels
+  the running job the same way. Cancelling a queued or waiting job only
+  removes it from the queue.
 
 ## Failures
 
@@ -360,6 +414,8 @@ One queue serves the whole host, and at most one job runs.
 | JTAG delivery error | Keyboard mode turns off and the error is shown. Held keys are not replayed. |
 | Camera unavailable | The camera pane shows the reason. The rest of the tab works. |
 | Start gate blocked | The job waits and shows the gate values. Nothing is killed. |
+| Flow fails, or a flow gate fails | The job fails with the first failed gate named. Its log and tree are kept, and it gets no receipt. |
+| Pair without a synthesis flow | The tab shows "no bench synthesis flow", and queueing it is refused. |
 | Session expired | The WebSockets close and the page returns to login. |
 
 ## Tests
@@ -381,7 +437,10 @@ These tests use no hardware:
   a later-segment failure that leaves the CPU held;
 - decoders against recorded screen dumps;
 - camera open and release against a fake capture device;
-- queue ordering, gate waiting and cancellation, with fake processes.
+- queue ordering, gate waiting and cancellation, with fake processes: fake
+  Quartus flows in a temporary repository, a gate failure that leaves no
+  receipt, and a cancel that kills a tool in its own session while an
+  untagged process survives.
 
 The daemon's tests live in `tools/bench/tests/`: the standard-library core
 (registry, presence, ownership, login primitives, action log) and the aiohttp

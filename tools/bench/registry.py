@@ -31,6 +31,8 @@ IDCODE = re.compile(r'[0-9A-F]{8}')
 CABLE = re.compile(r'USB-Blaster(?:II)? \[[0-9]+-[0-9]+(?:\.[0-9]+)*\]')
 UART = re.compile(r'/dev/serial/by-id/[A-Za-z0-9._:+-]+')
 CAMERA = re.compile(r'/dev/v4l/by-id/[A-Za-z0-9._:+-]+')
+RELATIVE = re.compile(r'[A-Za-z0-9._/-]+')
+ARG = re.compile(r'[A-Za-z0-9._/=:+-]+')   # no shell, but no option smuggling of spaces or globs either
 GATE_KEYS = ('mem_available_gib', 'swap_free_gib', 'disk_free_gib')
 
 
@@ -73,7 +75,8 @@ class Registry:
 
     def projects_for(self, board_id):
         """Projects whose RTL supports this board, with their bench adoption state."""
-        return [dict(id=pid, name=p['name'], adopted=p['boards'][board_id]['adopted'])
+        return [dict(id=pid, name=p['name'], adopted=p['boards'][board_id]['adopted'],
+                     synthesis='synthesis' in p['boards'][board_id])
                 for pid, p in self.projects.items() if board_id in p['boards']]
 
     def allowed_origins(self):
@@ -119,14 +122,43 @@ def load_committed(path=CFG):
             if bid not in boards:
                 raise RegistryError(f'project {pid}: unknown board {bid}')
             # Later sub-issues extend an adopted pair with its maps and screen format.
-            _keys(pair, ('adopted',), where=f'project {pid} board {bid}')
+            _keys(pair, ('adopted',), ('synthesis',), where=f'project {pid} board {bid}')
             if not isinstance(pair['adopted'], bool):
                 raise RegistryError(f'project {pid} board {bid}: adopted must be boolean')
+            if 'synthesis' in pair:
+                _synthesis(pair['synthesis'], f'project {pid} board {bid} synthesis')
     gate = data['synthesis_gate']
     _keys(gate, GATE_KEYS, where='synthesis_gate')
     if any(not isinstance(gate[k], (int, float)) or isinstance(gate[k], bool) or gate[k] < 0 for k in GATE_KEYS):
         raise RegistryError('synthesis_gate: nonnegative numbers required')
     return boards, projects, gate
+
+
+def _relative(value, prefix, suffix, where):
+    """A repository-relative path below `prefix` ending in `suffix`, with no '..' or empty part."""
+    parts = value.split('/') if isinstance(value, str) else []
+    if (not parts or parts[0] != prefix or not value.endswith(suffix) or not RELATIVE.fullmatch(value)
+            or any(part in ('', '.', '..') for part in parts)):
+        raise RegistryError(f'{where}: a path below {prefix}/ ending in {suffix} is required')
+
+
+def _synthesis(flow, where):
+    """A pair's synthesis flow: the project's own build script and arguments, its SOF and evidence checks."""
+    _keys(flow, ('argv', 'sof'), ('checks',), where=where)
+    argv = flow['argv']
+    if not isinstance(argv, list) or not argv or any(not isinstance(a, str) or not ARG.fullmatch(a) for a in argv):
+        raise RegistryError(f'{where}: argv must be a nonempty list of plain arguments')
+    _relative(argv[0], 'src', '.py', f'{where} argv[0]')
+    _relative(flow['sof'], 'workdir', '.sof', f'{where} sof')
+    checks = flow.get('checks', [])
+    if not isinstance(checks, list):
+        raise RegistryError(f'{where}: checks must be a list')
+    for check in checks:
+        _keys(check, ('file', 'key', 'equals'), where=f'{where} check')
+        _relative(check['file'], 'workdir', '.json', f'{where} check file')
+        if not isinstance(check['key'], str) or not check['key'] \
+                or not isinstance(check['equals'], (bool, int, float, str)):
+            raise RegistryError(f'{where} check: a key and a scalar value are required')
 
 
 def local_dir(explicit=None):
