@@ -41,7 +41,7 @@ module n2l_uart_mem_link (
         (runtime ? runtime_idle : !legacy_q);
     assign legacy_d = runtime ? 1'b0 : legacy_q || project_rx_valid;
     assign legacy_owned = legacy_q;
-    `N2A_DFF_RST(legacy_q, legacy_d, clk, rst)
+    `N2A_DFF_ARST_VAL(legacy_q, legacy_d, clk, rst, 1'b0)
 
     n2a_uart_mem #(
         .PROJECT_ID(32'h206c_326e), .WINDOW_COUNT(2),
