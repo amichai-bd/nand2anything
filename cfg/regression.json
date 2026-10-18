@@ -6005,11 +6005,11 @@
       "level": "level0",
       "measurement": {
         "entry": "python:tools/bench/tests/test_bench_synthesis.py",
-        "run_id": "9e4223e3ed87469f82ef982a84795424",
-        "elapsed": 3.1181565979495645,
+        "run_id": "4888cb7324db43b3880d7ccc8883fc2e",
+        "elapsed": 5.195400315045845,
         "result": "PASS",
         "recipe_sha256": "2b530c107269d610d98cadffbf44620f99acef0b9b935a426da55eab999671da",
-        "revision": "379d04a84ea1bef64d8eeb5ce4a05a2532f31757",
+        "revision": "2002e4a720ba07d2ee5a47cd0c3869de06c3542c",
         "profile": "bench-python3123-wsl-linux-jobs1-v1",
         "cache": "clean"
       }
