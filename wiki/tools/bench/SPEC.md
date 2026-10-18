@@ -1,75 +1,35 @@
 # Board bench
 
-The bench is one clean, unified program on the lab host for working with the
-FPGA boards. One daemon serves two views of the same state: a browser GUI on
-the LAN and a terminal TUI. From either view, the owner can:
+One Python daemon serves a LAN browser GUI and Textual TUI, each with a
+DE2-115 tab and a DE10-Lite tab that can be live simultaneously. The owner
+selects a project and admitted image, confirms programming, loads a program,
+uses the host keyboard, and watches the screen. Every step reports its result.
 
-- choose a project and an image;
-- program the board;
-- load the program;
-- play or type with the host keyboard;
-- watch the screen.
-
-Each view has one tab per board, the DE2-115 and the DE10-Lite, and both
-boards can be live at the same time. The views differ only in what a
-terminal can draw (see [Views](#views)).
-
-Every project is handled the same way, through two common hardware endpoints
-that each project's board top instantiates:
+All projects use two common hardware endpoints:
 
 | Endpoint | Cable | Jobs |
 | --- | --- | --- |
-| [JTAG keyboard](#keyboard) | USB-Blaster | Input |
+| [JTAG keyboard](#keyboard) | USB-Blaster | PS/2-compatible input |
 | [UART memory endpoint](#uart-memory-endpoint) | UART | Loading and screen readback |
 
-Projects contribute data, not code paths. That data is:
+Projects contribute board support, memory/load maps and screen formats as
+data. The bench never calls project host tools; those tools and the
+[n2l console](../n2l-console/SPEC.md) remain independent and unchanged.
 
-- which boards they run on;
-- the memory map;
-- the load map;
-- the screen format.
-
-The bench does not call the projects' own host tools. Those tools, including
-the [n2l console](../n2l-console/SPEC.md), remain independent and are left
-unchanged.
-
-Delivery is tracked by issue #611. Physical acceptance is a board run
-scheduled by the firstmate. No unit test, plan or simulation in this page
-counts as physical evidence.
+Delivery is #611. Only firstmate-scheduled board runs provide physical
+acceptance; plans, unit tests and simulations do not.
 
 ## Outcomes
 
-1. The owner opens the bench from another LAN machine in a browser, or in
-   a terminal on the host, and logs in. They see
-   one tab per registered board, each with the real presence of its cable,
-   device, UART and camera.
-2. In a board tab the owner:
-   - picks a project supported on that board;
-   - picks an admitted image for that device;
-   - confirms programming;
-   - loads the program through the UART memory endpoint.
+- LAN login and board tabs show actual cable, device, UART and camera presence.
+- Programming accepts only build-gated images; loading uses the common endpoint.
+- Host input reaches every design as PS/2 through the common JTAG endpoint.
+- Screen readback never pauses the CPU; DE2-115 also offers its webcam.
+- One host-wide Quartus queue obeys memory and project build gates.
 
-   Each step reports the real result.
-3. In keyboard mode, held host keys reach the running design over JTAG
-   exactly as a PS/2 keyboard's make and break codes would, for every
-   project.
-4. The tab shows the project's exact screen, read through the UART memory
-   endpoint without pausing the CPU. The DE2-115 tab also shows a live
-   webcam view of the board and its VGA monitor.
-5. The owner queues a Quartus build. It runs as one host-wide job under the
-   host memory gates. Only an image that passes its project's build gates
-   becomes programmable.
-
-Not in scope:
-
-- internet exposure;
-- multiple users or roles;
-- VGA capture cards;
-- a DE10-Lite camera;
-- a Node or SPA toolchain;
-- parallel fits;
-- the n2l console's file transfer, Doctor and SDK builds;
-- retiring any existing project tool.
+Out of scope: internet exposure, multiple users/roles, VGA capture cards,
+DE10-Lite camera, Node/SPA toolchains, parallel fits, retiring project tools,
+and the n2l console's file transfer, Doctor or SDK builds.
 
 ## Boards and projects
 
@@ -80,11 +40,8 @@ Not in scope:
 | n2d | yes | yes | PS/2 | 320x200 indexed |
 | n2l | yes | no ([platform](../../src/nand2linux/platform/HAS.md)) | PS/2 | 80x30 text |
 
-The table states which boards each project's RTL supports. It does not mean
-the bench flow is available there. A project and board pair becomes usable
-in the bench only once that board top instantiates both endpoints and its
-`cfg/bench.json` entry is present. Until then the tab lists the pair as not
-adopted.
+RTL support alone does not enable a bench pair. Both endpoints and a
+`cfg/bench.json` entry are required; otherwise the tab lists it as not adopted.
 
 Project data (memory and load maps, screen format, endpoint presence) lives
 in `cfg/bench.json` and is checked against the project's RTL by tests. It is
@@ -217,49 +174,26 @@ later).
 
 ### Action log
 
-`workdir/bench/actions.jsonl` (`0600`) records allowlisted metadata only:
-
-- time;
-- action name, from a closed list;
-- board, project and image SHA-256;
-- the result or rejection category, from a closed list.
-
-A value outside its list or format is refused, not written. The log never
-records any of these, including inside a rejection or error text:
-
-- passwords, password hashes, session cookies or confirmation tokens;
-- key events or typed text;
-- screen or memory contents;
-- file contents or loaded data;
-- free-form arguments.
-
-Negative tests prove that each excluded class is absent.
+`workdir/bench/actions.jsonl` (`0600`) accepts only time, allowlisted action
+and result/rejection categories, board, project and image SHA-256. Invalid
+values are refused. Negative tests prove that passwords, hashes, cookies,
+confirmation tokens, key events/typed text, screen/memory contents,
+file/loaded data and free-form arguments never enter logs, including errors.
 
 ## Programming
 
-The catalog for a project on a board lists Quartus images together with
-their bench receipt. Each image is
-`workdir/bench/images/<project>/<board>/<sha256>/<name>.sof`, with its
-`receipt.json` beside it. The [synthesis queue](#synthesis) writes the
-receipt only after the project's own build flow passes its gates. The
-receipt (`schema_version` 1) records:
+Catalog images live at
+`workdir/bench/images/<project>/<board>/<sha256>/<name>.sof`, beside
+`receipt.json`. The [queue](#synthesis) writes schema-version-1 receipts
+only after the flow passes. Receipts record project, board, device, full
+source SHA, image filename/hash, gate verdict, exit status, applied checks,
+flow arguments and job ID.
 
-- project, board and device;
-- source commit (full SHA);
-- the image file name and its SHA-256;
-- the gate verdict, with the flow's exit status and the checks applied;
-- the flow arguments and the job id.
-
-Admission rules:
-
-- An image is programmable only when its receipt validates: it exists, its
-  hash matches the file, its device and board match the tab, and its verdict
-  is pass.
-- An image without a valid receipt is listed as unverified and cannot be
-  programmed from the bench.
-
-Programming runs `quartus_pgm -c <registered cable> -m jtag` on the admitted
-file and streams its output. Its exit status is the result.
+Programming requires a receipt with matching image hash, device and board,
+and a pass verdict. Invalid/missing receipts leave images listed as
+unverified and unprogrammable. Run
+`quartus_pgm -c <registered cable> -m jtag` on admitted files, stream output
+and report its exit status.
 
 ## UART memory endpoint
 
@@ -336,76 +270,49 @@ webcam) as MJPEG at no more than 640x480 and 15 fps.
 
 ## Synthesis
 
-One queue serves the whole host, and at most one job runs. A per-user host
-lock (`/tmp/n2a-bench-synthesis-<uid>.lock`) also serializes independent
-daemon instances; a waiting instance shows why and rechecks the start gate
-after acquiring the slot. The lock is held through process cleanup. The
-bench also holds `/tmp/n2l-quartus.lock` unless the flow declares
-`quartus_lock: "flow"` and owns that lock itself (n2t); this avoids nested
-lock deadlock while coordinating existing command-line builds.
-`tools/bench/synthesis.py` implements it.
+`tools/bench/synthesis.py` runs one host-wide queue. A per-user lock,
+`/tmp/n2a-bench-synthesis-<uid>.lock`, serializes independent daemon/config
+instances through receipt publication and process cleanup. Waiting shows its
+reason. The bench also holds `/tmp/n2l-quartus.lock` unless the flow owns it
+itself, avoiding nested-lock deadlock with existing command-line builds.
 
-- **Jobs.** A job names a project, a board and a commit. The commit is a SHA
-  or ref name that the bench's repository resolves to a full SHA. The
-  confirmation text names the project, board, device and that SHA. A job
-  runs the pair's declared flow, the project's own Quartus build, unchanged.
-  It runs in `workdir/bench/jobs/<id>/tree`, a shared clone of that commit.
-  The tree is a git checkout because some flows record `git rev-parse HEAD`
-  and refuse a dirty tree. The job's log is `workdir/bench/jobs/<id>/job.log`.
-- **Flows.** The `synthesis` entry of a project and board pair in
-  `cfg/bench.json` is data, not code:
-  - `argv`: the project's build script below `src/`, run with the bench's
-    Python from the tree root, and its arguments;
-  - `sof`: the image path below `workdir/`;
-  - `checks` (optional): evidence values the flow writes, each a JSON file
-    below `workdir/`, a key and the value it must equal.
+- **Jobs.** Project, board and commit/ref resolve to a full SHA; confirmation
+  binds project, board, device and SHA. The unchanged project flow runs in a
+  shared clone at `workdir/bench/jobs/<id>/tree`, preserving git identity
+  and clean-tree checks. Output goes to the adjacent `job.log`.
+- **Flows.** Each pair's `cfg/bench.json` `synthesis` object declares `argv`
+  (a `src/` Python script plus arguments, run from the tree root), `sof`
+  (a `workdir/` image), optional `checks` (JSON evidence file, key and required
+  value), and optional `quartus_lock` (`bench`, default, or `flow`).
 
   | Pair | Flow |
   | --- | --- |
-  | n2t, DE2-115 | `n2t_quartus.py build`, then `compile.json` `timing_met` and `family_override_applied` must be true, because this flow exits 0 when timing fails. |
+  | n2t, DE2-115 | `n2t_quartus.py build`; owns its lock. Requires `compile.json` `timing_met` and `family_override_applied` true because exit 0 alone does not prove timing. |
   | n2m, both boards | `n2m_quartus.py --board <board>`. |
   | n2d, both boards | `quartus.py --board <board>`. |
-  | n2l, DE2-115 | None. n2l has no gated command-line build yet (#634). The tab shows "no bench synthesis flow". |
+  | n2l, DE2-115 | No gated CLI flow (#634); queueing is refused. |
 
-- **Start gate.** A job starts only when the host start gate in
-  `cfg/bench.json` passes. Defaults: 2 GiB `MemAvailable`, 4 GiB free swap,
-  15 GiB free disk below `workdir/bench/`. Until then the job waits and
-  shows the observed values. It re-reads them every 15 s. The gate is
-  checked before the export, and nothing is ever killed to pass it.
-- **Limits.** The flow's own timeouts, locks and timing gates apply
-  unchanged. The bench adds no timeout.
-- **Tools.** A flow inherits the daemon's environment, so it finds Quartus
-  the way it does from a shell: through `PATH`, `QUARTUS_SH` or
-  `QUARTUS_BIN`. A flow that cannot find Quartus exits nonzero, and the job
-  fails.
-- **Progress.** Every tab shows the host-wide queue: each job's state
-  (`queued`, `waiting`, `exporting`, `running`, `checking`, `passed`,
-  `failed` or `cancelled`) with its reason, the elapsed time, and the
-  Quartus stages finished so far. Finished stages are read from the
-  `output_files/*.{map,fit,asm,sta}.rpt` reports the flow has written. The
-  flow's output streams to the tab live. A newly opened tab receives the
-  latest jobs' recent lines, and `GET /api/synthesis/<id>/log` returns a
-  whole log.
-- **Results.** A job passes only when all of these hold:
-  - the flow exited 0;
-  - its SOF exists;
-  - every declared check holds.
-
-  Only then does the bench copy the SOF to the [catalog](#programming) and
-  write its receipt, receipt last, and remove the exported tree. Any failed
-  gate leaves the tree and the log but writes no receipt, so it produces no
-  programmable image.
-- **Cancel.** Every process a job starts carries the job's random tag in its
-  environment (`N2A_BENCH_JOB`). The flow's tools inherit it, even when
-  they start their own process groups. Cancel stops exactly this user's
-  processes that carry the tag:
-  1. SIGSTOP, repeated until a scan of `/proc` finds no new process, so
-     none can start an untracked child;
-  2. then SIGKILL.
-
-  The bench never signals any other process. Stopping the daemon cancels
-  the running job the same way. Cancelling a queued or waiting job only
-  removes it from the queue.
+- **Start gate.** Before export, after acquiring bench-owned locks, compare
+  unrounded availability against `cfg/bench.json`: defaults 2 GiB
+  `MemAvailable`, 4 GiB free swap and 15 GiB free disk below `workdir/bench/`.
+  A blocked job shows observed values and polls every 15 s. Nothing is killed
+  to pass the gate.
+- **Limits/tools.** Existing flow timeouts, locks and timing gates remain;
+  the bench adds no timeout. Flows inherit `PATH`, `QUARTUS_SH` and
+  `QUARTUS_BIN`; missing tools fail the job.
+- **Progress.** Every tab receives state (`queued`, `waiting`, `exporting`,
+  `running`, `checking`, `passed`, `failed`, `cancelled`), reason, elapsed
+  time, live output and stages from `output_files/*.{map,fit,asm,sta}.rpt`.
+  New tabs receive recent log tails; `GET /api/synthesis/<id>/log` returns
+  the whole log.
+- **Results.** Exit 0, an existing SOF and every declared check must pass.
+  Then copy the SOF to the [catalog](#programming), write the receipt last
+  and remove the exported tree. Failure keeps tree/log and writes no receipt.
+- **Cancel.** Each process inherits a random `N2A_BENCH_JOB` environment tag,
+  including tools starting separate sessions. Signal only this user's tagged
+  processes: repeat SIGSTOP until `/proc` reveals no new descendants, then
+  SIGKILL. Never signal foreign work. Shutdown uses the same cleanup;
+  cancelling queued/waiting jobs removes them without launching a process.
 
 ## Failures
 
