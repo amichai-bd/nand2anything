@@ -73,6 +73,17 @@ def main():
                 name=f'scene-{scene["number"]:02d}-{["before","after","middle"][i]}.jpg'
                 subprocess.run(['ffmpeg','-v','error','-y','-ss',str(t),'-i',str(a.video),'-frames:v','1','-q:v','2',str(a.output/name)],check=True)
                 report['boundary_frames'].append({'file':name,'seconds':t})
+    if a.frames:
+        extra=[('ending-hold.jpg',story['durationSeconds']-1),('ending-last.jpg',story['durationSeconds']-1/30)]
+        for scene in story['scenes']:
+            for index,clip in enumerate(props.get('clips',{}).get(str(scene['number']),[])):
+                end=scene['startSeconds']+clip['offsetSeconds']+clip['durationSeconds']
+                extra.append((f'media-{scene["number"]:02d}-{index+1:02d}-end.jpg',end-.1))
+                if end<scene['startSeconds']+scene['durationSeconds']:
+                    extra.append((f'media-{scene["number"]:02d}-{index+1:02d}-next.jpg',end+.1))
+        for name,t in extra:
+            subprocess.run(['ffmpeg','-v','error','-y','-ss',str(t),'-i',str(a.video),'-frames:v','1','-q:v','2',str(a.output/name)],check=True)
+            report['boundary_frames'].append({'file':name,'seconds':t})
     (a.output/'qa.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps({'video':a.video.name,'duration':duration,'scenes':len(report['scenes']),'min_audio_correlation':min(s['correlation'] for s in report['scenes'])}))
 
