@@ -21,6 +21,7 @@ import {
 } from "./shared";
 import performance from "../data/performance.json";
 import projectSize from "../data/project-size.json";
+import visualBeats from "../data/visual-beats.json";
 import "./style.css";
 const Motion = createContext(false);
 const Cues = createContext<NarrationCue[]>([]);
@@ -35,7 +36,8 @@ const Flow: React.FC<{ items: string[]; offset?: number }> = ({
   const frame = useCurrentFrame();
   const motion = useContext(Motion);
   const cues = useContext(Cues);
-  const spoken = cueAt(cues, frame / fps)?.text.toLowerCase() ?? "";
+  const currentCue = cueAt(cues, frame / fps);
+  const spoken = currentCue?.text.toLowerCase() ?? "";
   const aliases: Record<string, string[]> = {
     "Human intent": ["intent", "point"],
     "AI engineering factory": ["factory", "workstreams"],
@@ -51,9 +53,14 @@ const Flow: React.FC<{ items: string[]; offset?: number }> = ({
     "FPGA build": ["quartus"],
     "Physical board": ["board validation"],
   };
-  const active = items.findIndex((item) =>
-    (aliases[item] ?? [item.toLowerCase()]).some((k) => spoken.includes(k)),
-  );
+  const workflowStage = currentCue
+    ? (visualBeats.workflow as Record<string, number>)[currentCue.id]
+    : undefined;
+  const active = currentCue?.id.startsWith("scene-08-")
+    ? workflowStage === undefined ? -1 : workflowStage - offset
+    : items.findIndex((item) =>
+        (aliases[item] ?? [item.toLowerCase()]).some((k) => spoken.includes(k)),
+      );
   return (
     <div className="flow">
       {items.map((item, i) => {
@@ -88,7 +95,7 @@ const Flow: React.FC<{ items: string[]; offset?: number }> = ({
           </React.Fragment>
         );
       })}
-      {motion && (
+      {motion && !cues[0]?.id.startsWith("scene-08-") && (
         <div
           className="flow-packet"
           style={{ left: `${3 + 94 * ((frame % (fps * 6)) / (fps * 6))}%` }}
@@ -399,6 +406,19 @@ const Performance = () => {
     -1,
     starts.reduce((last, t, i) => (frame / fps >= t ? i : last), -1),
   );
+  const loopAt = cues.find((cue) => cue.id === visualBeats.performance_measure_loop)?.startSeconds ?? 44.775333;
+  if (frame / fps >= loopAt)
+    return (
+      <>
+        <div className="callout">PMON turns observations into the next engineering decision.</div>
+        <Flow items={["Measure", "Hypothesis", "Change + verify", "Remeasure"]} />
+        <div className="performance-cards">
+          <section><h3>Observe the bottleneck</h3><p>Performance counters, matched workloads and a recorded baseline.</p></section>
+          <section><h3>Validate the next change</h3><p>Check correctness first, then measure the same workload again.</p></section>
+        </div>
+        <p className="caution">Keep IPC, boot phases, simulation slices and physical-frame FPS as distinct evidence.</p>
+      </>
+    );
   if (page < 0)
     return (
       <>
