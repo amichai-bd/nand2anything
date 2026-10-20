@@ -187,8 +187,8 @@ for style in Technical ChipFactory Cinematic; do
   npx remotion render src/index.tsx "$style" \
     "../../workdir/presentation/$style.mp4" \
     --props=props.local.json --concurrency=2 \
-    --offthreadvideo-cache-size-in-bytes=134217728 --offthreadvideo-threads=1 \
-    --crf=23 --x264-preset=fast
+    --offthreadvideo-cache-size-in-bytes=134217728 --offthreadvideo-threads=1 --timeout=120000 \
+    --crf=23 --x264-preset=fast --audio-bitrate=128k
 done
 ```
 
@@ -229,3 +229,20 @@ This creates muted 30 fps, CRF-18 local excerpts, preserves the original source
 files, and records source/derived hashes and exact trim ranges. Derived files
 remain ignored under public/excerpts. Render receipts bind the source, props,
 audio and video hashes; source/media changes during a render reject its receipt.
+
+## Historical source-size progression
+
+`data/project-size.json` reads the code snapshot embedded in the four showcase
+SVGs at source revision 70580f3. Their code counts are stamped 6749097, whose
+full commit is dated 2026-10-11. RTL counts are 1,043 / 6,243 / 9,295 / 22,749
+nonblank tracked project lines. Third-party paths are excluded and shared
+common code is reported separately. These source-size bars are not chip area,
+quality, development effort or a direct complexity metric. Exact source/spec
+permalinks and blob identities are retained in the data file.
+
+Avoid concurrent full renders and independent browser-still batches on a small
+executor. The sequential helper uses a 120-second frame timeout and bounded
+video decode cache. Timing/quality checks remain strict; a timeout is a render
+failure, not a completed artifact. AAC decode QA permits at most two 24 kHz
+samples of boundary quantization (83 microseconds), records the chosen shift,
+and never treats a frame- or word-scale shift as normal.
