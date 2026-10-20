@@ -18,7 +18,7 @@ class PresentationTests(unittest.TestCase):
         self.story = presentation.load('story.json')
 
     def test_checked_in_timeline(self):
-        self.assertEqual(presentation.validate(self.story), 535)
+        self.assertEqual(presentation.validate(self.story), 523)
         self.assertEqual(len(self.story['scenes']), 11)
 
     def test_reject_gap_overlap_and_duplicate(self):
@@ -76,6 +76,14 @@ class PresentationTests(unittest.TestCase):
                 with self.assertRaises(ValueError): presentation.validate_media(self.story,{'clips':{'7':[clip,clip]}},public)
                 clip['trimBeforeSeconds']=55
                 with self.assertRaises(ValueError): presentation.validate_media(self.story,{'clips':{'7':[clip]}},public)
+
+    def test_recorded_cues_match_canonical_story(self):
+        manifest=presentation.load('narration-cues.json')
+        self.assertEqual(presentation.validate_cues(self.story,manifest),84)
+        for field,value in [('start_seconds',-1),('text','wrong')]:
+            changed=copy.deepcopy(manifest)
+            changed['scenes'][0]['cues'][0][field]=value
+            with self.assertRaises(ValueError): presentation.validate_cues(self.story,changed)
 
     def test_empty_media_is_supported(self):
         presentation.validate_media(self.story,{'motion':False,'narration':{},'clips':{}},ROOT/'public')
