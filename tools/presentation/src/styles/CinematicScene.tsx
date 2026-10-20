@@ -617,7 +617,7 @@ const Demo: React.FC<{
       <div className="cine-demo-caption">
         <i />
         <span>{selected?.label ?? "Mario · Freedoom · Linux"}</span>
-        <small>Physical board capture · original audio replaced</small>
+        <small>Recorded FPGA / VGA demonstration</small>
       </div>
       <div className="cine-demo-progress">
         {clips.map((c, i) => (
@@ -1007,45 +1007,65 @@ const Closing: React.FC<{
           <br />
           hardware systems more achievable.
         </p>
-        <div className="cine-closing-projects">
-          {projects.map((p, i) => (
-            <div
-              key={p.name}
-              style={{
-                opacity: motion ? reveal(frame, projectsAt * fps + i * 10) : 1,
-              }}
-            >
-              <span>0{i + 1}</span>
-              <strong>{p.isa}</strong>
-              <small>{p.name}</small>
-              <div className="cine-source-count">
-                {Math.round(
-                  projectSize.projects[i].rtl_nonblank_lines *
-                    (motion ? reveal(frame, projectsAt * fps + i * 10, 36) : 1),
-                ).toLocaleString("en-US")}
-              </div>
-              <div className="cine-source-bar">
-                <i
+        {!question ? (
+          <>
+            <div className="cine-closing-projects">
+              {projects.map((p, i) => (
+                <div
+                  key={p.name}
                   style={{
-                    width: `${((100 * projectSize.projects[i].rtl_nonblank_lines) / projectSize.projects[3].rtl_nonblank_lines) * (motion ? reveal(frame, projectsAt * fps + i * 10, 36) : 1)}%`,
+                    opacity: motion
+                      ? reveal(frame, projectsAt * fps + i * 10)
+                      : 1,
                   }}
-                />
-              </div>
+                >
+                  <span>0{i + 1}</span>
+                  <strong>{p.isa}</strong>
+                  <small>{p.name}</small>
+                  <div className="cine-source-count">
+                    {Math.round(
+                      projectSize.projects[i].rtl_nonblank_lines *
+                        (motion
+                          ? reveal(frame, projectsAt * fps + i * 10, 36)
+                          : 1),
+                    ).toLocaleString("en-US")}
+                  </div>
+                  <div className="cine-source-bar">
+                    <i
+                      style={{
+                        width: `${((100 * projectSize.projects[i].rtl_nonblank_lines) / projectSize.projects[3].rtl_nonblank_lines) * (motion ? reveal(frame, projectsAt * fps + i * 10, 36) : 1)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div
-          className="cine-size-caption"
-          style={{ opacity: motion ? reveal(frame, projectsAt * fps) : 1 }}
-        >
-          RTL nonblank lines · snapshot {projectSize.snapshot_date} /{" "}
-          {projectSize.snapshot_commit.slice(0, 7)}
-          <br />
-          <span>
-            Excludes third-party and shared code. Source size is not chip area,
-            quality or a direct complexity measure.
-          </span>
-        </div>
+            <div
+              className="cine-size-caption"
+              style={{ opacity: motion ? reveal(frame, projectsAt * fps) : 1 }}
+            >
+              RTL nonblank lines · snapshot {projectSize.snapshot_date} /{" "}
+              {projectSize.snapshot_commit.slice(0, 7)}
+              <br />
+              <span>
+                Excludes third-party and shared code. Source size is not chip
+                area, quality or a direct complexity measure.
+              </span>
+            </div>
+          </>
+        ) : (
+          <div
+            className="cine-closing-cta"
+            style={{
+              opacity: motion ? reveal(frame, questionAt * fps, 18) : 1,
+            }}
+          >
+            <span>EXPLORE THE PROJECTS</span>
+            <strong>amichai-bd.github.io/nand2anything/</strong>
+            <div>github.com/amichai-bd/nand2anything</div>
+            <small>Source repository · access may be required</small>
+          </div>
+        )}
         <div className="cine-closing-rule" />
         <div className="cine-closing-footnote">
           Demonstrated today: FPGA systems. ASIC work remains exploratory.
