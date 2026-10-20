@@ -31,3 +31,16 @@ render checks. Independent reviewers inspect source, receipts and actual
 frames without rerunning tests. Browser/render results are reported separately
 from source checks. Signal loudness/clipping checks do not claim human listening
 review. Current full-film render passes are review artifacts, not final approval.
+
+## First review refinements
+
+- Clean dependency install in a separate directory reproduced all 9 tests,
+  typechecking and canonical validation without private media present.
+- Semantic project pages overlap adjacent feature groups where speech spans
+  CPU/translation/cache or display/software boundaries.
+- Full-render decoder memory is bounded to 128 MiB with two render workers.
+  The unrestricted first attempt received compositor SIGKILL; no successful
+  full-film claim is made from that attempt.
+- Added sequential render receipts binding source, props and private media
+  hashes, plus post-render per-scene decoded-audio correlation and boundary
+  still extraction. No listening approval is inferred from these checks.
