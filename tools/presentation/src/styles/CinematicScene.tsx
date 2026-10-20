@@ -178,13 +178,14 @@ const Opening: React.FC<{
         <h1
           key={phase}
           style={{
-            opacity: motion
-              ? reveal(
-                  frame,
-                  [0, factoryAt, systemAt, projectsAt][phase] * fps,
-                  16,
-                )
-              : 1,
+            opacity:
+              motion && phase > 0
+                ? reveal(
+                    frame,
+                    [0, factoryAt, systemAt, projectsAt][phase] * fps,
+                    16,
+                  )
+                : 1,
           }}
         >
           <span>
@@ -1063,10 +1064,14 @@ export const CinematicScene: React.FC<SceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // Keep the actual first frame useful as an MP4 thumbnail and hold the
+  // final takeaway instead of ending on an almost-black fade frame.
   const fade = motion
     ? Math.min(
-        reveal(frame, 0, 18),
-        clamp((scene.durationSeconds * fps - frame) / 12),
+        scene.number === 1 ? 1 : reveal(frame, 0, 18),
+        scene.number === 11
+          ? 1
+          : clamp((scene.durationSeconds * fps - frame) / 12),
       )
     : 1;
   let content: React.ReactNode;
