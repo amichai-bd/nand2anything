@@ -901,6 +901,7 @@ const PerformanceFloor: React.FC<{
                     <strong>{v.after.toFixed(4)}</strong>
                   </div>
                 </div>
+                {m.pr === 266 && <p className="cf-tradeoff">Frozen microbenchmarks unchanged; slight D-fill latency tradeoff.</p>}
                 <div className="cf-perf-meta">
                   {v.tier.toUpperCase()} SIMULATION · MATCHED PAIR
                   <br />
