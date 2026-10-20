@@ -1,0 +1,12 @@
+{
+  "I call it an AI-driven chip factory, but the factory includes the whole engineering operation: hardware, RTL, verification, software, FPGA implementation, build infrastructure, DevOps, CI, and regression.": [
+    "I call it an AI-driven chip factory,",
+    "but the factory includes the whole engineering operation:",
+    "hardware, RTL, verification, software, FPGA implementation, build infrastructure, DevOps, CI, and regression."
+  ],
+  "The author updates the code and its specification, runs the tests, and fixes failures before opening a pull request with evidence.": [
+    "The author updates the code and its specification,",
+    "runs the tests, and fixes failures",
+    "before opening a pull request with evidence."
+  ]
+}
