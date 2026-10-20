@@ -6,17 +6,17 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from presentation import HERE, DEFAULT_OUTPUT, load, media_path, validate, validate_media
+from presentation import HERE, DEFAULT_OUTPUT, load, media_path, validate, validate_media, validate_cues, validate_cue_source
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--props',type=Path,required=True)
+    p.add_argument('--props',type=Path,default=HERE/'props.example.json')
     p.add_argument('--styles',nargs='+',choices=['Technical','ChipFactory','Cinematic'],default=['Technical','ChipFactory','Cinematic'])
     p.add_argument('--output',type=Path,default=DEFAULT_OUTPUT)
     p.add_argument('--qa',action='store_true',help='Also check decoded audio and extract boundary frames; requires numpy')
     a=p.parse_args();a.output=a.output.resolve();a.output.mkdir(parents=True,exist_ok=True)
-    story=load('story.json');validate(story)
+    story=load('story.json');validate(story);validate_cues(story,load('narration-cues.json'));validate_cue_source(load('narration-cues.json'))
     props_bytes=a.props.read_bytes();props=json.loads(props_bytes);validate_media(story,props,HERE/'public')
     files=[*sorted((HERE/'src').rglob('*')),*sorted((HERE/'data').rglob('*')),HERE/'package-lock.json']
     hashes={str(f.relative_to(HERE)):hashlib.sha256(f.read_bytes()).hexdigest() for f in files if f.is_file()}
