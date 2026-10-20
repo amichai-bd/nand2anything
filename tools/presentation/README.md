@@ -246,3 +246,13 @@ video decode cache. Timing/quality checks remain strict; a timeout is a render
 failure, not a completed artifact. AAC decode QA permits at most two 24 kHz
 samples of boundary quantization (83 microseconds), records the chosen shift,
 and never treats a frame- or word-scale shift as normal.
+
+### Local inference privacy
+
+The narrator helper sets `ORT_DISABLE_TELEMETRY=1` before importing ONNX
+Runtime. This is the documented full process-lifetime 1DS opt-out; calling
+`disable_telemetry_events()` only after import can be too late for an
+initialization event. See [ONNX Runtime privacy controls](https://github.com/microsoft/onnxruntime/blob/main/docs/Privacy.md).
+Use the CLI in a fresh process, not an interpreter that already initialized
+the runtime. Model downloads are explicit; audio and script are not submitted
+to an inference service.
