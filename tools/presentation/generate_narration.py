@@ -8,6 +8,7 @@ import soundfile as sf
 import onnxruntime as ort
 ort.disable_telemetry_events()
 from kokoro_onnx import Kokoro
+from inference_contract import verify_models
 
 PRONUNCIATIONS = {'nand2anything':'NAND to anything','nand2tetris':'NAND to Tetris','nand2mario':'NAND to Mario','nand2doom':'NAND to Doom','nand2linux':'NAND to Linux','FPGA':'F P G A','RTL':'R T L','DV':'D V','QA':'Q A','CI':'C I','IPC':'I P C','TLBs':'T L Bs','TLB':'T L B','SDRAM':'S D RAM','MMU':'M M U','CSRs':'C S Rs','CSR':'C S R','UART':'you art','PS/2':'P S two','JTAG':'J tag','RISC-V':'risk five','RV32IMA':'R V thirty two I M A','RV32IM':'R V thirty two I M','GitHub':'Git hub','PMON':'P mon','Sv32':'S V thirty two','DMA':'D M A','VGA':'V G A','OpenSBI':'Open S B I','LR35902':'L R thirty five nine oh two','OAM':'O A M','ASCII':'as key','DoomGeneric':'Doom Generic'}
 def spoken_text(text):
@@ -37,7 +38,7 @@ def main():
     a.output=a.output.resolve()
     if not a.output.is_relative_to(public):raise ValueError('Narrator output must be beneath this package public directory')
     a.output.mkdir(parents=True,exist_ok=True)
-    story=json.loads(a.story.read_text());model=a.models/'kokoro-v1.0.onnx';voices=a.models/'voices-v1.0.bin'
+    story=json.loads(a.story.read_text());model,voices=verify_models(a.models)
     manifest={'engine':'kokoro-onnx','engine_version':'0.6.1','voice':a.voice,'speed':a.speed,'sample_rate':24000,'cue_method':'Exact sample boundaries from independent sentence synthesis; not word-level forced alignment.','source_sha256':hashlib.sha256(a.story.read_bytes()).hexdigest(),'model_sha256':hashlib.sha256(model.read_bytes()).hexdigest(),'voices_sha256':hashlib.sha256(voices.read_bytes()).hexdigest(),'scenes':[]}
     print('Loading model',flush=True);k=Kokoro(str(model),str(voices));print('Loaded',flush=True)
     sr=24000
