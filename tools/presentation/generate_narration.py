@@ -1,5 +1,8 @@
 """Local neural TTS with measured sentence cues and optional fixed footage slots."""
-import argparse, hashlib, json, pathlib, re, subprocess, tempfile
+import argparse, hashlib, json, os, pathlib, re, subprocess, tempfile
+# Must precede ONNX initialization; post-import API suppression is too late.
+# https://github.com/microsoft/onnxruntime/blob/main/docs/Privacy.md
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 import numpy as np
 import soundfile as sf
 import onnxruntime as ort
