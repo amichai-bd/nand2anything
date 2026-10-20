@@ -17,6 +17,17 @@ class PresentationTests(unittest.TestCase):
     def setUp(self):
         self.story = presentation.load('story.json')
 
+    def test_visual_beats_reference_exact_cues(self):
+        beats = presentation.load('visual-beats.json')
+        cues = {cue['id']:cue for scene in presentation.load('narration-cues.json')['scenes'] for cue in scene['cues']}
+        self.assertTrue(set(beats['workflow']).issubset(cues))
+        self.assertTrue(all(isinstance(stage,int) and 0 <= stage <= 5 for stage in beats['workflow'].values()))
+        self.assertIn('does not rerun the tests',cues['scene-08-sentence-07']['text'])
+        self.assertEqual(beats['workflow']['scene-08-sentence-07'],4)
+        self.assertEqual(beats['workflow']['scene-08-sentence-05-clause-02'],2)
+        self.assertEqual(beats['workflow']['scene-08-sentence-05-clause-03'],3)
+        self.assertTrue(cues[beats['performance_measure_loop']]['text'].startswith('PMON and performance counters close the loop'))
+
     def test_checked_in_timeline(self):
         self.assertEqual(presentation.validate(self.story), 523)
         self.assertEqual(len(self.story['scenes']), 11)
