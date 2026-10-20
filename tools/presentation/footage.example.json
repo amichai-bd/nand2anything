@@ -1,0 +1,12 @@
+{
+  "motion": true,
+  "narration": {},
+  "clips": {
+    "7": [
+      {"src":"footage/VID-20261018-WA0031.mp4","offsetSeconds":0,"durationSeconds":15,"trimBeforeSeconds":30,"label":"nand2mario · Game Boy-compatible FPGA platform"},
+      {"src":"footage/VID-20261018-WA0032.mp4","offsetSeconds":15,"durationSeconds":20,"trimBeforeSeconds":29,"label":"nand2doom · RV32IM platform running Freedoom"},
+      {"src":"footage/VID-20261018-WA0033.mp4","offsetSeconds":35,"durationSeconds":8,"trimBeforeSeconds":10,"label":"nand2linux · boot / Linux shell"},
+      {"src":"footage/VID-20261018-WA0033.mp4","offsetSeconds":43,"durationSeconds":12,"trimBeforeSeconds":87,"label":"nand2linux · ASCII donut workload"}
+    ]
+  }
+}
