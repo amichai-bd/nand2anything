@@ -3,6 +3,7 @@
 from __future__ import annotations
 import argparse
 import html
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -55,6 +56,24 @@ def media_path(public, name):
     return target
 
 
+def story_snapshot(story):
+    return [{key:scene[key] for key in ['number','startSeconds','durationSeconds','narration']} for scene in story['scenes']]
+
+
+def manifest_fingerprint(manifest):
+    return hashlib.sha256(json.dumps(manifest,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+
+
+def cue_props(entry):
+    return [{'id':c['id'],'startSeconds':c['start_seconds'],'endSeconds':c['end_seconds'],'text':c['text']} for c in entry['cues']]
+
+
+def validate_cue_source(manifest):
+    expected=hashlib.sha256((HERE/'data/story.json').read_bytes()).hexdigest()
+    if manifest.get('timeline_source_sha256',manifest.get('source_sha256'))!=expected:
+        raise ValueError('Stale story/cue source binding; regenerate or explicitly reconcile unchanged narration with edit_content.py')
+
+
 def validate_media(story, props, public):
     """Check real durations with ffprobe before rendering optional local assets."""
     import subprocess
@@ -65,10 +84,24 @@ def validate_media(story, props, public):
             raise ValueError('Invalid media duration')
         return value
     scenes = {str(s['number']): s for s in story['scenes']}
+    canonical={}
+    if props.get('narration'):
+        manifest=load('narration-cues.json');validate_cues(story,manifest);validate_cue_source(manifest)
+        if props.get('storyRevision')!=story_snapshot(story):
+            raise ValueError('Stale story props; run prepare_media.py after adopting narration')
+        if props.get('narrationManifestSha256')!=manifest_fingerprint(manifest):
+            raise ValueError('Stale narration props; run prepare_media.py with the adopted manifest')
+        canonical={str(entry['number']):entry for entry in manifest['scenes']}
     for key, audio in props.get('narration', {}).items():
         if key not in scenes:
             raise ValueError('Unknown narration scene')
-        actual = duration(media_path(public, audio['src']))
+        entry=canonical[key]
+        if audio.get('sha256')!=entry['sha256'] or props.get('narrationCues',{}).get(key)!=cue_props(entry):
+            raise ValueError('Stale audio hash or cue mapping in prepared props')
+        audio_path=media_path(public,audio['src'])
+        if hashlib.sha256(audio_path.read_bytes()).hexdigest()!=entry['sha256']:
+            raise ValueError('Narration file changed after preparation; regenerate/adopt its own measured cues')
+        actual = duration(audio_path)
         declared = audio['durationSeconds']
         if not isinstance(declared, (int,float)) or not math.isfinite(declared) or abs(actual-declared) > .1 or actual > scenes[key]['durationSeconds']:
             raise ValueError('Narration duration mismatch or scene overrun')
@@ -99,6 +132,16 @@ def validate_cues(story, manifest):
             raise ValueError('Narration exceeds scene')
         if ' '.join(c['text'] for c in item['cues']) != scene['narration']:
             raise ValueError('Cue text differs from canonical narration')
+        segments=scene.get('narrationSegments',[])
+        if segments:
+            recorded=item.get('segments',[])
+            if len(recorded)!=len(segments):raise ValueError('Montage segment count changed; regenerate narration')
+            for index,(segment,evidence) in enumerate(zip(segments,recorded)):
+                if segment['offsetSeconds']!=evidence['offset_seconds'] or segment['durationSeconds']!=evidence['slot_seconds']:
+                    raise ValueError('Montage speech slots changed; regenerate narration')
+                cues=[c for c in item['cues'] if c.get('segment_index')==index]
+                if ' '.join(c['text'] for c in cues)!=segment['text'] or any(c['start_seconds']<segment['offsetSeconds'] or c['end_seconds']>segment['offsetSeconds']+segment['durationSeconds'] for c in cues):
+                    raise ValueError('Montage cue text or bounds differ from its segment')
         end=0
         for cue in item['cues']:
             start,stop=cue['start_seconds'],cue['end_seconds']
@@ -123,6 +166,7 @@ def main():
     story = load('story.json')
     seconds = validate(story)
     validate_cues(story, load('narration-cues.json'))
+    validate_cue_source(load('narration-cues.json'))
     if args.props:
         validate_media(story, json.loads(args.props.read_text()), HERE / 'public')
     if args.command == 'review':
