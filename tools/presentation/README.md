@@ -186,7 +186,9 @@ After media preflight, render each named composition with the same props:
 for style in Technical ChipFactory Cinematic; do
   npx remotion render src/index.tsx "$style" \
     "../../workdir/presentation/$style.mp4" \
-    --props=props.local.json --concurrency=3 --crf=23 --x264-preset=fast
+    --props=props.local.json --concurrency=2 \
+    --offthreadvideo-cache-size-in-bytes=134217728 --offthreadvideo-threads=1 \
+    --crf=23 --x264-preset=fast
 done
 ```
 
@@ -202,3 +204,28 @@ use its own manifest and revalidate; never reuse stale cue offsets. If the
 script changes, update committed cue evidence and captions together after
 review. Missing private media does not break default silent placeholder previews.
 The HTML remains an editorial companion, not the requested video deliverable.
+
+For the same bounded-memory sequential rendering plus source/output receipts:
+
+```sh
+python3 render_drafts.py --props props.local.json --qa
+```
+
+Optional `--styles Technical` renders just one composition. `--qa` requires
+numpy from the voice dependency set. It checks actual decoded H.264/AAC duration
+and per-scene narrator correlation, then extracts before/after/middle frames.
+This detects gross missing, shifted or altered speech; short low-energy omissions
+can still pass correlation thresholds. It is not a substitute for
+listening or reviewing the resulting images. No upload or publication occurs.
+
+For efficient repeated footage decoding, optionally prepare private excerpts:
+
+```sh
+python3 prepare_footage.py --props props.local.json
+python3 render_drafts.py --props props.optimized.local.json --qa
+```
+
+This creates muted 30 fps, CRF-18 local excerpts, preserves the original source
+files, and records source/derived hashes and exact trim ranges. Derived files
+remain ignored under public/excerpts. Render receipts bind the source, props,
+audio and video hashes; source/media changes during a render reject its receipt.
