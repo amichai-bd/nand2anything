@@ -18,6 +18,10 @@ def main():
     a=p.parse_args();props=json.loads(a.props.read_text());public=HERE/'public'
     validate_media(load('story.json'),props,public)
     destination=public/'excerpts';destination.mkdir(exist_ok=True)
+    if not destination.resolve().is_relative_to(public.resolve()):raise ValueError('Derived destination escapes public')
+    inputs={media_path(public,c['src']) for clips in props['clips'].values() for c in clips}
+    outputs={(destination/f'scene-{scene}-clip-{i+1:02d}.mp4').resolve() for scene,clips in props['clips'].items() for i,_ in enumerate(clips)}
+    if inputs & outputs:raise ValueError('Derived output would overwrite an input clip; use original props')
     records=[]
     for scene,clips in props['clips'].items():
         for i,clip in enumerate(clips):
