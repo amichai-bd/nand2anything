@@ -46,8 +46,8 @@
           "parent_sentence_index": 1,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "nand2anything is how I\u2019m exploring that in practice.",
-          "tts_text": "NAND to anything is how I\u2019m exploring that in practice.",
+          "text": "nand2anything is how I’m exploring that in practice.",
+          "tts_text": "NAND to anything is how I’m exploring that in practice.",
           "start_sample": 175120,
           "end_sample": 249872,
           "start_seconds": 7.296667,
@@ -116,8 +116,8 @@
           "parent_sentence_index": 4,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "I\u2019ll show four projects, then explain how I use GitHub and autonomous agents to organize the work and keep improving it.",
-          "tts_text": "I\u2019ll show four projects, then explain how I use Git hub and autonomous agents to organize the work and keep improving it.",
+          "text": "I’ll show four projects, then explain how I use GitHub and autonomous agents to organize the work and keep improving it.",
+          "tts_text": "I’ll show four projects, then explain how I use Git hub and autonomous agents to organize the work and keep improving it.",
           "start_sample": 705840,
           "end_sample": 885040,
           "start_seconds": 29.41,
@@ -323,8 +323,8 @@
         {
           "id": "scene-03-sentence-05",
           "segment_index": 0,
-          "text": "It\u2019s a useful example because every layer has a visible responsibility.",
-          "tts_text": "It\u2019s a useful example because every layer has a visible responsibility.",
+          "text": "It’s a useful example because every layer has a visible responsibility.",
+          "tts_text": "It’s a useful example because every layer has a visible responsibility.",
           "start_sample": 834032,
           "end_sample": 938480,
           "start_seconds": 34.751333,
@@ -377,8 +377,8 @@
         {
           "id": "scene-04-sentence-02",
           "segment_index": 0,
-          "text": "The processor implements the Game Boy\u2019s LR35902 architecture.",
-          "tts_text": "The processor implements the Game Boy\u2019s L R thirty five nine oh two architecture.",
+          "text": "The processor implements the Game Boy’s LR35902 architecture.",
+          "tts_text": "The processor implements the Game Boy’s L R thirty five nine oh two architecture.",
           "start_sample": 92688,
           "end_sample": 215568,
           "start_seconds": 3.862,
@@ -1338,8 +1338,8 @@
         {
           "id": "scene-11-sentence-04",
           "segment_index": 0,
-          "text": "That is the factory I\u2019m building with nand2anything.",
-          "tts_text": "That is the factory I\u2019m building with NAND to anything.",
+          "text": "That is the factory I’m building with nand2anything.",
+          "tts_text": "That is the factory I’m building with NAND to anything.",
           "start_sample": 642384,
           "end_sample": 717136,
           "start_seconds": 26.766,
@@ -1384,5 +1384,5 @@
       "timeline_start_seconds": 480
     }
   ],
-  "timeline_source_sha256": "14a54d7509d5c57e017c8a2db966144898311f817953ffdd495ef43c4c1d27b6"
+  "timeline_source_sha256": "8d0d15a5cf11761cf41635257c677eab2c4c0e7d40a01615f92b35a89dd877e0"
 }
