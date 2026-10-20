@@ -415,7 +415,7 @@ const FactoryFloor: React.FC<{ frame: number; motion: boolean }> = ({
             <h3>{label}</h3>
             <p>{sub}</p>
             <div className="cf-station-status">
-              <i /> {active(i) ? "NARRATION FOCUS" : "CONNECTED TO THE FLOW"}
+              <i /> {active(i) ? "ACTIVE WORKSTREAM" : "CONNECTED WORKSTREAM"}
             </div>
           </div>
         ))}
@@ -1040,7 +1040,7 @@ export const ChipFactoryScene: React.FC<SceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const opacity = motion
+  const opacity = motion && scene.number !== 1
     ? interpolate(frame, [0, 12], [0, 1], { extrapolateRight: "clamp" })
     : 1;
   let content: React.ReactNode;
