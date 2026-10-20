@@ -1,22 +1,27 @@
 # Engineering-factory presentation source
 
 Owner: repository-wide presentation tooling, issue #643. This is a reviewable
-first draft, not an approved final movie. No hardware or project software is
+first narrated-video draft, not an approved final movie. No hardware or project software is
 changed. The full factory story covers HW, RTL, DV, software, FPGA, build,
 DevOps, Git/GitHub, CI, QA and regression across four working-system examples.
 
 ## Single source and layout
 
 - `data/story.json`: scenes, durations, spoken English script, feature groups,
-  visual direction and technical source links. Total target: 535 s (8:55).
+  visual direction and technical source links. Total target: 523 s (8:43).
 - `data/performance.json`: explicitly historical evidence snapshot from the
   repository's performance owners. Matched benchmark identities, before/after
   commits, tradeoffs and limitations are included. Update it from those owners,
   not from a guessed trend. Snapshot source blob SHAs are recorded.
-- `src/index.tsx`, `src/style.css`: 1920×1080, 30 fps Remotion composition.
+- `src/index.tsx`: three 1920×1080, 30 fps Remotion compositions.
+  `Technical` uses architectural panels and evidence cards; `ChipFactory` uses
+  conveyors, robotic workstations and production flow; `Cinematic` uses
+  demo-led editorial motion and semantic typography. Style modules share the
+  same story, narration, footage and sample-measured cue contract.
   Rich feature panels are paginated within Linux's existing scene duration.
   The performance scene presents six separate matched boot-IPC examples;
-  broader benchmark/FPS/clock evidence remains in the ledger for later editing.
+  a separate physical-FPS observation page is explicitly not a matched A/B gain.
+  Broader benchmark/FPS/clock evidence remains in the ledger for later editing.
 - `review/`: portable, responsive HTML storyboard generator and its styles.
   It reads the same story and performance data as the video source.
 - `presentation.py`: content validation, optional real-media duration checks,
@@ -54,15 +59,15 @@ or configured here.
 
 Open `workdir/presentation/storyboard.html` in a browser for offline editorial
 review. The generated HTML has no external dependencies or media embeds.
-Run Studio for the actual video layout/timeline. Motion defaults OFF: scene
+Run Studio for the actual video layout/timeline. Motion defaults ON: scene
 cuts and inventory pages are deterministic; optional entrance fades are enabled
 with `motion: true` in props. All timing is frame-based, not wall-clock driven.
 
 ```sh
 npm run bundle
-npm run still -- --frame=6600
+npm run still -- --frame=6330
 npm run smoke
-# Only after story/voice approval:
+# Render the current draft:
 npm run render
 ```
 
@@ -72,23 +77,25 @@ the full film. Bundle/typecheck success is not visual or render validation.
 Use `--browser-executable=/absolute/path/to/chrome` only with an already
 available supported browser and normal environment permissions.
 
-## Add approved local voice and footage later
+## Add authorized local voice and footage
 
 Copy only authorized local files into `public/`, then copy
 `props.example.json` to ignored `props.local.json`. Empty maps intentionally
-produce a silent placeholder draft. This package does not generate TTS, send
-scripts to a service, or transcribe Hebrew audio.
+produce a silent placeholder draft. The optional local Kokoro generator creates neural English narration without
+sending scripts to a service. It does not transcribe the Hebrew source audio.
 
 A narration entry is keyed by scene number; `src` is relative to `public/`:
 
 ```json
-{"motion":false,"narration":{"1":{"src":"voice/scene-01.wav","durationSeconds":42.6}},"clips":{}}
+{"motion":false,"narration":{"1":{"src":"voice/scene-01.wav","durationSeconds":37.226667}},"clips":{}}
 ```
 
 Measure the actual duration with ffprobe, update the JSON value, and adjust
 scene durations/start times if needed. Long narration is rejected rather than
-silently clipped. Narration begins at its scene start. This is a scene-level
-voiceover plan, not word-timed subtitles. Rich feature inventories are not
+silently clipped. Narration begins at its scene start. Sentence/clause cues are measured at synthesis boundaries, not guessed
+word timings. `data/narration-cues.json` retains sample offsets, hashes and
+expanded spoken text; `data/narration.srt` is the corresponding caption track.
+See `CUE-CONTRACT.md`. Rich feature inventories are not
 intended to be read verbatim.
 
 Demo scene 7 accepts ordered local footage segments. This example describes a
@@ -129,8 +136,69 @@ always run it before rendering media-enabled props. Paths must stay inside
 
 ## Delivery boundary
 
-This increment provides source, editable content and a first HTML draft, not a
-finished narrated video. Story approval, voice audition, Hebrew transcription,
-final media/rights selection and final render/visual QA are subsequent steps.
+This increment provides source, editable content, HTML review and a first
+narrated animated draft on the owner's request. Final story/voice approval,
+Hebrew transcription (if later needed), publication-rights selection and
+complete final visual/listening QA remain subsequent steps.
 No publishing workflow, external TTS key, automated deployment or hardware
 access is introduced.
+
+## Reproduce local neural narration
+
+`generate_narration.py` reads the editable script and writes scene WAV files
+and an ignored manifest with durations, spoken text and source hash.
+It uses Kokoro-82M v1.0 through kokoro-onnx 0.6.1. Default draft voice is
+`af_heart` at speed 0.98. The optional dependency set is separately pinned in
+`requirements-voice.txt`; it is not needed for HTML, source tests or rendering
+when narration WAVs already exist. No API key or paid service is used.
+
+```sh
+python3 -m venv ../../workdir/presentation/voice-venv
+../../workdir/presentation/voice-venv/bin/pip install -r requirements-voice.txt
+../../workdir/presentation/voice-venv/bin/python generate_narration.py \
+  --models /path/to/authorized-local-kokoro-models \
+  --clause-map data/clause-map.json --normalize \
+  --manifest narration-cues.local.json
+python3 prepare_media.py --manifest narration-cues.local.json --base props.local.json
+```
+
+Models are not downloaded by this script or committed to Git. Expected files:
+`kokoro-v1.0.onnx` (SHA256
+`7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5`)
+and `voices-v1.0.bin` (SHA256
+`bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d`).
+The model is Apache-2.0 and wrapper is MIT; retain upstream notices when
+distributing model/runtime dependencies. Audio generated here is a synthetic
+narrator, not a clone of the owner's voice. Inspect durations in the manifest,
+add them to local props and run the media preflight before rendering.
+
+Verified upstream model downloads and notices:
+- https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+- https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+- Wrapper/license: https://github.com/thewh1teagle/kokoro-onnx
+- Original model/license: https://huggingface.co/hexgrad/Kokoro-82M
+
+## Render all three styles
+
+After media preflight, render each named composition with the same props:
+
+```sh
+for style in Technical ChipFactory Cinematic; do
+  npx remotion render src/index.tsx "$style" \
+    "../../workdir/presentation/$style.mp4" \
+    --props=props.local.json --concurrency=3 --crf=23 --x264-preset=fast
+done
+```
+
+The default output is 1080p H.264 with AAC narration. Original Hebrew audio is
+muted everywhere, including repeated project excerpts. Project excerpts are
+replayed for explanation; the dedicated montage uses fixed source segments.
+No motion or narrator service is called at render time. Remotion may require
+its supported browser download on first use.
+
+`prepare_media.py` verifies exact WAV hashes and real durations before mapping
+the manifest into local props. Re-generating speech may yield new durations:
+use its own manifest and revalidate; never reuse stale cue offsets. If the
+script changes, update committed cue evidence and captions together after
+review. Missing private media does not break default silent placeholder previews.
+The HTML remains an editorial companion, not the requested video deliverable.
