@@ -1,25 +1,83 @@
-import React from 'react';
-import {AbsoluteFill, Composition, Html5Audio, Sequence, registerRoot} from 'remotion';
-import {defaults, fps, localAsset, story, totalSeconds, validateProps, type MediaProps} from './shared';
-import {TechnicalScene} from './TechnicalScene';
-import {ChipFactoryScene} from './styles/ChipFactoryScene';
-import {CinematicScene} from './styles/CinematicScene';
+import React from "react";
+import {
+  AbsoluteFill,
+  Composition,
+  Html5Audio,
+  Sequence,
+  registerRoot,
+} from "remotion";
+import {
+  defaults,
+  fps,
+  localAsset,
+  story,
+  totalSeconds,
+  validateProps,
+  type MediaProps,
+} from "./shared";
+import { TechnicalScene } from "./TechnicalScene";
+import { ChipFactoryScene } from "./styles/ChipFactoryScene";
+import { CinematicScene } from "./styles/CinematicScene";
 
-type Style = 'technical' | 'chip-factory' | 'cinematic';
-type Props = MediaProps & {visualStyle: Style};
-const views = {technical: TechnicalScene, 'chip-factory': ChipFactoryScene, cinematic: CinematicScene};
+type Style = "technical" | "chip-factory" | "cinematic";
+type Props = MediaProps & { visualStyle: Style };
+const views = {
+  technical: TechnicalScene,
+  "chip-factory": ChipFactoryScene,
+  cinematic: CinematicScene,
+};
 export const Presentation: React.FC<Props> = (props) => {
   validateProps(props);
   const View = views[props.visualStyle];
-  let cursor=0;
-  return <AbsoluteFill>{story.scenes.map(scene=>{
-    const from=cursor; const duration=Math.round(scene.durationSeconds*fps); cursor+=duration;
-    const narration=props.narration[String(scene.number)];
-    return <Sequence key={scene.number} from={from} durationInFrames={duration} name={scene.title}>
-      <View scene={scene} motion={props.motion} clips={props.clips[String(scene.number)]??[]} demoClips={props.clips["7"]??[]} cues={props.narrationCues?.[String(scene.number)]??[]}/>
-      {narration&&<Html5Audio src={localAsset(narration.src)}/>}
-    </Sequence>;
-  })}</AbsoluteFill>;
+  let cursor = 0;
+  return (
+    <AbsoluteFill>
+      {story.scenes.map((scene) => {
+        const from = cursor;
+        const duration = Math.round(scene.durationSeconds * fps);
+        cursor += duration;
+        const narration = props.narration[String(scene.number)];
+        return (
+          <Sequence
+            key={scene.number}
+            from={from}
+            durationInFrames={duration}
+            name={scene.title}
+          >
+            <View
+              scene={scene}
+              motion={props.motion}
+              clips={props.clips[String(scene.number)] ?? []}
+              demoClips={props.clips["7"] ?? []}
+              cues={props.narrationCues?.[String(scene.number)] ?? []}
+            />
+            {narration && <Html5Audio src={localAsset(narration.src)} />}
+          </Sequence>
+        );
+      })}
+    </AbsoluteFill>
+  );
 };
-const Root = () => <>{([['Technical','technical'],['ChipFactory','chip-factory'],['Cinematic','cinematic']] as const).map(([id,visualStyle])=><Composition key={id} id={id} component={Presentation} durationInFrames={Math.round(totalSeconds*fps)} fps={fps} width={1920} height={1080} defaultProps={{...defaults,visualStyle}}/>)}</>;
+const Root = () => (
+  <>
+    {(
+      [
+        ["Technical", "technical"],
+        ["ChipFactory", "chip-factory"],
+        ["Cinematic", "cinematic"],
+      ] as const
+    ).map(([id, visualStyle]) => (
+      <Composition
+        key={id}
+        id={id}
+        component={Presentation}
+        durationInFrames={Math.round(totalSeconds * fps)}
+        fps={fps}
+        width={1920}
+        height={1080}
+        defaultProps={{ ...defaults, visualStyle }}
+      />
+    ))}
+  </>
+);
 registerRoot(Root);
