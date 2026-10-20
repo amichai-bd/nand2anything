@@ -13,6 +13,15 @@ import numpy as np
 from presentation import load, media_path
 
 
+def correlation(reference, actual):
+    denominator=float(np.linalg.norm(reference)*np.linalg.norm(actual))
+    if not np.isfinite(denominator) or denominator <= 0:
+        raise ValueError('Silent, missing or nonfinite reference/rendered audio')
+    score=float(np.dot(reference,actual)/denominator)
+    if not np.isfinite(score):raise ValueError('Nonfinite audio correlation')
+    return score
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('video',type=Path)
@@ -39,17 +48,25 @@ def main():
         start=round(scene['startSeconds']*24000)
         actual=decoded[start:start+len(expected)]
         if len(actual)!=len(expected):raise ValueError('Missing rendered narration tail')
-        corr=float(np.dot(expected,actual)/(np.linalg.norm(expected)*np.linalg.norm(actual)))
+        # AAC/resampling can quantize an integer scene boundary by one sample.
+        # Permit at most two 24 kHz samples (83 microseconds), never a word/frame shift.
+        candidates=[]
+        for shift in range(-2,3):
+            begin=start+shift
+            if begin>=0 and begin+len(expected)<=len(decoded):
+                candidate=decoded[begin:begin+len(expected)]
+                candidates.append((correlation(expected,candidate),shift,candidate))
+        corr,sample_shift,actual=max(candidates,key=lambda item:item[0])
         reference_rms=float(np.sqrt(np.mean(expected**2)));actual_rms=float(np.sqrt(np.mean(actual**2)))
         if corr<.97 or not .8<actual_rms/reference_rms<1.2:raise ValueError(f'Scene {scene["number"]} missing, shifted or altered audio: correlation {corr}')
         cue_results=[]
         for cue in props.get('narrationCues',{}).get(str(scene['number']),[]):
             lo=round(cue['startSeconds']*24000);hi=round(cue['endSeconds']*24000)
             x=expected[lo:hi];y=actual[lo:hi]
-            score=float(np.dot(x,y)/(np.linalg.norm(x)*np.linalg.norm(y)))
+            score=correlation(x,y)
             if score<.97:raise ValueError(f'Cue audio mismatch: {cue["id"]}')
             cue_results.append({'id':cue['id'],'correlation':score})
-        report['scenes'].append({'number':scene['number'],'correlation':corr,'reference_rms':reference_rms,'rendered_rms':actual_rms,'samples':len(expected),'cues':cue_results})
+        report['scenes'].append({'number':scene['number'],'correlation':corr,'reference_rms':reference_rms,'rendered_rms':actual_rms,'samples':len(expected),'alignment_shift_samples':sample_shift,'cues':cue_results})
         if a.frames:
             times=[max(0,scene['startSeconds']-.2),scene['startSeconds']+.2,scene['startSeconds']+scene['durationSeconds']/2]
             for i,t in enumerate(times):
