@@ -57,6 +57,15 @@ class PresentationTests(unittest.TestCase):
         for item in evidence['physical_donut_observations']:
             self.assertEqual(item['comparison_status'],'absolute_observation_not_matched_delta')
 
+    def test_source_size_snapshot_has_exact_provenance(self):
+        size=presentation.load('project-size.json')
+        self.assertEqual(size['snapshot_commit'],'67490977a5b7313a39a1082006f230249d8b433b')
+        self.assertEqual([p['rtl_nonblank_lines'] for p in size['projects']],[1043,6243,9295,22749])
+        for project in size['projects']:
+            self.assertEqual(len(project['source_blob_sha']),40)
+            self.assertEqual(project['total_project_nonblank_lines'],sum(v['loc'] for v in project['categories'].values()))
+            self.assertTrue(project['source_url'].startswith('https://github.com/'))
+
     def test_assets_must_be_local_and_present(self):
         with tempfile.TemporaryDirectory() as d:
             public=Path(d)
