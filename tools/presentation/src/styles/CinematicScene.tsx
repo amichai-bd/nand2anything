@@ -151,6 +151,8 @@ const Opening: React.FC<{
   const cues = useContext(Cues);
   const seconds = frame / fps;
   const factoryAt = cueStart(cues, ["I call it"], 10.6);
+  const featuresAt = cueStart(cues, ["hardware, RTL"], 16.47);
+  const nameAt = cueStart(cues, ["exploring that"], 7.3);
   const systemAt = cueStart(cues, ["The goal"], 26.2);
   const projectsAt = cueStart(cues, ["four projects"], 30.4);
   const section = Math.min(
@@ -167,11 +169,7 @@ const Opening: React.FC<{
   return (
     <>
       <div className="cine-opening-media">
-        <Footage
-          clip={clip}
-          frame={frame % ((scene.durationSeconds * fps) / 4)}
-          fps={fps}
-        />
+        <Footage clip={clip} frame={frame} fps={fps} />
       </div>
       <div className="cine-opening-shade" />
       <div className="cine-opening-content">
@@ -210,9 +208,25 @@ const Opening: React.FC<{
             }
           </em>
         </h1>
-        <p className="cine-lede">nand2anything</p>
-        <div className="cine-subtitle">An AI-driven engineering factory.</div>
-        <div className="cine-capabilities">
+        <p
+          className="cine-lede"
+          style={{ opacity: motion ? reveal(frame, nameAt * fps) : 1 }}
+        >
+          nand2anything
+        </p>
+        <div
+          className="cine-subtitle"
+          style={{ opacity: motion ? reveal(frame, factoryAt * fps) : 1 }}
+        >
+          An AI-driven engineering factory.
+        </div>
+        <div
+          className="cine-capabilities"
+          style={{
+            opacity: motion ? reveal(frame, featuresAt * fps) : 1,
+            transform: `translateY(${motion ? (1 - reveal(frame, featuresAt * fps)) * 12 : 0}px)`,
+          }}
+        >
           HARDWARE / SOFTWARE / VERIFICATION / FPGA / DEVOPS
         </div>
         <div
@@ -435,30 +449,52 @@ const Project: React.FC<{
   const cues = useContext(Cues);
   const seconds = frame / fps;
   const p = projects[scene.number - 3];
-  const pages = Math.ceil(scene.featureGroups.length / 2);
-  const pageFrames = (scene.durationSeconds * fps) / pages;
+  // Page boundaries follow spoken ideas. Adjacent pages intentionally overlap
+  // so a multi-domain sentence never hides the block it is explaining.
+  const inventoryPages =
+    scene.number === 6
+      ? [
+          [0, 1],
+          [1, 2],
+          [3, 4],
+          [4, 5],
+        ]
+      : scene.number === 4
+        ? [
+            [0, 1],
+            [1, 2],
+            [2, 3],
+          ]
+        : [
+            [0, 1],
+            [2, 3],
+          ];
   const starts =
     scene.number === 6
       ? [
           0,
-          cueStart(cues, ["There are separate"], 15),
-          cueStart(cues, ["PMON"], 31),
+          cueStart(cues, ["There are separate"], 16),
+          cueStart(cues, ["The system also includes"], 24),
+          cueStart(cues, ["The software work covers"], 39),
         ]
-      : [
-          0,
-          cueStart(
-            cues,
-            scene.number === 3
-              ? ["The software side"]
-              : scene.number === 4
-                ? ["On the software side"]
-                : ["The software runs"],
-            scene.durationSeconds / 2,
-          ),
-        ];
+      : scene.number === 4
+        ? [
+            0,
+            cueStart(cues, ["The system also needs"], 9),
+            cueStart(cues, ["On the software side"], 25),
+          ]
+        : [
+            0,
+            cueStart(
+              cues,
+              scene.number === 3 ? ["The software side"] : ["The display uses"],
+              scene.number === 3 ? 13 : 12,
+            ),
+          ];
+  const pages = inventoryPages.length;
   const page = Math.min(pages - 1, stageAt(seconds, starts));
   const local = frame - starts[page] * fps;
-  const groups = scene.featureGroups.slice(page * 2, page * 2 + 2);
+  const groups = inventoryPages[page].map((i) => scene.featureGroups[i]);
   return (
     <>
       <div className="cine-project-top">
@@ -865,7 +901,11 @@ const Performance: React.FC<{
         Historical source-linked evidence, not current-main performance or a
         cumulative speedup.
         <br />
-        <span>{descriptors.join(" · ")}</span>
+        <span>
+          {phase === 1
+            ? "Cache tradeoff: frozen microbenchmarks unchanged; slightly higher D-fill latency."
+            : descriptors.join(" · ")}
+        </span>
       </div>
     </>
   );
