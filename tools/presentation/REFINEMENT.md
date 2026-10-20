@@ -79,3 +79,17 @@ review. Current full-film render passes are review artifacts, not final approval
   process entry vanished during a read. No unrelated source was changed.
 - Extended encoded-frame receipts to include both sides of montage clip
   transitions and the final held frame, not just scene boundaries/midpoints.
+
+## Complete cinematic pass and delivery refinements
+
+- Cinematic completed 523 seconds at 1080p, 44.4 MB, with hash-bound source,
+  props and private-media receipts. All scene/cue audio integrity checks pass.
+- Final CTA directs viewers to the public showcase. The source repository
+  is secondary and explicitly requires access. The source-size evidence is
+  shown before the final question so the ending stays readable.
+- Local ASR found no gross sentence/paragraph omissions in all 11 narrator
+  files. Technical-name substitutions remain tentative, not pronunciation
+  defects or a listening approval. No audio was regenerated on ASR alone.
+- Strengthened the reusable narrator's privacy opt-out before ONNX import,
+  according to the official runtime documentation. A static ordering test
+  verifies this without importing or executing the inference stack.
