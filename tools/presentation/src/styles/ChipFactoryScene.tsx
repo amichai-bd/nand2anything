@@ -380,6 +380,7 @@ const FactoryHero: React.FC<{
           ? "From a small complete stack to a Linux-capable platform. The engineering method grows with the system."
           : "An engineering factory, not a silicon fabrication claim. Every demonstration runs on an FPGA."}
       </div>
+      {closing && <div className="cf-closing-cta" style={{opacity:motion?enter(frame,cueStart(speech.cues,["next question"],36)*30,18):1}}><strong>Explore the factory <span>→</span> amichai-bd.github.io/nand2anything/</strong><small>Source: github.com/amichai-bd/nand2anything · private repository; access required</small></div>}
     </div>
   );
 };
