@@ -85,6 +85,33 @@ def validate_media(story, props, public):
             end = start+length
 
 
+def validate_cues(story, manifest):
+    """Recorded sample boundaries must reconstruct canonical narration exactly."""
+    scenes={s['number']:s for s in story['scenes']}
+    if len(manifest['scenes']) != len(scenes):
+        raise ValueError('Cue manifest must cover every scene')
+    ids=set()
+    for item in manifest['scenes']:
+        scene=scenes[item['number']]
+        if item['duration_seconds'] > scene['durationSeconds']:
+            raise ValueError('Narration exceeds scene')
+        if ' '.join(c['text'] for c in item['cues']) != scene['narration']:
+            raise ValueError('Cue text differs from canonical narration')
+        end=0
+        for cue in item['cues']:
+            start,stop=cue['start_seconds'],cue['end_seconds']
+            if not all(math.isfinite(v) for v in [start,stop]) or start < end or stop <= start or stop > item['duration_seconds']:
+                raise ValueError('Cue boundaries overlap or exceed audio')
+            if cue['id'] in ids:
+                raise ValueError('Duplicate cue ID')
+            ids.add(cue['id'])
+            for name,value in [('start',start),('end',stop)]:
+                if abs(cue[name+'_sample']/manifest['sample_rate']-value) > 0.000001:
+                    raise ValueError('Cue sample and second offsets disagree')
+            end=stop
+    return len(ids)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['validate', 'review'])
@@ -93,6 +120,7 @@ def main():
     args = parser.parse_args()
     story = load('story.json')
     seconds = validate(story)
+    validate_cues(story, load('narration-cues.json'))
     if args.props:
         validate_media(story, json.loads(args.props.read_text()), HERE / 'public')
     if args.command == 'review':
