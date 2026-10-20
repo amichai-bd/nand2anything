@@ -1135,3 +1135,5 @@
   letter-spacing: -1px;
   margin-top: 22px;
 }
+
+.chip-factory .cf-tradeoff{font-size:19px;line-height:1.35;color:#684928;margin-top:18px;padding:10px 12px;background:#f1e5cf;border-left:3px solid #df6a35}.chip-factory .cf-tradeoff+.cf-perf-meta{margin-top:14px;padding-top:12px}
