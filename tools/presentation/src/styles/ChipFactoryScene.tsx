@@ -17,6 +17,7 @@ import {
   type Clip,
 } from "../shared";
 import performance from "../../data/performance.json";
+import projectSize from "../../data/project-size.json";
 import "./ChipFactoryScene.css";
 
 const TEAL = "#087f80";
@@ -241,6 +242,10 @@ const FactoryHero: React.FC<{
   const agentsStart = stage(["hardware, rtl"]);
   const outputStart = stage(["goal is to coordinate"]);
   const projectsStart = stage(["four projects"]);
+  const sizeStart=speech.hasCues?cueStart(speech.cues,["These four projects"],9.5)*30:0;
+  const sizeProgress=motion?enter(frame,sizeStart,30):1;
+  const sizeFor=(name:string)=>projectSize.projects.find(p=>p.project===name)!.rtl_nonblank_lines;
+  const largestSize=Math.max(...projectSize.projects.map(p=>p.rtl_nonblank_lines));
 
   return (
     <div className="cf-hero">
@@ -361,14 +366,15 @@ const FactoryHero: React.FC<{
               <h3>{p.name}</h3>
               <p>{p.short}</p>
             </div>
-            <div className="cf-complexity">
+            {closing ? <div className="cf-rtl-size" style={{opacity:sizeProgress}}><strong>{(sizeFor(p.name)/1000).toFixed(1)}k</strong><div><i style={{width:`${100*sizeFor(p.name)/largestSize*sizeProgress}%`}}/></div></div> : <div className="cf-complexity">
               {[1, 2, 3, 4].map((j) => (
                 <i key={j} className={j <= p.level ? "lit" : ""} />
               ))}
-            </div>
+            </div>}
           </div>
         ))}
       </div>
+      {closing&&<div className="cf-source-size-note" style={{opacity:sizeProgress}}><strong>RTL nonblank lines · snapshot {projectSize.snapshot_date} / {projectSize.snapshot_commit.slice(0,7)}</strong><span>Excludes third-party and shared common code. Source size is not chip area, quality or a direct complexity measure.</span></div>}
       <div className="cf-hero-note">
         {closing
           ? "From a small complete stack to a Linux-capable platform. The engineering method grows with the system."
