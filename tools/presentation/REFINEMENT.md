@@ -93,3 +93,15 @@ review. Current full-film render passes are review artifacts, not final approval
 - Strengthened the reusable narrator's privacy opt-out before ONNX import,
   according to the official runtime documentation. A static ordering test
   verifies this without importing or executing the inference stack.
+
+## Exact spoken-clause cross-review
+
+- Extracted 32 encoded cue samples per style for Linux, workflow, performance
+  and closing. Artists cross-reviewed the other style without rerunning tests.
+- Technical's negated reviewer/testing sentence also highlighted the test
+  stage. Replaced that ambiguous keyword match with explicit clause-to-stage
+  IDs, preserving the separate author/test/PR/reviewer/merge boundaries.
+- Technical's final PMON sentence retained historical FPS cards. It now
+  returns to the measurement/correctness loop at the exact sentence cue.
+- A content-contract test binds those semantic states to existing measured
+  cue IDs. No narration, timing, numeric evidence or private media changed.
