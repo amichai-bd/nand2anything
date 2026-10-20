@@ -4,3 +4,4 @@ public/*
 *.local.json
 __pycache__/
 build/
+*.local.wav
