@@ -1,23 +1,23 @@
 {
   "title": "nand2anything: an AI-driven engineering factory",
-  "status": "Versioned presentation source; story and voice remain under review.",
-  "targetDuration": "8:55",
-  "durationSeconds": 535,
-  "spokenWordCount": 1018,
+  "status": "Three narrated animated video drafts in refinement; editable HTML remains an editorial companion.",
+  "targetDuration": "8:39",
+  "durationSeconds": 523,
+  "spokenWordCount": 1085,
   "audience": "Chip and AI engineers",
   "voice": "First-person English; technical, conversational, not marketing",
   "styleNotes": [
     "The factory is the whole coordinated engineering operation, not only design and verification.",
     "Rich grouped feature inventories on project slides; selective spoken narration.",
-    "Static visual placeholders only. No advanced animation, video editing or rendering.",
-    "Demo introduction is voiceover within the 55-second montage allowance.",
+    "Three distinct frame-driven visual styles share technical facts, narration and local footage.",
+    "Demo narration is aligned to the four source-clip segments within55seconds.",
     "No claimed engineering-time savings, autonomous physical board operation, or fabricated silicon."
   ],
   "scenes": [
     {
       "number": 1,
       "title": "nand2anything",
-      "timing": "0:00–0:45",
+      "timing": "0:00–0:40",
       "onScreen": [
         "nand2anything",
         "An AI-driven engineering factory",
@@ -29,14 +29,14 @@
       "evidenceNotes": [],
       "sources": [],
       "startSeconds": 0,
-      "durationSeconds": 45,
+      "durationSeconds": 40,
       "spokenWordCount": 89,
       "featureInventoryInstruction": ""
     },
     {
       "number": 2,
       "title": "What the factory includes",
-      "timing": "0:45–1:30",
+      "timing": "0:40–1:20",
       "onScreen": [
         "- Architecture, RTL, DV, software and firmware",
         "- FPGA, build infrastructure and DevOps",
@@ -47,15 +47,15 @@
       "featureGroups": [],
       "evidenceNotes": [],
       "sources": [],
-      "startSeconds": 45,
-      "durationSeconds": 45,
+      "startSeconds": 40,
+      "durationSeconds": 40,
       "spokenWordCount": 87,
       "featureInventoryInstruction": ""
     },
     {
       "number": 3,
       "title": "nand2tetris: the whole small stack",
-      "timing": "1:30–2:10",
+      "timing": "1:20–2:02",
       "onScreen": [
         "HW: Hack CPU, memory, monochrome display and VGA",
         "SW: Jack compiler, VM translator, assembler, minimal Jack OS and Tetris"
@@ -106,22 +106,22 @@
         "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2tetris/system/HAS.md",
         "https://github.com/amichai-bd/nand2anything/blob/main/src/nand2tetris/README.md"
       ],
-      "startSeconds": 90,
-      "durationSeconds": 40,
+      "startSeconds": 80,
+      "durationSeconds": 42,
       "spokenWordCount": 87,
       "featureInventoryInstruction": "Feature inventories are intentionally rich. Narration discusses salient features only; highlight the group being discussed in a later production pass. No animation is required for this storyboard."
     },
     {
       "number": 4,
       "title": "nand2mario: the compatibility problem",
-      "timing": "2:10–2:55",
+      "timing": "2:02–2:46",
       "onScreen": [
         "HW: LR35902 CPU, PPU, MBC1, OAM DMA and timers",
         "Display: custom triple-buffered VGA path",
         "SW: cartridge loader, menu, packaging and verification tools",
         "Small note: existing games; no audio output"
       ],
-      "narration": "nand2mario changes the problem to compatibility. The processor implements the Game Boy’s LR35902 architecture. The system also needs the pixel processing unit, cartridge banking, timers, interrupts, and OAM DMA, with behavior that existing software expects. I use a custom triple-buffered path to take the Game Boy image to VGA. On the software side, the work includes the loader, menu, packaging, and verification tools. The games are existing software; I’m building the system around them. This version has no audio output, so I’m not claiming a complete Game Boy replacement.",
+      "narration": "nand2mario changes the problem to compatibility. The processor implements the Game Boy’s LR35902 architecture. The system also needs the pixel processing unit, cartridge banking, timers, interrupts, and OAM DMA, with behavior that existing software expects. I use a custom triple-buffered path to take the Game Boy image to VGA. On the software side, the work includes the loader, menu, packaging, and verification tools. The software work makes existing games usable on this platform. The implementation focuses on graphics and gameplay, with audio output still outside its scope.",
       "placeholder": "A Game Boy-compatible system diagram with CPU, memory map, cartridge banking and PPU. Use cleared or licensed homebrew imagery for any public presentation; do not assume commercial-game footage is cleared for publication.",
       "featureGroups": [
         {
@@ -174,21 +174,21 @@
         "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2mario/display/HAS.md",
         "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2mario/source-lineage.md"
       ],
-      "startSeconds": 130,
-      "durationSeconds": 45,
-      "spokenWordCount": 89,
+      "startSeconds": 122,
+      "durationSeconds": 44,
+      "spokenWordCount": 87,
       "featureInventoryInstruction": "Feature inventories are intentionally rich. Narration discusses salient features only; highlight the group being discussed in a later production pass. No animation is required for this storyboard."
     },
     {
       "number": 5,
       "title": "nand2doom: a cached RISC-V platform",
-      "timing": "2:55–3:40",
+      "timing": "2:46–3:31",
       "onScreen": [
         "HW: six-stage RV32IM, caches, predictor, prefetch and SDRAM",
         "Display: double-buffered pixels and palette",
         "SW: bare-metal runtime and DoomGeneric platform port"
       ],
-      "narration": "Doom moves to a custom six-stage, single-issue RV32IM processor. Now caches, branch prediction, prefetching, and external SDRAM are part of the story. The display uses two indexed framebuffer banks and a palette, with swaps at vertical blanking. The software runs bare metal: startup code, memory layout, runtime support, and a DoomGeneric platform port. I’m using the upstream Doom engine, rather than claiming to have written Doom. What matters here is integration across the memory hierarchy and the application. A processor can execute instructions correctly while the larger system still has performance or interface problems.",
+      "narration": "Doom moves to a custom six-stage, single-issue RV32IM processor. Now caches, branch prediction, prefetching, and external SDRAM are part of the story. The display uses two indexed framebuffer banks and a palette, with swaps at vertical blanking. The software runs bare metal: startup code, memory layout, runtime support, and a DoomGeneric platform port. The platform integrates the upstream Doom engine through DoomGeneric and uses Freedoom assets. What matters here is integration across the memory hierarchy and the application. A processor can execute instructions correctly while the larger system still has performance or interface problems.",
       "placeholder": "A Doom image next to a CPU/cache/SDRAM/display block diagram. Add small UART, JTAG and PS/2 interface labels. Distinguish real-time footage from sampled framebuffer captures if either is later used.",
       "featureGroups": [
         {
@@ -243,7 +243,7 @@
         "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2doom/video/HAS.md",
         "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2doom/software/HAS.md"
       ],
-      "startSeconds": 175,
+      "startSeconds": 166,
       "durationSeconds": 45,
       "spokenWordCount": 94,
       "featureInventoryInstruction": "Feature inventories are intentionally rich. Narration discusses salient features only; highlight the group being discussed in a later production pass. No animation is required for this storyboard."
@@ -251,14 +251,14 @@
     {
       "number": 6,
       "title": "nand2linux: OS support and bottleneck visibility",
-      "timing": "3:40–4:35",
+      "timing": "3:31–4:28",
       "onScreen": [
         "CPU: RV32IMA, M/S/U, implemented CSRs, Sv32 and I/D TLBs",
         "System: caches/predictor, interrupts, SDRAM CDC, boot DMA and text VGA",
         "Visibility: PMON and performance counters",
         "SW: boot, device tree, drivers, OpenSBI, Linux and root filesystem"
       ],
-      "narration": "Linux adds requirements that the bare-metal Doom platform does not have. The processor implements RV32IMA, machine, supervisor, and user modes, the supporting CSRs, atomic operations, and Sv32 virtual memory. There are separate instruction and data TLBs, caches, branch prediction, and interrupt and timer infrastructure. The system also includes SDRAM clock-domain crossing, boot-only UART-to-SDRAM DMA, and a custom text VGA engine. PMON and performance counters help expose bottlenecks instead of leaving us to guess. The software work covers boot, device trees, drivers, and integration with OpenSBI, Linux, and the root filesystem. I didn’t write Linux. I built the platform and integration needed to boot it and reach a shell.",
+      "narration": "Linux brings operating-system support into the hardware design. The processor implements RV32IMA, machine, supervisor, and user modes, the supporting CSRs, atomic operations, and Sv32 virtual memory. There are separate instruction and data TLBs, caches, branch prediction, and interrupt and timer infrastructure. The system also includes SDRAM clock-domain crossing, boot-only UART-to-SDRAM DMA, and a custom text VGA engine. PMON and performance counters help expose bottlenecks instead of leaving us to guess. The software work covers boot, device trees, drivers, and integration with OpenSBI, Linux, and the root filesystem. The result is a custom hardware platform that brings established open-source software all the way to a live Linux shell.",
       "placeholder": "An annotated system diagram, with a small PMON/counter panel pointing to possible bottlenecks. Label the SDRAM clock-domain boundary. Optional detail labels: separate 16-entry I/D TLBs, 64-entry BTB, 8-entry return-address stack, 80×30 text display. Keep those as diagram labels rather than another paragraph.",
       "featureGroups": [
         {
@@ -332,22 +332,22 @@
         "https://github.com/amichai-bd/nand2anything/blob/main/wiki/tools/n2l-linux/SPEC.md",
         "https://github.com/amichai-bd/nand2anything/blob/main/wiki/showcase/nand2linux/README.md"
       ],
-      "startSeconds": 220,
-      "durationSeconds": 55,
-      "spokenWordCount": 108,
+      "startSeconds": 211,
+      "durationSeconds": 57,
+      "spokenWordCount": 107,
       "featureInventoryInstruction": "Feature inventories are intentionally rich. Narration discusses salient features only; highlight the group being discussed in a later production pass. No animation is required for this storyboard."
     },
     {
       "number": 7,
       "title": "The FPGA system in motion",
-      "timing": "4:35–5:30",
+      "timing": "4:28–5:23",
       "onScreen": [
-        "Proposed 55-second FPGA/VGA demo montage",
-        "Mario 15 s / Freedoom 20 s / Linux 20 s",
-        "Placeholders only. No clips have been edited or embedded."
+        "Physical FPGA/VGA demonstrations",
+        "Game Boy-compatible system · Freedoom · Linux shell and ASCII donut",
+        "English narration replaces the source audio"
       ],
-      "narration": "Let me switch from the block diagrams to the board. Keep the architecture in mind as you watch: what’s on screen depends on the processor, memory, peripherals, and software working together.",
-      "placeholder": "Three labeled static footage placeholders. The spoken introduction is intended as voiceover within this 55-second slot, not extra time. The source clips have been visually inspected; this storyboard does not edit them. Hebrew source audio has not been transcribed.",
+      "narration": "Here is the Game Boy-compatible system running on the FPGA. The processor, pixel pipeline, cartridge interface, and custom display buffers have to agree well enough for the game to play. Doom exercises a different machine: a custom RISC-V processor, caches, and external memory. The game writes into a back buffer while VGA scans the other one. What you see is the hardware and software platform working together. And this is Linux on the custom processor, reaching a live shell. The ASCII donut runs above that stack. It makes the result visible, but performance measurements still need a defined workload and configuration.",
+      "placeholder": "Full-frame source footage with concise architecture captions. Mario15s, Freedoom20s, Linuxshell8s, Linuxdonut12s; narration aligned to each segment.",
       "featureGroups": [],
       "evidenceNotes": [
         "All three sources are 848 × 478 physical FPGA/VGA footage, totaling about 7 minutes; only proposed excerpts fit this presentation.",
@@ -363,7 +363,7 @@
           "proposedOut": "00:45",
           "durationSeconds": 15,
           "visual": "Real FPGA/VGA side-scrolling game footage",
-          "status": "Proposed excerpt, uncut. Commercial-game public-release rights review pending."
+          "status": "Selected private-draft excerpt. Public-release rights review pending."
         },
         {
           "project": "nand2doom",
@@ -372,7 +372,7 @@
           "proposedOut": "00:49",
           "durationSeconds": 20,
           "visual": "Real FPGA/VGA Freedoom footage; source also shows Altera DE2-115 board/LCD and menu",
-          "status": "Proposed excerpt, uncut."
+          "status": "Selected excerpt from owner footage."
         },
         {
           "project": "nand2linux",
@@ -381,18 +381,40 @@
           "proposedOut": null,
           "durationSeconds": 20,
           "visual": "Linux terminal plus ASCII donut",
-          "status": "Proposed two-part excerpt, uncut. No exact Hebrew narration asserted."
+          "status": "Selected shell and donut excerpts; English technical narration, not a literal Hebrew transcription."
         }
       ],
-      "startSeconds": 275,
+      "startSeconds": 268,
       "durationSeconds": 55,
-      "spokenWordCount": 31,
-      "featureInventoryInstruction": ""
+      "spokenWordCount": 101,
+      "featureInventoryInstruction": "",
+      "narrationSegments": [
+        {
+          "offsetSeconds": 0,
+          "durationSeconds": 15,
+          "text": "Here is the Game Boy-compatible system running on the FPGA. The processor, pixel pipeline, cartridge interface, and custom display buffers have to agree well enough for the game to play."
+        },
+        {
+          "offsetSeconds": 15,
+          "durationSeconds": 20,
+          "text": "Doom exercises a different machine: a custom RISC-V processor, caches, and external memory. The game writes into a back buffer while VGA scans the other one. What you see is the hardware and software platform working together."
+        },
+        {
+          "offsetSeconds": 35,
+          "durationSeconds": 8,
+          "text": "And this is Linux on the custom processor, reaching a live shell."
+        },
+        {
+          "offsetSeconds": 43,
+          "durationSeconds": 12,
+          "text": "The ASCII donut runs above that stack. It makes the result visible, but performance measurements still need a defined workload and configuration."
+        }
+      ]
     },
     {
       "number": 8,
       "title": "GitHub is the coordination layer",
-      "timing": "5:30–6:30",
+      "timing": "5:23–6:19",
       "onScreen": [
         "Epic / issue / branch + worktree / PR / review / merge",
         "Bounded scope. Acceptance criteria. Recorded evidence."
@@ -436,15 +458,15 @@
         "https://github.com/amichai-bd/nand2anything/blob/main/AGENTS.md#autonomous-issue-to-merge-flow",
         "https://github.com/amichai-bd/nand2anything/issues/611"
       ],
-      "startSeconds": 330,
-      "durationSeconds": 60,
+      "startSeconds": 323,
+      "durationSeconds": 56,
       "spokenWordCount": 129,
       "featureInventoryInstruction": "Feature inventories are intentionally rich. Narration discusses salient features only; highlight the group being discussed in a later production pass. No animation is required for this storyboard."
     },
     {
       "number": 9,
       "title": "Performance grows across the system",
-      "timing": "6:30–7:30",
+      "timing": "6:19–7:17",
       "onScreen": [
         "Measure / hypothesis / change / correctness + regression / remeasure",
         "Cache · clock · prefetch · branch prediction · TLB · SDRAM",
@@ -464,15 +486,15 @@
         "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.md",
         "https://amichai-bd.github.io/nand2anything/n2l-perf/"
       ],
-      "startSeconds": 390,
-      "durationSeconds": 60,
+      "startSeconds": 379,
+      "durationSeconds": 58,
       "spokenWordCount": 113,
       "featureInventoryInstruction": ""
     },
     {
       "number": 10,
       "title": "Evidence is part of the factory",
-      "timing": "7:30–8:15",
+      "timing": "7:17–8:00",
       "onScreen": [
         "Fast CI / RTL simulation / FPGA implementation / board evidence",
         "Every claim needs its revision, configuration and measurement."
@@ -484,15 +506,15 @@
         "Current ci-gate is fast Python/static checking. Simulation, FPGA timing and board runs have distinct evidence roles."
       ],
       "sources": [],
-      "startSeconds": 450,
-      "durationSeconds": 45,
+      "startSeconds": 437,
+      "durationSeconds": 43,
       "spokenWordCount": 100,
       "featureInventoryInstruction": ""
     },
     {
       "number": 11,
       "title": "Making hardware more achievable",
-      "timing": "8:15–8:55",
+      "timing": "8:00–8:43",
       "onScreen": [
         "AI-driven engineering, across the whole system",
         "Four working FPGA systems. One evolving engineering operation."
@@ -504,8 +526,8 @@
         "Demonstrated output is FPGA systems. ASIC work is exploratory; no fabricated silicon or tapeout is claimed."
       ],
       "sources": [],
-      "startSeconds": 495,
-      "durationSeconds": 40,
+      "startSeconds": 480,
+      "durationSeconds": 43,
       "spokenWordCount": 91,
       "featureInventoryInstruction": ""
     }
