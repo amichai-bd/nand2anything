@@ -44,3 +44,23 @@ review. Current full-film render passes are review artifacts, not final approval
 - Added sequential render receipts binding source, props and private media
   hashes, plus post-render per-scene decoded-audio correlation and boundary
   still extraction. No listening approval is inferred from these checks.
+
+## Full-film and second visual pass
+
+- Technical first full film: 523.008 seconds, 1080p H.264/AAC, approximately
+  45 MiB. All 11 scene and 84 cue audio comparisons passed; minimum scene
+  correlation 0.99977 and cue correlation 0.99956. Two scene boundaries needed
+  a one-sample 24 kHz resampling alignment, recorded explicitly.
+- Extracted 33 encoded before/after/midpoint frames. Review prompted a real
+  Hack toolchain/display diagram, continuous six-step workflow numbering,
+  meaningful engineering footers and a distinct premise-led opening.
+- Added source-verified RTL-size progression at the closing project cue. Bars
+  use a dated nonblank source snapshot, not chip area or a quality metric.
+- Fixed cinematic opening loop coordinates after independent review; actual
+  13/25/38-second frames showed continuous footage after the correction.
+- Parallel renders plus browser-still batches caused a cinematic page timeout.
+  Heavy rendering is now sequential, with a bounded cache and longer timeout.
+  Failed attempts are not described as completed films.
+- Hardened helpers against silent-cue NaN, mutable props during rendering,
+  nested narrator output paths and cross-clip overwrite collisions. Focused
+  author tests cover these contracts; reviewers did not rerun them.
