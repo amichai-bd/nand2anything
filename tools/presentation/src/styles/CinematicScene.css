@@ -985,3 +985,32 @@
 .cinematic .cine-evidence-focus.is-dashboard > section > small {
   font-size: 14px;
 }
+.cinematic .cine-source-count {
+  font-size: 29px;
+  color: #e1d2b3;
+  margin-top: 21px;
+  font-variant-numeric: tabular-nums;
+}
+.cinematic .cine-source-bar {
+  height: 4px;
+  background: #d8c6a21a;
+  margin-top: 12px;
+}
+.cinematic .cine-source-bar > i {
+  height: 100%;
+  display: block;
+  background: #d8c6a2;
+}
+.cinematic .cine-size-caption {
+  font-size: 18px;
+  line-height: 1.6;
+  color: #c0cbbf;
+  margin-top: 25px;
+}
+.cinematic .cine-size-caption > span {
+  font-size: 16px;
+  color: #a6b7aa;
+}
+.cinematic .cine-closing-rule {
+  margin-top: 25px;
+}
