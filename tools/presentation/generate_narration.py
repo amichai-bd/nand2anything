@@ -30,6 +30,9 @@ def main():
     clause_map=json.loads(a.clause_map.read_text()) if a.clause_map else {}
     for sentence,clauses in clause_map.items():
         if ' '.join(clauses)!=sentence or not clauses:raise ValueError('Clause map must preserve exact canonical text')
+    public=(pathlib.Path(__file__).resolve().parent/'public').resolve()
+    a.output=a.output.resolve()
+    if not a.output.is_relative_to(public):raise ValueError('Narrator output must be beneath this package public directory')
     a.output.mkdir(parents=True,exist_ok=True)
     story=json.loads(a.story.read_text());model=a.models/'kokoro-v1.0.onnx';voices=a.models/'voices-v1.0.bin'
     manifest={'engine':'kokoro-onnx','engine_version':'0.6.1','voice':a.voice,'speed':a.speed,'sample_rate':24000,'cue_method':'Exact sample boundaries from independent sentence synthesis; not word-level forced alignment.','source_sha256':hashlib.sha256(a.story.read_bytes()).hexdigest(),'model_sha256':hashlib.sha256(model.read_bytes()).hexdigest(),'voices_sha256':hashlib.sha256(voices.read_bytes()).hexdigest(),'scenes':[]}
@@ -89,7 +92,7 @@ def main():
             temp.replace(path)
         final,rate=sf.read(path)
         if not np.isfinite(final).all() or (abs(final)>=.999).any():raise RuntimeError('Invalid or clipped output')
-        record={'number':n,'path':a.output.name+'/'+path.name,'duration_seconds':round(len(final)/sr,6),'target_seconds':scene['durationSeconds'],'recommended_min_scene_seconds':int(np.ceil(len(final)/sr+1.5)) if not explicit else scene['durationSeconds'],'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'peak':float(abs(final).max()),'clipped_samples':0,'segments':segment_records,'cues':cues,'loudness':loudness}
+        record={'number':n,'path':path.relative_to(public).as_posix(),'duration_seconds':round(len(final)/sr,6),'target_seconds':scene['durationSeconds'],'recommended_min_scene_seconds':int(np.ceil(len(final)/sr+1.5)) if not explicit else scene['durationSeconds'],'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'peak':float(abs(final).max()),'clipped_samples':0,'segments':segment_records,'cues':cues,'loudness':loudness}
         if explicit:
             record['segment_cues']=[{'id':f'scene-{n:02d}-segment-{i+1:02d}','start_seconds':seg['offsetSeconds'],'end_seconds':seg['offsetSeconds']+seg['durationSeconds'],'text':seg['text']} for i,seg in enumerate(segments)]
         manifest['scenes'].append(record);a.manifest.write_text(json.dumps(manifest,indent=2))
