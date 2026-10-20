@@ -630,7 +630,7 @@ const SceneView: React.FC<SceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const opacity = motion
+  const opacity = motion && scene.number !== 1
     ? interpolate(frame, [0, Math.round(fps * 0.4)], [0, 1], {
         extrapolateRight: "clamp",
       })
