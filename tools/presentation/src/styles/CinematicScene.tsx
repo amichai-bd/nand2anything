@@ -941,13 +941,13 @@ const Evidence: React.FC<{ frame: number; fps: number; scene: Scene }> = ({
     ],
   ];
   const cues = useContext(Cues);
-  const starts = [
-    0,
-    cueStart(cues, ["does not replace"], 6),
-    cueStart(cues, ["Those answer"], 12),
-    cueStart(cues, ["particular revisions"], 16),
-  ];
-  const phase = Math.min(3, stageAt(frame / fps, starts));
+  const seconds = frame / fps;
+  // The narrator lists the remaining evidence stages in one sentence.
+  // Keep them grouped rather than inventing per-word highlight timings.
+  const allEvidenceAt = cueStart(cues, ["does not replace"], 6);
+  const freshReviewAt = cueStart(cues, ["A later push needs a fresh review"], 25);
+  const freshReview = seconds >= freshReviewAt;
+  const allEvidence = seconds >= allEvidenceAt || freshReview;
   return (
     <>
       <div className="cine-chapter-heading">
@@ -962,7 +962,7 @@ const Evidence: React.FC<{ frame: number; fps: number; scene: Scene }> = ({
       </div>
       <div className="cine-evidence">
         {types.map((e, i) => (
-          <section key={e[0]} className={i === phase ? "is-active" : ""}>
+          <section key={e[0]} className={allEvidence || i === 0 ? "is-active" : ""}>
             <div className="cine-evidence-number">0{i + 1}</div>
             <span>{e[0]}</span>
             <h3>{e[1]}</h3>
@@ -971,8 +971,9 @@ const Evidence: React.FC<{ frame: number; fps: number; scene: Scene }> = ({
         ))}
       </div>
       <div className="cine-bottom-thesis">
-        Revision + configuration + workload + result. Every claim needs all
-        four.
+        {freshReview
+          ? "New revision. Fresh review. Evidence must match the change."
+          : "Revision + configuration + workload + result. Every claim needs all four."}
       </div>
     </>
   );
