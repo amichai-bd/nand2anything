@@ -16,6 +16,7 @@ import {
   type SceneProps,
 } from "../shared";
 import performance from "../../data/performance.json";
+import projectSize from "../../data/project-size.json";
 import "./CinematicScene.css";
 
 const Cues = createContext<NarrationCue[]>([]);
@@ -1016,8 +1017,33 @@ const Closing: React.FC<{
               <span>0{i + 1}</span>
               <strong>{p.isa}</strong>
               <small>{p.name}</small>
+              <div className="cine-source-count">
+                {Math.round(
+                  projectSize.projects[i].rtl_nonblank_lines *
+                    (motion ? reveal(frame, projectsAt * fps + i * 10, 36) : 1),
+                ).toLocaleString("en-US")}
+              </div>
+              <div className="cine-source-bar">
+                <i
+                  style={{
+                    width: `${((100 * projectSize.projects[i].rtl_nonblank_lines) / projectSize.projects[3].rtl_nonblank_lines) * (motion ? reveal(frame, projectsAt * fps + i * 10, 36) : 1)}%`,
+                  }}
+                />
+              </div>
             </div>
           ))}
+        </div>
+        <div
+          className="cine-size-caption"
+          style={{ opacity: motion ? reveal(frame, projectsAt * fps) : 1 }}
+        >
+          RTL nonblank lines · snapshot {projectSize.snapshot_date} /{" "}
+          {projectSize.snapshot_commit.slice(0, 7)}
+          <br />
+          <span>
+            Excludes third-party and shared code. Source size is not chip area,
+            quality or a direct complexity measure.
+          </span>
         </div>
         <div className="cine-closing-rule" />
         <div className="cine-closing-footnote">
