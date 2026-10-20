@@ -88,12 +88,14 @@ def validate_media(story, props, public):
 def validate_cues(story, manifest):
     """Recorded sample boundaries must reconstruct canonical narration exactly."""
     scenes={s['number']:s for s in story['scenes']}
-    if len(manifest['scenes']) != len(scenes):
+    if manifest.get('sample_rate') != 24000:
+        raise ValueError('Expected 24000 Hz narration cue clock')
+    if len(manifest['scenes']) != len(scenes) or {item['number'] for item in manifest['scenes']} != set(scenes):
         raise ValueError('Cue manifest must cover every scene')
     ids=set()
     for item in manifest['scenes']:
         scene=scenes[item['number']]
-        if item['duration_seconds'] > scene['durationSeconds']:
+        if not math.isfinite(item['duration_seconds']) or item['duration_seconds'] <= 0 or item['duration_seconds'] > scene['durationSeconds']:
             raise ValueError('Narration exceeds scene')
         if ' '.join(c['text'] for c in item['cues']) != scene['narration']:
             raise ValueError('Cue text differs from canonical narration')
