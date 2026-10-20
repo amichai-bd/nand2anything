@@ -105,3 +105,24 @@ review. Current full-film render passes are review artifacts, not final approval
   returns to the measurement/correctness loop at the exact sentence cue.
 - A content-contract test binds those semantic states to existing measured
   cue IDs. No narration, timing, numeric evidence or private media changed.
+
+## Clean reproduction and edit safety
+
+- Installed the exact npm lockfile and optional voice requirements in a fresh
+  isolated source copy and Python 3.12 environment. TypeScript, 22 initial
+  author tests, timeline checks, pip consistency and pinned model hashes passed.
+- Changed a title in that copy, confirmed stale source/cue rejection, explicitly
+  reconciled unchanged speech, regenerated props and rendered a real narrated
+  60-frame smoke film. The encoded frame contains the changed title.
+- Added exact original-footage ranges and a complete local voice/edit/render
+  recipe. No credentials, original clips, model weights or generated WAVs enter Git.
+- Independent read-only review found two edge cases: same-duration old films
+  accepting new captions, and montage-slot edits reusing old speech placement.
+  Both now fail closed with focused regression tests and exact source identities.
+- Optional MP4 captions preserve encoded video/audio stream hashes. The actual
+  muxer may select its first subtitle by default despite a disabled disposition;
+  documentation and receipts report this rather than promising player behavior.
+  Uncaptioned films and the SRT sidecar remain the default delivery choice.
+- CI at 1762b77 again failed the untouched Linux ASIC lifecycle test while
+  reading a vanished /proc/1716448/stat entry. The exact run is 39501324644;
+  this is not represented as a green repository gate or fixed by presentation edits.
