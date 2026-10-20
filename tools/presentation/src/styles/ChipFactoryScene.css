@@ -1137,3 +1137,5 @@
 }
 
 .chip-factory .cf-tradeoff{font-size:19px;line-height:1.35;color:#684928;margin-top:18px;padding:10px 12px;background:#f1e5cf;border-left:3px solid #df6a35}.chip-factory .cf-tradeoff+.cf-perf-meta{margin-top:14px;padding-top:12px}
+
+.chip-factory .cf-rtl-size{width:100px;margin-left:auto;flex-shrink:0;color:#087f80;text-align:right}.chip-factory .cf-rtl-size>strong{font-size:32px;letter-spacing:-1px}.chip-factory .cf-rtl-size>div{height:8px;background:#e3e9dc;width:100%;margin-top:10px;border-radius:2px;overflow:hidden}.chip-factory .cf-rtl-size i{display:block;height:100%;background:#087f80}.chip-factory .cf-source-size-note{text-align:center;padding:22px 10px 0;color:#4c6571}.chip-factory .cf-source-size-note strong{font-size:19px;display:block;margin-bottom:9px}.chip-factory .cf-source-size-note span{font-size:17px;display:block}.chip-factory .cf-source-size-note+.cf-hero-note{padding-top:16px}
