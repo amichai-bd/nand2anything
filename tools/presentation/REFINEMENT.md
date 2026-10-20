@@ -64,3 +64,18 @@ review. Current full-film render passes are review artifacts, not final approval
 - Hardened helpers against silent-cue NaN, mutable props during rendering,
   nested narrator output paths and cross-clip overwrite collisions. Focused
   author tests cover these contracts; reviewers did not rerun them.
+
+## Encoded factory review and opening identity
+
+- Factory first full film completed: 523.008 seconds, 1080p H.264/AAC,
+  40.5 MB. All 11 scene and 84 cue audio comparisons passed. Its closing
+  predates the source-size refinement, so this is a review pass, not the
+  final current-source export.
+- Made each opening's premise legible at frame zero, avoiding an empty
+  thumbnail while retaining later sentence-cued concept reveals. Closing
+  cards hold through the end without fading out over the final narration.
+- CI at 8fdbf9d passed all presentation suites, compile and whitespace checks;
+  one unrelated Linux ASIC driver lifecycle test failed when its /proc
+  process entry vanished during a read. No unrelated source was changed.
+- Extended encoded-frame receipts to include both sides of montage clip
+  transitions and the final held frame, not just scene boundaries/midpoints.
