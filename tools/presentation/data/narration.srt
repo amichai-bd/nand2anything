@@ -1,0 +1,335 @@
+1
+00:00:00,250 --> 00:00:07,077
+The point I want to make is simple: using AI to build hardware is possible, and it is more achievable than ever.
+
+2
+00:00:07,297 --> 00:00:10,411
+nand2anything is how I’m exploring that in practice.
+
+3
+00:00:10,631 --> 00:00:12,914
+I call it an AI-driven chip factory,
+
+4
+00:00:13,134 --> 00:00:16,249
+but the factory includes the whole engineering operation:
+
+5
+00:00:16,469 --> 00:00:24,959
+hardware, RTL, verification, software, FPGA implementation, build infrastructure, DevOps, CI, and regression.
+
+6
+00:00:25,179 --> 00:00:29,190
+The goal is to coordinate those activities around a working system.
+
+7
+00:00:29,410 --> 00:00:36,877
+I’ll show four projects, then explain how I use GitHub and autonomous agents to organize the work and keep improving it.
+
+8
+00:00:40,250 --> 00:00:43,002
+I think of the factory as connected workstreams.
+
+9
+00:00:43,222 --> 00:00:45,462
+Architecture defines interfaces.
+
+10
+00:00:45,682 --> 00:00:47,986
+RTL and software implement them.
+
+11
+00:00:48,206 --> 00:00:51,278
+DV, QA, and regression test the behavior.
+
+12
+00:00:51,498 --> 00:00:56,042
+Build and FPGA flows tell us whether the design can be implemented.
+
+13
+00:00:56,262 --> 00:01:00,187
+Git, GitHub, and CI keep changes traceable and integrated.
+
+14
+00:01:00,407 --> 00:01:09,197
+The feedback goes in both directions: a failing test can change the implementation, and a performance measurement can send us back to the architecture.
+
+15
+00:01:09,417 --> 00:01:16,286
+The four projects exercise different parts of this operation, from a Hack computer to a system that boots Linux.
+
+16
+00:01:20,250 --> 00:01:23,450
+With Tetris, the system is small enough to see the whole stack.
+
+17
+00:01:23,670 --> 00:01:32,907
+The hardware implements the Hack architecture, with its CPU, memory, and monochrome screen, plus the FPGA display and debug interfaces.
+
+18
+00:01:33,127 --> 00:01:42,557
+The software side includes a Jack compiler, VM translator, assembler, a minimal Jack operating-system library, and Tetris written in Jack.
+
+19
+00:01:42,777 --> 00:01:54,531
+That gives me a concrete end-to-end target: a source-language program becomes machine instructions, those instructions update screen memory, and the FPGA produces the display.
+
+20
+00:01:54,751 --> 00:01:59,103
+It’s a useful example because every layer has a visible responsibility.
+
+21
+00:02:02,250 --> 00:02:05,642
+nand2mario changes the problem to compatibility.
+
+22
+00:02:05,862 --> 00:02:10,982
+The processor implements the Game Boy’s LR35902 architecture.
+
+23
+00:02:11,202 --> 00:02:21,762
+The system also needs the pixel processing unit, cartridge banking, timers, interrupts, and OAM DMA, with behavior that existing software expects.
+
+24
+00:02:21,982 --> 00:02:26,825
+I use a custom triple-buffered path to take the Game Boy image to VGA.
+
+25
+00:02:27,045 --> 00:02:32,698
+On the software side, the work includes the loader, menu, packaging, and verification tools.
+
+26
+00:02:32,918 --> 00:02:36,587
+The software work makes existing games usable on this platform.
+
+27
+00:02:36,807 --> 00:02:42,482
+The implementation focuses on graphics and gameplay, with audio output still outside its scope.
+
+28
+00:02:46,250 --> 00:02:51,626
+Doom moves to a custom six-stage, single-issue RV32IM processor.
+
+29
+00:02:51,846 --> 00:02:57,798
+Now caches, branch prediction, prefetching, and external SDRAM are part of the story.
+
+30
+00:02:58,018 --> 00:03:03,501
+The display uses two indexed framebuffer banks and a palette, with swaps at vertical blanking.
+
+31
+00:03:03,721 --> 00:03:10,867
+The software runs bare metal: startup code, memory layout, runtime support, and a DoomGeneric platform port.
+
+32
+00:03:11,087 --> 00:03:16,655
+The platform integrates the upstream Doom engine through DoomGeneric and uses Freedoom assets.
+
+33
+00:03:16,875 --> 00:03:21,697
+What matters here is integration across the memory hierarchy and the application.
+
+34
+00:03:21,917 --> 00:03:28,807
+A processor can execute instructions correctly while the larger system still has performance or interface problems.
+
+35
+00:03:31,250 --> 00:03:35,133
+Linux brings operating-system support into the hardware design.
+
+36
+00:03:35,353 --> 00:03:47,555
+The processor implements RV32IMA, machine, supervisor, and user modes, the supporting CSRs, atomic operations, and Sv32 virtual memory.
+
+37
+00:03:47,775 --> 00:03:54,922
+There are separate instruction and data TLBs, caches, branch prediction, and interrupt and timer infrastructure.
+
+38
+00:03:55,142 --> 00:04:04,763
+The system also includes SDRAM clock-domain crossing, boot-only UART-to-SDRAM DMA, and a custom text VGA engine.
+
+39
+00:04:04,983 --> 00:04:10,253
+PMON and performance counters help expose bottlenecks instead of leaving us to guess.
+
+40
+00:04:10,473 --> 00:04:18,302
+The software work covers boot, device trees, drivers, and integration with OpenSBI, Linux, and the root filesystem.
+
+41
+00:04:18,522 --> 00:04:25,839
+The result is a custom hardware platform that brings established open-source software all the way to a live Linux shell.
+
+42
+00:04:28,250 --> 00:04:32,367
+Here is the Game Boy-compatible system running on the FPGA.
+
+43
+00:04:32,587 --> 00:04:39,841
+The processor, pixel pipeline, cartridge interface, and custom display buffers have to agree well enough for the game to play.
+
+44
+00:04:43,250 --> 00:04:49,586
+Doom exercises a different machine: a custom RISC-V processor, caches, and external memory.
+
+45
+00:04:49,806 --> 00:04:53,710
+The game writes into a back buffer while VGA scans the other one.
+
+46
+00:04:53,930 --> 00:04:57,599
+What you see is the hardware and software platform working together.
+
+47
+00:05:03,250 --> 00:05:06,919
+And this is Linux on the custom processor, reaching a live shell.
+
+48
+00:05:11,250 --> 00:05:13,511
+The ASCII donut runs above that stack.
+
+49
+00:05:13,731 --> 00:05:19,769
+It makes the result visible, but performance measurements still need a defined workload and configuration.
+
+50
+00:05:23,250 --> 00:05:26,450
+GitHub gives this operation a shared project state.
+
+51
+00:05:26,670 --> 00:05:34,094
+An epic organizes the goal; issues define bounded outcomes, scope, acceptance criteria, and dependencies.
+
+52
+00:05:34,314 --> 00:05:41,717
+Firstmate, the orchestrating agent, selects and claims work, then assigns implementation in a separate branch and worktree.
+
+53
+00:05:41,937 --> 00:05:44,987
+That gives parallel work isolated working directories.
+
+54
+00:05:45,207 --> 00:05:48,173
+The author updates the code and its specification,
+
+55
+00:05:48,393 --> 00:05:50,590
+runs the tests, and fixes failures
+
+56
+00:05:50,810 --> 00:05:53,242
+before opening a pull request with evidence.
+
+57
+00:05:53,462 --> 00:05:57,579
+A separate reviewer checks the exact revision and audits that evidence.
+
+58
+00:05:57,799 --> 00:06:01,085
+In the current workflow, the reviewer does not rerun the tests.
+
+59
+00:06:01,305 --> 00:06:08,537
+Once findings are resolved, required checks are green, and the regression evidence is acceptable, the change can merge.
+
+60
+00:06:08,757 --> 00:06:12,853
+Routine, in-scope issue-to-merge work does not need a human checkpoint.
+
+61
+00:06:13,073 --> 00:06:17,766
+I set direction and acceptance intent, and handle decisions beyond that scope.
+
+62
+00:06:19,250 --> 00:06:22,919
+Performance did not improve through one change or one benchmark.
+
+63
+00:06:23,139 --> 00:06:29,497
+We tracked several views of the system: IPC, boot phases, cached workloads, and frames per second.
+
+64
+00:06:29,717 --> 00:06:32,362
+Different changes attacked different bottlenecks.
+
+65
+00:06:32,582 --> 00:06:34,971
+Cache geometry reduced memory pressure.
+
+66
+00:06:35,191 --> 00:06:37,645
+Branch prediction reduced redirect stalls.
+
+67
+00:06:37,865 --> 00:06:41,257
+TLB capacity improved translation behavior.
+
+68
+00:06:41,477 --> 00:06:49,626
+Prefetch and instruction supply kept useful work moving, while SDRAM width and clock changes improved the memory path.
+
+69
+00:06:49,846 --> 00:06:53,323
+The important point is not to add those percentages together.
+
+70
+00:06:53,543 --> 00:06:58,045
+Each result belongs to its own workload, revisions, and configuration.
+
+71
+00:06:58,265 --> 00:07:03,555
+Simulation slice FPS is also different from full-frame performance on the board.
+
+72
+00:07:03,775 --> 00:07:11,605
+PMON and performance counters close the loop: measure, identify a bottleneck, implement, check correctness, and measure again.
+
+73
+00:07:17,250 --> 00:07:20,343
+In this workflow, CI is one part of the evidence.
+
+74
+00:07:20,563 --> 00:07:29,801
+The current CI gate runs fast Python and static checks; it does not replace RTL simulation, Quartus results, or board validation.
+
+75
+00:07:30,021 --> 00:07:35,098
+Those answer different questions and apply to particular revisions and configurations.
+
+76
+00:07:35,318 --> 00:07:41,675
+I want a performance claim tied to its baseline and workload, and a bug fix tied to the failure it addresses.
+
+77
+00:07:41,895 --> 00:07:45,010
+A later push needs a fresh review of the new revision.
+
+78
+00:07:45,230 --> 00:07:56,302
+This is where build infrastructure, QA, and regression become essential: they help keep an autonomous project from confusing progress on a task with a verified improvement.
+
+79
+00:08:00,250 --> 00:08:09,359
+My takeaway is that AI can help build complete hardware systems, and it can coordinate much more of the engineering work than code generation alone.
+
+80
+00:08:09,579 --> 00:08:15,126
+These four projects cover different architectures, software stacks, and integration problems.
+
+81
+00:08:15,346 --> 00:08:26,546
+What makes the approach useful is the combination: clear intent, autonomous execution within scope, build and verification infrastructure, review, and measurable improvement.
+
+82
+00:08:26,766 --> 00:08:29,881
+That is the factory I’m building with nand2anything.
+
+83
+00:08:30,101 --> 00:08:35,839
+The demonstrated outputs today are FPGA systems; ASIC work is still exploratory.
+
+84
+00:08:36,059 --> 00:08:40,305
+For me, the next question is how far this engineering process can scale.
