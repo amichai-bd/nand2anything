@@ -85,6 +85,16 @@ class PresentationTests(unittest.TestCase):
             changed['scenes'][0]['cues'][0][field]=value
             with self.assertRaises(ValueError): presentation.validate_cues(self.story,changed)
 
+    def test_reject_bad_cue_clock_coverage_and_duration(self):
+        manifest=presentation.load('narration-cues.json')
+        for field,value in [('sample_rate',48000)]:
+            changed=copy.deepcopy(manifest);changed[field]=value
+            with self.assertRaises(ValueError): presentation.validate_cues(self.story,changed)
+        changed=copy.deepcopy(manifest);changed['scenes'][1]=changed['scenes'][0]
+        with self.assertRaises(ValueError): presentation.validate_cues(self.story,changed)
+        changed=copy.deepcopy(manifest);changed['scenes'][0]['duration_seconds']=float('nan')
+        with self.assertRaises(ValueError): presentation.validate_cues(self.story,changed)
+
     def test_empty_media_is_supported(self):
         presentation.validate_media(self.story,{'motion':False,'narration':{},'clips':{}},ROOT/'public')
 
