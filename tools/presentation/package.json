@@ -11,9 +11,9 @@
     "bundle": "remotion bundle src/index.tsx --out-dir=../../workdir/presentation/bundle",
     "still": "remotion still src/index.tsx Technical ../../workdir/presentation/still.png --frame=0",
     "smoke": "remotion render src/index.tsx Technical ../../workdir/presentation/smoke.mp4 --frames=0-59 --scale=0.5",
-    "render": "remotion render src/index.tsx Technical ../../workdir/presentation/Technical.mp4 --concurrency=2 --offthreadvideo-cache-size-in-bytes=134217728 --offthreadvideo-threads=1 --timeout=120000 --audio-bitrate=128k",
-    "render:factory": "remotion render src/index.tsx ChipFactory ../../workdir/presentation/ChipFactory.mp4 --concurrency=2 --offthreadvideo-cache-size-in-bytes=134217728 --offthreadvideo-threads=1 --timeout=120000 --audio-bitrate=128k",
-    "render:cinematic": "remotion render src/index.tsx Cinematic ../../workdir/presentation/Cinematic.mp4 --concurrency=2 --offthreadvideo-cache-size-in-bytes=134217728 --offthreadvideo-threads=1 --timeout=120000 --audio-bitrate=128k"
+    "render": "python3 render_drafts.py --styles Technical",
+    "render:factory": "python3 render_drafts.py --styles ChipFactory",
+    "render:cinematic": "python3 render_drafts.py --styles Cinematic"
   },
   "dependencies": {
     "@remotion/cli": "4.0.537",
