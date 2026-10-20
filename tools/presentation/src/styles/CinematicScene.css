@@ -1014,3 +1014,32 @@
 .cinematic .cine-closing-rule {
   margin-top: 25px;
 }
+.cinematic .cine-closing-cta {
+  margin-top: 58px;
+  padding: 30px 0 25px;
+  border-top: 1px solid #d8c6a244;
+  width: 1290px;
+}
+.cinematic .cine-closing-cta > span {
+  font-size: 16px;
+  letter-spacing: 3px;
+  color: #b7ceb5;
+}
+.cinematic .cine-closing-cta > strong {
+  font-size: 38px;
+  font-weight: 500;
+  display: block;
+  color: #e6d5b3;
+  margin: 22px 0 24px;
+  letter-spacing: 0.2px;
+}
+.cinematic .cine-closing-cta > div {
+  font-size: 25px;
+  color: #b6c5ba;
+}
+.cinematic .cine-closing-cta > small {
+  font-size: 17px;
+  color: #96aa9c;
+  display: block;
+  margin-top: 13px;
+}
