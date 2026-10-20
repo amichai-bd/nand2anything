@@ -1,5 +1,6 @@
 import { staticFile } from "remotion";
 import story from "../data/story.json";
+import narratorEvidence from "../data/narration-cues.json";
 export { story };
 export type Scene = (typeof story.scenes)[number];
 export type Clip = {
@@ -9,12 +10,23 @@ export type Clip = {
   trimBeforeSeconds: number;
   label: string;
 };
-export type Narration = { src: string; durationSeconds: number };
+export type Narration = {
+  src: string;
+  durationSeconds: number;
+  sha256?: string;
+};
 export type MediaProps = {
   motion: boolean;
   narration: Record<string, Narration>;
   clips: Record<string, Clip[]>;
   narrationCues?: Record<string, NarrationCue[]>;
+  storyRevision?: Array<{
+    number: number;
+    startSeconds: number;
+    durationSeconds: number;
+    narration: string;
+  }>;
+  narrationManifestSha256?: string;
 };
 export const defaults: MediaProps = { motion: true, narration: {}, clips: {} };
 export const fps = 30;
@@ -39,6 +51,41 @@ export function localAsset(src: string): string {
 }
 
 export function validateProps(props: MediaProps) {
+  if (Object.keys(props.narration).length) {
+    const expectedStory = story.scenes.map(
+      ({ number, startSeconds, durationSeconds, narration }) => ({
+        number,
+        startSeconds,
+        durationSeconds,
+        narration,
+      }),
+    );
+    if (JSON.stringify(props.storyRevision) !== JSON.stringify(expectedStory))
+      throw new Error(
+        "Stale story props: adopt narration, then run prepare_media.py.",
+      );
+    for (const [id, item] of Object.entries(props.narration)) {
+      const evidence = narratorEvidence.scenes.find(
+        (scene) => String(scene.number) === id,
+      );
+      const expectedCues = evidence?.cues.map((cue) => ({
+        id: cue.id,
+        startSeconds: cue.start_seconds,
+        endSeconds: cue.end_seconds,
+        text: cue.text,
+      }));
+      if (
+        !evidence ||
+        item.sha256 !== evidence.sha256 ||
+        item.durationSeconds !== evidence.duration_seconds ||
+        JSON.stringify(props.narrationCues?.[id]) !==
+          JSON.stringify(expectedCues)
+      )
+        throw new Error(
+          "Stale narrator identity or cues: regenerate/adopt and prepare props. Run the Python media preflight to verify actual file hashes.",
+        );
+    }
+  }
   for (const [id, cues] of Object.entries(props.narrationCues ?? {})) {
     const scene = story.scenes.find((s) => String(s.number) === id);
     let end = 0;
