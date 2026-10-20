@@ -1,0 +1,996 @@
+{
+  "schema_version": 1,
+  "project": "nand2linux",
+  "verified_at_utc": "2026-10-20T19:36:51Z",
+  "verification": "Read repository source records and PR description through authenticated GitHub connector; no benchmarks rerun and no independent audit of raw historical receipts.",
+  "sources": [
+    {
+      "url": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.json",
+      "blob_sha": "aa4ef25095a02ff68c115eb7301cf204ae536d5f"
+    },
+    {
+      "url": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.md",
+      "blob_sha": "f3778287493a1ae3ac5ec343bf096e7ad43b3ff2"
+    },
+    {
+      "url": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/README.md"
+    },
+    {
+      "url": "https://amichai-bd.github.io/nand2anything/n2l-perf/"
+    }
+  ],
+  "presentation_rules": [
+    "Never add or multiply percentages across different benchmarks or unmatched configurations.",
+    "Keep frozen microbenchmark IPC, weighted Linux boot IPC, simulated donut slice FPS, and physical full-frame donut FPS in separate charts/cards.",
+    "Physical board observations below are absolute historical observations, not a matched A/B claim or general Linux speedup.",
+    "Do not imply all changes improve all workloads. Show unchanged metrics and documented tradeoffs.",
+    "Clock frequency is not IPC, Fmax is not achieved operating clock, and nominal doubling is not a measured 2x application speedup.",
+    "Do not call these AI productivity benchmarks or fabricate engineering-time/cost savings.",
+    "These records are historical October 2–9 evidence, not performance of current main."
+  ],
+  "method": {
+    "suite_overlay_commit": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+    "suite": "Frozen binaries across 25 historical merge commits (#33 through #384). RTL and SV fixtures remain historical; DV Python/C/assembly/linker files overlaid from pinned revision.",
+    "kernel": "13 ideal-memory steady-state kernels; IPC uses difference between n=7 and n=1, then geomean. This estimator can exceed 1 in individual kernels; do not interpret it as superscalar retirement.",
+    "donut": "Frozen 768-point renderer; cached SoC over pin-level SDRAM model, first pass cold and third warm. Slice FPS = selected clock / slice cycles; NOT an 80x30 full frame or physical board FPS.",
+    "store_miss": "Five cached-SoC kernels with 16 KiB four-way geometry where accepted, otherwise row default (same before #266).",
+    "toolchains": "Verilator 5.052, cocotb 2.1.0; riscv64-unknown-elf-gcc13.2.0 for donut/VIPT/store-miss; Buildroot riscv32-musl-gcc13.4.0 for core benchmark.",
+    "review_limitation": "Frozen-suite docs say batches were merged by author under owner authorization without independent review.",
+    "boot": "Fast and Standard are distinct weighted boot-phase simulation tiers. Matched pair identities include image/workload/phase table/cache profile; rounded source metrics may yield slightly different recomputed percentages from recorded deltas."
+  },
+  "milestones": [
+    {
+      "pr": 61,
+      "title": "I/D caches grow to 16 KB, 4-way VIPT-ready",
+      "date": "2026-10-03",
+      "source_url": "https://github.com/amichai-bd/nand2anything/pull/61",
+      "frozen_suite": {
+        "before_pr": 60,
+        "before_commit": "c21dcf7b133fa59d35c9c4e8d22561cf0b2f6864",
+        "after_commit": "388b84f7e55ffc1a897f47578fdd2cd2847673bf",
+        "overlay_commit": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+        "metrics": [
+          {
+            "metric": "core_kernel_geomean_ipc",
+            "before": 0.4674,
+            "after": 0.4674,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_warm_ipc",
+            "before": 0.4374,
+            "after": 0.4461,
+            "relative_percent": 1.99,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_slice_fps_at_25mhz",
+            "before": 45.09,
+            "after": 45.99,
+            "relative_percent": 2,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "store_miss_suite_ipc",
+            "before": 0.3397,
+            "after": 0.3397,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "vipt_ipc",
+            "before": null,
+            "after": null,
+            "relative_percent": null,
+            "derived_from_rounded_source": true
+          }
+        ],
+        "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.json",
+        "comparability": "Same frozen workload binaries and DV overlay; historical RTL differs. Not physical board measurements. See global method limitations."
+      },
+      "matched_boot_simulation": [],
+      "notes": ""
+    },
+    {
+      "pr": 176,
+      "title": "Four pending store misses, early load forwarding",
+      "date": "2026-10-05",
+      "source_url": "https://github.com/amichai-bd/nand2anything/pull/176",
+      "frozen_suite": {
+        "before_pr": 133,
+        "before_commit": "2bad7420df9cb8c41376f7d3f55bae9ad451a22b",
+        "after_commit": "fdb0e3a2ae31ce7a541f47ca07fcb01e5a084655",
+        "overlay_commit": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+        "metrics": [
+          {
+            "metric": "core_kernel_geomean_ipc",
+            "before": 0.4674,
+            "after": 0.4674,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_warm_ipc",
+            "before": 0.4465,
+            "after": 0.4465,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_slice_fps_at_25mhz",
+            "before": 46.03,
+            "after": 46.03,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "store_miss_suite_ipc",
+            "before": 0.3397,
+            "after": 0.4931,
+            "relative_percent": 45.16,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "vipt_ipc",
+            "before": 0.2169,
+            "after": 0.2175,
+            "relative_percent": 0.28,
+            "derived_from_rounded_source": true
+          }
+        ],
+        "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.json",
+        "comparability": "Same frozen workload binaries and DV overlay; historical RTL differs. Not physical board measurements. See global method limitations."
+      },
+      "matched_boot_simulation": [],
+      "notes": ""
+    },
+    {
+      "pr": 253,
+      "title": "SDRAM controller cleanup: exact tRCD, in-burst precharge",
+      "date": "2026-10-07",
+      "source_url": "https://github.com/amichai-bd/nand2anything/pull/253",
+      "frozen_suite": {
+        "before_pr": 237,
+        "before_commit": "003fbf4a876e25201860338995451136d43d07db",
+        "after_commit": "9b72f028a71027135c04b8a8576e4374867bbf71",
+        "overlay_commit": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+        "metrics": [
+          {
+            "metric": "core_kernel_geomean_ipc",
+            "before": 0.4674,
+            "after": 0.4674,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_warm_ipc",
+            "before": 0.4465,
+            "after": 0.4465,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_slice_fps_at_25mhz",
+            "before": 46.03,
+            "after": 46.03,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "store_miss_suite_ipc",
+            "before": 0.4931,
+            "after": 0.5375,
+            "relative_percent": 9,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "vipt_ipc",
+            "before": 0.2175,
+            "after": 0.2241,
+            "relative_percent": 3.03,
+            "derived_from_rounded_source": true
+          }
+        ],
+        "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.json",
+        "comparability": "Same frozen workload binaries and DV overlay; historical RTL differs. Not physical board measurements. See global method limitations."
+      },
+      "matched_boot_simulation": [],
+      "notes": ""
+    },
+    {
+      "pr": 266,
+      "title": "Product I-cache 64 KiB 8-way PIPT",
+      "date": "2026-10-07",
+      "source_url": "https://github.com/amichai-bd/nand2anything/pull/266",
+      "frozen_suite": {
+        "before_pr": 262,
+        "before_commit": "0b80f3fdc5bb59d817e75eb81ac310137f9a62d5",
+        "after_commit": "e80b362206fb4bd35920f8c0cbe6efb32722b91d",
+        "overlay_commit": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+        "metrics": [
+          {
+            "metric": "core_kernel_geomean_ipc",
+            "before": 0.4674,
+            "after": 0.4674,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_warm_ipc",
+            "before": 0.4465,
+            "after": 0.4465,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_slice_fps_at_25mhz",
+            "before": 46.03,
+            "after": 46.03,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "store_miss_suite_ipc",
+            "before": 0.5448,
+            "after": 0.5448,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "vipt_ipc",
+            "before": 0.2257,
+            "after": 0.2257,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          }
+        ],
+        "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.json",
+        "comparability": "Same frozen workload binaries and DV overlay; historical RTL differs. Not physical board measurements. See global method limitations."
+      },
+      "matched_boot_simulation": [
+        {
+          "tier": "fast",
+          "metric": "weighted_linux_boot_phase_ipc",
+          "unit": "instructions_per_cycle",
+          "before": 0.2734,
+          "after": 0.3885,
+          "reported_relative_percent": 42.11,
+          "before_commit": "ed114b21a88de4c470df01bcb9154631b5f9fa7e",
+          "after_commit": "d7f2847a70aaf8d8127526b89905da75de3b10cd",
+          "matched_identity_fields": [
+            "simulator",
+            "seed",
+            "profile",
+            "tier",
+            "phase_table",
+            "image",
+            "workload_sha256"
+          ],
+          "identity": {
+            "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+            "seed": 221,
+            "profile": "16k",
+            "phase_table_sha256": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+            "image": {
+              "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889"
+            },
+            "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198"
+          },
+          "sources": [
+            "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-07-pr0266.json"
+          ]
+        }
+      ],
+      "notes": "The product I-cache grows from 16 KiB 4-way to 64 KiB 8-way tree-PLRU (512 sets), which removes most I-side refills and SDRAM fetch reads; the D side is unchanged. D-fill latency rises slightly (owner-accepted), while every phase's IPC rises. Frozen warm donut/core/store-miss numbers show no improvement here: the small/default geometry fixtures do not represent all product I-cache capacity benefits. Do not substitute their unchanged values for Linux boot results."
+    },
+    {
+      "pr": 311,
+      "title": "F+D branch predictor (BTB64 + RAS8)",
+      "date": "2026-10-07",
+      "source_url": "https://github.com/amichai-bd/nand2anything/pull/311",
+      "frozen_suite": {
+        "before_pr": 328,
+        "before_commit": "458c388667b09cbaf26d88f3976f159a3fb498f3",
+        "after_commit": "35ac0ef6a7202daa0503000169ab8d1c7aa9606d",
+        "overlay_commit": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+        "metrics": [
+          {
+            "metric": "core_kernel_geomean_ipc",
+            "before": 0.4674,
+            "after": 0.6247,
+            "relative_percent": 33.65,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_warm_ipc",
+            "before": 0.4485,
+            "after": 0.5118,
+            "relative_percent": 14.11,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_slice_fps_at_25mhz",
+            "before": 46.23,
+            "after": 52.76,
+            "relative_percent": 14.13,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "store_miss_suite_ipc",
+            "before": 0.5959,
+            "after": 0.7278,
+            "relative_percent": 22.13,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "vipt_ipc",
+            "before": 0.2298,
+            "after": 0.2492,
+            "relative_percent": 8.44,
+            "derived_from_rounded_source": true
+          }
+        ],
+        "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.json",
+        "comparability": "Same frozen workload binaries and DV overlay; historical RTL differs. Not physical board measurements. See global method limitations."
+      },
+      "matched_boot_simulation": [
+        {
+          "tier": "fast",
+          "metric": "weighted_linux_boot_phase_ipc",
+          "unit": "instructions_per_cycle",
+          "before": 0.4338,
+          "after": 0.4562,
+          "reported_relative_percent": 5.159,
+          "before_commit": "543587a3683492c6542b2ed39fb7b6737231fa55",
+          "after_commit": "7747e4b2f4c7f5db84f93527f8f3acf7c044281d",
+          "matched_identity_fields": [
+            "simulator",
+            "seed",
+            "profile",
+            "tier",
+            "phase_table",
+            "image",
+            "workload_sha256"
+          ],
+          "identity": {
+            "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+            "seed": 221,
+            "profile": "16k",
+            "phase_table_sha256": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+            "image": {
+              "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889"
+            },
+            "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198"
+          },
+          "sources": [
+            "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-07-pr0311.json"
+          ]
+        },
+        {
+          "tier": "standard",
+          "metric": "weighted_linux_boot_phase_ipc",
+          "unit": "instructions_per_cycle",
+          "before": 0.4345,
+          "after": 0.4524,
+          "reported_relative_percent": 4.118,
+          "before_commit": "543587a3683492c6542b2ed39fb7b6737231fa55",
+          "after_commit": "7747e4b2f4c7f5db84f93527f8f3acf7c044281d",
+          "matched_identity_fields": [
+            "simulator",
+            "seed",
+            "profile",
+            "tier",
+            "phase_table",
+            "image",
+            "workload_sha256"
+          ],
+          "identity": {
+            "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+            "seed": 221,
+            "profile": "16k",
+            "phase_table_sha256": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+            "image": {
+              "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889"
+            },
+            "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198"
+          },
+          "sources": [
+            "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-07-pr0311.json"
+          ]
+        }
+      ],
+      "notes": "Adds branch prediction: a 64-entry fetch-stage BTB (2-bit counters, return entries from an 8-entry RAS) and a decode-stage fallback for jal and returns. Correct fetch-stage predictions remove both redirect bubbles of a taken transfer, decode-stage ones one; redirect CPI roughly halves."
+    },
+    {
+      "pr": 340,
+      "title": "I/D TLBs 8 -> 16 entries",
+      "date": "2026-10-07",
+      "source_url": "https://github.com/amichai-bd/nand2anything/pull/340",
+      "frozen_suite": {
+        "before_pr": 311,
+        "before_commit": "35ac0ef6a7202daa0503000169ab8d1c7aa9606d",
+        "after_commit": "7b636f1f01a9509e10964341e4c5cc8f3f68ab54",
+        "overlay_commit": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+        "metrics": [
+          {
+            "metric": "core_kernel_geomean_ipc",
+            "before": 0.6247,
+            "after": 0.6247,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_warm_ipc",
+            "before": 0.5118,
+            "after": 0.5118,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_slice_fps_at_25mhz",
+            "before": 52.76,
+            "after": 52.76,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "store_miss_suite_ipc",
+            "before": 0.7278,
+            "after": 0.7278,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "vipt_ipc",
+            "before": 0.2492,
+            "after": 0.261,
+            "relative_percent": 4.74,
+            "derived_from_rounded_source": true
+          }
+        ],
+        "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.json",
+        "comparability": "Same frozen workload binaries and DV overlay; historical RTL differs. Not physical board measurements. See global method limitations."
+      },
+      "matched_boot_simulation": [
+        {
+          "tier": "fast",
+          "metric": "weighted_linux_boot_phase_ipc",
+          "unit": "instructions_per_cycle",
+          "before": 0.4562,
+          "after": 0.4819,
+          "reported_relative_percent": 5.639,
+          "before_commit": "35ac0ef6a7202daa0503000169ab8d1c7aa9606d",
+          "after_commit": "3ebb53419edf80448e6ed456d2a278dae790b9d1",
+          "matched_identity_fields": [
+            "simulator",
+            "seed",
+            "profile",
+            "tier",
+            "phase_table",
+            "image",
+            "workload_sha256"
+          ],
+          "identity": {
+            "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+            "seed": 221,
+            "profile": "16k",
+            "phase_table_sha256": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+            "image": {
+              "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889"
+            },
+            "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198"
+          },
+          "sources": [
+            "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-07-pr0340.json"
+          ]
+        },
+        {
+          "tier": "standard",
+          "metric": "weighted_linux_boot_phase_ipc",
+          "unit": "instructions_per_cycle",
+          "before": 0.4524,
+          "after": 0.4746,
+          "reported_relative_percent": 4.891,
+          "before_commit": "35ac0ef6a7202daa0503000169ab8d1c7aa9606d",
+          "after_commit": "3ebb53419edf80448e6ed456d2a278dae790b9d1",
+          "matched_identity_fields": [
+            "simulator",
+            "seed",
+            "profile",
+            "tier",
+            "phase_table",
+            "image",
+            "workload_sha256"
+          ],
+          "identity": {
+            "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+            "seed": 221,
+            "profile": "16k",
+            "phase_table_sha256": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+            "image": {
+              "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889"
+            },
+            "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198"
+          },
+          "sources": [
+            "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-07-pr0340.json"
+          ]
+        }
+      ],
+      "notes": "16-entry I/D TLBs cut capacity misses with round-robin replacement and no extra pipeline stage. Fast and Standard improve weighted IPC; the combined DE2-115 build closes 25 MHz and passes Linux boot and shell checks. Frozen core and donut are unchanged; benefit is workload-sensitive and visible in VIPT/boot results."
+    },
+    {
+      "pr": 360,
+      "title": "x32 SDRAM, four-beat lines",
+      "date": "2026-10-08",
+      "source_url": "https://github.com/amichai-bd/nand2anything/pull/360",
+      "frozen_suite": {
+        "before_pr": 340,
+        "before_commit": "7b636f1f01a9509e10964341e4c5cc8f3f68ab54",
+        "after_commit": "549e48a76b68ab4e793ee8a7e84ea80d79500228",
+        "overlay_commit": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+        "metrics": [
+          {
+            "metric": "core_kernel_geomean_ipc",
+            "before": 0.6247,
+            "after": 0.6247,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_warm_ipc",
+            "before": 0.5118,
+            "after": 0.5118,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_slice_fps_at_25mhz",
+            "before": 52.76,
+            "after": 52.76,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "store_miss_suite_ipc",
+            "before": 0.7278,
+            "after": 0.7824,
+            "relative_percent": 7.5,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "vipt_ipc",
+            "before": 0.261,
+            "after": 0.2703,
+            "relative_percent": 3.56,
+            "derived_from_rounded_source": true
+          }
+        ],
+        "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.json",
+        "comparability": "Same frozen workload binaries and DV overlay; historical RTL differs. Not physical board measurements. See global method limitations."
+      },
+      "matched_boot_simulation": [
+        {
+          "tier": "fast",
+          "metric": "weighted_linux_boot_phase_ipc",
+          "unit": "instructions_per_cycle",
+          "before": 0.4819,
+          "after": 0.5253,
+          "reported_relative_percent": 8.991,
+          "before_commit": "7b636f1f01a9509e10964341e4c5cc8f3f68ab54",
+          "after_commit": "fb879f9cdceef43f7aa237cad59f52eaa0fd79d1",
+          "matched_identity_fields": [
+            "simulator",
+            "seed",
+            "profile",
+            "tier",
+            "phase_table",
+            "image",
+            "workload_sha256"
+          ],
+          "identity": {
+            "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+            "seed": 221,
+            "profile": "16k",
+            "phase_table_sha256": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+            "image": {
+              "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889"
+            },
+            "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198"
+          },
+          "sources": [
+            "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-07-pr0360.json"
+          ]
+        },
+        {
+          "tier": "standard",
+          "metric": "weighted_linux_boot_phase_ipc",
+          "unit": "instructions_per_cycle",
+          "before": 0.4746,
+          "after": 0.5241,
+          "reported_relative_percent": 10.45,
+          "before_commit": "7b636f1f01a9509e10964341e4c5cc8f3f68ab54",
+          "after_commit": "fb879f9cdceef43f7aa237cad59f52eaa0fd79d1",
+          "matched_identity_fields": [
+            "simulator",
+            "seed",
+            "profile",
+            "tier",
+            "phase_table",
+            "image",
+            "workload_sha256"
+          ],
+          "identity": {
+            "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+            "seed": 221,
+            "profile": "16k",
+            "phase_table_sha256": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+            "image": {
+              "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889"
+            },
+            "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198"
+          },
+          "sources": [
+            "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-07-pr0360.json"
+          ]
+        }
+      ],
+      "notes": "Fixed x32/BL4 halves the 16-byte SDRAM data phase at 25 MHz, preserving the 64 MiB map and 16-entry TLB. Fast/Standard mean fetch latency falls 15.73/15.64 to 10.83/10.80 cycles and fill latency 37.90/60.48 to 22.13/36.94; weighted IPC rises 8.991%/10.45% versus 7b636f1. Physical baseline: 2.506 FPS and ipc_milli 518; boot_s times host release write to prompt with USB batching uncertainty."
+    },
+    {
+      "pr": 367,
+      "title": "SDRAM ctrl and IO at 100 MHz, MC at 25 MHz",
+      "date": "2026-10-08",
+      "source_url": "https://github.com/amichai-bd/nand2anything/pull/367",
+      "frozen_suite": {
+        "before_pr": 360,
+        "before_commit": "549e48a76b68ab4e793ee8a7e84ea80d79500228",
+        "after_commit": "2c4606dc2d3ccc39e4ea9bb130193d1dbd09783d",
+        "overlay_commit": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+        "metrics": [
+          {
+            "metric": "core_kernel_geomean_ipc",
+            "before": 0.6247,
+            "after": 0.6247,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_warm_ipc",
+            "before": 0.5118,
+            "after": 0.5118,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_slice_fps_at_25mhz",
+            "before": 52.76,
+            "after": 52.76,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "store_miss_suite_ipc",
+            "before": 0.7824,
+            "after": 0.7824,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "vipt_ipc",
+            "before": 0.2703,
+            "after": 0.2703,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          }
+        ],
+        "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.json",
+        "comparability": "Same frozen workload binaries and DV overlay; historical RTL differs. Not physical board measurements. See global method limitations."
+      },
+      "matched_boot_simulation": [
+        {
+          "tier": "fast",
+          "metric": "weighted_linux_boot_phase_ipc",
+          "unit": "instructions_per_cycle",
+          "before": 0.5253,
+          "after": 0.5596,
+          "reported_relative_percent": 6.537,
+          "before_commit": "549e48a76b68ab4e793ee8a7e84ea80d79500228",
+          "after_commit": "741b63a6862e74d32798c51bfc1102424946aeb2",
+          "matched_identity_fields": [
+            "simulator",
+            "seed",
+            "profile",
+            "tier",
+            "phase_table",
+            "image",
+            "workload_sha256"
+          ],
+          "identity": {
+            "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+            "seed": 221,
+            "profile": "16k",
+            "phase_table_sha256": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+            "image": {
+              "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889"
+            },
+            "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198"
+          },
+          "sources": [
+            "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-08-pr0367.json"
+          ]
+        },
+        {
+          "tier": "standard",
+          "metric": "weighted_linux_boot_phase_ipc",
+          "unit": "instructions_per_cycle",
+          "before": 0.5241,
+          "after": 0.5685,
+          "reported_relative_percent": 8.458,
+          "before_commit": "549e48a76b68ab4e793ee8a7e84ea80d79500228",
+          "after_commit": "741b63a6862e74d32798c51bfc1102424946aeb2",
+          "matched_identity_fields": [
+            "simulator",
+            "seed",
+            "profile",
+            "tier",
+            "phase_table",
+            "image",
+            "workload_sha256"
+          ],
+          "identity": {
+            "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+            "seed": 221,
+            "profile": "16k",
+            "phase_table_sha256": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+            "image": {
+              "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889"
+            },
+            "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198"
+          },
+          "sources": [
+            "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-08-pr0367.json"
+          ]
+        }
+      ],
+      "notes": "Controller/IO100MHz and device100MHz/-3ns; MC/CPU/cache/peripherals25MHz and software12.5MHz units unchanged. Seed221 Fast IPC+6.54%; board digest/5shellchecks PASS, stock HUD392.0ms/299samples; IPC300frames/2000551001cycles/1047191757instret/perf_ok1/errno0/rejected0. Actual09 pad-to-D[1.453,3.594]ns/FF[1.565,3.834]ns, DQhold+.457ns, outward[1.4,4.0]ns conservatively+.740setup/+.400hold; boot hostcommitwritecompletion->prompt has USB batching uncertainty. Frozen core/donut/store-miss/VIPT values are unchanged: this harness does not represent every product clock-domain gain. CPU remains 25 MHz, not 100 MHz."
+    },
+    {
+      "pr": 384,
+      "title": "Eight fetch lines, two sequential ahead slots",
+      "date": "2026-10-09",
+      "source_url": "https://github.com/amichai-bd/nand2anything/pull/384",
+      "frozen_suite": {
+        "before_pr": 367,
+        "before_commit": "2c4606dc2d3ccc39e4ea9bb130193d1dbd09783d",
+        "after_commit": "d7bdc37be5afcc88679d8f77fd1ddf9e0788a0e6",
+        "overlay_commit": "84eed81ea9bf5d9f1e9c94989fbd41ea1ae7e505",
+        "metrics": [
+          {
+            "metric": "core_kernel_geomean_ipc",
+            "before": 0.6247,
+            "after": 0.6247,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_warm_ipc",
+            "before": 0.5118,
+            "after": 0.5173,
+            "relative_percent": 1.07,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "cached_donut_slice_fps_at_25mhz",
+            "before": 52.76,
+            "after": 53.33,
+            "relative_percent": 1.08,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "store_miss_suite_ipc",
+            "before": 0.7824,
+            "after": 0.7824,
+            "relative_percent": 0,
+            "derived_from_rounded_source": true
+          },
+          {
+            "metric": "vipt_ipc",
+            "before": 0.2703,
+            "after": 0.2723,
+            "relative_percent": 0.74,
+            "derived_from_rounded_source": true
+          }
+        ],
+        "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.json",
+        "comparability": "Same frozen workload binaries and DV overlay; historical RTL differs. Not physical board measurements. See global method limitations."
+      },
+      "matched_boot_simulation": [
+        {
+          "tier": "fast",
+          "metric": "weighted_linux_boot_phase_ipc",
+          "unit": "instructions_per_cycle",
+          "before": 0.5596,
+          "after": 0.5694,
+          "reported_relative_percent": 1.76,
+          "before_commit": "206b4f74d24cfe5522994757aa44e694f01e5e96",
+          "after_commit": "ce492fc61ec5a1ddf3f100906f126c95f38f69bd",
+          "matched_identity_fields": [
+            "simulator",
+            "seed",
+            "profile",
+            "tier",
+            "phase_table",
+            "image",
+            "workload_sha256"
+          ],
+          "identity": {
+            "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+            "seed": 221,
+            "profile": "16k",
+            "phase_table_sha256": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+            "image": {
+              "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889"
+            },
+            "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198"
+          },
+          "sources": [
+            "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-08-pr0384.json"
+          ]
+        },
+        {
+          "tier": "standard",
+          "metric": "weighted_linux_boot_phase_ipc",
+          "unit": "instructions_per_cycle",
+          "before": 0.5685,
+          "after": 0.5769,
+          "reported_relative_percent": 1.474,
+          "before_commit": "206b4f74d24cfe5522994757aa44e694f01e5e96",
+          "after_commit": "ce492fc61ec5a1ddf3f100906f126c95f38f69bd",
+          "matched_identity_fields": [
+            "simulator",
+            "seed",
+            "profile",
+            "tier",
+            "phase_table",
+            "image",
+            "workload_sha256"
+          ],
+          "identity": {
+            "simulator": "Verilator 5.052 2026-09-05 rev v5.052",
+            "seed": 221,
+            "profile": "16k",
+            "phase_table_sha256": "dcbc4056f02f147fb3694cc7bed8f5e0db12bb2ba10211aa691628e52dafa359",
+            "image": {
+              "memory_sha256": "481475a2511800b970cf91b287ee0a2e2969724815b7184b4164b37d45884889"
+            },
+            "workload_sha256": "ad488fd07cf130ccb17655d91224500aa0b8b65a9b84d7d42723c6093b0da198"
+          },
+          "sources": [
+            "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-08-pr0384.json"
+          ]
+        }
+      ],
+      "notes": "Fixed8+2 +1.759922% Fast/+1.474040% Standard; owner accepts lower gain. ce492 runs strictly reuse ea76. Hardware973+SEED2/SOF629;93-stage proof binds ce492.10037/39099 qualified; clocks/DQ190/400 unchanged; new-warning delta vs206 unknown(no paired inventory). Actual04 absolute board: boot HOSTcommit->RXprompt(USB); stock finalHUD300/completed299,0.1ms truncation,FPS=1000/381.1ms; IPC render counters,no matched physical-base gain. Fit index4dc9+QSF89a8; reviewer board-actual-success-04/qualification.md. Call this retained-line/lookahead optimization; two ahead offers are hit-only, not an unrestricted speculative SDRAM prefetch engine. Board record explicitly says no matched physical-base gain."
+    }
+  ],
+  "clock_milestone": {
+    "pr": 161,
+    "source_url": "https://github.com/amichai-bd/nand2anything/pull/161",
+    "before_mhz": 12.5,
+    "after_mhz": 25,
+    "domain": "DE2-115 SoC CPU/cache/peripherals",
+    "kind": "implemented frequency change; timing-closed at PR161, physical SDRAM correction/qualification in PR224",
+    "preserved": "Software-visible UART/CLINT/timeouts scaled to preserve image and host interfaces.",
+    "claim_limit": "Do not label this measured 2x full-application performance. Frozen cycle IPC unchanged. Nominal time scaling is a calculation only.",
+    "physical_followup_source": "https://github.com/amichai-bd/nand2anything/pull/224"
+  },
+  "physical_donut_observations": [
+    {
+      "pr": 224,
+      "date": "2026-10-06",
+      "unit": "full_frames_per_second",
+      "value": 1.74,
+      "board": "DE2-115",
+      "cpu_mhz": 25,
+      "programmed_source_commit": "9656c8f46fdd6260bc68742ebae710dd5a0210ef",
+      "sof_sha256": "164778999e190cb9fd6c655b88865dd63fab1ba87a66e86f61e83be7a4ff3cc2",
+      "comparison_status": "absolute_observation_not_matched_delta",
+      "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-06-pr0224.json",
+      "caveat": null
+    },
+    {
+      "pr": 253,
+      "date": "2026-10-06",
+      "unit": "full_frames_per_second",
+      "value": 1.86,
+      "board": "DE2-115",
+      "cpu_mhz": 25,
+      "programmed_source_commit": "e81ce83ab12a9647d212d1d18fe06f60963af61f",
+      "sof_sha256": "1f8a8aafd13c5d9aafdf4d6f3b43fd7944732bcc31281666686d0c51f195c832",
+      "comparison_status": "absolute_observation_not_matched_delta",
+      "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-06-pr0253.json",
+      "caveat": null
+    },
+    {
+      "pr": 266,
+      "date": "2026-10-07",
+      "unit": "full_frames_per_second",
+      "value": 2.24,
+      "board": "DE2-115",
+      "cpu_mhz": 25,
+      "programmed_source_commit": "4f901712f71166ddb21647e1c7553f823f1bb1e7",
+      "sof_sha256": null,
+      "comparison_status": "absolute_observation_not_matched_delta",
+      "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-07-pr0266.json",
+      "caveat": null
+    },
+    {
+      "pr": 311,
+      "date": "2026-10-07",
+      "unit": "full_frames_per_second",
+      "value": 2.481,
+      "board": "DE2-115",
+      "cpu_mhz": 25,
+      "programmed_source_commit": "7747e4b2f4c7f5db84f93527f8f3acf7c044281d",
+      "sof_sha256": "eacbf426a4aac53e7ee4d3bced50d194eec998f2e6a9fd52ed1fe80e68ee4689",
+      "comparison_status": "absolute_observation_not_matched_delta",
+      "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-07-pr0311.json",
+      "caveat": null
+    },
+    {
+      "pr": 340,
+      "date": "2026-10-07",
+      "unit": "full_frames_per_second",
+      "value": 2.506,
+      "board": "DE2-115",
+      "cpu_mhz": 25,
+      "programmed_source_commit": "3ebb53419edf80448e6ed456d2a278dae790b9d1",
+      "sof_sha256": "4d01409756e76c037b8b9856bd9daac1a7d3b994b3a8312db8f54bd63198741e",
+      "comparison_status": "absolute_observation_not_matched_delta",
+      "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-07-pr0340.json",
+      "caveat": null
+    },
+    {
+      "pr": 360,
+      "date": "2026-10-07",
+      "unit": "full_frames_per_second",
+      "value": 2.539,
+      "board": "DE2-115",
+      "cpu_mhz": 25,
+      "programmed_source_commit": "4fc74397b93fefdead7b9818c1041d77d2805a29",
+      "sof_sha256": "62681552700c7eb68d874e75c975b278151934faccbc8eb46282b292d94519d2",
+      "comparison_status": "absolute_observation_not_matched_delta",
+      "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-07-pr0360.json",
+      "caveat": null
+    },
+    {
+      "pr": 367,
+      "date": "2026-10-08",
+      "unit": "full_frames_per_second",
+      "value": 2.551,
+      "board": "DE2-115",
+      "cpu_mhz": 25,
+      "programmed_source_commit": "09de996ec0263dbd6d13833800181fbca11c34e4",
+      "sof_sha256": "e0870de27f53158fc4529ebc881b3848f4da68350d9b397c3e25e8b662db01e3",
+      "comparison_status": "absolute_observation_not_matched_delta",
+      "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-08-pr0367.json",
+      "caveat": "Stock HUD392.0ms/299 samples."
+    },
+    {
+      "pr": 384,
+      "date": "2026-10-08",
+      "unit": "full_frames_per_second",
+      "value": 2.624,
+      "board": "DE2-115",
+      "cpu_mhz": 25,
+      "programmed_source_commit": "973eeac0a913b5def452e93c16e81c6c18c0ff28",
+      "sof_sha256": "6290d6f36160946e1a878d973bd7128172a206d7bb2c38573e00a6e77fd2cfec",
+      "comparison_status": "absolute_observation_not_matched_delta",
+      "source": "https://github.com/amichai-bd/nand2anything/blob/main/wiki/perf-history/n2l/records/2026-10-08-pr0384.json",
+      "caveat": "Stock HUD300 / completed299 samples; 0.1ms truncation; 1000/381.1ms; explicitly no matched physical-base gain."
+    }
+  ],
+  "suggested_narration": "Performance did not come from one magic optimization. We measured different workloads, located different bottlenecks, and improved the system piece by piece: cache capacity, memory transactions, branch prediction, translation, instruction delivery and clock domains. The graphs stay separate because IPC, simulated rendering slices and real board frame rate answer different questions. Some changes helped one workload while leaving another unchanged. That feedback loop is part of the factory."
+}
