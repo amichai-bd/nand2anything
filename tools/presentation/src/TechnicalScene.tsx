@@ -581,6 +581,15 @@ const Closing = () => {
             Verification, review and measured improvement.
           </p>
         </div>
+        {frame / fps >= questionAt ? (
+          <div className="closing-links">
+            <span>EXPLORE THE PUBLIC SHOWCASE</span>
+            <strong>amichai-bd.github.io/<br />nand2anything/</strong>
+            <p>Architectures, demonstrations and engineering evidence.</p>
+            <small>Source repository · access required</small>
+            <div>github.com/amichai-bd/nand2anything</div>
+          </div>
+        ) : (
         <div
           className="source-size-chart"
           style={{ opacity: frame / fps >= projectsAt ? progress : 0.15 }}
@@ -610,6 +619,7 @@ const Closing = () => {
             Source size, not chip area or quality.
           </small>
         </div>
+        )}
       </div>
       {frame / fps >= questionAt ? (
         <div className="closing-question">
