@@ -35,6 +35,9 @@ Doom has double pixel/palette buffers. Linux's font-memory architecture is
 custom but its glyphs are upstream Linux assets. No fabricated-silicon/tapeout,
 AI productivity benchmark, or universal performance speedup is claimed.
 
+For a clean checkout, follow the complete [reproduction and editing recipe](REPRODUCE.md).
+It covers model checks, local footage, captions, partial voice regeneration and stale-props protection.
+
 ## Setup and preview
 
 From the repository root:
@@ -49,7 +52,7 @@ npm run review
 npm run studio
 ```
 
-Requirements: Python 3.10+, Node 22+ and npm. Exact JS dependency versions are
+Requirements: Python 3.10+ for content tools, Python 3.12 (tested) for the pinned voice stack, Node 22+, npm, FFmpeg and ffprobe. Exact JS dependency versions are
 locked; do not use a globally mismatched Remotion CLI. HTML generation and
 Python unit tests need no Node/browser/network. Studio and rendering need a
 supported Chrome/Chromium environment; Remotion may download its browser on
@@ -84,19 +87,16 @@ Copy only authorized local files into `public/`, then copy
 produce a silent placeholder draft. The optional local Kokoro generator creates neural English narration without
 sending scripts to a service. It does not transcribe the Hebrew source audio.
 
-A narration entry is keyed by scene number; `src` is relative to `public/`:
+Use the generation → adoption → prepared-props sequence in [REPRODUCE.md](REPRODUCE.md).
+`prepare_media.py` writes scene-numbered narration entries, exact measured cue
+maps, audio hashes and a current story/evidence binding. Do not hand-edit those
+fields or reuse old props after changing the script. Rich feature inventories
+are not intended to be read verbatim.
 
-```json
-{"motion":false,"narration":{"1":{"src":"voice/scene-01.wav","durationSeconds":37.226667}},"clips":{}}
-```
-
-Measure the actual duration with ffprobe, update the JSON value, and adjust
-scene durations/start times if needed. Long narration is rejected rather than
-silently clipped. Narration begins at its scene start. Sentence/clause cues are measured at synthesis boundaries, not guessed
-word timings. `data/narration-cues.json` retains sample offsets, hashes and
-expanded spoken text; `data/narration.srt` is the corresponding caption track.
-See `CUE-CONTRACT.md`. Rich feature inventories are not
-intended to be read verbatim.
+`data/narration-cues.json` retains exact sample offsets, hashes and expanded
+spoken text; `data/narration.srt` is refreshed from the same boundaries.
+Narration begins at scene start. Long narration is rejected rather than clipped.
+See `CUE-CONTRACT.md`; no per-word timing is inferred from text length.
 
 Demo scene 7 accepts ordered local footage segments. This example describes a
 15 s excerpt starting 30 s into a local clip, beginning at demo-scene time 0:
@@ -159,7 +159,8 @@ python3 -m venv ../../workdir/presentation/voice-venv
   --models /path/to/authorized-local-kokoro-models \
   --clause-map data/clause-map.json --normalize \
   --manifest narration-cues.local.json
-python3 prepare_media.py --manifest narration-cues.local.json --base props.local.json
+python3 edit_content.py adopt-narration --manifest narration-cues.local.json
+python3 prepare_media.py --base props.local.json
 ```
 
 Models are not downloaded by this script or committed to Git. Expected files:
@@ -180,17 +181,16 @@ Verified upstream model downloads and notices:
 
 ## Render all three styles
 
-After media preflight, render each named composition with the same props:
+After media preflight, use the validated sequential wrapper for all styles:
 
 ```sh
-for style in Technical ChipFactory Cinematic; do
-  npx remotion render src/index.tsx "$style" \
-    "../../workdir/presentation/$style.mp4" \
-    --props=props.local.json --concurrency=2 \
-    --offthreadvideo-cache-size-in-bytes=134217728 --offthreadvideo-threads=1 --timeout=120000 \
-    --crf=23 --x264-preset=fast --audio-bitrate=128k
-done
+python3 render_drafts.py --props props.local.json
 ```
+
+The `npm run render`, `render:factory` and `render:cinematic` shortcuts also use
+this wrapper, so media hashes/provenance are checked before a render. Direct
+Remotion Studio validates script/cue identity but is not an actual-file hash
+preflight; prepare and validate props before using Studio with private media.
 
 The default output is 1080p H.264 with AAC narration. Original Hebrew audio is
 muted everywhere, including repeated project excerpts. Project excerpts are
@@ -208,7 +208,7 @@ The HTML remains an editorial companion, not the requested video deliverable.
 For the same bounded-memory sequential rendering plus source/output receipts:
 
 ```sh
-python3 render_drafts.py --props props.local.json --qa
+../../workdir/presentation/voice-venv/bin/python render_drafts.py --props props.local.json --qa
 ```
 
 Optional `--styles Technical` renders just one composition. `--qa` requires
@@ -222,7 +222,7 @@ For efficient repeated footage decoding, optionally prepare private excerpts:
 
 ```sh
 python3 prepare_footage.py --props props.local.json
-python3 render_drafts.py --props props.optimized.local.json --qa
+../../workdir/presentation/voice-venv/bin/python render_drafts.py --props props.optimized.local.json --qa
 ```
 
 This creates muted 30 fps, CRF-18 local excerpts, preserves the original source
