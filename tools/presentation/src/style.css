@@ -561,3 +561,10 @@
   text-align: center;
   padding: 25px 0;
 }
+
+.technical-root .closing-links { min-height: 520px; padding: 48px 34px; background: #14253c; border: 1px solid #64ddd0; border-radius: 16px; display: flex; flex-direction: column; justify-content: center; }
+.technical-root .closing-links > span { font-size: 22px; letter-spacing: 2px; color: #64ddd0; }
+.technical-root .closing-links > strong { font-size: 44px; line-height: 1.35; margin: 25px 0; }
+.technical-root .closing-links > p { font-size: 25px; line-height: 1.5; color: #bac7da; }
+.technical-root .closing-links > small { font-size: 20px; color: #bac7da; margin-top: 32px; }
+.technical-root .closing-links > div { font-size: 25px; margin-top: 10px; }
