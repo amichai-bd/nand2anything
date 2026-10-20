@@ -170,8 +170,9 @@ and `voices-v1.0.bin` (SHA256
 `bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d`).
 The model is Apache-2.0 and wrapper is MIT; retain upstream notices when
 distributing model/runtime dependencies. Audio generated here is a synthetic
-narrator, not a clone of the owner's voice. Inspect durations in the manifest,
-add them to local props and run the media preflight before rendering.
+narrator, not a clone of the owner's voice. Inspect durations, adopt the measured
+manifest and rebuild local props with prepare_media.py; do not copy durations
+manually. Run the media preflight before rendering.
 
 Verified upstream model downloads and notices:
 - https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
