@@ -1,0 +1,47 @@
+[
+  {
+    "label": "Hack machine language \u00b7 official Nand2Tetris",
+    "url": "https://www.nand2tetris.org/project04",
+    "kind": "official primary specification portal"
+  },
+  {
+    "label": "Hack Chapter4 \u00b7 machine language specification",
+    "url": "https://www.nand2tetris.org/_files/ugd/44046b_d70026d8c1424487a451eaba3e372132.pdf",
+    "kind": "official primary specification",
+    "note": "Linked by officialproject04; downloaded and confirmed PDFMachineLanguage chapter."
+  },
+  {
+    "label": "Hack computer architecture \u00b7 official Nand2Tetris",
+    "url": "https://www.nand2tetris.org/project05",
+    "kind": "official primary specification portal"
+  },
+  {
+    "label": "Hack Chapter 5 \u00b7 hardware specification",
+    "url": "https://www.nand2tetris.org/_files/ugd/44046b_552ed0898d5d491aabafd8a768a87c6f.pdf",
+    "kind": "official primary specification"
+  },
+  {
+    "label": "RISC-V Volume I \u00b7 Unprivileged ISA",
+    "url": "https://docs.riscv.org/reference/isa/v20260120/unpriv/unpriv-index.html",
+    "kind": "official ratified specification, release20260120"
+  },
+  {
+    "label": "RISC-V Volume II \u00b7 Privileged ISA",
+    "url": "https://docs.riscv.org/reference/isa/v20260120/priv/priv-index.html",
+    "kind": "official ratified specification, release20260120"
+  },
+  {
+    "label": "Game Boy \u00b7 Pan Docs",
+    "url": "https://gbdev.io/pandocs/",
+    "kind": "community-maintained technical reference, not Nintendo original",
+    "verification_url": "https://github.com/gbdev/pandocs",
+    "note": "Reference homepage returned403 to research tool; its publisher repository confirms this canonical URL and community provenance."
+  },
+  {
+    "label": "Nintendo Game Boy Programming Manual v1.1 \u00b7 archived original",
+    "url": "https://archive.org/details/GameBoyProgManVer1.1",
+    "pdf_url": "https://archive.org/download/GameBoyProgManVer1.1/GameBoyProgManVer1.1.pdf",
+    "kind": "Nintendo-authored historical manual, third-party Internet Archive copy, not Nintendo-hosted",
+    "note": "Verified PDF304pages: cover DMG-06-4216-001-B, release12/03/1999, version1.1; copyrightNintendo1999/2000. Archive upload not an officialNintendo publication; reproduction permission not established. Link only, no bundled PDF."
+  }
+]

@@ -263,3 +263,10 @@ to an inference service.
 For the independent 2–3 minute ChipFactory and Cinematic versions, see
 [SHORT-VIDEOS.md](SHORT-VIDEOS.md). These preserve the original long films and
 use separate scripts, measured male-voice cues, timings and local outputs.
+
+## Expanded 3–4 minute films
+
+`MediumFactory` and `MediumCinematic` are separate from all five earlier versions.
+See [MEDIUM-VIDEOS.md](MEDIUM-VIDEOS.md) for measured male narration, tightly joined
+sections, and rerendering; [MEDIUM-SOURCES.md](MEDIUM-SOURCES.md) lists the original
+architecture references, labeled Tetris assets, and historical comparison boundaries.

@@ -1,0 +1,38 @@
+{
+  "retrieved_utc": "2026-10-21T04:03:00Z",
+  "assets": [
+    {
+      "sha256": "4498612a028fd97c2b078393a8de57ee90f8a97286ff8a36e53c5dec913ee0ed",
+      "url": "https://amichai-bd.github.io/nand2anything/wiki/showcase/tetris/sampled.gif",
+      "verified": true,
+      "filename": "tetris-sampled.gif"
+    },
+    {
+      "sha256": "923a37dd6fe28e5b3b8939a33e0d5c8f06a313269ba8ae67e847a99d1e9a11d9",
+      "url": "https://amichai-bd.github.io/nand2anything/wiki/showcase/tetris/webcam-vga.jpg",
+      "verified": true,
+      "filename": "tetris-webcam-vga.jpg"
+    },
+    {
+      "sha256": "a0ed48398d08f8ca795ed5b11634fcd06f02ff9847d3bcca023a2121b6d5b00e",
+      "url": "https://amichai-bd.github.io/nand2anything/wiki/showcase/tetris/frame-001.png",
+      "verified": true,
+      "filename": "tetris-frame-001.png"
+    },
+    {
+      "sha256": "01e669103493dd5f215f553ce202e662960b5b64a70b13f44e599c999d71749d",
+      "url": "https://amichai-bd.github.io/nand2anything/wiki/showcase/tetris/frame-002.png",
+      "verified": true,
+      "filename": "tetris-frame-002.png"
+    },
+    {
+      "sha256": "4a550a10ca02c5516cc1810bf8ebb5ca36455168791ebd50f9d62d258e8b1a1c",
+      "url": "https://amichai-bd.github.io/nand2anything/wiki/showcase/tetris/frame-003.png",
+      "verified": true,
+      "filename": "tetris-frame-003.png"
+    }
+  ],
+  "visual_review": "All three GIF frames and historical webcam photo visually inspected. GIF shows I-piece spawn/drop/left; webcam shows Tetris well/piece/landed cells and board LEDs.",
+  "gif_label": "Hack emulator simulation; not a physical board capture or webcam photograph",
+  "photo_label": "Historical physical DV20 USB photograph of first DE2-115 Tetris VGA output; not simulation or current software evidence"
+}

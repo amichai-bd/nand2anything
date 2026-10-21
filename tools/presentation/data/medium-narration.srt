@@ -1,0 +1,159 @@
+1
+00:00:00,250 --> 00:00:05,327
+What if building a computer started with intent, and an AI engineering team turned that intent into working hardware?
+
+2
+00:00:05,427 --> 00:00:10,035
+This is nand2anything: one engineering factory, from simple logic to a system running Linux.
+
+3
+00:00:10,135 --> 00:00:14,210
+For these projects, one hundred percent of the project-authored code was AI-generated.
+
+4
+00:00:14,310 --> 00:00:18,385
+The systems also integrate existing open-source software and established architectures.
+
+5
+00:00:19,017 --> 00:00:23,902
+The factory connects architecture, hardware, software, verification, FPGA builds, and delivery.
+
+6
+00:00:24,002 --> 00:00:29,463
+AI engineers turn requirements into tasks, implement changes, investigate failures, and improve performance.
+
+7
+00:00:29,563 --> 00:00:34,769
+Git, continuous integration, build automation, regression tests, and independent review make that work traceable.
+
+8
+00:00:34,869 --> 00:00:39,562
+The output is not merely generated code: it is a working system, with evidence behind each change.
+
+9
+00:00:39,662 --> 00:00:45,593
+Human intent sets the destination, while the engineering loop turns that direction into something measurable, reproducible, and useful.
+
+10
+00:00:46,217 --> 00:00:49,395
+First comes nand2tetris, based on the Hack computer architecture.
+
+11
+00:00:49,495 --> 00:00:52,674
+Logic gates become a processor, memory, and display hardware.
+
+12
+00:00:52,774 --> 00:00:56,593
+An assembler, VM translator, and Jack compiler connect software to that machine.
+
+13
+00:00:56,693 --> 00:01:02,815
+These project images show the foundation of the journey: instructions becoming behavior, with a complete path from source code to pixels.
+
+14
+00:01:03,417 --> 00:01:06,382
+Next, nand2mario builds a Game Boy-compatible platform.
+
+15
+00:01:06,482 --> 00:01:11,943
+The processor, pixel pipeline, cartridge interface, timers, and peripherals must agree closely enough for the game to run.
+
+16
+00:01:12,043 --> 00:01:15,990
+Custom frame buffers connect the original architecture to the FPGA display.
+
+17
+00:01:16,090 --> 00:01:21,594
+The engineering challenge now includes compatibility, timing, and several hardware blocks coordinating in real time.
+
+18
+00:01:22,217 --> 00:01:27,891
+With nand2doom, the machine grows into a custom RISC-V processor, with caches and external SDRAM.
+
+19
+00:01:27,991 --> 00:01:31,554
+A double frame buffer lets software draw while the display scans another image.
+
+20
+00:01:31,654 --> 00:01:35,473
+UART, JTAG, keyboard input, and a VGA controller complete the platform.
+
+21
+00:01:35,573 --> 00:01:40,842
+Upstream Doom software and Freedoom content provide a demanding, visible demonstration of the custom hardware.
+
+22
+00:01:41,450 --> 00:01:46,698
+Then comes Linux, with privilege levels, control registers, virtual memory, page tables, and address translation.
+
+23
+00:01:46,798 --> 00:01:50,894
+Caches, prefetch, branch prediction, interrupts, and clock-domain crossings must work together.
+
+24
+00:01:50,994 --> 00:01:55,581
+The system adds memory control, boot DMA, keyboard input, and a custom text display.
+
+25
+00:01:55,681 --> 00:02:00,545
+Performance monitors expose bottlenecks, while upstream Linux reaches a live shell on the FPGA.
+
+26
+00:02:00,645 --> 00:02:07,599
+Correctness now spans the processor, operating system, memory hierarchy, and physical board, so failures must be traced across those boundaries.
+
+27
+00:02:08,217 --> 00:02:11,459
+The projects grow in capability, but complexity is not a single number.
+
+28
+00:02:11,559 --> 00:02:18,194
+This comparison separates lines of RTL, the number of RTL files, and implemented FPGA logic resources.
+
+29
+00:02:18,294 --> 00:02:24,587
+Source counts describe the design repository; device utilization describes a particular build on a particular FPGA.
+
+30
+00:02:24,687 --> 00:02:29,018
+Measurements only tell a useful story when their definitions and build configurations are clear.
+
+31
+00:02:29,118 --> 00:02:31,721
+Every project still passes through the same engineering factory.
+
+32
+00:02:32,350 --> 00:02:36,681
+Epics become issues, and agents work on branches and isolated worktrees.
+
+33
+00:02:36,781 --> 00:02:40,493
+Authors implement and test, then open pull requests with evidence.
+
+34
+00:02:40,593 --> 00:02:44,475
+Independent review checks the change before accepted work is merged.
+
+35
+00:02:44,575 --> 00:02:49,418
+Bugs and measurements feed the next issue, closing the loop without losing the engineering trail.
+
+36
+00:02:49,518 --> 00:02:56,110
+That history matters: a later change gets fresh checks and a fresh review, rather than inheriting trust from an older result.
+
+37
+00:02:56,717 --> 00:03:03,821
+Performance improves through cache design, clock choices, prefetch, branch prediction, and translation buffers, each measured with controlled comparisons.
+
+38
+00:03:03,921 --> 00:03:08,273
+The larger opportunity is to reuse this factory for even bigger and more complex systems.
+
+39
+00:03:08,373 --> 00:03:13,173
+More ambitious hardware needs stronger specifications, verification, and coordination, not less.
+
+40
+00:03:13,273 --> 00:03:18,649
+From Hack to Linux, AI-assisted hardware engineering is more achievable than ever, and this is only the beginning.
