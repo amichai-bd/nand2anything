@@ -1,0 +1,237 @@
+{
+  "title": "nand2anything — short narrated films",
+  "version": 1,
+  "durationSeconds": 149,
+  "voice": {
+    "id": "am_michael",
+    "speed": 1.5,
+    "pauseSeconds": 0.14
+  },
+  "evidenceSources": [
+    "data/story.json",
+    "data/performance.json",
+    "data/project-size.json"
+  ],
+  "scenes": [
+    {
+      "key": "hook",
+      "title": "Intent in. Working hardware out.",
+      "headline": "AI can help build complete hardware systems.",
+      "narration": "What if building a computer started with intent, and an AI engineering team helped turn it into working hardware? This is nand2anything: a chip factory, from simple logic to a system running Linux. These are real programs running on an FPGA, not just diagrams or generated code.",
+      "features": [
+        "Human intent",
+        "AI engineering",
+        "Working FPGA"
+      ],
+      "beats": [
+        "Start with intent",
+        "Build the whole system",
+        "Real hardware. Real software."
+      ],
+      "number": 1,
+      "startSeconds": 0,
+      "durationSeconds": 15,
+      "clip": {
+        "src": "footage/VID-20261018-WA0033.mp4",
+        "trimBeforeSeconds": 87,
+        "durationSeconds": 15,
+        "label": "Recorded FPGA / Linux ASCII donut"
+      }
+    },
+    {
+      "key": "factory",
+      "title": "The whole engineering factory",
+      "headline": "Not just RTL. The entire delivery loop.",
+      "narration": "The factory connects architecture, hardware, software, verification, FPGA builds, and delivery. AI engineers break down the work, implement changes, investigate failures, and improve the system. Git, continuous integration, regression tests, and review keep that work traceable. The goal is not a pile of code. It is a working system with evidence behind every change.",
+      "features": [
+        "Architecture + RTL",
+        "Software + DV",
+        "FPGA + build",
+        "Git + CI + regression",
+        "Review + QA"
+      ],
+      "beats": [
+        "Connected disciplines",
+        "AI engineers do the work",
+        "Traceable engineering",
+        "Not a pile of code",
+        "A working system"
+      ],
+      "number": 2,
+      "startSeconds": 15,
+      "durationSeconds": 19,
+      "clip": {
+        "src": "footage/VID-20261018-WA0032.mp4",
+        "trimBeforeSeconds": 29,
+        "durationSeconds": 19,
+        "label": "Recorded FPGA / Freedoom"
+      }
+    },
+    {
+      "key": "tetris",
+      "title": "01 / nand2tetris",
+      "headline": "Start small. Build the complete stack.",
+      "narration": "First comes nand2tetris, built around the Hack computer architecture. Logic gates become a processor, memory, and a display. The software stack adds an assembler, a VM translator, a compiler, and programs. This is the foundation: understanding how software becomes instructions, and how instructions become visible behavior.",
+      "features": [
+        "Hack CPU + memory",
+        "Assembler + VM",
+        "Jack compiler",
+        "Display + programs"
+      ],
+      "beats": [
+        "The Hack architecture",
+        "Logic becomes a computer",
+        "The software stack",
+        "Instructions become behavior"
+      ],
+      "number": 3,
+      "startSeconds": 34,
+      "durationSeconds": 17,
+      "clip": {
+        "src": "footage/VID-20261018-WA0032.mp4",
+        "trimBeforeSeconds": 55,
+        "durationSeconds": 17,
+        "label": "FPGA platform footage / not Tetris gameplay"
+      }
+    },
+    {
+      "key": "mario",
+      "title": "02 / nand2mario",
+      "headline": "Compatibility becomes an engineering problem.",
+      "narration": "Next, nand2mario builds a Game Boy-compatible platform. The processor, pixel pipeline, cartridge interface, and peripherals must agree closely enough for the game to run. Custom frame buffers connect that original architecture to the FPGA display. Now the challenge is compatibility, timing, and coordinating several hardware blocks at once.",
+      "features": [
+        "Game Boy-compatible CPU",
+        "Pixel pipeline + cartridge",
+        "Peripherals + timing",
+        "Custom frame buffers"
+      ],
+      "beats": [
+        "Game Boy compatibility",
+        "Blocks must agree",
+        "Custom display integration",
+        "More blocks. More timing."
+      ],
+      "number": 4,
+      "startSeconds": 51,
+      "durationSeconds": 18,
+      "clip": {
+        "src": "footage/VID-20261018-WA0031.mp4",
+        "trimBeforeSeconds": 25,
+        "durationSeconds": 18,
+        "label": "Recorded FPGA / Game Boy-compatible platform"
+      }
+    },
+    {
+      "key": "doom",
+      "title": "03 / nand2doom",
+      "headline": "A custom RISC-V platform runs Freedoom.",
+      "narration": "With nand2doom, the machine grows into a custom RISC-V processor with caches and external memory. A double frame buffer lets software draw while the display scans another image. UART, JTAG, keyboard input, and the VGA controller complete the platform. Upstream Doom software and Freedoom content make the hardware's behavior visible.",
+      "features": [
+        "RV32IM + caches",
+        "SDRAM controller",
+        "Double frame buffer",
+        "UART + JTAG + PS/2 + VGA"
+      ],
+      "beats": [
+        "Processor + memory hierarchy",
+        "Draw and display in parallel",
+        "A complete platform",
+        "Upstream software. Custom hardware."
+      ],
+      "number": 5,
+      "startSeconds": 69,
+      "durationSeconds": 18,
+      "clip": {
+        "src": "footage/VID-20261018-WA0032.mp4",
+        "trimBeforeSeconds": 29,
+        "durationSeconds": 18,
+        "label": "Recorded FPGA / Freedoom"
+      }
+    },
+    {
+      "key": "linux",
+      "title": "04 / nand2linux",
+      "headline": "An operating system raises the stakes.",
+      "narration": "Then comes Linux. Privilege levels, control registers, address translation, page tables, and a memory-management unit bring a new level of complexity. Caches, prefetch, branch prediction, interrupts, and clock-domain crossings must work together. Performance monitors expose bottlenecks. The system combines upstream Linux software with custom processor, memory, and display hardware, reaching a live shell on the FPGA.",
+      "features": [
+        "RV32IMA + CSRs",
+        "MMU + TLB + page tables",
+        "Caches + prefetch + predictor",
+        "SDRAM + CDC + interrupts",
+        "PMON + boot DMA + text VGA"
+      ],
+      "beats": [
+        "Linux on custom hardware",
+        "Privilege + virtual memory",
+        "Integrated timing and memory",
+        "Measure bottlenecks",
+        "A live Linux shell"
+      ],
+      "number": 6,
+      "startSeconds": 87,
+      "durationSeconds": 22,
+      "clip": {
+        "src": "footage/VID-20261018-WA0033.mp4",
+        "trimBeforeSeconds": 10,
+        "durationSeconds": 22,
+        "label": "Recorded FPGA / Linux shell"
+      }
+    },
+    {
+      "key": "workflow",
+      "title": "AI engineers. Disciplined coordination.",
+      "headline": "Intent becomes reviewed, testable changes.",
+      "narration": "The coordination matters as much as the code. Epics become issues; agents work on branches and isolated worktrees. Authors implement and test, then open pull requests with evidence. Independent review checks the change, and accepted work is merged. Bugs and measurements feed the next issue, so the factory can keep improving without losing the engineering trail.",
+      "features": [
+        "Epic → issue",
+        "Branch + worktree",
+        "Implement + test",
+        "Pull request + evidence",
+        "Independent review → merge"
+      ],
+      "beats": [
+        "Coordinate the work",
+        "Isolate each task",
+        "Implement. Test. Show evidence.",
+        "Review before merge",
+        "Close the feedback loop"
+      ],
+      "number": 7,
+      "startSeconds": 109,
+      "durationSeconds": 18,
+      "clip": {
+        "src": "footage/VID-20261018-WA0033.mp4",
+        "trimBeforeSeconds": 87,
+        "durationSeconds": 18,
+        "label": "Recorded FPGA / Linux ASCII donut"
+      }
+    },
+    {
+      "key": "closing",
+      "title": "Build. Measure. Improve.",
+      "headline": "How far can this process scale?",
+      "narration": "Performance improves through different changes, not one magic optimization: cache design, clock choices, prefetch, branch prediction, and translation buffers. Use a defined workload and controlled comparisons, find the bottleneck, change the design, and measure again. From Hack to Linux, the lesson is practical: using AI to build hardware is more achievable than ever. The next question is how far this engineering factory can scale.",
+      "features": [
+        "Measure → hypothesis",
+        "Change + verify",
+        "Remeasure",
+        "Explore nand2anything"
+      ],
+      "beats": [
+        "Many mechanisms. Separate evidence.",
+        "Measure the same workload",
+        "AI makes hardware more achievable",
+        "How far can it scale?"
+      ],
+      "number": 8,
+      "startSeconds": 127,
+      "durationSeconds": 22,
+      "clip": {
+        "src": "footage/VID-20261018-WA0032.mp4",
+        "trimBeforeSeconds": 55,
+        "durationSeconds": 22,
+        "label": "Recorded FPGA / Freedoom"
+      }
+    }
+  ]
+}
