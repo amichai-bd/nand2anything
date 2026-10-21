@@ -52,4 +52,3 @@ export const ResourceLinks:React.FC<{theme?:'light'|'dark'}>=({theme='dark'})=>{
  const links=[resources.find(r=>r.label.includes('Hack computer'))!,resources.find(r=>r.label.includes('Volume I '))!,resources.find(r=>r.label.includes('Volume II'))!,resources.find(r=>r.label.includes('Nintendo Game Boy'))!];
  return <div style={{color:ink,fontFamily:'Arial',lineHeight:1.35}}><div style={{fontSize:28,fontWeight:700,marginBottom:16}}>Explore: amichai-bd.github.io/nand2anything/</div><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'18px 32px'}}>{links.map(r=><div key={r.url}><strong style={{fontSize:23}}>{r.label}</strong><div style={{fontSize:19,overflowWrap:'anywhere'}}>{r.url.replace('https://','')}</div></div>)}</div><div style={{fontSize:18,marginTop:14}}>Hack and RISC-V: official specifications. Nintendo manual: historical Internet Archive copy. Pan Docs linked in accompanying sources.</div></div>;
 };
-

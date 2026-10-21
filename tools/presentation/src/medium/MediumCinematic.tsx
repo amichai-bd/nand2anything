@@ -59,4 +59,3 @@ export const MediumCinematic: React.FC<MediumSceneProps> = ({scene, cues, motion
     </AbsoluteFill>
   );
 };
-

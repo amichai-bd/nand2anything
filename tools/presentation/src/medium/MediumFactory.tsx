@@ -94,4 +94,3 @@ export const MediumFactory: React.FC<MediumSceneProps> = ({scene,cues,motion}) =
   </AbsoluteFill>;
 
 };
-
