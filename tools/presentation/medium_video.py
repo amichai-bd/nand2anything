@@ -12,6 +12,7 @@ import wave
 from pathlib import Path
 
 from presentation import HERE, media_path, validate_cues
+from sample_exact_audio import assemble_narration, remux_video
 
 STORY = HERE / 'data/medium-story.json'
 CUES = HERE / 'data/medium-narration.json'
@@ -233,6 +234,8 @@ def source_hashes():
 
 def render(story, manifest, output, styles):
     output = output.resolve()
+    if output.is_relative_to((HERE / 'public').resolve()):
+        raise ValueError('Medium render outputs must not overwrite public source assets')
     output.mkdir(parents=True, exist_ok=True)
     props = output / 'props.local.json'
     props.write_text(json.dumps({'narrationEnabled': True, 'mediaEnabled': True, 'motion': True}) + '\n')
@@ -240,27 +243,39 @@ def render(story, manifest, output, styles):
     media = {item['path']: digest(media_path(HERE / 'public', item['path'])) for item in manifest['scenes']}
     media.update({scene['clip']['src']: digest(media_path(HERE / 'public', scene['clip']['src'])) for scene in story['scenes']})
     props_hash = digest(props)
+    narration = output / 'medium-narration.sample-exact.wav'
+    assembly = assemble_narration(story, manifest, HERE / 'public', narration, replace=True)
     receipt = {'props_sha256': props_hash, 'source_sha256': hashes, 'media_sha256': media,
                'duration_seconds': story['durationSeconds'], 'fps': FPS,
                'voice': manifest['voice'], 'speed': manifest['speed'],
-               'transition_gaps': transition_gaps(story, manifest), 'renders': []}
+               'transition_gaps': transition_gaps(story, manifest), 'audio_assembly': assembly, 'renders': []}
     for style in styles:
         if style not in STYLES:
             raise ValueError('Only the independent medium compositions may be rendered')
         if digest(props) != props_hash or source_hashes() != hashes:
             raise ValueError('Render inputs changed')
         video = output / f'{style}.mp4'
-        command = ['npx', 'remotion', 'render', 'src/index.tsx', style, str(video),
+        original = output / f'{style}.remotion.mp4'
+        command = ['npx', 'remotion', 'render', 'src/index.tsx', style, str(original),
                    '--props=' + str(props), '--concurrency=2', '--scale=1',
                    '--offthreadvideo-cache-size-in-bytes=134217728', '--offthreadvideo-threads=1',
                    '--timeout=120000', '--crf=23', '--x264-preset=fast', '--audio-bitrate=128k']
         with (output / f'{style}.log').open('w') as log:
             subprocess.run(command, cwd=HERE, stdout=log, stderr=subprocess.STDOUT, check=True)
+        if digest(narration) != assembly['sha256']:
+            raise ValueError('Assembled sample-exact narration changed before remux')
+        provenance = {'input_sha256': digest(original), 'source_sha256': hashes, 'media_sha256': media,
+                      'props_sha256': props_hash, 'binding': 'Original render generated from these checked inputs in the current render operation.'}
+        remux = remux_video(original, narration, video, story['durationSeconds'], provenance,
+                            public=HERE / 'public', replace=True)
         if digest(props) != props_hash or source_hashes() != hashes or any(
                 digest(media_path(HERE / 'public', name)) != checksum for name, checksum in media.items()):
             raise ValueError('Inputs changed while rendering')
         receipt['renders'].append({'style': style, 'filename': video.name, 'sha256': digest(video),
-                                   'bytes': video.stat().st_size, 'command': command})
+                                   'bytes': video.stat().st_size, 'command': command,
+                                   'original_render': {'filename': original.name, 'sha256': remux['input_sha256'],
+                                                       'bytes': original.stat().st_size},
+                                   'remux': remux})
         (output / 'render-manifest.local.json').write_text(json.dumps(receipt, indent=2) + '\n')
         print(f'Rendered {style}', flush=True)
 

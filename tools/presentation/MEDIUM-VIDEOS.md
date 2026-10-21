@@ -91,10 +91,21 @@ truncating speech. Updating prose requires regenerating its sentence cues.
 ```
 
 Both styles export sequentially with bounded video caches, two render workers,
-one off-thread video thread, H.264/AAC, and full composition scale. The receipt
-records source, props, local media and final-video SHA-256s, effective timing,
-and commands. A source, props, or media change during rendering invalidates the
-export. Keep inputs unchanged until both styles finish.
+one off-thread video thread, H.264/AAC, and full composition scale.
+
+The final narration is assembled separately on an exact sample timeline:
+each 30 fps frame is exactly 800 samples at 24,000 Hz. Verified PCM16 scene
+WAVs are inserted without stretching, overlap, truncation, or millisecond
+rounding. This avoids Remotion/FFmpeg delay filters rounding fractional
+scene starts to whole milliseconds. The renderer retains a `.remotion.mp4`
+intermediate, then replaces only its audio in the delivered `MediumFactory.mp4`
+or `MediumCinematic.mp4` with one 48 kHz AAC narration track. The encoded video
+packets are copied, never re-encoded, and their SHA-256 must remain identical.
+
+The receipt records source, props, local media, assembled narration, original render and
+final-video SHA-256s, the unchanged encoded-video hash, effective timing, and
+commands. Intermediate files remain local for inspection. A source, props,
+or media change during rendering invalidates the export. Keep inputs unchanged until both styles finish.
 
 QA verifies 1920×1080, 30 fps, expected frame count where reported, codecs and
 film duration. It decodes the delivered MP4 and correlates every scene and
@@ -105,6 +116,26 @@ frames from each scene for review. Inspect those encoded frames and listen to
 the actual exports before delivery: signal QA is not subjective listening or
 visual approval. Original footage audio remains muted; captions are optional
 sidecars, not burned into the image.
+
+To repair an already rendered medium MP4 without repeating video rendering:
+
+```sh
+"$VOICE_PY" sample_exact_audio.py ../../workdir/presentation/medium-final/MediumFactory.mp4 \
+  --render-receipt ../../workdir/presentation/medium-final/render-manifest.local.json \
+  --output ../../workdir/presentation/medium-repair/MediumFactory.mp4 \
+  --qa-output ../../workdir/presentation/medium-repair/Factory-qa
+```
+
+Use a different output path; the original stays intact. Repair audio, MP4,
+and QA outputs must be outside the presentation source package to protect
+source assets. Existing derived outputs are rejected unless `--replace` is
+explicitly supplied; source/input aliases remain forbidden even then. The
+required original-render receipt binds the movie filename and SHA-256 to the
+current visual sources, story, props, and complete media set before any writes.
+Maintenance Python edits are allowed without weakening those bindings. The normal
+`medium_video.py render` command already performs this step automatically.
+Strict encoded-audio QA still allows only ±2 samples; its tolerance was not
+relaxed to hide the original millisecond-rounding issue.
 
 This workflow is local and private. It neither publishes films nor changes
 repository merge state, and permission to edit private drafts does not imply
