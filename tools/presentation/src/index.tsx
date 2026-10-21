@@ -19,6 +19,9 @@ import { TechnicalScene } from "./TechnicalScene";
 import { ChipFactoryScene } from "./styles/ChipFactoryScene";
 import { CinematicScene } from "./styles/CinematicScene";
 
+import {ShortPresentation} from "./short/ShortPresentation";
+import shortStory from "../data/short-story.json";
+
 type Style = "technical" | "chip-factory" | "cinematic";
 type Props = MediaProps & { visualStyle: Style };
 const views = {
@@ -60,6 +63,7 @@ export const Presentation: React.FC<Props> = (props) => {
 };
 const Root = () => (
   <>
+    {([ ["ShortFactory","factory"], ["ShortCinematic","cinematic"] ] as const).map(([id,visualStyle])=><Composition key={id} id={id} component={ShortPresentation} durationInFrames={shortStory.durationSeconds*30} fps={30} width={1920} height={1080} defaultProps={{visualStyle,narrationEnabled:false,mediaEnabled:false,motion:true}}/>)}
     {(
       [
         ["Technical", "technical"],
