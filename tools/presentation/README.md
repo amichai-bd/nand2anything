@@ -257,3 +257,9 @@ initialization event. See [ONNX Runtime privacy controls](https://github.com/mic
 Use the CLI in a fresh process, not an interpreter that already initialized
 the runtime. Model downloads are explicit; audio and script are not submitted
 to an inference service.
+
+## Short male-narrated editions
+
+For the independent 2–3 minute ChipFactory and Cinematic versions, see
+[SHORT-VIDEOS.md](SHORT-VIDEOS.md). These preserve the original long films and
+use separate scripts, measured male-voice cues, timings and local outputs.
