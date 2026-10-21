@@ -1,7 +1,7 @@
 {
   "title": "nand2anything — expanded narrated films",
-  "version": 1,
-  "durationSeconds": 199.5,
+  "version": 2,
+  "durationSeconds": 217.16666666666666,
   "voice": {
     "id": "am_michael",
     "speed": 1.35,
@@ -74,110 +74,118 @@
     {
       "key": "tetris",
       "title": "01 / nand2tetris",
-      "headline": "Start small. Build the complete stack.",
-      "narration": "First comes nand2tetris, based on the Hack computer architecture. Logic gates become a processor, memory, and display hardware. An assembler, VM translator, and Jack compiler connect software to that machine. These project images show the foundation of the journey: instructions becoming behavior, with a complete path from source code to pixels.",
+      "headline": "Hack: a small, complete computer.",
+      "narration": "First, nand2tetris implements the Hack architecture: a sixteen-bit ALU, A and D registers, a program counter, and simple control logic. Separate instruction ROM, data RAM, and screen memory make the machine easy to follow. This implementation takes two clocks per instruction. VGA, keyboard input, and a complete assembler, VM translator, and Jack compiler turn logic into a usable computer.",
       "features": [
-        "Hack CPU + memory",
-        "Assembler + VM translator",
-        "Jack compiler",
-        "Display + programs"
+        "16-bit ALU · A / D / PC",
+        "Instruction ROM · data RAM",
+        "Screen RAM · VGA",
+        "PS/2 · UART / JTAG",
+        "Assembler · VM translator",
+        "Jack compiler · programs"
       ],
       "beats": [
-        "The Hack architecture",
-        "Logic becomes a computer",
-        "A complete software stack",
-        "Actual project images"
+        "Hack: simple CPU and control",
+        "Separate code, data and screen memory",
+        "Two clocks per instruction",
+        "A complete hardware/software stack"
       ],
       "number": 3,
       "startSeconds": 45.96666666666667,
-      "durationSeconds": 17.2,
+      "durationSeconds": 21.533333333333335,
       "clip": {
         "src": "tetris/project-demo.mp4",
         "trimBeforeSeconds": 0,
-        "durationSeconds": 17.2,
+        "durationSeconds": 21.533333333333335,
         "label": "nand2tetris repository images / animated demonstration"
       }
     },
     {
       "key": "mario",
       "title": "02 / nand2mario",
-      "headline": "Compatibility adds another dimension.",
-      "narration": "Next, nand2mario builds a Game Boy-compatible platform. The processor, pixel pipeline, cartridge interface, timers, and peripherals must agree closely enough for the game to run. Custom frame buffers connect the original architecture to the FPGA display. The engineering challenge now includes compatibility, timing, and several hardware blocks coordinating in real time.",
+      "headline": "Game Boy timing. Custom VGA integration.",
+      "narration": "Next, nand2mario recreates the Game Boy architecture around an LR35902 CPU. Its pixel processing unit combines background tiles, a window, and sprites, coordinated with cartridge banking, timers, interrupts, and sprite DMA. A custom triple frame buffer separates the frame being drawn, the frame ready to show, and the frame VGA is displaying. That adapts the Game Boy image to VGA without mixing frames.",
       "features": [
-        "Game Boy-compatible CPU",
-        "Pixel pipeline + cartridge",
-        "Peripherals + timing",
-        "Custom frame buffers"
+        "LR35902 · memory map",
+        "PPU · tiles / window / sprites",
+        "VRAM / OAM · sprite DMA",
+        "MBC1 · timers / interrupts",
+        "Joypad / serial · SDRAM",
+        "Triple framebuffer · VGA"
       ],
       "beats": [
-        "Game Boy compatibility",
-        "Coordinated hardware blocks",
-        "Custom display integration",
-        "Real-time timing and compatibility"
+        "LR35902 and the Game Boy memory map",
+        "PPU and peripherals agree on timing",
+        "Writing → ready → displayed",
+        "Rate adaptation without mixed frames"
       ],
       "number": 4,
-      "startSeconds": 63.166666666666664,
-      "durationSeconds": 18.8,
+      "startSeconds": 67.5,
+      "durationSeconds": 22.6,
       "clip": {
         "src": "footage/VID-20261018-WA0031.mp4",
         "trimBeforeSeconds": 25,
-        "durationSeconds": 18.8,
+        "durationSeconds": 22.6,
         "label": "Recorded FPGA / Game Boy-compatible platform"
       }
     },
     {
       "key": "doom",
       "title": "03 / nand2doom",
-      "headline": "A custom RISC-V platform runs Freedoom.",
-      "narration": "With nand2doom, the machine grows into a custom RISC-V processor, with caches and external SDRAM. A double frame buffer lets software draw while the display scans another image. UART, JTAG, keyboard input, and a VGA controller complete the platform. Upstream Doom software and Freedoom content provide a demanding, visible demonstration of the custom hardware.",
+      "headline": "An in-order core. A coordinated memory system.",
+      "narration": "Nand2doom moves to a six-stage, single-issue, in-order RISC-V pipeline with multiply and divide. Backpressure holds work when memory cannot keep up. Instruction and data caches share an arbiter and an external SDRAM controller. The CPU draws one on-chip frame buffer while VGA scans the other, so display scanout consumes no SDRAM bandwidth. UART, JTAG, and keyboard input complete the platform running upstream Doom software with Freedoom content.",
       "features": [
-        "RV32IM + caches",
-        "SDRAM controller",
-        "Double frame buffer",
-        "UART + JTAG + PS/2 + VGA"
+        "RV32IM · six in-order stages",
+        "ALU / registers · multiply / divide",
+        "I/D caches · data prefetch",
+        "Shared arbiter · SDRAM",
+        "Double framebuffer / palette",
+        "VGA · UART / JTAG · PS/2"
       ],
       "beats": [
-        "Processor and memory hierarchy",
-        "Draw and display in parallel",
-        "A complete platform",
+        "Single issue, in order",
+        "Backpressure preserves correctness",
+        "Arbitration coordinates memory traffic",
+        "Draw and scan in parallel, on chip",
         "Upstream software on custom hardware"
       ],
       "number": 5,
-      "startSeconds": 81.96666666666667,
-      "durationSeconds": 19.233333333333334,
+      "startSeconds": 90.1,
+      "durationSeconds": 24.733333333333334,
       "clip": {
         "src": "footage/VID-20261018-WA0032.mp4",
         "trimBeforeSeconds": 29,
-        "durationSeconds": 19.233333333333334,
+        "durationSeconds": 24.733333333333334,
         "label": "Recorded FPGA / Freedoom"
       }
     },
     {
       "key": "linux",
       "title": "04 / nand2linux",
-      "headline": "An operating system raises the stakes.",
-      "narration": "Then comes Linux, with privilege levels, control registers, virtual memory, page tables, and address translation. Caches, prefetch, branch prediction, interrupts, and clock-domain crossings must work together. The system adds memory control, boot DMA, keyboard input, and a custom text display. Performance monitors expose bottlenecks, while upstream Linux reaches a live shell on the FPGA. Correctness now spans the processor, operating system, memory hierarchy, and physical board, so failures must be traced across those boundaries.",
+      "headline": "Privilege, virtual memory, and measured throughput.",
+      "narration": "Nand2linux extends the single-issue pipeline with privilege levels, control registers, atomics, and an Sv32 MMU. A page walker fills separate instruction and data TLBs. Caches, branch prediction, and prefetch improve throughput; backpressure handles unresolved loads while queued stores and writebacks keep the memory system moving. Shared memory arbitration and clock-domain crossings connect SDRAM, alongside UART, interrupt controllers, boot DMA, and custom text VGA. Performance monitors expose bottlenecks as upstream Linux reaches a live shell.",
       "features": [
-        "RV32IMA + CSRs",
-        "MMU + TLB + page tables",
-        "Caches + prefetch + predictor",
-        "SDRAM + CDC + interrupts",
-        "PMON + boot DMA + text VGA"
+        "RV32IMA · M / S / U · CSRs",
+        "Sv32 · page walker · I/D TLBs",
+        "I/D caches · predictor / prefetch",
+        "Miss queues · writebacks · CDC",
+        "SDRAM · CLINT / PLIC · boot DMA",
+        "Text VGA · UART / JTAG · PMON"
       ],
       "beats": [
-        "Privilege and virtual memory",
-        "Integrated timing and memory",
-        "Memory, input and display",
-        "A live Linux shell with measurement",
-        "Verify across system boundaries"
+        "Single-issue core with privilege and atomics",
+        "Virtual addresses become physical addresses",
+        "Backpressure plus queued memory work",
+        "A coordinated SoC, across clock domains",
+        "Measure bottlenecks on a working system"
       ],
       "number": 6,
-      "startSeconds": 101.2,
-      "durationSeconds": 26.766666666666666,
+      "startSeconds": 114.83333333333333,
+      "durationSeconds": 30.8,
       "clip": {
         "src": "footage/VID-20261018-WA0033.mp4",
         "trimBeforeSeconds": 10,
-        "durationSeconds": 26.766666666666666,
+        "durationSeconds": 30.8,
         "label": "Recorded FPGA / Linux shell"
       }
     },
@@ -200,7 +208,7 @@
         "The same engineering factory"
       ],
       "number": 7,
-      "startSeconds": 127.96666666666667,
+      "startSeconds": 145.63333333333333,
       "durationSeconds": 24.133333333333333,
       "clip": {
         "src": "footage/VID-20261018-WA0033.mp4",
@@ -229,7 +237,7 @@
         "Fresh changes need fresh evidence"
       ],
       "number": 8,
-      "startSeconds": 152.1,
+      "startSeconds": 169.76666666666668,
       "durationSeconds": 24.366666666666667,
       "clip": {
         "src": "footage/VID-20261018-WA0033.mp4",
@@ -256,7 +264,7 @@
         "Explore the projects and specifications"
       ],
       "number": 9,
-      "startSeconds": 176.46666666666667,
+      "startSeconds": 194.13333333333333,
       "durationSeconds": 23.033333333333335,
       "clip": {
         "src": "footage/VID-20261018-WA0032.mp4",

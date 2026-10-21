@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
-import {Footage, MediumSceneProps, useBeat, ComplexityChart, ResourceLinks} from './shared';
+import {Footage, MediumSceneProps, useBeat, ComplexityChart, ResourceLinks, ArchitectureFlow} from './shared';
 import './MediumCinematic.css';
 
 const projectNames = ['Hack', 'Game Boy', 'RV32IM', 'RV32IMA'];
@@ -36,6 +36,7 @@ export const MediumCinematic: React.FC<MediumSceneProps> = ({scene, cues, motion
           <span className="sc-beat-number">{String(active + 1).padStart(2, '0')}</span>
           <h2>{beat}</h2>
         </div>
+        {project >= 0 && <ArchitectureFlow project={scene.key} theme="dark" beat={active}/>}
         {scene.key === 'factory' && <div className="sc-process"><span>INTENT</span><i>→</i><strong>AI ENGINEERING</strong><i>→</i><span>FPGA SYSTEM</span></div>}
 
       </div>
@@ -53,8 +54,9 @@ export const MediumCinematic: React.FC<MediumSceneProps> = ({scene, cues, motion
       {scene.key === 'closing' && <div className="sc-resource-links"><ResourceLinks theme="dark"/></div>}
       {hasFootage && !wide && <div className="sc-film-caption"><i/><span>{scene.clip.label}</span><b>{scene.key === 'tetris' ? 'REPOSITORY PROJECT MEDIA' : 'RECORDED FPGA / VGA DEMONSTRATION'}</b></div>}
       {project >= 0 && <div className="sc-project-rail">{projectNames.map((name, i) => <div key={name} className={i === project ? 'is-current' : ''}><span>0{i+1}</span><strong>{name}</strong></div>)}</div>}
-      {features.length > 0 && !complexity && scene.key !== 'closing' && <div className="sc-features"><span className="sc-features-label">{scene.key === 'workflow' ? 'THE ENGINEERING LOOP' : scene.key === 'factory' ? 'ONE CONNECTED OPERATION' : 'SYSTEM AT A GLANCE'}</span><div>{features.map((feature, i) => <span key={`${i}-${feature}`}><i/>{feature}</span>)}</div></div>}
+      {features.length > 0 && !complexity && scene.key !== 'closing' && <div className="sc-features"><span className="sc-features-label">{scene.key === 'workflow' ? 'THE ENGINEERING LOOP' : scene.key === 'factory' ? 'ONE CONNECTED OPERATION' : project >= 0 ? 'MAIN RTL BLOCKS + PLATFORM INTEGRATION' : 'SYSTEM AT A GLANCE'}</span><div>{features.map((feature, i) => <span key={`${i}-${feature}`}><i/>{feature}</span>)}</div></div>}
       <footer className="sc-footer"><span>{scene.key === 'hook' ? scene.clip.label : 'FROM INTENT TO WORKING SYSTEMS'}</span><span>Hardware + software · demonstrated on FPGA</span></footer>
     </AbsoluteFill>
   );
 };
+

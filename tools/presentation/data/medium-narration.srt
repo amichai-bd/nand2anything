@@ -35,125 +35,129 @@ The output is not merely generated code: it is a working system, with evidence b
 Human intent sets the destination, while the engineering loop turns that direction into something measurable, reproducible, and useful.
 
 10
-00:00:46,217 --> 00:00:49,395
-First comes nand2tetris, based on the Hack computer architecture.
+00:00:46,217 --> 00:00:53,491
+First, nand2tetris implements the Hack architecture: a sixteen-bit ALU, A and D registers, a program counter, and simple control logic.
 
 11
-00:00:49,495 --> 00:00:52,674
-Logic gates become a processor, memory, and display hardware.
+00:00:53,591 --> 00:00:58,306
+Separate instruction ROM, data RAM, and screen memory make the machine easy to follow.
 
 12
-00:00:52,774 --> 00:00:56,593
-An assembler, VM translator, and Jack compiler connect software to that machine.
+00:00:58,406 --> 00:01:00,625
+This implementation takes two clocks per instruction.
 
 13
-00:00:56,693 --> 00:01:02,815
-These project images show the foundation of the journey: instructions becoming behavior, with a complete path from source code to pixels.
+00:01:00,725 --> 00:01:07,125
+VGA, keyboard input, and a complete assembler, VM translator, and Jack compiler turn logic into a usable computer.
 
 14
-00:01:03,417 --> 00:01:06,382
-Next, nand2mario builds a Game Boy-compatible platform.
+00:01:07,750 --> 00:01:13,275
+Next, nand2mario recreates the Game Boy architecture around an LR35902 CPU.
 
 15
-00:01:06,482 --> 00:01:11,943
-The processor, pixel pipeline, cartridge interface, timers, and peripherals must agree closely enough for the game to run.
+00:01:13,375 --> 00:01:20,586
+Its pixel processing unit combines background tiles, a window, and sprites, coordinated with cartridge banking, timers, interrupts, and sprite DMA.
 
 16
-00:01:12,043 --> 00:01:15,990
-Custom frame buffers connect the original architecture to the FPGA display.
+00:01:20,686 --> 00:01:26,595
+A custom triple frame buffer separates the frame being drawn, the frame ready to show, and the frame VGA is displaying.
 
 17
-00:01:16,090 --> 00:01:21,594
-The engineering challenge now includes compatibility, timing, and several hardware blocks coordinating in real time.
+00:01:26,695 --> 00:01:29,725
+That adapts the Game Boy image to VGA without mixing frames.
 
 18
-00:01:22,217 --> 00:01:27,891
-With nand2doom, the machine grows into a custom RISC-V processor, with caches and external SDRAM.
+00:01:30,350 --> 00:01:35,513
+Nand2doom moves to a six-stage, single-issue, in-order RISC-V pipeline with multiply and divide.
 
 19
-00:01:27,991 --> 00:01:31,554
-A double frame buffer lets software draw while the display scans another image.
+00:01:35,613 --> 00:01:37,874
+Backpressure holds work when memory cannot keep up.
 
 20
-00:01:31,654 --> 00:01:35,473
-UART, JTAG, keyboard input, and a VGA controller complete the platform.
+00:01:37,974 --> 00:01:42,198
+Instruction and data caches share an arbiter and an external SDRAM controller.
 
 21
-00:01:35,573 --> 00:01:40,842
-Upstream Doom software and Freedoom content provide a demanding, visible demonstration of the custom hardware.
+00:01:42,298 --> 00:01:49,018
+The CPU draws one on-chip frame buffer while VGA scans the other, so display scanout consumes no SDRAM bandwidth.
 
 22
-00:01:41,450 --> 00:01:46,698
-Then comes Linux, with privilege levels, control registers, virtual memory, page tables, and address translation.
+00:01:49,118 --> 00:01:54,473
+UART, JTAG, and keyboard input complete the platform running upstream Doom software with Freedoom content.
 
 23
-00:01:46,798 --> 00:01:50,894
-Caches, prefetch, branch prediction, interrupts, and clock-domain crossings must work together.
+00:01:55,083 --> 00:02:01,825
+Nand2linux extends the single-issue pipeline with privilege levels, control registers, atomics, and an Sv32 MMU.
 
 24
-00:01:50,994 --> 00:01:55,581
-The system adds memory control, boot DMA, keyboard input, and a custom text display.
+00:02:01,925 --> 00:02:04,954
+A page walker fills separate instruction and data TLBs.
 
 25
-00:01:55,681 --> 00:02:00,545
-Performance monitors expose bottlenecks, while upstream Linux reaches a live shell on the FPGA.
+00:02:05,054 --> 00:02:12,691
+Caches, branch prediction, and prefetch improve throughput; backpressure handles unresolved loads while queued stores and writebacks keep the memory system moving.
 
 26
-00:02:00,645 --> 00:02:07,599
-Correctness now spans the processor, operating system, memory hierarchy, and physical board, so failures must be traced across those boundaries.
+00:02:12,791 --> 00:02:21,239
+Shared memory arbitration and clock-domain crossings connect SDRAM, alongside UART, interrupt controllers, boot DMA, and custom text VGA.
 
 27
-00:02:08,217 --> 00:02:11,459
-The projects grow in capability, but complexity is not a single number.
+00:02:21,339 --> 00:02:25,265
+Performance monitors expose bottlenecks as upstream Linux reaches a live shell.
 
 28
-00:02:11,559 --> 00:02:18,194
-This comparison separates lines of RTL, the number of RTL files, and implemented FPGA logic resources.
+00:02:25,883 --> 00:02:29,126
+The projects grow in capability, but complexity is not a single number.
 
 29
-00:02:18,294 --> 00:02:24,587
-Source counts describe the design repository; device utilization describes a particular build on a particular FPGA.
+00:02:29,226 --> 00:02:35,861
+This comparison separates lines of RTL, the number of RTL files, and implemented FPGA logic resources.
 
 30
-00:02:24,687 --> 00:02:29,018
-Measurements only tell a useful story when their definitions and build configurations are clear.
+00:02:35,961 --> 00:02:42,254
+Source counts describe the design repository; device utilization describes a particular build on a particular FPGA.
 
 31
-00:02:29,118 --> 00:02:31,721
-Every project still passes through the same engineering factory.
+00:02:42,354 --> 00:02:46,685
+Measurements only tell a useful story when their definitions and build configurations are clear.
 
 32
-00:02:32,350 --> 00:02:36,681
-Epics become issues, and agents work on branches and isolated worktrees.
+00:02:46,785 --> 00:02:49,387
+Every project still passes through the same engineering factory.
 
 33
-00:02:36,781 --> 00:02:40,493
-Authors implement and test, then open pull requests with evidence.
+00:02:50,017 --> 00:02:54,347
+Epics become issues, and agents work on branches and isolated worktrees.
 
 34
-00:02:40,593 --> 00:02:44,475
-Independent review checks the change before accepted work is merged.
+00:02:54,447 --> 00:02:58,159
+Authors implement and test, then open pull requests with evidence.
 
 35
-00:02:44,575 --> 00:02:49,418
-Bugs and measurements feed the next issue, closing the loop without losing the engineering trail.
+00:02:58,259 --> 00:03:02,142
+Independent review checks the change before accepted work is merged.
 
 36
-00:02:49,518 --> 00:02:56,110
-That history matters: a later change gets fresh checks and a fresh review, rather than inheriting trust from an older result.
+00:03:02,242 --> 00:03:07,085
+Bugs and measurements feed the next issue, closing the loop without losing the engineering trail.
 
 37
-00:02:56,717 --> 00:03:03,821
-Performance improves through cache design, clock choices, prefetch, branch prediction, and translation buffers, each measured with controlled comparisons.
+00:03:07,185 --> 00:03:13,777
+That history matters: a later change gets fresh checks and a fresh review, rather than inheriting trust from an older result.
 
 38
-00:03:03,921 --> 00:03:08,273
-The larger opportunity is to reuse this factory for even bigger and more complex systems.
+00:03:14,383 --> 00:03:21,487
+Performance improves through cache design, clock choices, prefetch, branch prediction, and translation buffers, each measured with controlled comparisons.
 
 39
-00:03:08,373 --> 00:03:13,173
-More ambitious hardware needs stronger specifications, verification, and coordination, not less.
+00:03:21,587 --> 00:03:25,939
+The larger opportunity is to reuse this factory for even bigger and more complex systems.
 
 40
-00:03:13,273 --> 00:03:18,649
+00:03:26,039 --> 00:03:30,839
+More ambitious hardware needs stronger specifications, verification, and coordination, not less.
+
+41
+00:03:30,939 --> 00:03:36,315
 From Hack to Linux, AI-assisted hardware engineering is more achievable than ever, and this is only the beginning.

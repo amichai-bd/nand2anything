@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
-import {Footage, useBeat, ComplexityChart, ResourceLinks, type MediumSceneProps} from './shared';
+import {Footage, useBeat, ComplexityChart, ResourceLinks, ArchitectureFlow, type MediumSceneProps} from './shared';
 import './MediumFactory.css';
 
 const flow = ['INTENT', 'AI ENGINEERS', 'IMPLEMENT', 'VERIFY', 'BUILD', 'REAL FPGA'];
@@ -67,6 +67,7 @@ export const MediumFactory: React.FC<MediumSceneProps> = ({scene,cues,motion}) =
         <div className="sf-headline">{scene.headline}</div>
         {(intro || factory) && <div className="sf-engineers">{roles.map((role,i)=><div key={role}><Engineer index={i} active={factory} frame={f}/><span>{role}</span></div>)}</div>}
         {intro && current >= 2 && <div className="sf-ownership"><strong>100% AI-generated</strong><b>project-authored code</b><p>Upstream software and specifications are credited to their original authors.</p></div>}
+        {project >= 0 && <ArchitectureFlow project={scene.key} beat={current}/>}
         <div className={`sf-features ${scene.features.length > 8 ? 'sf-features-dense' : ''}`}>{scene.features.map((feature,i)=>{
           const wordMatch = feature.toLowerCase().split(/\s+|\//).filter(w=>w.length>3).some(w=>featureText.includes(w));
           return <div key={feature} className={`sf-feature ${wordMatch ? 'sf-feature-focus' : ''}`}><i>{workflow ? String(i+1).padStart(2,'0') : '＋'}</i><span>{feature}</span></div>;
@@ -93,3 +94,4 @@ export const MediumFactory: React.FC<MediumSceneProps> = ({scene,cues,motion}) =
   </AbsoluteFill>;
 
 };
+

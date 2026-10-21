@@ -86,3 +86,12 @@
 .medium-cinematic--complexity .sc-content {width:1772px}
 .medium-cinematic--complexity h1 {max-width:1680px;font-size:56px}
 .medium-cinematic--closing .sc-film-shade {background:radial-gradient(ellipse at 85% 30%,#a7986720,transparent 60%)}
+
+
+.medium-cinematic:is(.medium-cinematic--tetris,.medium-cinematic--mario,.medium-cinematic--doom,.medium-cinematic--linux) h1{font-size:48px;line-height:1.08;margin:20px 0;letter-spacing:-1.8px}
+.medium-cinematic:is(.medium-cinematic--tetris,.medium-cinematic--mario,.medium-cinematic--doom,.medium-cinematic--linux) .sc-content{top:158px}
+.medium-cinematic:is(.medium-cinematic--tetris,.medium-cinematic--mario,.medium-cinematic--doom,.medium-cinematic--linux) .sc-rule{margin-bottom:18px}
+.medium-cinematic:is(.medium-cinematic--tetris,.medium-cinematic--mario,.medium-cinematic--doom,.medium-cinematic--linux) .sc-beat{min-height:72px;margin-bottom:15px}
+.medium-cinematic:is(.medium-cinematic--tetris,.medium-cinematic--mario,.medium-cinematic--doom,.medium-cinematic--linux) h2{font-size:27px}
+.medium-cinematic:is(.medium-cinematic--tetris,.medium-cinematic--mario,.medium-cinematic--doom,.medium-cinematic--linux) .sc-features>div>span{font-size:20px}
+.medium-cinematic:is(.medium-cinematic--tetris,.medium-cinematic--mario,.medium-cinematic--doom,.medium-cinematic--linux) .sc-project-rail{top:745px}

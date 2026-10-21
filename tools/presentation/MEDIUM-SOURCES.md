@@ -23,3 +23,26 @@ The GIF is a three-frame sampled emulator animation, not real-time FPGA footage.
 RTL nonblank lines (including comments) and RTL file counts use the 2026-10-11 snapshot, excluding third-party and shared common code. Recorded FPGA fits share the DE2-115 EP4CE115F29C7 device and 25 MHz clock, but differ in date, source revision, workload and memory configuration. These are historical repository records, not fresh current-main synthesis. Logic elements are not ALMs or ASIC gate counts. The file-count series is deliberately non-monotonic. Exact source links and configurations are in `data/complexity-evidence.json`.
 
 The 100% AI-generated claim is the project creator’s statement about project-authored code. It does not claim authorship of upstream Linux, Doom, game content, or architecture specifications. No independent authorship audit was performed.
+
+## Architecture-first project introductions
+
+The medium project sections describe **this implementation**, not a list of
+blocks mandated by an instruction set. The arrows are explanatory data/control
+flows, not a complete netlist or a claim that every path is one-way.
+
+- Hack: `wiki/src/nand2tetris/system/HAS.md` owns the ALU, A/D/PC, instruction ROM,
+  RAM/screen memory, two-clock instruction behavior, VGA and input/debug platform.
+- Game Boy: `src/nand2mario/README.md` and `wiki/src/nand2mario/display/HAS.md`
+  own LR35902, PPU tiles/window/sprites, banking, DMA and triple-buffer role handoff.
+  This is not a claim of complete audio support; the APU has registers but no output.
+- Doom: `wiki/src/nand2doom/core/HAS.md`, `memory/HAS.md`, and `video/HAS.md`
+  own six-stage single-issue in-order execution, backpressure, shared memory
+  arbitration and on-chip double framebuffer/palette. Scanout does not consume SDRAM bandwidth.
+- Linux: `wiki/src/nand2linux/platform/HAS.md`, `platform/MAS.md` and
+  `src/nand2linux/rtl/core/n2l_cpu.sv` own scalar in-order execution, privilege,
+  Sv32 translation, load backpressure, queued stores/writebacks, arbitration,
+  SDRAM clock crossings and platform peripherals. DMA is specifically boot DMA.
+
+These project sources were checked at presentation branch head
+`0ccd9f80dba0943e9388093fbfffc6858163db24` before this revision. The complexity
+snapshot retains its own earlier provenance; the figures were not recomputed.

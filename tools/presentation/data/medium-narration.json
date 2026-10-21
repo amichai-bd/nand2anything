@@ -5,7 +5,7 @@
   "speed": 1.35,
   "sample_rate": 24000,
   "cue_method": "Exact sample boundaries from independent sentence synthesis; not word-level forced alignment.",
-  "source_sha256": "cfd19ba24546a5ed79bb0bc9c56e0ffd5761f00787186d5e93cd41cc98de0b17",
+  "source_sha256": "b7b470efd7dfb88722d2fff60590d1c9028938503898364cebcbe7008e6205dd",
   "model_sha256": "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5",
   "voices_sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
   "scenes": [
@@ -95,9 +95,9 @@
         "normalization_type": "dynamic",
         "target_offset": "0.63"
       },
-      "voice": "am_michael",
       "speed": 1.35,
-      "source_sha256_at_synthesis": "4269fd26c1aad2eee6d6b5ce152ec5e782943fe70070ba703cd3e72fbb53d1a8",
+      "voice": "am_michael",
+      "source_sha256_at_synthesis": "0fe0716f3295e6fdcfdbd9d0e7821fc8f2364757da0ba076e51a437e3c23591a",
       "duration_samples": 449632
     },
     {
@@ -200,24 +200,24 @@
         "normalization_type": "dynamic",
         "target_offset": "0.87"
       },
-      "voice": "am_michael",
       "speed": 1.35,
-      "source_sha256_at_synthesis": "4269fd26c1aad2eee6d6b5ce152ec5e782943fe70070ba703cd3e72fbb53d1a8",
+      "voice": "am_michael",
+      "source_sha256_at_synthesis": "0fe0716f3295e6fdcfdbd9d0e7821fc8f2364757da0ba076e51a437e3c23591a",
       "duration_samples": 652224
     },
     {
       "number": 3,
       "path": "voice-medium/scene-03.wav",
-      "duration_seconds": 17.198666666666668,
-      "target_seconds": 17.2,
-      "recommended_min_scene_seconds": 17.2,
-      "sha256": "fae8d1bd9e85ec9697f10548ab4a515f4591bd07a317daa5f5d31b1e9a1ed079",
-      "peak": 0.843963623046875,
+      "duration_seconds": 21.508,
+      "target_seconds": 21.533333333333335,
+      "recommended_min_scene_seconds": 21.533333333333335,
+      "sha256": "2d5960113890adca6d1242c309a38e5767170b79673d67550bfc7ef1bc530906",
+      "peak": 0.842254638671875,
       "clipped_samples": 0,
       "segments": [
         {
           "offset_seconds": 0,
-          "speech_duration_seconds": 17.198667,
+          "speech_duration_seconds": 21.508,
           "slot_seconds": null
         }
       ],
@@ -228,12 +228,12 @@
           "parent_sentence_index": 0,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "First comes nand2tetris, based on the Hack computer architecture.",
-          "tts_text": "First comes NAND to Tetris, based on the Hack computer architecture.",
+          "text": "First, nand2tetris implements the Hack architecture: a sixteen-bit ALU, A and D registers, a program counter, and simple control logic.",
+          "tts_text": "First, NAND to Tetris implements the Hack architecture: a sixteen-bit ALU, A and D registers, a program counter, and simple control logic.",
           "start_sample": 6000,
-          "end_sample": 82288,
+          "end_sample": 180592,
           "start_seconds": 0.25,
-          "end_seconds": 3.428667,
+          "end_seconds": 7.524667,
           "parent_sentence_id": "scene-03-sentence-01"
         },
         {
@@ -242,12 +242,12 @@
           "parent_sentence_index": 1,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "Logic gates become a processor, memory, and display hardware.",
-          "tts_text": "Logic gates become a processor, memory, and display hardware.",
-          "start_sample": 84688,
-          "end_sample": 160976,
-          "start_seconds": 3.528667,
-          "end_seconds": 6.707333,
+          "text": "Separate instruction ROM, data RAM, and screen memory make the machine easy to follow.",
+          "tts_text": "Separate instruction ROM, data RAM, and screen memory make the machine easy to follow.",
+          "start_sample": 182992,
+          "end_sample": 296144,
+          "start_seconds": 7.624667,
+          "end_seconds": 12.339333,
           "parent_sentence_id": "scene-03-sentence-02"
         },
         {
@@ -256,12 +256,12 @@
           "parent_sentence_index": 2,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "An assembler, VM translator, and Jack compiler connect software to that machine.",
-          "tts_text": "An assembler, VM translator, and Jack compiler connect software to that machine.",
-          "start_sample": 163376,
-          "end_sample": 255024,
-          "start_seconds": 6.807333,
-          "end_seconds": 10.626,
+          "text": "This implementation takes two clocks per instruction.",
+          "tts_text": "This implementation takes two clocks per instruction.",
+          "start_sample": 298544,
+          "end_sample": 351792,
+          "start_seconds": 12.439333,
+          "end_seconds": 14.658,
           "parent_sentence_id": "scene-03-sentence-03"
         },
         {
@@ -270,45 +270,45 @@
           "parent_sentence_index": 3,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "These project images show the foundation of the journey: instructions becoming behavior, with a complete path from source code to pixels.",
-          "tts_text": "These project images show the foundation of the journey: instructions becoming behavior, with a complete path from source code to pixels.",
-          "start_sample": 257424,
-          "end_sample": 404368,
-          "start_seconds": 10.726,
-          "end_seconds": 16.848667,
+          "text": "VGA, keyboard input, and a complete assembler, VM translator, and Jack compiler turn logic into a usable computer.",
+          "tts_text": "V G A, keyboard input, and a complete assembler, VM translator, and Jack compiler turn logic into a usable computer.",
+          "start_sample": 354192,
+          "end_sample": 507792,
+          "start_seconds": 14.758,
+          "end_seconds": 21.158,
           "parent_sentence_id": "scene-03-sentence-04"
         }
       ],
       "loudness": {
-        "input_i": "-24.23",
-        "input_tp": "-2.36",
-        "input_lra": "2.60",
-        "input_thresh": "-34.57",
-        "output_i": "-18.60",
+        "input_i": "-24.20",
+        "input_tp": "-3.46",
+        "input_lra": "2.40",
+        "input_thresh": "-34.55",
+        "output_i": "-18.52",
         "output_tp": "-1.50",
-        "output_lra": "1.50",
-        "output_thresh": "-28.86",
+        "output_lra": "2.10",
+        "output_thresh": "-28.81",
         "normalization_type": "dynamic",
-        "target_offset": "0.60"
+        "target_offset": "0.52"
       },
-      "voice": "am_michael",
       "speed": 1.35,
-      "source_sha256_at_synthesis": "4269fd26c1aad2eee6d6b5ce152ec5e782943fe70070ba703cd3e72fbb53d1a8",
-      "duration_samples": 412768
+      "voice": "am_michael",
+      "source_sha256_at_synthesis": "0fe0716f3295e6fdcfdbd9d0e7821fc8f2364757da0ba076e51a437e3c23591a",
+      "duration_samples": 516192
     },
     {
       "number": 4,
       "path": "voice-medium/scene-04.wav",
-      "duration_seconds": 18.777333333333335,
-      "target_seconds": 18.8,
-      "recommended_min_scene_seconds": 18.8,
-      "sha256": "073f05717910c2b18607c6216f1373bce51b6b6ad856f04be56575c261c03580",
-      "peak": 0.84149169921875,
+      "duration_seconds": 22.574666666666666,
+      "target_seconds": 22.6,
+      "recommended_min_scene_seconds": 22.6,
+      "sha256": "cfdda2ff3847a02c9b2f815c3f81ddf4f567dd6e7f03b54e7d12a700f23b1581",
+      "peak": 0.842041015625,
       "clipped_samples": 0,
       "segments": [
         {
           "offset_seconds": 0,
-          "speech_duration_seconds": 18.777333,
+          "speech_duration_seconds": 22.574667,
           "slot_seconds": null
         }
       ],
@@ -319,12 +319,12 @@
           "parent_sentence_index": 0,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "Next, nand2mario builds a Game Boy-compatible platform.",
-          "tts_text": "Next, NAND to Mario builds a Game Boy-compatible platform.",
+          "text": "Next, nand2mario recreates the Game Boy architecture around an LR35902 CPU.",
+          "tts_text": "Next, NAND to Mario recreates the Game Boy architecture around an L R thirty five nine oh two CPU.",
           "start_sample": 6000,
-          "end_sample": 77168,
+          "end_sample": 138608,
           "start_seconds": 0.25,
-          "end_seconds": 3.215333,
+          "end_seconds": 5.775333,
           "parent_sentence_id": "scene-04-sentence-01"
         },
         {
@@ -333,12 +333,12 @@
           "parent_sentence_index": 1,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "The processor, pixel pipeline, cartridge interface, timers, and peripherals must agree closely enough for the game to run.",
-          "tts_text": "The processor, pixel pipeline, cartridge interface, timers, and peripherals must agree closely enough for the game to run.",
-          "start_sample": 79568,
-          "end_sample": 210640,
-          "start_seconds": 3.315333,
-          "end_seconds": 8.776667,
+          "text": "Its pixel processing unit combines background tiles, a window, and sprites, coordinated with cartridge banking, timers, interrupts, and sprite DMA.",
+          "tts_text": "Its pixel processing unit combines background tiles, a window, and sprites, coordinated with cartridge banking, timers, interrupts, and sprite D M A.",
+          "start_sample": 141008,
+          "end_sample": 314064,
+          "start_seconds": 5.875333,
+          "end_seconds": 13.086,
           "parent_sentence_id": "scene-04-sentence-02"
         },
         {
@@ -347,12 +347,12 @@
           "parent_sentence_index": 2,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "Custom frame buffers connect the original architecture to the FPGA display.",
-          "tts_text": "Custom frame buffers connect the original architecture to the F P G A display.",
-          "start_sample": 213040,
-          "end_sample": 307760,
-          "start_seconds": 8.876667,
-          "end_seconds": 12.823333,
+          "text": "A custom triple frame buffer separates the frame being drawn, the frame ready to show, and the frame VGA is displaying.",
+          "tts_text": "A custom triple frame buffer separates the frame being drawn, the frame ready to show, and the frame V G A is displaying.",
+          "start_sample": 316464,
+          "end_sample": 458288,
+          "start_seconds": 13.186,
+          "end_seconds": 19.095333,
           "parent_sentence_id": "scene-04-sentence-03"
         },
         {
@@ -361,45 +361,45 @@
           "parent_sentence_index": 3,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "The engineering challenge now includes compatibility, timing, and several hardware blocks coordinating in real time.",
-          "tts_text": "The engineering challenge now includes compatibility, timing, and several hardware blocks coordinating in real time.",
-          "start_sample": 310160,
-          "end_sample": 442256,
-          "start_seconds": 12.923333,
-          "end_seconds": 18.427333,
+          "text": "That adapts the Game Boy image to VGA without mixing frames.",
+          "tts_text": "That adapts the Game Boy image to V G A without mixing frames.",
+          "start_sample": 460688,
+          "end_sample": 533392,
+          "start_seconds": 19.195333,
+          "end_seconds": 22.224667,
           "parent_sentence_id": "scene-04-sentence-04"
         }
       ],
       "loudness": {
-        "input_i": "-24.22",
-        "input_tp": "-1.59",
-        "input_lra": "1.90",
-        "input_thresh": "-34.51",
-        "output_i": "-18.84",
+        "input_i": "-24.44",
+        "input_tp": "-4.13",
+        "input_lra": "1.70",
+        "input_thresh": "-34.74",
+        "output_i": "-18.26",
         "output_tp": "-1.50",
-        "output_lra": "1.40",
-        "output_thresh": "-29.03",
+        "output_lra": "1.60",
+        "output_thresh": "-28.51",
         "normalization_type": "dynamic",
-        "target_offset": "0.84"
+        "target_offset": "0.26"
       },
-      "voice": "am_michael",
       "speed": 1.35,
-      "source_sha256_at_synthesis": "4269fd26c1aad2eee6d6b5ce152ec5e782943fe70070ba703cd3e72fbb53d1a8",
-      "duration_samples": 450656
+      "voice": "am_michael",
+      "source_sha256_at_synthesis": "0fe0716f3295e6fdcfdbd9d0e7821fc8f2364757da0ba076e51a437e3c23591a",
+      "duration_samples": 541792
     },
     {
       "number": 5,
       "path": "voice-medium/scene-05.wav",
-      "duration_seconds": 19.22533333333333,
-      "target_seconds": 19.233333333333334,
-      "recommended_min_scene_seconds": 19.233333333333334,
-      "sha256": "8f62503da04decea8907accb8ccb9279f9dd54a39d60253a24aa3d0d6ee82fcd",
-      "peak": 0.84161376953125,
+      "duration_seconds": 24.722666666666665,
+      "target_seconds": 24.733333333333334,
+      "recommended_min_scene_seconds": 24.733333333333334,
+      "sha256": "d5ec440dc069a617fb6dfbc9cf186beac31a5ab6e8306002b84e548caec00288",
+      "peak": 0.84228515625,
       "clipped_samples": 0,
       "segments": [
         {
           "offset_seconds": 0,
-          "speech_duration_seconds": 19.225333,
+          "speech_duration_seconds": 24.722667,
           "slot_seconds": null
         }
       ],
@@ -410,12 +410,12 @@
           "parent_sentence_index": 0,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "With nand2doom, the machine grows into a custom RISC-V processor, with caches and external SDRAM.",
-          "tts_text": "With NAND to Doom, the machine grows into a custom risk five processor, with caches and external S D RAM.",
+          "text": "Nand2doom moves to a six-stage, single-issue, in-order RISC-V pipeline with multiply and divide.",
+          "tts_text": "NAND to Doom moves to a six-stage, single-issue, in-order risk five pipeline with multiply and divide.",
           "start_sample": 6000,
-          "end_sample": 142192,
+          "end_sample": 129904,
           "start_seconds": 0.25,
-          "end_seconds": 5.924667,
+          "end_seconds": 5.412667,
           "parent_sentence_id": "scene-05-sentence-01"
         },
         {
@@ -424,12 +424,12 @@
           "parent_sentence_index": 1,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "A double frame buffer lets software draw while the display scans another image.",
-          "tts_text": "A double frame buffer lets software draw while the display scans another image.",
-          "start_sample": 144592,
-          "end_sample": 230096,
-          "start_seconds": 6.024667,
-          "end_seconds": 9.587333,
+          "text": "Backpressure holds work when memory cannot keep up.",
+          "tts_text": "Backpressure holds work when memory cannot keep up.",
+          "start_sample": 132304,
+          "end_sample": 186576,
+          "start_seconds": 5.512667,
+          "end_seconds": 7.774,
           "parent_sentence_id": "scene-05-sentence-02"
         },
         {
@@ -438,12 +438,12 @@
           "parent_sentence_index": 2,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "UART, JTAG, keyboard input, and a VGA controller complete the platform.",
-          "tts_text": "you art, J tag, keyboard input, and a V G A controller complete the platform.",
-          "start_sample": 232496,
-          "end_sample": 324144,
-          "start_seconds": 9.687333,
-          "end_seconds": 13.506,
+          "text": "Instruction and data caches share an arbiter and an external SDRAM controller.",
+          "tts_text": "Instruction and data caches share an arbiter and an external S D RAM controller.",
+          "start_sample": 188976,
+          "end_sample": 290352,
+          "start_seconds": 7.874,
+          "end_seconds": 12.098,
           "parent_sentence_id": "scene-05-sentence-03"
         },
         {
@@ -452,45 +452,59 @@
           "parent_sentence_index": 3,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "Upstream Doom software and Freedoom content provide a demanding, visible demonstration of the custom hardware.",
-          "tts_text": "Upstream Doom software and Freedoom content provide a demanding, visible demonstration of the custom hardware.",
-          "start_sample": 326544,
-          "end_sample": 453008,
-          "start_seconds": 13.606,
-          "end_seconds": 18.875333,
+          "text": "The CPU draws one on-chip frame buffer while VGA scans the other, so display scanout consumes no SDRAM bandwidth.",
+          "tts_text": "The CPU draws one on-chip frame buffer while V G A scans the other, so display scanout consumes no S D RAM bandwidth.",
+          "start_sample": 292752,
+          "end_sample": 454032,
+          "start_seconds": 12.198,
+          "end_seconds": 18.918,
           "parent_sentence_id": "scene-05-sentence-04"
+        },
+        {
+          "id": "scene-05-sentence-05",
+          "segment_index": 0,
+          "parent_sentence_index": 4,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "UART, JTAG, and keyboard input complete the platform running upstream Doom software with Freedoom content.",
+          "tts_text": "you art, J tag, and keyboard input complete the platform running upstream Doom software with Freedoom content.",
+          "start_sample": 456432,
+          "end_sample": 584944,
+          "start_seconds": 19.018,
+          "end_seconds": 24.372667,
+          "parent_sentence_id": "scene-05-sentence-05"
         }
       ],
       "loudness": {
-        "input_i": "-24.15",
-        "input_tp": "-1.35",
-        "input_lra": "2.40",
-        "input_thresh": "-34.53",
-        "output_i": "-18.73",
+        "input_i": "-24.47",
+        "input_tp": "-1.08",
+        "input_lra": "3.20",
+        "input_thresh": "-34.79",
+        "output_i": "-18.57",
         "output_tp": "-1.50",
-        "output_lra": "1.40",
-        "output_thresh": "-29.05",
+        "output_lra": "1.90",
+        "output_thresh": "-28.88",
         "normalization_type": "dynamic",
-        "target_offset": "0.73"
+        "target_offset": "0.57"
       },
-      "voice": "am_michael",
       "speed": 1.35,
-      "source_sha256_at_synthesis": "4269fd26c1aad2eee6d6b5ce152ec5e782943fe70070ba703cd3e72fbb53d1a8",
-      "duration_samples": 461408
+      "voice": "am_michael",
+      "source_sha256_at_synthesis": "0fe0716f3295e6fdcfdbd9d0e7821fc8f2364757da0ba076e51a437e3c23591a",
+      "duration_samples": 593344
     },
     {
       "number": 6,
       "path": "voice-medium/scene-06.wav",
-      "duration_seconds": 26.749333333333333,
-      "target_seconds": 26.766666666666666,
-      "recommended_min_scene_seconds": 26.766666666666666,
-      "sha256": "bb8933049d6074f7334ca3448491b562adad339a6517dd247305006c90cf1d4a",
-      "peak": 0.842529296875,
+      "duration_seconds": 30.781333333333333,
+      "target_seconds": 30.8,
+      "recommended_min_scene_seconds": 30.8,
+      "sha256": "2affc684dc340495623c90b6dc66a1d031a3a10d1389bd91bf3c69d4b7ae54f8",
+      "peak": 0.842620849609375,
       "clipped_samples": 0,
       "segments": [
         {
           "offset_seconds": 0,
-          "speech_duration_seconds": 26.749333,
+          "speech_duration_seconds": 30.781333,
           "slot_seconds": null
         }
       ],
@@ -501,12 +515,12 @@
           "parent_sentence_index": 0,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "Then comes Linux, with privilege levels, control registers, virtual memory, page tables, and address translation.",
-          "tts_text": "Then comes Linux, with privilege levels, control registers, virtual memory, page tables, and address translation.",
+          "text": "Nand2linux extends the single-issue pipeline with privilege levels, control registers, atomics, and an Sv32 MMU.",
+          "tts_text": "NAND to Linux extends the single-issue pipeline with privilege levels, control registers, atomics, and an S V thirty two M M U.",
           "start_sample": 6000,
-          "end_sample": 131952,
+          "end_sample": 167792,
           "start_seconds": 0.25,
-          "end_seconds": 5.498,
+          "end_seconds": 6.991333,
           "parent_sentence_id": "scene-06-sentence-01"
         },
         {
@@ -515,12 +529,12 @@
           "parent_sentence_index": 1,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "Caches, prefetch, branch prediction, interrupts, and clock-domain crossings must work together.",
-          "tts_text": "Caches, prefetch, branch prediction, interrupts, and clock-domain crossings must work together.",
-          "start_sample": 134352,
-          "end_sample": 232656,
-          "start_seconds": 5.598,
-          "end_seconds": 9.694,
+          "text": "A page walker fills separate instruction and data TLBs.",
+          "tts_text": "A page walker fills separate instruction and data T L Bs.",
+          "start_sample": 170192,
+          "end_sample": 242896,
+          "start_seconds": 7.091333,
+          "end_seconds": 10.120667,
           "parent_sentence_id": "scene-06-sentence-02"
         },
         {
@@ -529,12 +543,12 @@
           "parent_sentence_index": 2,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "The system adds memory control, boot DMA, keyboard input, and a custom text display.",
-          "tts_text": "The system adds memory control, boot D M A, keyboard input, and a custom text display.",
-          "start_sample": 235056,
-          "end_sample": 345136,
-          "start_seconds": 9.794,
-          "end_seconds": 14.380667,
+          "text": "Caches, branch prediction, and prefetch improve throughput; backpressure handles unresolved loads while queued stores and writebacks keep the memory system moving.",
+          "tts_text": "Caches, branch prediction, and prefetch improve throughput; backpressure handles unresolved loads while queued stores and writebacks keep the memory system moving.",
+          "start_sample": 245296,
+          "end_sample": 428592,
+          "start_seconds": 10.220667,
+          "end_seconds": 17.858,
           "parent_sentence_id": "scene-06-sentence-03"
         },
         {
@@ -543,12 +557,12 @@
           "parent_sentence_index": 3,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "Performance monitors expose bottlenecks, while upstream Linux reaches a live shell on the FPGA.",
-          "tts_text": "Performance monitors expose bottlenecks, while upstream Linux reaches a live shell on the F P G A.",
-          "start_sample": 347536,
-          "end_sample": 464272,
-          "start_seconds": 14.480667,
-          "end_seconds": 19.344667,
+          "text": "Shared memory arbitration and clock-domain crossings connect SDRAM, alongside UART, interrupt controllers, boot DMA, and custom text VGA.",
+          "tts_text": "Shared memory arbitration and clock-domain crossings connect S D RAM, alongside you art, interrupt controllers, boot D M A, and custom text V G A.",
+          "start_sample": 430992,
+          "end_sample": 633744,
+          "start_seconds": 17.958,
+          "end_seconds": 26.406,
           "parent_sentence_id": "scene-06-sentence-04"
         },
         {
@@ -557,31 +571,31 @@
           "parent_sentence_index": 4,
           "clause_index": 0,
           "clause_count": 1,
-          "text": "Correctness now spans the processor, operating system, memory hierarchy, and physical board, so failures must be traced across those boundaries.",
-          "tts_text": "Correctness now spans the processor, operating system, memory hierarchy, and physical board, so failures must be traced across those boundaries.",
-          "start_sample": 466672,
-          "end_sample": 633584,
-          "start_seconds": 19.444667,
-          "end_seconds": 26.399333,
+          "text": "Performance monitors expose bottlenecks as upstream Linux reaches a live shell.",
+          "tts_text": "Performance monitors expose bottlenecks as upstream Linux reaches a live shell.",
+          "start_sample": 636144,
+          "end_sample": 730352,
+          "start_seconds": 26.506,
+          "end_seconds": 30.431333,
           "parent_sentence_id": "scene-06-sentence-05"
         }
       ],
       "loudness": {
-        "input_i": "-24.52",
-        "input_tp": "-1.56",
-        "input_lra": "1.40",
-        "input_thresh": "-34.85",
-        "output_i": "-18.55",
+        "input_i": "-24.50",
+        "input_tp": "-1.99",
+        "input_lra": "2.90",
+        "input_thresh": "-34.80",
+        "output_i": "-18.73",
         "output_tp": "-1.50",
-        "output_lra": "1.20",
-        "output_thresh": "-28.77",
+        "output_lra": "1.70",
+        "output_thresh": "-28.96",
         "normalization_type": "dynamic",
-        "target_offset": "0.55"
+        "target_offset": "0.73"
       },
-      "voice": "am_michael",
       "speed": 1.35,
-      "source_sha256_at_synthesis": "4269fd26c1aad2eee6d6b5ce152ec5e782943fe70070ba703cd3e72fbb53d1a8",
-      "duration_samples": 641984
+      "voice": "am_michael",
+      "source_sha256_at_synthesis": "0fe0716f3295e6fdcfdbd9d0e7821fc8f2364757da0ba076e51a437e3c23591a",
+      "duration_samples": 738752
     },
     {
       "number": 7,
@@ -683,9 +697,9 @@
         "normalization_type": "dynamic",
         "target_offset": "0.75"
       },
-      "voice": "am_michael",
       "speed": 1.35,
-      "source_sha256_at_synthesis": "4269fd26c1aad2eee6d6b5ce152ec5e782943fe70070ba703cd3e72fbb53d1a8",
+      "voice": "am_michael",
+      "source_sha256_at_synthesis": "0fe0716f3295e6fdcfdbd9d0e7821fc8f2364757da0ba076e51a437e3c23591a",
       "duration_samples": 578496
     },
     {
@@ -788,9 +802,9 @@
         "normalization_type": "dynamic",
         "target_offset": "0.47"
       },
-      "voice": "am_michael",
       "speed": 1.25,
-      "source_sha256_at_synthesis": "a23815666e6344a41b4aa15b0785c1b8b350b1fd372b5cdf965b76650c2707c5",
+      "voice": "am_michael",
+      "source_sha256_at_synthesis": "0fe0716f3295e6fdcfdbd9d0e7821fc8f2364757da0ba076e51a437e3c23591a",
       "duration_samples": 584640
     },
     {
@@ -879,15 +893,13 @@
         "normalization_type": "dynamic",
         "target_offset": "0.77"
       },
-      "voice": "am_michael",
       "speed": 1.35,
-      "source_sha256_at_synthesis": "4269fd26c1aad2eee6d6b5ce152ec5e782943fe70070ba703cd3e72fbb53d1a8",
+      "voice": "am_michael",
+      "source_sha256_at_synthesis": "0fe0716f3295e6fdcfdbd9d0e7821fc8f2364757da0ba076e51a437e3c23591a",
       "duration_samples": 540768
     }
   ],
-  "source_sha256_at_initial_synthesis": "4269fd26c1aad2eee6d6b5ce152ec5e782943fe70070ba703cd3e72fbb53d1a8",
-  "source_reconciliation": "Global source hash reconciled after timing/voice metadata changes; each scene retains synthesis source hash. Canonical spoken text checked exactly.",
-  "generation_source_sha256": "56a27e86580dd61dbcad140efeee9249465a05bc3d72df5ea312a291eb91d956",
+  "generation_source_sha256": "0fe0716f3295e6fdcfdbd9d0e7821fc8f2364757da0ba076e51a437e3c23591a",
   "timeline_fps": 30,
   "final_hold_seconds": 0.5,
   "timing_policy": "Ceil measured audio to one frame; no extra interscene hold; final scene adds 0.5s.",
@@ -915,54 +927,54 @@
       "to_scene": 4,
       "previous_last_cue": "scene-03-sentence-04",
       "next_first_cue": "scene-04-sentence-01",
-      "previous_cue_end_seconds": 62.815333333333335,
-      "next_cue_start_seconds": 63.416666666666664,
-      "gap_seconds": 0.6013333333333293
+      "previous_cue_end_seconds": 67.12466666666667,
+      "next_cue_start_seconds": 67.75,
+      "gap_seconds": 0.6253333333333302
     },
     {
       "from_scene": 4,
       "to_scene": 5,
       "previous_last_cue": "scene-04-sentence-04",
       "next_first_cue": "scene-05-sentence-01",
-      "previous_cue_end_seconds": 81.594,
-      "next_cue_start_seconds": 82.21666666666667,
-      "gap_seconds": 0.6226666666666745
+      "previous_cue_end_seconds": 89.72466666666666,
+      "next_cue_start_seconds": 90.35,
+      "gap_seconds": 0.6253333333333302
     },
     {
       "from_scene": 5,
       "to_scene": 6,
-      "previous_last_cue": "scene-05-sentence-04",
+      "previous_last_cue": "scene-05-sentence-05",
       "next_first_cue": "scene-06-sentence-01",
-      "previous_cue_end_seconds": 100.842,
-      "next_cue_start_seconds": 101.45,
-      "gap_seconds": 0.6080000000000041
+      "previous_cue_end_seconds": 114.47266666666667,
+      "next_cue_start_seconds": 115.08333333333333,
+      "gap_seconds": 0.6106666666666598
     },
     {
       "from_scene": 6,
       "to_scene": 7,
       "previous_last_cue": "scene-06-sentence-05",
       "next_first_cue": "scene-07-sentence-01",
-      "previous_cue_end_seconds": 127.59933333333333,
-      "next_cue_start_seconds": 128.21666666666667,
-      "gap_seconds": 0.6173333333333346
+      "previous_cue_end_seconds": 145.26466666666667,
+      "next_cue_start_seconds": 145.88333333333333,
+      "gap_seconds": 0.6186666666666554
     },
     {
       "from_scene": 7,
       "to_scene": 8,
       "previous_last_cue": "scene-07-sentence-05",
       "next_first_cue": "scene-08-sentence-01",
-      "previous_cue_end_seconds": 151.72066666666666,
-      "next_cue_start_seconds": 152.35,
-      "gap_seconds": 0.6293333333333351
+      "previous_cue_end_seconds": 169.38733333333332,
+      "next_cue_start_seconds": 170.01666666666668,
+      "gap_seconds": 0.6293333333333635
     },
     {
       "from_scene": 8,
       "to_scene": 9,
       "previous_last_cue": "scene-08-sentence-05",
       "next_first_cue": "scene-09-sentence-01",
-      "previous_cue_end_seconds": 176.10999999999999,
-      "next_cue_start_seconds": 176.71666666666667,
-      "gap_seconds": 0.6066666666666833
+      "previous_cue_end_seconds": 193.77666666666667,
+      "next_cue_start_seconds": 194.38333333333333,
+      "gap_seconds": 0.6066666666666549
     }
   ]
 }

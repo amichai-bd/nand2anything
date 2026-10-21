@@ -140,3 +140,14 @@ relaxed to hide the original millisecond-rounding issue.
 This workflow is local and private. It neither publishes films nor changes
 repository merge state, and permission to edit private drafts does not imply
 public redistribution rights for all underlying assets.
+
+## Architecture / transposed comparison revision
+
+The comparison now has one project per row and one metric per column, retaining
+all original values, metric-specific bar scales and historical-build caveats.
+The four project introductions replace generic prose with verified architectural
+mechanisms and compact RTL flow diagrams beside matching project media.
+Regenerated male narration is 587 canonical words / 41 cues / 217.167 seconds,
+about 162.68 written words per minute including track pauses. Acronyms are expanded
+for speech. The voice and speed settings are unchanged; section gaps remain
+0.607–0.632 seconds. No measured performance or silicon-area claims were added.

@@ -10,3 +10,11 @@
 .medium-factory .sf-future-note{font-size:15px;text-align:center;color:#7a9181;margin-top:2px}.medium-factory .sf-closing-links{margin:14px 0;padding:13px 24px}
 
 .medium-factory.sf-closing .sf-diagram-main{height:740px}.medium-factory.sf-closing .sf-diagram-main> *{flex-shrink:0}.medium-factory.sf-closing .sf-future-row{height:250px;padding-bottom:22px}.medium-factory.sf-closing .sf-closing-links{margin:14px 0 18px;padding:16px 24px}.medium-factory.sf-closing .sf-diagram-beat{margin-top:auto;min-height:66px}.medium-factory.sf-closing footer{margin-top:18px}
+
+
+/* Architecture-first project cards retain matching FPGA media. */
+.medium-factory:is(.sf-tetris,.sf-mario,.sf-doom,.sf-linux) .sf-headline{font-size:29px;margin-bottom:15px}
+.medium-factory:is(.sf-tetris,.sf-mario,.sf-doom,.sf-linux) .sf-features{gap:7px;margin-top:0}
+.medium-factory:is(.sf-tetris,.sf-mario,.sf-doom,.sf-linux) .sf-feature{font-size:17px;min-height:38px;padding:7px 10px}
+.medium-factory:is(.sf-tetris,.sf-mario,.sf-doom,.sf-linux) .sf-beat{margin-top:auto;padding:13px 16px}
+.medium-factory:is(.sf-tetris,.sf-mario,.sf-doom,.sf-linux) .sf-beat p{font-size:23px;margin-top:5px}
