@@ -81,7 +81,7 @@ export QUARTUS_ROOTDIR=$HOME/intelFPGA_lite/25.1/quartus
 | aiohttp | ≥ 3.14, < 4 (`web.RequestKey`); tested 3.14.5 in `tools/bench/requirements.txt` | core | [bench](../tools/bench/SPEC.md#daemon) daemon and its level0 server tests | `python3 -m pip install --user --break-system-packages 'aiohttp>=3.14,<4'` (apt's `python3-aiohttp` is 3.9.1, too old) | same pip command (`extra/python-aiohttp` is 3.13.5, too old) |
 | markdown-it-py, pygments, jsonschema, numpy | markdown-it-py 3.0.0, pygments 2.17.2 ([wiki site](../tools/wiki-site/SPEC.md)); others any | core | wiki site build and anchor checks; nand2linux performance history and perf models; their level0 and `ci-gate` suites | `sudo apt install python3-markdown-it python3-pygments python3-jsonschema python3-numpy` | `sudo pacman -S --needed python-jsonschema python-numpy` and `python3 -m pip install --user --break-system-packages 'markdown-it-py==3.0.0' 'pygments==2.17.2'` (`extra` ships markdown-it-py 4.x) |
 | Pillow | baseline 10.2.0 | optional | nand2doom frame decode, nand2linux capture | `sudo apt install python3-pil` | `sudo pacman -S --needed python-pillow` |
-| Quartus Prime Lite | 25.1std.0 Build 1129, MAX 10 and Cyclone IV device files | synth | every Quartus flow; `quartus_pgm`/`jtagconfig` | [native install](#quartus) | [native install](#quartus) |
+| Quartus Prime Lite | 25.1std.0 Build 1129, MAX 10 and Cyclone IV device files | synth | every Quartus flow; `quartus_pgm`/`jtagconfig` | [native install](#quartus) | [native install](#quartus) plus `sudo pacman -S --needed libxcrypt-compat` |
 | RISC-V GCC, binutils (`gcc objcopy nm readelf objdump`, prefix `riscv64-unknown-elf-`) | GCC 13.2.0, binutils 2.42 | software | nand2linux boot/monitor/loader, nand2doom images | `sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf` (exactly 13.2.0/2.42) | [distrobox](#risc-v-toolchain-on-arch) |
 | DTC | 1.7.2 | software | nand2linux device tree | [source build](#dtc) (apt has 1.7.0) | [source build](#dtc) (`extra` has 1.8.1) |
 | clang-18, ld.lld-18 | 18.1.8, binary SHA-256 pinned in `src/nand2linux/tools/vga_helper_regression.py` | software | nand2linux VGA-helper and host-relay regressions | [user-space install](#clang-and-lld) (apt's 18.1.3 does not match) | same binary pins |
@@ -278,6 +278,12 @@ including WSL2, so project paths stay on the Linux filesystem.
 A harmless `setlocale` warning means no `en_US.UTF-8`: `sudo locale-gen
 en_US.UTF-8` (Ubuntu) or enable it in `/etc/locale.gen` and `sudo locale-gen`
 (Arch).
+
+On Arch, `quartus_map`, `quartus_syn` and `quartus_cdb` link `libcrypt.so.1`,
+which only `libxcrypt-compat` provides: without it they exit 127 with
+`error while loading shared libraries: libcrypt.so.1`, although
+`quartus_sh --version` and `host_check.py check` pass. Install it with
+`sudo pacman -S --needed libxcrypt-compat`.
 
 **WSL2 fallback:** a Windows-only Quartus runs through
 `python3 tools/host/host_check.py quartus-shims --dir $HOME/tools/quartus-wsl/bin`
