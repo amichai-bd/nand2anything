@@ -255,9 +255,8 @@ complete the flow.
 
 ## Continuous integration
 
-Three self-hosted GitHub Actions runners with label `n2a-ci`, `wsl-n2a-ci`
-and `wsl-n2a-ci-2` on the WSL2 build host and `omarchy-asus-n2a-ci` on the
-Omarchy laptop, run `.github/workflows/ci.yml` on every
+One self-hosted GitHub Actions runner, `omarchy-asus-n2a-ci` on the Omarchy
+laptop (label `n2a-ci`), runs `.github/workflows/ci.yml` on every
 PR to `main`, every push to `main` and every `workflow_dispatch`. CI runs only
 fast, offline, deterministic work: the Python unit-test pool and cheap static
 checks. `tools/ci/ci.py` chooses them for each change from the `cfg/ci.json`
