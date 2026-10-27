@@ -2,6 +2,7 @@
 import argparse
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+import errno
 import hashlib
 import json
 import os
@@ -222,6 +223,19 @@ def _relative(value):
     return value
 
 
+def _link_target(link):
+    # Python 3.13+ resolve() no longer raises on loops, so detect them with a
+    # strict walk; a dangling link stays allowed and resolves lexically.
+    try:
+        return Path(os.path.realpath(link, strict=True))
+    except FileNotFoundError:
+        return link.resolve()
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise WorkbenchError('SDK symlink loops') from error
+        raise
+
+
 @dataclass(frozen=True)
 class SDK:
     manifest: Path
@@ -262,7 +276,7 @@ def verify_sdk(manifest):
                         raise WorkbenchError('schema1 SDK must be normalized without symlinks')
                     relative = p.relative_to(root).as_posix()
                     target = os.readlink(p)
-                    if (Path(target).is_absolute() or not p.resolve().is_relative_to(root)):
+                    if (Path(target).is_absolute() or not _link_target(p).is_relative_to(root)):
                         raise WorkbenchError('SDK symlink escapes root')
                     actual_links[relative] = target
                     if len(actual_links) > 50000:
