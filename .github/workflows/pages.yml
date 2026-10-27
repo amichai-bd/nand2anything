@@ -1,4 +1,4 @@
-# Wiki site on the self-hosted WSL runners; see wiki/tools/wiki-site/SPEC.md.
+# Wiki site on the self-hosted n2a-ci runners; see wiki/tools/wiki-site/SPEC.md.
 # A PR builds with the strict link and nav check and never deploys; a push to
 # main or a manual dispatch builds and deploys to GitHub Pages.
 name: pages

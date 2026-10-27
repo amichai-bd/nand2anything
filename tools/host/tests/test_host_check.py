@@ -22,7 +22,7 @@ class FakeHost:
 
     def __init__(self, wsl=False, env=None, executables=None, files=(), cocotb='2.1.0',
                  python=(3, 14), managed=False, pillow='10.2.0', aiohttp='3.14.5', os_ids=('ubuntu', 'debian'),
-                 modules=('yaml', 'pytest', 'markdown_it', 'pygments', 'aiohttp')):
+                 modules=('yaml', 'pytest', 'markdown_it', 'pygments', 'jsonschema', 'numpy', 'aiohttp')):
         self.wsl = wsl
         self.env = dict(env or {})
         self.executables = dict(executables or {})
@@ -199,20 +199,20 @@ class CheckTests(unittest.TestCase):
         self.assertEqual((items['quartus'].status, items['quartus-sh'].status), ('PASS', 'FAIL'))
 
     def test_missing_level0_modules_fail_with_distro_commands(self):
-        items = by_name(ready_native(modules=('pytest', 'markdown_it', 'pygments', 'aiohttp')))
+        items = by_name(ready_native(modules=('pytest', 'markdown_it', 'pygments', 'jsonschema', 'numpy', 'aiohttp')))
         self.assertEqual(items['level0-python'].status, 'FAIL')
         self.assertEqual(items['level0-python'].fix[0], 'sudo apt install python3-yaml')
         arch = by_name(ready_native(modules=(), os_ids=('arch',)))['level0-python']
         # Unversioned modules use the distribution; aiohttp has a minimum the distributions lag.
         self.assertEqual(arch.fix, [
-            'sudo pacman -S --needed python-yaml python-pytest python-markdown-it-py python-pygments',
-            '# or: python3 -m pip install --user pyyaml pytest markdown-it-py pygments',
+            'sudo pacman -S --needed python-yaml python-pytest python-markdown-it-py python-pygments python-jsonschema python-numpy',
+            '# or: python3 -m pip install --user pyyaml pytest markdown-it-py pygments jsonschema numpy',
             "python3 -m pip install --user 'aiohttp>=3.14.0,<4'"])
 
     def test_module_with_a_minimum_is_pinned_through_pip_never_a_distro_package(self):
         for os_ids in (('ubuntu', 'debian'), ('arch',)):
             with self.subTest(os_ids=os_ids):
-                item = by_name(ready_native(modules=('yaml', 'pytest', 'markdown_it', 'pygments'), aiohttp=None,
+                item = by_name(ready_native(modules=('yaml', 'pytest', 'markdown_it', 'pygments', 'jsonschema', 'numpy'), aiohttp=None,
                                             os_ids=os_ids, managed=True))['level0-python']
                 self.assertEqual(item.status, 'FAIL')
                 self.assertIn('missing Python modules aiohttp', item.detail)

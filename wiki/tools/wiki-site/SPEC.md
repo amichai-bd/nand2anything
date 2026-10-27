@@ -32,8 +32,9 @@ Requirements: one Python generator using only `markdown-it-py` 3.x
 is vendored); same tree and commit give the same
 bytes; navigation explicit in [`cfg/wiki_nav.json`](../../../cfg/wiki_nav.json)
 with every published page listed exactly once; deployment on the self-hosted
-runners, independent of `ci-gate`. The WSL runners have `python3-markdown-it`
-3.0.0 and `python3-pygments` 2.17.2, both `level0_python_modules` in
+runners, independent of `ci-gate`. Every runner has markdown-it-py 3.0.0 and
+pygments 2.17.2 (the Omarchy runner through a user-site pip pin, per the
+[host BKM](../../bkm/bkm_host.md#inventory)), both `level0_python_modules` in
 [`cfg/host.json`](../../../cfg/host.json) checked by the
 [host check](../host/SPEC.md).
 

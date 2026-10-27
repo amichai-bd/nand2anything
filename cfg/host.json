@@ -25,6 +25,16 @@
       "apt": "python3-pygments",
       "pacman": "python-pygments"
     },
+    "jsonschema": {
+      "pip": "jsonschema",
+      "apt": "python3-jsonschema",
+      "pacman": "python-jsonschema"
+    },
+    "numpy": {
+      "pip": "numpy",
+      "apt": "python3-numpy",
+      "pacman": "python-numpy"
+    },
     "aiohttp": {
       "minimum": "3.14.0",
       "pip": "aiohttp"

@@ -40,7 +40,7 @@ Available entry points:
 
 - [`CI gate`](ci/ci.py) selects and runs the fast, offline Python suites and
   static checks a change affects (`select|run --diff BASE HEAD [--all]`), as the
-  required `ci-gate` check on the self-hosted WSL runners; its
+  required `ci-gate` check on the self-hosted runners; its
   [SPEC](../wiki/tools/ci/SPEC.md) owns the
   selection map, checks and timings.
 

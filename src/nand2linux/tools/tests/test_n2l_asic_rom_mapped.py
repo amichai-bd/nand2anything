@@ -254,11 +254,13 @@ class DriverLifecycle(unittest.TestCase):
         # it must never remain a runnable compiler/simulator descendant.
         state = None
         for _ in range(100):
-            path = Path(f'/proc/{child_pid}/stat')
-            if not path.exists():
+            try:
+                record = Path(f'/proc/{child_pid}/stat').read_text()
+            except (FileNotFoundError, ProcessLookupError):
+                # Reaped between polls, possibly mid-read: /proc raises either.
                 state = 'gone'
                 break
-            state = path.read_text().split(') ', 1)[1].split()[0]
+            state = record.split(') ', 1)[1].split()[0]
             if state == 'Z':
                 break
             time.sleep(0.01)

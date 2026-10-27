@@ -6,8 +6,8 @@
 
 | Host kind | Distribution | Package manager | Role |
 | --- | --- | --- | --- |
-| WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host (faster CPU, more memory) for long simulations, regressions and Quartus; hosts the [CI runners](#ci-runners). No board. |
-| Native Linux laptop | Arch Linux (Omarchy) | `pacman`, AUR where noted | Board host: older and slower, the only one connected to the DE2-115. May also run compute. |
+| WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host (faster CPU, more memory) for long simulations, regressions and Quartus; hosts two of the [CI runners](#ci-runners). No board. |
+| Native Linux laptop | Arch Linux (Omarchy) | `pacman`, AUR where noted | Board host: older and slower, the only one connected to the DE2-115. May also run compute; `omarchy-asus` hosts the third [CI runner](#ci-runners). |
 | Claude Code cloud session | Ubuntu 24.04 container (claude.ai/code) | `apt` via a [SessionStart hook](#claude-code-cloud-session) | Disposable simulation and Quartus host. No board; no physical evidence possible. |
 | Restricted cloud workspace | Debian 13 (validated) | [User-space install](#restricted-debian-cloud-host-user-space-installation), no root | Simulation and Quartus host. No board. |
 
@@ -42,7 +42,7 @@ workspace may use the [user-space prefix](#restricted-debian-cloud-host-user-spa
 | --- | --- | --- |
 | Quartus Prime Lite 25.1std | `~/intelFPGA_lite/25.1/quartus` | Native Linux install, also on WSL2. Default `QUARTUS_BIN` for nand2tetris and the nand2linux console. |
 | Verilator 5.052 | `~/tools/verilator-5.052` (source build) | On Arch, the package is fine if it reports exactly 5.052. |
-| DTC 1.7.2 | `~/tools/dtc-1.7.2` (Ubuntu source build); `/usr/bin/dtc` (Arch) | Pass to the nand2linux boot build with `--dtc`. |
+| DTC 1.7.2 | `~/tools/dtc-1.7.2` ([source build](#dtc) on Ubuntu and Arch) | Pass to the nand2linux boot build with `--dtc`. |
 | Clang/LLD 18.1.8 | `~/tools/llvm-18.1.8` | Exact upstream Ubuntu 18.04 binaries ([install](#clang-and-lld)). |
 | Python 3.12 venv (cloud session only) | `~/tools/n2a-py312` | Made by the [cloud hook](#claude-code-cloud-session), first on `PATH`; other hosts use system `python3`. |
 | Windows Quartus (WSL2 fallback only) | `/mnt/c/altera_lite/25.1std/quartus` via `quartus-shims` | Only when a native install is impossible; some flows differ (#178). |
@@ -74,14 +74,16 @@ export QUARTUS_ROOTDIR=$HOME/intelFPGA_lite/25.1/quartus
 | Python | ≥ 3.12; 3.14 for `compression.zstd` | core | everything; nand2doom `.deb` extraction needs 3.14 | system `python3` (3.12) | system `python` (3.14) |
 | git, git-lfs | — | core | LFS archives in worktrees | `sudo apt install git git-lfs && git lfs install` | `sudo pacman -S --needed git git-lfs && git lfs install` |
 | make, C/C++ compiler | — | core | Verilator models, host tests | `sudo apt install build-essential` | `sudo pacman -S --needed base-devel` |
+| tclsh | 8.6 | core | ASIC floorplan Tcl mocks in level0 and `ci-gate` suites (they skip, and so fail the gate, without it) | `sudo apt install tcl` | `sudo pacman -S --needed tcl` |
 | Verilator | 5.052 | core | every RTL simulation (`tools/build/build.py`) | [source build](#verilator) (apt has 5.020) | `sudo pacman -S --needed verilator` if 5.052, else [source build](#verilator) |
 | cocotb | 2.1.0 (`tools/build/requirements-dv.txt`) | core | every cocotb test | `python3 -m pip install --user --break-system-packages -r tools/build/requirements-dv.txt` | same |
 | PyYAML, pytest | — | core | level0 memory-map and file-store tests | `sudo apt install python3-yaml python3-pytest` | `sudo pacman -S --needed python-yaml python-pytest` |
 | aiohttp | ≥ 3.14, < 4 (`web.RequestKey`); tested 3.14.5 in `tools/bench/requirements.txt` | core | [bench](../tools/bench/SPEC.md#daemon) daemon and its level0 server tests | `python3 -m pip install --user --break-system-packages 'aiohttp>=3.14,<4'` (apt's `python3-aiohttp` is 3.9.1, too old) | same pip command (`extra/python-aiohttp` is 3.13.5, too old) |
+| markdown-it-py, pygments, jsonschema, numpy | markdown-it-py 3.0.0, pygments 2.17.2 ([wiki site](../tools/wiki-site/SPEC.md)); others any | core | wiki site build and anchor checks; nand2linux performance history and perf models; their level0 and `ci-gate` suites | `sudo apt install python3-markdown-it python3-pygments python3-jsonschema python3-numpy` | `sudo pacman -S --needed python-jsonschema python-numpy` and `python3 -m pip install --user --break-system-packages 'markdown-it-py==3.0.0' 'pygments==2.17.2'` (`extra` ships markdown-it-py 4.x) |
 | Pillow | baseline 10.2.0 | optional | nand2doom frame decode, nand2linux capture | `sudo apt install python3-pil` | `sudo pacman -S --needed python-pillow` |
 | Quartus Prime Lite | 25.1std.0 Build 1129, MAX 10 and Cyclone IV device files | synth | every Quartus flow; `quartus_pgm`/`jtagconfig` | [native install](#quartus) | [native install](#quartus) |
 | RISC-V GCC, binutils (`gcc objcopy nm readelf objdump`, prefix `riscv64-unknown-elf-`) | GCC 13.2.0, binutils 2.42 | software | nand2linux boot/monitor/loader, nand2doom images | `sudo apt install gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf` (exactly 13.2.0/2.42) | [distrobox](#risc-v-toolchain-on-arch) |
-| DTC | 1.7.2 | software | nand2linux device tree | [source build](#dtc) (apt has 1.7.0) | `sudo pacman -S --needed dtc` |
+| DTC | 1.7.2 | software | nand2linux device tree | [source build](#dtc) (apt has 1.7.0) | [source build](#dtc) (`extra` has 1.8.1) |
 | clang-18, ld.lld-18 | 18.1.8, binary SHA-256 pinned in `src/nand2linux/tools/vga_helper_regression.py` | software | nand2linux VGA-helper and host-relay regressions | [user-space install](#clang-and-lld) (apt's 18.1.3 does not match) | same binary pins |
 | cpio, patch | — | software | nand2linux Buildroot image (`linux_software.py`) | `sudo apt install cpio patch` | `sudo pacman -S --needed cpio patch` |
 | pyserial | 3.5 | board | live UART tools | `sudo apt install python3-serial`; WSL2 COM ports use native Windows Python (`--windows-python`) | `sudo pacman -S --needed python-pyserial` |
@@ -97,26 +99,33 @@ extraction) need nothing else.
 
 ### CI runners
 
-Two self-hosted runners on the WSL2 desktop run
-[`ci-gate`](bkm_devops.md#continuous-integration). Labels `self-hosted, Linux, X64, wsl, n2a-ci`; the workflow
-targets `runs-on: [self-hosted, n2a-ci]`.
+Three self-hosted runners run
+[`ci-gate`](bkm_devops.md#continuous-integration) and the wiki site build:
+two on the WSL2 desktop and one on the Omarchy laptop. The workflows target
+`runs-on: [self-hosted, n2a-ci]`; a runner joins that pool only after
+`python3 -B tools/ci/ci.py run --all --diff HEAD^1 HEAD` passes on its host
+with the core tier installed.
 
-| Runner | Directory | Work folder | systemd user unit |
-| --- | --- | --- | --- |
-| `wsl-n2a-ci` | `~/actions-runner` | `_work` | `~/.config/systemd/user/github-runner-n2a.service` |
-| `wsl-n2a-ci-2` | `~/actions-runner-2` | `_work` | `~/.config/systemd/user/github-runner-n2a-2.service` |
+| Runner | Host | Labels | Directory | systemd user unit |
+| --- | --- | --- | --- | --- |
+| `wsl-n2a-ci` | WSL2 desktop | `self-hosted, Linux, X64, wsl, n2a-ci` | `~/actions-runner` | `~/.config/systemd/user/github-runner-n2a.service` |
+| `wsl-n2a-ci-2` | WSL2 desktop | `self-hosted, Linux, X64, wsl, n2a-ci` | `~/actions-runner-2` | `~/.config/systemd/user/github-runner-n2a-2.service` |
+| `omarchy-asus-n2a-ci` | Omarchy laptop `omarchy-asus` | `self-hosted, Linux, X64, omarchy, n2a-ci` | `~/actions-runner` | `~/.config/systemd/user/github-runner-n2a.service` |
+
+Every runner uses work folder `_work`.
 
 Each unit runs `%h/<directory>/run.sh` from its directory with
 `Restart=always`, `RestartSec=10`, `KillMode=process`, `KillSignal=SIGTERM`,
 `TimeoutStopSec=5min`, `Nice=10`, `CPUWeight=20`, `IOWeight=20`,
 `MemoryMax=3G`, `WantedBy=default.target`. Lingering is on
 (`loginctl show-user $USER -p Linger` prints `Linger=yes`), so units start at
-WSL boot. The workflow runs `ci.py` under `nice -n 10`, at most two suites per
+boot. The workflow runs `ci.py` under `nice -n 10`, at most two suites per
 job.
 
 **Install** runner 2.338.0 (repeat with `-2` names for the second; the token
-is fetched inline and never printed). The runner then self-updates; the pin
-and sha256 apply only to the first install.
+is fetched inline and never printed; on Omarchy use `--name
+omarchy-asus-n2a-ci --labels omarchy,n2a-ci`). The runner then self-updates;
+the pin and sha256 apply only to the first install.
 
 ```text
 mkdir -p ~/actions-runner && cd ~/actions-runner
@@ -145,7 +154,7 @@ in its directory, repeat `config.sh` above and start the unit. **Remove**:
 stop and disable the unit, run the same `config.sh remove`, delete the unit
 file and runner directory.
 
-**Keep-alive.** WSL2 stops when no Windows process holds it. The runners rely
+**Keep-alive (WSL2 only).** WSL2 stops when no Windows process holds it. The runners rely
 on existing Windows scheduled tasks; there is no CI-specific task.
 
 | Task | Trigger | Action |
@@ -471,8 +480,9 @@ done
 export PATH="$HOME/tools/riscv64-unknown-elf/bin:$PATH"   # in the n2a host setup block, ahead of /usr/bin
 ```
 
-`host_check.py check` then verifies all five names (`riscv-gcc`). This
-procedure is **unvalidated** until run on Omarchy and recorded here.
+`host_check.py check` then verifies all five names (`riscv-gcc`). Validated
+on Omarchy (`omarchy-asus`): the exports report GCC `13.2.0-11ubuntu1+12` and
+binutils `2.42-1ubuntu1+6`.
 
 ### DTC
 
@@ -481,8 +491,10 @@ git clone --depth 1 --branch v1.7.2 https://git.kernel.org/pub/scm/utils/dtc/dtc
 make -C dtc-src NO_PYTHON=1 NO_YAML=1 install PREFIX=$HOME/tools/dtc-1.7.2
 ```
 
-Pass `--dtc $HOME/tools/dtc-1.7.2/bin/dtc` (Ubuntu) or `--dtc /usr/bin/dtc`
-(Arch) to the nand2linux boot build.
+On Arch, add `EXTRA_CFLAGS=-Wno-error=discarded-qualifiers` to the `make`
+line: current glibc's const-preserving `memchr`/`strrchr` turn 1.7.2's
+`-Werror` build red. Pass `--dtc $HOME/tools/dtc-1.7.2/bin/dtc` to the
+nand2linux boot build.
 
 ### Board access
 

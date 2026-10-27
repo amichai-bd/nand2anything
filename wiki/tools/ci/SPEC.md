@@ -9,7 +9,7 @@ runner services by the [host BKM](../../bkm/bkm_host.md#ci-runners).
 
 ## Outcomes
 
-1. A PR gets `ci-gate` from a self-hosted WSL runner in about a minute,
+1. A PR gets `ci-gate` from a self-hosted runner in about a minute,
    unattended; it is never left pending.
 2. CI runs what the change could break: suites importing a changed Python
    module directly or transitively, suites and checks the declared rules map
