@@ -6,8 +6,8 @@
 
 | Host kind | Distribution | Package manager | Role |
 | --- | --- | --- | --- |
-| WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host (faster CPU, more memory) for long simulations, regressions and Quartus; hosts two of the [CI runners](#ci-runners). No board. |
-| Native Linux laptop | Arch Linux (Omarchy) | `pacman`, AUR where noted | Board host: older and slower, the only one connected to the DE2-115. May also run compute; `omarchy-asus` hosts the third [CI runner](#ci-runners). |
+| WSL2 desktop | Ubuntu 24.04 under WSL2 | `apt` | Build host (faster CPU, more memory) for long simulations, regressions and Quartus. No board. |
+| Native Linux laptop | Arch Linux (Omarchy) | `pacman`, AUR where noted | Board host: older and slower, the only one connected to the DE2-115. May also run compute; `omarchy-asus` hosts the only [CI runner](#ci-runners). |
 | Claude Code cloud session | Ubuntu 24.04 container (claude.ai/code) | `apt` via a [SessionStart hook](#claude-code-cloud-session) | Disposable simulation and Quartus host. No board; no physical evidence possible. |
 | Restricted cloud workspace | Debian 13 (validated) | [User-space install](#restricted-debian-cloud-host-user-space-installation), no root | Simulation and Quartus host. No board. |
 
@@ -99,33 +99,28 @@ extraction) need nothing else.
 
 ### CI runners
 
-Three self-hosted runners run
-[`ci-gate`](bkm_devops.md#continuous-integration) and the wiki site build:
-two on the WSL2 desktop and one on the Omarchy laptop. The workflows target
-`runs-on: [self-hosted, n2a-ci]`; a runner joins that pool only after
-`python3 -B tools/ci/ci.py run --all --diff HEAD^1 HEAD` passes on its host
-with the core tier installed.
+One self-hosted runner runs
+[`ci-gate`](bkm_devops.md#continuous-integration) and the wiki site build.
+The workflows target `runs-on: [self-hosted, n2a-ci]`; a runner joins that
+pool only after `python3 -B tools/ci/ci.py run --all --diff HEAD^1 HEAD`
+passes on its host with the core tier installed. With one runner, jobs queue
+behind each other, and CI waits while the laptop sleeps or is offline.
 
-| Runner | Host | Labels | Directory | systemd user unit |
-| --- | --- | --- | --- | --- |
-| `wsl-n2a-ci` | WSL2 desktop | `self-hosted, Linux, X64, wsl, n2a-ci` | `~/actions-runner` | `~/.config/systemd/user/github-runner-n2a.service` |
-| `wsl-n2a-ci-2` | WSL2 desktop | `self-hosted, Linux, X64, wsl, n2a-ci` | `~/actions-runner-2` | `~/.config/systemd/user/github-runner-n2a-2.service` |
-| `omarchy-asus-n2a-ci` | Omarchy laptop `omarchy-asus` | `self-hosted, Linux, X64, omarchy, n2a-ci` | `~/actions-runner` | `~/.config/systemd/user/github-runner-n2a.service` |
+| Runner | Host | Labels | Directory | Work folder | systemd user unit |
+| --- | --- | --- | --- | --- | --- |
+| `omarchy-asus-n2a-ci` | Omarchy laptop `omarchy-asus` | `self-hosted, Linux, X64, omarchy, n2a-ci` | `~/actions-runner` | `_work` | `~/.config/systemd/user/github-runner-n2a.service` |
 
-Every runner uses work folder `_work`.
-
-Each unit runs `%h/<directory>/run.sh` from its directory with
+The unit runs `%h/actions-runner/run.sh` from that directory with
 `Restart=always`, `RestartSec=10`, `KillMode=process`, `KillSignal=SIGTERM`,
 `TimeoutStopSec=5min`, `Nice=10`, `CPUWeight=20`, `IOWeight=20`,
 `MemoryMax=3G`, `WantedBy=default.target`. Lingering is on
-(`loginctl show-user $USER -p Linger` prints `Linger=yes`), so units start at
-boot. The workflow runs `ci.py` under `nice -n 10`, at most two suites per
+(`loginctl show-user $USER -p Linger` prints `Linger=yes`), so the unit starts
+at boot. The workflow runs `ci.py` under `nice -n 10`, at most two suites per
 job.
 
-**Install** runner 2.338.0 (repeat with `-2` names for the second; the token
-is fetched inline and never printed; on Omarchy use `--name
-omarchy-asus-n2a-ci --labels omarchy,n2a-ci`). The runner then self-updates;
-the pin and sha256 apply only to the first install.
+**Install** runner 2.338.0 (the token is fetched inline and never printed).
+The runner then self-updates; the pin and sha256 apply only to the first
+install.
 
 ```text
 mkdir -p ~/actions-runner && cd ~/actions-runner
@@ -134,16 +129,17 @@ echo "af4b794c1bc41d73d40535e3fe092a39f9679cd8d965954c2aca25a05ca41d32  runner.t
 tar xzf runner.tar.gz && rm runner.tar.gz
 ./config.sh --unattended --url https://github.com/amichai-bd/nand2anything \
   --token "$(gh api -X POST repos/amichai-bd/nand2anything/actions/runners/registration-token --jq .token)" \
-  --name wsl-n2a-ci --labels wsl,n2a-ci --work _work --replace
+  --name omarchy-asus-n2a-ci --labels omarchy,n2a-ci --work _work --replace
 # write the unit above, then:
 systemctl --user daemon-reload
 systemctl --user enable --now github-runner-n2a.service
+loginctl enable-linger "$USER"
 ```
 
-**Status and logs** (job logs also in `~/actions-runner*/_diag/`):
+**Status and logs** (job logs also in `~/actions-runner/_diag/`):
 
 ```text
-systemctl --user status github-runner-n2a.service github-runner-n2a-2.service
+systemctl --user status github-runner-n2a.service
 journalctl --user -u github-runner-n2a.service -n 50 --no-pager   # expect "Listening for Jobs"
 gh api repos/amichai-bd/nand2anything/actions/runners --jq '.runners[] | [.name,.status,.busy] | @tsv'
 ```
@@ -154,27 +150,15 @@ in its directory, repeat `config.sh` above and start the unit. **Remove**:
 stop and disable the unit, run the same `config.sh remove`, delete the unit
 file and runner directory.
 
-**Keep-alive (WSL2 only).** WSL2 stops when no Windows process holds it. The runners rely
-on existing Windows scheduled tasks; there is no CI-specific task.
-
-| Task | Trigger | Action |
-| --- | --- | --- |
-| `Herdr-WSL-KeepAlive` | boot and logon, stored password (runs before login); no time limit; `IgnoreNew` | Runs `%LOCALAPPDATA%\Herdr\KeepWslAlive.ps1` hidden: loops `wsl.exe -d Ubuntu-24.04 --user <user> --exec /bin/sleep infinity`, restarting 5 s after exit. |
-| `WSL-AlwaysOn` | logon and every minute | `Start-ScheduledTask -TaskName 'Herdr-WSL-KeepAlive'` |
-
-Check both from WSL without changing them:
+**Retired WSL2 runners.** `wsl-n2a-ci` and `wsl-n2a-ci-2` are deleted from
+GitHub. On the WSL2 desktop, stop their services and delete their files:
 
 ```text
-/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command \
-  "Get-ScheduledTask Herdr-WSL-KeepAlive,WSL-AlwaysOn | Select TaskName,State"
+systemctl --user disable --now github-runner-n2a.service github-runner-n2a-2.service
+rm ~/.config/systemd/user/github-runner-n2a.service ~/.config/systemd/user/github-runner-n2a-2.service
+systemctl --user daemon-reload
+rm -rf ~/actions-runner ~/actions-runner-2
 ```
-
-Recovery after `wsl --shutdown` (keep-alive → systemd → lingering → both
-units) is **unproven**; test it with no active agents: `wsl --shutdown`, wait a
-minute, then
-`wsl -d Ubuntu-24.04 --exec systemctl --user is-active github-runner-n2a.service github-runner-n2a-2.service`
-and the runner listing must show `active` and `online`. Opening a WSL terminal
-otherwise starts them.
 
 ### Linux vendor inputs in worktrees
 
