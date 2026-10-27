@@ -1,4 +1,4 @@
-# Fast pure-Python CI on the self-hosted WSL runner; see wiki/bkm/bkm_devops.md#continuous-integration.
+# Fast pure-Python CI on the self-hosted n2a-ci runners; see wiki/bkm/bkm_devops.md#continuous-integration.
 name: ci
 
 on:
