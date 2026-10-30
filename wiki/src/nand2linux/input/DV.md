@@ -155,7 +155,8 @@ release on tagged errors, overflow/parity/frame/timeout discard, prefix/Pause
 reset, fresh make after error, unknown-code non-release, activity non-error,
 close/open and a stale IRQ after close. The input boundary models Linux
 6.12.109's 0/1 versus repeat-2 filtering. Mutants that must fail: booleanized
-repeat, omitted release, stale IRQ admission. Locking is source-reviewed; SMP
+repeat, omitted release, stale IRQ admission, each on a harness assertion
+(exit 3, never a SIGABRT crash or host core dump). Locking is source-reviewed; SMP
 races are not tested.
 
 ## Persistent console relay teardown

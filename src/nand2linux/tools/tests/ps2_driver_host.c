@@ -1,11 +1,17 @@
 /* Actual driver functions are included by the Python producer. Kernel/MMIO
  * boundary doubles only; no decoder copy. No device or kernel execution. */
-#include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <linux/input-event-codes.h>
+/* A failed check exits ASSERTION_EXIT instead of abort(): expected mutant
+ * failures must not reach the host's core-dump handler as SIGABRT crashes. */
+#define ASSERTION_EXIT 3
+static void assertion_failed(const char *check, int line)
+{ fprintf(stderr, "Assertion `%s' failed at line %d\n", check, line); exit(ASSERTION_EXIT); }
+#define assert(c) ((c) ? (void)0 : assertion_failed(#c, __LINE__))
 typedef uint8_t u8;
 typedef uint32_t u32;
 typedef int irqreturn_t;

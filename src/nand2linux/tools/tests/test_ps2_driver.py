@@ -11,6 +11,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[4]
 DRIVER = ROOT / 'src/nand2linux/sw/linux/buildroot/package/n2l-ps2-kbd/src/n2l_ps2_kbd.c'
 HARNESS = Path(__file__).with_name('ps2_driver_host.c')
+ASSERTION_EXIT = 3  # ps2_driver_host.c: a failed check exits, never aborts
 
 
 def bounded(argv, cwd, timeout):
@@ -60,7 +61,7 @@ class DriverTests(unittest.TestCase):
                                           '-I'+temp, str(HARNESS), '-o', str(path/'mutant')], path, 5)
                     self.assertEqual((rc, output), (0, b''))
                     rc, output = bounded([str(path/'mutant')], path, 2)
-                    self.assertEqual(rc, -signal.SIGABRT)
+                    self.assertEqual(rc, ASSERTION_EXIT)
                     self.assertIn(b'Assertion', output)
 
 
