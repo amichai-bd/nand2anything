@@ -1,0 +1,535 @@
+{
+  "title": "nand2anything: an AI-driven engineering factory",
+  "status": "Three narrated animated video drafts in refinement; editable HTML remains an editorial companion.",
+  "targetDuration": "8:43",
+  "durationSeconds": 523,
+  "spokenWordCount": 1085,
+  "audience": "Chip and AI engineers",
+  "voice": "First-person English; technical, conversational, not marketing",
+  "styleNotes": [
+    "The factory is the whole coordinated engineering operation, not only design and verification.",
+    "Rich grouped feature inventories on project slides; selective spoken narration.",
+    "Three distinct frame-driven visual styles share technical facts, narration and local footage.",
+    "Demo narration is aligned to the four source-clip segments within55seconds.",
+    "No claimed engineering-time savings, autonomous physical board operation, or fabricated silicon."
+  ],
+  "scenes": [
+    {
+      "number": 1,
+      "title": "nand2anything",
+      "timing": "0:00–0:40",
+      "onScreen": [
+        "nand2anything",
+        "An AI-driven engineering factory",
+        "HW · RTL · DV · SW · FPGA · DevOps · CI · QA"
+      ],
+      "narration": "The point I want to make is simple: using AI to build hardware is possible, and it is more achievable than ever. nand2anything is how I’m exploring that in practice. I call it an AI-driven chip factory, but the factory includes the whole engineering operation: hardware, RTL, verification, software, FPGA implementation, build infrastructure, DevOps, CI, and regression. The goal is to coordinate those activities around a working system. I’ll show four projects, then explain how I use GitHub and autonomous agents to organize the work and keep improving it.",
+      "placeholder": "A clean title over four small system silhouettes or authentic project images. Keep the emphasis on the engineering operation, not a physical semiconductor fabrication line.",
+      "featureGroups": [],
+      "evidenceNotes": [],
+      "sources": [],
+      "startSeconds": 0,
+      "durationSeconds": 40,
+      "spokenWordCount": 89,
+      "featureInventoryInstruction": ""
+    },
+    {
+      "number": 2,
+      "title": "What the factory includes",
+      "timing": "0:40–1:20",
+      "onScreen": [
+        "- Architecture, RTL, DV, software and firmware",
+        "- FPGA, build infrastructure and DevOps",
+        "- Git/GitHub, CI, QA and regression"
+      ],
+      "narration": "I think of the factory as connected workstreams. Architecture defines interfaces. RTL and software implement them. DV, QA, and regression test the behavior. Build and FPGA flows tell us whether the design can be implemented. Git, GitHub, and CI keep changes traceable and integrated. The feedback goes in both directions: a failing test can change the implementation, and a performance measurement can send us back to the architecture. The four projects exercise different parts of this operation, from a Hack computer to a system that boots Linux.",
+      "placeholder": "Connected workstreams, with GitHub providing shared coordination and evidence flowing between implementation, verification, builds and performance analysis. Use feedback arrows, not a one-way design-to-verification conveyor belt.",
+      "featureGroups": [],
+      "evidenceNotes": [],
+      "sources": [],
+      "startSeconds": 40,
+      "durationSeconds": 40,
+      "spokenWordCount": 87,
+      "featureInventoryInstruction": ""
+    },
+    {
+      "number": 3,
+      "title": "nand2tetris: the whole small stack",
+      "timing": "1:20–2:02",
+      "onScreen": [
+        "HW: Hack CPU, memory, monochrome display and VGA",
+        "SW: Jack compiler, VM translator, assembler, minimal Jack OS and Tetris"
+      ],
+      "narration": "With Tetris, the system is small enough to see the whole stack. The hardware implements the Hack architecture, with its CPU, memory, and monochrome screen, plus the FPGA display and debug interfaces. The software side includes a Jack compiler, VM translator, assembler, a minimal Jack operating-system library, and Tetris written in Jack. That gives me a concrete end-to-end target: a source-language program becomes machine instructions, those instructions update screen memory, and the FPGA produces the display. It’s a useful example because every layer has a visible responsibility.",
+      "placeholder": "An authentic Tetris image beside a compact stack: Jack source, compiler/VM/assembler, Hack instructions, CPU/memory, screen. Small peripheral labels can show UART and keyboard/debug interfaces.",
+      "featureGroups": [
+        {
+          "title": "CPU and memory",
+          "features": [
+            "16-bit Hack ISA CPU and ALU",
+            "A, D and PC registers; instruction decode and control",
+            "Two clocks per instruction",
+            "32K × 16 instruction ROM; 16K × 16 RAM"
+          ]
+        },
+        {
+          "title": "Display and I/O",
+          "features": [
+            "8K × 16 screen RAM; 512 × 256 monochrome pixels",
+            "Custom screen-to-VGA hardware and frame counter",
+            "PS/2 Set-2 decoder and JTAG keyboard injection",
+            "UART transmit/debug bridge and screen readback"
+          ]
+        },
+        {
+          "title": "Language and runtime",
+          "features": [
+            "Python Jack compiler, VM translator and Hack assembler",
+            "Minimal Jack OS: memory, math, arrays, strings, screen, keyboard, output and startup",
+            "Build tooling and software emulator"
+          ]
+        },
+        {
+          "title": "Application and validation",
+          "features": [
+            "Original Tetris in Jack",
+            "Score, lines and next-piece HUD; frame-paced gravity",
+            "Console and UART debug tools",
+            "DE2-115 build/clock/reset integration; emulator and RTL simulation"
+          ]
+        }
+      ],
+      "evidenceNotes": [
+        "Recorded DE2-115 VGA and UART frame-counter evidence applies to recorded revisions. Physical keyboard input remains unproven."
+      ],
+      "sources": [
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2tetris/system/HAS.md",
+        "https://github.com/amichai-bd/nand2anything/blob/main/src/nand2tetris/README.md"
+      ],
+      "startSeconds": 80,
+      "durationSeconds": 42,
+      "spokenWordCount": 87,
+      "featureInventoryInstruction": "Feature inventories are intentionally rich. Narration discusses salient features only; highlight the group being discussed in a later production pass. No animation is required for this storyboard."
+    },
+    {
+      "number": 4,
+      "title": "nand2mario: the compatibility problem",
+      "timing": "2:02–2:46",
+      "onScreen": [
+        "HW: LR35902 CPU, PPU, MBC1, OAM DMA and timers",
+        "Display: custom triple-buffered VGA path",
+        "SW: cartridge loader, menu, packaging and verification tools",
+        "Small note: existing games; no audio output"
+      ],
+      "narration": "nand2mario changes the problem to compatibility. The processor implements the Game Boy’s LR35902 architecture. The system also needs the pixel processing unit, cartridge banking, timers, interrupts, and OAM DMA, with behavior that existing software expects. I use a custom triple-buffered path to take the Game Boy image to VGA. On the software side, the work includes the loader, menu, packaging, and verification tools. The software work makes existing games usable on this platform. The implementation focuses on graphics and gameplay, with audio output still outside its scope.",
+      "placeholder": "A Game Boy-compatible system diagram with CPU, memory map, cartridge banking and PPU. Use cleared or licensed homebrew imagery for any public presentation; do not assume commercial-game footage is cleared for publication.",
+      "featureGroups": [
+        {
+          "title": "CPU and memory",
+          "features": [
+            "Game Boy / LR35902-compatible CPU",
+            "Base and CB opcodes; interrupts, HALT/STOP and Game Boy-rate timing",
+            "Game Boy memory map; ROM-only and MBC1 banking",
+            "RAM and SDRAM-backed cartridge storage"
+          ]
+        },
+        {
+          "title": "PPU and display",
+          "features": [
+            "DMG background, window and sprites",
+            "VRAM/OAM access rules; LCD, VBlank and STAT timing",
+            "OAM DMA",
+            "Custom triple-buffered 160 × 144 × 2-bit frame store; 3× VGA scanout"
+          ]
+        },
+        {
+          "title": "Peripherals and control",
+          "features": [
+            "Timers, interrupt, joypad and serial registers",
+            "UART cartridge loading and frame readback",
+            "JTAG-to-joypad input",
+            "APU register behavior, without audio output",
+            "Optional cartridge-library switching, copy and CRC hardware"
+          ]
+        },
+        {
+          "title": "Software and tooling",
+          "features": [
+            "Local assembler, linker and ROM/image packager",
+            "Original CPU/system verification programs",
+            "Menu and graphics assets ported from earlier owner work",
+            "Catalogue packaging and game-switch ABI",
+            "Host loader, keyboard control, frame decoder and qualification tools"
+          ]
+        }
+      ],
+      "evidenceNotes": [
+        "Runs existing games and licensed homebrew; no authorship claim over game binaries. No audio output.",
+        "CPU/source lineage includes authorized adaptation; do not claim every block was written from scratch.",
+        "DE2-115 gameplay uses UART-loaded cartridges and JTAG input. DE10-Lite fit is not a programmed-board result.",
+        "Commercial Mario footage is a review placeholder, not cleared public-release media."
+      ],
+      "sources": [
+        "https://github.com/amichai-bd/nand2anything/blob/main/src/nand2mario/README.md",
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2mario/display/HAS.md",
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2mario/source-lineage.md"
+      ],
+      "startSeconds": 122,
+      "durationSeconds": 44,
+      "spokenWordCount": 87,
+      "featureInventoryInstruction": "Feature inventories are intentionally rich. Narration discusses salient features only; highlight the group being discussed in a later production pass. No animation is required for this storyboard."
+    },
+    {
+      "number": 5,
+      "title": "nand2doom: a cached RISC-V platform",
+      "timing": "2:46–3:31",
+      "onScreen": [
+        "HW: six-stage RV32IM, caches, predictor, prefetch and SDRAM",
+        "Display: double-buffered pixels and palette",
+        "SW: bare-metal runtime and DoomGeneric platform port"
+      ],
+      "narration": "Doom moves to a custom six-stage, single-issue RV32IM processor. Now caches, branch prediction, prefetching, and external SDRAM are part of the story. The display uses two indexed framebuffer banks and a palette, with swaps at vertical blanking. The software runs bare metal: startup code, memory layout, runtime support, and a DoomGeneric platform port. The platform integrates the upstream Doom engine through DoomGeneric and uses Freedoom assets. What matters here is integration across the memory hierarchy and the application. A processor can execute instructions correctly while the larger system still has performance or interface problems.",
+      "placeholder": "A Doom image next to a CPU/cache/SDRAM/display block diagram. Add small UART, JTAG and PS/2 interface labels. Distinguish real-time footage from sampled framebuffer captures if either is later used.",
+      "featureGroups": [
+        {
+          "title": "CPU and prediction",
+          "features": [
+            "Custom six-stage, single-hart, in-order RV32IM",
+            "Machine-mode CSRs; precise synchronous exceptions",
+            "Multiply/divide and performance counters",
+            "Fetch BTB, return-address stack and static prediction"
+          ]
+        },
+        {
+          "title": "Memory hierarchy",
+          "features": [
+            "Separate instruction and data caches",
+            "Write-back, write-allocate data cache",
+            "Next-line data prefetch",
+            "Memory arbitration/controller and external SDRAM controller"
+          ]
+        },
+        {
+          "title": "Display and I/O",
+          "features": [
+            "Double-buffered indexed framebuffer",
+            "Separately double-buffered RGB444 palette; vblank swaps",
+            "DE2-115: 320 × 200 × 8-bit pixel banks",
+            "VGA scanout; UART loading/debug/readback and halt/resume",
+            "PS/2 input FIFO and JTAG keyboard endpoint"
+          ]
+        },
+        {
+          "title": "Software and verification",
+          "features": [
+            "Freestanding RV32IM/ILP32 startup, linker layout and runtime",
+            "Memory primitives, heap and hardware-validation programs",
+            "DoomGeneric platform hooks: timing, input, pixels/palette, fixed WAD backend and capture mailbox",
+            "Engine adaptations and deterministic verification variants",
+            "Host build, load, debug, input and frame-capture tools"
+          ]
+        }
+      ],
+      "evidenceNotes": [
+        "DoomGeneric engine, Freedoom data, Picolibc and GCC are external inputs.",
+        "No MMU/TLB, supervisor/user mode or Linux is claimed for the Doom platform.",
+        "DE10-Lite uses two 160 × 200 banks exposed as a 320-wide image; the 320 × 200 × 8-bit label here is specifically DE2-115.",
+        "Recorded board readbacks and VGA photographs are revision-specific and do not establish real-time FPS or current-main board qualification."
+      ],
+      "sources": [
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2doom/platform/HAS.md",
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2doom/core/HAS.md",
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2doom/memory/HAS.md",
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2doom/video/HAS.md",
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2doom/software/HAS.md"
+      ],
+      "startSeconds": 166,
+      "durationSeconds": 45,
+      "spokenWordCount": 94,
+      "featureInventoryInstruction": "Feature inventories are intentionally rich. Narration discusses salient features only; highlight the group being discussed in a later production pass. No animation is required for this storyboard."
+    },
+    {
+      "number": 6,
+      "title": "nand2linux: OS support and bottleneck visibility",
+      "timing": "3:31–4:28",
+      "onScreen": [
+        "CPU: RV32IMA, M/S/U, implemented CSRs, Sv32 and I/D TLBs",
+        "System: caches/predictor, interrupts, SDRAM CDC, boot DMA and text VGA",
+        "Visibility: PMON and performance counters",
+        "SW: boot, device tree, drivers, OpenSBI, Linux and root filesystem"
+      ],
+      "narration": "Linux brings operating-system support into the hardware design. The processor implements RV32IMA, machine, supervisor, and user modes, the supporting CSRs, atomic operations, and Sv32 virtual memory. There are separate instruction and data TLBs, caches, branch prediction, and interrupt and timer infrastructure. The system also includes SDRAM clock-domain crossing, boot-only UART-to-SDRAM DMA, and a custom text VGA engine. PMON and performance counters help expose bottlenecks instead of leaving us to guess. The software work covers boot, device trees, drivers, and integration with OpenSBI, Linux, and the root filesystem. The result is a custom hardware platform that brings established open-source software all the way to a live Linux shell.",
+      "placeholder": "An annotated system diagram, with a small PMON/counter panel pointing to possible bottlenecks. Label the SDRAM clock-domain boundary. Optional detail labels: separate 16-entry I/D TLBs, 64-entry BTB, 8-entry return-address stack, 80×30 text display. Keep those as diagram labels rather than another paragraph.",
+      "featureGroups": [
+        {
+          "title": "CPU and privilege",
+          "features": [
+            "Custom six-stage RV32IMA",
+            "Machine, supervisor and user modes",
+            "CSRs and trap handling for the implemented architecture",
+            "Atomics and reservation handling"
+          ]
+        },
+        {
+          "title": "Translation",
+          "features": [
+            "Sv32 MMU and page-table walker",
+            "Separate fully associative 16-entry instruction and data TLBs",
+            "Permissions and page faults",
+            "Selective translation invalidation"
+          ]
+        },
+        {
+          "title": "Caches and prediction",
+          "features": [
+            "Separate I/D caches; DE2-115 configuration: 64 KiB / 16 KiB",
+            "Miss queues, writeback and merging",
+            "fence.i drain/clean; instruction-line retention and next-line prefetch",
+            "64-entry BTB and 8-entry return-address stack"
+          ]
+        },
+        {
+          "title": "Memory, CDC and boot",
+          "features": [
+            "Memory controller and x32 SDRAM controller",
+            "SDRAM clock-domain crossing",
+            "Boot ROM and 16550 UART",
+            "Boot-only UART-to-SDRAM DMA: image validation, readback and release",
+            "CLINT/PLIC timer and interrupt infrastructure"
+          ]
+        },
+        {
+          "title": "Display, I/O and observability",
+          "features": [
+            "Custom 80 × 30 text VGA engine",
+            "Writable 256 × 16-byte font memory; upstream Linux VGA glyphs",
+            "PS/2 input and JTAG keyboard injection",
+            "UART host bridge, mailbox/shared window and reset control",
+            "PMON and performance counters for bottleneck analysis"
+          ]
+        },
+        {
+          "title": "Software and system integration",
+          "features": [
+            "Boot/startup firmware, device trees and image-validation tooling",
+            "Reproducible firmware, kernel and root-filesystem builds",
+            "VGA/VT, receive-only PS/2 and host-window drivers",
+            "OpenSBI/Linux integration and scoped PMU support",
+            "Host daemon, console relay/workbench, GUI/TUI, upload/readback and diagnostics",
+            "Upstream OpenSBI, Linux, Buildroot, BusyBox, musl and toolchain"
+          ]
+        }
+      ],
+      "evidenceNotes": [
+        "Linux boots to a live shell on DE2-115. Recorded typing is JTAG-injected; physical PS/2-to-VT input remains unproven.",
+        "CSRs support the implemented architecture, not every RISC-V CSR. DMA is boot-only, not general runtime/coherent DMA.",
+        "Custom text-display/font-memory architecture uses upstream Linux VGA 8 × 16 glyphs.",
+        "Existing owner CPU baseline and upstream software lineage are retained; this does not claim authorship of Linux."
+      ],
+      "sources": [
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/platform/HAS.md",
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/platform/MAS.md",
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/tools/n2l-linux/SPEC.md",
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/showcase/nand2linux/README.md"
+      ],
+      "startSeconds": 211,
+      "durationSeconds": 57,
+      "spokenWordCount": 107,
+      "featureInventoryInstruction": "Feature inventories are intentionally rich. Narration discusses salient features only; highlight the group being discussed in a later production pass. No animation is required for this storyboard."
+    },
+    {
+      "number": 7,
+      "title": "The FPGA system in motion",
+      "timing": "4:28–5:23",
+      "onScreen": [
+        "Physical FPGA/VGA demonstrations",
+        "Game Boy-compatible system · Freedoom · Linux shell and ASCII donut",
+        "English narration replaces the source audio"
+      ],
+      "narration": "Here is the Game Boy-compatible system running on the FPGA. The processor, pixel pipeline, cartridge interface, and custom display buffers have to agree well enough for the game to play. Doom exercises a different machine: a custom RISC-V processor, caches, and external memory. The game writes into a back buffer while VGA scans the other one. What you see is the hardware and software platform working together. And this is Linux on the custom processor, reaching a live shell. The ASCII donut runs above that stack. It makes the result visible, but performance measurements still need a defined workload and configuration.",
+      "placeholder": "Full-frame source footage with concise architecture captions. Mario15s, Freedoom20s, Linuxshell8s, Linuxdonut12s; narration aligned to each segment.",
+      "featureGroups": [],
+      "evidenceNotes": [
+        "All three sources are 848 × 478 physical FPGA/VGA footage, totaling about 7 minutes; only proposed excerpts fit this presentation.",
+        "Additional observed Linux landmarks: uname at 00:20 identifies Linux 6.12.109-nand2linux/riscv32; BusyBox links at 00:40; ASCII donut at 01:27–01:39; editor Hello at 03:55–04:02.",
+        "Uploaded footage inspection establishes the pictured activity, not provenance of every RTL block or current-head qualification."
+      ],
+      "sources": [],
+      "demoClips": [
+        {
+          "project": "nand2mario",
+          "sourceDurationSeconds": 55.914,
+          "proposedIn": "00:30",
+          "proposedOut": "00:45",
+          "durationSeconds": 15,
+          "visual": "Real FPGA/VGA side-scrolling game footage",
+          "status": "Selected private-draft excerpt. Public-release rights review pending."
+        },
+        {
+          "project": "nand2doom",
+          "sourceDurationSeconds": 121.436,
+          "proposedIn": "00:29",
+          "proposedOut": "00:49",
+          "durationSeconds": 20,
+          "visual": "Real FPGA/VGA Freedoom footage; source also shows Altera DE2-115 board/LCD and menu",
+          "status": "Selected excerpt from owner footage."
+        },
+        {
+          "project": "nand2linux",
+          "sourceDurationSeconds": 243.687,
+          "proposedIn": "00:10–00:18 plus 01:27–01:39",
+          "proposedOut": null,
+          "durationSeconds": 20,
+          "visual": "Linux terminal plus ASCII donut",
+          "status": "Selected shell and donut excerpts; English technical narration, not a literal Hebrew transcription."
+        }
+      ],
+      "startSeconds": 268,
+      "durationSeconds": 55,
+      "spokenWordCount": 101,
+      "featureInventoryInstruction": "",
+      "narrationSegments": [
+        {
+          "offsetSeconds": 0,
+          "durationSeconds": 15,
+          "text": "Here is the Game Boy-compatible system running on the FPGA. The processor, pixel pipeline, cartridge interface, and custom display buffers have to agree well enough for the game to play."
+        },
+        {
+          "offsetSeconds": 15,
+          "durationSeconds": 20,
+          "text": "Doom exercises a different machine: a custom RISC-V processor, caches, and external memory. The game writes into a back buffer while VGA scans the other one. What you see is the hardware and software platform working together."
+        },
+        {
+          "offsetSeconds": 35,
+          "durationSeconds": 8,
+          "text": "And this is Linux on the custom processor, reaching a live shell."
+        },
+        {
+          "offsetSeconds": 43,
+          "durationSeconds": 12,
+          "text": "The ASCII donut runs above that stack. It makes the result visible, but performance measurements still need a defined workload and configuration."
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "title": "GitHub is the coordination layer",
+      "timing": "5:23–6:19",
+      "onScreen": [
+        "Epic / issue / branch + worktree / PR / review / merge",
+        "Bounded scope. Acceptance criteria. Recorded evidence."
+      ],
+      "narration": "GitHub gives this operation a shared project state. An epic organizes the goal; issues define bounded outcomes, scope, acceptance criteria, and dependencies. Firstmate, the orchestrating agent, selects and claims work, then assigns implementation in a separate branch and worktree. That gives parallel work isolated working directories. The author updates the code and its specification, runs the tests, and fixes failures before opening a pull request with evidence. A separate reviewer checks the exact revision and audits that evidence. In the current workflow, the reviewer does not rerun the tests. Once findings are resolved, required checks are green, and the regression evidence is acceptable, the change can merge. Routine, in-scope issue-to-merge work does not need a human checkpoint. I set direction and acceptance intent, and handle decisions beyond that scope.",
+      "placeholder": "One issue card moving through the workflow, with parallel isolated worktrees beside it. Show a review-feedback loop and a merge gate. Label the orchestrator Firstmate and separate it from the implementation and review roles.",
+      "featureGroups": [
+        {
+          "title": "Intent and planning",
+          "features": [
+            "Owner sets destination, priorities and acceptance intent",
+            "Epic/umbrella orders bounded issues and dependencies",
+            "Firstmate selects and claims available work"
+          ]
+        },
+        {
+          "title": "Implementation",
+          "features": [
+            "Own branch and isolated worktree from main",
+            "RTL/software plus owning specification",
+            "Author test, failure/fix loop and final scoped validation"
+          ]
+        },
+        {
+          "title": "Review and integration",
+          "features": [
+            "Draft PR references/closes the exact issue",
+            "Independent reviewer audits exact-head code and evidence",
+            "Current reviewer policy does not rerun tests",
+            "New commits require fresh exact-revision approval",
+            "Resolve findings, pass required ci-gate, provide no-new-regression evidence",
+            "Squash-merge, verify main and issue closure, clean worktrees"
+          ]
+        }
+      ],
+      "evidenceNotes": [
+        "Normal in-scope issue-to-merge flow has no routine human approval checkpoint. Out-of-scope product choices, credentials and unauthorized physical actions escalate.",
+        "Fast CI does not replace RTL simulation, Quartus or physical-board evidence."
+      ],
+      "sources": [
+        "https://github.com/amichai-bd/nand2anything/blob/main/AGENTS.md#autonomous-issue-to-merge-flow",
+        "https://github.com/amichai-bd/nand2anything/issues/611"
+      ],
+      "startSeconds": 323,
+      "durationSeconds": 56,
+      "spokenWordCount": 129,
+      "featureInventoryInstruction": "Feature inventories are intentionally rich. Narration discusses salient features only; highlight the group being discussed in a later production pass. No animation is required for this storyboard."
+    },
+    {
+      "number": 9,
+      "title": "Performance grows across the system",
+      "timing": "6:19–7:17",
+      "onScreen": [
+        "Measure / hypothesis / change / correctness + regression / remeasure",
+        "Cache · clock · prefetch · branch prediction · TLB · SDRAM",
+        "Separate IPC, workload FPS, clock and physical-board evidence"
+      ],
+      "narration": "Performance did not improve through one change or one benchmark. We tracked several views of the system: IPC, boot phases, cached workloads, and frames per second. Different changes attacked different bottlenecks. Cache geometry reduced memory pressure. Branch prediction reduced redirect stalls. TLB capacity improved translation behavior. Prefetch and instruction supply kept useful work moving, while SDRAM width and clock changes improved the memory path. The important point is not to add those percentages together. Each result belongs to its own workload, revisions, and configuration. Simulation slice FPS is also different from full-frame performance on the board. PMON and performance counters close the loop: measure, identify a bottleneck, implement, check correctness, and measure again.",
+      "placeholder": "Separate evidence cards for cache, branch prediction, TLB, SDRAM and instruction supply. Each card names metric, tier, before/after source and limitations. No cumulative speedup chart.",
+      "featureGroups": [],
+      "evidenceNotes": [
+        "Historical source-linked measurements, not current-main performance or AI productivity.",
+        "Separate frozen microbenchmarks, Fast/Standard boot IPC, simulated donut slice FPS and physical full-frame observations.",
+        "Changing clock frequency is not changing IPC; Fmax is not operating frequency.",
+        "Full methodology, comparison identities, unchanged metrics and review limitations are in data/performance.json."
+      ],
+      "sources": [
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.json",
+        "https://github.com/amichai-bd/nand2anything/blob/main/wiki/src/nand2linux/perf-history.md",
+        "https://amichai-bd.github.io/nand2anything/n2l-perf/"
+      ],
+      "startSeconds": 379,
+      "durationSeconds": 58,
+      "spokenWordCount": 113,
+      "featureInventoryInstruction": ""
+    },
+    {
+      "number": 10,
+      "title": "Evidence is part of the factory",
+      "timing": "7:17–8:00",
+      "onScreen": [
+        "Fast CI / RTL simulation / FPGA implementation / board evidence",
+        "Every claim needs its revision, configuration and measurement."
+      ],
+      "narration": "In this workflow, CI is one part of the evidence. The current CI gate runs fast Python and static checks; it does not replace RTL simulation, Quartus results, or board validation. Those answer different questions and apply to particular revisions and configurations. I want a performance claim tied to its baseline and workload, and a bug fix tied to the failure it addresses. A later push needs a fresh review of the new revision. This is where build infrastructure, QA, and regression become essential: they help keep an autonomous project from confusing progress on a task with a verified improvement.",
+      "placeholder": "Four distinct evidence cards attached to the same change. Keep fast CI separate from simulation, Quartus fit/timing, and physical-board results. A new revision returns to review rather than inheriting an old approval.",
+      "featureGroups": [],
+      "evidenceNotes": [
+        "Current ci-gate is fast Python/static checking. Simulation, FPGA timing and board runs have distinct evidence roles."
+      ],
+      "sources": [],
+      "startSeconds": 437,
+      "durationSeconds": 43,
+      "spokenWordCount": 100,
+      "featureInventoryInstruction": ""
+    },
+    {
+      "number": 11,
+      "title": "Making hardware more achievable",
+      "timing": "8:00–8:43",
+      "onScreen": [
+        "AI-driven engineering, across the whole system",
+        "Four working FPGA systems. One evolving engineering operation."
+      ],
+      "narration": "My takeaway is that AI can help build complete hardware systems, and it can coordinate much more of the engineering work than code generation alone. These four projects cover different architectures, software stacks, and integration problems. What makes the approach useful is the combination: clear intent, autonomous execution within scope, build and verification infrastructure, review, and measurable improvement. That is the factory I’m building with nand2anything. The demonstrated outputs today are FPGA systems; ASIC work is still exploratory. For me, the next question is how far this engineering process can scale.",
+      "placeholder": "Return to the connected workstreams from slide 2, with the four project outputs around them. Keep this a summary of engineering capabilities, not a claim of autonomous physical fabrication.",
+      "featureGroups": [],
+      "evidenceNotes": [
+        "Demonstrated output is FPGA systems. ASIC work is exploratory; no fabricated silicon or tapeout is claimed."
+      ],
+      "sources": [],
+      "startSeconds": 480,
+      "durationSeconds": 43,
+      "spokenWordCount": 91,
+      "featureInventoryInstruction": ""
+    }
+  ]
+}

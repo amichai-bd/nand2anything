@@ -1,0 +1,140 @@
+{
+  "metric": "nonblank_project_rtl_source_lines",
+  "snapshot_commit": "67490977a5b7313a39a1082006f230249d8b433b",
+  "source_files_commit": "70580f3ff727f39375cccf8dd273b02e613173dd",
+  "source_spec_url": "https://github.com/amichai-bd/nand2anything/blob/70580f3ff727f39375cccf8dd273b02e613173dd/wiki/tools/showcase/SPEC.md#counting-rules",
+  "source_spec_blob_sha": "ca98c58ddd271636819cf93c46fcce924cb62af7",
+  "limitations": [
+    "Historical source-size snapshot, not current main.",
+    "Nonblank tracked project source lines; third_party paths excluded.",
+    "Shared src/common code is recorded separately, not included in project bars.",
+    "Source size is not chip area, quality, effort or a direct complexity measurement."
+  ],
+  "projects": [
+    {
+      "project": "nand2tetris",
+      "label": "Hack",
+      "rtl_nonblank_lines": 1043,
+      "total_project_nonblank_lines": 11695,
+      "shared_common_nonblank_lines": 1216,
+      "categories": {
+        "dv": {
+          "files": 21,
+          "loc": 2011
+        },
+        "other": {
+          "files": 6,
+          "loc": 564
+        },
+        "rtl": {
+          "files": 8,
+          "loc": 1043
+        },
+        "sw": {
+          "files": 12,
+          "loc": 1185
+        },
+        "tools": {
+          "files": 33,
+          "loc": 6892
+        }
+      },
+      "source_url": "https://github.com/amichai-bd/nand2anything/blob/70580f3ff727f39375cccf8dd273b02e613173dd/wiki/showcase/tetris/project-stats.svg",
+      "source_blob_sha": "77ca36c3917b1d70827bc9f222f75bd0172c09bf"
+    },
+    {
+      "project": "nand2mario",
+      "label": "Game Boy",
+      "rtl_nonblank_lines": 6243,
+      "total_project_nonblank_lines": 32502,
+      "shared_common_nonblank_lines": 1052,
+      "categories": {
+        "dv": {
+          "files": 61,
+          "loc": 11541
+        },
+        "other": {
+          "files": 15,
+          "loc": 981
+        },
+        "rtl": {
+          "files": 46,
+          "loc": 6243
+        },
+        "sw": {
+          "files": 32,
+          "loc": 7335
+        },
+        "tools": {
+          "files": 39,
+          "loc": 6402
+        }
+      },
+      "source_url": "https://github.com/amichai-bd/nand2anything/blob/70580f3ff727f39375cccf8dd273b02e613173dd/wiki/showcase/nand2mario/project-stats.svg",
+      "source_blob_sha": "57f4793c4e9490caf818e38ac7b24063f21d9cca"
+    },
+    {
+      "project": "nand2doom",
+      "label": "RISC-V Doom",
+      "rtl_nonblank_lines": 9295,
+      "total_project_nonblank_lines": 38190,
+      "shared_common_nonblank_lines": 1697,
+      "categories": {
+        "dv": {
+          "files": 85,
+          "loc": 14339
+        },
+        "other": {
+          "files": 4,
+          "loc": 170
+        },
+        "rtl": {
+          "files": 41,
+          "loc": 9295
+        },
+        "sw": {
+          "files": 17,
+          "loc": 1206
+        },
+        "tools": {
+          "files": 43,
+          "loc": 13180
+        }
+      },
+      "source_url": "https://github.com/amichai-bd/nand2anything/blob/70580f3ff727f39375cccf8dd273b02e613173dd/wiki/showcase/doom/project-stats.svg",
+      "source_blob_sha": "6289e8790e2328ae4f36e2265ed7c8dfc1e0f92a"
+    },
+    {
+      "project": "nand2linux",
+      "label": "RISC-V Linux",
+      "rtl_nonblank_lines": 22749,
+      "total_project_nonblank_lines": 167363,
+      "shared_common_nonblank_lines": 1741,
+      "categories": {
+        "dv": {
+          "files": 394,
+          "loc": 54538
+        },
+        "other": {
+          "files": 2,
+          "loc": 499
+        },
+        "rtl": {
+          "files": 70,
+          "loc": 22749
+        },
+        "sw": {
+          "files": 92,
+          "loc": 11519
+        },
+        "tools": {
+          "files": 311,
+          "loc": 78058
+        }
+      },
+      "source_url": "https://github.com/amichai-bd/nand2anything/blob/70580f3ff727f39375cccf8dd273b02e613173dd/wiki/showcase/nand2linux/project-stats.svg",
+      "source_blob_sha": "a8da0a06e04ac3e65a36ba90b81cf789fcde9a2e"
+    }
+  ],
+  "snapshot_date": "2026-10-11"
+}

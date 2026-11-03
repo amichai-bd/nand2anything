@@ -1,0 +1,1143 @@
+.chip-factory {
+  background: #f4f0e6;
+  color: #162c3d;
+  font-family: Arial, Helvetica, sans-serif;
+  overflow: hidden;
+}
+.chip-factory * {
+  box-sizing: border-box;
+}
+.chip-factory .cf-paper-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(#162c3d09 1px, transparent 1px),
+    linear-gradient(90deg, #162c3d09 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.chip-factory .cf-shell {
+  position: absolute;
+  inset: 48px 66px 34px;
+  display: flex;
+  flex-direction: column;
+}
+.chip-factory .cf-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 18px;
+  letter-spacing: 2.6px;
+  font-weight: 800;
+  height: 35px;
+}
+.chip-factory .cf-brand-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  background: #df6a35;
+  margin-right: 13px;
+  border-radius: 3px;
+}
+.chip-factory .cf-header-divider {
+  margin: 0 20px;
+  color: #81939b;
+}
+.chip-factory .cf-scene-count {
+  font-family: monospace;
+  letter-spacing: 3px;
+}
+.chip-factory .cf-title {
+  font-size: 54px;
+  line-height: 1.1;
+  letter-spacing: -1.8px;
+  margin: 29px 0 27px;
+  font-weight: 800;
+  max-width: 1740px;
+}
+.chip-factory .cf-content {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.chip-factory .cf-footer {
+  height: 42px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  font-size: 14px;
+  letter-spacing: 1.4px;
+  color: #4c6571;
+  font-weight: 700;
+}
+.chip-factory .cf-footer-projects {
+  display: flex;
+  gap: 18px;
+}
+.chip-factory .cf-footer-projects b {
+  border-top: 3px solid #ced5cf;
+  padding-top: 10px;
+  min-width: 90px;
+  text-align: center;
+}
+.chip-factory .cf-footer-projects b.active {
+  color: #087f80;
+  border-color: #087f80;
+}
+.chip-factory .cf-progress {
+  position: absolute;
+  bottom: 0;
+  height: 7px;
+  background: #df6a35;
+}
+.chip-factory h2,
+.chip-factory h3,
+.chip-factory p {
+  margin: 0;
+}
+.chip-factory .cf-mini-label {
+  font-size: 14px;
+  letter-spacing: 2px;
+  font-weight: 800;
+  color: #4c6571;
+}
+.chip-factory .cf-pill {
+  display: inline-block;
+  padding: 10px 15px;
+  border: 1.5px solid #087f80;
+  border-radius: 5px;
+  color: #087f80;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  background: #e0eee5;
+}
+.chip-factory .cf-hero-flow {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding-top: 12px;
+}
+.chip-factory .cf-intent,
+.chip-factory .cf-output {
+  width: 235px;
+  flex-shrink: 0;
+  text-align: center;
+  padding: 30px 8px;
+  background: #fffaf1;
+  border: 2px solid #b3c1bd;
+  border-radius: 16px;
+  min-height: 320px;
+  box-shadow: 8px 9px 0 #dce0d6;
+}
+.chip-factory .cf-output {
+  border-color: #087f80;
+}
+.chip-factory .cf-intent h2,
+.chip-factory .cf-output h2 {
+  font-size: 36px;
+  margin: 15px 0 12px;
+}
+.chip-factory .cf-output svg {
+  margin-top: 22px;
+}
+.chip-factory .cf-intent p,
+.chip-factory .cf-output p {
+  font-size: 21px;
+  line-height: 1.45;
+  color: #4c6571;
+}
+.chip-factory .cf-intent-lines {
+  width: 86px;
+  height: 85px;
+  border: 3px solid #162c3d;
+  margin: 25px auto 0;
+  transform: rotate(-5deg);
+  padding: 16px;
+}
+.chip-factory .cf-intent-lines i {
+  display: block;
+  height: 3px;
+  background: #df6a35;
+  margin-bottom: 10px;
+}
+.chip-factory .cf-intent-lines i:last-child {
+  width: 60%;
+}
+.chip-factory .cf-flow-arrow {
+  font-size: 50px;
+  font-weight: bold;
+  color: #df6a35;
+}
+.chip-factory .cf-main-factory {
+  flex: 1;
+  min-width: 0;
+}
+.chip-factory .cf-roof {
+  height: 70px;
+  background: #162c3d;
+  color: #fffaf1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 27px;
+  border-radius: 15px 15px 0 0;
+}
+.chip-factory .cf-roof > span {
+  font-size: 33px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+.chip-factory .cf-lights {
+  display: flex;
+  gap: 10px;
+}
+.chip-factory .cf-lights i {
+  width: 12px;
+  height: 12px;
+  background: #df6a35;
+  border-radius: 50%;
+}
+.chip-factory .cf-lights i:nth-child(2) {
+  background: #d9b861;
+}
+.chip-factory .cf-lights i:nth-child(3) {
+  background: #65b5a6;
+}
+.chip-factory .cf-factory-body {
+  background: #fffaf1;
+  border: 2px solid #162c3d;
+  border-top: 0;
+  padding: 24px 20px 0;
+  border-radius: 0 0 12px 12px;
+  overflow: hidden;
+}
+.chip-factory .cf-factory-word {
+  text-align: center;
+  letter-spacing: 3px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #4c6571;
+}
+.chip-factory .cf-factory-agents {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  margin-top: 24px;
+  margin-bottom: 25px;
+}
+.chip-factory .cf-factory-agents > div {
+  text-align: center;
+  padding: 10px 2px;
+  border-radius: 6px;
+}
+.chip-factory .cf-factory-agents > div.is-active {
+  background: #deeee5;
+}
+.chip-factory .cf-factory-agents strong {
+  display: block;
+  font-size: 14px;
+  margin-top: 9px;
+}
+.chip-factory .cf-agent {
+  color: #788c90;
+  text-align: center;
+}
+.chip-factory .cf-agent.active {
+  color: #087f80;
+}
+.chip-factory .cf-agent > span {
+  display: block;
+  font-size: 11px;
+  font-family: monospace;
+  margin-top: 1px;
+  letter-spacing: 1px;
+}
+.chip-factory .cf-conveyor {
+  height: 70px;
+  position: relative;
+  overflow: hidden;
+  border-top: 3px solid #162c3d;
+  border-bottom: 3px solid #162c3d;
+  background: #d8ded5;
+  margin-top: 15px;
+}
+.chip-factory .cf-conveyor > i {
+  position: absolute;
+  top: 22px;
+  width: 17px;
+  height: 17px;
+  border: 2px solid #809391;
+  border-radius: 50%;
+}
+.chip-factory .cf-conveyor > b {
+  position: absolute;
+  top: 8px;
+  width: 44px;
+  height: 44px;
+  background: #f9f4e9;
+  border: 1px solid #627b7b;
+  border-radius: 6px;
+  transform: translateX(-50%);
+  padding: 2px;
+  color: #087f80;
+}
+.chip-factory .cf-belt-label {
+  position: absolute;
+  inset: auto auto 3px 10px;
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: #496866;
+}
+.chip-factory .cf-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 17px;
+  font-size: 20px;
+  color: #4c6571;
+  height: 80px;
+}
+.chip-factory .cf-feedback > span {
+  font-size: 48px;
+  color: #087f80;
+}
+.chip-factory .cf-feedback b {
+  color: #087f80;
+  font-size: 21px;
+}
+.chip-factory .cf-feedback > i {
+  width: 60px;
+  height: 1px;
+  background: #9bb4aa;
+}
+.chip-factory .cf-product-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+.chip-factory .cf-product {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  border: 1.5px solid #b2c2b9;
+  background: #fffcf6;
+  border-radius: 8px;
+  padding: 20px 17px;
+  box-shadow: 4px 5px 0 #dfe3d9;
+}
+.chip-factory .cf-product > div > span {
+  font-size: 12px;
+  color: #df6a35;
+  letter-spacing: 2px;
+  font-weight: bold;
+}
+.chip-factory .cf-product h3 {
+  font-size: 25px;
+  letter-spacing: -0.6px;
+  margin-top: 4px;
+}
+.chip-factory .cf-product p {
+  font-size: 17px;
+  margin-top: 5px;
+  color: #4c6571;
+}
+.chip-factory .cf-complexity {
+  margin-left: auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.chip-factory .cf-complexity i {
+  width: 9px;
+  height: 16px;
+  background: #d7dfd7;
+}
+.chip-factory .cf-complexity i:nth-child(2) {
+  height: 24px;
+}
+.chip-factory .cf-complexity i:nth-child(3) {
+  height: 32px;
+}
+.chip-factory .cf-complexity i:nth-child(4) {
+  height: 40px;
+}
+.chip-factory .cf-complexity i.lit {
+  background: #087f80;
+}
+.chip-factory .cf-hero-note {
+  font-size: 18px;
+  color: #587078;
+  text-align: center;
+  padding: 23px 0;
+}
+.chip-factory .cf-floor-heading {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-bottom: 25px;
+}
+.chip-factory .cf-floor-heading h2 {
+  font-size: 29px;
+  font-weight: 600;
+}
+.chip-factory .cf-stations {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+}
+.chip-factory .cf-station {
+  padding: 22px;
+  background: #fffaf1;
+  border: 2px solid #a9beb5;
+  border-radius: 12px;
+  box-shadow: 6px 6px 0 #dce2d8;
+  min-height: 230px;
+}
+.chip-factory .cf-station.active {
+  border-color: #087f80;
+  background: #e6f0e7;
+  box-shadow: 6px 6px 0 #b8d8cb;
+}
+.chip-factory .cf-station-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.chip-factory .cf-station-top > span {
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: #6d8183;
+  font-weight: 700;
+}
+.chip-factory .cf-station h3 {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+.chip-factory .cf-station p {
+  font-size: 20px;
+  color: #4c6571;
+}
+.chip-factory .cf-station-status {
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  margin-top: 22px;
+  font-weight: 800;
+  color: #5c7778;
+}
+.chip-factory .cf-station-status i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #087f80;
+  border-radius: 50%;
+  margin-right: 7px;
+}
+.chip-factory .cf-floor > .cf-conveyor {
+  margin-top: 24px;
+}
+.chip-factory .cf-floor-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  font-size: 20px;
+  padding-top: 13px;
+}
+.chip-factory .cf-floor-feedback > b {
+  font-size: 40px;
+  color: #087f80;
+}
+.chip-factory .cf-project-banner {
+  display: flex;
+  align-items: center;
+  gap: 35px;
+  padding: 22px 28px;
+  background: #162c3d;
+  border-radius: 12px;
+  color: #fffaf1;
+  margin-bottom: 24px;
+}
+.chip-factory .cf-project-emblem {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 430px;
+}
+.chip-factory .cf-project-emblem > div > span {
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: #a7c0ba;
+}
+.chip-factory .cf-project-emblem h2 {
+  font-size: 40px;
+  margin-top: 6px;
+}
+.chip-factory .cf-project-tag {
+  font-size: 25px;
+  flex: 1;
+}
+.chip-factory .cf-small-chain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  margin-top: 16px;
+  color: #b5c6c4;
+}
+.chip-factory .cf-small-chain b {
+  font-weight: normal;
+}
+.chip-factory .cf-small-chain b.active {
+  color: #ffbc7c;
+}
+.chip-factory .cf-small-chain > span {
+  color: #df6a35;
+}
+.chip-factory .cf-level {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 125px;
+}
+.chip-factory .cf-level > span {
+  font-size: 11px;
+  letter-spacing: 1px;
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+  color: #b5c6c4;
+}
+.chip-factory .cf-level > i {
+  width: 23px;
+  height: 10px;
+  background: #3e5962;
+}
+.chip-factory .cf-level > i.lit {
+  background: #e9a15b;
+}
+.chip-factory .cf-feature-floor {
+  display: grid;
+  gap: 20px;
+}
+.chip-factory .cf-feature-floor.four {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.chip-factory .cf-feature-floor.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.chip-factory .cf-feature-floor section {
+  background: #fffaf1;
+  border: 1.5px solid #b3c3ba;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 4px 4px 0 #dde2d8;
+}
+.chip-factory .cf-feature-floor section > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 22px;
+  background: #e3ebe0;
+  border-bottom: 1px solid #bdcec2;
+}
+.chip-factory .cf-feature-floor section > header > span {
+  font-size: 13px;
+  font-weight: 700;
+  color: #087f80;
+  font-family: monospace;
+}
+.chip-factory .cf-feature-floor h3 {
+  font-size: 24px;
+  letter-spacing: -0.3px;
+}
+.chip-factory .cf-feature-floor header > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #9db7ad;
+  margin-left: auto;
+}
+.chip-factory .cf-feature-floor header > i.active {
+  background: #df6a35;
+}
+.chip-factory .cf-feature-floor ul {
+  padding: 14px 26px 18px 45px;
+  margin: 0;
+}
+.chip-factory .cf-feature-floor li {
+  font-size: 21px;
+  line-height: 1.36;
+  margin-bottom: 6px;
+  padding-left: 1px;
+}
+.chip-factory .cf-feature-floor li:last-child {
+  margin-bottom: 0;
+}
+.chip-factory .cf-feature-floor li::marker {
+  color: #087f80;
+  font-size: 16px;
+}
+.chip-factory .cf-feature-floor.three section {
+  min-height: 420px;
+}
+.chip-factory .cf-feature-floor.three li {
+  font-size: 23px;
+  margin-bottom: 16px;
+  line-height: 1.42;
+}
+.chip-factory .cf-project-bottom {
+  display: flex;
+  gap: 25px;
+  align-items: center;
+  padding: 20px 5px;
+}
+.chip-factory .cf-project-bottom > span {
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  color: #087f80;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.chip-factory .cf-project-bottom p {
+  font-size: 17px;
+  color: #4c6571;
+  line-height: 1.3;
+}
+.chip-factory .cf-demo-floor {
+  position: relative;
+  display: grid;
+  grid-template-columns: 310px 1fr;
+  gap: 28px;
+}
+.chip-factory .cf-demo-aside {
+  padding: 20px 0;
+}
+.chip-factory .cf-demo-aside h2 {
+  font-size: 43px;
+  line-height: 1.15;
+  margin: 23px 0;
+}
+.chip-factory .cf-demo-aside > p {
+  font-size: 25px;
+  line-height: 1.4;
+  margin-bottom: 26px;
+  color: #4c6571;
+}
+.chip-factory .cf-demo-check {
+  font-size: 21px;
+  margin: 16px 0;
+}
+.chip-factory .cf-demo-check i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 3px solid #087f80;
+  margin-right: 12px;
+  background: #a6d3c3;
+}
+.chip-factory .cf-demo-aside > svg {
+  display: block;
+  margin: 35px 0 16px;
+}
+.chip-factory .cf-demo-aside small {
+  font-size: 16px;
+  line-height: 1.5;
+  color: #587078;
+}
+.chip-factory .cf-monitor {
+  background: #162c3d;
+  border-radius: 17px;
+  padding: 14px;
+  box-shadow: 10px 10px 0 #cbd6cc;
+  overflow: hidden;
+}
+.chip-factory .cf-monitor-top {
+  height: 35px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 9px;
+  color: #d9e5db;
+}
+.chip-factory .cf-monitor-top i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #df6a35;
+}
+.chip-factory .cf-monitor-top span {
+  font-size: 11px;
+  letter-spacing: 2px;
+  margin-left: 15px;
+}
+.chip-factory .cf-screen {
+  position: relative;
+  height: 590px;
+  overflow: hidden;
+  background: #101b24;
+}
+.chip-factory .cf-monitor-foot {
+  color: #bfd1c9;
+  font-size: 12px;
+  letter-spacing: 1px;
+  display: flex;
+  justify-content: space-between;
+  padding: 16px 10px 4px;
+}
+.chip-factory .cf-video-label {
+  position: absolute;
+  bottom: 17px;
+  left: 18px;
+  padding: 12px 18px;
+  background: #f9f4e9ef;
+  color: #162c3d;
+  font-size: 21px;
+  border-left: 6px solid #df6a35;
+  border-radius: 3px;
+}
+.chip-factory .cf-media-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: #c6d8cc;
+  gap: 20px;
+  font-size: 26px;
+}
+.chip-factory .cf-demo-floor > .cf-conveyor {
+  grid-column: 1/-1;
+  height: 47px;
+  margin-top: 4px;
+}
+.chip-factory .cf-demo-floor > .cf-conveyor > b {
+  top: 0;
+}
+.chip-factory .cf-demo-floor > .cf-conveyor > i {
+  top: 15px;
+}
+.chip-factory .cf-workflow-statement {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+  margin-bottom: 36px;
+}
+.chip-factory .cf-workflow-statement h2 {
+  font-size: 33px;
+}
+.chip-factory .cf-workflow-path {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 20px;
+  position: relative;
+}
+.chip-factory .cf-workflow-path:before {
+  content: "";
+  position: absolute;
+  top: 37px;
+  left: 3%;
+  right: 3%;
+  height: 4px;
+  background: #88b3a6;
+}
+.chip-factory .cf-work-step {
+  position: relative;
+  border: 2px solid #aec2b6;
+  border-radius: 13px;
+  padding: 23px 18px 20px;
+  text-align: center;
+  background: #fffaf1;
+  min-height: 315px;
+  box-shadow: 5px 6px 0 #dce3d7;
+}
+.chip-factory .cf-work-step.active {
+  background: #e3efe3;
+  border-color: #087f80;
+}
+.chip-factory .cf-step-number {
+  width: 40px;
+  height: 40px;
+  background: #162c3d;
+  color: #fffaf1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 20px;
+  margin: 0 auto 23px;
+  font-weight: bold;
+}
+.chip-factory .cf-work-step.active .cf-step-number {
+  background: #df6a35;
+}
+.chip-factory .cf-work-step h3 {
+  font-size: 25px;
+  line-height: 1.2;
+  margin-bottom: 12px;
+}
+.chip-factory .cf-work-step p {
+  font-size: 17px;
+  line-height: 1.4;
+  color: #587078;
+  min-height: 46px;
+}
+.chip-factory .cf-step-visual {
+  font-family: monospace;
+  color: #087f80;
+  font-size: 17px;
+  font-weight: bold;
+  line-height: 1.7;
+  margin-top: 22px;
+  letter-spacing: 1px;
+}
+.chip-factory .cf-step-visual > i {
+  display: block;
+  width: 64px;
+  height: 6px;
+  background: #9cc7b5;
+  margin: 9px auto;
+  transform: translateX(-10px);
+}
+.chip-factory .cf-step-visual > i:nth-child(2) {
+  transform: translateX(10px);
+  background: #df9b6d;
+}
+.chip-factory .cf-workflow-bottom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 25px;
+  margin-top: 32px;
+}
+.chip-factory .cf-workflow-bottom > div {
+  display: grid;
+  grid-template-columns: 65px 1fr;
+  gap: 6px 18px;
+  border: 1px solid #c2d0c4;
+  background: #e8ece1;
+  border-radius: 9px;
+  padding: 24px;
+}
+.chip-factory .cf-workflow-bottom .cf-agent {
+  grid-row: 1/3;
+}
+.chip-factory .cf-workflow-bottom strong {
+  font-size: 24px;
+}
+.chip-factory .cf-workflow-bottom p {
+  font-size: 20px;
+  color: #4c6571;
+}
+.chip-factory .cf-workflow-bottom > .cf-owner {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 33px;
+}
+.chip-factory .cf-measure-loop {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  align-items: center;
+  margin-bottom: 28px;
+}
+.chip-factory .cf-measure-loop span {
+  font-size: 17px;
+  letter-spacing: 1.2px;
+  padding: 12px 20px;
+  border: 1.5px solid #aec2b6;
+  background: #fffaf1;
+  border-radius: 6px;
+}
+.chip-factory .cf-measure-loop span.active {
+  background: #087f80;
+  color: #fffaf1;
+  border-color: #087f80;
+}
+.chip-factory .cf-measure-loop b {
+  color: #df6a35;
+  font-size: 29px;
+}
+.chip-factory .cf-perf-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px;
+}
+.chip-factory .cf-perf-pair > section {
+  background: #fffaf1;
+  border: 2px solid #aec2b6;
+  box-shadow: 7px 8px 0 #dbe2d7;
+  border-radius: 14px;
+  padding: 29px 33px;
+  min-height: 490px;
+}
+.chip-factory .cf-perf-pair h2 {
+  font-size: 31px;
+  line-height: 1.2;
+  margin-top: 18px;
+  min-height: 76px;
+}
+.chip-factory .cf-gain {
+  font-size: 65px;
+  color: #087f80;
+  font-weight: 800;
+  letter-spacing: -3px;
+  margin: 8px 0 27px;
+}
+.chip-factory .cf-gain small {
+  font-size: 18px;
+  letter-spacing: 0;
+  display: block;
+  margin-top: 8px;
+  font-weight: 400;
+  color: #4c6571;
+}
+.chip-factory .cf-bars > div {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  gap: 15px;
+}
+.chip-factory .cf-bars b {
+  font-size: 17px;
+  min-width: 60px;
+}
+.chip-factory .cf-bars em {
+  display: block;
+  flex: 1;
+  height: 15px;
+  background: #e8ede4;
+  border-radius: 2px;
+}
+.chip-factory .cf-bars i {
+  display: block;
+  height: 15px;
+  background: #a5bbb1;
+  border-radius: 2px;
+}
+.chip-factory .cf-bars strong {
+  font-family: monospace;
+  font-size: 20px;
+  min-width: 78px;
+  text-align: right;
+}
+.chip-factory .cf-bars .after i {
+  background: #087f80;
+}
+.chip-factory .cf-perf-meta {
+  font-size: 14px;
+  letter-spacing: 1px;
+  line-height: 1.9;
+  color: #587078;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid #d1dacf;
+}
+.chip-factory .cf-performance-caveat {
+  background: #e5eadd;
+  border-left: 5px solid #df6a35;
+  padding: 20px 25px;
+  margin-top: 27px;
+}
+.chip-factory .cf-performance-caveat b {
+  display: block;
+  font-size: 22px;
+  margin-bottom: 11px;
+}
+.chip-factory .cf-performance-caveat span {
+  font-size: 20px;
+  color: #4c6571;
+}
+.chip-factory .cf-board-stamp {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  font-size: 22px;
+  line-height: 1.5;
+  color: #4c6571;
+}
+.chip-factory .cf-evidence {
+  display: grid;
+  grid-template-columns: 560px 1fr;
+  gap: 36px;
+}
+.chip-factory .cf-evidence-lead {
+  padding: 24px 0;
+}
+.chip-factory .cf-evidence-lead h2 {
+  font-size: 43px;
+  line-height: 1.22;
+  margin-bottom: 30px;
+}
+.chip-factory .cf-evidence-lead p {
+  font-size: 26px;
+  line-height: 1.5;
+  color: #587078;
+}
+.chip-factory .cf-evidence-seal {
+  margin-top: 70px;
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  color: #087f80;
+}
+.chip-factory .cf-evidence-seal span {
+  font-size: 21px;
+  line-height: 1.5;
+  letter-spacing: 2px;
+  font-weight: bold;
+}
+.chip-factory .cf-evidence-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.chip-factory .cf-evidence-rows > div {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  border: 1.5px solid #aec2b6;
+  border-radius: 12px;
+  padding: 25px;
+  background: #fffaf1;
+  box-shadow: 5px 5px 0 #dce3d7;
+}
+.chip-factory .cf-evidence-rows > div > span {
+  font-size: 45px;
+  color: #87ab9f;
+  width: 55px;
+  text-align: center;
+  font-family: monospace;
+}
+.chip-factory .cf-evidence-rows b {
+  font-size: 14px;
+  letter-spacing: 2px;
+  color: #087f80;
+}
+.chip-factory .cf-evidence-rows h3 {
+  font-size: 27px;
+  margin: 7px 0;
+}
+.chip-factory .cf-evidence-rows p {
+  font-size: 20px;
+  color: #587078;
+}
+.chip-factory .cf-evidence-rows i {
+  font-size: 30px;
+  font-style: normal;
+  color: #087f80;
+  margin-left: auto;
+}
+.chip-factory .cf-evidence-note {
+  grid-column: 1/-1;
+  font-size: 22px;
+  background: #e5eadd;
+  border-left: 5px solid #df6a35;
+  padding: 20px 25px;
+}
+
+.chip-factory .cf-perf-pair.single {
+  grid-template-columns: minmax(0, 1050px);
+  justify-content: center;
+}
+.chip-factory .cf-perf-pair.triple {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 19px;
+}
+.chip-factory .cf-perf-pair.triple > section {
+  padding: 25px 22px;
+}
+.chip-factory .cf-perf-pair.triple h2 {
+  font-size: 27px;
+  min-height: 98px;
+}
+.chip-factory .cf-perf-pair.triple .cf-gain {
+  font-size: 58px;
+}
+.chip-factory .cf-perf-pair.triple .cf-gain small {
+  font-size: 16px;
+}
+.chip-factory .cf-perf-pair.triple .cf-bars > div {
+  gap: 8px;
+}
+.chip-factory .cf-perf-pair.triple .cf-bars b {
+  min-width: 50px;
+  font-size: 15px;
+}
+.chip-factory .cf-perf-pair.triple .cf-bars strong {
+  font-size: 17px;
+  min-width: 66px;
+}
+.chip-factory .cf-metric-dashboard {
+  min-height: 490px;
+  background: #fffaf1;
+  border: 2px solid #aec2b6;
+  border-radius: 14px;
+  padding: 36px;
+}
+.chip-factory .cf-metric-dashboard > h2 {
+  font-size: 39px;
+  margin-bottom: 35px;
+}
+.chip-factory .cf-metric-dashboard > div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 25px;
+}
+.chip-factory .cf-metric-dashboard section {
+  padding: 25px;
+  border: 1.5px solid #b4c8bc;
+  border-radius: 10px;
+  background: #e9eee3;
+  min-height: 235px;
+}
+.chip-factory .cf-metric-dashboard section h3 {
+  font-size: 27px;
+  margin: 15px 0 12px;
+  color: #087f80;
+}
+.chip-factory .cf-metric-dashboard section p {
+  font-size: 20px;
+  line-height: 1.4;
+}
+.chip-factory .cf-metric-dashboard > p {
+  font-size: 22px;
+  margin-top: 35px;
+  color: #4c6571;
+}
+
+.chip-factory .cf-hero {
+  position: relative;
+}
+.chip-factory .cf-opening-premise {
+  position: absolute;
+  top: 80px;
+  left: 310px;
+  right: 310px;
+  z-index: 2;
+  text-align: center;
+  pointer-events: none;
+  background: #f4f0e6;
+  padding: 30px 10px;
+}
+.chip-factory .cf-opening-premise > span {
+  font-size: 16px;
+  letter-spacing: 3px;
+  color: #087f80;
+  font-weight: 800;
+}
+.chip-factory .cf-opening-premise h2 {
+  font-size: 48px;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  margin-top: 22px;
+}
+
+.chip-factory .cf-tradeoff{font-size:19px;line-height:1.35;color:#684928;margin-top:18px;padding:10px 12px;background:#f1e5cf;border-left:3px solid #df6a35}.chip-factory .cf-tradeoff+.cf-perf-meta{margin-top:14px;padding-top:12px}
+
+.chip-factory .cf-rtl-size{width:100px;margin-left:auto;flex-shrink:0;color:#087f80;text-align:right}.chip-factory .cf-rtl-size>strong{font-size:32px;letter-spacing:-1px}.chip-factory .cf-rtl-size>div{height:8px;background:#e3e9dc;width:100%;margin-top:10px;border-radius:2px;overflow:hidden}.chip-factory .cf-rtl-size i{display:block;height:100%;background:#087f80}.chip-factory .cf-source-size-note{text-align:center;padding:22px 10px 0;color:#4c6571}.chip-factory .cf-source-size-note strong{font-size:19px;display:block;margin-bottom:9px}.chip-factory .cf-source-size-note span{font-size:17px;display:block}.chip-factory .cf-source-size-note+.cf-hero-note{padding-top:16px}
+
+.chip-factory .cf-closing-cta{max-width:1550px;margin:8px auto 0;border-top:2px solid #087f80;padding:15px 20px 10px;text-align:center;color:#162c3d}.chip-factory .cf-closing-cta strong{font-size:26px;font-weight:700;display:block;letter-spacing:-.25px}.chip-factory .cf-closing-cta strong span{color:#df6a35;margin:0 13px}.chip-factory .cf-closing-cta small{font-size:17px;color:#4c6571;display:block;margin-top:10px}

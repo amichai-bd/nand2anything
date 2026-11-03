@@ -1,0 +1,163 @@
+1
+00:00:00,250 --> 00:00:05,327
+What if building a computer started with intent, and an AI engineering team turned that intent into working hardware?
+
+2
+00:00:05,427 --> 00:00:10,035
+This is nand2anything: one engineering factory, from simple logic to a system running Linux.
+
+3
+00:00:10,135 --> 00:00:14,210
+For these projects, one hundred percent of the project-authored code was AI-generated.
+
+4
+00:00:14,310 --> 00:00:18,385
+The systems also integrate existing open-source software and established architectures.
+
+5
+00:00:19,017 --> 00:00:23,902
+The factory connects architecture, hardware, software, verification, FPGA builds, and delivery.
+
+6
+00:00:24,002 --> 00:00:29,463
+AI engineers turn requirements into tasks, implement changes, investigate failures, and improve performance.
+
+7
+00:00:29,563 --> 00:00:34,769
+Git, continuous integration, build automation, regression tests, and independent review make that work traceable.
+
+8
+00:00:34,869 --> 00:00:39,562
+The output is not merely generated code: it is a working system, with evidence behind each change.
+
+9
+00:00:39,662 --> 00:00:45,593
+Human intent sets the destination, while the engineering loop turns that direction into something measurable, reproducible, and useful.
+
+10
+00:00:46,217 --> 00:00:53,491
+First, nand2tetris implements the Hack architecture: a sixteen-bit ALU, A and D registers, a program counter, and simple control logic.
+
+11
+00:00:53,591 --> 00:00:58,306
+Separate instruction ROM, data RAM, and screen memory make the machine easy to follow.
+
+12
+00:00:58,406 --> 00:01:00,625
+This implementation takes two clocks per instruction.
+
+13
+00:01:00,725 --> 00:01:07,125
+VGA, keyboard input, and a complete assembler, VM translator, and Jack compiler turn logic into a usable computer.
+
+14
+00:01:07,750 --> 00:01:13,275
+Next, nand2mario recreates the Game Boy architecture around an LR35902 CPU.
+
+15
+00:01:13,375 --> 00:01:20,586
+Its pixel processing unit combines background tiles, a window, and sprites, coordinated with cartridge banking, timers, interrupts, and sprite DMA.
+
+16
+00:01:20,686 --> 00:01:26,595
+A custom triple frame buffer separates the frame being drawn, the frame ready to show, and the frame VGA is displaying.
+
+17
+00:01:26,695 --> 00:01:29,725
+That adapts the Game Boy image to VGA without mixing frames.
+
+18
+00:01:30,350 --> 00:01:35,513
+Nand2doom moves to a six-stage, single-issue, in-order RISC-V pipeline with multiply and divide.
+
+19
+00:01:35,613 --> 00:01:37,874
+Backpressure holds work when memory cannot keep up.
+
+20
+00:01:37,974 --> 00:01:42,198
+Instruction and data caches share an arbiter and an external SDRAM controller.
+
+21
+00:01:42,298 --> 00:01:49,018
+The CPU draws one on-chip frame buffer while VGA scans the other, so display scanout consumes no SDRAM bandwidth.
+
+22
+00:01:49,118 --> 00:01:54,473
+UART, JTAG, and keyboard input complete the platform running upstream Doom software with Freedoom content.
+
+23
+00:01:55,083 --> 00:02:01,825
+Nand2linux extends the single-issue pipeline with privilege levels, control registers, atomics, and an Sv32 MMU.
+
+24
+00:02:01,925 --> 00:02:04,954
+A page walker fills separate instruction and data TLBs.
+
+25
+00:02:05,054 --> 00:02:12,691
+Caches, branch prediction, and prefetch improve throughput; backpressure handles unresolved loads while queued stores and writebacks keep the memory system moving.
+
+26
+00:02:12,791 --> 00:02:21,239
+Shared memory arbitration and clock-domain crossings connect SDRAM, alongside UART, interrupt controllers, boot DMA, and custom text VGA.
+
+27
+00:02:21,339 --> 00:02:25,265
+Performance monitors expose bottlenecks as upstream Linux reaches a live shell.
+
+28
+00:02:25,883 --> 00:02:29,126
+The projects grow in capability, but complexity is not a single number.
+
+29
+00:02:29,226 --> 00:02:35,861
+This comparison separates lines of RTL, the number of RTL files, and implemented FPGA logic resources.
+
+30
+00:02:35,961 --> 00:02:42,254
+Source counts describe the design repository; device utilization describes a particular build on a particular FPGA.
+
+31
+00:02:42,354 --> 00:02:46,685
+Measurements only tell a useful story when their definitions and build configurations are clear.
+
+32
+00:02:46,785 --> 00:02:49,387
+Every project still passes through the same engineering factory.
+
+33
+00:02:50,017 --> 00:02:54,347
+Epics become issues, and agents work on branches and isolated worktrees.
+
+34
+00:02:54,447 --> 00:02:58,159
+Authors implement and test, then open pull requests with evidence.
+
+35
+00:02:58,259 --> 00:03:02,142
+Independent review checks the change before accepted work is merged.
+
+36
+00:03:02,242 --> 00:03:07,085
+Bugs and measurements feed the next issue, closing the loop without losing the engineering trail.
+
+37
+00:03:07,185 --> 00:03:13,777
+That history matters: a later change gets fresh checks and a fresh review, rather than inheriting trust from an older result.
+
+38
+00:03:14,383 --> 00:03:21,487
+Performance improves through cache design, clock choices, prefetch, branch prediction, and translation buffers, each measured with controlled comparisons.
+
+39
+00:03:21,587 --> 00:03:25,939
+The larger opportunity is to reuse this factory for even bigger and more complex systems.
+
+40
+00:03:26,039 --> 00:03:30,839
+More ambitious hardware needs stronger specifications, verification, and coordination, not less.
+
+41
+00:03:30,939 --> 00:03:36,315
+From Hack to Linux, AI-assisted hardware engineering is more achievable than ever, and this is only the beginning.

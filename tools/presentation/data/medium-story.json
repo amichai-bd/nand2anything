@@ -1,0 +1,281 @@
+{
+  "title": "nand2anything — expanded narrated films",
+  "version": 2,
+  "durationSeconds": 217.16666666666666,
+  "voice": {
+    "id": "am_michael",
+    "speed": 1.35,
+    "pauseSeconds": 0.1,
+    "sceneSpeeds": {
+      "8": 1.25
+    }
+  },
+  "evidenceSources": [
+    "data/story.json",
+    "data/performance.json",
+    "data/project-size.json"
+  ],
+  "scenes": [
+    {
+      "key": "hook",
+      "title": "Intent in. Working hardware out.",
+      "headline": "An AI engineering factory, demonstrated on FPGA.",
+      "narration": "What if building a computer started with intent, and an AI engineering team turned that intent into working hardware? This is nand2anything: one engineering factory, from simple logic to a system running Linux. For these projects, one hundred percent of the project-authored code was AI-generated. The systems also integrate existing open-source software and established architectures.",
+      "features": [
+        "Human intent",
+        "AI engineering",
+        "Working FPGA"
+      ],
+      "beats": [
+        "Start with intent",
+        "One engineering factory",
+        "100% AI-generated project code",
+        "Upstream work credited separately"
+      ],
+      "number": 1,
+      "startSeconds": 0.0,
+      "durationSeconds": 18.766666666666666,
+      "clip": {
+        "src": "footage/VID-20261018-WA0033.mp4",
+        "trimBeforeSeconds": 87,
+        "durationSeconds": 18.766666666666666,
+        "label": "Recorded FPGA / Linux ASCII donut"
+      }
+    },
+    {
+      "key": "factory",
+      "title": "The whole engineering factory",
+      "headline": "Not just RTL. The entire delivery loop.",
+      "narration": "The factory connects architecture, hardware, software, verification, FPGA builds, and delivery. AI engineers turn requirements into tasks, implement changes, investigate failures, and improve performance. Git, continuous integration, build automation, regression tests, and independent review make that work traceable. The output is not merely generated code: it is a working system, with evidence behind each change. Human intent sets the destination, while the engineering loop turns that direction into something measurable, reproducible, and useful.",
+      "features": [
+        "Architecture + RTL",
+        "Software + DV",
+        "FPGA + build",
+        "Git + CI + regression",
+        "Review + QA"
+      ],
+      "beats": [
+        "Connected disciplines",
+        "AI engineers do the work",
+        "Traceable delivery",
+        "Working systems with evidence",
+        "Human intent guides the work"
+      ],
+      "number": 2,
+      "startSeconds": 18.766666666666666,
+      "durationSeconds": 27.2,
+      "clip": {
+        "src": "footage/VID-20261018-WA0032.mp4",
+        "trimBeforeSeconds": 29,
+        "durationSeconds": 27.2,
+        "label": "Recorded FPGA / Freedoom"
+      }
+    },
+    {
+      "key": "tetris",
+      "title": "01 / nand2tetris",
+      "headline": "Hack: a small, complete computer.",
+      "narration": "First, nand2tetris implements the Hack architecture: a sixteen-bit ALU, A and D registers, a program counter, and simple control logic. Separate instruction ROM, data RAM, and screen memory make the machine easy to follow. This implementation takes two clocks per instruction. VGA, keyboard input, and a complete assembler, VM translator, and Jack compiler turn logic into a usable computer.",
+      "features": [
+        "16-bit ALU · A / D / PC",
+        "Instruction ROM · data RAM",
+        "Screen RAM · VGA",
+        "PS/2 · UART / JTAG",
+        "Assembler · VM translator",
+        "Jack compiler · programs"
+      ],
+      "beats": [
+        "Hack: simple CPU and control",
+        "Separate code, data and screen memory",
+        "Two clocks per instruction",
+        "A complete hardware/software stack"
+      ],
+      "number": 3,
+      "startSeconds": 45.96666666666667,
+      "durationSeconds": 21.533333333333335,
+      "clip": {
+        "src": "tetris/project-demo.mp4",
+        "trimBeforeSeconds": 0,
+        "durationSeconds": 21.533333333333335,
+        "label": "nand2tetris repository images / animated demonstration"
+      }
+    },
+    {
+      "key": "mario",
+      "title": "02 / nand2mario",
+      "headline": "Game Boy timing. Custom VGA integration.",
+      "narration": "Next, nand2mario recreates the Game Boy architecture around an LR35902 CPU. Its pixel processing unit combines background tiles, a window, and sprites, coordinated with cartridge banking, timers, interrupts, and sprite DMA. A custom triple frame buffer separates the frame being drawn, the frame ready to show, and the frame VGA is displaying. That adapts the Game Boy image to VGA without mixing frames.",
+      "features": [
+        "LR35902 · memory map",
+        "PPU · tiles / window / sprites",
+        "VRAM / OAM · sprite DMA",
+        "MBC1 · timers / interrupts",
+        "Joypad / serial · SDRAM",
+        "Triple framebuffer · VGA"
+      ],
+      "beats": [
+        "LR35902 and the Game Boy memory map",
+        "PPU and peripherals agree on timing",
+        "Writing → ready → displayed",
+        "Rate adaptation without mixed frames"
+      ],
+      "number": 4,
+      "startSeconds": 67.5,
+      "durationSeconds": 22.6,
+      "clip": {
+        "src": "footage/VID-20261018-WA0031.mp4",
+        "trimBeforeSeconds": 25,
+        "durationSeconds": 22.6,
+        "label": "Recorded FPGA / Game Boy-compatible platform"
+      }
+    },
+    {
+      "key": "doom",
+      "title": "03 / nand2doom",
+      "headline": "An in-order core. A coordinated memory system.",
+      "narration": "Nand2doom moves to a six-stage, single-issue, in-order RISC-V pipeline with multiply and divide. Backpressure holds work when memory cannot keep up. Instruction and data caches share an arbiter and an external SDRAM controller. The CPU draws one on-chip frame buffer while VGA scans the other, so display scanout consumes no SDRAM bandwidth. UART, JTAG, and keyboard input complete the platform running upstream Doom software with Freedoom content.",
+      "features": [
+        "RV32IM · six in-order stages",
+        "ALU / registers · multiply / divide",
+        "I/D caches · data prefetch",
+        "Shared arbiter · SDRAM",
+        "Double framebuffer / palette",
+        "VGA · UART / JTAG · PS/2"
+      ],
+      "beats": [
+        "Single issue, in order",
+        "Backpressure preserves correctness",
+        "Arbitration coordinates memory traffic",
+        "Draw and scan in parallel, on chip",
+        "Upstream software on custom hardware"
+      ],
+      "number": 5,
+      "startSeconds": 90.1,
+      "durationSeconds": 24.733333333333334,
+      "clip": {
+        "src": "footage/VID-20261018-WA0032.mp4",
+        "trimBeforeSeconds": 29,
+        "durationSeconds": 24.733333333333334,
+        "label": "Recorded FPGA / Freedoom"
+      }
+    },
+    {
+      "key": "linux",
+      "title": "04 / nand2linux",
+      "headline": "Privilege, virtual memory, and measured throughput.",
+      "narration": "Nand2linux extends the single-issue pipeline with privilege levels, control registers, atomics, and an Sv32 MMU. A page walker fills separate instruction and data TLBs. Caches, branch prediction, and prefetch improve throughput; backpressure handles unresolved loads while queued stores and writebacks keep the memory system moving. Shared memory arbitration and clock-domain crossings connect SDRAM, alongside UART, interrupt controllers, boot DMA, and custom text VGA. Performance monitors expose bottlenecks as upstream Linux reaches a live shell.",
+      "features": [
+        "RV32IMA · M / S / U · CSRs",
+        "Sv32 · page walker · I/D TLBs",
+        "I/D caches · predictor / prefetch",
+        "Miss queues · writebacks · CDC",
+        "SDRAM · CLINT / PLIC · boot DMA",
+        "Text VGA · UART / JTAG · PMON"
+      ],
+      "beats": [
+        "Single-issue core with privilege and atomics",
+        "Virtual addresses become physical addresses",
+        "Backpressure plus queued memory work",
+        "A coordinated SoC, across clock domains",
+        "Measure bottlenecks on a working system"
+      ],
+      "number": 6,
+      "startSeconds": 114.83333333333333,
+      "durationSeconds": 30.8,
+      "clip": {
+        "src": "footage/VID-20261018-WA0033.mp4",
+        "trimBeforeSeconds": 10,
+        "durationSeconds": 30.8,
+        "label": "Recorded FPGA / Linux shell"
+      }
+    },
+    {
+      "key": "complexity",
+      "title": "Different scales. The same factory.",
+      "headline": "Compare source size and implemented hardware separately.",
+      "narration": "The projects grow in capability, but complexity is not a single number. This comparison separates lines of RTL, the number of RTL files, and implemented FPGA logic resources. Source counts describe the design repository; device utilization describes a particular build on a particular FPGA. Measurements only tell a useful story when their definitions and build configurations are clear. Every project still passes through the same engineering factory.",
+      "features": [
+        "RTL nonblank lines",
+        "RTL file count",
+        "FPGA logic resources",
+        "Snapshot + device + build"
+      ],
+      "beats": [
+        "Capability is not one number",
+        "Three distinct measurements",
+        "Source size is not device utilization",
+        "Verified values only",
+        "The same engineering factory"
+      ],
+      "number": 7,
+      "startSeconds": 145.63333333333333,
+      "durationSeconds": 24.133333333333333,
+      "clip": {
+        "src": "footage/VID-20261018-WA0033.mp4",
+        "trimBeforeSeconds": 87,
+        "durationSeconds": 24.133333333333333,
+        "label": "Recorded FPGA / Linux ASCII donut"
+      }
+    },
+    {
+      "key": "workflow",
+      "title": "AI engineers. Disciplined coordination.",
+      "headline": "Intent becomes reviewed, testable changes.",
+      "narration": "Epics become issues, and agents work on branches and isolated worktrees. Authors implement and test, then open pull requests with evidence. Independent review checks the change before accepted work is merged. Bugs and measurements feed the next issue, closing the loop without losing the engineering trail. That history matters: a later change gets fresh checks and a fresh review, rather than inheriting trust from an older result.",
+      "features": [
+        "Epic → issue",
+        "Branch + worktree",
+        "Implement + test",
+        "Pull request + evidence",
+        "Independent review → merge"
+      ],
+      "beats": [
+        "Break down and isolate work",
+        "Implement, test and show evidence",
+        "Independent review before merge",
+        "Feedback drives the next issue",
+        "Fresh changes need fresh evidence"
+      ],
+      "number": 8,
+      "startSeconds": 169.76666666666668,
+      "durationSeconds": 24.366666666666667,
+      "clip": {
+        "src": "footage/VID-20261018-WA0033.mp4",
+        "trimBeforeSeconds": 87,
+        "durationSeconds": 24.366666666666667,
+        "label": "Recorded FPGA / Linux ASCII donut"
+      }
+    },
+    {
+      "key": "closing",
+      "title": "Build. Measure. Scale.",
+      "headline": "Bigger systems, built through the same process.",
+      "narration": "Performance improves through cache design, clock choices, prefetch, branch prediction, and translation buffers, each measured with controlled comparisons. The larger opportunity is to reuse this factory for even bigger and more complex systems. More ambitious hardware needs stronger specifications, verification, and coordination, not less. From Hack to Linux, AI-assisted hardware engineering is more achievable than ever, and this is only the beginning.",
+      "features": [
+        "Measure → hypothesis",
+        "Change + verify",
+        "Remeasure",
+        "Explore nand2anything"
+      ],
+      "beats": [
+        "Measure each mechanism separately",
+        "Build bigger systems",
+        "Scale the engineering discipline",
+        "Explore the projects and specifications"
+      ],
+      "number": 9,
+      "startSeconds": 194.13333333333333,
+      "durationSeconds": 23.033333333333335,
+      "clip": {
+        "src": "footage/VID-20261018-WA0032.mp4",
+        "trimBeforeSeconds": 55,
+        "durationSeconds": 23.033333333333335,
+        "label": "Recorded FPGA / Freedoom"
+      }
+    }
+  ],
+  "transitionSilenceTargetSeconds": 0.5,
+  "provenance": {
+    "aiCodeClaim": "Owner-reported, not independently audited; applies to project-authored code, not upstream dependencies."
+  }
+}

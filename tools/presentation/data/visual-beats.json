@@ -1,0 +1,15 @@
+{
+  "workflow": {
+    "scene-08-sentence-02": 0,
+    "scene-08-sentence-03": 1,
+    "scene-08-sentence-04": 1,
+    "scene-08-sentence-05-clause-01": 2,
+    "scene-08-sentence-05-clause-02": 2,
+    "scene-08-sentence-05-clause-03": 3,
+    "scene-08-sentence-06": 4,
+    "scene-08-sentence-07": 4,
+    "scene-08-sentence-08": 5,
+    "scene-08-sentence-09": 5
+  },
+  "performance_measure_loop": "scene-09-sentence-11"
+}

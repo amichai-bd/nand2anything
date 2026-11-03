@@ -1,0 +1,738 @@
+{
+  "engine": "kokoro-onnx",
+  "engine_version": "0.6.1",
+  "voice": "am_michael",
+  "speed": 1.5,
+  "sample_rate": 24000,
+  "cue_method": "Exact sample boundaries from independent sentence synthesis; not word-level forced alignment.",
+  "source_sha256": "86ec36fc9fc00717610f6a665f982876c45afc61a5caf7d706dacf6dddb483b6",
+  "model_sha256": "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5",
+  "voices_sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+  "scenes": [
+    {
+      "number": 1,
+      "path": "voice-short/scene-01.wav",
+      "duration_seconds": 13.381333,
+      "target_seconds": 15,
+      "recommended_min_scene_seconds": 15,
+      "sha256": "c09f4272a9ed1dd777a3e0def5c444c57aaae6c7b6669ca61760edc92b35ee4b",
+      "peak": 0.841888427734375,
+      "clipped_samples": 0,
+      "segments": [
+        {
+          "offset_seconds": 0,
+          "speech_duration_seconds": 13.381333,
+          "slot_seconds": null
+        }
+      ],
+      "cues": [
+        {
+          "id": "scene-01-sentence-01",
+          "segment_index": 0,
+          "parent_sentence_index": 0,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "What if building a computer started with intent, and an AI engineering team helped turn it into working hardware?",
+          "tts_text": "What if building a computer started with intent, and an AI engineering team helped turn it into working hardware?",
+          "start_sample": 6000,
+          "end_sample": 114032,
+          "start_seconds": 0.25,
+          "end_seconds": 4.751333,
+          "parent_sentence_id": "scene-01-sentence-01"
+        },
+        {
+          "id": "scene-01-sentence-02",
+          "segment_index": 0,
+          "parent_sentence_index": 1,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "This is nand2anything: a chip factory, from simple logic to a system running Linux.",
+          "tts_text": "This is NAND to anything: a chip factory, from simple logic to a system running Linux.",
+          "start_sample": 117392,
+          "end_sample": 208016,
+          "start_seconds": 4.891333,
+          "end_seconds": 8.667333,
+          "parent_sentence_id": "scene-01-sentence-02"
+        },
+        {
+          "id": "scene-01-sentence-03",
+          "segment_index": 0,
+          "parent_sentence_index": 2,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "These are real programs running on an FPGA, not just diagrams or generated code.",
+          "tts_text": "These are real programs running on an F P G A, not just diagrams or generated code.",
+          "start_sample": 211376,
+          "end_sample": 312752,
+          "start_seconds": 8.807333,
+          "end_seconds": 13.031333,
+          "parent_sentence_id": "scene-01-sentence-03"
+        }
+      ],
+      "loudness": {
+        "input_i": "-24.08",
+        "input_tp": "-2.67",
+        "input_lra": "2.10",
+        "input_thresh": "-34.53",
+        "output_i": "-18.68",
+        "output_tp": "-1.50",
+        "output_lra": "1.90",
+        "output_thresh": "-28.98",
+        "normalization_type": "dynamic",
+        "target_offset": "0.68"
+      }
+    },
+    {
+      "number": 2,
+      "path": "voice-short/scene-02.wav",
+      "duration_seconds": 17.032,
+      "target_seconds": 19,
+      "recommended_min_scene_seconds": 19,
+      "sha256": "8874d3defe0972c6397c197b095165f38a638feeaa1ef8374c9bd2d05e2212d9",
+      "peak": 0.8447265625,
+      "clipped_samples": 0,
+      "segments": [
+        {
+          "offset_seconds": 0,
+          "speech_duration_seconds": 17.032,
+          "slot_seconds": null
+        }
+      ],
+      "cues": [
+        {
+          "id": "scene-02-sentence-01",
+          "segment_index": 0,
+          "parent_sentence_index": 0,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "The factory connects architecture, hardware, software, verification, FPGA builds, and delivery.",
+          "tts_text": "The factory connects architecture, hardware, software, verification, F P G A builds, and delivery.",
+          "start_sample": 6000,
+          "end_sample": 110960,
+          "start_seconds": 0.25,
+          "end_seconds": 4.623333,
+          "parent_sentence_id": "scene-02-sentence-01"
+        },
+        {
+          "id": "scene-02-sentence-02",
+          "segment_index": 0,
+          "parent_sentence_index": 1,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "AI engineers break down the work, implement changes, investigate failures, and improve the system.",
+          "tts_text": "AI engineers break down the work, implement changes, investigate failures, and improve the system.",
+          "start_sample": 114320,
+          "end_sample": 217744,
+          "start_seconds": 4.763333,
+          "end_seconds": 9.072667,
+          "parent_sentence_id": "scene-02-sentence-02"
+        },
+        {
+          "id": "scene-02-sentence-03",
+          "segment_index": 0,
+          "parent_sentence_index": 2,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Git, continuous integration, regression tests, and review keep that work traceable.",
+          "tts_text": "Git, continuous integration, regression tests, and review keep that work traceable.",
+          "start_sample": 221104,
+          "end_sample": 302512,
+          "start_seconds": 9.212667,
+          "end_seconds": 12.604667,
+          "parent_sentence_id": "scene-02-sentence-03"
+        },
+        {
+          "id": "scene-02-sentence-04",
+          "segment_index": 0,
+          "parent_sentence_index": 3,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "The goal is not a pile of code.",
+          "tts_text": "The goal is not a pile of code.",
+          "start_sample": 305872,
+          "end_sample": 339664,
+          "start_seconds": 12.744667,
+          "end_seconds": 14.152667,
+          "parent_sentence_id": "scene-02-sentence-04"
+        },
+        {
+          "id": "scene-02-sentence-05",
+          "segment_index": 0,
+          "parent_sentence_index": 4,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "It is a working system with evidence behind every change.",
+          "tts_text": "It is a working system with evidence behind every change.",
+          "start_sample": 343024,
+          "end_sample": 400368,
+          "start_seconds": 14.292667,
+          "end_seconds": 16.682,
+          "parent_sentence_id": "scene-02-sentence-05"
+        }
+      ],
+      "loudness": {
+        "input_i": "-23.94",
+        "input_tp": "-2.39",
+        "input_lra": "1.20",
+        "input_thresh": "-34.35",
+        "output_i": "-18.80",
+        "output_tp": "-1.50",
+        "output_lra": "0.70",
+        "output_thresh": "-29.09",
+        "normalization_type": "dynamic",
+        "target_offset": "0.80"
+      }
+    },
+    {
+      "number": 3,
+      "path": "voice-short/scene-03.wav",
+      "duration_seconds": 15.42,
+      "target_seconds": 17,
+      "recommended_min_scene_seconds": 17,
+      "sha256": "806f36c9f7f24c85d1c1c4ff32605db9b790e65a8e85b1a4aa342fe75894684c",
+      "peak": 0.84161376953125,
+      "clipped_samples": 0,
+      "segments": [
+        {
+          "offset_seconds": 0,
+          "speech_duration_seconds": 15.42,
+          "slot_seconds": null
+        }
+      ],
+      "cues": [
+        {
+          "id": "scene-03-sentence-01",
+          "segment_index": 0,
+          "parent_sentence_index": 0,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "First comes nand2tetris, built around the Hack computer architecture.",
+          "tts_text": "First comes NAND to Tetris, built around the Hack computer architecture.",
+          "start_sample": 6000,
+          "end_sample": 79728,
+          "start_seconds": 0.25,
+          "end_seconds": 3.322,
+          "parent_sentence_id": "scene-03-sentence-01"
+        },
+        {
+          "id": "scene-03-sentence-02",
+          "segment_index": 0,
+          "parent_sentence_index": 1,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Logic gates become a processor, memory, and a display.",
+          "tts_text": "Logic gates become a processor, memory, and a display.",
+          "start_sample": 83088,
+          "end_sample": 145040,
+          "start_seconds": 3.462,
+          "end_seconds": 6.043333,
+          "parent_sentence_id": "scene-03-sentence-02"
+        },
+        {
+          "id": "scene-03-sentence-03",
+          "segment_index": 0,
+          "parent_sentence_index": 2,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "The software stack adds an assembler, a VM translator, a compiler, and programs.",
+          "tts_text": "The software stack adds an assembler, a VM translator, a compiler, and programs.",
+          "start_sample": 148400,
+          "end_sample": 235440,
+          "start_seconds": 6.183333,
+          "end_seconds": 9.81,
+          "parent_sentence_id": "scene-03-sentence-03"
+        },
+        {
+          "id": "scene-03-sentence-04",
+          "segment_index": 0,
+          "parent_sentence_index": 3,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "This is the foundation: understanding how software becomes instructions, and how instructions become visible behavior.",
+          "tts_text": "This is the foundation: understanding how software becomes instructions, and how instructions become visible behavior.",
+          "start_sample": 238800,
+          "end_sample": 361680,
+          "start_seconds": 9.95,
+          "end_seconds": 15.07,
+          "parent_sentence_id": "scene-03-sentence-04"
+        }
+      ],
+      "loudness": {
+        "input_i": "-24.57",
+        "input_tp": "-4.00",
+        "input_lra": "2.30",
+        "input_thresh": "-34.97",
+        "output_i": "-18.41",
+        "output_tp": "-1.50",
+        "output_lra": "1.60",
+        "output_thresh": "-28.76",
+        "normalization_type": "dynamic",
+        "target_offset": "0.41"
+      }
+    },
+    {
+      "number": 4,
+      "path": "voice-short/scene-04.wav",
+      "duration_seconds": 16.017333,
+      "target_seconds": 18,
+      "recommended_min_scene_seconds": 18,
+      "sha256": "d032a242643f66fa144b586c350a2976451011171240e876d0c17381ab50880c",
+      "peak": 0.841522216796875,
+      "clipped_samples": 0,
+      "segments": [
+        {
+          "offset_seconds": 0,
+          "speech_duration_seconds": 16.017333,
+          "slot_seconds": null
+        }
+      ],
+      "cues": [
+        {
+          "id": "scene-04-sentence-01",
+          "segment_index": 0,
+          "parent_sentence_index": 0,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Next, nand2mario builds a Game Boy-compatible platform.",
+          "tts_text": "Next, NAND to Mario builds a Game Boy-compatible platform.",
+          "start_sample": 6000,
+          "end_sample": 70512,
+          "start_seconds": 0.25,
+          "end_seconds": 2.938,
+          "parent_sentence_id": "scene-04-sentence-01"
+        },
+        {
+          "id": "scene-04-sentence-02",
+          "segment_index": 0,
+          "parent_sentence_index": 1,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "The processor, pixel pipeline, cartridge interface, and peripherals must agree closely enough for the game to run.",
+          "tts_text": "The processor, pixel pipeline, cartridge interface, and peripherals must agree closely enough for the game to run.",
+          "start_sample": 73872,
+          "end_sample": 186000,
+          "start_seconds": 3.078,
+          "end_seconds": 7.75,
+          "parent_sentence_id": "scene-04-sentence-02"
+        },
+        {
+          "id": "scene-04-sentence-03",
+          "segment_index": 0,
+          "parent_sentence_index": 2,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Custom frame buffers connect that original architecture to the FPGA display.",
+          "tts_text": "Custom frame buffers connect that original architecture to the F P G A display.",
+          "start_sample": 189360,
+          "end_sample": 275888,
+          "start_seconds": 7.89,
+          "end_seconds": 11.495333,
+          "parent_sentence_id": "scene-04-sentence-03"
+        },
+        {
+          "id": "scene-04-sentence-04",
+          "segment_index": 0,
+          "parent_sentence_index": 3,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Now the challenge is compatibility, timing, and coordinating several hardware blocks at once.",
+          "tts_text": "Now the challenge is compatibility, timing, and coordinating several hardware blocks at once.",
+          "start_sample": 279248,
+          "end_sample": 376016,
+          "start_seconds": 11.635333,
+          "end_seconds": 15.667333,
+          "parent_sentence_id": "scene-04-sentence-04"
+        }
+      ],
+      "loudness": {
+        "input_i": "-24.45",
+        "input_tp": "-1.00",
+        "input_lra": "2.20",
+        "input_thresh": "-34.73",
+        "output_i": "-19.02",
+        "output_tp": "-1.50",
+        "output_lra": "1.80",
+        "output_thresh": "-29.24",
+        "normalization_type": "dynamic",
+        "target_offset": "1.02"
+      }
+    },
+    {
+      "number": 5,
+      "path": "voice-short/scene-05.wav",
+      "duration_seconds": 15.526667,
+      "target_seconds": 18,
+      "recommended_min_scene_seconds": 18,
+      "sha256": "83c978b646673b4403c588177046222d116f37fd85e6ef76f9d47a05a46342ba",
+      "peak": 0.841888427734375,
+      "clipped_samples": 0,
+      "segments": [
+        {
+          "offset_seconds": 0,
+          "speech_duration_seconds": 15.526667,
+          "slot_seconds": null
+        }
+      ],
+      "cues": [
+        {
+          "id": "scene-05-sentence-01",
+          "segment_index": 0,
+          "parent_sentence_index": 0,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "With nand2doom, the machine grows into a custom RISC-V processor with caches and external memory.",
+          "tts_text": "With NAND to Doom, the machine grows into a custom risk five processor with caches and external memory.",
+          "start_sample": 6000,
+          "end_sample": 114544,
+          "start_seconds": 0.25,
+          "end_seconds": 4.772667,
+          "parent_sentence_id": "scene-05-sentence-01"
+        },
+        {
+          "id": "scene-05-sentence-02",
+          "segment_index": 0,
+          "parent_sentence_index": 1,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "A double frame buffer lets software draw while the display scans another image.",
+          "tts_text": "A double frame buffer lets software draw while the display scans another image.",
+          "start_sample": 117904,
+          "end_sample": 194704,
+          "start_seconds": 4.912667,
+          "end_seconds": 8.112667,
+          "parent_sentence_id": "scene-05-sentence-02"
+        },
+        {
+          "id": "scene-05-sentence-03",
+          "segment_index": 0,
+          "parent_sentence_index": 2,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "UART, JTAG, keyboard input, and the VGA controller complete the platform.",
+          "tts_text": "you art, J tag, keyboard input, and the V G A controller complete the platform.",
+          "start_sample": 198064,
+          "end_sample": 281008,
+          "start_seconds": 8.252667,
+          "end_seconds": 11.708667,
+          "parent_sentence_id": "scene-05-sentence-03"
+        },
+        {
+          "id": "scene-05-sentence-04",
+          "segment_index": 0,
+          "parent_sentence_index": 3,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Upstream Doom software and Freedoom content make the hardware's behavior visible.",
+          "tts_text": "Upstream Doom software and Freedoom content make the hardware's behavior visible.",
+          "start_sample": 284368,
+          "end_sample": 364240,
+          "start_seconds": 11.848667,
+          "end_seconds": 15.176667,
+          "parent_sentence_id": "scene-05-sentence-04"
+        }
+      ],
+      "loudness": {
+        "input_i": "-24.17",
+        "input_tp": "-1.29",
+        "input_lra": "2.90",
+        "input_thresh": "-34.54",
+        "output_i": "-19.00",
+        "output_tp": "-1.50",
+        "output_lra": "2.40",
+        "output_thresh": "-29.31",
+        "normalization_type": "dynamic",
+        "target_offset": "1.00"
+      }
+    },
+    {
+      "number": 6,
+      "path": "voice-short/scene-06.wav",
+      "duration_seconds": 19.72,
+      "target_seconds": 22,
+      "recommended_min_scene_seconds": 22,
+      "sha256": "3e2576ec4e93d47b99c8f3b3d6e0b23cafcd8d5e10e6c6968aa188338f4e0c2b",
+      "peak": 0.843353271484375,
+      "clipped_samples": 0,
+      "segments": [
+        {
+          "offset_seconds": 0,
+          "speech_duration_seconds": 19.72,
+          "slot_seconds": null
+        }
+      ],
+      "cues": [
+        {
+          "id": "scene-06-sentence-01",
+          "segment_index": 0,
+          "parent_sentence_index": 0,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Then comes Linux.",
+          "tts_text": "Then comes Linux.",
+          "start_sample": 6000,
+          "end_sample": 28016,
+          "start_seconds": 0.25,
+          "end_seconds": 1.167333,
+          "parent_sentence_id": "scene-06-sentence-01"
+        },
+        {
+          "id": "scene-06-sentence-02",
+          "segment_index": 0,
+          "parent_sentence_index": 1,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Privilege levels, control registers, address translation, page tables, and a memory-management unit bring a new level of complexity.",
+          "tts_text": "Privilege levels, control registers, address translation, page tables, and a memory-management unit bring a new level of complexity.",
+          "start_sample": 31376,
+          "end_sample": 168080,
+          "start_seconds": 1.307333,
+          "end_seconds": 7.003333,
+          "parent_sentence_id": "scene-06-sentence-02"
+        },
+        {
+          "id": "scene-06-sentence-03",
+          "segment_index": 0,
+          "parent_sentence_index": 2,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Caches, prefetch, branch prediction, interrupts, and clock-domain crossings must work together.",
+          "tts_text": "Caches, prefetch, branch prediction, interrupts, and clock-domain crossings must work together.",
+          "start_sample": 171440,
+          "end_sample": 263600,
+          "start_seconds": 7.143333,
+          "end_seconds": 10.983333,
+          "parent_sentence_id": "scene-06-sentence-03"
+        },
+        {
+          "id": "scene-06-sentence-04",
+          "segment_index": 0,
+          "parent_sentence_index": 3,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Performance monitors expose bottlenecks.",
+          "tts_text": "Performance monitors expose bottlenecks.",
+          "start_sample": 266960,
+          "end_sample": 309456,
+          "start_seconds": 11.123333,
+          "end_seconds": 12.894,
+          "parent_sentence_id": "scene-06-sentence-04"
+        },
+        {
+          "id": "scene-06-sentence-05",
+          "segment_index": 0,
+          "parent_sentence_index": 4,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "The system combines upstream Linux software with custom processor, memory, and display hardware, reaching a live shell on the FPGA.",
+          "tts_text": "The system combines upstream Linux software with custom processor, memory, and display hardware, reaching a live shell on the F P G A.",
+          "start_sample": 312816,
+          "end_sample": 464880,
+          "start_seconds": 13.034,
+          "end_seconds": 19.37,
+          "parent_sentence_id": "scene-06-sentence-05"
+        }
+      ],
+      "loudness": {
+        "input_i": "-24.37",
+        "input_tp": "-4.41",
+        "input_lra": "1.10",
+        "input_thresh": "-34.77",
+        "output_i": "-18.52",
+        "output_tp": "-1.50",
+        "output_lra": "1.10",
+        "output_thresh": "-28.86",
+        "normalization_type": "dynamic",
+        "target_offset": "0.52"
+      }
+    },
+    {
+      "number": 7,
+      "path": "voice-short/scene-07.wav",
+      "duration_seconds": 16.264,
+      "target_seconds": 18,
+      "recommended_min_scene_seconds": 18,
+      "sha256": "6eb050984caa1de3a6f25e74ec3579ef184ab31d8c0cec75b037733f3cd8d83e",
+      "peak": 0.8419189453125,
+      "clipped_samples": 0,
+      "segments": [
+        {
+          "offset_seconds": 0,
+          "speech_duration_seconds": 16.264,
+          "slot_seconds": null
+        }
+      ],
+      "cues": [
+        {
+          "id": "scene-07-sentence-01",
+          "segment_index": 0,
+          "parent_sentence_index": 0,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "The coordination matters as much as the code.",
+          "tts_text": "The coordination matters as much as the code.",
+          "start_sample": 6000,
+          "end_sample": 56688,
+          "start_seconds": 0.25,
+          "end_seconds": 2.362,
+          "parent_sentence_id": "scene-07-sentence-01"
+        },
+        {
+          "id": "scene-07-sentence-02",
+          "segment_index": 0,
+          "parent_sentence_index": 1,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Epics become issues; agents work on branches and isolated worktrees.",
+          "tts_text": "Epics become issues; agents work on branches and isolated worktrees.",
+          "start_sample": 60048,
+          "end_sample": 136336,
+          "start_seconds": 2.502,
+          "end_seconds": 5.680667,
+          "parent_sentence_id": "scene-07-sentence-02"
+        },
+        {
+          "id": "scene-07-sentence-03",
+          "segment_index": 0,
+          "parent_sentence_index": 2,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Authors implement and test, then open pull requests with evidence.",
+          "tts_text": "Authors implement and test, then open pull requests with evidence.",
+          "start_sample": 139696,
+          "end_sample": 206768,
+          "start_seconds": 5.820667,
+          "end_seconds": 8.615333,
+          "parent_sentence_id": "scene-07-sentence-03"
+        },
+        {
+          "id": "scene-07-sentence-04",
+          "segment_index": 0,
+          "parent_sentence_index": 3,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Independent review checks the change, and accepted work is merged.",
+          "tts_text": "Independent review checks the change, and accepted work is merged.",
+          "start_sample": 210128,
+          "end_sample": 274640,
+          "start_seconds": 8.755333,
+          "end_seconds": 11.443333,
+          "parent_sentence_id": "scene-07-sentence-04"
+        },
+        {
+          "id": "scene-07-sentence-05",
+          "segment_index": 0,
+          "parent_sentence_index": 4,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Bugs and measurements feed the next issue, so the factory can keep improving without losing the engineering trail.",
+          "tts_text": "Bugs and measurements feed the next issue, so the factory can keep improving without losing the engineering trail.",
+          "start_sample": 278000,
+          "end_sample": 381936,
+          "start_seconds": 11.583333,
+          "end_seconds": 15.914,
+          "parent_sentence_id": "scene-07-sentence-05"
+        }
+      ],
+      "loudness": {
+        "input_i": "-23.99",
+        "input_tp": "-4.15",
+        "input_lra": "1.00",
+        "input_thresh": "-34.52",
+        "output_i": "-18.53",
+        "output_tp": "-1.50",
+        "output_lra": "0.80",
+        "output_thresh": "-29.09",
+        "normalization_type": "dynamic",
+        "target_offset": "0.53"
+      }
+    },
+    {
+      "number": 8,
+      "path": "voice-short/scene-08.wav",
+      "duration_seconds": 19.793333,
+      "target_seconds": 22,
+      "recommended_min_scene_seconds": 22,
+      "sha256": "fdddb31d2f7939809531e0012e04ec387ceb274a29a591640d03e6e892cd1e81",
+      "peak": 0.841796875,
+      "clipped_samples": 0,
+      "segments": [
+        {
+          "offset_seconds": 0,
+          "speech_duration_seconds": 19.793333,
+          "slot_seconds": null
+        }
+      ],
+      "cues": [
+        {
+          "id": "scene-08-sentence-01",
+          "segment_index": 0,
+          "parent_sentence_index": 0,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Performance improves through different changes, not one magic optimization: cache design, clock choices, prefetch, branch prediction, and translation buffers.",
+          "tts_text": "Performance improves through different changes, not one magic optimization: cache design, clock choices, prefetch, branch prediction, and translation buffers.",
+          "start_sample": 6000,
+          "end_sample": 172400,
+          "start_seconds": 0.25,
+          "end_seconds": 7.183333,
+          "parent_sentence_id": "scene-08-sentence-01"
+        },
+        {
+          "id": "scene-08-sentence-02",
+          "segment_index": 0,
+          "parent_sentence_index": 1,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "Use a defined workload and controlled comparisons, find the bottleneck, change the design, and measure again.",
+          "tts_text": "Use a defined workload and controlled comparisons, find the bottleneck, change the design, and measure again.",
+          "start_sample": 175760,
+          "end_sample": 290960,
+          "start_seconds": 7.323333,
+          "end_seconds": 12.123333,
+          "parent_sentence_id": "scene-08-sentence-02"
+        },
+        {
+          "id": "scene-08-sentence-03",
+          "segment_index": 0,
+          "parent_sentence_index": 2,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "From Hack to Linux, the lesson is practical: using AI to build hardware is more achievable than ever.",
+          "tts_text": "From Hack to Linux, the lesson is practical: using AI to build hardware is more achievable than ever.",
+          "start_sample": 294320,
+          "end_sample": 400816,
+          "start_seconds": 12.263333,
+          "end_seconds": 16.700667,
+          "parent_sentence_id": "scene-08-sentence-03"
+        },
+        {
+          "id": "scene-08-sentence-04",
+          "segment_index": 0,
+          "parent_sentence_index": 3,
+          "clause_index": 0,
+          "clause_count": 1,
+          "text": "The next question is how far this engineering factory can scale.",
+          "tts_text": "The next question is how far this engineering factory can scale.",
+          "start_sample": 404176,
+          "end_sample": 466640,
+          "start_seconds": 16.840667,
+          "end_seconds": 19.443333,
+          "parent_sentence_id": "scene-08-sentence-04"
+        }
+      ],
+      "loudness": {
+        "input_i": "-24.04",
+        "input_tp": "-2.45",
+        "input_lra": "1.60",
+        "input_thresh": "-34.46",
+        "output_i": "-18.55",
+        "output_tp": "-1.50",
+        "output_lra": "1.50",
+        "output_thresh": "-28.96",
+        "normalization_type": "dynamic",
+        "target_offset": "0.55"
+      }
+    }
+  ],
+  "generation_source_sha256": "d1e64a883c55ec85f9b3e1da8efd9bfb305fcaedca8ab0b60c61e75ed6186bab"
+}

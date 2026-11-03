@@ -1,0 +1,7 @@
+node_modules/
+public/*
+!public/.gitkeep
+*.local.json
+__pycache__/
+build/
+*.local.wav

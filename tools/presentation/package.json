@@ -1,0 +1,29 @@
+{
+  "name": "nand2anything-presentation",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "studio": "remotion studio src/index.tsx",
+    "typecheck": "tsc --noEmit",
+    "test": "python3 -B -m unittest discover -s tests -v",
+    "validate": "python3 -B presentation.py validate",
+    "review": "python3 -B presentation.py review",
+    "bundle": "remotion bundle src/index.tsx --out-dir=../../workdir/presentation/bundle",
+    "still": "remotion still src/index.tsx Technical ../../workdir/presentation/still.png --frame=0",
+    "smoke": "remotion render src/index.tsx Technical ../../workdir/presentation/smoke.mp4 --frames=0-59 --scale=0.5",
+    "render": "python3 render_drafts.py --styles Technical",
+    "render:factory": "python3 render_drafts.py --styles ChipFactory",
+    "render:cinematic": "python3 render_drafts.py --styles Cinematic"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.537",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "remotion": "4.0.537"
+  },
+  "devDependencies": {
+    "@types/react": "19.0.0",
+    "@types/react-dom": "19.0.0",
+    "typescript": "5.7.3"
+  }
+}

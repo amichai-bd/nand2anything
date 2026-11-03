@@ -1,0 +1,135 @@
+1
+00:00:00,250 --> 00:00:04,751
+What if building a computer started with intent, and an AI engineering team helped turn it into working hardware?
+
+2
+00:00:04,891 --> 00:00:08,667
+This is nand2anything: a chip factory, from simple logic to a system running Linux.
+
+3
+00:00:08,807 --> 00:00:13,031
+These are real programs running on an FPGA, not just diagrams or generated code.
+
+4
+00:00:15,250 --> 00:00:19,623
+The factory connects architecture, hardware, software, verification, FPGA builds, and delivery.
+
+5
+00:00:19,763 --> 00:00:24,073
+AI engineers break down the work, implement changes, investigate failures, and improve the system.
+
+6
+00:00:24,213 --> 00:00:27,605
+Git, continuous integration, regression tests, and review keep that work traceable.
+
+7
+00:00:27,745 --> 00:00:29,153
+The goal is not a pile of code.
+
+8
+00:00:29,293 --> 00:00:31,682
+It is a working system with evidence behind every change.
+
+9
+00:00:34,250 --> 00:00:37,322
+First comes nand2tetris, built around the Hack computer architecture.
+
+10
+00:00:37,462 --> 00:00:40,043
+Logic gates become a processor, memory, and a display.
+
+11
+00:00:40,183 --> 00:00:43,810
+The software stack adds an assembler, a VM translator, a compiler, and programs.
+
+12
+00:00:43,950 --> 00:00:49,070
+This is the foundation: understanding how software becomes instructions, and how instructions become visible behavior.
+
+13
+00:00:51,250 --> 00:00:53,938
+Next, nand2mario builds a Game Boy-compatible platform.
+
+14
+00:00:54,078 --> 00:00:58,750
+The processor, pixel pipeline, cartridge interface, and peripherals must agree closely enough for the game to run.
+
+15
+00:00:58,890 --> 00:01:02,495
+Custom frame buffers connect that original architecture to the FPGA display.
+
+16
+00:01:02,635 --> 00:01:06,667
+Now the challenge is compatibility, timing, and coordinating several hardware blocks at once.
+
+17
+00:01:09,250 --> 00:01:13,773
+With nand2doom, the machine grows into a custom RISC-V processor with caches and external memory.
+
+18
+00:01:13,913 --> 00:01:17,113
+A double frame buffer lets software draw while the display scans another image.
+
+19
+00:01:17,253 --> 00:01:20,709
+UART, JTAG, keyboard input, and the VGA controller complete the platform.
+
+20
+00:01:20,849 --> 00:01:24,177
+Upstream Doom software and Freedoom content make the hardware's behavior visible.
+
+21
+00:01:27,250 --> 00:01:28,167
+Then comes Linux.
+
+22
+00:01:28,307 --> 00:01:34,003
+Privilege levels, control registers, address translation, page tables, and a memory-management unit bring a new level of complexity.
+
+23
+00:01:34,143 --> 00:01:37,983
+Caches, prefetch, branch prediction, interrupts, and clock-domain crossings must work together.
+
+24
+00:01:38,123 --> 00:01:39,894
+Performance monitors expose bottlenecks.
+
+25
+00:01:40,034 --> 00:01:46,370
+The system combines upstream Linux software with custom processor, memory, and display hardware, reaching a live shell on the FPGA.
+
+26
+00:01:49,250 --> 00:01:51,362
+The coordination matters as much as the code.
+
+27
+00:01:51,502 --> 00:01:54,681
+Epics become issues; agents work on branches and isolated worktrees.
+
+28
+00:01:54,821 --> 00:01:57,615
+Authors implement and test, then open pull requests with evidence.
+
+29
+00:01:57,755 --> 00:02:00,443
+Independent review checks the change, and accepted work is merged.
+
+30
+00:02:00,583 --> 00:02:04,914
+Bugs and measurements feed the next issue, so the factory can keep improving without losing the engineering trail.
+
+31
+00:02:07,250 --> 00:02:14,183
+Performance improves through different changes, not one magic optimization: cache design, clock choices, prefetch, branch prediction, and translation buffers.
+
+32
+00:02:14,323 --> 00:02:19,123
+Use a defined workload and controlled comparisons, find the bottleneck, change the design, and measure again.
+
+33
+00:02:19,263 --> 00:02:23,701
+From Hack to Linux, the lesson is practical: using AI to build hardware is more achievable than ever.
+
+34
+00:02:23,841 --> 00:02:26,443
+The next question is how far this engineering factory can scale.
