@@ -200,11 +200,16 @@ function send(id, message) {
 function connect(id) {
   const socket = new WebSocket(`wss://${window.location.host}/ws/boards/${encodeURIComponent(id)}`);
   boards.get(id).socket = socket;
+  socket.addEventListener('open', () => boards.get(id).video.connected());
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data);
+    if (boards.get(id).video.message(message)) return;
     if (message.type === 'board') {
+      const wasAttached = boards.get(id).view.attached;
       boards.get(id).view = message;
+      if (message.attached && !wasAttached) boards.get(id).video.connected();
       render(id);
+      if (!message.attached) boards.get(id).video.clear('Board detached');
     } else if (id !== primary) {
       // Every tab's socket carries the host-wide queue; one is enough.
     } else if (message.type === 'synthesis') {
@@ -215,6 +220,7 @@ function connect(id) {
     }
   });
   socket.addEventListener('close', (event) => {
+    boards.get(id).video.clear('Screen disconnected');
     if (event.code === SESSION_ENDED) { toLogin(); return; }
     setTimeout(() => connect(id), 3000);
   });
@@ -242,11 +248,12 @@ async function start() {
     const synth = synthesisForm(id, view.projects);
     const jobs = el('div');
     synth.section.append(jobs);
-    const panel = el('section', {role: 'tabpanel'}, status, synth.section);
+    const video = videoView(id, view.board.has_camera, (message) => send(id, message));
+    const panel = el('section', {role: 'tabpanel'}, status, video.section, synth.section);
     tab.addEventListener('click', () => select(id));
     tabs.append(tab);
     panels.append(panel);
-    boards.set(id, {tab, panel, status, synth, jobs, socket: null, view, shown: null, log: null});
+    boards.set(id, {tab, panel, status, video, synth, jobs, socket: null, view, shown: null, log: null});
     primary = primary || id;
     render(id);
     renderSynthesis(id);

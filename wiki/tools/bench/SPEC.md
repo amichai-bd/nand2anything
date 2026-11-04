@@ -250,24 +250,37 @@ shortcuts.
 
 ## Video
 
-**Exact screen.** The bench reads the project's screen window through the
-UART memory endpoint without involving or pausing the CPU.
+`video.py`: programmed project/endpoint/screen windows required; keyboard adoption independent. Loader sessions validate identity; aligned
+reads ≤1024 bytes/endpoint maximum never hold CPU. Samples can tear.
+Initial fps=0; n2d ~3fps.
 
-- A decoder for the project's screen format turns each read into an RGB
-  canvas frame, sent over the tab's WebSocket.
-- The rate is whatever the link allows, and the measured rate is displayed.
-  About 3 fps for n2d is accepted.
+Read-only WebSocket requests: `screen-subscribe` (boolean `enabled`),
+`screen-refresh` (one-shot). `refresh`: presence.
+Subscriptions: current-generation cache, then fresh samples.
 
-**Webcam.** The DE2-115 tab streams the registered camera (the `DV20 USB`
-webcam) as MJPEG at no more than 640x480 and 15 fps.
+Events: `{type:"screen",kind:"text",columns,rows,lines:[strings],fps}` or
+`{type:"screen",kind:"pixel",width,height,fps}`. Text: printable ASCII/spaces.
+GUI `frames:true` adds `frame:{width,height,encoding:"rgb24-base64",data}`.
 
-- The device is opened only while at least one viewer watches, and is
-  released within 2 s of the last viewer leaving.
-- While the bench holds the camera, still frames for the
-  [board-webcam skill](../../../.agents/skills/board-webcam/SKILL.md) come
-  from the bench's snapshot endpoint instead of the device.
-- Camera frames are visual evidence of the monitor. They are not the exact
-  screen.
+`{type:"screen-invalidated",reason}` clears cache/display before load/reprogram;
+reasons: `reprogram` (including project changes), `detach`, `endpoint`, `load`.
+Generations reject stale reads. Subscriptions survive load/reprogram;
+reattach/reconnect resubscribes. `{type:"error",action:"screen",category,error}`:
+`unavailable|busy|read-failed`; keyboard unaffected. No retry.
+One worker/board; unqueued frames; sends ≤1s.
+Cancellation repeatedly joins IO/errors before lease release.
+Serialized subscribe/stop retains worker/detach registration through drain;
+shutdown rejects subscribers. Invalidation never awaits UART.
+
+**Camera:** authenticated `GET /api/boards/de2-115/camera/stream` serves MJPEG
+≤640x480/15fps from registered by-id `DV20 USB` (30fps capture). Single-frame
+queues bound backpressure. Startup discards ≤64 KiB before SOI within 2 s;
+then marker-checked frames >1 MiB, truncation/corruption or silence >2 s fail. Cleanup joins
+through repeated cancellation: reap before unlock; errors include drained stderr
+(last 4 KiB) only after cleanup. Foreign holders are refused; presence excludes owned PID.
+[board-webcam](../../../.agents/skills/board-webcam/SKILL.md) shares the per-device
+lock through reap. `/api/boards/de2-115/camera/snapshot` returns active JPEG
+or HTTP 409, never another capture.
 
 ## Synthesis
 
@@ -330,7 +343,7 @@ itself, avoiding nested-lock deadlock with existing command-line builds.
 | --- | --- |
 | No password or certificate | The daemon exits nonzero with the setup command. |
 | Device absent, busy or IDCODE mismatch | The tab shows the observed reason and its physical actions stay disabled. |
-| Project and board pair not adopted | The pair is listed as not adopted, and its load and screen actions are disabled. |
+| UART endpoint missing | Load/screen disabled. Overall adoption also requires keyboard. |
 | Image unverified, or for the wrong device | Listed but refused before programming. |
 | Endpoint identify mismatch | Load and readback are refused, and the expected and observed identity are shown. |
 | Endpoint integrity or verify failure | The load stops with the CPU held and the failing segment named. There is no silent retry. |
@@ -352,7 +365,8 @@ Hardware-free tests cover:
 - receipt admission, Set-2 mapping and release-all;
 - fake-endpoint loading/readback: one hold/release transaction, verification
   of every segment, and CPU held after failure;
-- recorded screen decoding and fake-camera acquisition/release;
+- synthetic screen decoding, repeated-cancellation IO drain, resubscription/
+  detach races and fake-camera acquisition/release;
 - fake-flow queue ordering, memory gates, timing rejection, cross-daemon
   locks and unique identities; pidfd replacement, delayed exit, quarantine,
   spawn-time cancellation and detached-child cleanup with surviving bystanders.
