@@ -195,7 +195,7 @@ class DependencyTests(Temp):
             python.chmod(0o700)
         return root
 
-    def fallback(self, version, venv, environ=None):
+    def fallback(self, version, venv, environ=None, textual=None):
         def installed(name):
             if version is None:
                 raise bench.importlib.metadata.PackageNotFoundError(name)
@@ -205,11 +205,12 @@ class DependencyTests(Temp):
                 mock.patch.object(bench.registry, 'ROOT', root), \
                 mock.patch.object(bench.subprocess, 'run', side_effect=OSError), \
                 mock.patch.dict(os.environ, environ or {}, clear=False), \
+                mock.patch.object(bench.importlib.util, 'find_spec', lambda name: object() if textual else None), \
                 mock.patch.object(bench.os, 'execve', side_effect=self.Exec) as execve:
             if environ is None:
                 os.environ.pop('N2A_BENCH_REEXEC', None)
             try:
-                bench.dependency_fallback()
+                bench.dependency_fallback(textual=textual is not None)
             except self.Exec:
                 pass
         return root, execve
@@ -236,6 +237,22 @@ class DependencyTests(Temp):
                 self.assertIn('tools/bench/requirements.txt', str(refused.exception))
         with self.assertRaises(SystemExit):   # a re-exec never loops into the same venv again
             self.fallback('3.9.1', venv=True, environ={'N2A_BENCH_REEXEC': '1'})
+
+    def test_tui_without_textual_selects_the_bench_venv_or_names_the_fix(self):
+        _root, execve = self.fallback('3.14.5', venv=True, textual=True)
+        execve.assert_not_called()
+        root, execve = self.fallback('3.14.5', venv=True, textual=False)
+        self.assertEqual(execve.call_args.args[0], str(root / bench.VENV))
+        with self.assertRaises(SystemExit) as refused:
+            self.fallback('3.14.5', venv=False, textual=False)
+        self.assertIn('bench tui needs aiohttp >= 3.14 and Textual', str(refused.exception))
+        self.assertIn('Textual is not installed', str(refused.exception))
+
+    def test_tui_flags_are_checked(self):
+        with mock.patch('sys.stderr'):
+            for argv in (['--url', 'https://10.0.0.2:8443'], ['tui', '--status'], ['tui', '--make-cert']):
+                with self.subTest(argv=argv), self.assertRaises(SystemExit):
+                    bench.main(argv)
 
 
 class PresenceTests(Temp):

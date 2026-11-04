@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Board bench daemon: serve the LAN GUI and the owner-only local socket.
 
+`bin/bench tui` opens the terminal view of a running daemon: through the local
+socket on the host, or with `--url https://host:port` and the GUI login from
+another machine.
+
 Setup (once per machine): `bin/bench --set-password`, `bin/bench --make-cert`,
 then register the boards' device identities in the local `bench.json`.
 `bin/bench --status` prints one read-only presence probe without serving.
@@ -9,6 +13,7 @@ import argparse
 import asyncio
 import getpass
 import importlib.metadata
+import importlib.util
 import json
 import os
 import re
@@ -39,10 +44,16 @@ def aiohttp_release():
     return tuple(int(part) for part in match.group(0).split('.')) if match else ()
 
 
-def dependency_fallback():
-    """Exec once into the bench venv unless this Python has aiohttp >= AIOHTTP_MINIMUM; never install."""
+def dependency_fallback(textual=False):
+    """Exec once into the bench venv unless this Python has aiohttp >= AIOHTTP_MINIMUM (and Textual for
+    the TUI); never install."""
     have = aiohttp_release()
-    if have >= AIOHTTP_MINIMUM:
+    missing = []
+    if have < AIOHTTP_MINIMUM:
+        missing.append('aiohttp is not installed' if not have else f'aiohttp {".".join(map(str, have))} is too old')
+    if textual and importlib.util.find_spec('textual') is None:
+        missing.append('Textual is not installed')
+    if not missing:
         return
     if not os.environ.get('N2A_BENCH_REEXEC'):
         roots = [registry.ROOT]
@@ -57,10 +68,10 @@ def dependency_fallback():
             if python.is_file() and os.access(python, os.X_OK):
                 env = dict(os.environ, N2A_BENCH_REEXEC='1')
                 os.execve(str(python), [str(python), '-B', str(Path(__file__).resolve()), *sys.argv[1:]], env)
-    found = 'aiohttp is not installed' if not have else f'aiohttp {".".join(map(str, have))} is too old'
     wanted = '.'.join(map(str, AIOHTTP_MINIMUM))
-    raise SystemExit(f'bench needs aiohttp >= {wanted}, and {found} for {sys.executable}: create {VENV} '
-                     'and install tools/bench/requirements.txt in it')
+    needs = f'aiohttp >= {wanted}' + (' and Textual' if textual else '')
+    raise SystemExit(f'bench{" tui" if textual else ""} needs {needs}, and {" and ".join(missing)} for '
+                     f'{sys.executable}: create {VENV} and install tools/bench/requirements.txt in it')
 
 
 def ensure_dir(directory):
@@ -138,11 +149,19 @@ def parser():
     mode.add_argument('--set-password', action='store_true', help='store a new scrypt password hash')
     mode.add_argument('--make-cert', action='store_true', help='create a self-signed TLS certificate')
     mode.add_argument('--status', action='store_true', help='print one read-only presence probe and exit')
+    result.add_argument('command', nargs='?', choices=('tui',), help='tui: open the terminal view of a running daemon')
+    result.add_argument('--url', help='tui only: connect over HTTPS with the GUI login instead of the local socket')
+    result.add_argument('--cafile', help='tui only: certificate to trust for --url (default: the local cert.pem)')
     return result
 
 
 def main(argv=None):
-    options = parser().parse_args(argv)
+    arguments = parser()
+    options = arguments.parse_args(argv)
+    if options.command != 'tui' and (options.url or options.cafile):
+        arguments.error('--url and --cafile apply only to tui')
+    if options.command == 'tui' and (options.set_password or options.make_cert or options.status):
+        arguments.error('tui takes no setup or status flag')
     try:
         if options.set_password:
             set_password(registry.local_dir(options.config_dir))
@@ -153,6 +172,10 @@ def main(argv=None):
             return 0
         if options.status:
             return status(reg)
+        if options.command == 'tui':
+            dependency_fallback(textual=True)
+            import tui
+            return tui.main(reg, options.url, options.cafile)
         return serve(reg)
     except (registry.RegistryError, OSError, json.JSONDecodeError, subprocess.SubprocessError) as exc:
         print(f'bench: {exc}', file=sys.stderr)

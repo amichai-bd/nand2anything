@@ -88,7 +88,7 @@ export QUARTUS_ROOTDIR=$HOME/intelFPGA_lite/25.1/quartus
 | cpio, patch | — | software | nand2linux Buildroot image (`linux_software.py`) | `sudo apt install cpio patch` | `sudo pacman -S --needed cpio patch` |
 | pyserial | 3.5 | board | live UART tools | `sudo apt install python3-serial`; WSL2 COM ports use native Windows Python (`--windows-python`) | `sudo pacman -S --needed python-pyserial` |
 | ffmpeg, v4l-utils | — | board | board webcam skill | `sudo apt install ffmpeg v4l-utils` | `sudo pacman -S --needed ffmpeg v4l-utils` |
-| Textual 0.89.1 venv | `tools/dashboard/requirements.txt` | dashboard | dashboard, nand2linux console | [dashboard SPEC](../tools/dashboard/SPEC.md) recipe | same |
+| Textual 0.89.1 venv | `tools/dashboard/requirements.txt` | dashboard | dashboard, nand2linux console, bench TUI (`workdir/bench/venv` from `tools/bench/requirements.txt`) | [dashboard SPEC](../tools/dashboard/SPEC.md) recipe | same |
 | gh (authenticated) | — | dashboard, agents | dashboard, issue/PR flow | `sudo apt install gh` | `sudo pacman -S --needed github-cli` |
 | herdr, codex, claude | [herdr skill](../../.agents/skills/herdr-orchestration/SKILL.md) baselines | agents | crewmates, console Doctor | per skill | per skill |
 

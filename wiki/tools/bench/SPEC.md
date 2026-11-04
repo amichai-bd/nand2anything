@@ -1,9 +1,8 @@
 # Board bench
 
-One Python daemon serves a LAN browser GUI and Textual TUI, each with a
-DE2-115 tab and a DE10-Lite tab that can be live simultaneously. The owner
-selects a project and admitted image, confirms programming, loads a program,
-uses the host keyboard, and watches the screen. Every step reports its result.
+One Python daemon serves LAN browser and Textual clients with simultaneous
+DE2-115/DE10-Lite tabs. Project/image selection, confirmed programming, loading,
+keyboard input and screen viewing each report their results.
 
 All projects use two common hardware endpoints:
 
@@ -62,12 +61,54 @@ device, and an action taken in one view shows in the other.
 | Webcam | yes | no |
 | Synthesis queue and logs | yes | yes |
 
-The TUI is a Textual app.
+The Textual client (`tools/bench/tui.py`; pin in
+`tools/bench/requirements.txt`) checks local socket/directory ownership,
+permissions and symlinks before connecting. Remote `--url https://host:port`
+uses GUI login, trusts `--cafile` or local `cert.pem`, keeps cookies only in
+memory and exits on session expiry. Each board has one WebSocket; physical
+actions show the daemon's exact confirmation subject.
 
-- On the host it connects through a local socket that only the owner's user
-  can open.
-- From another machine it connects over HTTPS with the same login as the
-  GUI.
+TUI keyboard mode sends US-layout `KeyboardEvent.code` chords as
+`{type:"key",code,down}`: makes in order, breaks in reverse. F12 exits;
+other keys, including Ctrl+C and Ctrl+Q, reach the board. Enable sends
+`{type:"keyboard",action:"start"}` and waits for a socket-local
+`{type:"keyboard",active:true}` before sending keys. Disable/F12 sends `stop`;
+focus loss sends `release` without leaving mode. Inactive/error acknowledgements
+and disconnect disable mode; reconnect never restarts it or replays keys.
+Each explicit start generates a fresh printable `session` token (1–64 ASCII
+characters); key/release/stop messages retain it. Tokenless or mismatched
+keyboard replies are ignored, including stale errors. While stopping, restart
+is ignored until matching inactive/error; late active cannot reactivate.
+Matching errors clear intent; active+error also sends same-session stop. Blur cancels pending
+start; active blur releases held keys without leaving mode.
+`{type:"screen",kind:"text",columns,rows,lines,fps}` renders exactly that
+geometry with controls replaced by spaces. Pixel messages (`kind:"pixel"`,
+`width,height,fps`) show size, measured rate and GUI URL.
+
+The synthesis tab confirms project/board/commit, repeating the original ref
+on submission; moved refs are refused. Only the first board socket supplies
+host-wide queue/log updates, avoiding duplicates. Job selection supports
+cancel and full-log fetch, displaying the latest 1,000 lines. Reconnection
+`replace:true` replaces cached tails.
+
+Catalog selectors use opaque immutable IDs from `/api/boards/{board}/catalog`,
+show eligibility reasons, and never silently select a replacement. Program/load
+repeat the selected ID through confirmation and execution. The exact daemon
+subject is shown; eligibility is rechecked there. Full board `loader` pushes
+show CPU state, phase, segment, measured current/total and retained errors.
+HTTP/login timeouts report readable errors; cancellation propagates. Never retry
+uncertain requests; refresh state/catalog instead. Actions remain disabled during
+a local pending request or reported loader busy state.
+Catalog teardown ends rendering ownership before removing children; late completions
+never render or retry.
+
+Each TUI socket sends `{type:"screen-subscribe",enabled:true}` without
+`frames`; toggling off sends false. `screen-refresh` requests one read;
+`refresh` remains presence-only. Reconnect and reattach resubscribe when
+readback is enabled. `screen-invalidated` clears stale content on detach,
+load, reprogram or endpoint changes. Errors with `action:"screen"` clear
+only the screen panel, preserving keyboard mode. These client contracts
+require the #614/#618 daemon implementations for end-to-end acceptance.
 
 Held-key games need the GUI, because only browser key-up events give true
 held keys.
@@ -76,7 +117,7 @@ held keys.
 
 `bin/bench` starts `tools/bench/`, a Python asyncio daemon on aiohttp 3.14
 or later (pinned in `tools/bench/requirements.txt`). An older or missing
-aiohttp re-executes once in `workdir/bench/venv`, else exits naming the
+aiohttp, or missing Textual for `tui`, re-executes once in `workdir/bench/venv`, else exits naming the
 fix. It serves the plain HTML/JS GUI with one WebSocket per tab, and the TUI
 through the same API. There is no build step.
 
@@ -85,6 +126,7 @@ through the same API. There is no build step.
 | `bin/bench` | Serve the GUI on the LAN and the local socket. |
 | `bin/bench --set-password` | Store a new scrypt password hash. |
 | `bin/bench --make-cert` | Create a self-signed P-256 certificate for the bind address and configured origins. |
+| `bin/bench tui [--url URL] [--cafile PEM]` | Open the [TUI](#views). |
 | `bin/bench --status` | Print one read-only presence probe as JSON, and exit. |
 
 `--config-dir` (or `N2A_BENCH_CONFIG`) selects the local directory.
@@ -123,54 +165,39 @@ and disables the dependent actions.
 
 ### Ownership
 
-- **Attach.** A board is attached explicitly from its tab. Attaching takes
-  that board's cable, UART and camera, and fails without side effects if any
-  other process holds one of them. That includes the project tools and the
-  n2l console. The project tools refuse a device the bench holds through
-  their own busy checks. The sessions that use a device own its handle
-  (programming and keyboard the cable, loading and readback the UART, the
-  webcam the camera); each registers its holder and close function with the
-  board's attachment.
-- **Detach.** Detaching closes every session on that board, waits for a
-  physical step in progress to finish, and releases its devices.
-- **One cable, one user at a time.** Programming and the JTAG keyboard share
-  a cable, so the daemon serializes them per cable. Keyboard mode closes its
-  session before programming and reopens it afterwards. Loading and readback
-  share the UART endpoint and are serialized in the same way. The two boards
-  never share a lock.
-- **Never kill other work.** The daemon never kills a process it did not
-  start.
+Explicit attach takes a board's cable/UART/camera, failing without side
+effects if another process holds any, including project tools and the n2l
+console. Project tools reciprocally refuse bench-held devices. Device
+sessions own handles and register holders/close functions with the attachment:
+programming/keyboard own cable, loading/readback own UART, webcam owns camera.
+Detach waits for an active physical step, closes every session and releases
+devices. Programming/keyboard serialize per cable; keyboard closes before
+programming and reopens afterwards. Loading/readback serialize per UART.
+Boards never share these locks. Never kill processes the bench did not start.
 
 ### Login
 
-The bench is reachable on the LAN only, and only over HTTPS (TLS 1.2 or
-later).
+LAN access requires HTTPS, TLS >=1.2.
 
-- **Startup.** The daemon refuses to start until a password hash
-  (`bin/bench --set-password`, scrypt N=2^15, r=8, p=1, at least 12
-  characters) and a certificate exist in the local directory. It exits
-  nonzero and names the setup commands.
-- **Sessions.** One user. The session cookie `__Host-bench` is `HttpOnly`,
-  `Secure` and `SameSite=Strict`, and expires after 12 hours. The server
-  keeps only a digest of each token.
-- **Logout and expiry.** Logout ends the session on the server. Logout or
-  expiry also closes that session's open WebSockets with code 4401, and the
-  page returns to login. An upgrade that completes after its session ended
-  is closed with 4401 before any data, and a socket whose session has
-  expired is closed instead of receiving the next status.
-- **Failed logins.** Failed logins are rate limited: 5 per client and 20 in
-  total within 5 minutes. One password check runs at a time.
-- **Host and Origin.** Every request's `Host` must match the bind address or
-  a configured origin. Every request other than `GET`, and every WebSocket
-  upgrade, requires a matching `Origin`. WebSocket upgrades also require a
-  valid session.
-- **Physical actions.** Programming, loading, synthesis and attaching need a
-  second confirmation in the page that names the board, the device and the
-  image hash. The confirmation is a single-use token that lasts 60 s and is
-  bound to the session, the board, the action and that exact text.
-- **Local socket.** The TUI on the host uses `bench.sock` in the local
-  directory. The socket is `0600`, and the daemon also checks that the peer
-  is the same user. It needs no login.
+- **Startup:** require local certificate and password hash (`--set-password`,
+  scrypt N=2^15, r=8, p=1; minimum 12 characters); otherwise exit nonzero,
+  naming setup commands.
+- **Sessions:** one user; `__Host-bench` cookie is HttpOnly, Secure,
+  SameSite=Strict, expires after 12 hours; retain only token digests.
+- **Logout/expiry:** invalidate session, close its WebSockets with 4401 and
+  return to login. Reject late upgrades before sending data; check expiry
+  before each status push.
+- **Rate limit:** five failed logins/client and twenty globally per five
+  minutes; serialize password checks.
+- **Host/Origin:** every Host matches bind/configured origins; non-GET
+  requests and WebSocket upgrades require matching Origin. Upgrades also
+  require a valid session.
+- **Confirmation:** programming/loading/synthesis/attach require a second
+  confirmation naming board/device/image hash as applicable. Single-use
+  tokens expire after 60 seconds and bind session, board, action and exact
+  subject text.
+- **Local:** `bench.sock` is 0600 in the local directory; verify same-user
+  peers, without login.
 
 ### Action log
 
@@ -227,26 +254,17 @@ project's UART rate.
 
 ## Keyboard
 
-Keyboard mode is a per-tab toggle. While it is off, the browser keeps its
-shortcuts.
-
-- **Events.** While it is on, each `keydown`/`keyup` `KeyboardEvent.code`
-  becomes a Set-2 make or break code. These go out through the common
-  [JTAG library](../jtag/SPEC.md), with one persistent bench session per
-  board, into the [common Virtual JTAG endpoint](../../src/common/jtag/HAS.md).
-- **Auto-repeat.** Browser auto-repeat is forwarded as repeated make codes,
-  as a typematic keyboard does.
-- **n2m.** n2m maps those codes to its joypad in RTL.
-- **n2l.** The n2l console already drives this endpoint with its own
-  persistent worker ([bridge mode](../n2l-console/SPEC.md#bridge-mode)). The
-  bench uses its own session and never shares the cable with it.
-- **Release.** Losing focus, hiding the tab, disconnecting or leaving
-  keyboard mode sends a break code for every held key.
-- **Errors.** A delivery error turns keyboard mode off, reports the library's
-  error, and is never replayed.
-- **RTL convergence.** Every project board top binds the common
-  `n2a_jtag_virtual` to the common endpoint and keeps no private JTAG
-  keyboard tap ([consumers](../../src/common/jtag/HAS.md)).
+Per-tab keyboard mode preserves browser shortcuts when off. When on,
+`keydown`/`keyup` `KeyboardEvent.code` become Set-2 make/break codes through
+the [JTAG library](../jtag/SPEC.md), one persistent bench session per board,
+and the [common Virtual JTAG endpoint](../../src/common/jtag/HAS.md).
+Browser auto-repeat forwards repeated makes. n2m maps codes to joypad in RTL.
+The n2l console's independent
+[bridge worker](../n2l-console/SPEC.md#bridge-mode) never shares the cable
+with the bench. Focus loss, hidden tab, disconnect or leaving mode releases
+held keys. Delivery errors disable mode and report the library error;
+never replay keys. Every board top binds common `n2a_jtag_virtual` to the
+common endpoint without private taps ([consumers](../../src/common/jtag/HAS.md)).
 
 ## Video
 
