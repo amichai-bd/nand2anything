@@ -16,7 +16,7 @@ DEFAULT_PATH = ROOT / 'workdir/bench/actions.jsonl'
 # Later sub-issues add their action names here (program, load, keyboard, screen).
 # 'synthesize' queues a job; 'synthesis' records how it ended; 'cancel' is the owner's cancel request.
 ACTIONS = frozenset({'start', 'request', 'login', 'logout', 'expire', 'confirm', 'attach', 'detach',
-                     'synthesize', 'synthesis', 'cancel'})
+                     'synthesize', 'synthesis', 'cancel', 'program', 'load'})
 RESULTS = frozenset({'ok', 'refused-credentials', 'refused-rate', 'refused-auth', 'refused-origin',
                      'refused-confirmation', 'refused-absent', 'refused-busy', 'refused-mismatch',
                      'refused-state', 'refused-input', 'failed', 'cancelled', 'error'})

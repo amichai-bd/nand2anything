@@ -46,6 +46,17 @@ function row(label, part) {
 function render(id) {
   const entry = boards.get(id);
   const {board, status, attached, projects} = entry.view;
+  if (entry.catalog) {
+    const state = entry.view.loader;
+    const p = state && state.progress;
+    entry.catalog.progress.textContent = p ? `${p.action}: ${p.phase}${p.current === null ? '' : ` ${p.current}/${p.total} bytes`}` : '';
+    if (state && state.error) entry.catalog.message.textContent = state.error.error;
+    const signature = JSON.stringify([attached, state && state.busy, state && state.image, state && state.program]);
+    if (entry.catalog.signature !== signature) {
+      entry.catalog.signature = signature;
+      refreshCatalog(id);
+    }
+  }
   const panel = entry.status;   // rebuilt on every status push; the synthesis form is not
   panel.replaceChildren();
   panel.append(el('h2', {}, `${board.name} — ${board.device}, IDCODE ${board.idcode}`));
@@ -68,7 +79,10 @@ function render(id) {
   attach.addEventListener('click', () => confirmed(id, 'attach', message));
   detach.addEventListener('click', () => api(`/api/boards/${id}/detach`, {})
     .catch((error) => { message.textContent = error.message; }));
-  refresh.addEventListener('click', () => send(id, {type: 'refresh'}));
+  refresh.addEventListener('click', () => {
+    send(id, {type: 'refresh'});
+    refreshCatalog(id);   // offline artifacts need not change board presence or loader state
+  });
   panel.append(el('div', {class: 'actions'}, attach, detach, refresh, message));
 
   const list = el('table');
@@ -208,8 +222,14 @@ function connect(id) {
     } else if (id !== primary) {
       // Every tab's socket carries the host-wide queue; one is enough.
     } else if (message.type === 'synthesis') {
+      const previous = new Map(synthesis.jobs.map((job) => [job.id, job.state]));
       synthesis = message;
-      for (const key of boards.keys()) renderSynthesis(key);
+      const admitted = new Set(message.jobs.filter((job) =>
+        job.state === 'passed' && previous.get(job.id) !== 'passed').map((job) => job.board));
+      for (const key of boards.keys()) {
+        renderSynthesis(key);
+        if (admitted.has(key)) refreshCatalog(key);
+      }
     } else if (message.type === 'synthesis-log') {
       appendLog(message);
     }
@@ -242,11 +262,12 @@ async function start() {
     const synth = synthesisForm(id, view.projects);
     const jobs = el('div');
     synth.section.append(jobs);
-    const panel = el('section', {role: 'tabpanel'}, status, synth.section);
+    const catalog = catalogForm(id);
+    const panel = el('section', {role: 'tabpanel'}, status, catalog.section, synth.section);
     tab.addEventListener('click', () => select(id));
     tabs.append(tab);
     panels.append(panel);
-    boards.set(id, {tab, panel, status, synth, jobs, socket: null, view, shown: null, log: null});
+    boards.set(id, {tab, panel, status, synth, catalog, jobs, socket: null, view, shown: null, log: null});
     primary = primary || id;
     render(id);
     renderSynthesis(id);
@@ -266,3 +287,88 @@ start().catch((error) => {
   document.getElementById('warnings').textContent = error.message;
   document.getElementById('warnings').hidden = false;
 });
+
+// Catalog selections are immutable IDs. A changed/missing ID clears selection;
+// no row order or label can silently select replacement content.
+function catalogForm(id) {
+  const section = el('section', {}, el('h3', {}, 'SOF library'));
+  const project = el('select', {'aria-label': 'Library project'});
+  project.append(el('option', {value: ''}, 'All projects'));
+  const order = el('select', {'aria-label': 'Build date order'});
+  order.append(el('option', {value: 'newest'}, 'Newest build first'),
+    el('option', {value: 'oldest'}, 'Oldest build first'));
+  section.append(project, order);
+  const message = el('p', {class: 'error', role: 'status'});
+  const progress = el('p', {role: 'status'});
+  const controls = {};
+  for (const [action, key, label] of [['program', 'image', 'Program image…'], ['load', 'program', 'Load program…']]) {
+    const select = el('select', {'aria-label': key});
+    const reason = el('p');
+    const button = el('button', {type: 'button'}, label);
+    controls[action] = {select, reason, button, rows: []};
+    select.addEventListener('change', () => {
+      const row = controls[action].rows.find((r) => r.id === select.value);
+      reason.textContent = row ? row.reasons.map((r) => r.reason).join('; ') : '';
+      button.disabled = !row || !row.eligible;
+    });
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      await confirmed(id, action, message, {[key]: select.value});
+      await refreshCatalog(id);
+    });
+    section.append(el('label', {}, label, select), button, reason);
+  }
+  section.append(progress, message);
+  const form = {section, controls, message, progress, project, order, images: [], generation: 0};
+  project.addEventListener('change', () => renderImages(form));
+  order.addEventListener('change', () => renderImages(form));
+  return form;
+}
+
+async function refreshCatalog(id) {
+  const form = boards.get(id).catalog;
+  if (!form) return;
+  const generation = ++form.generation;
+  try {
+    const data = await api(`/api/boards/${id}/catalog`);
+    if (generation !== form.generation) return;
+    form.images = data.images;
+    const oldProject = form.project.value;
+    const projects = [...new Set(data.images.map((row) => row.project))].sort();
+    form.project.replaceChildren(el('option', {value: ''}, 'All projects'));
+    for (const project of projects) form.project.append(el('option', {value: project}, project));
+    form.project.value = projects.includes(oldProject) ? oldProject : '';
+    renderImages(form);
+    fillCatalog(form.controls.load, data.programs);
+  } catch (error) {
+    if (generation !== form.generation) return;
+    form.message.textContent = error.message;
+    for (const control of Object.values(form.controls)) control.button.disabled = true;
+  }
+}
+
+
+function fillCatalog(control, list, image = false) {
+  const old = control.select.value;
+  control.rows = list;
+  control.select.replaceChildren(el('option', {value: ''}, 'Choose…'));
+  for (const row of list) {
+    const detail = image ? ` · ${row.board || 'board unknown'} · ${row.source ? row.source.slice(0, 12) : 'source unknown'} · ${row.built_at || (row.build_date_text ? row.build_date_text + ' (timezone unknown)' : 'build date unknown')}` : '';
+    control.select.append(el('option', {value: row.id}, `${row.project}: ${row.label}${detail}`));
+  }
+  control.select.value = list.some((row) => row.id === old) ? old : '';
+  control.select.dispatchEvent(new Event('change'));
+}
+
+function renderImages(form) {
+  const rows = form.images.filter((row) => !form.project.value || row.project === form.project.value);
+  rows.sort((a, b) => {
+    // Unknown dates remain last in either direction; IDs break ties deterministically.
+    const left = a.built_at ? Date.parse(a.built_at) : NaN;
+    const right = b.built_at ? Date.parse(b.built_at) : NaN;
+    if (Number.isFinite(left) !== Number.isFinite(right)) return Number.isFinite(left) ? -1 : 1;
+    const delta = Number.isFinite(left) ? left - right : 0;
+    return (form.order.value === 'oldest' ? delta : -delta) || a.id.localeCompare(b.id);
+  });
+  fillCatalog(form.controls.program, rows, true);
+}

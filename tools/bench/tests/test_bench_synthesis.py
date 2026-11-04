@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -146,6 +147,144 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
 
     def log(self):
         return [json.loads(line) for line in self.log_path.read_text().splitlines()] if self.log_path.exists() else []
+
+    async def test_library_publication_after_cleanup_and_failed_jobs_absent(self):
+        from sof_library import Library
+        library = Library(self.root / 'persistent')
+        q = self.queue({'de2-115': flow('pass')}, library=library)
+        job = q.submit('n2t', 'de2-115', self.sha)
+        await until(lambda: job.state not in synthesis.ACTIVE)
+        self.assertEqual(job.state, 'passed', job.reason)
+        rows = library.images('de2-115', q.registry)
+        self.assertEqual(len(rows), 1)
+        self.assertFalse(rows[0].reasons)
+        self.assertFalse((q.workdir / 'jobs' / job.id / 'tree').exists())
+        q.registry.projects['n2t']['boards']['de2-115']['synthesis'] = flow('timing')
+        failed = q.submit('n2t', 'de2-115', self.sha)
+        await until(lambda: failed.state not in synthesis.ACTIVE)
+        self.assertEqual(failed.state, 'failed')
+        self.assertEqual(len(list(library.root.rglob('image.sof'))), 1)
+
+    async def test_cancel_before_library_commit_never_publishes(self):
+        from sof_library import Library
+        library = Library(self.root / 'persistent')
+        q = self.queue({'de2-115': flow('pass')}, library=library)
+        cleanup = q._cleanup
+        async def cancel_after_capture(job):
+            result = await cleanup(job)
+            if getattr(job, 'library_record', None):
+                job.cancelled = True
+            return result
+        q._cleanup = cancel_after_capture
+        job = q.submit('n2t', 'de2-115', self.sha)
+        await until(lambda: job.state not in synthesis.ACTIVE)
+        self.assertEqual(job.state, 'cancelled', job.reason)
+        self.assertEqual(library.images('de2-115', q.registry), [])
+
+    async def test_publication_io_does_not_block_event_loop(self):
+        from sof_library import Library
+        library = Library(self.root/'persistent')
+        entered, release, watchdog = threading.Event(), threading.Event(), threading.Event()
+        publish = library.publish
+        def slow_io(*args, **kwargs):
+            entered.set()
+            if not release.wait(1):
+                watchdog.set()  # bounds the old synchronous-code negative witness
+            return publish(*args, **kwargs)
+        with mock.patch.object(library, 'publish', side_effect=slow_io):
+            q = self.queue({'de2-115': flow('pass')}, library=library)
+            job = q.submit('n2t', 'de2-115', self.sha)
+            try:
+                await until(entered.is_set)
+                # Simulates another board's status handler during filesystem IO.
+                self.assertEqual(q.view()['jobs'][0]['id'], job.id)
+                self.assertFalse(watchdog.is_set(), 'publication blocked the event loop')
+            finally:
+                release.set()
+            await until(lambda: job.state not in synthesis.ACTIVE)
+            self.assertEqual(job.state, 'passed', job.reason)
+
+    async def test_publication_lock_contention_keeps_event_loop_and_cancel_responsive(self):
+        from sof_library import Library
+        library = Library(self.root/'persistent')
+        library.root.mkdir()
+        fd = os.open(library.root/'.publish.lock', os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            q = self.queue({'de2-115': flow('pass')}, library=library)
+            job = q.submit('n2t', 'de2-115', self.sha)
+            await until(lambda: job.publication is not None)
+            # This coroutine must run while the external publisher owns its lock.
+            await asyncio.wait_for(asyncio.sleep(0), 1)
+            self.assertEqual(q.view()['jobs'][0]['state'], 'checking')
+            await asyncio.wait_for(q.cancel(job.id), 2)
+            self.assertEqual(job.state, 'cancelled')
+            self.assertFalse(q.marker.exists())
+            self.assertEqual(list(library.root.rglob('image.sof')), [])
+            # Cancelling our waiter does not unlock the unrelated owner.
+            other = os.open(library.root/'.publish.lock', os.O_RDWR)
+            try:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(other)
+        finally:
+            os.close(fd)
+
+    async def publication_barrier(self, after_commit, fail_flush=False):
+        from sof_library import Library
+        library = Library(self.root/'persistent')
+        reached, release = threading.Event(), threading.Event()
+        original = os.fsync
+        def barrier(fd):
+            path = Path(os.readlink(f'/proc/self/fd/{fd}'))
+            match = path == library.root/'n2t/de2-115' if after_commit else path.name == 'image.sof'
+            if match:
+                reached.set()
+                if not release.wait(5):
+                    raise TimeoutError('test barrier was not released')
+                if fail_flush:
+                    raise OSError('injected final flush failure')
+            return original(fd)
+        with mock.patch('sof_library.os.fsync', side_effect=barrier):
+            q = self.queue({'de2-115': flow('pass')}, library=library)
+            job = q.submit('n2t', 'de2-115', self.sha)
+            try:
+                await until(reached.is_set)
+                # Repeated task cancellation must not detach the worker or free
+                # the host slot while a filesystem operation is still owned.
+                for _ in range(3):
+                    job.task.cancel()
+                    await asyncio.sleep(0)
+                self.assertFalse(job.task.done())
+                self.assertTrue(q.marker.exists())
+                fd = os.open(q.lock_path, os.O_RDWR)
+                try:
+                    with self.assertRaises(BlockingIOError):
+                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                finally:
+                    os.close(fd)
+            finally:
+                release.set()
+            await asyncio.wait_for(asyncio.shield(job.task), 3)
+        self.assertFalse(q.marker.exists())
+        self.assertEqual(list(library.root.rglob('.pending-*')), [])
+        self.assertEqual(job.state, 'failed' if fail_flush else 'passed' if after_commit else 'cancelled')
+        self.assertEqual(len(library.images('de2-115', q.registry)), int(after_commit and not fail_flush))
+        fd = os.open(q.lock_path, os.O_RDWR)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        finally:
+            os.close(fd)
+
+    async def test_staging_repeated_cancel_wins_and_joins_worker(self):
+        await self.publication_barrier(False)
+
+    async def test_commit_wins_repeated_cancel_and_reports_passed(self):
+        await self.publication_barrier(True)
+
+    async def test_commit_flush_failure_rolls_back_after_repeated_cancel(self):
+        await self.publication_barrier(True, fail_flush=True)
 
     async def test_pass_writes_receipt_with_image_hash_and_removes_the_tree(self):
         q = self.queue({'de2-115': flow('pass')})

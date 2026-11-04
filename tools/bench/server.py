@@ -32,6 +32,7 @@ if not hasattr(web, 'RequestKey'):   # added in aiohttp 3.14; bench.py selects a
 from actionlog import ActionLog
 from auth import CLOSE_SESSION_ENDED, Confirmations, RateLimiter, Session, Sessions, verify_password
 from ownership import Ownership, Refused
+from loader import Loader
 from presence import Presence
 from synthesis import Queue, SynthesisError
 
@@ -74,7 +75,7 @@ def peer_uid(request):
 
 class Bench:
     def __init__(self, registry, password_hash, presence=None, log=None, clock=time.time,
-                 monotonic=time.monotonic, synthesis=None):
+                 monotonic=time.monotonic, synthesis=None, loader_diagnostics_dir=None, sof_library=None):
         self.registry = registry
         self.password_hash = password_hash
         self.sessions = Sessions(clock)
@@ -82,14 +83,20 @@ class Bench:
         self.confirmations = Confirmations(monotonic)
         self.presence = presence or Presence(registry)
         self.ownership = Ownership(registry, self.presence, clock)
+        from catalog import Catalog
+        from sof_library import Library
+        library = Library(sof_library)
+        self.loader = Loader(self, catalog=Catalog(registry, library=library), diagnostics_dir=loader_diagnostics_dir)
         self.log = log or ActionLog(registry.boards, registry.projects)
         self.snapshot = {}
         self.sockets = {bid: {} for bid in registry.boards}   # open tab socket -> its session
-        self.synthesis = synthesis or Queue(registry, self.log, clock=clock)
+        self.synthesis = synthesis or Queue(registry, self.log, clock=clock, library=library)
         self.synthesis.on_change.append(self.synthesis_changed)
         self.synthesis.on_lines.append(self.synthesis_lines)
         self.physical = {'attach': lambda board_id, _data: self.ownership.subject(board_id),
-                         'synthesize': self.synthesis_subject}
+                         'synthesize': self.synthesis_subject,
+                         'program': lambda board, data: self.loader.prepare(board, 'program', data),
+                         'load': lambda board, data: self.loader.prepare(board, 'load', data)}
         self.handlers = {}
         self._verify = asyncio.Semaphore(1)   # one scrypt at a time bounds memory and guessing rate
         self._refresh = asyncio.Lock()
@@ -99,7 +106,8 @@ class Bench:
     def view(self, board_id):
         board = self.registry.board(board_id)
         return dict(type='board', board=board.public(), attached=board_id in self.ownership.attached,
-                    status=self.snapshot.get(board_id), projects=self.registry.projects_for(board_id))
+                    status=self.snapshot.get(board_id), projects=self.registry.projects_for(board_id),
+                    loader=self.loader.view(board_id))
 
     async def refresh(self):
         """Probe every board once and push the result to every open tab."""
@@ -164,7 +172,8 @@ class Bench:
     def board_id(self, request):
         board_id = request.match_info['board']
         if board_id not in self.registry.boards:
-            raise web.HTTPNotFound(text='unknown board')
+            raise web.HTTPNotFound(text=json.dumps(dict(error='unknown board', category='not-found')),
+                                   content_type='application/json')
         return board_id
 
 
@@ -276,10 +285,12 @@ async def confirm(request):
     board_id = bench.board_id(request)
     data = await _body(request)
     action = data.get('action') if data else None
-    if action not in bench.physical:
+    if not isinstance(action, str) or action not in bench.physical:
         return _error(400, 'unknown physical action')
     try:
         subject = await _subject(bench, action, board_id, data)
+    except Refused as refused:
+        return loader_error(refused)
     except SynthesisError as refused:
         bench.log.record('confirm', f'refused-{refused.category}', board=board_id)
         return _error(400 if refused.category == 'input' else 409, refused.reason, refused.category)
@@ -287,6 +298,39 @@ async def confirm(request):
     bench.log.record('confirm', 'ok', board=board_id)
     return web.json_response(dict(action=action, subject=subject, token=token,
                                   expires_in=bench.confirmations.ttl))
+
+
+def loader_error(refused):
+    status = {'input': 400, 'confirmation': 403, 'not-found': 404,
+              'programmer': 502, 'endpoint': 502, 'verify': 502}.get(refused.category, 409)
+    return _error(status, refused.reason, refused.category)
+
+
+async def catalog(request):
+    bench = request.app[BENCH]
+    try:
+        return web.json_response(await bench.loader.listing(bench.board_id(request)))
+    except Refused as refused:
+        return loader_error(refused)
+
+
+async def catalog_action(request):
+    bench = request.app[BENCH]
+    board = bench.board_id(request)
+    action = request.match_info['action']
+    data = await _body(request)
+    if data is None:
+        return _error(400, 'JSON object required', 'input')
+    try:
+        subject, item = await bench.loader.prepare(board, action, data)
+        if not bench.confirmations.take(data.get('token'), request[SESSION], board, action, subject):
+            return _error(403, 'confirmation missing, expired or mismatched', 'confirmation')
+        await bench.loader.execute(board, action, item)
+    except Refused as refused:
+        bench.log.record(action, 'failed', board=board)
+        return loader_error(refused)
+    bench.log.record(action, 'ok', board=board, project=item.project)
+    return web.json_response(bench.view(board))
 
 
 async def attach(request):
@@ -432,6 +476,8 @@ def make_app(bench, local=False):
         web.post('/api/logout', logout),
         web.get('/api/state', state),
         web.post('/api/boards/{board}/confirm', confirm),
+        web.get('/api/boards/{board}/catalog', catalog),
+        web.post('/api/boards/{board}/{action:program|load}', catalog_action),
         web.post('/api/boards/{board}/attach', attach),
         web.post('/api/boards/{board}/detach', detach),
         web.post('/api/boards/{board}/synthesize', synthesize),

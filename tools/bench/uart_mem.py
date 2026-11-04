@@ -170,6 +170,9 @@ class Client:
     seq: int = 0
     poisoned: bool = False
     identity: Identity | None = field(default=None, repr=False)
+    diagnostics: object | None = field(default=None, repr=False)
+    read_limit: int = 1024
+    write_limit: int = 4096
     _buffer: bytearray = field(default_factory=bytearray, repr=False)
 
     def _fail(self, error: EndpointError) -> EndpointError:
@@ -228,6 +231,9 @@ class Client:
                     return accept(0, found)
                 if found is None or found == "bad":
                     crc_failures += found == "bad"
+                    if self.diagnostics is not None:
+                        key = "crc_failures" if found == "bad" else "rejected_headers"
+                        self.diagnostics.current[key] += 1
                     self._project(bytes(self._buffer[:1]))
                     del self._buffer[:1]
                     continue
@@ -243,9 +249,14 @@ class Client:
                 reason = (f"response timeout after {crc_failures} candidate(s) with a bad CRC"
                           if crc_failures else "response timeout")
                 raise self._fail(EndpointError(reason))
-            self._buffer += self.transport.read(4096, deadline)
+            data = self.transport.read(4096, deadline)
+            if self.diagnostics is not None:
+                self.diagnostics.rx(data)
+            self._buffer += data
 
     def _project(self, data: bytes) -> None:
+        if self.diagnostics is not None:
+            self.diagnostics.current["discarded_bytes"] += len(data)
         if data and self.on_project_bytes is not None:
             self.on_project_bytes(data)
 
@@ -255,24 +266,36 @@ class Client:
             raise EndpointError("client is poisoned by an earlier failure")
         self.seq = (self.seq + 1) & 0xFF
         frame = encode_request(command, self.seq, address, length, payload)
+        trace = self.diagnostics
+        if trace is not None:
+            trace.begin(command, self.seq, address, length, self.clock(), len(frame))
+        success = False
         try:
-            self.transport.write(frame)
-        except OSError as error:
-            raise self._fail(EndpointError(f"write failed: {error}")) from error
-        if command == READ:
-            max_length = length
-        elif command == IDENTIFY:
-            max_length = 4 * (FIXED_IDENT_WORDS + 3 * 8)
-        else:
-            max_length = 0
-        response = self._receive(self.clock() + self.timeout, command, self.seq, max_length)
-        if (response.command, response.seq) != (command, self.seq):
-            raise self._fail(EndpointError(
-                f"response 0x{response.command:02x}/{response.seq} does not match "
-                f"0x{command:02x}/{self.seq}"))
-        if response.status != OK:
-            raise self._fail(StatusError(command, response.status))
-        return response.payload
+            try:
+                self.transport.write(frame)
+            except OSError as error:
+                raise self._fail(EndpointError(f"write failed: {error}")) from error
+            if command == READ:
+                max_length = length
+            elif command == IDENTIFY:
+                max_length = 4 * (FIXED_IDENT_WORDS + 3 * 8)
+            else:
+                max_length = 0
+            deadline = self.clock() + self.timeout
+            if self.diagnostics is not None:
+                self.diagnostics.current.update(flush_done=deadline - self.timeout, deadline=deadline)
+            response = self._receive(deadline, command, self.seq, max_length)
+            if (response.command, response.seq) != (command, self.seq):
+                raise self._fail(EndpointError(
+                    f"response 0x{response.command:02x}/{response.seq} does not match "
+                    f"0x{command:02x}/{self.seq}"))
+            if response.status != OK:
+                raise self._fail(StatusError(command, response.status))
+            success = True
+            return response.payload
+        finally:
+            if trace is not None:
+                trace.finish(self.clock(), self._buffer, success)
 
     def identify(self) -> Identity:
         self.identity = parse_identity(self.command(IDENTIFY))
@@ -287,20 +310,22 @@ class Client:
     def entry(self, address: int) -> None:
         self.command(ENTRY, address)
 
-    def _chunks(self, address: int, length: int):
+    def _chunks(self, address: int, length: int, host_limit: int):
         if address % 4 or length % 4 or length <= 0:
             raise ValueError("endpoint transfers are whole aligned words")
-        limit = (self.identity or self.identify()).max_length
+        limit = min((self.identity or self.identify()).max_length, host_limit) & ~3
+        if limit < 4:
+            raise self._fail(EndpointError("endpoint transfer limit is smaller than a word"))
         for offset in range(0, length, limit):
             yield address + offset, offset, min(limit, length - offset)
 
     def write(self, address: int, data: bytes) -> None:
-        for chunk_address, offset, size in self._chunks(address, len(data)):
+        for chunk_address, offset, size in self._chunks(address, len(data), self.write_limit):
             self.command(WRITE, chunk_address, size, data[offset:offset + size])
 
     def read(self, address: int, length: int) -> bytes:
         out = bytearray()
-        for chunk_address, _, size in self._chunks(address, length):
+        for chunk_address, _, size in self._chunks(address, length, self.read_limit):
             data = self.command(READ, chunk_address, size)
             if len(data) != size:
                 raise self._fail(EndpointError("short read payload"))

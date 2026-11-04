@@ -182,26 +182,22 @@ file/loaded data and free-form arguments never enter logs, including errors.
 
 ## Programming
 
-Catalog images live at
-`workdir/bench/images/<project>/<board>/<sha256>/<name>.sof`, beside
-`receipt.json`. The [queue](#synthesis) writes schema-version-1 receipts
-only after the flow passes. Receipts record project, board, device, full
-source SHA, image filename/hash, gate verdict, exit status, applied checks,
-flow arguments and job ID.
+SOFs persist in `~/sof/nand2anything/` (`--sof-library DIR`), an owner-approved
+exception; scratch/logs stay in `workdir`. The [library/API](API.md#persistent-sof-library)
+owns atomic publication, project/date filtering, provenance and offline imports.
+Legacy `workdir/bench/images/<project>/<board>/<sha256>/<name>.sof` remains readable.
+Schema-1 receipts require project, board/device, source SHA, image/hash,
+verdict/exit status, applied checks, flow arguments and job ID. Admission
+revalidates these; invalid images remain visible but unprogrammable.
 
-Programming requires a receipt with matching image hash, device and board,
-and a pass verdict. Invalid/missing receipts leave images listed as
-unverified and unprogrammable. Run
-`quartus_pgm -c <registered cable> -m jtag` on admitted files, stream output
-and report its exit status.
+Only admitted bytes reach `quartus_pgm -c <registered cable> -m jtag`;
+output streams and exit status determines success.
 
 ## UART memory endpoint
 
-The common block [`n2a_uart_mem`](../../src/common/uart_mem/HAS.md) owns
-its framing, integrity check, arbitration and UART sharing. Each project's
-board top instantiates it as a bus master on the project's bus. The host
-side is [`tools/bench/uart_mem.py`](../../../tools/bench/uart_mem.py). The
-block offers these commands:
+[`n2a_uart_mem`](../../src/common/uart_mem/HAS.md) owns the board-side
+framing, integrity and arbitration; [`uart_mem.py`](../../../tools/bench/uart_mem.py)
+owns the host protocol.
 
 | Command | Effect |
 | --- | --- |
@@ -222,8 +218,15 @@ block offers these commands:
 The CPU is never released between segments. If any segment fails, the load
 stops with the CPU still held.
 
-Large images, such as Linux in SDRAM or the Doom WAD, stream at the
-project's UART rate.
+Transport promptly drains available bytes. READ is capped at 1024 bytes,
+WRITE at 4096, respecting advertised limits/alignment. CRC and full comparison
+remain mandatory. Lost release acknowledgement means CPU state unknown;
+poisoned clients never retry.
+
+Configured endpoint maps currently enable n2d on both boards; the overall
+pair adoption flag still requires both common endpoints. Other pairs remain
+load-ineligible. The [shared session API](API.md#backend-consumers) serializes
+whole loads, programming and readback; screen reads never pause the CPU.
 
 ## Keyboard
 
@@ -308,8 +311,10 @@ itself, avoiding nested-lock deadlock with existing command-line builds.
   New tabs receive recent log tails; `GET /api/synthesis/<id>/log` returns
   the whole log.
 - **Results.** Exit 0, an existing SOF and every declared check must pass.
-  Then copy the SOF to the [catalog](#programming), write the receipt last
-  and remove the exported tree. Failure keeps tree/log and writes no receipt.
+  Capture SOF, original receipt and project proofs before removing the tree.
+  After confirmed cleanup and a final cancellation check, atomically publish
+  the immutable [library record](API.md#persistent-sof-library). Failed or
+  cancelled jobs publish nothing; logs survive, and trees survive failed builds.
 - **Cancel/cleanup.** Processes inherit `N2A_BENCH_JOB`, including detached
   tools. Before signalling, pin a pidfd and recheck start identity and tag;
   never signal bare PIDs. Stop discovered parents, rescan children, then kill.

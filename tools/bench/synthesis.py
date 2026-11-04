@@ -209,6 +209,7 @@ class Job:
         self.tag = secrets.token_hex(16)
         self.state = 'queued'
         self.reason = 'waiting for the job ahead'
+        self.publication = None
         self.created = clock()
         self.started = self.finished = None
         self.returncode = None
@@ -235,8 +236,9 @@ class Queue:
 
     def __init__(self, registry, log=None, root=ROOT, workdir=None, clock=time.time, python=sys.executable,
                  read_gate=read_gate, gate_poll=GATE_POLL_SECONDS, proc='/proc', lock_path=None, quartus_lock='/tmp/n2l-quartus.lock',
-                 cleanup_timeout=5.0):
+                 cleanup_timeout=5.0, library=None):
         self.registry = registry
+        self.library = library
         self.log = log
         self.root = Path(root)
         self.workdir = Path(workdir) if workdir else self.root / 'workdir/bench'
@@ -313,6 +315,8 @@ class Queue:
             raise SynthesisError('state', f'job {job.id} already {job.state}')
         already_cancelled = job.cancelled
         job.cancelled = True
+        if job.publication is not None:
+            job.publication.cancel()
         if job.task is None or not job.entered:
             await self._finish(job, 'cancelled', 'cancelled before it started')
         else:
@@ -351,9 +355,24 @@ class Queue:
             if job.task is not None and not job.task.done():
                 already_cancelled = job.cancelled
                 job.cancelled = True
+                if job.publication is not None:
+                    job.publication.cancel()
                 if not job.cleaning and not already_cancelled:
                     job.task.cancel()
                 await asyncio.shield(job.task)
+
+    async def _join_owned(self, job, awaitable):
+        """Never detach an IO/cleanup worker, including on repeated cancellation."""
+        task = asyncio.ensure_future(awaitable)
+        while True:
+            try:
+                return await asyncio.shield(task)
+            except asyncio.CancelledError:
+                job.cancelled = True
+                if job.publication is not None:
+                    job.publication.cancel()
+                if task.done():
+                    return task.result()
 
     async def _cleanup(self, job):
         """Exit confirmation for all pinned processes, then reap the direct child."""
@@ -447,7 +466,7 @@ class Queue:
                     self._read_stages(job, tree)
                 # No receipt or terminal state before confirmed process cleanup.
                 job.cleaning = True
-                if not await self._cleanup(job):
+                if not await self._join_owned(job, self._cleanup(job)):
                     result = ('failed', 'cleanup unconfirmed; host slot quarantined')
                     return
                 if job.cancelled:
@@ -462,9 +481,15 @@ class Queue:
                     self._line(job, stream, f'[bench] gate failed: {failure}')
                     result = ('failed', failure)
                     return
-                self._admit(job, tree)
+                if self.library:
+                    from sof_library import capture_queue
+                    job.library_record = await self._join_owned(job, asyncio.to_thread(
+                        capture_queue, job, tree, self.registry, self.clock))
+                    job.image_sha256 = job.library_record[0]['image_sha256']
+                else:
+                    self._admit(job, tree)
                 self._line(job, stream, f'[bench] gate passed; image {job.image_sha256}')
-                await asyncio.to_thread(shutil.rmtree, tree)
+                await self._join_owned(job, asyncio.to_thread(shutil.rmtree, tree))
                 result = ('passed', f'image {job.image_sha256[:12]} admitted')
         except asyncio.CancelledError:
             job.cancelled = True
@@ -473,7 +498,24 @@ class Queue:
             result = ('failed', f'bench error: {type(exc).__name__}: {exc}')
         finally:
             job.cleaning = True
-            confirmed = await self._cleanup(job)
+            confirmed = await self._join_owned(job, self._cleanup(job))
+            if confirmed and result[0] == 'passed' and self.library:
+                if job.cancelled:
+                    result = ('cancelled', 'cancelled before library publication')
+                else:
+                    from sof_library import Publication, PublicationCancelled
+                    job.publication = Publication()
+                    try:
+                        await self._join_owned(job, asyncio.to_thread(
+                            self.library.publish, *job.library_record, self.registry,
+                            publication=job.publication))
+                        # A cancellation after commit reservation cannot undo a
+                        # durable record; report the worker's actual outcome.
+                        job.state, job.reason = result
+                    except PublicationCancelled:
+                        result = ('cancelled', 'cancelled before library publication')
+                    except Exception as exc:
+                        result = ('failed', f'library publication failed: {exc}')
             if confirmed:
                 if marked:
                     self.marker.unlink()
@@ -486,9 +528,10 @@ class Queue:
                 self._halted = True
                 self._retained_locks.extend(locks)
                 result = ('failed', 'cleanup unconfirmed; host slot quarantined')
-                # Keep pidfds, locks and the pre-spawn marker. A restart also
-                # refuses this slot until explicit verified operator recovery.
-            await self._finish(job, *result)
+                # Retain process ownership and host slot on unconfirmed cleanup.
+            if self.library:
+                job.library_record = None
+            await self._join_owned(job, self._finish(job, *result))
 
     async def _wait_gate(self, job, stream):
         limits = self.registry.synthesis_gate

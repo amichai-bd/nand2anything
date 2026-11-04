@@ -122,9 +122,11 @@ def load_committed(path=CFG):
             if bid not in boards:
                 raise RegistryError(f'project {pid}: unknown board {bid}')
             # Later sub-issues extend an adopted pair with its maps and screen format.
-            _keys(pair, ('adopted',), ('synthesis',), where=f'project {pid} board {bid}')
+            _keys(pair, ('adopted',), ('synthesis', 'endpoint'), where=f'project {pid} board {bid}')
             if not isinstance(pair['adopted'], bool):
                 raise RegistryError(f'project {pid} board {bid}: adopted must be boolean')
+            if 'endpoint' in pair:
+                _endpoint(pair['endpoint'], f'project {pid} board {bid} endpoint')
             if 'synthesis' in pair:
                 _synthesis(pair['synthesis'], f'project {pid} board {bid} synthesis')
     gate = data['synthesis_gate']
@@ -260,3 +262,26 @@ def missing_setup(directory):
             if step not in steps:
                 steps.append(step)
     return steps
+
+
+def _endpoint(endpoint, where):
+    _keys(endpoint, ('project_id', 'baud', 'entry', 'entry_any', 'live_gap_cycles', 'windows'), where=where)
+    for key in ('project_id', 'baud', 'entry', 'live_gap_cycles'):
+        if type(endpoint[key]) is not int or not 0 <= endpoint[key] <= 0xffffffff:
+            raise RegistryError(f'{where}: {key} must be unsigned 32-bit')
+    if endpoint['baud'] == 0 or endpoint['entry'] % 4 or endpoint['entry_any'] is not False:
+        raise RegistryError(f'{where}: positive baud and fixed aligned entry required')
+    windows = endpoint['windows']
+    if not isinstance(windows, list) or not 1 <= len(windows) <= 8:
+        raise RegistryError(f'{where}: one to eight windows required')
+    spans = []
+    for window in windows:
+        _keys(window, ('base', 'size', 'attributes'), where=where)
+        if any(type(window[k]) is not int for k in window):
+            raise RegistryError(f'{where}: integer window fields required')
+        base, size, attrs = window['base'], window['size'], window['attributes']
+        if base < 0 or size <= 0 or base % 4 or size % 4 or base + size > 0x100000000 or not 1 <= attrs <= 7:
+            raise RegistryError(f'{where}: invalid aligned window')
+        if any(base < end and start < base + size for start, end in spans):
+            raise RegistryError(f'{where}: overlapping windows')
+        spans.append((base, base + size))
