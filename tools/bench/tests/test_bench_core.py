@@ -100,6 +100,14 @@ class RegistryTests(Temp):
         self.assertEqual([p['id'] for p in reg.projects_for('de10-lite')], ['n2m', 'n2d'])
         self.assertTrue(all(p['adopted'] is False for p in reg.projects_for('de2-115')))
 
+    def test_keyboard_device_is_explicit_and_optional(self):
+        self.assertIsNone(self.registry().board('de2-115').jtag_device)
+        reg = self.registry(boards={'de2-115': dict(DE2, jtag_device='exact chain name')})
+        self.assertEqual(reg.board('de2-115').jtag_device, 'exact chain name')
+        for value in ('', 'name\n', 42, 'a' * 257):
+            with self.subTest(value=value), self.assertRaises(registry.RegistryError):
+                self.registry(boards={'de2-115': dict(DE2, jtag_device=value)})
+
     def test_devices_must_be_named_by_stable_identity(self):
         for key, value in (('cable', 'USB-Blaster'), ('cable', 'USB-Blaster [1]'), ('uart', '/dev/ttyUSB0'),
                            ('camera', '/dev/video2'), ('uart', '/dev/serial/by-id/../ttyUSB0x/y')):

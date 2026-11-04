@@ -205,6 +205,8 @@ function connect(id) {
     if (message.type === 'board') {
       boards.get(id).view = message;
       render(id);
+    } else if (message.type === 'keyboard') {
+      keyboardState(id, message);
     } else if (id !== primary) {
       // Every tab's socket carries the host-wide queue; one is enough.
     } else if (message.type === 'synthesis') {
@@ -215,12 +217,14 @@ function connect(id) {
     }
   });
   socket.addEventListener('close', (event) => {
+    keyboardOffline(id);
     if (event.code === SESSION_ENDED) { toLogin(); return; }
     setTimeout(() => connect(id), 3000);
   });
 }
 
 function select(id) {
+  keyboardStopAll();
   for (const [key, entry] of boards) {
     entry.tab.setAttribute('aria-selected', String(key === id));
     entry.panel.hidden = key !== id;
@@ -242,11 +246,12 @@ async function start() {
     const synth = synthesisForm(id, view.projects);
     const jobs = el('div');
     synth.section.append(jobs);
-    const panel = el('section', {role: 'tabpanel'}, status, synth.section);
+    const keyboard = keyboardPanel(id);
+    const panel = el('section', {role: 'tabpanel'}, status, keyboard.section, synth.section);
     tab.addEventListener('click', () => select(id));
     tabs.append(tab);
     panels.append(panel);
-    boards.set(id, {tab, panel, status, synth, jobs, socket: null, view, shown: null, log: null});
+    boards.set(id, {tab, panel, status, keyboard, synth, jobs, socket: null, view, shown: null, log: null});
     primary = primary || id;
     render(id);
     renderSynthesis(id);
@@ -258,6 +263,7 @@ async function start() {
 }
 
 document.getElementById('logout').addEventListener('click', async () => {
+  keyboardStopAll();
   await api('/api/logout', {}).catch(() => {});
   toLogin();
 });

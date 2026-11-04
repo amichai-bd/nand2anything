@@ -24,6 +24,19 @@ def wire(code=0, accepted=0, seq=0, total=0, busy=False):
     return (0x5a << 56) | (int(busy) << 55) | (code << 51) | (accepted << 48) | (seq << 32) | total
 
 
+class BrowserCodes(unittest.TestCase):
+    def test_independent_set2_vectors(self):
+        for code, make, brk in [('KeyA', '1c', 'f0 1c'), ('ArrowLeft', 'e0 6b', 'e0 f0 6b'),
+                                ('ShiftRight', '59', 'f0 59'), ('F7', '83', 'f0 83'),
+                                ('ControlRight', 'e0 14', 'e0 f0 14')]:
+            with self.subTest(code=code):
+                self.assertEqual(jtag.browser_scancodes(code, True), bytes.fromhex(make))
+                self.assertEqual(jtag.browser_scancodes(code, False), bytes.fromhex(brk))
+        for code, down in [('Unidentified', True), ('KeyA', 1), ([], True)]:
+            with self.assertRaises(ValueError):
+                jtag.browser_scancodes(code, down)
+
+
 class Device:
     """Independent minimal wire peer: records the actual submitted byte prefix."""
     def __init__(self, *, initial=0x5a00000000000000, limit=4, defect=None):

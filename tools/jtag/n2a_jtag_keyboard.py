@@ -154,6 +154,37 @@ EXTENDED_KEYS = {b'\x1b[A': 0x75, b'\x1b[B': 0x72, b'\x1b[C': 0x74, b'\x1b[D': 0
              b'\x1b[2~': 0x70, b'\x1b[3~': 0x71}                                    # insert delete
 
 
+# Browser physical key identifiers. Character/layout interpretation stays in the client.
+BROWSER_KEYS = {f'Key{k.upper()}': (v, False) for k, v in SET2.items() if k.isalpha()}
+BROWSER_KEYS.update({f'Digit{k}': (SET2[k], False) for k in '0123456789'})
+BROWSER_KEYS.update({name: (SET2[ch], False) for name, ch in {
+    'Space': ' ', 'Enter': '\r', 'Tab': '\t', 'Escape': '\x1b', 'Backspace': '\x08',
+    'Minus': '-', 'Equal': '=', 'BracketLeft': '[', 'BracketRight': ']',
+    'Backslash': '\\', 'Semicolon': ';', 'Quote': "'", 'Backquote': '`',
+    'Comma': ',', 'Period': '.', 'Slash': '/',
+}.items()})
+BROWSER_KEYS.update({name: (code, False) for name, code in {
+    'ShiftLeft': 0x12, 'ShiftRight': 0x59, 'ControlLeft': 0x14, 'AltLeft': 0x11,
+    'CapsLock': 0x58, 'NumLock': 0x77, 'ScrollLock': 0x7e,
+    'F1': 0x05, 'F2': 0x06, 'F3': 0x04, 'F4': 0x0c, 'F5': 0x03, 'F6': 0x0b,
+    'F7': 0x83, 'F8': 0x0a, 'F9': 0x01, 'F10': 0x09, 'F11': 0x78, 'F12': 0x07,
+}.items()})
+BROWSER_KEYS.update({name: (code, True) for name, code in {
+    'ControlRight': 0x14, 'AltRight': 0x11, 'MetaLeft': 0x1f, 'MetaRight': 0x27,
+    'ArrowUp': 0x75, 'ArrowDown': 0x72, 'ArrowLeft': 0x6b, 'ArrowRight': 0x74,
+    'Home': 0x6c, 'End': 0x69, 'PageUp': 0x7d, 'PageDown': 0x7a,
+    'Insert': 0x70, 'Delete': 0x71, 'NumpadEnter': 0x5a, 'NumpadDivide': 0x4a,
+}.items()})
+
+
+def browser_scancodes(code, down):
+    """One physical KeyboardEvent.code make/break; reject unmapped keys before IO."""
+    if not isinstance(code, str) or code not in BROWSER_KEYS or type(down) is not bool:
+        raise ValueError('unsupported keyboard code or non-boolean down')
+    scan, extended = BROWSER_KEYS[code]
+    return bytes(([EXTENDED] if extended else []) + ([] if down else [RELEASE]) + [scan])
+
+
 def _press(code, extended=False):
     make = ([EXTENDED] if extended else []) + [code]
     brk = ([EXTENDED] if extended else []) + [RELEASE, code]
@@ -316,7 +347,7 @@ class WindowsJob:
 
 class ProcessTransport:
     """One persistent child; stderr protocol, bounded reads and native tree cleanup."""
-    def __init__(self, argv, *, timeout=OP_SECONDS, startup_timeout=10.0, native_proxy=False):
+    def __init__(self, argv, *, timeout=OP_SECONDS, startup_timeout=10.0, native_proxy=False, on_spawn=None):
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError('positive finite timeout required')
         if not math.isfinite(startup_timeout) or startup_timeout <= 0:
@@ -326,25 +357,19 @@ class ProcessTransport:
         self.closed, self.counter = False, 0
         self.cleanup = 'not closed'
         kwargs = {'creationflags': subprocess.CREATE_NEW_PROCESS_GROUP | 0x4} if os.name == 'nt' else {'start_new_session': True}
+        self.job = self.reader = None
         self.process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, text=True, bufsize=1, **kwargs)
-        self.job = None
         try:
+            # Transfer ownership before any post-spawn operation can fail. The
+            # caller must retain this handle even when construction raises.
+            if on_spawn is not None:
+                on_spawn(self)
             if os.name == 'nt':
                 self.job = WindowsJob(self.process)
                 self.job.resume(self.process)
-        except BaseException:
-            if self.job is not None:
-                self.job.close()
-            subprocess.run(['taskkill', '/PID', str(self.process.pid), '/T', '/F'],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
-            self.process.wait(timeout=1)
-            self.process.stdin.close()
-            self.process.stdout.close()
-            raise
-        self.reader = threading.Thread(target=self._read, daemon=True)
-        self.reader.start()
-        try:
+            self.reader = threading.Thread(target=self._read, daemon=True)
+            self.reader.start()
             opened = self._event(time.monotonic() + startup_timeout, limit=startup_timeout)
             if opened != 'N2A READY':
                 raise TransferError('JTAG open/lock/TCK failed: ' + opened)
@@ -429,7 +454,12 @@ class ProcessTransport:
                 self.process.wait(timeout=1)
         except (OSError, subprocess.TimeoutExpired):
             self.cleanup = 'native/process cleanup unconfirmed; explicit recovery required'
-        self.reader.join(timeout=1)
+        if self.reader is not None and self.reader.ident is not None:
+            self.reader.join(timeout=1)
+            if self.reader.is_alive():
+                self.cleanup = 'native/process cleanup unconfirmed; explicit recovery required'
+        else:
+            self.process.stdout.close()
         return self.cleanup
 
     def close(self):
@@ -463,7 +493,7 @@ def windows_path(path, distro):
     return '\\\\wsl.localhost\\' + distro + value.replace('/', '\\')
 
 
-def open_transport(data):
+def open_transport(data, *, on_spawn=None):
     data = settings(data)
     if not data['jtag_cable']:
         raise TransferError('JTAG input unavailable: configure exact cable and device; no UART fallback')
@@ -479,8 +509,8 @@ def open_transport(data):
         distro = data.get('wsl_distro', 'Ubuntu')
         argv = [python, '-I', '-u', windows_path(__file__, distro), '--native-worker',
                 windows_path(executable, distro), windows_path(tcl, distro), *args]
-        return ProcessTransport(argv, timeout=5, startup_timeout=12, native_proxy=True)
-    return ProcessTransport([str(executable), '-t', str(tcl), *args])
+        return ProcessTransport(argv, timeout=5, startup_timeout=12, native_proxy=True, on_spawn=on_spawn)
+    return ProcessTransport([str(executable), '-t', str(tcl), *args], on_spawn=on_spawn)
 
 
 def native_worker(argv):

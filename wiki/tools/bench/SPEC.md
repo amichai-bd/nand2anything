@@ -100,6 +100,8 @@ The local `bench.json` names each device by identity:
 
 - the USB-Blaster by its `jtagconfig` name, which carries the USB port path
   (`USB-Blaster [1-3.2]`);
+- keyboard `jtag_device` by its exact Quartus chain name (optional until
+  keyboard use; the synthesis part number is not this identity);
 - the UART by a `/dev/serial/by-id` path;
 - the camera by a `/dev/v4l/by-id` path.
 
@@ -135,7 +137,7 @@ and disables the dependent actions.
   physical step in progress to finish, and releases its devices.
 - **One cable, one user at a time.** Programming and the JTAG keyboard share
   a cable, so the daemon serializes them per cable. Keyboard mode closes its
-  session before programming and reopens it afterwards. Loading and readback
+  session before programming; restarting requires an explicit start. Loading and readback
   share the UART endpoint and are serialized in the same way. The two boards
   never share a lock.
 - **Never kill other work.** The daemon never kills a process it did not
@@ -227,26 +229,11 @@ project's UART rate.
 
 ## Keyboard
 
-Keyboard mode is a per-tab toggle. While it is off, the browser keeps its
-shortcuts.
-
-- **Events.** While it is on, each `keydown`/`keyup` `KeyboardEvent.code`
-  becomes a Set-2 make or break code. These go out through the common
-  [JTAG library](../jtag/SPEC.md), with one persistent bench session per
-  board, into the [common Virtual JTAG endpoint](../../src/common/jtag/HAS.md).
-- **Auto-repeat.** Browser auto-repeat is forwarded as repeated make codes,
-  as a typematic keyboard does.
-- **n2m.** n2m maps those codes to its joypad in RTL.
-- **n2l.** The n2l console already drives this endpoint with its own
-  persistent worker ([bridge mode](../n2l-console/SPEC.md#bridge-mode)). The
-  bench uses its own session and never shares the cable with it.
-- **Release.** Losing focus, hiding the tab, disconnecting or leaving
-  keyboard mode sends a break code for every held key.
-- **Errors.** A delivery error turns keyboard mode off, reports the library's
-  error, and is never replayed.
-- **RTL convergence.** Every project board top binds the common
-  `n2a_jtag_virtual` to the common endpoint and keeps no private JTAG
-  keyboard tap ([consumers](../../src/common/jtag/HAS.md)).
+Per-tab mode uses the [keyboard control API](API.md#keyboard-control) and
+[common JTAG endpoint](../../src/common/jtag/HAS.md). GUI key-up events support
+held keys and repeats; TUI chords produce makes then reverse breaks. Explicit
+start requires socket-local acknowledgement. Errors disable input without
+replay; programming, detach and disconnect close the owning session.
 
 ## Video
 
@@ -349,7 +336,12 @@ Hardware-free tests cover:
 - login, logout/expiry, Origin, rate limits, socket permissions and action-log
   redaction;
 - both views against fake state, TUI text rendering and pixel fallback;
-- receipt admission, Set-2 mapping and release-all;
+- receipt admission; `test_bench_keyboard.py` covers persistent Set-2
+  down/up/repeat, reverse release, no replay, exclusive sockets, programming
+  and detach races, cancellation/join, real-worker startup-abort ownership,
+  stale-session isolation and browser delayed/duplicate/error ACK ordering
+  (actual `keyboard.js` with fake DOM/WebSocket via Node);
+  `test_bench_server.py` covers real WebSocket cleanup against a fake adapter;
 - fake-endpoint loading/readback: one hold/release transaction, verification
   of every segment, and CPU held after failure;
 - recorded screen decoding and fake-camera acquisition/release;
